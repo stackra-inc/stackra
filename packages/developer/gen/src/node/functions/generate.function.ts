@@ -654,14 +654,18 @@ export async function generate(
   // A locked migration that breaks a rule added since its lock warns (`migration_rule_frozen`, STA-2160).
   const compiledWarnings = [...warnings, ...(migrations.warnings ?? [])];
   if (errors.length > 0) return { errors, warnings: compiledWarnings, files: [], changed: partial };
+  // A listener of a contract-only producer's event that the producer's contract does not subscribe (STA-1910): a
+  // warning, and a refusal under strict, which writes nothing.
+  const unsubscribed = options.pass === undefined ? checkSubscriptions(ir, strict) : [];
+  if (strict && unsubscribed.length > 0)
+    return { errors: unsubscribed, warnings: compiledWarnings, files: [], changed: partial };
   result = { ...result, files };
   // The host member's leftovers: gen's own are deleted (unless `check`), anything else is kept and warned (V2).
   const leftovers = host ? staleEncore(root, result.files, check) : { stale: [], warnings: [] };
-  // A listener of a contract-only producer's event that the producer's contract does not subscribe (STA-1910).
   const reported = [
     ...compiledWarnings,
     ...leftovers.warnings,
-    ...(options.pass === undefined ? checkSubscriptions(ir) : []),
+    ...unsubscribed,
     ...(host
       ? encoreOutputIgnored(
           root,
