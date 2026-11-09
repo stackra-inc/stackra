@@ -2,7 +2,8 @@
 # Purpose: Runway's `npm` provider, a public reusable workflow (ADR 0168 decision 1): with pending changesets it opens
 #          or updates the "version packages" PR; on that PR's merge it publishes every workspace package with
 #          "private": false to the Stackra registry (the `registry` input, ADR 0453) with provenance and an annotated
-#          tag per version, then signs the CycloneDX SBOM keylessly with cosign and attaches it, with a
+#          tag per version (or one `v<version>` per publish with `tag-mode: release`, STA-2662), then signs the
+#          CycloneDX SBOM keylessly with cosign and attaches it, with a
 #          `sha256sums.txt` of the published tarballs, to each GitHub release it created. A Trivy filesystem scan of
 #          the lockfile blocks the publish on a critical vulnerability that has a fix (ADR 0174). Every tarball
 #          is made by `pnpm publish` (or `pnpm pack` for the dry run), so the workspace `.pnpmfile.mjs` beforePacking
@@ -68,6 +69,13 @@ on:
           runway's `providers.npm.registry`; this default is the Stackra registry (ADR 0453).
         type: string
         default: https://npm.stackra.figentra.com/
+      tag-mode:
+        description: >-
+          `package` (default): an annotated `<name>@<version>` tag and a GitHub release per published package.
+          `release`: one annotated `v<version>` tag and one GitHub release per publish, for a fixed changesets group
+          whose packages share one version; a publish with mixed versions falls back to `package` with a warning.
+        type: string
+        default: package
     secrets:
       app-id:
         description: The GitHub App id the version PR and tags are pushed as; unset, from ci/production/release.
@@ -238,6 +246,12 @@ jobs:
           # changesets/action v2 reads the published tags from the NDJSON file it names in CHANGESETS_OUTPUT, not from
           # stdout: an absent file left 0.2.0 (run 41166821024) without tags or GitHub releases. Created empty first.
           : > "$CHANGESETS_OUTPUT"
+          # `package` (one `<name>@<version>` tag each) or `release` (one `v<version>` per publish, STA-2662).
+          tag_mode="${TAG_MODE:-package}"
+          # Every package this run publishes or tags, one {name, version} per line: the SBOM job's list, because in
+          # `release` mode the action's own list holds only the one package the release event names.
+          published="$RUNNER_TEMP/published.ndjson"
+          : > "$published"
 
           encode() { printf '%s' "${1/\//%2f}"; }
           exact() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; }
@@ -253,6 +267,16 @@ jobs:
               "${REGISTRY}-/npm/v1/oidc/token/exchange/package/$(encode "$1")" | jq -r '.token')"
             echo "::add-mask::${NODE_AUTH_TOKEN}"
             export NODE_AUTH_TOKEN
+          }
+          # Tags `$1` and emits its git-tag event, with `$2` the package whose CHANGELOG entry the release notes are.
+          tag_package() {
+            # A tag left by an earlier run that published nothing is kept (run 40896627689); a new one is
+            # annotated, so it carries its tagger and date (changesets/action has set the git user).
+            git rev-parse -q --verify "refs/tags/$1" > /dev/null || git tag -a "$1" -m "$1"
+            # One git-tag event per tag: the action pushes the tag and creates the GitHub release from it.
+            jq -nc --arg tag "$1" --arg name "$2" '{type: "git-tag", tag: $tag, packageName: $name}' \
+              >> "$CHANGESETS_OUTPUT"
+            echo "New tag: $1"
           }
           # The workspace dependencies a manifest declares for its consumers (devDependencies are never installed).
           internal() {
@@ -313,13 +337,15 @@ jobs:
           #    was published by a run that stopped before changesets/action pushed the tags (a publish failure, the
           #    closure check or the install smoke). It is not republished, but it is tagged and gets its git-tag event
           #    like a new publish, so the re-run that finishes the release also gives it its tag, its GitHub release,
-          #    the signed SBOM and sha256sums.txt (the `sbom` job reads the same list).
+          #    the signed SBOM and sha256sums.txt (the `sbom` job reads the same list). In `release` mode a version is
+          #    tagged when its `v<version>` (or, after a mixed-version fallback, its own `<name>@<version>`) exists.
           for row in "${public[@]}"; do
             IFS=$'\t' read -r name version dir <<< "$row"
             tag="${name}@${version}"
             # Versions are immutable (ADR 0453 decision 7): one already there is skipped, never republished.
             if on_registry "$name" "$version"; then
-              if git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
+              if git rev-parse -q --verify "refs/tags/${tag}" > /dev/null ||
+                { [ "$tag_mode" = release ] && git rev-parse -q --verify "refs/tags/v${version}" > /dev/null; }; then
                 echo "skip ${tag}: already on the registry and tagged"
                 continue
               fi
@@ -329,15 +355,24 @@ jobs:
               (cd "$dir" && pnpm publish --no-git-checks --access public --provenance --tag "$stage" --registry "$REGISTRY")
               unset NODE_AUTH_TOKEN
             fi
-            # A tag left by an earlier run that published nothing is kept (run 40896627689); a new one is
-            # annotated, so it carries its tagger and date (changesets/action has set the git user).
-            git rev-parse -q --verify "refs/tags/${tag}" > /dev/null || git tag -a "${tag}" -m "${tag}"
-            # One git-tag event per version this run publishes or tags: the action pushes the tag and creates the
-            # GitHub release from it.
-            jq -nc --arg tag "$tag" --arg name "$name" '{type: "git-tag", tag: $tag, packageName: $name}' \
-              >> "$CHANGESETS_OUTPUT"
-            echo "New tag: ${tag}"
+            jq -nc --arg name "$name" --arg version "$version" '{name: $name, version: $version}' >> "$published"
+            # One git-tag event per version this run publishes or tags; in `release` mode, one for the whole run below.
+            [ "$tag_mode" = release ] || tag_package "$tag" "$name"
           done
+          # `release` mode (STA-2662): @stackra/* is one fixed changesets group, so one `v<version>` tag and GitHub
+          # release stand for the whole publish; its release notes are the first package's CHANGELOG entry. Mixed
+          # versions cannot share one tag: each gets its own, with a warning.
+          if [ "$tag_mode" = release ] && [ -s "$published" ]; then
+            versions="$(jq -r '.version' "$published" | sort -u)"
+            if [ "$(wc -l <<< "$versions")" -eq 1 ]; then
+              tag_package "v${versions}" "$(jq -rs '.[0].name' "$published")"
+            else
+              echo "::warning title=tag-mode::published versions differ ($(tr '\n' ' ' <<< "$versions")); tagged per package"
+              while IFS=$'\t' read -r name version; do
+                tag_package "${name}@${version}" "$name"
+              done < <(jq -r '[.name, .version] | @tsv' "$published")
+            fi
+          fi
 
           # 3. The closure, read back from the registry: every public package at its version, and every workspace
           #    dependency its published manifest pins exactly is there too.
@@ -434,6 +469,7 @@ jobs:
           REGISTRY: ${{ inputs.registry }}
           INSTALL_SMOKE: ${{ inputs.install-smoke }}
           NPM_CONFIG_PROVENANCE: "true"
+          TAG_MODE: ${{ inputs.tag-mode }}
 
       # The published list goes to the SBOM job as an artifact, not a job output: GitHub drops a job output that holds a
       # masked value, and a package name can (`@figentra-oss/flow`, run 41388316844: "Skip output 'packages'").
@@ -441,7 +477,13 @@ jobs:
         if: steps.changesets.outputs.published == 'true'
         env:
           PACKAGES: ${{ steps.changesets.outputs.published-packages }}
-        run: printf '%s\n' "$PACKAGES" > published-packages.json
+        # The script's own list: in `release` mode the action's names only the package of the one release event.
+        run: |
+          if [ -s "$RUNNER_TEMP/published.ndjson" ]; then
+            jq -s '.' "$RUNNER_TEMP/published.ndjson" > published-packages.json
+          else
+            printf '%s\n' "$PACKAGES" > published-packages.json
+          fi
 
       - name: Upload the published list
         if: steps.changesets.outputs.published == 'true'
@@ -530,11 +572,17 @@ jobs:
           (cd tarballs && sha256sum -- *.tgz) > sha256sums.txt
           cat sha256sums.txt
 
-      # changesets names each release after its tag, `<name>@<version>`.
+      # changesets names each release after its tag: `<name>@<version>`, or `v<version>` once in `release` mode.
       - name: Attach SBOM and checksums to the releases
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_MODE: ${{ inputs.tag-mode }}
         run: |
-          jq -r '.[] | "\(.name)@\(.version)"' published-packages.json | while read -r tag; do
-            gh release upload "$tag" sbom.cdx.json sbom.cdx.json.sigstore.json sha256sums.txt --clobber
-          done
+          versions="$(jq -r '.[].version' published-packages.json | sort -u)"
+          if [ "$TAG_MODE" = release ] && [ "$(wc -l <<< "$versions")" -eq 1 ]; then
+            gh release upload "v${versions}" sbom.cdx.json sbom.cdx.json.sigstore.json sha256sums.txt --clobber
+          else
+            jq -r '.[] | "\(.name)@\(.version)"' published-packages.json | while read -r tag; do
+              gh release upload "$tag" sbom.cdx.json sbom.cdx.json.sigstore.json sha256sums.txt --clobber
+            done
+          fi
