@@ -75,6 +75,7 @@ import { checkDataClasses } from "#core/functions/check-data-classes.function";
 import { checkEncryptedFields } from "#core/functions/check-encrypted-fields.function";
 import { checkCallIsolation } from "#core/functions/check-call-isolation.function";
 import { checkPersonalData } from "#core/functions/check-personal-data.function";
+import { checkHatchColumns } from "#core/functions/check-hatch-columns.function";
 import { checkModelScope } from "#core/functions/check-model-scope.function";
 import { checkApproval } from "#core/functions/check-approval.function";
 import { checkServerEnvironment } from "#core/functions/check-server-environment.function";
@@ -251,6 +252,7 @@ export function generateMember(
     ...checkModelScope(ir),
     // A service that owns tenant rows needs a CallIsolation driver to bind (STA-2807; staged).
     ...checkCallIsolation(ir),
+    ...checkHatchColumns(ir),
     ...checkApproval(ir),
     ...checkQueryCache(ir),
     ...checkShownOnce(ir),
