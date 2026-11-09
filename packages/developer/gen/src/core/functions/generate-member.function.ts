@@ -46,7 +46,8 @@
  *           `environment.ts` it gets needs (`checkServerEnvironment`, `authored_main_environment`, `app_version_floor`,
  *           STA-1571) on the full pass only. A warning
  *           (`severity: "warning"`, such as `action_without_workflow`, or `deprecated_use` and
- *           `deprecation_past_sunset` of `checkDeprecations`, ADR 0131 decision 4) never blocks: the full pass returns it in
+ *           `deprecation_past_sunset` of `checkDeprecations`, ADR 0131 decision 4) or an info notice
+ *           (`hatch_column_type`) never blocks: the full pass returns it in
  *           `warnings` beside the files (STA-340). An app that hosts the panel
  *           also gets `#stackra/resources` (`emitResources`). Other per-target outputs (navigation trees, the rest of the Encore app, ...)
  *           are added by their owning targets. Every JSON file is written in the repository formatter's shape
@@ -284,8 +285,9 @@ export function generateMember(
     for (const [index, error] of all.entries())
       if (STAGED_REFUSAL_CODES.has(error.code)) all[index] = { ...error, severity: "warning" };
   // A warning prints and never stops writing (STA-340); only the refusals below block.
-  const warnings = all.filter((error) => error.severity === "warning");
-  const refusals = all.filter((error) => error.severity !== "warning");
+  // An info notice (`severity: "info"`, `hatch_column_type`) travels with the warnings and never blocks either.
+  const warnings = all.filter((error) => error.severity !== undefined);
+  const refusals = all.filter((error) => error.severity === undefined);
   if (refusals.length > 0) return { files: [], errors: refusals, warnings, manifest };
 
   const files: GeneratedFile[] = [{ path: "stackra.manifest.json", content: json(manifest) }];
