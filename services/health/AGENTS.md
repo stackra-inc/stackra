@@ -16,6 +16,7 @@ the entry, the wiring and the Encore app into `.stackra/`; nobody writes `main.t
   check that outlasts `PROBE_TIMEOUT_MS`, and counts both `down`.
 - One declaration per file; each file sits in its kind's group folder under `src/modules/health/`.
 - Versions are `catalog:<name>` or `workspace:*` only.
+- `tsconfig.json` extends one `@stackra/typescript-config` preset and nothing else.
 
 ## Tasks
 
