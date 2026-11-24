@@ -6,7 +6,7 @@
  *          (the engine's own name after the prefix); `resources/list`, `resources/templates/list` and
  *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
  *          `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
- *          Resolves when the client disconnects.
+ *          Resolves when the client disconnects or the `signal` aborts.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
  *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
@@ -63,9 +63,10 @@ const commandResult = (args: readonly string[], { exitCode, output }: CommandOut
 };
 
 /**
- * Serves the local MCP until the client disconnects.
+ * Serves the local MCP until the client disconnects or the signal aborts.
  *
- * @param options - the version, and optionally the root, streams, CLI runner and engine tools connection.
+ * @param options - the version, and optionally the root, streams, CLI runner, engine tools connection and the abort
+ *                  signal that stops it.
  * @example
  * // in @stackra/cli, `stackra mcp`:
  * await serveLocalMcp({ version: CLI_VERSION, run: (args) => commands.run(args) });
@@ -167,88 +168,91 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
     }
   };
 
-  const peer = connectMcp(
-    options.input ?? process.stdin,
-    options.output ?? process.stdout,
-    async (method, params) => {
-      switch (method) {
-        case "initialize": {
-          const requested = (params as { protocolVersion?: unknown } | undefined)?.protocolVersion;
-          return {
-            protocolVersion:
-              typeof requested === "string" && MCP_PROTOCOL_VERSIONS.includes(requested)
-                ? requested
-                : MCP_PROTOCOL_VERSIONS[0],
-            capabilities: { tools: {}, resources: {}, prompts: {} },
-            serverInfo: { name: "stackra", version: options.version },
-          };
-        }
-        case "ping": {
-          return {};
-        }
-        case "tools/list": {
-          return {
-            tools: [
-              ...Object.entries(LOCAL_TOOLS)
-                .filter(([name]) => !commandTools.has(name))
-                .map(([name, tool]) => ({
-                  name,
-                  description: tool.description,
-                  inputSchema: z.toJSONSchema(tool.input, { io: "input" }),
-                  annotations: { readOnlyHint: tool.readOnly },
-                })),
-              ...[...commandTools.values()].map((tool) => ({
-                name: tool.name,
+  const input = options.input ?? process.stdin;
+  // An abort closes the input: that ends the connection like a disconnect and releases standard input, which would
+  // otherwise keep the process alive after its signal handler returned.
+  const stop = () => input.destroy();
+  if (options.signal?.aborted === true) stop();
+  else options.signal?.addEventListener("abort", stop, { once: true });
+  const peer = connectMcp(input, options.output ?? process.stdout, async (method, params) => {
+    switch (method) {
+      case "initialize": {
+        const requested = (params as { protocolVersion?: unknown } | undefined)?.protocolVersion;
+        return {
+          protocolVersion:
+            typeof requested === "string" && MCP_PROTOCOL_VERSIONS.includes(requested)
+              ? requested
+              : MCP_PROTOCOL_VERSIONS[0],
+          capabilities: { tools: {}, resources: {}, prompts: {} },
+          serverInfo: { name: "stackra", version: options.version },
+        };
+      }
+      case "ping": {
+        return {};
+      }
+      case "tools/list": {
+        return {
+          tools: [
+            ...Object.entries(LOCAL_TOOLS)
+              .filter(([name]) => !commandTools.has(name))
+              .map(([name, tool]) => ({
+                name,
                 description: tool.description,
-                inputSchema: tool.inputSchema,
+                inputSchema: z.toJSONSchema(tool.input, { io: "input" }),
                 annotations: { readOnlyHint: tool.readOnly },
               })),
-              ...(await upstreamTools).map((tool) => ({ ...tool, name: `${RUNTIME}${tool.name}` })),
-            ],
-          };
-        }
-        case "tools/call": {
-          return callTool(params);
-        }
-        case "resources/list": {
-          return { resources: listLocalResources(knowledge()) };
-        }
-        case "resources/templates/list": {
-          return { resourceTemplates: LOCAL_RESOURCE_TEMPLATES };
-        }
-        case "resources/read": {
-          const uri = (params as { uri?: unknown } | undefined)?.uri;
-          if (typeof uri !== "string")
-            throw new McpProtocolError(-32_602, "resources/read needs a uri");
-          return { contents: [readLocalResource(knowledge(), uri)] };
-        }
-        case "prompts/list": {
-          return {
-            prompts: Object.entries(LOCAL_PROMPTS).map(([name, prompt]) => ({
-              name,
-              title: prompt.title,
-              description: prompt.description,
-              arguments: promptArguments(prompt.input),
+            ...[...commandTools.values()].map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              inputSchema: tool.inputSchema,
+              annotations: { readOnlyHint: tool.readOnly },
             })),
-          };
-        }
-        case "prompts/get": {
-          const { name, arguments: args } = (params ?? {}) as {
-            name?: unknown;
-            arguments?: unknown;
-          };
-          if (typeof name !== "string")
-            throw new McpProtocolError(-32_602, "prompts/get needs a prompt name");
-          return getLocalPrompt(knowledge(), name, args);
-        }
-        default: {
-          if (method.startsWith("notifications/")) return undefined;
-          throw new McpProtocolError(-32_601, `Method not found: ${method}`);
-        }
+            ...(await upstreamTools).map((tool) => ({ ...tool, name: `${RUNTIME}${tool.name}` })),
+          ],
+        };
       }
-    },
-  );
+      case "tools/call": {
+        return callTool(params);
+      }
+      case "resources/list": {
+        return { resources: listLocalResources(knowledge()) };
+      }
+      case "resources/templates/list": {
+        return { resourceTemplates: LOCAL_RESOURCE_TEMPLATES };
+      }
+      case "resources/read": {
+        const uri = (params as { uri?: unknown } | undefined)?.uri;
+        if (typeof uri !== "string")
+          throw new McpProtocolError(-32_602, "resources/read needs a uri");
+        return { contents: [readLocalResource(knowledge(), uri)] };
+      }
+      case "prompts/list": {
+        return {
+          prompts: Object.entries(LOCAL_PROMPTS).map(([name, prompt]) => ({
+            name,
+            title: prompt.title,
+            description: prompt.description,
+            arguments: promptArguments(prompt.input),
+          })),
+        };
+      }
+      case "prompts/get": {
+        const { name, arguments: args } = (params ?? {}) as {
+          name?: unknown;
+          arguments?: unknown;
+        };
+        if (typeof name !== "string")
+          throw new McpProtocolError(-32_602, "prompts/get needs a prompt name");
+        return getLocalPrompt(knowledge(), name, args);
+      }
+      default: {
+        if (method.startsWith("notifications/")) return undefined;
+        throw new McpProtocolError(-32_601, `Method not found: ${method}`);
+      }
+    }
+  });
 
   await peer.closed;
+  options.signal?.removeEventListener("abort", stop);
   (await upstream)?.close();
 }
