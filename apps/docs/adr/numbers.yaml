@@ -1645,6 +1645,11 @@
   status: accepted
   owner: claude
   issue: STA-3192
+"0538":
+  slug: the-edge-as-a-thin-dispatcher
+  status: proposed
+  owner: claude
+  issue: STA-2793
 "0540":
   slug: one-classification-source-for-encryption-erasure-retention-and-masking
   status: proposed
