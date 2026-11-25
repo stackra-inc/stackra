@@ -19,11 +19,15 @@
  *          never locked (STA-2160); and a service with no migration gets an empty `.stackra/migration-safety.json`,
  *          which also replaces one left after the last migration is gone, so a missing file means gen has not run
  *          (STA-2866); and an app whose `src/` holds the `functions/` and `constants/` groups generates clean
- *          (STA-2937).
+ *          (STA-2937); and a service's compiled migrations and their Encore copies are committed output (STA-2788):
+ *          written deterministically, and a check fails on committed SQL edited by hand, on sources the committed SQL
+ *          has not caught up with, on a missing file and on a leftover one (which a write run deletes), while a
+ *          manifests pass leaves them alone.
  * Boundary: test only; writes the shop fixture under `.cache/` and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); ADR 0295 (decision 5); ADR 0159
- *                     (2026-10-23 note: the SHA-256 lock); STA-2160; ADR 0294 (amendment of 2026-11-30, STA-2937).
+ *                     (2026-10-23 note: the SHA-256 lock); STA-2160; ADR 0294 (amendment of 2026-11-30, STA-2937);
+ *                     STA-2788.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -606,5 +610,151 @@ describe("generate's migration lock (STA-2160)", () => {
       ".stackra/tests/migrations/0001_shop_0001_create_shops.up.sql",
     );
     expect(manifestOf(root)).not.toHaveProperty("migrations");
+  });
+});
+
+/**
+ * A fake `@stackra/database` whose `compileMigration` turns each `schema.create(table)` into one schema-qualified
+ * statement with an inverse, so a step compiles to an `.up.sql` and a `.down.sql`.
+ */
+const SCHEMA_DATABASE: Readonly<Record<string, string>> = {
+  "node_modules/@stackra/database/package.json": JSON.stringify({
+    name: "@stackra/database",
+    type: "module",
+    types: "./index.d.ts",
+    exports: { ".": { types: "./index.d.ts", default: "./index.js" } },
+  }),
+  "node_modules/@stackra/database/index.d.ts": [
+    "export interface SchemaBuilder { create(table: string): void }",
+    "export declare abstract class Migration { abstract up(schema: SchemaBuilder): void }",
+    "",
+  ].join("\n"),
+  "node_modules/@stackra/database/index.js": [
+    "export class Macro {}",
+    "export class Migration {}",
+    "export const compileMigration = (type, options) => {",
+    "  const tables = [];",
+    "  new type().up({ create: (table) => tables.push(table) });",
+    "  return {",
+    "    after: [],",
+    "    steps: tables.map((table) => ({",
+    '      sql: [`create table "${options.schema}"."${table}" ("id" text primary key)`],',
+    "      transactional: true,",
+    '      inverse: [`drop table "${options.schema}"."${table}"`],',
+    "    })),",
+    "  };",
+    "};",
+    "",
+  ].join("\n"),
+};
+
+/** A migration file whose one class, `<className>Migration`, creates `table`. */
+const classMigrationSource = (className: string, table: string): string =>
+  [
+    'import { Migration, type SchemaBuilder } from "@stackra/database";',
+    "",
+    `export class ${className}Migration extends Migration {`,
+    "  up(schema: SchemaBuilder): void {",
+    `    schema.create(${JSON.stringify(table)});`,
+    "  }",
+    "}",
+    "",
+  ].join("\n");
+
+/**
+ * A v3 service with one migration, so a full run writes the compiled stream and its Encore copy (the root runway's
+ * engine block is gone since 0.34.0; a v3 service gets its Encore output without one).
+ */
+function migratedService(first = classMigrationSource("CreateOrders", "orders")): string {
+  const root = writeFixtureMember("orders", {
+    "stackra.config.ts":
+      'import { defineService } from "@stackra/contracts";\n\nexport default defineService({});\n',
+    ...SCHEMA_DATABASE,
+    "src/modules/orders/database/migrations/0001-create-orders.migration.ts": first,
+  });
+  writeFileSync(join(dirname(root), "pnpm-workspace.yaml"), "packages:\n  - orders\n");
+  return root;
+}
+
+/** The compiled stream of the fixture service and its Encore copy. */
+const UP = ".stackra/migrations/0001_orders_0001_create_orders.up.sql";
+const DOWN = ".stackra/migrations/0001_orders_0001_create_orders.down.sql";
+const ENCORE_UP = "stackra-encore/orders/migrations/0001_orders_0001_create_orders.up.sql";
+
+describe("generate's committed compiled migrations (STA-2788)", () => {
+  it("writes the compiled stream and its Encore copy, then a check finds nothing to change", async () => {
+    const root = migratedService();
+    const first = await generate(root);
+    expect(first.errors).toEqual([]);
+    expect(first.changed).toEqual(expect.arrayContaining([UP, DOWN, ENCORE_UP]));
+    expect(readFileSync(join(root, UP), "utf8")).toContain(
+      'create table "orders"."orders" ("id" text primary key);',
+    );
+    expect(readFileSync(join(root, ENCORE_UP), "utf8")).toBe(readFileSync(join(root, UP), "utf8"));
+    // Deterministic: a second run and a check change nothing.
+    expect((await generate(root)).changed).toEqual([]);
+    expect((await generate(root, { check: true })).changed).toEqual([]);
+  });
+
+  it("fails a check when the committed SQL was edited by hand, and writes nothing", async () => {
+    const root = migratedService();
+    expect((await generate(root)).errors).toEqual([]);
+    // A hand edit to the committed SQL (what a deploy would apply) and to its Encore copy.
+    writeFileSync(join(root, UP), "drop table orders;\n");
+    writeFileSync(join(root, ENCORE_UP), "drop table orders;\n");
+    const check = await generate(root, { check: true });
+    expect(check.errors).toEqual([]);
+    expect(check.changed).toEqual(expect.arrayContaining([UP, ENCORE_UP]));
+    expect(readFileSync(join(root, UP), "utf8")).toBe("drop table orders;\n");
+  });
+
+  it("fails a check when the sources changed and the committed SQL did not catch up", async () => {
+    // The committed tree: SQL compiled from the earlier source.
+    const before = migratedService();
+    expect((await generate(before)).errors).toEqual([]);
+    // The same service after its migration changed (a fresh member: Node caches an imported migration by path).
+    const root = migratedService(classMigrationSource("CreateOrders", "purchases"));
+    expect((await generate(root)).errors).toEqual([]);
+    for (const path of [UP, DOWN, ENCORE_UP])
+      writeFileSync(join(root, path), readFileSync(join(before, path), "utf8"));
+    expect([...(await generate(root, { check: true })).changed].toSorted()).toEqual(
+      [UP, DOWN, ENCORE_UP].toSorted(),
+    );
+  });
+
+  it("fails a check when a compiled migration is not committed, unlike gitignored output (STA-1742)", async () => {
+    const root = migratedService();
+    expect((await generate(root)).errors).toEqual([]);
+    rmSync(join(root, UP));
+    rmSync(join(root, ENCORE_UP));
+    rmSync(join(root, ".stackra/gen"), { recursive: true, force: true });
+    const check = await generate(root, { check: true });
+    expect([...check.changed].toSorted()).toEqual([UP, ENCORE_UP].toSorted());
+  });
+
+  // A locked migration cannot be removed (STA-2160), so the leftovers are planted: a compiled file and its Encore copy
+  // that no migration produces any more, as a renumbering before the lock left them.
+  it("reports, then deletes, a compiled file and its Encore copy that no migration produces", async () => {
+    const root = migratedService();
+    expect((await generate(root)).errors).toEqual([]);
+    const stale = [
+      ".stackra/migrations/0002_orders_0002_create_refunds.up.sql",
+      "stackra-encore/orders/migrations/0002_orders_0002_create_refunds.up.sql",
+    ];
+    for (const path of stale)
+      writeFileSync(join(root, path), 'create table "orders"."refunds" ();\n');
+    expect((await generate(root, { check: true })).changed).toEqual(expect.arrayContaining(stale));
+    for (const path of stale) expect(existsSync(join(root, path)), path).toBe(true);
+    expect((await generate(root)).changed).toEqual(expect.arrayContaining(stale));
+    for (const path of stale) expect(existsSync(join(root, path)), path).toBe(false);
+  });
+
+  it("leaves the committed migrations alone in a manifests pass, which compiles none", async () => {
+    const root = migratedService();
+    expect((await generate(root)).errors).toEqual([]);
+    const manifests = await generate(root, { pass: "manifests" });
+    expect(manifests.changed).not.toContain(UP);
+    expect(existsSync(join(root, UP))).toBe(true);
+    expect(existsSync(join(root, ENCORE_UP))).toBe(true);
   });
 });
