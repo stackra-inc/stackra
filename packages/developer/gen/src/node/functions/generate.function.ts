@@ -39,9 +39,11 @@
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
  *           stackra-248) and their copies to `stackra-encore/<member>/migrations`, and removes any `.sql` file in
  *           either it did not produce; both are committed (STA-2788), so `--check` reports a stale, missing or
- *           leftover one, as it does the manifest. It locks them in the `migrations` section of
- *           `stackra.manifest.json` (each id and SHA-256, in apply order); a migration the committed lock names is frozen: changed, gone or out of place, it is
- *           refused, and a rule added since its lock only warns (STA-2160). A malformed lock is refused
+ *           leftover one, as it does the manifest. A package with migrations of its own also writes and commits their
+ *           compiled SQL to `src/node/database/compiled-migrations` (`emitPackageMigrations`), checked the same way.
+ *           It locks a service's migrations in the `migrations` section of `stackra.manifest.json` (each id and
+ *           SHA-256, in apply order); a migration the committed lock names is frozen: changed, gone or out of place,
+ *           it is refused, and a rule added since its lock only warns (STA-2160). A malformed lock is refused
  *           (`migration_lock_malformed`). A package's own migrations are checked but not locked: only a service's
  *           database applies them, so the lock of each service that hosts the package freezes them. Beside them it
  *           writes `.stackra/migration-safety.json`, the ADR 0159 class of each migration (`classifyMigrations`,
@@ -84,6 +86,7 @@ import { ENCORE_HOST_COMMITTED } from "#core/constants/encore-host-committed.con
 import { ENCORE_SERVICES_DIR } from "#core/constants/encore-services-dir.constant";
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
+import { PACKAGE_MIGRATIONS_DIR } from "#core/constants/package-migrations-dir.constant";
 import { PACKAGE_ENTITIES_FILE } from "#core/constants/package-entities-file.constant";
 import { ROOT_DTS_TSCONFIG } from "#core/constants/root-dts-tsconfig.constant";
 import { emitE2ePageFiles } from "#core/functions/emit-e2e-page-files.function";
@@ -231,9 +234,9 @@ const sqlFilesOf = (root: string, folder: string): string[] =>
     : [];
 
 /**
- * The `.sql` files in `.stackra/migrations` and in the Encore copy (`stackra-encore/<member>/migrations`) this run did
- * not produce (a renumbered or removed migration), deleted unless `check`, so no runner applies a stale file and none is
- * left committed; with `compiled` (a service's full run, where the migrations ran), also a leftover
+ * The `.sql` files in `.stackra/migrations`, in the Encore copy (`stackra-encore/<member>/migrations`) and in a
+ * package's committed `src/node/database/compiled-migrations` this run did not produce (a renumbered or removed
+ * migration), deleted unless `check`, so no runner applies a stale file and none is left committed; with `compiled` (a service's full run, where the migrations ran), also a leftover
  * `.stackra/gen/blueprint.ts`, which would import a deleted macro. `--check` reports them as changed. A manifests pass
  * compiles no migrations, so it leaves them alone (`full`). The
  * `.stackra/migration-safety.json` of a service is rewritten on every run, never left stale.
@@ -249,6 +252,7 @@ function staleMigrations(
   const kept = new Set(files.map((file) => file.path));
   const stale = [
     ...sqlFilesOf(root, MIGRATIONS_DIR),
+    ...sqlFilesOf(root, PACKAGE_MIGRATIONS_DIR),
     ...(compiled ? sqlFilesOf(root, `${encoreServiceFolder(member)}/migrations`) : []),
   ].filter((path) => !kept.has(path));
   if (compiled && !kept.has(BLUEPRINT_FILE) && existsSync(join(root, BLUEPRINT_FILE)))
