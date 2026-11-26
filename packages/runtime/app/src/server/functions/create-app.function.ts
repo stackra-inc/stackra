@@ -17,7 +17,8 @@
  *          hooks from running before the platform's SIGKILL (STA-2820). The configuration reads `process.env` with
  *          `STACKRA_ENVIRONMENT` set to the running environment from the one reader (`readEnvironment`), given what the
  *          platform reported to `providePlatformEnvironment` (`runningEnvironment`), so a configuration never sees an
- *          unset or misspelt environment and a deployment never boots as `dev` (STA-2844).
+ *          unset or misspelt environment and a deployment never boots as `dev` (STA-2844). The app carries boot's
+ *          `reporter`, so the generated adapter reports a call's unexpected error where shutdown failures go.
  * Boundary: no HTTP server of its own: Encore (generated into `stackra-encore`) serves, and reaches the member only
  *           through `handlers`. A boot error rejects, after the generated boot's failure aborts its signal and closes
  *           the container, so the entry's top-level await fails the process with nothing left open; so do dev
@@ -196,5 +197,6 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
     drain,
     close,
     handlers,
+    reporter,
   };
 }

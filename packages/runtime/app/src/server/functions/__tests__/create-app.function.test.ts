@@ -15,7 +15,8 @@
  *          answers anything but `dev` (a `test` run, a named deployment, a production platform that set no variable),
  *          before the generated boot runs and with the container shut down, even under a host override of
  *          `BearerConfig` that carries a free-string `environment = "dev"`; and they boot under `dev` (STA-2795,
- *          STA-2844).
+ *          STA-2844). The app carries the bound `ErrorReporter`, else the console reporter, for the adapters'
+ *          `answerFailure`.
  * Boundary: test only; boots real containers; `process.exit` is mocked and signals are emitted as events; the
  *           deadline tests fake only `setTimeout` and `clearTimeout`.
  * Runtime: node (vitest)
@@ -28,7 +29,7 @@ import type { Container, Wiring } from "@stackra/container";
 import { HealthIndicator, HealthStatus, Tracer } from "@stackra/contracts";
 import type { HealthReport, TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
 import { ConfigInvalidError } from "@stackra/config";
-import { isRefusal } from "@stackra/errors";
+import { isRefusal, MemoryErrorReporterDriver } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -36,6 +37,7 @@ import { vi } from "vitest";
 import { BearerConfig } from "#config/bearer.config";
 import { HttpConfig } from "#config/http.config";
 import { EdgeHeader } from "#contracts/enums/edge-header.enum";
+import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
 import { RequestGuard } from "#server/bases/request-guard.base";
 import { PLATFORM_ENVIRONMENT_HOST } from "#server/constants/platform-environment-host.constant";
 import { AppDrainingError } from "#server/errors/app-draining.error";
@@ -85,6 +87,25 @@ describe("createApp (server)", () => {
     expect(app.handlers.byKind.get("action")).toEqual([CancelOrderAction]);
     expect(app.handlers.byKind.get("service")).toEqual([LedgerService]);
     await app.close();
+  });
+
+  it("carries the bound ErrorReporter for the adapters, else the console reporter", async () => {
+    const fallback = await createApp(OrdersModule, { wiring });
+    expect(fallback.reporter).toBeInstanceOf(ConsoleErrorReporterDriver);
+    await fallback.close();
+    const bound = await createApp(OrdersModule, {
+      wiring: {
+        ...wiring,
+        drivers: [
+          {
+            port: ErrorReporter,
+            candidates: { memory: () => Promise.resolve(MemoryErrorReporterDriver) },
+          },
+        ],
+      },
+    });
+    expect(bound.reporter).toBeInstanceOf(MemoryErrorReporterDriver);
+    await bound.close();
   });
 
   it("answers the health routes through probe, with the given indicators", async () => {
@@ -304,11 +325,11 @@ describe("createApp (server)", () => {
 
   describe("drain deadline", () => {
     /** Keeps what the app reports. */
-    class MemoryErrorReporterDriver extends Driver(ErrorReporter) {
+    class RecordingErrorReporterDriver extends Driver(ErrorReporter) {
       static readonly errors: unknown[] = [];
 
       report(error: unknown): void {
-        MemoryErrorReporterDriver.errors.push(error);
+        RecordingErrorReporterDriver.errors.push(error);
       }
     }
 
@@ -322,14 +343,14 @@ describe("createApp (server)", () => {
       drivers: [
         {
           port: ErrorReporter,
-          candidates: { memory: () => Promise.resolve(MemoryErrorReporterDriver) },
+          candidates: { memory: () => Promise.resolve(RecordingErrorReporterDriver) },
         },
       ],
     };
 
     afterEach(() => {
       vi.useRealTimers();
-      MemoryErrorReporterDriver.errors.length = 0;
+      RecordingErrorReporterDriver.errors.length = 0;
     });
 
     it("stops waiting at 20 s by default, reports the calls still running and resolves", async () => {
@@ -341,12 +362,12 @@ describe("createApp (server)", () => {
       const draining = app.drain().then(() => (drained = true));
       await vi.advanceTimersByTimeAsync(19_999);
       expect(drained).toBe(false);
-      expect(MemoryErrorReporterDriver.errors).toEqual([]);
+      expect(RecordingErrorReporterDriver.errors).toEqual([]);
       await vi.advanceTimersByTimeAsync(1);
       await draining;
       expect(drained).toBe(true);
-      expect(MemoryErrorReporterDriver.errors).toHaveLength(1);
-      const [error] = MemoryErrorReporterDriver.errors;
+      expect(RecordingErrorReporterDriver.errors).toHaveLength(1);
+      const [error] = RecordingErrorReporterDriver.errors;
       expect(error).toBeInstanceOf(DrainTimeoutError);
       expect(error).toMatchObject({ pending: 2, timeoutSeconds: 20 });
       await app.close();
@@ -368,7 +389,7 @@ describe("createApp (server)", () => {
       expect(drained).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
       await draining;
-      expect(MemoryErrorReporterDriver.errors).toEqual([
+      expect(RecordingErrorReporterDriver.errors).toEqual([
         expect.objectContaining({ pending: 1, timeoutSeconds: 2 }),
       ]);
       await app.close();
@@ -383,7 +404,7 @@ describe("createApp (server)", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
       expect(LedgerService.closed).toBe(1);
-      expect(MemoryErrorReporterDriver.errors).toEqual([expect.any(DrainTimeoutError)]);
+      expect(RecordingErrorReporterDriver.errors).toEqual([expect.any(DrainTimeoutError)]);
     });
 
     it("reports nothing and leaves no timer when the calls settle in time", async () => {
@@ -403,7 +424,7 @@ describe("createApp (server)", () => {
       await slow;
       await draining;
       expect(vi.getTimerCount()).toBe(0);
-      expect(MemoryErrorReporterDriver.errors).toEqual([]);
+      expect(RecordingErrorReporterDriver.errors).toEqual([]);
       await app.close();
     });
   });

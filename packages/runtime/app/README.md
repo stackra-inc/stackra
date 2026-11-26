@@ -37,7 +37,7 @@ peers, each loaded only by the entry that needs it.
 | `verifyBearerToken`, `jwksKeySource`         | `.`         | Web Crypto JWT check (RS256, ES256) and an issuer's cached keys; Worker and API share |
 | `Contexts`                                   | `./react`   | the client contexts in graph order, with the locale and catalogues                    |
 | `registerContext`                            | `./react`   | a client package names the component of its context key                               |
-| `createApp`, `ServerApp`                     | `./server`  | `key`, `ready()`, `probe()`, `drain()`, `close()`, `handlers`; `/healthz`, `/readyz`  |
+| `createApp`, `ServerApp`                     | `./server`  | `key`, `ready()`, `probe()`, `drain()`, `close()`, `handlers`, `reporter`; `/healthz`, `/readyz` |
 | `providePlatformEnvironment`                 | `./server`  | the generated Encore `environment.ts` hands it Encore's report; it settles `STACKRA_ENVIRONMENT` through the one reader (STA-2844) |
 | `runningEnvironment`                         | `./server`  | the one reader's answer, with what the platform reported; a generated boot asks it before it seeds under `stackra dev` (V7) |
 | `Controller`                                 | `./server`  | `extends Controller({ path })`: a raw endpoint with `handle(request)`                 |
@@ -50,6 +50,7 @@ peers, each loaded only by the entry that needs it.
 | `nodeBodyStream`                             | `./server`  | a Node or Encore raw request's body as a web stream, with backpressure; `Readable.toWeb` crashes on Encore's `RawRequest` (STA-2794) |
 | `AppDrainingError`                           | `./server`  | the 503 refusal a draining server answers                                             |
 | `DrainTimeoutError`                          | `./server`  | reported (never thrown) when the drain deadline passes with calls still in flight     |
+| `answerRefusal`, `answerFailure`, `correlationIdOf` | `./server` | the error answers of every generated adapter (ADR 0140): a refusal's kind status and envelope; anything else reported once to `ErrorReporter` and answered 500 `internal`; one `correlationId` per request, on the envelope and the report |
 | `EdgeHeaderGuard`                            | `./server`  | the first server check: signed, fresh, unreplayed edge headers (ADR 0437)             |
 | `EdgeSignatureInvalidError`                  | `./server`  | the 401 refusal for a missing, wrong, stale or replayed edge signature                |
 | `MemoryEdgeSigningKeysDriver`                | `./server`  | the `memory` `EdgeSigningKeys` driver (tests, local runs)                             |
@@ -123,6 +124,18 @@ the values of the running environment, read through the same reader (`readEnviro
 name fails boot), to each configuration by its key. A runway value for a runtime-only field (one mapped to
 `STACKRA_ENVIRONMENT`, such as `actions.stores.environment`) fails boot, so runway can choose the action stores but
 never the environment that judges them (STA-2798).
+
+## Error answers (ADR 0140, STA-2048)
+
+Every generated HTTP adapter answers what a call throws instead of letting it reach Encore. A refusal answers its
+kind's status from `Enum.meta(ErrorKind, kind).httpStatus`, the one table (validation 400, unauthenticated 401,
+entitlement_required 402, forbidden 403, not_found 404, conflict 409, precondition_failed 412, rate_limited 429 with
+`Retry-After` and `RateLimit-*`, unavailable 503, internal 500), with its envelope. Anything else is reported once to
+`ServerApp.reporter` (the bound `ErrorReporter`, Sentry in production) and answered
+`500 { code: "internal", category: "internal", retryable: false, correlationId }`, never the message. Both carry the
+request's one `correlationId` (`correlationIdOf`: the edge's request id, else the `traceparent` trace id, else Encore's
+trace id, else a fresh `req_` id), and the report carries the same id (Sentry tag `correlation_id`), so a client's
+error names its report.
 
 ## Wiring sections
 
