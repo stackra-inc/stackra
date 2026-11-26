@@ -8,7 +8,8 @@
  *          claim, and `extend` keeps a held key for the window, takes a lapsed one again and refuses another body or a
  *          done key. Through the action pipeline (STA-2797), with and without a call isolation: a completion that fails
  *          rolls the action's row back with it, and a failure after the commit leaves the key done, so the retry
- *          replays and the row is written once.
+ *          replays and the row is written once. A `bigint` in the output is kept and replayed as its digit text
+ *          (STA-1414).
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers; the compiled 0002 migration creates the table.
  *           The pipeline runs with an allow-all access control, the database unit of work and, for the isolation
  *           case, a stand-in that opens one database transaction (the tenancy driver does that and more).
@@ -65,6 +66,21 @@ describe(PostgresIdempotencyStoreDriver, () => {
       fingerprint: "f2",
       done: true,
       output: { orderId: "ord_1" },
+    });
+  });
+
+  it("keeps a bigint in the output and replays it as its exact digit text", async () => {
+    await store().claim("a:-:usr_1:kb", "fb", Duration.hours(24));
+    await store().complete(
+      "a:-:usr_1:kb",
+      "fb",
+      { position: 9_007_199_254_740_993n },
+      Duration.hours(24),
+    );
+    expect(await store().claim("a:-:usr_1:kb", "fb", Duration.hours(24))).toEqual({
+      fingerprint: "fb",
+      done: true,
+      output: { position: "9007199254740993" },
     });
   });
 
@@ -224,7 +240,10 @@ class BrokenAfterCommit extends Driver(ReplicaReads) {
   }
 }
 
-/** Writes one order row; with `unkeepable` its output cannot be stored, so the completion fails. */
+/**
+ * Writes one order row; with `unkeepable` its output cannot be stored (a circular value, which JSON cannot hold; a
+ * `bigint` is kept as its digit text since STA-1414), so the completion fails.
+ */
 class PlaceOrderAction extends Action({
   key: "order.place",
   actors: [ActorKind.User],
@@ -232,12 +251,15 @@ class PlaceOrderAction extends Action({
 }) {
   unkeepable = false;
 
-  async handle(input: { id: string }): Promise<{ id: string; extra?: bigint }> {
+  async handle(input: { id: string }): Promise<{ id: string; extra?: object }> {
     // raw-sql: the action's own write, in its unit of work
     await postgres.database
       .em()
       .execute("insert into public.placed_orders (id) values (?)", [input.id]);
-    return this.unkeepable ? { id: input.id, extra: 1n } : { id: input.id };
+    if (!this.unkeepable) return { id: input.id };
+    const loop: { self?: object } = {};
+    loop.self = loop;
+    return { id: input.id, extra: loop };
   }
 }
 
@@ -289,7 +311,7 @@ describe("the action pipeline on the Postgres store (STA-2797)", () => {
       const id = `ord_fail_${isolated}`;
       const { action, place } = pipelineOf(isolated);
       action.unkeepable = true;
-      await expect(place(id, `k-fail-${isolated}`)).rejects.toThrow(/BigInt/);
+      await expect(place(id, `k-fail-${isolated}`)).rejects.toThrow(/circular/);
       expect(await placed(id)).toBe(0);
       action.unkeepable = false;
       expect(await place(id, `k-fail-${isolated}`)).toEqual({ id });

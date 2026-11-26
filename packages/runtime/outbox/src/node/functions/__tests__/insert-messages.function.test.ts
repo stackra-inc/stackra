@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `insertMessages`: one statement per batch with the rows as one bound JSON array (no value in
- *          the text), the scope columns read from the transaction's scope settings, and nothing sent for no messages.
+ *          the text), the scope columns read from the transaction's scope settings, and nothing sent for no messages;
+ *          a `bigint` field of an event is its exact digit text (STA-1414).
  * Boundary: test only; a stand-in entity manager records each statement. The SQL itself runs in the integration tier.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0078 (decision 4); ADR 0160.
@@ -60,6 +61,12 @@ describe(insertMessages, () => {
       },
       expect.objectContaining({ id: "evt_B", data: null }),
     ]);
+  });
+
+  it("writes a bigint field of an event as its exact digit text", async () => {
+    const { em, statements } = recordingEm();
+    await insertMessages(em, [{ ...MESSAGE, data: { position: 9_007_199_254_740_993n } }]);
+    expect(String(statements[0]?.params[0])).toContain('"data":{"position":"9007199254740993"}');
   });
 
   it("takes the scope from the transaction's scope settings", async () => {

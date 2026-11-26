@@ -14,7 +14,7 @@
  *          call gets none. An anonymous call acts in the tenant the edge signed (its visitor id kept), and in none
  *          without a signed one; a credential's tenant wins, and a token or API key for another tenant than the signed
  *          one is 403. A `stream: true` action answers its stream as server-sent events, holding the user's token
- *          until the stream ends.
+ *          until the stream ends. An output holding a `bigint` answers its exact digit text (STA-1414).
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`; the forwarding cases
  *           stub the authenticator and `fetch` and use throwaway token strings.
  * Runtime: node (vitest)
@@ -142,6 +142,28 @@ describe(serveGuardedCall, () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ echoed: { reason: "late", orderId: "ord_1" } });
     expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it("answers a bigint in the output as its exact digit text, at any depth", async () => {
+    const execute = vi.fn(async () => ({
+      position: 9_007_199_254_740_993n,
+      ledger: { least: -(2n ** 63n), positions: [2n ** 63n - 1n] },
+      rate: "12.50",
+    }));
+    const response = await serveGuardedCall({
+      request: new Request("https://api.example.test/ledgers/led_1"),
+      path: "/ledgers/:ledgerId",
+      maxBodyBytes: 1024,
+      anonymous: true,
+      guard: async () => undefined,
+      authenticate: async () => ({ actor: USER }),
+      execute,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    expect(await response.text()).toBe(
+      '{"position":"9007199254740993","ledger":{"least":"-9223372036854775808","positions":["9223372036854775807"]},"rate":"12.50"}',
+    );
   });
 
   it("refuses a body swapped after signing and never runs the call", async () => {

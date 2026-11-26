@@ -5,7 +5,7 @@
  *          completion writes the done record for the replay window; `extend` keeps the holder's claim (or a free key)
  *          held for the window and answers false over another call's claim or a done record; a release frees only the
  *          holder's claim, never a done record or a claim another call took after the lease lapsed, and a completion
- *          never overwrites one (STA-2797).
+ *          never overwrites one (STA-2797). A `bigint` in the output is kept as its digit text (STA-1414).
  * Boundary: test only; `iovalkey` is mocked by an in-memory server that runs the driver's three scripts by their shape
  *           (claim, write-while-held-by-prefix, delete-while-held-by-prefix), so no Valkey runs; the same scripts run
  *           against a real Valkey in the box proof of STA-2797. The URL is made up.
@@ -106,6 +106,26 @@ describe(ValkeyIdempotencyStoreDriver, () => {
       fingerprint: "fp",
       done: true,
       output: { orderId: "ord_1" },
+    });
+  });
+
+  it("keeps a bigint in the output as its exact digit text", async () => {
+    const store = new ValkeyIdempotencyStoreDriver(config());
+    await store.claim("k8", "fp", Duration.minutes(15), "h1");
+    await store.complete(
+      "k8",
+      "fp",
+      { position: 9_007_199_254_740_993n },
+      Duration.hours(24),
+      "h1",
+    );
+    expect(server.evals.at(-1)?.[2]).toBe(
+      '{"fingerprint":"fp","done":true,"output":{"position":"9007199254740993"}}',
+    );
+    await expect(store.claim("k8", "fp", Duration.minutes(15), "h2")).resolves.toEqual({
+      fingerprint: "fp",
+      done: true,
+      output: { position: "9007199254740993" },
     });
   });
 

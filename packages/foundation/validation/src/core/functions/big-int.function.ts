@@ -6,7 +6,9 @@
  * Boundary: decodes digit text with an optional `-`, a safe-integer JSON `number` (exact on every client) and a
  *           `bigint` (code-form values given to `X.create`). A number beyond `Number.MAX_SAFE_INTEGER` is refused,
  *           because it was rounded before it arrived, and a value outside the signed 64-bit range is refused, because
- *           the column cannot hold it. Authored code never calls it.
+ *           the column cannot hold it. Authored code never calls it. A runtime path that writes JSON without the
+ *           schema (an action's HTTP answer, the idempotency store, an outbox message) writes a `bigint` as the same
+ *           digit text through `@stackra/contracts`' `jsonText`, so this codec reads it back.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 26: the shape compiler maps platform types; a non-JSON value is a codec, as a
  *                     `Date` is); ADR 0133 (decision 2, as amended 2026-11-26: `bigint` is a shape type); STA-1414.

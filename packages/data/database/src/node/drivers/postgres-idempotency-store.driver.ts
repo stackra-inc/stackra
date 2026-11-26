@@ -18,7 +18,8 @@
  *           transaction whenever a `UnitOfWork` is bound, which this package binds), so no other call can take it over
  *           while it runs. `extend`, which the pipeline asks only of a store completed after the commit, therefore
  *           checks the fingerprint, not a holder.
- *           The output must be JSON-serialisable, as every action output is. Each claim also sweeps up to 100 expired
+ *           The output is written with `jsonText`, so a `bigint` in it is kept and replayed as its digit text, as
+ *           the HTTP answer carries it (STA-1414); anything else must be JSON-serialisable. Each claim also sweeps up to 100 expired
  *           keys, so the table stays bounded without a job. Raw SQL with every value bound (ADR 0160).
  * Runtime: node
  * Governing contract: ADR 0136 (decision 3: key, payload hash and result, 24 hours); ADR 0138 (as amended: the
@@ -28,7 +29,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { IdempotencyStore } from "@stackra/actions/contracts";
 import type { IdempotencyRecord } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
-import { Duration } from "@stackra/contracts";
+import { Duration, jsonText } from "@stackra/contracts";
 import type { StoredRefusal } from "@stackra/errors";
 
 import type { Database } from "#core/ports/database.port";
@@ -147,7 +148,7 @@ export class PostgresIdempotencyStoreDriver extends Driver(IdempotencyStore) {
           "on conflict (key) do update set fingerprint = excluded.fingerprint, done = true, output = excluded.output, " +
           "refusal = null, expires_at = excluded.expires_at, updated_at = now() " +
           `where (${KEYS}.done = false and ${KEYS}.fingerprint = excluded.fingerprint) or ${KEYS}.expires_at <= now()`,
-        [key, fingerprint, JSON.stringify(output ?? null), ms],
+        [key, fingerprint, jsonText(output), ms],
       );
     });
   }

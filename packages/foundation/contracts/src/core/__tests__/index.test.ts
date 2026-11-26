@@ -136,6 +136,7 @@ describe("@stackra/contracts", () => {
       "defineService",
       "defineWorker",
       "isPublicId",
+      "jsonText",
       "kmsKeyContext",
       "mintPublicId",
       "verifySignature",

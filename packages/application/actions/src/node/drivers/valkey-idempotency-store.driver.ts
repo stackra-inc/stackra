@@ -10,7 +10,8 @@
  *           no state of its own: `extend`, `complete` and `release` are scripts that act only while the stored value
  *           starts with this call's holder (or, for `extend` and `complete`, the key is free), so none touches a claim
  *           another call took after this one's lease lapsed, and a release never deletes a done record (STA-2797). The
- *           output must be JSON-serialisable, as every action output is. A command is retried once, then rejects. It
+ *           output is written with `jsonText`, so a `bigint` in it is kept and replayed as its digit text, as the
+ *           HTTP answer carries it (STA-1414); anything else must be JSON-serialisable. A command is retried once, then rejects. It
  *           cannot join a database transaction (`joinsTransaction` is false), so the pipeline `extend`s the claim to
  *           the replay window right before the commit (a lost claim rolls the call back), completes it after the
  *           commit, and refuses a call that joined an outer one (`idempotency_store_not_transactional`); use the
@@ -21,7 +22,7 @@
  *                     0173 (secrets by name); ADR 0294 (decision 16).
  */
 import { Driver } from "@stackra/container";
-import { Duration } from "@stackra/contracts";
+import { Duration, jsonText } from "@stackra/contracts";
 import type { StoredRefusal } from "@stackra/errors";
 import Valkey from "iovalkey";
 
@@ -131,7 +132,7 @@ export class ValkeyIdempotencyStoreDriver extends Driver(IdempotencyStore) {
       1,
       this.prefix + key,
       prefixOf(holder),
-      JSON.stringify(record),
+      jsonText(record),
       px(ttl),
     );
   }

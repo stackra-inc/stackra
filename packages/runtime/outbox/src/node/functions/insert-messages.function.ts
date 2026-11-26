@@ -8,11 +8,14 @@
  *           all. A write outside any scope stores no scope. `tenant_id` is never named: its default takes the
  *           transaction's `app.tenant_id`, so a row is the call's tenant's and never one from input; a write with no
  *           tenant is a platform row, which no tenant's erasure can rewrite, so it must carry no personal data. Nothing
- *           but the JSON array is bound, so no value reaches the statement text.
+ *           but the JSON array is bound, so no value reaches the statement text. The array is written with
+ *           `jsonText`, so a `bigint` field of an event is its digit text, which its `bigInt()` codec reads back
+ *           (STA-1414).
  * Runtime: node
  * Governing contract: ADR 0078 (decision 4); ADR 0160 (raw SQL is parameterised); ADR 0327 (decisions 3 and 9: the
- *                     scope settings).
+ *                     scope settings); ADR 0133 (decision 2, as amended 2026-11-26: `bigint` is digit text on the wire).
  */
+import { jsonText } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 
 import type { OutboxMessage } from "#contracts/index";
@@ -48,6 +51,6 @@ export async function insertMessages(
       "nullif(current_setting('app.scope_path', true), '')::ltree " +
       "from jsonb_to_recordset(?::jsonb) as m(id text, kind text, type text, data jsonb, meta jsonb, " +
       "occurred_at timestamptz, available_at timestamptz)",
-    [JSON.stringify(rows)],
+    [jsonText(rows)],
   );
 }

@@ -8,7 +8,8 @@
  *          a new or re-signed visitor carries the token back in a header and an httpOnly cookie; an API key's call
  *          carries its key's call options to the call; an anonymous call acts in the tenant the edge signed, and a
  *          credential whose tenant differs from it is 403), parse the input (JSON body, or the query string for
- *          GET and DELETE typed by the input schema, then the path parameters), run the call, and answer: output as 200 JSON, a refusal as its
+ *          GET and DELETE typed by the input schema, then the path parameters), run the call, and answer: output as 200 JSON (a
+ *          `bigint` in it as its digit text, `jsonText`, the wire form of the `bigInt()` codec), a refusal as its
  *          kind's status with its envelope, and a `stream: true` action's stream as server-sent events
  *          (`eventStreamResponse`), which still carries the visitor's token.
  * Boundary: a guard or authentication failure is one generic answer, 401 or 403 with the code `request_refused`, saying
@@ -20,10 +21,11 @@
  *           streamed call ends when its stream does.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order and the
- *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098.
+ *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0133
+ *                     (decision 2, as amended 2026-11-26: a `bigint` is digit text on the wire, STA-1414).
  */
 import { kindOf } from "@stackra/container";
-import { ActorKind, actingScopeId, Enum, mintPublicId } from "@stackra/contracts";
+import { ActorKind, actingScopeId, Enum, jsonText, mintPublicId } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 import {
   ErrorKind,
@@ -63,6 +65,11 @@ function invalidBody(): Response {
     { code: "invalid_body", category: "validation", retryable: false },
     { status: 400 },
   );
+}
+
+/** A call's output as its 200 JSON answer; a `bigint` in it is its digit text, never a `JSON.stringify` throw. */
+function answered(output: unknown): Response {
+  return new Response(jsonText(output), { headers: { "content-type": "application/json" } });
 }
 
 /** `response` carrying `visitor`'s token back, when it has one to carry. */
@@ -198,5 +205,5 @@ export async function serveGuardedCall(options: GuardedCallOptions): Promise<Res
     kindOf(options.action)?.options["stream"] === true
   )
     return carry(eventStreamResponse(output), visitor);
-  return carry(output instanceof Response ? output : Response.json(output ?? null), visitor);
+  return carry(output instanceof Response ? output : answered(output), visitor);
 }
