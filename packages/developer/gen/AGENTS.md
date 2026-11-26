@@ -404,6 +404,12 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
 - `service_side_effects_dropped` (STA-2794; its code and text name no vendor, plan item A48): a run that writes files under `stackra-encore/<member>/` refuses a
   package.json `"sideEffects": false`, which lets Encore's bundler drop their side-effect `import "./database"` (the
   service then boots with "no database url was provided"). A service never declares it.
+- `readRunwayQueues` (STA-2050): discovery reads each environment's `queues` block of a service's `runway.yaml` into
+  `MemberIR.queueSettings` (through `yamlValue`, for the same reason). `emitEncoreQueues` sets each queue's
+  subscription `ackDeadline` to the largest `visibilityTimeoutSeconds` any environment gives it (`queueAckDeadline`):
+  Encore parses subscription settings when it builds the app, so one value serves every environment. Encore always
+  dead-letters a subscription's message once its retries run out (a TypeScript subscription refuses a negative
+  `maxRetries`), so `checkQueueSettings` warns `queue_dlq_unsupported` for a `dlq: false` on a job queue.
 - `compileMigrations` (stackra-248, ADR 0159): a service's full run imports each migration file (Node 24 strips the
   types) and compiles it with the member's own `@stackra/database` `compileMigration`, so the classes and the compiler
   share one kind registry. Own migrations are `src/modules/<key>/database/migrations/`; a declared package's are its

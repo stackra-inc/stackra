@@ -9,10 +9,15 @@
  *           subscription names carry the member key (or are the ones the manifest locks or adopts, STA-2933), so two services' `default` queues never share a topic. Delivery
  *           is at least once: the worker's Idempotency-Key per job makes a repeat replay. The message body is the
  *           queued job as JSON; its `runAt` is read back into a date. Which driver publishes is runtime
- *           configuration; the topics cost nothing while no driver uses them.
+ *           configuration; the topics cost nothing while no driver uses them. A subscription's ack deadline is the
+ *           largest `visibilityTimeoutSeconds` the service's runway gives the queue in any environment
+ *           (`queueAckDeadline`), since Encore reads it when it builds the app; with none set, Encore's default
+ *           (30 seconds) applies. Encore always gives a subscription a dead-letter queue once its retries run out
+ *           (`checkQueueSettings` warns of a runway `dlq: false`).
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 1, 3 and 6: Encore Pub/Sub in SaaS); ADR 0266 (decision 4.3:
- *                     encore-pubsub); ADR 0136 (decision 3: jobs derive their Idempotency-Keys); ADR 0091 and 0124.
+ *                     encore-pubsub); ADR 0136 (decision 3: jobs derive their Idempotency-Keys); ADR 0091 and 0124;
+ *                     ADR 0296 (a member's runway sizes its own queues, STA-2050).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { camelCase } from "@stackra/support";
@@ -24,6 +29,7 @@ import { encoreSetupImports } from "#core/functions/encore-setup-imports.functio
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { jobQueues } from "#core/functions/job-queues.function";
+import { queueAckDeadline } from "#core/functions/queue-ack-deadline.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -47,6 +53,7 @@ export function emitEncoreQueues(
       name: encoreNameOf(manifest, "topic", `queue.${queue}`),
       subscription: encoreNameOf(manifest, "subscription", `queue.${queue}`),
       topic: camelCase(`queue_${queue.replaceAll(/[^A-Za-z0-9]+/g, "_")}`),
+      ackDeadline: queueAckDeadline(ir, queue),
     };
   });
   const header = generatedHeader({
@@ -76,7 +83,7 @@ export function emitEncoreQueues(
       "  return { ...job, runAt: new Date(job.runAt) };",
       "}",
       "",
-      ...rows.flatMap(({ queue, name, subscription, topic }) => [
+      ...rows.flatMap(({ queue, name, subscription, topic, ackDeadline }) => [
         `/** The jobs of the \`${queue}\` queue. */`,
         `export const ${topic} = new Topic<BrokerMessage>(${JSON.stringify(name)}, {`,
         '  deliveryGuarantee: "at-least-once",',
@@ -88,6 +95,8 @@ export function emitEncoreQueues(
         "    app.handlers.run(async (container) => {",
         "      await container.get(QueueWorkerService).process(jobOf(message));",
         "    }),",
+        // The runway's visibility timeout: how long a delivery runs before Encore hands it out again.
+        ...(ackDeadline === undefined ? [] : [`  ackDeadline: "${ackDeadline}s",`]),
         "});",
         "",
       ]),
