@@ -49,24 +49,28 @@ The Cloudflare edge gains `edge.rateLimit.exemptHosts`, which the zone's one coa
 - **P-001**: a packument read gets the row first and asks KV only for `packument:<form>:<name>:<rev>` — Validates: AC-001
 - **P-002**: every version insert, deprecation change and dist-tag insert, update or delete moves `rev` forward in its transaction; a refused write, a repeated deprecation and a read do not — Validates: AC-002
 - **P-003**: with every pre-write KV body put back after a publish, a dist-tag write or removal, or a deprecation, the next read shows the write, in both forms — Validates: AC-003
-- **P-004**: a miss calls `get` then a deferred `put` with `{ expirationTtl }` from the setting; no `delete` exists — Validates: AC-004
+- **P-004**: a miss calls `get` then a deferred `put` with `{ expirationTtl }` from the setting; a read calls no `delete` — Validates: AC-004
 - **P-005**: with KV `get` and `put` rejecting, the read answers 200 from D1 and the deferred task settles — Validates: AC-005
-- **P-006**: `rateLimitExpression` is `true` without exempt hosts and `not (http.host in {...})` (sorted, unique) with them; `zoneEdge` uses it — Validates: AC-006
+- **P-006**: `exemptHostsExpression` is null without exempt hosts and `http.host in {...}` (sorted, unique) with them; on Free and Pro `zoneEdge` keeps the per-IP rule's expression `true` and adds a `http_request_firewall_custom` rule `skip` with `phases: ["http_ratelimit"]` and that expression; none without exempt hosts or a rate limit — Validates: AC-006
+- **P-008**: with the unversioned keys of two packages stored, a publish, a dist-tag set or removal, or a deprecation of one package leaves neither of its keys and keeps the other package's; with KV `delete` rejecting, the publish answers 201, the failure is logged by kind and the next read shows the version — Validates: AC-008
 - **P-007**: a quoted, upper-case, single-label or wildcard host fails `parseRunway` at `edge.rateLimit.exemptHosts.<i>` — Validates: AC-007
 
 ## Architecture overview
 
 Read: `handlePackument` → `gate` → `packumentBody`: D1 `packages` row → KV `get` at the row's revision → on a miss,
 versions and dist-tags from D1, render, `defer(put with TTL)`. Write: the publish, dist-tag and deprecate paths keep
-their batches; the triggers bump `rev` inside them. Edge: `zoneEdge` → `rateLimitFor` (window and count) and
-`rateLimitExpression` (which hosts) → one `http_ratelimit` rule.
+their batches; the triggers bump `rev` inside them, and `forgetLegacyPackument` defers the delete of the package's
+two unversioned keys. Edge: `zoneEdge` → `rateLimitFor` (window and count) → one `http_ratelimit` rule matching
+`true`; `exemptHostsExpression` (which hosts) → one `http_request_firewall_custom` rule that skips that phase.
 
 ## Components and responsibilities
 
 - Migration 0018: `packages.rev` and its five triggers.
 - `packumentKey(name, abbreviated, rev)`, `packumentBody`: the revision key, D1 first, KV failures as misses.
+- `forgetLegacyPackument(deps, name)`: the deferred delete of the pre-STA-2154 keys after each write;
+  `logCacheFailure`: the shared log line.
 - `readSettings`, `RegistrySettings.packumentCacheSeconds`, `REGISTRY_PACKUMENT_CACHE_SECONDS` (at least 60).
-- `EDGE_SCHEMA.rateLimit.exemptHosts`, `rateLimitExpression`, `zoneEdge`; the runway mirror and its JSON Schema.
+- `EDGE_SCHEMA.rateLimit.exemptHosts`, `exemptHostsExpression`, `zoneEdge`; the runway mirror and its JSON Schema.
 
 ## Files and folders
 
@@ -78,6 +82,8 @@ workers/registry/wrangler.jsonc
 workers/registry/src/npm/packument-body.ts
 workers/registry/src/npm/packument-key.ts
 workers/registry/src/npm/forget-packument.ts (removed)
+workers/registry/src/npm/forget-legacy-packument.ts
+workers/registry/src/npm/log-cache-failure.ts
 workers/registry/src/publish/put-package.ts
 workers/registry/src/publish/write-dist-tag.ts
 workers/registry/src/store/registry-store.ts
@@ -92,7 +98,9 @@ workers/registry/src/http/__tests__/handle-request.test.ts
 packages/infrastructure/infra-cloudflare/README.md
 packages/infrastructure/infra-cloudflare/src/core/index.ts
 packages/infrastructure/infra-cloudflare/src/core/constants/edge-schema.constant.ts
-packages/infrastructure/infra-cloudflare/src/core/functions/rate-limit-expression.function.ts
+packages/infrastructure/infra-cloudflare/src/core/functions/exempt-hosts-expression.function.ts
+packages/infrastructure/infra-cloudflare/src/core/functions/rate-limit-expression.function.ts (removed, renamed)
+packages/infrastructure/infra-cloudflare/src/core/functions/__tests__/rate-limit-expression.function.test.ts (removed, renamed)
 packages/infrastructure/infra-cloudflare/src/node/functions/zone-edge.function.ts
 packages/infrastructure/infra-cloudflare/src/**/__tests__/ (the tests)
 packages/developer/runway/src/core/constants/edge-section-schema.constant.ts
@@ -108,7 +116,7 @@ tools/schemas/runway-root.schema.json
 
 ## Contracts
 
-- `@stackra/infra-cloudflare`: `EdgePolicy.rateLimit.exemptHosts?: string[]`; new export `rateLimitExpression(edge): string`.
+- `@stackra/infra-cloudflare`: `EdgePolicy.rateLimit.exemptHosts?: string[]`; new export `exemptHostsExpression(edge): string | null`.
 - `@stackra/runway`: root runway key `edge.rateLimit.exemptHosts` (array of lower-case host names), in the zod schema and
   `schema/root.json`.
 - Registry: the var `REGISTRY_PACKUMENT_CACHE_SECONDS`; HTTP unchanged.
@@ -128,8 +136,10 @@ per-IP limit: the managed WAF and bot settings still apply, and the registry's w
 - AC-001 to AC-005: `src/npm/__tests__/packument-cache.test.ts` and `handle-request.test.ts` (revert check: every cache
   test fails on main's code).
 - AC-002 on real D1: `wrangler d1 migrations apply --local` and trigger checks; end to end with `wrangler dev`.
-- AC-006: `rate-limit-expression.function.test.ts`, `zone-edge.function.test.ts` (fails on main's `zoneEdge`).
-- AC-007: `rate-limit-expression.function.test.ts`, `parse-runway.function.test.ts`, the JSON Schema parity test.
+- AC-006: `exempt-hosts-expression.function.test.ts`, `zone-edge.function.test.ts` (fails on main's `zoneEdge`
+  and on the first review's `not (http.host in {...})` rule).
+- AC-008: `packument-cache.test.ts` (fails with `forgetLegacyPackument` a no-op).
+- AC-007: `exempt-hosts-expression.function.test.ts`, `parse-runway.function.test.ts`, the JSON Schema parity test.
 
 ## Rollout
 
