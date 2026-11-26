@@ -1,8 +1,9 @@
 # Stackra file contract:
 # Purpose: the nightly unit tests of main (STA-2951): every member's vitest suite (`turbo run test`, which builds and
 #          gens what each needs first), so a regression that lands on main shows up the next morning instead of when
-#          someone next runs the suite. The Quality Gate runs no tests (owner decision 2026-11-03, STA-2083), so this
-#          is the track that catches one; it is advisory, never a required check, and blocks nothing.
+#          someone next runs the suite. The Quality Gate tests only the members a pull request affects plus gen,
+#          tenancy, identity, actions and database (STA-2705), so this is the track that catches a regression anywhere
+#          else; it is advisory, never a required check, and blocks nothing.
 # Boundary: unit tier only (`<subject>.test.ts`). Integration (`test:int`, Docker) and e2e stay on the testbed. The two
 #           members that use Uniwind Pro are left out, as in the gate; the Mobile apps job in ci.yml tests the app.
 # Secrets: none. No sops scope is decrypted, so turbo uses its local cache only.
