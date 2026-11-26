@@ -1645,6 +1645,11 @@
   status: accepted
   owner: claude
   issue: STA-3192
+"0539":
+  slug: release-cadence-the-1-0-bar-and-the-pro-offer
+  status: proposed
+  owner: claude
+  issue: STA-2865
 "0540":
   slug: one-classification-source-for-encryption-erasure-retention-and-masking
   status: proposed
