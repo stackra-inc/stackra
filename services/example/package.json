@@ -2,13 +2,16 @@
   "name": "@figentra/service-example",
   "version": "0.0.1",
   "private": true,
-  "description": "Example service.",
+  "description": "The reference example service: sign-in, a tenant-owned notes resource, events, listeners and a per-tenant scheduled job.",
   "keywords": [
+    "activity",
+    "events",
     "example",
-    "module",
+    "jobs",
+    "notes",
+    "reference",
     "stackra",
-    "starter",
-    "template"
+    "tenancy"
   ],
   "homepage": "https://github.com/stackra-inc/stackra/tree/main/services/example#readme",
   "bugs": {
@@ -29,6 +32,25 @@
       "./src/*.tsx",
       "./src/*/index.ts"
     ],
+    "#config/*": [
+      "./src/config/*",
+      "./src/config/*.ts",
+      "./src/config/*.tsx",
+      "./src/config/*/index.ts"
+    ],
+    "#contracts/*": [
+      "./src/contracts/*",
+      "./src/contracts/*.ts",
+      "./src/contracts/*.tsx",
+      "./src/contracts/*/index.ts"
+    ],
+    "#modules/*": [
+      "./src/modules/*",
+      "./src/modules/*.ts",
+      "./src/modules/*.tsx",
+      "./src/modules/*/index.ts"
+    ],
+    "#assets/*": "./assets/*",
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -36,30 +58,61 @@
       "./.stackra/gen/*/index.ts"
     ]
   },
+  "exports": {
+    "./assets/*": "./assets/*"
+  },
   "scripts": {
-    "dev": "node --watch src/main.ts",
-    "start": "node src/main.ts",
-    "build": "tsdown",
-    "gen": "stackra gen",
-    "typecheck": "tsc --noEmit",
-    "lint": "oxlint .",
+    "dev": "stackra dev",
+    "build": "stackra build",
+    "typecheck": "stackra typecheck",
+    "lint": "stackra lint",
+    "test": "stackra test",
+    "test:int": "stackra test --tier int",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "clean": "rm -rf dist .turbo"
+    "clean": "rm -rf dist coverage .turbo .stackra"
   },
   "dependencies": {
+    "@stackra/actions": "workspace:*",
+    "@stackra/app": "workspace:*",
+    "@stackra/console": "workspace:*",
     "@stackra/container": "workspace:*",
-    "encore.dev": "1.58.10"
+    "@stackra/contracts": "workspace:*",
+    "@stackra/database": "workspace:*",
+    "@stackra/entitlements": "workspace:*",
+    "@stackra/errors": "workspace:*",
+    "@stackra/events": "workspace:*",
+    "@stackra/iam": "workspace:*",
+    "@stackra/locking": "workspace:*",
+    "@stackra/model": "workspace:*",
+    "@stackra/outbox": "workspace:*",
+    "@stackra/queue": "workspace:*",
+    "@stackra/scheduler": "workspace:*",
+    "@stackra/scope": "workspace:*",
+    "@stackra/tenancy": "workspace:*",
+    "@stackra/validation": "workspace:*",
+    "encore.dev": "1.58.10",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "catalog:",
+    "@electric-sql/pglite-pgvector": "catalog:",
+    "@faker-js/faker": "catalog:",
+    "@mikro-orm/pglite": "catalog:",
     "@stackra/cli": "workspace:*",
+    "@stackra/config": "workspace:*",
+    "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
+    "@stackra/vitest-config": "workspace:*",
+    "@testcontainers/postgresql": "catalog:",
     "@types/node": "catalog:",
     "oxfmt": "catalog:quality",
     "oxlint": "catalog:quality",
+    "testcontainers": "catalog:",
     "tsdown": "catalog:build",
-    "typescript": "catalog:build"
+    "typescript": "catalog:build",
+    "vitest": "catalog:quality"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -70,7 +123,6 @@
     "runtimes": [
       "node"
     ],
-    "summary": "Read or copy it as the reference layout of a Stackra service (an entry plus the root module named in stackra.module); it holds no business logic.",
-    "module": "./src/example.module.ts"
+    "summary": "The reference example service: a tenant-owned notes resource through the actions pipeline (permissions, validation, idempotency, integration events) and an activity feed fed by listeners, read over HTTP and as an MCP tool, with a daily per-tenant retention job through the queue; read or copy it for the shape of a complete service."
   }
 }
