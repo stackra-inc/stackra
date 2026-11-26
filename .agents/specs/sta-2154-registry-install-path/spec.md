@@ -64,20 +64,13 @@
 
 ## Acceptance criteria
 
-- **AC-001**: WHEN a packument is read, THE registry SHALL read the package row from D1 first and use the KV key
-  `packument:<full|abbreviated>:<name>:<rev>`, where `rev` is the row's `packages.rev`.
-- **AC-002**: WHEN a version row is written, a version's deprecation changes, or a dist-tag is set, moved or removed,
-  D1 SHALL bump `packages.rev` in the same transaction (triggers of migration 0018, whatever code writes), and a
-  refused write or a read SHALL leave it unchanged.
-- **AC-003**: WHILE KV still holds the body cached before such a write (another location's copy, or a racing miss that
-  stored it after the write), THE next packument read SHALL show the write.
-- **AC-004**: WHEN a packument is rendered on a miss, THE registry SHALL store it after the answer with
-  `expirationTtl` = `REGISTRY_PACKUMENT_CACHE_SECONDS` (at least 60, 86400 by default), and SHALL never delete a key.
+- **AC-001**: WHEN a packument is read, THE registry SHALL read the package row from D1 first and use the KV key `packument:<full|abbreviated>:<name>:<rev>`, where `rev` is the row's `packages.rev`.
+- **AC-002**: WHEN a version row is written or deprecated or a dist-tag is set or moved or removed, THE registry database SHALL bump `packages.rev` in the same transaction (the triggers of migration 0018, whatever code writes), and SHALL leave it unchanged for a refused write or a read.
+- **AC-003**: WHILE KV still holds a body cached before such a write (another location's copy or a racing miss that stored it after the write), THE registry SHALL show the write on the next packument read.
+- **AC-004**: WHEN a packument is rendered on a miss, THE registry SHALL store it after the answer with `expirationTtl` = `REGISTRY_PACKUMENT_CACHE_SECONDS` (at least 60, 86400 by default), and SHALL never delete a key.
 - **AC-005**: IF a KV read or write fails, THEN THE registry SHALL answer from D1 and log the failure's kind only.
-- **AC-006**: WHERE the root runway sets `edge.rateLimit.exemptHosts`, THE zone's coarse per-IP rule SHALL match every
-  request but those to the listed hosts (`not (http.host in {...})`, sorted, once each); without it, `true`.
-- **AC-007**: IF an exempt host is not a lower-case DNS host name, THEN `parseRunway` SHALL fail naming
-  `edge.rateLimit.exemptHosts.<index>`, so nothing else reaches the rule's expression.
+- **AC-006**: WHERE the root runway sets `edge.rateLimit.exemptHosts`, THE zone's coarse per-IP rule SHALL match every request but those to the listed hosts (`not (http.host in {...})`, sorted, once each); without it, `true`.
+- **AC-007**: IF an exempt host is not a lower-case DNS host name, THEN THE runway parser SHALL fail naming `edge.rateLimit.exemptHosts.<index>`, so nothing else reaches the rule's expression.
 
 ## Compatibility and migration
 
