@@ -27,7 +27,7 @@ and `yaml`.
 | Command                                                   | Does                                                                                                                                      |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
-| `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
+| `stackra new <tooling\|app:*> <name>`                     | a template kind, from the templates the CLI ships (`--description`, `--summary`); `--dry-run` writes nothing for any kind                 |
 | `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--member`, `--dry-run`)     |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
 | `stackra gen --adopt-existing-migrations`                 | once, when upgrading a 0.33 app: each service with no migration lock locks its own applied migrations (`grandfathered` when banned)       |
