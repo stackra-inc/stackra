@@ -8,6 +8,7 @@
  *          `CallAuthenticator` (the generated Encore auth handler's check, API keys included) with its call types,
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
  *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
+ *          the error answers every adapter writes (`answerRefusal`, `answerFailure`, `correlationIdOf`; ADR 0140),
  *          `servedCallOptions` (the scope a signed-in caller's served call acts in, STA-3274) with its type,
  *          `resolveCallerScope` (the one scope resolution every server transport asks, STA-3274) with
  *          `SCOPE_RESPONSE_HEADER` (the `Stackra-Scope` answer header naming where a served call ran),
@@ -47,7 +48,10 @@ export { BearerTokenInvalidError } from "#server/errors/bearer-token-invalid.err
 export { CsrfTokenInvalidError } from "#server/errors/csrf-token-invalid.error";
 export { EdgeSignatureInvalidError } from "#server/errors/edge-signature-invalid.error";
 export { OriginNotAllowedError } from "#server/errors/origin-not-allowed.error";
+export { answerFailure } from "#server/functions/answer-failure.function";
+export { answerRefusal } from "#server/functions/answer-refusal.function";
 export { apiCacheControl } from "#server/functions/api-cache-control.function";
+export { correlationIdOf } from "#server/functions/correlation-id-of.function";
 export { corsHeaders } from "#server/functions/cors-headers.function";
 export { createApp } from "#server/functions/create-app.function";
 export { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
