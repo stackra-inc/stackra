@@ -55,6 +55,13 @@ export interface Blueprint {
    */
   decimal: (name: string, precision: number, scale: number) => ColumnDefinition;
 
+  /**
+   * A `double precision` float, for a measured value a JavaScript `number` holds as it is (a weight, a score, a
+   * ratio): the column of an `@Num` number field, which `stackra db diff` maps here. Never for an exact amount: that is
+   * `decimal` (a `Decimal` field) or `money` (STA-1414).
+   */
+  double: (name: string) => ColumnDefinition;
+
   /** Adds a `boolean` column. */
   boolean: (name: string) => ColumnDefinition;
 

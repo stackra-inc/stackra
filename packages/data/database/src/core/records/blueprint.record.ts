@@ -246,6 +246,11 @@ export class BlueprintRecord {
     return this.add(new ColumnRecord(name, `numeric(${precision}, ${scale})`));
   }
 
+  /** Implements `Blueprint.double`, documented there. */
+  double(name: string): ColumnDefinition {
+    return this.add(new ColumnRecord(name, "double precision"));
+  }
+
   /** Implements `Blueprint.boolean`, documented there. */
   boolean(name: string): ColumnDefinition {
     return this.add(new ColumnRecord(name, "boolean"));

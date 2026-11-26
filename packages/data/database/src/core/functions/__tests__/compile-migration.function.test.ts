@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `compileMigration`: the SQL and inverses of the template's migration shapes (create with
- *          trait, money, bigint, decimal, enum, link and foreign-key columns; the AppendOnly revoke; expand steps; online indexes; raw statements with `after`),
+ *          trait, money, bigint, decimal, double, enum, link and foreign-key columns; the AppendOnly revoke; expand steps; online indexes; raw statements with `after`),
  *          macros installed by name, the generated equality, equals-or-unset, ancestor and inherited row-level-security policies, the
  *          scope-tree columns with their GiST index, generated columns, and every safety refusal (missing nullability or comment,
  *          NOT NULL without a default, non-concurrent index on an existing table, concurrent index on a new one,
@@ -592,6 +592,24 @@ describe(compileMigration, () => {
     const [step] = compileMigration(CreateReadingsMigration, { schema: "meters" }).steps;
     expect(step?.sql.join("\n")).toContain('"amount_minor" bigint not null');
     expect(step?.sql.join("\n")).toContain('"value" numeric(12, 4) not null');
+  });
+
+  it("writes a double precision column, the column of an @Num number (STA-1414)", () => {
+    class CreateWeighingsMigration extends Migration {
+      up(schema: SchemaBuilder): void {
+        schema.create("weighings", (t: Blueprint) => {
+          t.double("weight").notNull().comment("The measured weight in kilograms.");
+        });
+        schema.table("readings", (t: Blueprint) => {
+          t.double("ratio").nullable().comment("An optional measured ratio.");
+        });
+      }
+    }
+    const sql = compileMigration(CreateWeighingsMigration, { schema: "meters" })
+      .steps.flatMap((step) => step.sql)
+      .join("\n");
+    expect(sql).toContain('"weight" double precision not null');
+    expect(sql).toContain('add column "ratio" double precision');
   });
 
   it.each([

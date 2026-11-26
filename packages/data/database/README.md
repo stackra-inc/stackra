@@ -217,8 +217,9 @@ a column the same blueprint adds, twice for one column, or when it changes nothi
 blueprint's added columns.
 
 Besides `integer` (32-bit), `t.bigint(name)` is a 64-bit count or minor-unit amount outside `money`, and
-`t.decimal(name, precision, scale)` an exact `numeric` reading or bound (precision 1 to 1000, scale 0 to precision);
-money is always `t.money`.
+`t.decimal(name, precision, scale)` an exact `numeric` reading or bound (precision 1 to 1000, scale 0 to precision),
+and `t.double(name)` a `double precision` float, the column of an `@Num` number (a weight, a score; STA-1414); money is
+always `t.money`.
 
 ### Running migrations
 
