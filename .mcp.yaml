@@ -47,36 +47,45 @@ mcpServers:
   context7:
     command: "./tools/scripts/mcp.sh"
     args:
+      - --env
+      - CONTEXT7_API_KEY
+      - --
       - npx
       - -y
-      - "@upstash/context7-mcp@latest"
-      - --api-key
-      - $CONTEXT7_API_KEY
+      - "@upstash/context7-mcp@4.9.0"
   sanity:
     type: http
     url: "https://mcp.sanity.io"
   github:
     command: "./tools/scripts/mcp.sh"
     args:
+      - --env
+      - GITHUB_PERSONAL_ACCESS_TOKEN
+      - --
       - npx
       - -y
-      - mcp-remote@latest
+      - mcp-remote@0.17.1
       - "https://api.githubcopilot.com/mcp/"
-      - --header
-      - "Authorization:Bearer $GITHUB_PERSONAL_ACCESS_TOKEN"
+      - --header-file
+      - tools/scripts/mcp-github.headers
   stripe:
     command: "./tools/scripts/mcp.sh"
     args:
+      - --env
+      - STRIPE_SECRET_KEY
+      - --
       - npx
       - -y
-      - "@stripe/mcp"
-      - --api-key=$STRIPE_SECRET_KEY
+      - "@stripe/mcp@0.3.4"
   resend:
     command: "./tools/scripts/mcp.sh"
     args:
+      - --env
+      - RESEND_API_KEY
+      - --
       - npx
       - -y
-      - resend-mcp@latest
+      - resend-mcp@2.30.0
   elevenlabs:
     type: http
     url: "https://api.elevenlabs.io/v1/mcp"
