@@ -8,7 +8,8 @@
  *          `.stackra/site/` gen assembles, or in `src/` for a docs app not yet moved to that layout, STA-1316),
  *          and vitest, tsc
  *          and oxlint everywhere (`--tier int` runs the `.stackra/vitest.int.config.ts` gen writes for a member with an
- *          `.int.test.ts`). Each tool reads the config gen wrote into `.stackra/` when there is one, otherwise the
+ *          `.int.test.ts`, `--tier contract` the `.stackra/vitest.contract.config.ts` it writes for one with a
+ *          `.contract.test.ts`). Each tool reads the config gen wrote into `.stackra/` when there is one, otherwise the
  *          member-root config it finds itself. A service's dev run never opens the runtime's dashboard in a browser
  *          (`--browser=never`), serves on the gateway port of the dev facts `stackra dev` wrote (`--port`, so a lane
  *          above 0 gets its shifted port), is called `the service runtime` in the CLI's messages and has the runtime's
@@ -50,8 +51,8 @@ const WEB_TARGETS = new Set(["web", "pwa"]);
 /** The targets Expo and Maestro serve. */
 const NATIVE_TARGETS = new Set(["ios", "android"]);
 
-/** The test tiers a member command runs; the other tiers of ADR 0182 run under their own tasks. */
-const TIERS = new Set(["unit", "int", "e2e"]);
+/** The test tiers a member command runs; the load tier of ADR 0182 runs under its own task. */
+const TIERS = new Set(["unit", "int", "contract", "e2e"]);
 
 /**
  * Where `stackra dev` writes the resolved dev facts, under the workspace root. `@stackra/runway` keeps the same path
@@ -171,17 +172,17 @@ export function resolveTool(
     case "test": {
       const tier = options.tier ?? "unit";
       if (!TIERS.has(tier))
-        throw new CliUsageError(`unknown tier: ${tier} (expected unit, int or e2e)`);
+        throw new CliUsageError(`unknown tier: ${tier} (expected unit, int, contract or e2e)`);
       if (tier === "unit") return at("vitest", ["run", ...config("vitest.config.ts")]);
-      if (tier === "int") {
-        // Gen writes this config for a package or service that has an `.int.test.ts`; nobody authors one.
+      if (tier === "int" || tier === "contract") {
+        // Gen writes this config for a package or service that has an `.<tier>.test.ts`; nobody authors one.
+        const what = tier === "int" ? "integration" : "contract";
         if (layout !== "package" && layout !== "service")
-          return refuse("integration tests run in a package or a service");
-        return existsSync(join(root, ".stackra", "vitest.int.config.ts"))
-          ? at("vitest", ["run", ...config("vitest.int.config.ts")])
-          : refuse(
-              "gen wrote no .stackra/vitest.int.config.ts, so the member has no `.int.test.ts`",
-            );
+          return refuse(`${what} tests run in a package or a service`);
+        const file = `vitest.${tier}.config.ts`;
+        return existsSync(join(root, ".stackra", file))
+          ? at("vitest", ["run", ...config(file)])
+          : refuse(`gen wrote no .stackra/${file}, so the member has no \`.${tier}.test.ts\``);
       }
       if (layout === "package") {
         // Gen writes this config for a package that has a `<name>.e2e.page.tsx`; nobody authors one.

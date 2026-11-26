@@ -63,6 +63,11 @@
       "types": "./dist/int.d.ts",
       "default": "./dist/int.js"
     },
+    "./contract": {
+      "@stackra/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
+    },
     "./generated": {
       "@stackra/source": "./src/generated.ts",
       "types": "./dist/generated.d.ts",

@@ -2,7 +2,8 @@
 # Purpose: the Quality Gate, the one required check on every pull request to main, every merge-queue
 #          group commit (merge_group, ADR 0166 CI3) and every push to main (workflow lint, OSV dependency scan,
 #          install, Linear key check, format, lint, typecheck, build, service gen (`stackra gen`, so each service's
-#          .stackra/migrations exists), committed manifests match gen (STA-2036), migration lint (Squawk), validate, env names (`runway env check`), boundaries, knip, secrets scan, agent sync),
+#          .stackra/migrations exists), committed manifests match gen (STA-2036), HTTP contracts (`stackra contract`,
+#          oasdiff, STA-2837), migration lint (Squawk), validate, env names (`runway env check`), boundaries, knip, secrets scan, agent sync),
 #          plus `Dependency Review` on pull requests. No tests: unit, integration (`test:int`) and e2e run on the box
 #          (owner decision 2026-11-03, STA-2064; AGENTS.md, "Tests run on the box"). On a pull request or a merge-queue
 #          group, typecheck and build run for the members the change affects (turbo `--affected` against the base
@@ -109,6 +110,7 @@ jobs:
           version: 2026.11.4
           install_args: >-
             node pnpm gitleaks shfmt aqua:rhysd/actionlint aqua:zizmorcore/zizmor aqua:google/osv-scanner
+            github:oasdiff/oasdiff
 
       # ADR 0019, ADR 0168 (Enforcement), STA-311: every workflow parses and type-checks (actionlint, with shellcheck
       # on each `run:`), and passes zizmor's security audits, including the hash pin of every `uses:`
@@ -224,6 +226,13 @@ jobs:
             echo "::error title=Stale manifests::run pnpm gen and commit the stackra.manifest.json and entities.gen.ts files above"
             exit 1
           fi
+
+      # ADR 0182 d4 (STA-2837): the contract tier's oasdiff check. Each member's HTTP contract (the OpenAPI projection of
+      # its stackra.manifest.json, checked fresh by the step above) against the same member on the base branch: a PR
+      # checks out its merge into main, so HEAD~1 is main. A breaking change fails unless an unexpired entry of
+      # tools/contract/accepted-breaks.yaml names it. The CLI dist comes from the Build step.
+      - name: HTTP contracts (oasdiff)
+        run: node packages/developer/cli/dist/stackra.mjs contract --base HEAD~1
 
       # ADR 0159 d3 (stackra-251): Squawk lints the SQL gen compiled into each service's .stackra/migrations. A file
       # opening with `-- stackra:transactional=false` runs outside a transaction (concurrent indexes); every other file
