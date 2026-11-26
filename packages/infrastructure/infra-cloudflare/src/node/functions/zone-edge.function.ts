@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `zoneEdge(args)`, the runway edge on one zone: the TLS settings (minimum version, HTTPS only, HSTS when the
- *          runway asks), the plan's managed WAF ruleset, the coarse per-IP rate limit (less the runway's exempt
- *          hosts, STA-1919) followed by any per-shopper
- *          limits of a storefront's hot items, the cache bypass on the API host and the bot protection.
+ *          runway asks), the plan's managed WAF ruleset, the coarse per-IP rate limit followed by any per-shopper
+ *          limits of a storefront's hot items, a custom rule that lets the runway's exempt hosts skip that rate-limit
+ *          phase (STA-1919), the cache bypass on the API host and the bot protection.
  * Boundary: declares Pulumi resources only; the rules come from `parseEdge` and `rateLimitFor`. Each ruleset is the
  *           zone's entry point for its phase, so a zone whose phase entry point was made by hand imports it first.
  *           Per-area and per-plan application limits are the service pipeline's (ADR 0217 decision 2).
@@ -24,7 +24,7 @@ import { BotMode } from "#core/enums/bot-mode.enum";
 import { WafMode } from "#core/enums/waf-mode.enum";
 import { ZonePlan } from "#core/enums/zone-plan.enum";
 import { ZonePolicy } from "#core/enums/zone-policy.enum";
-import { rateLimitExpression } from "#core/functions/rate-limit-expression.function";
+import { exemptHostsExpression } from "#core/functions/exempt-hosts-expression.function";
 import { rateLimitFor } from "#core/functions/rate-limit-for.function";
 import type { EdgePolicy } from "#core/types/edge-policy.type";
 import type { ShopperLimitRule } from "#core/types/shopper-limit-rule.type";
@@ -116,7 +116,7 @@ export function zoneEdge(args: {
       : [
           {
             action: "block",
-            expression: rateLimitExpression(edge),
+            expression: "true",
             description:
               "Coarse per-IP limit; per-area limits are the service pipeline's (ADR 0217)",
             ratelimit: {
@@ -130,6 +130,18 @@ export function zoneEdge(args: {
     ...shopperRules.map((rule) => ({ ...rule, ratelimit: { ...rule.ratelimit } })),
   ];
   if (limits.length > 0) ruleset("rate-limit", "http_ratelimit", ...limits);
+  // A Free zone's rate-limiting rule may test only the path and the verified-bot flag, so the exempt hosts are left
+  // out by a custom rule, which takes `http.host` and the skip action on every plan, and runs before the rate-limit
+  // phase (STA-1919). It skips the whole phase on those hosts, a storefront's per-shopper rules included.
+  const exempt = exemptHostsExpression(edge);
+  if (exempt !== null && limits.length > 0)
+    ruleset("rate-limit-exempt", "http_request_firewall_custom", {
+      action: "skip",
+      actionParameters: { phases: ["http_ratelimit"] },
+      expression: exempt,
+      description:
+        "Exempt hosts skip the coarse per-IP limit: machine traffic with its own guard (STA-1919)",
+    });
   if (edge.apiHost !== undefined)
     ruleset("cache-bypass", "http_request_cache_settings", {
       action: "set_cache_settings",

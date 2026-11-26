@@ -28,12 +28,12 @@ export { customHostnameRequest } from "#core/functions/custom-hostname-request.f
 export { customHostnameState } from "#core/functions/custom-hostname-state.function";
 export { devPortsOf } from "#core/functions/dev-ports-of.function";
 export { edgeKvKey } from "#core/functions/edge-kv-key.function";
+export { exemptHostsExpression } from "#core/functions/exempt-hosts-expression.function";
 export { loginDirectoryHandler } from "#core/functions/login-directory-handler.function";
 export { loginDirectoryKvRequest } from "#core/functions/login-directory-kv-request.function";
 export { parseCloudflareStack } from "#core/functions/parse-cloudflare-stack.function";
 export { parseEdge } from "#core/functions/parse-edge.function";
 export { parseStorefront } from "#core/functions/parse-storefront.function";
-export { rateLimitExpression } from "#core/functions/rate-limit-expression.function";
 export { rateLimitFor } from "#core/functions/rate-limit-for.function";
 export { regionalHostnameRequest } from "#core/functions/regional-hostname-request.function";
 export { shopperLimitRules } from "#core/functions/shopper-limit-rules.function";

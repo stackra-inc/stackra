@@ -147,30 +147,63 @@ describe("zoneEdge", () => {
     );
   });
 
-  it("leaves the runway's exempt hosts out of the per-IP limit (STA-1919)", async () => {
-    const edge = parseEdge(
-      rootRunway({
-        edge: {
-          ...TEMPLATE_EDGE,
-          rateLimit: {
-            perIp: { requests: 600, periodSeconds: 60 },
-            exemptHosts: ["npm.stackra.figentra.com"],
+  it.each(["free", "pro"] as const)(
+    "lets the runway's exempt hosts skip the per-IP limit with a plan-legal rule on %s (STA-1919)",
+    async (plan) => {
+      const edge = parseEdge(
+        rootRunway({
+          edge: {
+            ...TEMPLATE_EDGE,
+            rateLimit: {
+              perIp: { requests: 600, periodSeconds: 60 },
+              exemptHosts: ["npm.stackra.figentra.com"],
+            },
           },
-        },
+        }),
+      );
+      await settled(zoneEdge({ name: "figentra.com", zoneId: "zone-1", plan, edge }));
+
+      // A Free zone's rate-limiting rule may test only the path and the verified-bot flag: never `http.host`.
+      expect(rulesets()["figentra.com-rate-limit"]).toMatchObject({
+        phase: "http_ratelimit",
+        rules: [{ action: "block", expression: "true" }],
+      });
+      expect(rulesets()["figentra.com-rate-limit-exempt"]).toEqual({
+        zoneId: "zone-1",
+        kind: "zone",
+        name: "figentra.com rate-limit-exempt",
+        phase: "http_request_firewall_custom",
+        rules: [
+          {
+            enabled: true,
+            action: "skip",
+            actionParameters: { phases: ["http_ratelimit"] },
+            expression: 'http.host in {"npm.stackra.figentra.com"}',
+            description:
+              "Exempt hosts skip the coarse per-IP limit: machine traffic with its own guard (STA-1919)",
+          },
+        ],
+      });
+    },
+  );
+
+  it("adds no skip rule when no host is exempt or no rate limit is set", async () => {
+    await settled(
+      zoneEdge({ name: "figentra.com", zoneId: "zone-1", plan: "free", edge: template }),
+    );
+    await settled(
+      zoneEdge({
+        name: "acme.example",
+        zoneId: "zone-2",
+        plan: "free",
+        edge: parseEdge(rootRunway({ edge: { rateLimit: { exemptHosts: ["npm.acme.example"] } } })),
       }),
     );
-    await settled(zoneEdge({ name: "figentra.com", zoneId: "zone-1", plan: "free", edge }));
-
-    expect(rulesets()["figentra.com-rate-limit"]).toMatchObject({
-      phase: "http_ratelimit",
-      rules: [
-        {
-          action: "block",
-          expression: 'not (http.host in {"npm.stackra.figentra.com"})',
-          ratelimit: { period: 10, requestsPerPeriod: 100 },
-        },
-      ],
-    });
+    expect(
+      Object.values(rulesets()).filter(
+        (ruleset) => ruleset["phase"] === "http_request_firewall_custom",
+      ),
+    ).toEqual([]);
   });
 
   it("gives the TLS settings and the WAF only under the defaults, and no WAF when it is off", async () => {

@@ -24,7 +24,7 @@ Agents never run `pulumi` and never call Cloudflare. The programs run in the pri
 | `.`      | `tunnelIngress(tunnel)`                                                  | a tunnel's ingress: `<member>-<dev>.<dev zone>` to each dev port                 |
 | `.`      | `devPortsOf(runways)`                                                    | each member runway's `environments.dev.port`                                     |
 | `.`      | `rateLimitFor(edge, plan)`                                               | the per-IP rule a plan can hold for the runway's limit                           |
-| `.`      | `rateLimitExpression(edge)`                                              | the per-IP rule's expression: every host but `rateLimit.exemptHosts`             |
+| `.`      | `exemptHostsExpression(edge)`                                            | `http.host in {...}` for `rateLimit.exemptHosts`, or null                        |
 | `.`      | `parseStorefront(settings)`, `shopperLimitRules(policy)`                 | a tenant's campaign settings checked; the per-shopper edge rules                 |
 | `.`      | `edgeKvKey(kind, ...parts)`                                              | a key of the edge Worker's KV copy (`host:`, `boot:`, `shell:`, …)               |
 | `.`      | `signingKeySlots(keyIds)`                                                | the two active edge-signing keys as secret names; the newest signs               |
@@ -67,7 +67,10 @@ edge:
       requests: 600
       periodSeconds: 60
     # Hosts the coarse limit leaves out: machine traffic with its own guard (STA-1919). A CI install reads the
-    # registry hundreds of times a minute from one runner address, more than 100 per 10 s on a Free zone.
+    # registry hundreds of times a minute from one runner address, more than 100 per 10 s on a Free zone. A Free
+    # zone's rate-limiting rule cannot test the host, so zoneEdge adds a custom rule (http_request_firewall_custom)
+    # that skips the http_ratelimit phase for these hosts; a zone whose custom-rules entry point was made by hand
+    # imports it first.
     exemptHosts:
       - npm.stackra.figentra.com
   tls:
