@@ -48,19 +48,28 @@ pairing a `number` with a `bigint` or `numeric` column.
 
 ## Correctness properties
 
-- **P-001**: `decimal()` returns plain decimal text unchanged and refuses `1e3`, `+1`, spaces, `NaN`, `Infinity`, a
-  comma and any `number` — Validates: AC-001
-- **P-002**: `bigInt()` decodes `"9007199254740993"` to `9007199254740993n`, takes a safe integer and a `bigint`,
-  encodes the digit text, and refuses `2 ** 53`, a fraction and a value outside the signed 64-bit range — Validates:
-  AC-002
-- **P-003**: `ExactDecimalType` and `BigIntegerType` round-trip exact values and refuse, both ways, what they cannot
-  hold; on Postgres the values come back unchanged and a float is refused — Validates: AC-003
-- **P-004**: `postgresTypeAgrees("integer", "bigint")`, `("double precision", "numeric(10, 2)")` and
-  `("numeric", "double precision")` are false; `diffSchemas` reports `column_type` for both number pairings and none
-  for `Decimal`/`numeric(38, 9)` and `bigint`/`bigint` — Validates: AC-004
-- **P-005**: the built CLI gens a fixture member whose `X$Check` typechecks and whose schema decodes and encodes the
-  wire exactly — Validates: AC-005
-- **P-006**: `@Num` on a `Decimal` is `shape_decorator_type_mismatch` — Validates: AC-006
+- **P-001**: Validates: AC-001, FR-001, FR-002 — `decimal()` returns plain decimal text unchanged and refuses `1e3`,
+  `+1`, spaces, `NaN`, `Infinity`, a comma and any `number`
+- **P-002**: Validates: AC-002, FR-002 — `bigInt()` decodes `"9007199254740993"` to `9007199254740993n`, takes a safe
+  integer and a `bigint`, encodes the digit text, and refuses `2 ** 53`, a fraction and a value outside the signed
+  64-bit range
+- **P-003**: Validates: AC-003, FR-003, FR-006 — `ExactDecimalType` and `BigIntegerType` round-trip exact values and
+  refuse, both ways, what they cannot hold; on Postgres the values come back unchanged and a float is refused
+- **P-004**: Validates: AC-004, FR-007 — `postgresTypeAgrees("integer", "bigint")`, `("double precision", "numeric(10,
+2)")` and `("numeric", "double precision")` are false; `diffSchemas` reports `column_type` for both number pairings
+  and none for `Decimal`/`numeric(38, 9)` and `bigint`/`bigint`
+- **P-005**: Validates: AC-005, FR-005 — the built CLI gens a fixture member whose `X$Check` typechecks and whose schema
+  decodes and encodes the wire exactly
+- **P-006**: Validates: AC-006, FR-004 — `@Num` on a `Decimal` is `shape_decorator_type_mismatch`, and the reader reads
+  `Decimal`, `bigint`, `bigint[]` and a `0n` default
+- **P-007**: Validates: AC-007, FR-009 — `ExactDecimalType.compareValues` is false for
+  `"12345678901234567890.123456789"` against `…780` and for `"0.10000000000000000001"` against `"0.1"`, true for
+  `"12.5"` against `"12.500000000"`; on Postgres an update past the 15th significant digit reloads as written
+- **P-008**: Validates: AC-008, FR-010 — `jsonText` writes `9007199254740993n` as `"9007199254740993"` at any depth, and
+  the HTTP answer, the Valkey and Postgres idempotency stores and `insertMessages` carry that text
+- **P-009**: Validates: AC-009, FR-011 — a model field `bigint[]`, a record of `bigint`, or a nested, extended or union
+  shape with a `bigint` is `bigint_in_json`, and `generateMember` writes no file
+- **P-010**: Validates: AC-010, FR-012 — `t.double("weight")` compiles to `"weight" double precision`
 
 ## Architecture overview
 
@@ -84,22 +93,33 @@ JavaScript `number` holds exactly.
 ## Files and folders
 
 ```text
-packages/foundation/contracts/src/core/{index.ts,types/decimal.type.ts}
-packages/foundation/contracts/src/core/{__tests__/index.test.ts,types/__tests__/decimal.type.test.ts}
+packages/foundation/contracts/src/core/{index.ts,types/decimal.type.ts,functions/json-text.function.ts}
+packages/foundation/contracts/src/core/{__tests__/index.test.ts,types/__tests__/decimal.type.test.ts,functions/__tests__/json-text.function.test.ts}
 packages/foundation/validation/README.md
 packages/foundation/validation/src/core/{index.ts,functions/decimal.function.ts,functions/big-int.function.ts}
 packages/foundation/validation/src/core/{__tests__/index.test.ts,functions/__tests__/decimal.function.test.ts,functions/__tests__/big-int.function.test.ts}
 packages/data/model/README.md
 packages/data/model/src/core/{index.ts,orm/exact-decimal.type.ts,orm/big-integer.type.ts}
 packages/data/model/src/core/{__tests__/index.test.ts,orm/__tests__/exact-decimal.type.test.ts,orm/__tests__/big-integer.type.test.ts}
-packages/developer/gen/README.md
+packages/developer/gen/{README.md,AGENTS.md}
 packages/developer/gen/src/core/types/type-desc.type.ts
-packages/developer/gen/src/core/functions/{emit-schemas,json-schema-of,zod-of-json-schema,emit-entities,postgres-type-of,postgres-type-agrees}.function.ts
-packages/developer/gen/src/core/functions/__tests__/{emit-schemas,json-schema-of,zod-of-json-schema,emit-entities,postgres-type-of,diff-schemas}.function.test.ts
+packages/developer/gen/src/core/functions/{emit-schemas,json-schema-of,zod-of-json-schema,emit-entities,postgres-type-of,postgres-type-agrees,check-json-bigints,generate-member}.function.ts
+packages/developer/gen/src/core/functions/__tests__/{emit-schemas,json-schema-of,zod-of-json-schema,emit-entities,postgres-type-of,diff-schemas,check-json-bigints,generate-member}.function.test.ts
 packages/developer/gen/src/node/functions/create-source-reader.function.ts
 packages/developer/gen/src/node/functions/__tests__/create-source-reader.function.test.ts
+packages/data/database/README.md
 packages/data/database/src/core/types/blueprint.type.ts
+packages/data/database/src/core/records/blueprint.record.ts
+packages/data/database/src/core/functions/__tests__/compile-migration.function.test.ts
 packages/data/database/src/core/records/__tests__/exact-numbers.record.int.test.ts
+packages/data/database/src/node/drivers/postgres-idempotency-store.driver.ts
+packages/data/database/src/node/drivers/__tests__/postgres-idempotency-store.driver.int.test.ts
+packages/runtime/app/src/server/functions/serve-guarded-call.function.ts
+packages/runtime/app/src/server/functions/__tests__/serve-guarded-call.function.test.ts
+packages/application/actions/src/node/drivers/valkey-idempotency-store.driver.ts
+packages/application/actions/src/node/drivers/__tests__/valkey-idempotency-store.driver.test.ts
+packages/runtime/outbox/src/node/functions/insert-messages.function.ts
+packages/runtime/outbox/src/node/functions/__tests__/insert-messages.function.test.ts
 apps/docs/src/docs/adr/0133-field-semantics-model-keys-rename-safe-fields-and-lifecycle-events.mdx
 .changeset/exact-number-kinds.md
 ```
@@ -138,13 +158,17 @@ No tenant data, policy or secret is involved. Error messages carry the value's f
 - AC-004: `postgres-type-of` and `diff-schemas` tests.
 - AC-005: a fixture member generated by the built CLI on box 2: `tsc --noEmit` and a vitest decode/encode run.
 - AC-006: `create-source-reader` test.
+- AC-007: `exact-decimal.type.test.ts` (compareValues) and the update case of `exact-numbers.record.int.test.ts`.
+- AC-008: `json-text`, `serve-guarded-call`, `valkey-idempotency-store`, `insert-messages` tests and the bigint case of
+  `postgres-idempotency-store.driver.int.test.ts`.
+- AC-009, AC-010: `check-json-bigints`, `generate-member` and `compile-migration` tests.
 - Each gen behaviour test fails with its change reverted (PR notes); typecheck, oxlint and oxfmt on the touched
   packages.
 
 ## Rollout
 
-One changeset: minor for `@stackra/contracts`, `@stackra/validation`, `@stackra/model`, `@stackra/gen`; patch for
-`@stackra/database`. A member picks the kinds up with the release; a member with a newly reported pairing retypes the
+One changeset: minor for `@stackra/contracts`, `@stackra/validation`, `@stackra/model`, `@stackra/gen` and
+`@stackra/database` (`t.double`); patch for `@stackra/app`, `@stackra/actions` and `@stackra/outbox` (`jsonText`). A member picks the kinds up with the release; a member with a newly reported pairing retypes the
 field.
 
 ## Delegation and risk plan
@@ -158,8 +182,8 @@ ADR 0133 (amendment note of 2026-11-26: `Decimal` is a type, `bigint` a shape ty
 
 ## Docs
 
-`packages/developer/gen/README.md`, `packages/foundation/validation/README.md`, `packages/data/model/README.md`, the
-blueprint comments, ADR 0133.
+`packages/developer/gen/README.md`, `packages/developer/gen/AGENTS.md`, `packages/foundation/validation/README.md`,
+`packages/data/model/README.md`, `packages/data/database/README.md`, the blueprint comments, ADR 0133.
 
 ## Complexity tracking
 

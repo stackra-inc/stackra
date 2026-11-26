@@ -36,8 +36,11 @@ value types, the gen number default fix and the value-type kind.
 - `packages/developer/gen/src/node/functions/create-source-reader.function.ts` before this change (`bigint` and
   `Decimal` were `shape_unknown_type`)
 - MikroORM 7.2.5 `DoubleType` (`+value`) and `BigIntType` (mode-dependent), read in the installed package
-- FR-001 to FR-008: the branch diff and its tests, and the Postgres integration test
+- FR-001 to FR-012: the branch diff and its tests, and the Postgres integration test
   `exact-numbers.record.int.test.ts`
+- FR-009 to FR-012: the STA-1414 review findings of 2026-11-26 (MikroORM 7.2.5 `DecimalType.compareValues` compares
+  doubles when the metadata names no precision; `Response.json` and `JSON.stringify` throw on a `bigint`; `Blueprint`
+  had no `double precision` column)
 
 ## Impact _(mandatory, answer every line before /flow-clarify completes)_
 
@@ -47,13 +50,20 @@ value types, the gen number default fix and the value-type kind.
 - **Packages touched**: packages/foundation/contracts (`Decimal`); packages/foundation/validation (`decimal()`,
   `bigInt()`); packages/data/model (`ExactDecimalType`, `BigIntegerType`); packages/developer/gen (`TypeDesc` kinds
   `decimal` and `bigint`, the source reader, `emitSchemas`, `jsonSchemaOf`, `zodOfJsonSchema`, `emitEntities`,
-  `postgresTypeOf`, `postgresTypeAgrees`); packages/data/database (blueprint doc comments and an integration test)
-- **Public contract change**: additive exports: the type `Decimal` from `@stackra/contracts`; `decimal` and `bigInt`
+  `postgresTypeOf`, `postgresTypeAgrees`, `checkJsonBigints`); packages/data/database (`Blueprint.double`, the
+  Postgres idempotency store's `jsonText`, an integration test); packages/runtime/app (`serveGuardedCall` answers
+  through `jsonText`); packages/application/actions (the Valkey idempotency store); packages/runtime/outbox
+  (`insertMessages`)
+- **Public contract change**: additive exports: the type `Decimal` and the function `jsonText` from
+  `@stackra/contracts`; the `Blueprint` method `double(name)` of `@stackra/database`; `decimal` and `bigInt`
   from `@stackra/validation`; `ExactDecimalType` and `BigIntegerType` from `@stackra/model`. `TypeDesc` (an exported
   gen type) gains the `decimal` and `bigint` kinds. Manifest JSON Schemas gain `x-stackra-type: decimal | bigint`.
   Behaviour change: `postgresTypeOf` maps an `@Num` number to `double precision` (was `numeric`), and
   `postgresTypeAgrees` no longer lets `integer` agree with `bigint` or `numeric` with `real` / `double precision`.
-- **Cross-service events**: none
+  A new gen refusal `bigint_in_json`. An action's HTTP answer, a kept idempotent output and an outbox payload write a
+  `bigint` as its digit text instead of throwing (a 500 before).
+- **Cross-service events**: an event field typed `bigint` reaches the outbox as digit text, which the consumer's
+  `bigInt()` codec decodes; no existing event has one
 - **Tenancy and data**: no schema or migration of any package changes; the new column types change how a value is
   converted, not where it is stored or who reads it
 - **Security and privacy**: none; the refusals name the value's form, not a record
@@ -65,8 +75,9 @@ value types, the gen number default fix and the value-type kind.
 - **Licence tier**: free (MIT, this repo)
 - **UI surfaces**: none
 - **Docs to update**: `packages/developer/gen/README.md` (platform field types and the numbers paragraph),
-  `packages/foundation/validation/README.md`, `packages/data/model/README.md`, the blueprint doc comments, ADR 0133,
-  a changeset (minor for contracts, validation, model and gen; patch for database)
+  `packages/foundation/validation/README.md`, `packages/data/model/README.md`, `packages/data/database/README.md`
+  (`t.double`), `packages/developer/gen/AGENTS.md` (`checkJsonBigints`), the blueprint doc comments, ADR 0133, a
+  changeset (minor for contracts, validation, model, gen and database; patch for app, actions and outbox)
 - **Lane**: full (new public types and exports in four packages and a stricter `stackra db diff`)
 - **Change risk**: R2 (a stricter drift check may newly report existing models; the generated code of existing fields
   is unchanged)
@@ -109,7 +120,8 @@ the column is `bigint`.
 **Acceptance Scenarios**:
 
 1. **Given** `position: bigint`, **When** `"9007199254740993"` arrives, **Then** the model holds `9007199254740993n`
-   and the response encodes `"9007199254740993"`.
+   and the HTTP answer of an action returning it (through `serveGuardedCall`) carries `"9007199254740993"`, as do the
+   idempotency store's kept output and an outbox payload.
 2. **Given** `start: bigint = 10n`, **When** gen runs, **Then** the schema default is `10n` and the manifest default
    `"10"`.
 
@@ -133,7 +145,12 @@ An operator runs `stackra db diff` on a member whose `@Int` field sits on a `big
 - **EC-03**: a JSON client may send a safe-integer `number` for a `bigint`; an unsafe one is refused.
 - **EC-04**: Postgres pads a fraction to the column's scale (`"-0.05"` reads back `"-0.050000000"`); the text stays
   exact. A fraction longer than the scale is rounded by Postgres (R-2).
-- **EC-05**: a `bigint` list (`readonly bigint[]`) reads as an array of the `bigint` kind.
+- **EC-05**: a `bigint` list (`readonly bigint[]`) reads as an array of the `bigint` kind. On a model it would be a
+  `jsonb` column, which the ORM writes with `JSON.stringify`, so gen refuses it (`bigint_in_json`), as it does a
+  `bigint` anywhere inside a model's JSON field; in an action's input or output it is fine.
+- **EC-06**: an update that changes only digits past a double's precision is flushed: `ExactDecimalType` compares the
+  exact text, never the ORM's float comparison (gen's metadata names no precision, so MikroORM's `DecimalType` would
+  compare doubles and call the values equal).
 
 ## Requirements _(mandatory)_
 
@@ -154,7 +171,15 @@ An operator runs `stackra db diff` on a member whose `@Int` field sits on a `big
 - **FR-007**: THE drift map SHALL give `numeric` for `Decimal`, `bigint` for `bigint`, `double precision` for `@Num`
   and `integer` for `@Int`, AND `postgresTypeAgrees` SHALL NOT let `integer` agree with `bigint` or `numeric` / `double
 precision` agree with each other or with `real`.
-- **FR-008**: ADR 0133 SHALL carry the amendment note settling decision 2's `@Decimal` as the `Decimal` type.
+- **FR-008**: ADR 0133 SHALL carry the amendment note settling decision 2's `@Decimal` as the `Decimal` type (example-only: a document, checked by review, no property).
+- **FR-009**: `ExactDecimalType.compareValues` SHALL compare the exact decimal text (ignoring leading integer zeros,
+  trailing fraction zeros and the sign of zero), never through a `number`.
+- **FR-010**: `@stackra/contracts` SHALL export `jsonText`, JSON text with every `bigint` as its digit text, AND
+  `serveGuardedCall`, the Postgres and Valkey idempotency stores and `insertMessages` SHALL write JSON through it.
+- **FR-011**: WHEN a model or model-addition field stored as JSON holds a `bigint` at any depth THE gen run SHALL refuse
+  it with `bigint_in_json` and write no file.
+- **FR-012**: THE `Blueprint` SHALL offer `double(name)`, a `double precision` column, the column an `@Num` number maps
+  to.
 
 ## Acceptance criteria _(mandatory for a tiered spec, ADR 0502)_
 
@@ -164,11 +189,18 @@ precision` agree with each other or with `real`.
   `z.encode` SHALL write the digit text back.
 - **AC-003**: WHEN a model with `Decimal` and `bigint` fields is persisted and loaded on Postgres THE values SHALL come
   back unchanged, and a float SHALL be refused before the column.
-- **AC-004**: IF a `number` field sits on a `bigint` or `numeric` column THEN `stackra db diff` SHALL report
-  `column_type`.
+- **AC-004**: IF a `number` field sits on a `bigint` or `numeric` column THEN THE diff SHALL report `column_type`
+  (`stackra db diff`).
 - **AC-005**: WHEN gen runs on a member with these fields THE `X$Check` assertion SHALL typecheck.
-- **AC-006**: IF `@Int` or `@Num` is put on a `Decimal` or `bigint` field THEN gen SHALL refuse it with
+- **AC-006**: IF `@Int` or `@Num` is on a `Decimal` or `bigint` field THEN THE gen run SHALL refuse it with
   `shape_decorator_type_mismatch`.
+- **AC-007**: WHEN a `Decimal` changes only past the 15th significant digit THE flush SHALL write it, and the
+  reloaded value SHALL be the new text.
+- **AC-008**: WHEN an action's output holds a `bigint` THE runtime SHALL write its digit text in the HTTP answer, the
+  kept idempotent output and an outbox payload.
+- **AC-009**: IF a model field is `bigint[]` or holds a `bigint` inside JSON THEN THE gen run SHALL refuse it with
+  `bigint_in_json`.
+- **AC-010**: WHEN a migration calls `t.double(name)` THE compiled column SHALL be `double precision`.
 
 ## Success Criteria _(mandatory)_
 
@@ -180,13 +212,21 @@ precision` agree with each other or with `real`.
 - **SC-003**: `exact-numbers.record.int.test.ts` proves AC-003 on a real Postgres — verified by: integration
 - **SC-004**: a fixture member generated by the built CLI typechecks (`X$Check`) and round-trips the wire — verified
   by: manual (box 2)
+- **SC-005**: `exact-decimal.type.test.ts` (compareValues) and the update case of `exact-numbers.record.int.test.ts`
+  prove FR-009 / AC-007 and fail with the override removed — verified by: unit, integration
+- **SC-006**: `json-text.function.test.ts`, the bigint cases of `serve-guarded-call.function.test.ts`,
+  `valkey-idempotency-store.driver.test.ts`, `insert-messages.function.test.ts` and
+  `postgres-idempotency-store.driver.int.test.ts` prove FR-010 / AC-008 and fail with `JSON.stringify` /
+  `Response.json` back — verified by: unit, integration
+- **SC-007**: `check-json-bigints.function.test.ts` and the `generate-member` case prove FR-011 / AC-009; the
+  `compile-migration` case proves FR-012 / AC-010; each fails with its change reverted — verified by: unit
 
 ## Compatibility and migration
 
 - Existing generated code is unchanged for every existing field kind; the new kinds were refused before.
 - `stackra db diff` is stricter: an `@Int` number over a `bigint` column, or an `@Num` number over `numeric` or `real`,
-  now reports `column_type`. Fix: type the field `bigint` or `Decimal` (or change the column to `integer` / `double
-precision` when the values fit). No core package or service model is affected (none has such a pairing).
+  now reports `column_type`. Fix: type the field `bigint` or `Decimal`, or move the column to `integer` / `t.double`
+  (`double precision`, a `t.change` from `numeric`) when the values fit. No core package or service model is affected (none has such a pairing).
 - A client generated before this release decodes a `Decimal` field as a plain pattern string and a `bigint` field as a
   string; regenerating gives `decimal()` and the `bigInt()` codec.
 
@@ -214,7 +254,8 @@ None.
 
 ## Amendments
 
-None.
+- 2026-11-26 · review fixes (STA-1414 review): `ExactDecimalType.compareValues` (FR-009), `jsonText` on the runtime
+  JSON paths (FR-010), `bigint_in_json` (FR-011) and `Blueprint.double` (FR-012) added; the scope stays the item's.
 
 ## Status history
 

@@ -52,9 +52,12 @@ without `@Renamed` fails through the manifest lock).
   generated schema, a Postgres `numeric` and `bigint` column, and `@stackra/model`'s
   `ExactDecimalType` and `BigIntegerType` in the entity metadata, each refusing a value it cannot
   hold exactly instead of rounding it. A `number` field holds what a JavaScript number holds
-  exactly: `@Int` is a 32-bit `integer` and `@Num` a `double precision`. `stackra db diff` no longer
-  lets an `@Int` number agree with a `bigint` column or an `@Num` number with a `numeric` one. Money
-  stays `Money` in minor units (ADR 0220). `@Phone` and `@Computed` stay unsettled.
+  exactly: `@Int` is a 32-bit `integer` and `@Num` a `double precision` (the Blueprint column
+  `t.double(name)`). `stackra db diff` no longer lets an `@Int` number agree with a `bigint` column
+  or an `@Num` number with a `numeric` one. A `bigint` is digit text on every JSON path (the action
+  answer, the idempotency store, the outbox: `jsonText`), and gen refuses one inside a model's JSON
+  column (`bigint_in_json`). Money stays `Money` in minor units (ADR 0220). `@Phone` and `@Computed`
+  stay unsettled.
 </Note>
 
 ## Context
