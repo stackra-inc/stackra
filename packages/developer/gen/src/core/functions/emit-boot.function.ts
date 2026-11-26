@@ -26,7 +26,9 @@
  *          every module's seeders (`runDevSeeders` over `#stackra/seeders`, imported only then, when `seedsAtBoot`: a
  *          database, `@stackra/app` and a seeder; V7) and the seeded dev user's owner-at-root snapshot (`seedDevOwner`
  *          for `devSignInUser`, when the service runs `@stackra/iam` and `@stackra/app`; STA-2810), so seeding runs with
- *          the bus, inbox and workers connected, as `stackra db seed` does; then `relay.connect(container)` and
+ *          the bus, inbox and workers connected, as `stackra db seed` does; then
+ *          `relay.connect(container, { service: "<member>" })` (the deployment identity every envelope names as its
+ *          producer, STA-1792) and
  *          the relay's `work` loop until the signal aborts, beside it the cross-app relay's (`CrossAppRelayService`, for
  *          a producer with a runway `events` block) and, before them, `RelayInboxService#connect` for a service with the
  *          cross-app inbox (STA-1910). A signal already aborted when `boot` starts connects
@@ -308,7 +310,8 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     steps.push(
       "  if (options.relay !== false) {",
       "    const relay = container.get(OutboxRelayService);",
-      "    relay.connect(container);",
+      // The deployment identity every envelope names as its producer (STA-1792): the member, never a runtime value.
+      `    relay.connect(container, { service: ${JSON.stringify(ir.member)} });`,
       "    void relay.work({ signal: options.signal });",
       ...(crossApp
         ? [
