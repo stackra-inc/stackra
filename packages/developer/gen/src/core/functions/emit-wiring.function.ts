@@ -691,9 +691,9 @@ export function emitWiring(
         )?.manifest.member ?? ir.member);
     const key = portKey(member, port.name);
     const entry = ports.get(key) ?? { port, key, candidates: [], own: [] };
-    const name = driverName(declared.file, port.name);
+    const name = driverName(declared.file, port.name, member);
     const runtimes = declared.options["runtimes"];
-    entry.candidates.push({
+    const candidate = {
       name,
       type: own(declared),
       deps: declared.deps,
@@ -701,7 +701,17 @@ export function emitWiring(
       ...(Array.isArray(runtimes)
         ? { runtimes: runtimes.filter((item): item is string => typeof item === "string") }
         : {}),
-    });
+    };
+    // A client entry's driver of the same name (the native `PosthogAnalyticsDriver`, extending the core one) is a
+    // platform variant, not a second candidate: the member's own wiring keeps the neutral one, since two keys of one
+    // name are TS1117 and the last would win at run time (STA-1605).
+    const known = entry.candidates.findIndex((existing) => existing.name === name);
+    if (known === -1) entry.candidates.push(candidate);
+    else if (
+      isClientPath(entry.candidates[known]?.type.from ?? "") &&
+      !isClientPath(candidate.type.from)
+    )
+      entry.candidates[known] = candidate;
     entry.own.push(name);
     ports.set(key, entry);
   }
@@ -925,6 +935,7 @@ export function emitWiring(
   const driverLines: string[] = [];
   const registry: string[] = [];
   const portRegistry: string[] = [];
+  const authoredKeys = new Set(ir.authoredDriverKeys ?? []);
   for (const { port, key, candidates: listed, own: owned, selectedBy } of ports.values()) {
     // The member's own drivers are listed for every runtime of the engine wiring; the Workers wiring keeps only the
     // ones a Worker loads, and a port left with none stays out of it.
@@ -1065,13 +1076,16 @@ export function emitWiring(
       ...(deps.length > 0 ? [`      deps: { ${deps.join(", ")} },`] : []),
       "    },",
     );
-    // A package's own port names are its `DriverRegistry` augmentation; the member augments only its own drivers.
+    // A package's own port names are its `DriverRegistry` augmentation; the member augments only its own drivers, and
+    // never a key an authored augmentation in its program already declares: the stand-in names every driver of the
+    // port, and a second declaration with other names is TS2717 (STA-1605).
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
     const driverNames = [...new Set(owned)].sort();
     if (driverNames.length > 0) {
-      registry.push(
-        `    ${JSON.stringify(key)}: ${driverNames.map((name) => JSON.stringify(name)).join(" | ")};`,
-      );
+      if (!authoredKeys.has(key))
+        registry.push(
+          `    ${JSON.stringify(key)}: ${driverNames.map((name) => JSON.stringify(name)).join(" | ")};`,
+        );
       portRegistry.push(`    ${JSON.stringify(key)}: typeof ${ref(port)};`);
     }
   }
@@ -1113,13 +1127,11 @@ export function emitWiring(
   }
 
   lines.push(
-    ...(registry.length > 0
+    ...(portRegistry.length > 0
       ? [
           "/** The driver names gen found for each port, keyed by port key; `DriverName<Port>` reads them. */",
           'declare module "@stackra/container" {',
-          "  interface DriverRegistry {",
-          ...registry,
-          "  }",
+          ...(registry.length > 0 ? ["  interface DriverRegistry {", ...registry, "  }"] : []),
           "  /** The port class of each key above; `DriverName<Port>` finds its names by the class. */",
           "  interface PortRegistry {",
           ...portRegistry,
@@ -1232,4 +1244,9 @@ function isLoadable(ir: MemberIR, from: string): boolean {
   if (/\/native(?:\/|$)/.test(from)) return clientRuntimes(ir).includes("native");
   if (/\/desktop(?:\/|$)/.test(from)) return targets.includes("desktop");
   return true;
+}
+
+/** Whether a member's own import path (`#native/drivers/x.driver`) or a package entry is a client one. */
+function isClientPath(from: string): boolean {
+  return /^#(?:react|native|desktop)\//.test(from) || isClientEntry(from);
 }

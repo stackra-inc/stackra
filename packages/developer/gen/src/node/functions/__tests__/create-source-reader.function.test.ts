@@ -45,7 +45,9 @@
  *          enum or a literal union, `narrowed` when it admits fewer values; a widening one is `shape_override_widens`
  *          and a union with a non-literal member stays `shape_unknown_type` (STA-3603). A notification's
  *          trigger is the event class its `recipients` parameter takes (own, or a consumed service's by its import),
- *          none for any other parameter, and its sibling `.mail.tsx` export is its mail body (STA-3602).
+ *          none for any other parameter, and its sibling `.mail.tsx` export is its mail body (STA-3602). An imported
+ *          class keeps the name its import gives it, and `driverRegistryKeys` lists an authored `DriverRegistry`
+ *          augmentation's keys (STA-1605).
  * Boundary: test only; writes the fixture under `.cache/` and opens TypeScript on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26, 2026-10-23 item 13, decision 28); ADR 0305
@@ -2897,5 +2899,58 @@ describe("createSourceReader on notifications (STA-3602)", async () => {
       from: "#core/notifications/order-receipt.mail",
     });
     expect(notification("ShippedNotification")).not.toHaveProperty("mail");
+  });
+});
+
+/** A package exporting a class under another name than its declaration's, and an authored driver stand-in (STA-1605). */
+const RENAMED_SOURCES: Readonly<Record<string, string>> = {
+  "node_modules/@stackra/orm-fixture/package.json": JSON.stringify({
+    name: "@stackra/orm-fixture",
+    types: "./index.d.ts",
+  }),
+  "node_modules/@stackra/orm-fixture/index.d.ts": [
+    "declare class PostgreSqlMikroORM {",
+    "  readonly url: string;",
+    "}",
+    "export { PostgreSqlMikroORM as MikroORM };",
+    "",
+  ].join("\n"),
+  "src/core/services/orm-health.service.ts": [
+    'import { Service } from "@stackra/container";',
+    'import { MikroORM } from "@stackra/orm-fixture";',
+    "export class OrmHealthService extends Service {",
+    "  constructor(readonly orm: MikroORM) {",
+    "    super();",
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/types/push-transport-driver-names.type.ts": [
+    'declare module "@stackra/container" {',
+    "  interface DriverRegistry {",
+    '    "renamed.PushTransport": "web" | "expo";',
+    "  }",
+    "}",
+    "export {};",
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on an import's own name and an authored driver stand-in (STA-1605)", async () => {
+  const root = writeFixtureMember("renamed", RENAMED_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const classes = reader.sources.flatMap((file) => reader.classes(file));
+  const keys = reader.driverRegistryKeys();
+  host.close();
+
+  it("names an imported class as its import does, which the generated wiring imports (TS2305)", () => {
+    expect(classes.find((declared) => declared.name === "OrmHealthService")?.deps).toEqual([
+      { class: { name: "MikroORM", from: "@stackra/orm-fixture" } },
+    ]);
+  });
+
+  it("lists the DriverRegistry keys an authored augmentation of @stackra/container declares", () => {
+    expect(keys).toEqual(["renamed.PushTransport"]);
   });
 });
