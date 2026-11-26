@@ -103,17 +103,24 @@ publishable package, `stackra new service gate-example --data` adds a service, t
 migration, a test) goes into it, and the app is installed, leak-checked, generated, typechecked, linted, built and
 tested. The step summary shows each step; the logs are the `consumer-gate-scaffold` artifact.
 
-- **Red on the version pull request: do not merge it.** Fix core (a scaffold failure is core's own: its `create`,
-  `new` or a package a consumer installs), or, for a known product-side failure only, add an expiring entry to
-  `tools/consumer-gate/allow.yaml`.
+- **Advisory for now: red is expected.** The check is not required, and at today's starter pin the run stops at
+  `install` (`ERR_PNPM_CATALOG_ENTRY_NOT_FOUND_FOR_SPEC`), so it cannot yet catch a typecheck or test break such as
+  0.33.0's. Three known faults keep a created app red, tracked under STA-2839: the starter's catalog and spell words
+  (STA-2870: `install`, `spell`), files `stackra create` and `stackra new service` leave unformatted (STA-2869:
+  `format`) and the starter's agent files (STA-2871: `validate`). Until they close and the pin moves to a template
+  commit where a full run is green, read a red version pull request by its summary: red only at `install` with that
+  error is the known state; any other failed step (`core-pack`, `scaffold/create`, `scaffold/service`, or a new
+  failure line) is a new break in core, so fix core before merging, or, for a known product-side failure only, add
+  an expiring entry to `tools/consumer-gate/allow.yaml`.
 - **Reproduce** with the `reproduce` line of the summary, after building core
   (`pnpm exec turbo run build --filter=./packages/**`) and checking the starter out at its pin
   (`node packages/developer/cli/dist/stackra.mjs consumer-gate --product scaffold --pin` prints `<repo> <ref>`).
 - **Pins move by a reviewed pull request.** The summary flags a pin older than 14 days, or with no `pinned` date, as
   stale. The product consumers (billing, pay, invoicing, tamo) run by hand or on the testbed with `--overlays`, since
   their repositories and overlay manifests are private.
-- **Making it blocking** is the owner's branch-protection step: require the `Consumer gate (scaffold)` check on
-  `main`. The job is skipped, which GitHub counts as passing, on every other pull request.
+- **Making it blocking** is the owner's branch-protection step, taken only after one full run is green at a committed
+  pin (STA-2839 done): require the `Consumer gate (scaffold)` check on `main`. The job is skipped, which GitHub counts
+  as passing, on every other pull request.
 
 ## What the registry refuses at publish
 
@@ -142,8 +149,8 @@ are already there.
   runbook). Nothing is registered per package: the publisher row covers the whole scope.
 - The `release` GitHub environment exists, is restricted to `main` and has a required reviewer, so a branch that edits
   the workflow cannot obtain a token.
-- Branch protection on `main` requires the `Quality Gate` check ([CI](/runbooks/ci)), and the
-  `Consumer gate (scaffold)` check once the owner makes the consumer gate a release blocker (above).
+- Branch protection on `main` requires the `Quality Gate` check ([CI](/runbooks/ci)). The
+  `Consumer gate (scaffold)` check is advisory until a full run is green at a committed pin (STA-2839, above).
 - A tag ruleset on the version tag pattern blocks deletion and non-fast-forward updates.
 - The `stackra-bot` App secrets above exist.
 
