@@ -7,7 +7,7 @@
  *           rules rather than import them; a key added there is added here in the same change. `analyticsProxy`, which
  *           another owner reads, is kept.
  * Runtime: isomorphic
- * Governing contract: ADR 0296; ADR 0175; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1976.
+ * Governing contract: ADR 0296; ADR 0175; the Runway inventory of 2026-11-02 (static/ finding 1); STA-1976; STA-1919.
  */
 import { z } from "zod";
 
@@ -21,6 +21,18 @@ export const EDGE_SECTION_SCHEMA = z.strictObject({
   rateLimit: z
     .strictObject({
       perIp: z.strictObject({ requests: z.int().min(1), periodSeconds: z.int().min(1) }).optional(),
+      // Hosts the coarse per-IP limit leaves out (STA-1919): lower-case DNS names, as infra-cloudflare's HOSTNAME_SCHEMA.
+      exemptHosts: z
+        .array(
+          z
+            .string()
+            .max(253)
+            .regex(
+              /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/,
+              "Expected a lower-case host name such as npm.stackra.figentra.com",
+            ),
+        )
+        .optional(),
     })
     .optional(),
   tls: z

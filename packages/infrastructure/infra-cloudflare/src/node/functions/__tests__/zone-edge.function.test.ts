@@ -147,6 +147,32 @@ describe("zoneEdge", () => {
     );
   });
 
+  it("leaves the runway's exempt hosts out of the per-IP limit (STA-1919)", async () => {
+    const edge = parseEdge(
+      rootRunway({
+        edge: {
+          ...TEMPLATE_EDGE,
+          rateLimit: {
+            perIp: { requests: 600, periodSeconds: 60 },
+            exemptHosts: ["npm.stackra.figentra.com"],
+          },
+        },
+      }),
+    );
+    await settled(zoneEdge({ name: "figentra.com", zoneId: "zone-1", plan: "free", edge }));
+
+    expect(rulesets()["figentra.com-rate-limit"]).toMatchObject({
+      phase: "http_ratelimit",
+      rules: [
+        {
+          action: "block",
+          expression: 'not (http.host in {"npm.stackra.figentra.com"})',
+          ratelimit: { period: 10, requestsPerPeriod: 100 },
+        },
+      ],
+    });
+  });
+
   it("gives the TLS settings and the WAF only under the defaults, and no WAF when it is off", async () => {
     const defaults = zoneEdge({
       name: "acme.example",

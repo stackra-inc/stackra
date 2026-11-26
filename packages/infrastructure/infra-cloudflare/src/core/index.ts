@@ -33,6 +33,7 @@ export { loginDirectoryKvRequest } from "#core/functions/login-directory-kv-requ
 export { parseCloudflareStack } from "#core/functions/parse-cloudflare-stack.function";
 export { parseEdge } from "#core/functions/parse-edge.function";
 export { parseStorefront } from "#core/functions/parse-storefront.function";
+export { rateLimitExpression } from "#core/functions/rate-limit-expression.function";
 export { rateLimitFor } from "#core/functions/rate-limit-for.function";
 export { regionalHostnameRequest } from "#core/functions/regional-hostname-request.function";
 export { shopperLimitRules } from "#core/functions/shopper-limit-rules.function";

@@ -44,6 +44,7 @@ describe("@stackra/infra-cloudflare", () => {
       "parseCloudflareStack",
       "parseEdge",
       "parseStorefront",
+      "rateLimitExpression",
       "rateLimitFor",
       "regionalHostnameRequest",
       "shopperLimitRules",

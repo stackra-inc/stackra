@@ -1027,6 +1027,15 @@
                 }
               },
               "required": ["requests", "periodSeconds"]
+            },
+            "exemptHosts": {
+              "type": "array",
+              "description": "Hosts the coarse per-IP limit leaves out: machine traffic with its own guard, such as a package registry (STA-1919).",
+              "items": {
+                "type": "string",
+                "maxLength": 253,
+                "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$"
+              }
             }
           }
         },

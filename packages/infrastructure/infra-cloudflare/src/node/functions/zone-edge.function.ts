@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `zoneEdge(args)`, the runway edge on one zone: the TLS settings (minimum version, HTTPS only, HSTS when the
- *          runway asks), the plan's managed WAF ruleset, the coarse per-IP rate limit followed by any per-shopper
+ *          runway asks), the plan's managed WAF ruleset, the coarse per-IP rate limit (less the runway's exempt
+ *          hosts, STA-1919) followed by any per-shopper
  *          limits of a storefront's hot items, the cache bypass on the API host and the bot protection.
  * Boundary: declares Pulumi resources only; the rules come from `parseEdge` and `rateLimitFor`. Each ruleset is the
  *           zone's entry point for its phase, so a zone whose phase entry point was made by hand imports it first.
@@ -23,6 +24,7 @@ import { BotMode } from "#core/enums/bot-mode.enum";
 import { WafMode } from "#core/enums/waf-mode.enum";
 import { ZonePlan } from "#core/enums/zone-plan.enum";
 import { ZonePolicy } from "#core/enums/zone-policy.enum";
+import { rateLimitExpression } from "#core/functions/rate-limit-expression.function";
 import { rateLimitFor } from "#core/functions/rate-limit-for.function";
 import type { EdgePolicy } from "#core/types/edge-policy.type";
 import type { ShopperLimitRule } from "#core/types/shopper-limit-rule.type";
@@ -114,7 +116,7 @@ export function zoneEdge(args: {
       : [
           {
             action: "block",
-            expression: "true",
+            expression: rateLimitExpression(edge),
             description:
               "Coarse per-IP limit; per-area limits are the service pipeline's (ADR 0217)",
             ratelimit: {

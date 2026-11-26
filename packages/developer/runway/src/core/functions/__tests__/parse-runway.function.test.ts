@@ -308,7 +308,10 @@ describe("parseRunway", () => {
       edge: {
         proxy: "all",
         waf: "managed",
-        rateLimit: { perIp: { requests: 100, periodSeconds: 10 } },
+        rateLimit: {
+          perIp: { requests: 100, periodSeconds: 10 },
+          exemptHosts: ["npm.stackra.figentra.com"],
+        },
       },
       release: {
         buildOrder: ["schemas", "services"],
@@ -349,6 +352,17 @@ describe("parseRunway", () => {
         }),
       ).sort(),
     ).toEqual(["edge.tls", "observability", "providers.github", "release.gate"]);
+  });
+
+  it("refuses an edge exempt host that is not a lower-case host name (STA-1919)", () => {
+    expect(
+      issuePaths(() =>
+        parseRunway("root", {
+          ...ROOT,
+          edge: { rateLimit: { exemptHosts: ["npm.stackra.figentra.com", 'a.com" or true'] } },
+        }),
+      ),
+    ).toEqual(["edge.rateLimit.exemptHosts.1"]);
   });
 
   it("refuses an upper-case or repeated GitHub topic, more than 20 topics, and a relative homepage", () => {
