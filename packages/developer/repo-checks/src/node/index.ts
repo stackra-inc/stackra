@@ -49,6 +49,7 @@ export { SEVEN_LANGUAGE_MEMBERS } from "#node/constants/seven-language-members.c
 export { SPEC_PATTERN } from "#node/constants/spec-pattern.constant";
 export { TEST_FILE_PATTERN } from "#node/constants/test-file-pattern.constant";
 export { TEST_TIERS } from "#node/constants/test-tiers.constant";
+export { THREAT_MODEL } from "#node/constants/threat-model.constant";
 export { TOOLING } from "#node/constants/tooling.constant";
 export { catalogueFindings } from "#node/functions/catalogue-findings.function";
 export { categoryOf } from "#node/functions/category-of.function";
@@ -79,6 +80,8 @@ export { checkRunwaySchemas } from "#node/functions/check-runway-schemas.functio
 export { checkRunwayUnreadFields } from "#node/functions/check-runway-unread-fields.function";
 export { checkService } from "#node/functions/check-service.function";
 export { checkTestPlacement } from "#node/functions/check-test-placement.function";
+export { checkThreatModel } from "#node/functions/check-threat-model.function";
+export { checkThreatModelIndex } from "#node/functions/check-threat-model-index.function";
 export { checkRepositoryLayout } from "#node/functions/check-repository-layout.function";
 export { checkToolPins } from "#node/functions/check-tool-pins.function";
 export { checkGenStrictEnv } from "#node/functions/check-gen-strict-env.function";
@@ -108,6 +111,7 @@ export { keysOf } from "#node/functions/keys-of.function";
 export { kindOfFile } from "#node/functions/kind-of-file.function";
 export { listMembers } from "#node/functions/list-members.function";
 export { messagesOf } from "#node/functions/messages-of.function";
+export { needsThreatModel } from "#node/functions/needs-threat-model.function";
 export { npmMetadataFor } from "#node/functions/npm-metadata-for.function";
 export { placeholdersOf } from "#node/functions/placeholders-of.function";
 export { readJsonc } from "#node/functions/read-jsonc.function";
