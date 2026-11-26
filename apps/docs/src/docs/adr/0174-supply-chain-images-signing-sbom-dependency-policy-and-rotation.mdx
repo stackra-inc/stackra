@@ -35,7 +35,7 @@ rules. The owner's answers DP17, DP18, SC5, SC6 and SC7 (mem L447, L551, 2026-10
 
 ## Enforcement
 
-partial — Trivy (lockfile) and a cosign-signed SBOM in the npm release job; OSV-Scanner in CI; for deploy images, `runway-image.yml` builds, Trivy-gates, pushes, writes a syft SBOM, signs and attests the digest with cosign (keyless, or a KMS key) and verifies it, and `stackra runway image:verify` is the check at deploy (`@stackra/runway` `publishImage`, `verifyImage`, STA-609). Planned: the Renovate configuration is reviewed under `runbooks/renovate.mdx` (final pass).
+partial — decision 3 is enforced: OSV-Scanner checks `pnpm-lock.yaml` for advisories and for the licence allow-list (`.github/licence-allowlist.yaml`, exceptions in `osv-scanner.toml`) in CI; `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440`; `renovate.json5` waits one day with automerge off and is validated by `renovate-config.yml`; `tools/scripts/__tests__/supply-chain-policy.test.mjs` holds all of it (STA-1735, STA-312). Trivy (lockfile) and a cosign-signed SBOM run in the npm release job; for deploy images, `runway-image.yml` builds, Trivy-gates, pushes, writes a syft SBOM, signs and attests the digest with cosign (keyless, or a KMS key) and verifies it, and `stackra runway image:verify` is the check at deploy (`@stackra/runway` `publishImage`, `verifyImage`, STA-609). Planned: the Renovate app's installation.
 
 ## Alternatives
 
