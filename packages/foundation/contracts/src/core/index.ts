@@ -14,6 +14,7 @@ export { BUILT_IN_DATA_CLASSES } from "#core/constants/built-in-data-classes.con
 export { DATA_CLASS_EFFECT_RANKS } from "#core/constants/data-class-effect-ranks.constant";
 export { DATA_CLASSIFICATION_EFFECTS } from "#core/constants/data-classification-effects.constant";
 export { Duration } from "#core/constants/duration.constant";
+export { HTTP_SERVER_DURATION } from "#core/constants/http-server-duration.constant";
 export { AesGcmFieldCipherDriver } from "#core/drivers/aes-gcm-field-cipher.driver";
 export { AwsKmsKeyProviderDriver } from "#core/drivers/aws-kms-key-provider.driver";
 export { AwsKmsSignerDriver } from "#core/drivers/aws-kms-signer.driver";
@@ -116,6 +117,7 @@ export type { Signature } from "#core/types/signature.type";
 export type { SignerKeyPair } from "#core/types/signer-key-pair.type";
 export type { SignerPublicKey } from "#core/types/signer-public-key.type";
 export type { StackraManifest } from "#core/types/stackra-manifest.type";
+export type { HistogramOptions } from "#core/types/histogram-options.type";
 export type { TraceAttributes } from "#core/types/trace-attributes.type";
 export type { TraceCarrier } from "#core/types/trace-carrier.type";
 export type { TraceSpan } from "#core/types/trace-span.type";

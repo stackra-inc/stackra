@@ -4,15 +4,17 @@
  *          unread), the body cap, the route template, whether the call lists the anonymous actor, the action it runs,
  *          whether it is raw, the call's container (the scope step reads its resolver chain, STA-3274), the call's
  *          correlation id, whether it reads no credential (`credentials: "ignore"`, an inbound webhook),
- *          and the three seams the generated adapter fills (`guard`, `authenticate`, `execute`).
+ *          the three seams the generated adapter fills (`guard`, `authenticate`, `execute`), and the `Metrics` every
+ *          answer is recorded in (`http.server.request.duration`).
  * Boundary: a type only. The seams are functions, so the library depends on neither `@stackra/actions` nor Encore.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); STA-1467 (body read deadline); ADR 0437
  *                     (server-check order); ADR 0457 (request guards); ADR 0098 (the actor from the credential); ADR 0327
- *                     (amendment of 2026-12-05: the served call's scope); ADR 0140 (`correlationId`).
+ *                     (amendment of 2026-12-05: the served call's scope); ADR 0140 (`correlationId`); ADR 0184
+ *                     (decisions 1 and 3: the HTTP server histogram).
  */
 import type { AnyClass, Container } from "@stackra/container";
-import type { Actor } from "@stackra/contracts";
+import type { Actor, Metrics } from "@stackra/contracts";
 
 import type { CallAuthData } from "#server/types/call-auth-data.type";
 import type { CallCredentials } from "#server/types/call-credentials.type";
@@ -95,4 +97,10 @@ export interface GuardedCallOptions {
     request: Request,
     call: ServedCallOptions | undefined,
   ) => Promise<unknown>;
+
+  /**
+   * Where every answer is recorded: the `http.server.request.duration` histogram in seconds, by method, route template
+   * and status code (the generated adapter passes the bound `Metrics`). Absent, nothing is recorded.
+   */
+  readonly metrics?: Metrics | undefined;
 }
