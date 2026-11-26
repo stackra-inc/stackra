@@ -175,6 +175,7 @@ export type { MigrationSafetyFinding } from "#core/types/migration-safety-findin
 export type { MigrationSafetyRow } from "#core/types/migration-safety-row.type";
 export type { MigrationUnit } from "#core/types/migration-unit.type";
 export type { OpenApiDocument } from "#core/types/open-api-document.type";
+export type { QueueSettings } from "#core/types/queue-settings.type";
 export type { RegexValue } from "#core/types/regex-value.type";
 export type { RelationIR } from "#core/types/relation-ir.type";
 export type { SchemaDifference } from "#core/types/schema-difference.type";
