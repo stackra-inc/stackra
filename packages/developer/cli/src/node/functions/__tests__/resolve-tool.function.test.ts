@@ -7,7 +7,8 @@
  *          delivered engine from the user cache with telemetry off, and refuses an empty cache (V6, loop 1 step 8). It
  *          never opens the runtime's dashboard (`--browser=never`), serves on the dev facts' gateway port so a lane
  *          above 0 gets its shifted port, carries the label and banner filter of the service runtime, and its refusal
- *          names neither the runtime nor its generated folder (plan item A48).
+ *          names neither the runtime nor its generated folder (plan item A48). The int and contract tiers run through
+ *          the configs gen writes (STA-2837).
  * Boundary: test only; writes throwaway members in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decisions 2 and 5); ADR 0182; ADR 0284; ADR 0296
@@ -315,12 +316,39 @@ describe("resolveTool", () => {
     );
   });
 
+  it("runs the generated contract config for a package or service, and refuses without it or in an app", () => {
+    expect(() => resolveTool("test", member("package"), { tier: "contract" })).toThrow(
+      "no .stackra/vitest.contract.config.ts, so the member has no `.contract.test.ts`",
+    );
+    generated("vitest.int.config.ts");
+    expect(() => resolveTool("test", member("package"), { tier: "contract" })).toThrow(
+      "no .stackra/vitest.contract.config.ts",
+    );
+    generated("vitest.contract.config.ts");
+    expect(resolveTool("test", member("package"), { tier: "contract" })).toEqual({
+      command: "vitest",
+      args: ["run", "--config", ".stackra/vitest.contract.config.ts"],
+      cwd: root,
+    });
+    expect(resolveTool("test", member("service"), { tier: "contract" }).args).toEqual([
+      "run",
+      "--config",
+      ".stackra/vitest.contract.config.ts",
+    ]);
+    expect(() => resolveTool("test", member("app", ["web"]), { tier: "contract" })).toThrow(
+      "contract tests run in a package or a service",
+    );
+  });
+
   it("refuses an unknown target or tier as a usage error", () => {
     expect(() => resolveTool("dev", member("app", ["web"]), { target: "ios" })).toThrow(
       CliUsageError,
     );
     expect(() => resolveTool("dev", member("package"), { target: "web" })).toThrow(CliUsageError);
     expect(() => resolveTool("test", member("package"), { tier: "load" })).toThrow(CliUsageError);
+    expect(() => resolveTool("test", member("package"), { tier: "load" })).toThrow(
+      "unknown tier: load (expected unit, int, contract or e2e)",
+    );
   });
 
   it("refuses a task no tool serves with a plain error", () => {
