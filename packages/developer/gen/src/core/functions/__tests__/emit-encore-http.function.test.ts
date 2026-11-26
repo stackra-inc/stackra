@@ -8,8 +8,9 @@
  *          trace id), which `answerCall` hands `serveGuardedCall`, so no error reaches Encore's own 500 (STA-2048);
  *          the adapter no longer needs @stackra/errors; the request body is `nodeBodyStream(req)`, never
  *          `Readable.toWeb` (STA-2794); both bridges hand the serve function the call's container, whose scope step
- *          resolves the served options, and pass those options on (STA-3274); a typed service imports
- *          `currentRequest` once; a service without @stackra/app, a package and an app get none.
+ *          resolves the served options, and pass those options on (STA-3274); every call is recorded in the bound
+ *          `Metrics` (the HTTP server histogram, STA-2854); a typed service imports `currentRequest` once; a service
+ *          without @stackra/app, a package and an app get none.
  * Boundary: test only; asserts on the generated source text of the IR fixtures.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0437; ADR 0295 (decision 8); ADR 0325 (rule 22); STA-1385;
@@ -52,6 +53,8 @@ describe(emitEncoreHttp, () => {
       "      guard: (guarded) => app.handlers.guard(guarded, container),",
       "      authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),",
       "      visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),",
+      'import { type Actor, Metrics } from "@stackra/contracts";',
+      "      metrics: container.has(Metrics) ? container.get(Metrics) : undefined,",
       "  action?: AnyClass;",
       "      action: call.action,",
       "  if (response.body === null) resp.end();",
