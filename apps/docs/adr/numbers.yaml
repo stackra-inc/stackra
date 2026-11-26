@@ -1630,6 +1630,11 @@
   status: accepted
   owner: claude
   issue: STA-2115
+"0535":
+  slug: enterprise-sso-and-scim-per-tenant
+  status: reserved
+  owner: claude
+  issue: STA-278
 "0536":
   slug: stackra-agents-owns-the-spec-gate-and-agent-sync
   status: proposed
