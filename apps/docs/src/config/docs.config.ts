@@ -91,6 +91,7 @@ export class StackraDocsConfig extends DocsConfig {
         {
           group: "Use Stackra",
           pages: [
+            "customers/create",
             "customers/install",
             "customers/troubleshooting",
             "customers/error-codes",
