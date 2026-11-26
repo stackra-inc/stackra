@@ -394,13 +394,19 @@ rename) is `shape_default_member_unresolved`, not `shape_default_not_constant` (
 (owner call, STA-1363).
 
 Numbers (ADR 0133 decision 2, as amended 2026-11-26; STA-1414): a `number` is what a JavaScript number holds exactly,
-`@Int` a 32-bit whole number (`integer` column) and `@Num` a float (`double precision`). An exact decimal (a rate, a
+`@Int` a 32-bit whole number (`integer` column) and `@Num` a float (`double precision`, `t.double(name)`). An exact
+decimal (a rate, a
 quantity, a measured value) is a `Decimal` field: decimal text everywhere, a `numeric` column, `ExactDecimalType` in
 its `EntitySchema`. A whole number past 2^31 (a ledger position, a counter) is a `bigint` field: digit text on the
 wire, a `bigint` in code, a `bigint` column, `BigIntegerType`. Money stays `Money` (minor units). `stackra db diff`
 reports a `number` field over a `bigint` or `numeric` column as `column_type`, since its values would come back
-rounded, and `@Int`/`@Num` on a `Decimal` or `bigint` field is `shape_decorator_type_mismatch`. A `bigint` default is
-a literal (`start: bigint = 0n`); its wire default is the digit text.
+rounded; the fix is a `bigint` or `Decimal` field, or for a float a `t.double` column. `@Int`/`@Num` on a `Decimal` or
+`bigint` field is `shape_decorator_type_mismatch`. A `bigint` default is a literal (`start: bigint = 0n`); its wire
+default is the digit text. A model field stored as JSON (`jsonb`) that holds a `bigint` anywhere (a `bigint[]`, a
+record, a nested shape or a union member with one) is `bigint_in_json` (`checkJsonBigints`, full pass only): the ORM
+writes JSON with `JSON.stringify`, which throws on a `bigint`, so each `bigint` needs a column of its own. In an action's
+input or output a `bigint` at any depth is fine: the answer, the idempotency store and the outbox write it as its digit
+text (`jsonText`).
 
 Constants and defaults: literals, enum cases, literal-typed `const`s, a `const` holding a regular expression literal
 (a shared pattern imported from a constants file), and the platform constructors `Duration.*`, `Money.of|ofMinor|zero`

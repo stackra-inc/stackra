@@ -8,7 +8,8 @@
  *          refuses, and `@Renamed` accepted by the lock. A generated search query gets its manifest entry (with the
  *          package input and output schemas), endpoint, tool and wiring binding like an authored query, and no
  *          empty `X$` in the schemas file (STA-1459). Every full run ends with the member graph (ADR 0452). A warning
- *          never stops writing and comes back in `warnings`, beside a refusal too (STA-340).
+ *          never stops writing and comes back in `warnings`, beside a refusal too (STA-340). A model whose JSON
+ *          column holds a `bigint` is refused before any file is written (`bigint_in_json`, STA-1414).
  * Boundary: test only; runs on the IR fixtures.
  * The root `vitest.config.ts` shim is listed with the tool configs (STA-1296).
  * Runtime: node (vitest)
@@ -236,6 +237,34 @@ describe("generateMember", () => {
       files: [],
       errors: [{ code: "shape_number_kind" }],
     });
+  });
+
+  it("refuses a model whose bigint[] field would be a JSON column, and writes no file (STA-1414)", () => {
+    const ir = packageWithModels("loyalty");
+    const [model] = ir.shapes.slice(-1);
+    if (model === undefined) throw new Error("no model was added");
+    const refused = generateMember({
+      ...ir,
+      shapes: [
+        ...ir.shapes.slice(0, -1),
+        {
+          ...model,
+          fields: [
+            {
+              name: "positions",
+              optional: false,
+              nullable: false,
+              type: { kind: "array", element: { kind: "bigint" } },
+              rules: [],
+            },
+          ],
+        },
+      ],
+    });
+    expect(refused.files).toEqual([]);
+    expect(refused.errors).toEqual([
+      expect.objectContaining({ code: "bigint_in_json", subject: "LoyaltyAccount0" }),
+    ]);
   });
 
   it("writes every file beside a warning, returns it in `warnings`, and keeps it beside a refusal (STA-340)", () => {

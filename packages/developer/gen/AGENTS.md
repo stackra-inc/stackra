@@ -283,6 +283,9 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
   lint when either changes. An abstract class is never `event_base_abstract` and its constructor is never read; a
   class without one inherits its chain's nearest. `usesContainer` false (a member declaring packages without
   `@stackra/container`) means no wiring, no member module and a container-free setup.
+- Exact numbers in JSON columns (STA-1414): `checkJsonBigints` (core, full pass only) refuses `bigint_in_json`
+  for a model or model-addition field stored as `jsonb` that holds a `bigint` at any depth (array, record, nested or
+  extended shape, union member); a top-level `bigint` field is its own column and passes.
 - Shown-once output (STA-2568): `checkShownOnce` (core, full pass only) warns `secret_output_kept` when an action
   that is not `Idempotency.Never` returns a secret-named output field with neither `@ShownOnce` nor `@Hidden`.
   `registerActions` rows carry the output class, so the pipeline leaves `@ShownOnce` fields out of the idempotency
