@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `GuardedCallOptions`, what `serveGuardedCall` needs to answer one inbound HTTP call: the request (body
  *          unread), the body cap, the route template, whether the call lists the anonymous actor, the action it runs,
- *          whether it is raw, the call's container (the scope step reads its resolver chain, STA-3274),
+ *          whether it is raw, the call's container (the scope step reads its resolver chain, STA-3274), whether it
+ *          reads no credential (`credentials: "ignore"`, an inbound webhook),
  *          and the three seams the generated adapter fills (`guard`, `authenticate`, `execute`).
  * Boundary: a type only. The seams are functions, so the library depends on neither `@stackra/actions` nor Encore.
  * Runtime: node
@@ -49,6 +50,14 @@ export interface GuardedCallOptions {
    * resolver chain (`servedCallOptions`), so no caller of `serveGuardedCall` can skip it (STA-3274).
    */
   readonly container: Pick<Container, "get" | "has">;
+
+  /**
+   * `"ignore"` for a call that reads no credential, stated by the adapter: an inbound provider webhook, whose
+   * `Authorization` header is the provider's own signature (Tamara's JWT), never a Stackra token. Nothing is verified
+   * or held, the call runs as the anonymous actor (with `anonymous`), and the header still reaches `execute`. An action
+   * states the same with its own `credentials: "ignore"` option.
+   */
+  readonly credentials?: "ignore" | undefined;
 
   /** Runs every request guard on the request carrying the exact body bytes (`app.handlers.guard`). */
   readonly guard: (request: Request) => Promise<void>;
