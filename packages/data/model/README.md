@@ -252,8 +252,10 @@ The exact numbers (ADR 0133 decision 2, as amended 2026-11-26): a `Decimal` fiel
 `{ type: ExactDecimalType }`, a Postgres `numeric` kept as its decimal text, and a `bigint` field is
 `{ type: BigIntegerType }`, a Postgres `bigint` read as a JavaScript `bigint`. Both refuse, in both directions, a value
 they cannot hold exactly (a float, an exponent, `NaN`, a value outside the signed 64-bit range) instead of rounding
-it. A `number` field is a float (`@Num`, `double precision`) or a 32-bit whole number (`@Int`, `integer`); `stackra db
-diff` reports a `number` field over a `numeric` or `bigint` column.
+it. `ExactDecimalType` compares values as exact text for change tracking (`"12.5"` equals the column's padded
+`"12.500000000"`; a change past a double's precision is a change), so an update is never lost to a float comparison. A `number` field is a float (`@Num`, `double precision`) or a 32-bit whole number (`@Int`, `integer`); `stackra db
+diff` reports a `number` field over a `numeric` or `bigint` column. A `bigint` inside a JSON field of a model is refused
+by gen (`bigint_in_json`).
 
 Public ids are stored as native `uuid` (ADR 0135, 2026-10-28 amendment) once a member compiles its migrations with
 `publicIds: "uuid"`: the key is `{ type: new PublicIdType("ord") }` and a link `new LinkType("catalogue.variant",

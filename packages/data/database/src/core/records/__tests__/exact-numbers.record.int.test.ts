@@ -3,8 +3,9 @@
  * Purpose: integration test of the exact number kinds on a real Postgres (STA-1414): a model whose `Decimal` and
  *          `bigint` fields carry the column types gen writes (`ExactDecimalType`, `BigIntegerType`) persists and loads
  *          a decimal past a double's precision and both ends of the signed 64-bit range unchanged through `t.decimal`
- *          and `t.bigint` columns, refuses a float before it reaches the column, and the same `numeric` column read
- *          through the float type gen used to write for an `@Num` number loses the digits.
+ *          and `t.bigint` columns, flushes an update that changes only digits past a double's precision (and none
+ *          for the column's padded read of the same value), refuses a float before it reaches the column, and the
+ *          same `numeric` column read through the float type gen used to write for an `@Num` number loses the digits.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers.
  * Runtime: node (vitest)
  * Governing contract: ADR 0133 (decision 2, as amended 2026-11-26); ADR 0159; ADR 0182; ADR 0269; STA-1414.
@@ -135,6 +136,30 @@ describe("exact numbers on Postgres (STA-1414)", () => {
     expect(top.discount).toBe("-0.050000000");
     const bottom = await roundTrip({ rate: "1", discount: null, position: -(2n ** 63n) });
     expect(bottom.position).toBe(-9_223_372_036_854_775_808n);
+  });
+
+  it("flushes an update that changes only digits past a double's precision", async () => {
+    const id = await write({
+      rate: "12345678901234567890.123456789",
+      discount: "0.5",
+      position: 9_007_199_254_740_993n,
+    });
+    await postgres.database.transaction(async () => {
+      const em = postgres.database.em().fork();
+      const line = await em.findOneOrFail(LedgerLine, { id });
+      // the column reads the discount back padded to its scale: the same decimal, so no change of its own
+      expect(line.discount).toBe("0.500000000");
+      line.discount = "0.5";
+      line.rate = "12345678901234567890.123456780";
+      line.position = 9_007_199_254_740_995n;
+      await em.flush();
+    });
+    const loaded = await postgres.database.transaction(async () =>
+      postgres.database.em().fork().findOneOrFail(LedgerLine, { id }),
+    );
+    expect(loaded.rate).toBe("12345678901234567890.123456780");
+    expect(loaded.position).toBe(9_007_199_254_740_995n);
+    expect(loaded.discount).toBe("0.500000000");
   });
 
   it("refuses a float before it reaches the column", async () => {
