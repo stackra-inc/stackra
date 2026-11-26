@@ -24,7 +24,7 @@ import {
   VisitorIdentityService,
 } from "@stackra/app/server";
 import type { AnyClass, Container } from "@stackra/container";
-import type { Actor } from "@stackra/contracts";
+import { type Actor, Metrics } from "@stackra/contracts";
 import { isRefusal, RateLimitedError, rateLimitHeaders } from "@stackra/errors";
 
 import { app } from "../../.stackra/entry/server";
@@ -106,6 +106,7 @@ export async function answerCall(req: IncomingMessage, resp: ServerResponse, cal
       // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).
       container,
       execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),
+      metrics: container.has(Metrics) ? container.get(Metrics) : undefined,
     }),
   );
   for (const [name, value] of response.headers)
