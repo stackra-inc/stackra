@@ -13,7 +13,11 @@
  *          action or a query (`servedCallOptions` over the shared `resolveCallerScope`, STA-3274; a raw controller takes
  *          none), run the call, and answer: output as 200 JSON, a refusal as its kind's status with its envelope and the
  *          call's `correlationId` (`answerRefusal`), and a `stream: true` action's stream as server-sent events
- *          (`eventStreamResponse`), which still carries the visitor's token.
+ *          (`eventStreamResponse`), which still carries the visitor's token. Given `metrics`, every answer is recorded
+ *          in the stable `http.server.request.duration` histogram (`HTTP_SERVER_DURATION`: seconds, the advised
+ *          bounds) with `http.request.method`, `http.route` (the route template) and `http.response.status_code`;
+ *          a propagated error counts as 500, what the adapter's `answerFailure` answers it. The
+ *          service-level objectives of `@stackra/infra-observability` read exactly this series.
  * Boundary: a guard or authentication failure is one generic answer, 401 or 403 with the code `request_refused`, saying
  *           nothing about which check failed; it never logs or echoes the body, the signature or the credential. A
  *           guard's `RateLimitedError` is answered 429 with its back-off headers. Any non-refusal error, and an
@@ -24,7 +28,9 @@
  *           streamed call ends when its stream does. The scope step runs inside the call's refusal mapping, so an
  *           unresolved scope is the `scope_unresolved` envelope (403), and every caller, generated or hand-written,
  *           passes its `container`: there is no path through this function that skips the step. A successful answer
- *           of a call that resolved a scope names it in `Stackra-Scope` (`SCOPE_RESPONSE_HEADER`).
+ *           of a call that resolved a scope names it in `Stackra-Scope` (`SCOPE_RESPONSE_HEADER`). The duration ends
+ *           when the answer starts (a stream's body is not timed); recording never changes the answer and the path,
+ *           query, body and actor are never attributes.
  *           The Workers target answers through it too (`answerWorkerCall`, ADR 0542): this package's modules it reaches
  *           read no `process` and import only `node:async_hooks` (the forwarded-token holder); the scope step reaches
  *           `@stackra/database` and `@stackra/scope/node`, which a Worker bundles under `nodejs_compat`.
@@ -32,11 +38,12 @@
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order and the
  *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0327
  *                     (amendment of 2026-12-05: the served call's scope); ADR 0308 (rule 16: the inbound webhook
- *                     route); STA-1955; STA-1467.
+ *                     route); STA-1955; STA-1467; ADR 0184 (decisions 1 and 3: the HTTP server histogram the
+ *                     objectives read).
  */
 import { kindOf } from "@stackra/container";
-import { ActorKind, actingScopeId, mintPublicId } from "@stackra/contracts";
-import type { Actor } from "@stackra/contracts";
+import { ActorKind, actingScopeId, HTTP_SERVER_DURATION, mintPublicId } from "@stackra/contracts";
+import type { Actor, Metrics } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 
 import { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
@@ -53,6 +60,19 @@ import type { GuardedCallOptions } from "#server/types/guarded-call-options.type
 import type { KeyCallOptions } from "#server/types/key-call-options.type";
 import type { ServedCallOptions } from "#server/types/served-call-options.type";
 import type { VisitorIdentity } from "#server/types/visitor-identity.type";
+
+/** The methods the HTTP semantic conventions name; any other is recorded as `_OTHER`. */
+const KNOWN_METHODS: ReadonlySet<string> = new Set([
+  "CONNECT",
+  "DELETE",
+  "GET",
+  "HEAD",
+  "OPTIONS",
+  "PATCH",
+  "POST",
+  "PUT",
+  "TRACE",
+]);
 
 /** Methods whose input is the body; every other method's input is the query string. */
 const BODY_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH"]);
@@ -130,14 +150,52 @@ function carry(response: Response, visitor: VisitorIdentity | undefined): Respon
   return answer;
 }
 
+/** Records one answered call of `options` in `metrics`, which took `seconds` and answered `status`. */
+function record(
+  metrics: Metrics,
+  options: GuardedCallOptions,
+  seconds: number,
+  status: number,
+): void {
+  const method = options.request.method.toUpperCase();
+  metrics.histogram(
+    HTTP_SERVER_DURATION.name,
+    seconds,
+    {
+      "http.request.method": KNOWN_METHODS.has(method) ? method : "_OTHER",
+      "http.route": options.path,
+      "http.response.status_code": status,
+    },
+    { unit: HTTP_SERVER_DURATION.unit, bounds: HTTP_SERVER_DURATION.bounds },
+  );
+}
+
 /**
- * Answers one inbound call through the guards, the authenticator and the call itself.
+ * Answers one inbound call through the guards, the authenticator and the call itself, and records it in
+ * `options.metrics` when given.
  *
  * @throws a non-refusal error or an authenticator outage (as a rejection), for the adapter's `answerFailure`.
  * @example
- * return serveGuardedCall({ request, path: "/orders/:orderId", maxBodyBytes, anonymous: false, guard, authenticate, execute });
+ * return serveGuardedCall({ request, path: "/orders/:orderId", maxBodyBytes, anonymous: false, guard, authenticate, execute, metrics });
  */
 export async function serveGuardedCall(options: GuardedCallOptions): Promise<Response> {
+  const { metrics } = options;
+  if (metrics === undefined) return respond(options);
+  const started = performance.now();
+  // What the caller is answered when the call throws: only a non-refusal error or an authenticator outage still
+  // propagates (a refusal, a rate limit included, is answered here), and the adapter's `answerFailure` answers it 500.
+  let status = 500;
+  try {
+    const response = await respond(options);
+    status = response.status;
+    return response;
+  } finally {
+    record(metrics, options, (performance.now() - started) / 1000, status);
+  }
+}
+
+/** The answer of one call, in the server-check order (ADR 0437). */
+async function respond(options: GuardedCallOptions): Promise<Response> {
   const { request } = options;
   const method = request.method.toUpperCase();
   const bytes = await readBody(request, options.maxBodyBytes, options.bodyReadTimeoutMs);

@@ -21,7 +21,9 @@
  *          (a `RateLimitedError` with `rateLimitHeaders`), anything else reported once to `app.reporter` (Sentry in
  *          production) and answered 500 with the `internal` envelope. Every error answer carries one `correlationId`
  *          per request (`correlationIdOf`: the edge's request id, the `traceparent`, else Encore's trace id), which
- *          `answerCall` hands `serveGuardedCall` and the report carries. In typed mode
+ *          `answerCall` hands `serveGuardedCall` and the report carries. `answerCall` also
+ *          hands `serveGuardedCall` the bound `Metrics` (when the container binds one), so every call is recorded in
+ *          the `http.server.request.duration` histogram the objectives read. In typed mode
  *          (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
  *          the bridge of every typed action and query endpoint: the request Encore received (`currentRequest()`: method,
  *          path and query, headers; a `Cookie` split by Encore is joined back with `; `) becomes a body-less Fetch
@@ -45,7 +47,8 @@
  *                     handler); ADR 0098 (the actor from the credential); ADR 0327 (decision 7 and its amendment
  *                     of 2026-12-05: the served call's scope, STA-3274); ADR 0140 (decisions 1 to 4: the envelope on
  *                     every error answer); ADR 0232 (decision 8: report what was not handled, once); STA-2048; STA-1467
- *                     (load shedding answers 503).
+ *                     (load shedding answers 503); ADR 0184 (decisions 1 and 3: the HTTP server
+ *                     histogram), STA-2854.
  */
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { encoreTypedBridge } from "#core/functions/encore-typed-bridge.function";
@@ -107,7 +110,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "  VisitorIdentityService,",
       '} from "@stackra/app/server";',
       'import type { AnyClass, Container } from "@stackra/container";',
-      'import type { Actor } from "@stackra/contracts";',
+      'import { type Actor, Metrics } from "@stackra/contracts";',
       CURRENT_REQUEST_IMPORT,
       // `currentRequest` is imported above for every adapter (the correlation id), so the typed bridge's copy is dropped.
       ...(typed?.imports ?? []).filter((line) => line !== CURRENT_REQUEST_IMPORT),
@@ -220,6 +223,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "      // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).",
       "      container,",
       "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",
+      "      metrics: container.has(Metrics) ? container.get(Metrics) : undefined,",
       "    }),",
       "  );",
       "  for (const [name, value] of response.headers)",
