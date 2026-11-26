@@ -21,7 +21,10 @@
  *          until the stream ends. The scope step (STA-3274), for a hand-written caller as for a generated one: a
  *          signed-in caller's call gets the scope its token names, tenant B's caller naming tenant A in `X-Scope-Path`
  *          stays in tenant B, an unresolved scope is the `scope_unresolved` envelope (403) with the call never run,
- *          and a raw controller takes no scope.
+ *          and a raw controller takes no scope. Given `Metrics`, every answer is recorded once in
+ *          `http.server.request.duration` (seconds, the advised bounds) with its method, route template and status:
+ *          200, a refusal's status, the generic 401, the 429 a rate-limited call is answered and 500 for one that
+ *          throws, which still propagates.
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`; the forwarding cases
  *           stub the authenticator and `fetch` and use throwaway token strings.
  * Runtime: node (vitest)
@@ -33,8 +36,8 @@ import { Action, Idempotency } from "@stackra/actions";
 import { CallOriginKind } from "@stackra/actions/contracts";
 import { ClientsConfig, HttpClientTransportDriver } from "@stackra/clients";
 import { buildConfig } from "@stackra/config";
-import { ActorKind, HttpMethod, Realm } from "@stackra/contracts";
-import type { Actor } from "@stackra/contracts";
+import { ActorKind, HTTP_SERVER_DURATION, HttpMethod, Metrics, Realm } from "@stackra/contracts";
+import type { Actor, HistogramOptions, TraceAttributes } from "@stackra/contracts";
 import {
   ErrorKind,
   IdempotencyKeyInProgressError,
@@ -968,5 +971,121 @@ describe("serveGuardedCall's scope step for a hand-written caller (STA-3274)", (
     expect(response.status).toBe(200);
     expect(execute.mock.calls[0]?.[3]).toBeUndefined();
     expect(response.headers.get("stackra-scope")).toBeNull();
+  });
+});
+
+/** Metrics that keep every histogram recording. */
+class RecordedMetrics extends Metrics {
+  readonly histograms: {
+    name: string;
+    value: number;
+    attributes: TraceAttributes | undefined;
+    options: HistogramOptions | undefined;
+  }[] = [];
+
+  counter(): void {
+    return undefined;
+  }
+
+  histogram(
+    name: string,
+    value: number,
+    attributes?: TraceAttributes,
+    options?: HistogramOptions,
+  ): void {
+    this.histograms.push({ name, value, attributes, options });
+  }
+
+  gauge(): void {
+    return undefined;
+  }
+}
+
+/** A call with no guard, recording into fresh metrics; `execute` answers or throws `outcome`. */
+function measured(outcome?: Error, method = "POST") {
+  const metrics = new RecordedMetrics();
+  const serve = () =>
+    serveGuardedCall({
+      container: NO_CHAIN,
+      request: new Request("https://api.example.test/orders/ord_1?debug=1", {
+        method,
+        headers: { authorization: "Bearer t" },
+        ...(method === "POST" ? { body: "{}" } : {}),
+      }),
+      path: "/orders/:orderId",
+      maxBodyBytes: 1024,
+      anonymous: false,
+      guard: async () => undefined,
+      authenticate: async () => ({ actor: USER }),
+      execute: async () => {
+        if (outcome !== undefined) throw outcome;
+        return { ok: true };
+      },
+      metrics,
+    });
+  return { serve, metrics };
+}
+
+describe("serveGuardedCall recording the HTTP server histogram (ADR 0184)", () => {
+  it("records an answered call once, in seconds, by method, route template and status", async () => {
+    const { serve, metrics } = measured();
+    expect((await serve()).status).toBe(200);
+    expect(metrics.histograms).toEqual([
+      {
+        name: "http.server.request.duration",
+        value: expect.any(Number),
+        attributes: {
+          "http.request.method": "POST",
+          "http.route": "/orders/:orderId",
+          "http.response.status_code": 200,
+        },
+        options: { unit: "s", bounds: HTTP_SERVER_DURATION.bounds },
+      },
+    ]);
+    const value = metrics.histograms[0]?.value ?? -1;
+    expect(value).toBeGreaterThanOrEqual(0);
+    expect(value).toBeLessThan(5);
+  });
+
+  it("records a refusal as its kind's status", async () => {
+    const { serve, metrics } = measured(OrderLockedError.create(), "GET");
+    expect((await serve()).status).toBe(409);
+    expect(metrics.histograms[0]?.attributes).toMatchObject({
+      "http.request.method": "GET",
+      "http.response.status_code": 409,
+    });
+  });
+
+  it("records a refused credential as the generic 401", async () => {
+    const metrics = new RecordedMetrics();
+    const response = await serveGuardedCall({
+      container: NO_CHAIN,
+      request: new Request("https://api.example.test/orders/ord_1", { method: "GET" }),
+      path: "/orders/:orderId",
+      maxBodyBytes: 1024,
+      anonymous: false,
+      guard: async () => undefined,
+      authenticate: async () => ({ actor: USER }),
+      execute: async () => ({}),
+      metrics,
+    });
+    expect(response.status).toBe(401);
+    expect(metrics.histograms[0]?.attributes?.["http.response.status_code"]).toBe(401);
+  });
+
+  it("records a rate-limited call as its 429 answer and a thrown one as 500, which still propagates", async () => {
+    const limited = measured(RateLimitedError.create());
+    expect((await limited.serve()).status).toBe(429);
+    expect(limited.metrics.histograms[0]?.attributes?.["http.response.status_code"]).toBe(429);
+
+    const broken = measured(new Error("database down"));
+    await expect(broken.serve()).rejects.toThrow("database down");
+    expect(broken.metrics.histograms[0]?.attributes?.["http.response.status_code"]).toBe(500);
+  });
+
+  it("records a method the conventions do not name as _OTHER", async () => {
+    const { serve, metrics } = measured(undefined, "PROPFIND");
+    await serve();
+    expect(metrics.histograms[0]?.attributes?.["http.request.method"]).toBe("_OTHER");
   });
 });
