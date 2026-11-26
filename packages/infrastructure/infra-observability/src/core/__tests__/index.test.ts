@@ -31,6 +31,7 @@ describe("@stackra/infra-observability", () => {
       "SliKind",
       "UptimeApiError",
       "observabilityPlan",
+      "prometheusSloRules",
       "uptimeMonitorSpec",
     ]);
   });
