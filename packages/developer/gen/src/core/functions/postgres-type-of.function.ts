@@ -2,14 +2,17 @@
  * Stackra file contract:
  * Purpose: `postgresTypeOf`, the field-to-Postgres type map of `stackra db diff`: the column type a model field's
  *          shape type is stored as, matching what `Blueprint` writes (`string` is `text`, `PublicId` is `varchar(33)`,
- *          a `Date` is `timestamptz`, JSON-like shapes are `jsonb`).
+ *          a `Date` is `timestamptz`, JSON-like shapes are `jsonb`). A `number` is what a JavaScript number holds
+ *          exactly: `@Int` is `integer`, `@Num` is `double precision`; an exact decimal is a `Decimal` field
+ *          (`numeric`) and a 64-bit whole number a `bigint` field (`bigint`), so a `number` over a `numeric` or
+ *          `bigint` column is reported, never read back rounded (STA-1414).
  * Boundary: pure. Returns undefined for a field type with no agreed mapping (`Duration`, `Upload`, shipped types,
  *           unions, the `@Field(zod)` hatch, and a number with neither `@Int` nor `@Num`), so the comparison reports
  *           `type_unmapped` and never guesses. A `Money` field is two columns and is expanded by the builder, not here.
  *           `@Str({ max })` does not narrow the type: `text` agrees with any `varchar(n)` (`postgresTypeAgrees`).
  * Runtime: isomorphic
  * Governing contract: ADR 0135 (public ids are `varchar(33)`); ADR 0159 (the migration owns the type); ADR 0162
- *                     (decision 2: `Translated` is `jsonb`); STA-1808.
+ *                     (decision 2: `Translated` is `jsonb`); STA-1808; ADR 0133 (decision 2, as amended 2026-11-26).
  */
 import type { FieldIR } from "#core/types/field-ir.type";
 
@@ -54,9 +57,15 @@ export function postgresTypeOf(field: FieldIR): string | undefined {
     case "geo": {
       return GEOGRAPHY_TYPES[field.type.shape];
     }
+    case "decimal": {
+      return "numeric";
+    }
+    case "bigint": {
+      return "bigint";
+    }
     case "number": {
       if (field.rules.some((rule) => rule.name === "Int")) return "integer";
-      if (field.rules.some((rule) => rule.name === "Num")) return "numeric";
+      if (field.rules.some((rule) => rule.name === "Num")) return "double precision";
       // The optimistic-lock `version` of the `Versioned` trait carries no rule and is an integer column.
       return field.name === "version" ? "integer" : undefined;
     }

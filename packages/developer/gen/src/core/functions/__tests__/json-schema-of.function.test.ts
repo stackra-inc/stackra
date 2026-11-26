@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `jsonSchemaOf`: required fields, rules as JSON Schema keywords, `$ref`s to enums and shapes,
  *          nullable fields, defaults as wire values, a member base's fields flattened in, and the translated and
- *          upload kinds (STA-1218); a shipped `X$` as
+ *          upload kinds (STA-1218); `Decimal` and `bigint` as string patterns marked by `x-stackra-type`, a `bigint`
+ *          default as its digit text (STA-1414); a shipped `X$` as
  *          `x-stackra-schema` (STA-1290).
  * Boundary: test only; runs on the commerce IR fixture.
  * Runtime: node (vitest)
@@ -237,6 +238,52 @@ describe("jsonSchemaOf", () => {
     expect(schema.properties["door"]).toEqual(point);
     expect(schema.properties["route"]).toEqual({ type: "array", items: point, minItems: 2 });
     expect(JSON.stringify(schema.properties["area"])).toContain('"minItems":3');
+  });
+
+  it("describes Decimal and bigint as exact text on the wire, marked for the client printer (STA-1414)", () => {
+    const ledger: ShapeIR = {
+      name: "LedgerLine",
+      kind: "schema",
+      module: "orders",
+      file: "src/modules/orders/schemas/ledger-line.schema.ts",
+      importPath: "#modules/orders/schemas/ledger-line.schema",
+      fields: [
+        { name: "rate", optional: false, nullable: false, type: { kind: "decimal" }, rules: [] },
+        { name: "discount", optional: false, nullable: true, type: { kind: "decimal" }, rules: [] },
+        {
+          name: "position",
+          optional: false,
+          nullable: false,
+          type: { kind: "bigint" },
+          rules: [],
+          default: { value: "0", code: "0n", imports: [] },
+        },
+      ],
+      relations: [],
+    };
+    const schema = jsonSchemaOf(ledger, COMMERCE_IR.shapes) as {
+      properties: Record<string, unknown>;
+      required: string[];
+    };
+    expect(schema.properties["rate"]).toEqual({
+      type: "string",
+      pattern: "^-?\\d+(\\.\\d+)?$",
+      "x-stackra-type": "decimal",
+    });
+    expect(schema.properties["discount"]).toEqual({
+      type: ["string", "null"],
+      pattern: "^-?\\d+(\\.\\d+)?$",
+      "x-stackra-type": "decimal",
+    });
+    expect(schema.properties["position"]).toEqual({
+      type: "string",
+      pattern: "^-?\\d+$",
+      "x-stackra-type": "bigint",
+      default: "0",
+    });
+    const pattern = new RegExp((schema.properties["rate"] as { pattern: string }).pattern);
+    expect(["12.50", "-0.0254", "7"].every((value) => pattern.test(value))).toBe(true);
+    expect(["1e3", "+1", "0.1 "].some((value) => pattern.test(value))).toBe(false);
   });
 
   it("references a package's shipped schema instead of describing it again (STA-1290)", () => {

@@ -5,7 +5,8 @@
  *          and constant defaults, integer columns, embedded money), its relations (a one-to-many `mappedBy` its
  *          inverse, a many-to-one `ref` `inversedBy` the other side, a link to another module's model by key), its
  *          getters as not persisted, the module's entity list and its `registerEntities` call; nothing for a module
- *          without a model; a translated field typed with `TranslatedType` (STA-1218).
+ *          without a model; a translated field typed with `TranslatedType` (STA-1218); a `Decimal` field typed with
+ *          `ExactDecimalType` and a `bigint` field with `BigIntegerType`, a `@Num` number staying a `double` (STA-1414).
  * Boundary: test only; runs on the billing IR fixture.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0097 (decisions 3 and 5.4); ADR 0294 (decisions 20 and 28);
@@ -125,6 +126,62 @@ describe("emitEntities", () => {
     const content = emitEntities(ir, "billing") ?? "";
     expect(content).toContain('import { TranslatedType } from "@stackra/model";');
     expect(content).toContain("    label: { type: TranslatedType, nullable: true },");
+  });
+
+  it("types a Decimal and a bigint field with their exact column types, never a number (STA-1414)", () => {
+    const ir: MemberIR = {
+      ...BILLING_IR,
+      shapes: [
+        {
+          name: "LedgerLine",
+          kind: "model",
+          module: "billing",
+          file: "src/modules/billing/models/ledger-line.model.ts",
+          importPath: "#modules/billing/models/ledger-line.model",
+          fields: [
+            {
+              name: "rate",
+              optional: false,
+              nullable: false,
+              type: { kind: "decimal" },
+              rules: [],
+            },
+            {
+              name: "discount",
+              optional: false,
+              nullable: true,
+              type: { kind: "decimal" },
+              rules: [],
+            },
+            {
+              name: "position",
+              optional: false,
+              nullable: false,
+              type: { kind: "bigint" },
+              rules: [],
+              default: { value: "0", code: "0n", imports: [] },
+            },
+            {
+              name: "weight",
+              optional: false,
+              nullable: false,
+              type: { kind: "number" },
+              rules: [{ name: "Num", options: {} }],
+            },
+          ],
+          relations: [],
+        },
+      ],
+      classes: [],
+    };
+    const content = emitEntities(ir, "billing") ?? "";
+    expect(content).toMatch(
+      /import \{ BigIntegerType, ExactDecimalType \} from "@stackra\/model";/,
+    );
+    expect(content).toContain("    rate: { type: ExactDecimalType },");
+    expect(content).toContain("    discount: { type: ExactDecimalType, nullable: true },");
+    expect(content).toContain('    position: { type: BigIntegerType, default: "0" },');
+    expect(content).toContain('    weight: { type: "double" },');
   });
 
   it("types a GeoPoint, GeoPolygon or GeoLine field with its geography column type (ADR 0314)", () => {

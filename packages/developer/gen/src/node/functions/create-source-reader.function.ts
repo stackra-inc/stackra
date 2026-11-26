@@ -170,7 +170,7 @@ type SelfOf = (name: string) => unknown;
 
 /** The fix printed for a field type the grammar does not allow. */
 const FIX_SHAPE =
-  "use a shape type: string, an @Int/@Num number, boolean, Date, an enum (Enum.of) or a Schema class";
+  "use a shape type: string, an @Int/@Num number, bigint, Decimal, boolean, Date, an enum (Enum.of) or a Schema class";
 
 /** What a query may read of its caller from its context: the caller, its tenant and scope, its device and credential. */
 const CALLER_FIELDS = new Set([
@@ -1143,6 +1143,9 @@ export function createSourceReader(
       case "NumberKeyword": {
         return { kind: "number" };
       }
+      case "BigIntKeyword": {
+        return { kind: "bigint" };
+      }
       case "BooleanKeyword": {
         return { kind: "boolean" };
       }
@@ -1402,6 +1405,7 @@ export function createSourceReader(
         if (prefixes !== undefined) return publicIdType(prefixes);
       }
       if (name === "Money") return { kind: "money" };
+      if (name === "Decimal") return { kind: "decimal" };
       if (name === "Json") return { kind: "json" };
       if (name === "GeoPoint") return { kind: "geo", shape: "point" };
       if (name === "GeoPolygon") return { kind: "geo", shape: "polygon" };
@@ -1561,6 +1565,7 @@ export function createSourceReader(
     if (rest.length === 1 && only !== undefined) {
       if (host.typeHas(only, "String")) return { type: { kind: "string" }, nullable };
       if (host.typeHas(only, "Number")) return { type: { kind: "number" }, nullable };
+      if (host.typeHas(only, "BigInt")) return { type: { kind: "bigint" }, nullable };
       if (host.typeHas(only, "Boolean")) return { type: { kind: "boolean" }, nullable };
       const symbol = host.typeSymbol(only);
       const declaration = symbol === undefined ? undefined : host.declarations(symbol)[0];
@@ -1582,8 +1587,10 @@ export function createSourceReader(
         if (name === "TranslatedStrings")
           return { type: { kind: "translated", form: "strings" }, nullable };
       }
-      const listed = /^(?:readonly )?(string|number|boolean)\[\]$/.exec(host.typeText(only))?.[1];
-      if (listed === "string" || listed === "number" || listed === "boolean")
+      const listed = /^(?:readonly )?(string|number|bigint|boolean)\[\]$/.exec(
+        host.typeText(only),
+      )?.[1];
+      if (listed === "string" || listed === "number" || listed === "bigint" || listed === "boolean")
         return { type: { kind: "array", element: { kind: listed } }, nullable };
       if (host.literal(only) !== undefined) {
         const enumName =
@@ -1632,7 +1639,7 @@ export function createSourceReader(
         numberKinds(own) === 0
           ? "a number field needs @Int or @Num"
           : "a number field takes @Int or @Num, not both",
-        "add @Int for whole numbers or @Num for decimals above the field",
+        "add @Int for 32-bit whole numbers or @Num for floats above the field; type it `Decimal` for exact decimals or `bigint` past 2^31",
       );
     const inner = leaf(target);
     const isContainer = target.kind === "array" || target.kind === "record";
@@ -1664,6 +1671,18 @@ export function createSourceReader(
         );
   };
 
+  /** The value of a `bigint` literal default (`0n`, `-1_000n`), or undefined for any other initializer. */
+  const bigintLiteral = (init: TsNode): bigint | undefined => {
+    const negative =
+      host.kind(init) === "PrefixUnaryExpression" &&
+      init.operator !== undefined &&
+      host.kindName(init.operator) === "MinusToken";
+    const literal = negative ? init.operand : init;
+    if (literal === undefined || host.kind(literal) !== "BigIntLiteral") return undefined;
+    const value = BigInt(host.text(literal).replaceAll("_", "").slice(0, -1));
+    return negative ? -value : value;
+  };
+
   /** A field's constant default. */
   const defaultOf = (
     init: TsNode,
@@ -1682,6 +1701,8 @@ export function createSourceReader(
       );
       return undefined;
     };
+    const whole = bigintLiteral(init);
+    if (whole !== undefined) return { value: whole.toString(), code: `${whole}n`, imports: [] };
     if (host.kind(init) === "CallExpression") {
       const callee = init.expression === undefined ? "" : host.text(init.expression);
       const args = (init.arguments ?? []).map((arg) => constant(arg, self));

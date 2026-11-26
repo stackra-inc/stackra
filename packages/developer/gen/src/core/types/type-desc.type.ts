@@ -8,13 +8,19 @@
  * Governing contract: ADR 0294 (decisions 4 and 26: the TypeScript type is the rule); the STA-335 type-to-schema spike;
  *                     ADR 0162 (decision 2: `Translated` per-locale values); ADR 0222 (decision 2: `Upload<Bucket>`
  *                     tokens); STA-1290 (a `@stackra/*` type with a shipped `X$` is the `shipped` kind); STA-1293 (a hatch
- *                     carries its imports, type-only ones marked); STA-1365 (`I18nKey` is the `i18n_key` brand).
+ *                     carries its imports, type-only ones marked); STA-1365 (`I18nKey` is the `i18n_key` brand); ADR 0133
+ *                     (decision 2, as amended 2026-11-26: `Decimal` and `bigint` are the exact number kinds, STA-1414).
  */
 
 /** The meaning of one shape field type. */
 export type TypeDesc =
   | { readonly kind: "string" }
+  /** A `number`: a float with `@Num`, a 32-bit whole number with `@Int`. Never an exact decimal or a 64-bit integer. */
   | { readonly kind: "number" }
+  /** `@stackra/contracts`' `Decimal`: exact decimal text on the wire and in code, a Postgres `numeric` in a model. */
+  | { readonly kind: "decimal" }
+  /** `bigint`: digit text on the wire (JSON has no 64-bit integer), a `bigint` in code, a Postgres `bigint`. */
+  | { readonly kind: "bigint" }
   | { readonly kind: "boolean" }
   /** `Date`: ISO 8601 with an offset on the wire. */
   | { readonly kind: "date" }

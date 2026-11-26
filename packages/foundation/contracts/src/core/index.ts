@@ -74,6 +74,7 @@ export type { AwsKmsSignerOptions } from "#core/types/aws-kms-signer-options.typ
 export type { Branded } from "#core/types/branded.type";
 export type { CatalogueRow } from "#core/types/catalogue-row.type";
 export type { DataKey } from "#core/types/data-key.type";
+export type { Decimal } from "#core/types/decimal.type";
 export type { Email } from "#core/types/email.type";
 export type { GeoLine } from "#core/types/geo-line.type";
 export type { GeoPoint } from "#core/types/geo-point.type";

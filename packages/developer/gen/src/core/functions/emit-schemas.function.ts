@@ -8,7 +8,7 @@
  * Boundary: pure. Names are qualified by the file (one file per module), so a class name used in two modules never
  *           collides; zod is imported only when the file builds a schema. A `@Hidden` field is left out of `X$` and of `X$Check` (stackra-260); `@Lowercase` compiles to
  *           `.toLowerCase()` after `.trim()`. A settings section field is `.prefault(() => ({}))` (STA-1826). `?:` compiles to `.exactOptional()`, `Date` to the ISO 8601 codec, `Money` to its codec, an enum
- *           to its codes in source order; a member base is `.extend`ed and a package base's shipped `X$` gets only new
+ *           to its codes in source order, `Decimal` to `decimal()` and `bigint` to the `bigInt()` codec (STA-1414); a member base is `.extend`ed and a package base's shipped `X$` gets only new
  *           defaults. A field naming a shape declared later in the file (itself, or a cycle) is a zod getter, so a
  *           cycle still loads and its type is inferred (STA-1683). A
  *           `Translated` field is a locale map decoded through `Translated.of` (`TranslatedStrings` to `{ values }`),
@@ -103,6 +103,14 @@ function zodOf(
       return rules.some((rule) => rule.name === "Int")
         ? `z.number().int()${calls(rules, "Int", { min: "min", max: "max" })}`
         : `z.number()${calls(rules, "Num", { min: "min", max: "max", exclusiveMin: "gt" })}`;
+    }
+    case "decimal": {
+      use(imports, "@stackra/validation", "decimal");
+      return "decimal()";
+    }
+    case "bigint": {
+      use(imports, "@stackra/validation", "bigInt");
+      return "bigInt()";
     }
     case "boolean": {
       return "z.boolean()";

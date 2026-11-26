@@ -76,6 +76,12 @@ function typeSchema(
             exclusiveMin: "exclusiveMinimum",
           });
     }
+    case "decimal": {
+      return { type: "string", pattern: "^-?\\d+(\\.\\d+)?$", "x-stackra-type": "decimal" };
+    }
+    case "bigint": {
+      return { type: "string", pattern: "^-?\\d+$", "x-stackra-type": "bigint" };
+    }
     case "boolean": {
       return { type: "boolean" };
     }

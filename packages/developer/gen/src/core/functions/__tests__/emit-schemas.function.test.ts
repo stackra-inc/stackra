@@ -6,7 +6,8 @@
  *          reused through `Base<Name>$`, a later reference made lazy, a sibling module imported, the
  *          `registerSchemas` call of gap G1, the `registerChanges` call beside it, and the translated and upload
  *          kinds (STA-1218), and a package's shipped `X$` imported as `ShippedX$` (STA-1290), and a hatch's imports
- *          with nullable applied once (STA-1293), and a consumed shape's `schema` extended (STA-1363).
+ *          with nullable applied once (STA-1293), and a consumed shape's `schema` extended (STA-1363), and the exact
+ *          number helpers `decimal()` and `bigInt()` with a `bigint` literal default (STA-1414).
  * Boundary: test only; asserts on the generated source text.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26); ADR 0305 (rules 1 and 14); registry v3.1 G1;
@@ -547,6 +548,38 @@ describe("emitSchemas", () => {
     expect(content).toContain("  area: geoPolygon().nullable(),");
     expect(content).toContain("  route: geoLine(),");
     expect(content).toMatch(/import \{[^}]*geoLine[^}]*\} from "@stackra\/validation";/);
+  });
+
+  it("validates Decimal with decimal() and decodes bigint with the bigInt() codec (STA-1414)", () => {
+    const ledger: ShapeIR = {
+      name: "LedgerLine",
+      kind: "schema",
+      module: "orders",
+      file: "src/modules/orders/schemas/ledger-line.schema.ts",
+      importPath: "#modules/orders/schemas/ledger-line.schema",
+      fields: [
+        { name: "rate", optional: false, nullable: false, type: { kind: "decimal" }, rules: [] },
+        { name: "discount", optional: false, nullable: true, type: { kind: "decimal" }, rules: [] },
+        {
+          name: "position",
+          optional: false,
+          nullable: false,
+          type: { kind: "bigint" },
+          rules: [],
+          default: { value: "0", code: "0n", imports: [] },
+        },
+      ],
+      relations: [],
+    };
+    const content = emitSchemas(
+      { ...COMMERCE_IR, shapes: [ledger], enums: [], classes: [] },
+      "orders",
+    );
+    expect(content).toContain("  rate: decimal(),");
+    expect(content).toContain("  discount: decimal().nullable(),");
+    expect(content).toContain("  position: bigInt().default(0n),");
+    expect(content).toMatch(/import \{[^}]*bigInt[^}]*decimal[^}]*\} from "@stackra\/validation";/);
+    expect(content).not.toContain("z.number()");
   });
 
   it("imports a package's shipped schema under an alias instead of compiling it (STA-1290)", () => {

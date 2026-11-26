@@ -11,7 +11,8 @@
  *           constant defaults, relations with their inverse sides, embedded money and link columns. Column types,
  *           lengths, indexes and foreign keys are the migration's (ADR 0159), so none is written here. A getter is
  *           listed as not persisted, because `EntitySchema<T>` names every field of `T`. A `Translated` field gets
- *           `@stackra/model`'s `TranslatedType`, so it loads back as a `Translated`.
+ *           `@stackra/model`'s `TranslatedType`, so it loads back as a `Translated`; a `Decimal` field gets
+ *           `ExactDecimalType` and a `bigint` field `BigIntegerType`, so neither passes through a `number` (STA-1414).
  * Runtime: isomorphic
  * Governing contract: ADR 0336 (decision 2, stackra-64); ADR 0097 (decisions 3 and 5.4: gen emits EntitySchema, no runtime scan); ADR 0294 (decisions
  *                     20 and 28: tables per module schema, links); ADR 0159; the STA-335 entity-schema spike; ADR 0162
@@ -35,6 +36,12 @@ const GEO_TYPES = {
   point: "GeoPointType",
   polygon: "GeoPolygonType",
   line: "GeoLineType",
+} as const;
+
+/** The `@stackra/model` column type of each exact number kind (ADR 0133 decision 2, as amended 2026-11-26). */
+const EXACT_TYPES = {
+  decimal: "ExactDecimalType",
+  bigint: "BigIntegerType",
 } as const;
 
 /** The ORM type of a scalar field. */
@@ -144,7 +151,12 @@ export function emitEntities(ir: MemberIR, module: string, hosted = false): stri
         continue;
       }
       if (field.type.kind === "translated") use("@stackra/model", "TranslatedType");
-      const geoType = field.type.kind === "geo" ? GEO_TYPES[field.type.shape] : undefined;
+      const geoType =
+        field.type.kind === "geo"
+          ? GEO_TYPES[field.type.shape]
+          : field.type.kind === "decimal" || field.type.kind === "bigint"
+            ? EXACT_TYPES[field.type.kind]
+            : undefined;
       if (geoType !== undefined) use("@stackra/model", geoType);
       const parts =
         field.type.kind === "enum"

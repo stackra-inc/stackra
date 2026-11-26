@@ -360,13 +360,15 @@ Not built yet: a `stackra graph` command in `@stackra/cli` (the steps are librar
 
 ## Platform field types
 
-Besides `string`, `@Int`/`@Num` numbers, `boolean`, `Date`, enums and the member's own Schema classes, a shape field
-may use these platform types (each read only when declared in a `@stackra/*` package):
+Besides `string`, `@Int`/`@Num` numbers, `bigint`, `boolean`, `Date`, enums and the member's own Schema classes, a
+shape field may use these platform types (each read only when declared in a `@stackra/*` package):
 
 | Field type                                     | zod in `#stackra/schemas`                                  | JSON Schema (manifest, openapi.json)                                            |
 | ---------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `PublicId<"ord">`, `Money`, `Duration`, `Json` | `publicId("ord")`, `money()`, `duration`, `json()`         | pattern, `{ minor, currency }`, `format: duration`, any                         |
 | `Url`, `Email`, `CurrencyCode`                 | `url()`, `z.email()`, `currencyCode()`                     | `format: uri`, `format: email`, `^[A-Z]{3}$`                                    |
+| `Decimal` (`@stackra/contracts`, STA-1414)     | `decimal()`                                                | plain decimal pattern, `x-stackra-type: decimal`                                |
+| `bigint` (STA-1414)                            | `bigInt()` (digit text on the wire, `bigint` in code)      | digit pattern, `x-stackra-type: bigint`                                         |
 | `I18nKey` (`@stackra/i18n`, STA-1365)          | `z.string().transform((value) => value as I18nKey)`        | `string` (a string column on a model)                                           |
 | `Translated` (`@stackra/model`)                | locale map `.transform((values) => Translated.of(values))` | `object` of locale tag to string, `x-stackra-type: translated`                  |
 | `TranslatedStrings` (`@stackra/validation`)    | locale map `.transform((values) => ({ values }))`          | the same locale map                                                             |
@@ -390,6 +392,15 @@ is `shape_unknown_type`. A default naming an enum case the enum does not have (`
 rename) is `shape_default_member_unresolved`, not `shape_default_not_constant` (STA-1363). `LocalizedText`,
 `IconName` and `I18nKey` ship no `X$` and stay `shape_unknown_type`: type such a field with a `@Field(zod)` hatch
 (owner call, STA-1363).
+
+Numbers (ADR 0133 decision 2, as amended 2026-11-26; STA-1414): a `number` is what a JavaScript number holds exactly,
+`@Int` a 32-bit whole number (`integer` column) and `@Num` a float (`double precision`). An exact decimal (a rate, a
+quantity, a measured value) is a `Decimal` field: decimal text everywhere, a `numeric` column, `ExactDecimalType` in
+its `EntitySchema`. A whole number past 2^31 (a ledger position, a counter) is a `bigint` field: digit text on the
+wire, a `bigint` in code, a `bigint` column, `BigIntegerType`. Money stays `Money` (minor units). `stackra db diff`
+reports a `number` field over a `bigint` or `numeric` column as `column_type`, since its values would come back
+rounded, and `@Int`/`@Num` on a `Decimal` or `bigint` field is `shape_decorator_type_mismatch`. A `bigint` default is
+a literal (`start: bigint = 0n`); its wire default is the digit text.
 
 Constants and defaults: literals, enum cases, literal-typed `const`s, a `const` holding a regular expression literal
 (a shared pattern imported from a constants file), and the platform constructors `Duration.*`, `Money.of|ofMinor|zero`

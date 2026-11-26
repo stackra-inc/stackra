@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `zodOfJsonSchema`, the zod source a generated client prints for one JSON Schema of a producer's manifest:
  *          the inverse of `jsonSchemaOf`, so a consumer decodes with the same helpers the producer's `#stackra/schemas`
- *          uses (`publicId`, `isoDateTime`, `money`, `url`, `duration`, `json`) and a `$ref` prints the name the
+ *          uses (`publicId`, `isoDateTime`, `money`, `url`, `duration`, `json`, `decimal`, `bigInt`) and a `$ref` prints the name the
  *          caller gives it; an `x-stackra-schema` (`<specifier>#X$`) imports that package's shipped schema (STA-1290).
  * Boundary: pure: schema in, source text out, imports recorded through `context.use`. Only the keywords
  *           `jsonSchemaOf` writes are read; anything else decodes as `json()` (the producer still validates the call).
@@ -16,6 +16,17 @@ type Schema = Readonly<Record<string, unknown>>;
 
 /** A public id pattern as `jsonSchemaOf` writes it. */
 const PUBLIC_ID = /^\^([a-z]+)_\[0-9A-Za-z\]\{26\}\$$/;
+
+/**
+ * The code of a field's wire default: a `bigint` field's digit text is the `bigint` literal its codec outputs
+ * (`.default` takes the decoded value), every other default its JSON.
+ */
+function defaultCode(field: Schema): string {
+  const value = field["default"];
+  return field["x-stackra-type"] === "bigint" && typeof value === "string" && /^-?\d+$/.test(value)
+    ? `${value}n`
+    : JSON.stringify(value);
+}
 
 /** Whether `value` is a JSON object. */
 function isSchema(value: unknown): value is Schema {
@@ -76,6 +87,14 @@ function typeOf(schema: Schema, type: unknown, context: ZodPrintContext): string
   }
   switch (type) {
     case "string": {
+      if (schema["x-stackra-type"] === "decimal") {
+        context.use("@stackra/validation", "decimal");
+        return "decimal()";
+      }
+      if (schema["x-stackra-type"] === "bigint") {
+        context.use("@stackra/validation", "bigInt");
+        return "bigInt()";
+      }
       const pattern = typeof schema["pattern"] === "string" ? schema["pattern"] : undefined;
       const prefix = pattern === undefined ? undefined : PUBLIC_ID.exec(pattern)?.[1];
       if (prefix !== undefined) {
@@ -124,7 +143,7 @@ function typeOf(schema: Schema, type: unknown, context: ZodPrintContext): string
           const printed = zodOfJsonSchema(field, context);
           const tail =
             field["default"] !== undefined
-              ? `.default(${JSON.stringify(field["default"])})`
+              ? `.default(${defaultCode(field)})`
               : required.has(name)
                 ? ""
                 : ".optional()";

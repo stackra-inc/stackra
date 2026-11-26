@@ -6,10 +6,12 @@
  *          nullability or type change, an unmapped type, an index of another shape; implied columns and indexes are
  *          tolerated, other modules are not compared, and a difference prints as one line; a migrated pivot agrees
  *          and an absent one is missing; search columns are expected on a searchable table and undeclared elsewhere;
- *          each predicate Postgres rewrites agrees and a predicate of another meaning is `index_shape`.
+ *          each predicate Postgres rewrites agrees and a predicate of another meaning is `index_shape`; a `number` field
+ *          over a `bigint` or `numeric` column is `column_type`, while `Decimal` over `numeric(p, s)` and `bigint` over
+ *          `bigint` agree (STA-1414).
  * Boundary: test only; pure.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0159; ADR 0231; ADR 0221; STA-1808; STA-2071.
+ * Governing contract: ADR 0022 (test placement); ADR 0159; ADR 0231; ADR 0221; STA-1808; STA-2071; STA-1414.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -163,6 +165,34 @@ describe("diffSchemas", () => {
         ["nullability", "due_at"],
       ],
     );
+  });
+
+  it("reports a number over a bigint or numeric column, and agrees on the exact kinds (STA-1414)", () => {
+    const expected: SchemaSnapshot = {
+      ...EXPECTED,
+      columns: [
+        ...EXPECTED.columns,
+        column("line_count", "integer"),
+        column("weight", "double precision"),
+        column("rate", "numeric"),
+        column("position", "bigint"),
+      ],
+    };
+    const actual: SchemaSnapshot = {
+      ...ACTUAL,
+      columns: [
+        ...ACTUAL.columns,
+        column("line_count", "bigint"),
+        column("weight", "numeric(12,2)"),
+        column("rate", "numeric(38,9)"),
+        column("position", "bigint"),
+      ],
+    };
+
+    expect(diff(expected, actual).map((each) => [each.kind, each.subject, each.actual])).toEqual([
+      ["column_type", "line_count", "bigint"],
+      ["column_type", "weight", "numeric(12, 2)"],
+    ]);
   });
 
   it("reports a field type with no mapping as type_unmapped, with the migrated type", () => {

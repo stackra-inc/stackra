@@ -38,7 +38,8 @@
  *          A driver over another package's base takes its port from that package's entry, never the base's `#` path.
  *          A typed defaulted constructor parameter is a token (the default serves hand construction only), and an
  *          inferred one is `token_not_a_class` (STA-1536). A `.d.mts` base typed `import("@stackra/config").ConfigClass`
- *          keeps its kind (STA-1738).
+ *          keeps its kind (STA-1738). `Decimal` reads as the decimal kind and `bigint` as the bigint kind, a `bigint`
+ *          literal default as its digit text and literal, and `@Num` on a `Decimal` is a type mismatch (STA-1414).
  * Boundary: test only; writes the fixture under `.cache/` and opens TypeScript on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26, 2026-10-23 item 13, decision 28); ADR 0305
@@ -2394,5 +2395,62 @@ describe("createSourceReader on a .d.mts base typed by an import type (STA-1738)
 
   it('reads the kind from `import("@stackra/config").ConfigClass`', () => {
     expect(classes.find((declared) => declared.name === "TillConfig")?.kind).toBe("config");
+  });
+});
+
+/** The exact number kinds: `Decimal`, `bigint`, their defaults and lists, and the rules that do not fit them (STA-1414). */
+const EXACT_SOURCES: Readonly<Record<string, string>> = {
+  "src/core/schemas/ledger-line.schema.ts": [
+    'import type { Decimal } from "@stackra/contracts";',
+    'import { Num, Schema } from "@stackra/validation";',
+    "",
+    "export class LedgerLine extends Schema {",
+    "  rate!: Decimal;",
+    "  discount: Decimal | null = null;",
+    '  fee: Decimal = "0.00";',
+    "  position!: bigint;",
+    "  start: bigint = 10n;",
+    "  floor: bigint = -1_000n;",
+    "  sequences!: readonly bigint[];",
+    "  @Num()",
+    "  scaled!: Decimal;",
+    "  count!: number;",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on the exact number kinds (STA-1414)", async () => {
+  const root = writeFixtureMember("exact", EXACT_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const shapes = reader.sources.flatMap((file) => reader.shapes(file));
+  host.close();
+  const field = (name: string) =>
+    shapes.find((shape) => shape.name === "LedgerLine")?.fields.find((each) => each.name === name);
+
+  it("reads Decimal of @stackra/contracts as the decimal kind, nullable or defaulted", () => {
+    expect(field("rate")?.type).toEqual({ kind: "decimal" });
+    expect(field("discount")).toMatchObject({ type: { kind: "decimal" }, nullable: true });
+    expect(field("fee")).toMatchObject({
+      type: { kind: "decimal" },
+      default: { value: "0.00", code: '"0.00"' },
+    });
+  });
+
+  it("reads bigint as the bigint kind, a literal default as digit text and a bigint literal", () => {
+    expect(field("position")?.type).toEqual({ kind: "bigint" });
+    expect(field("start")?.default).toEqual({ value: "10", code: "10n", imports: [] });
+    expect(field("floor")?.default).toEqual({ value: "-1000", code: "-1000n", imports: [] });
+    expect(field("sequences")?.type).toEqual({ kind: "array", element: { kind: "bigint" } });
+  });
+
+  it("refuses a number rule on a Decimal, and points a rule-less number at the exact kinds", () => {
+    const codes = reader.errors.map((error) => `${error.code} ${error.subject}`);
+    expect(codes).toContain("shape_decorator_type_mismatch LedgerLine.scaled");
+    const count = reader.errors.find((error) => error.subject === "LedgerLine.count");
+    expect(count?.code).toBe("shape_number_kind");
+    expect(count?.fix).toContain("`Decimal` for exact decimals or `bigint`");
+    expect(codes.filter((code) => code.startsWith("shape_unknown_type"))).toEqual([]);
   });
 });

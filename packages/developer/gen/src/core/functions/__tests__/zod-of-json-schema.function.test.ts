@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `zodOfJsonSchema`: each JSON Schema `jsonSchemaOf` writes prints back as the zod helper the
- *          producer uses (public ids, dates, money, records, nullable, optional and defaulted fields, unions), a local
+ *          producer uses (public ids, dates, money, `decimal()` and the `bigInt()` codec with a `bigint` literal
+ *          default (STA-1414), records, nullable, optional and defaulted fields, unions), a local
  *          `$ref` prints the caller's name, an `x-stackra-schema` imports the package's shipped schema (STA-1290), and an
  *          unknown schema decodes as `json()`.
  * Boundary: test only; asserts on the printed source and the recorded imports.
@@ -39,6 +40,31 @@ describe("zodOfJsonSchema", () => {
         },
       }).source,
     ).toBe("money()");
+  });
+
+  it("prints Decimal and bigint back as their exact helpers, a bigint default as a literal (STA-1414)", () => {
+    expect(
+      print({ type: "string", pattern: "^-?\\d+(\\.\\d+)?$", "x-stackra-type": "decimal" }),
+    ).toEqual({ source: "decimal()", imports: ["@stackra/validation#decimal"] });
+    expect(print({ type: "string", pattern: "^-?\\d+$", "x-stackra-type": "bigint" })).toEqual({
+      source: "bigInt()",
+      imports: ["@stackra/validation#bigInt"],
+    });
+    expect(
+      print({
+        type: "object",
+        required: ["rate"],
+        properties: {
+          rate: { type: "string", pattern: "^-?\\d+(\\.\\d+)?$", "x-stackra-type": "decimal" },
+          position: {
+            type: "string",
+            pattern: "^-?\\d+$",
+            "x-stackra-type": "bigint",
+            default: "-12",
+          },
+        },
+      }).source,
+    ).toBe('z.object({ "rate": decimal(), "position": bigInt().default(-12n) })');
   });
 
   it("prints objects with required, optional and defaulted fields", () => {

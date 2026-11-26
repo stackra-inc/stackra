@@ -43,6 +43,20 @@ without `@Renamed` fails through the manifest lock).
   `inventory.stockLevel` (decision 2).
 </Note>
 
+<Note>
+  Amendment of 2026-11-26 (STA-1414): the v3 Note left `@Decimal` unsettled; this settles it. An
+  exact decimal is the type `Decimal` of `@stackra/contracts` (decimal text, such as `"12.50"`), not
+  a decorator, and a whole number past 2^53 is the TypeScript type `bigint`. The shape compiler
+  reads them as the `decimal` and `bigint` value kinds: `@stackra/validation`'s `decimal()` (plain
+  decimal text, no exponent) and `bigInt()` (digit text on the wire, a `bigint` in code) in the
+  generated schema, a Postgres `numeric` and `bigint` column, and `@stackra/model`'s
+  `ExactDecimalType` and `BigIntegerType` in the entity metadata, each refusing a value it cannot
+  hold exactly instead of rounding it. A `number` field holds what a JavaScript number holds
+  exactly: `@Int` is a 32-bit `integer` and `@Num` a `double precision`. `stackra db diff` no longer
+  lets an `@Int` number agree with a `bigint` column or an `@Num` number with a `numeric` one. Money
+  stays `Money` in minor units (ADR 0220). `@Phone` and `@Computed` stay unsettled.
+</Note>
+
 ## Context
 
 The model decorators in 0095 to 0097 covered validation and traits but not money, JSON or renames. The owner's intent-map

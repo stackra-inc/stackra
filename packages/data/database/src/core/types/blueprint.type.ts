@@ -43,14 +43,15 @@ export interface Blueprint {
   integer: (name: string) => ColumnDefinition;
 
   /**
-   * A 64-bit `bigint`, for a count or minor-unit amount past 2^31 (a ledger amount outside `money`). The ORM reads it
-   * as a string unless the model field maps it to `bigint` or `number`.
+   * A 64-bit `bigint`, for a count or minor-unit amount past 2^31 (a ledger amount outside `money`). A model field over
+   * it is typed `bigint` (`BigIntegerType`, STA-1414); `stackra db diff` reports an `@Int` number here.
    */
   bigint: (name: string) => ColumnDefinition;
 
   /**
    * An exact `numeric(precision, scale)`: `precision` digits in all (1 to 1000), `scale` of them after the point (0
-   * to `precision`), for a measured reading or bound; never for money, which is `money`.
+   * to `precision`), for a measured reading or bound; never for money, which is `money`. A model field over it is
+   * typed `Decimal` (`ExactDecimalType`, STA-1414); `stackra db diff` reports a `@Num` number here.
    */
   decimal: (name: string, precision: number, scale: number) => ColumnDefinition;
 

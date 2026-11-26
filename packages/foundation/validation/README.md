@@ -29,6 +29,7 @@ Depends on `@stackra/contracts`, `@stackra/container` and `zod`; one-time codes 
 | `Renamed`, `Classified`                                             | rename marker (class or field) and the privacy class of a field                    |
 | `validate`, `schemaOf`, `registerSchemas`                           | check input; read a class's schema; the registry generated schemas fill            |
 | `publicId`, `isoDateTime`, `json`, `url`, `duration`, `tableInput`  | the runtime helpers generated schemas and clients import                           |
+| `decimal`, `bigInt`                                                 | the exact numbers generated schemas import: `Decimal` text; `bigint` as digit text |
 | `Assert`, `Fields`, `Same`                                          | the types of each generated `X$Check`                                              |
 | `InputFields`                                                       | `Fields` with the defaulted fields optional: what a caller passes (`CallInput`)    |
 | `FieldDecorator`, `ShapeClass`                                      | the types behind a field decorator and a derived shape class                       |
