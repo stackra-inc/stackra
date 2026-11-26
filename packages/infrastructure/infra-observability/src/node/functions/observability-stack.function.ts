@@ -50,6 +50,7 @@ export function observabilityStack(plan: ObservabilityPlan): {
     readonly workflowHeartbeats: ReturnType<typeof workflowHeartbeats>["urls"];
     readonly statusPage?: { readonly id: pulumi.Output<pulumi.ID> };
     readonly slis: ObservabilityPlan["slis"];
+    readonly slos: ObservabilityPlan["slos"];
   };
 } {
   const logs =
@@ -94,6 +95,7 @@ export function observabilityStack(plan: ObservabilityPlan): {
       workflowHeartbeats: ci.urls,
       ...(status === undefined ? {} : { statusPage: { id: status.statusPage.id } }),
       slis: plan.slis,
+      slos: plan.slos,
     },
   };
 }
