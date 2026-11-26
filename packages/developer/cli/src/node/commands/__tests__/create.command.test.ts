@@ -6,11 +6,13 @@
  *          what `create` wrote (A13); the package questions answer from flags, from prompts, or from their defaults in a
  *          run with no terminal (A22); the next steps are the app's own scripts and name no engine (A33); the launch
  *          files are rendered from the app's own runway (A24); an app whose effective config leaves a Stackra scope
- *          unmapped or on a public registry is refused before the install, with the `.npmrc` line to add (ADR 0453).
+ *          unmapped or on a public registry is refused before the install, with the `.npmrc` line to add (ADR 0453);
+ *          and the package README documents the command and every one of its options.
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24;
- *                     ADR 0453 (decisions 4 and 10; STA-2900).
+ * Governing contract: ADR 0022 (test placement); ADR 0515 (enforcement); STA-1952 spec User Story 1; STA-1966;
+ *                     STA-2794; STA-2877 plan items A27, A13, A22, A33 and A24; ADR 0453 (decisions 4 and 10;
+ *                     STA-2900).
  */
 import {
   existsSync,
@@ -24,6 +26,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { readCommand } from "@stackra/console";
 import { MemoryProcessRunnerDriver, runCommandForTest } from "@stackra/console/testing";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -507,5 +510,25 @@ describe("CreateCommand", () => {
     expect(readFileSync(join(root, "app", ".npmrc"), "utf8")).toBe(
       "@stackra:registry=https://npm.stackra.figentra.com/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
     );
+  });
+
+  it("is documented in the package README: a Commands row and every option in New apps", () => {
+    const readme = readFileSync(new URL("../../../../README.md", import.meta.url), "utf8");
+    expect(readme).toMatch(/^\| `stackra create <directory>` +\|/m);
+    const start = readme.indexOf("\n## New apps\n");
+    expect(start).toBeGreaterThan(-1);
+    const end = readme.indexOf("\n## ", start + 1);
+    const section = readme.slice(start, end === -1 ? undefined : end);
+    const { options } = readCommand(CreateCommand);
+    expect(options.length).toBeGreaterThan(0);
+    // A switch that defaults to on is written as its negation (`--no-git`); every other option by its flag.
+    const flags = options.map((option) =>
+      option.kind === "boolean" && option.default === true
+        ? `--no-${option.flag}`
+        : `--${option.flag}`,
+    );
+    const rows = new Set([...section.matchAll(/^\| `(--[a-z-]+)/gm)].map((match) => match[1]));
+    expect(flags.filter((flag) => !rows.has(flag))).toEqual([]);
+    expect([...rows].filter((row) => !flags.includes(row ?? ""))).toEqual([]);
   });
 });
