@@ -33,6 +33,11 @@ export interface RegistrySettings {
   readonly oidcKeysSeconds: number;
   /** The `max-age`, in seconds, of public responses: open packuments, the keys and the catalogue. */
   readonly openPackumentMaxAge: number;
+  /**
+   * How many seconds a rendered packument stays in KV (at least 60, KV's floor). Its key names the package revision, so
+   * this only bounds how long an old revision's entry lingers; it never delays a new version (STA-2154).
+   */
+  readonly packumentCacheSeconds: number;
   /** The largest page size a catalogue request may ask for. */
   readonly catalogueMaxLimit: number;
   /** The docs page that tells a user how to set up a licence token. */

@@ -74,6 +74,8 @@ export function readSettings(env: RegistryEnv): RegistrySettings {
     oidcIssuer: text(env, "OIDC_ISSUER"),
     oidcKeysSeconds: count(env, "OIDC_KEYS_SECONDS"),
     openPackumentMaxAge: count(env, "OPEN_PACKUMENT_MAX_AGE"),
+    // KV refuses an expirationTtl under 60 seconds.
+    packumentCacheSeconds: count(env, "PACKUMENT_CACHE_SECONDS", 60),
     catalogueMaxLimit: count(env, "CATALOGUE_MAX_LIMIT"),
     licenceDocsUrl: text(env, "LICENCE_DOCS_URL"),
     signingKeyExpires: expires === undefined || expires === "" ? null : String(expires),

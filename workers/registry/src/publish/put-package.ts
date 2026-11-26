@@ -15,7 +15,6 @@ import type { R2Bucket } from "#src/interfaces/r2-bucket.interface";
 import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
 import type { TarballContents } from "#src/interfaces/tarball-contents.interface";
 import { attestationKey } from "#src/npm/attestation-key";
-import { forgetPackument } from "#src/npm/forget-packument";
 import { tarballKey } from "#src/npm/tarball-key";
 import { checkProvenance } from "#src/publish/check-provenance";
 import { checkPublish } from "#src/publish/check-publish";
@@ -84,7 +83,6 @@ async function deprecate(
       detail: message,
     });
   }
-  await forgetPackument(deps.cache, name);
   return json({ ok: true });
 }
 
@@ -224,6 +222,5 @@ export async function putPackage(
       return failure(409, `${name}@${version} exists; versions are immutable`);
     throw error;
   }
-  await forgetPackument(deps.cache, name);
   return json({ ok: true, id: name, version }, 201);
 }

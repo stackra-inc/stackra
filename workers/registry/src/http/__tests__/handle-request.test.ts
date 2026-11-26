@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: end-to-end tests of the registry over fakes (ADR 0453 decisions 4 to 12): the browser's root, the OIDC
- *          exchange, publish and its refusals, packuments (full, abbreviated, KV cached and dropped), versions, tarballs
+ *          exchange, publish and its refusals, packuments (full, abbreviated, KV cached per revision), versions, tarballs
  *          and their cache headers, signatures against /-/npm/v1/keys, attestations, dist-tags, deprecation, the refused
  *          routes, the scope read rules through the licence port, whoami and the catalogue API.
  * Boundary: test only; D1 is node:sqlite with the real migrations, everything else in memory.
@@ -340,13 +340,19 @@ describe("handleRequest", () => {
       expect(packument.versions["0.1.0"].description).toBeUndefined();
     });
 
-    it("keeps the rendered packument in KV and drops it on change", async () => {
+    it("keeps the rendered packument in KV under the package revision and moves on with a change", async () => {
+      const key = () =>
+        `packument:full:@stackra/core:${String(registry.sqlite.prepare("SELECT rev FROM packages WHERE name = ?").get("@stackra/core")?.rev)}`;
       await registry.request("/@stackra/core");
-      expect(registry.cache.values.has("packument:full:@stackra/core")).toBe(true);
+      await Promise.all(registry.deferred);
+      const first = key();
+      expect(registry.cache.values.has(first)).toBe(true);
       await registry.publish({ ...CORE, version: "0.2.0" });
-      expect(registry.cache.values.has("packument:full:@stackra/core")).toBe(false);
+      expect(key()).not.toBe(first);
       const packument = await body(await registry.request("/@stackra/core"));
       expect(Object.keys(packument.versions)).toEqual(["0.1.0", "0.2.0"]);
+      await Promise.all(registry.deferred);
+      expect(registry.cache.values.has(key())).toBe(true);
     });
 
     it("serves one version by number or tag", async () => {

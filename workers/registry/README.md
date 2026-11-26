@@ -7,6 +7,9 @@ every `@stackra/*` and `@stackra-pro/*` item (packages, skills, agents, MCP serv
 npm registry protocol that npm, pnpm and Yarn need
 ([ADR 0453](../../apps/docs/src/docs/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine.mdx)).
 R2 holds the bytes, D1 the truth, KV the caches. It never proxies an upstream.
+A packument is cached in KV under its package revision (`packages.rev`, which D1 triggers bump with every version,
+deprecation and dist-tag change), so a new version is served at once, never a stale copy KV has not yet dropped; a KV
+failure costs a render, never the request (STA-2154).
 
 ## Consumers
 
@@ -145,24 +148,25 @@ therefore names `"license": "SEE LICENSE IN LICENSE"` and ships a LICENSE file b
 
 Every limit is a Worker var in `wrangler.jsonc` (`src/settings/read-settings.ts` refuses a missing one):
 
-| Var                               | ADR setting                    | Default                                       |
-| --------------------------------- | ------------------------------ | --------------------------------------------- |
-| `REGISTRY_HOST`                   | —                              | `npm.stackra.figentra.com`                    |
-| `REGISTRY_MAX_TARBALL_BYTES`      | `registry.maxTarballBytes`     | 52428800 (50 MiB)                             |
-| `REGISTRY_MAX_UNPACKED_BYTES`     | —                              | 104857600 (gzip bomb guard)                   |
-| `REGISTRY_PUBLISH_TOKEN_SECONDS`  | `registry.publishTokenSeconds` | 900                                           |
-| `REGISTRY_TOKEN_CACHE_SECONDS`    | `registry.tokenCacheSeconds`   | 60                                            |
-| `REGISTRY_LICENCE_GRACE_DAYS`     | `registry.licence.graceDays`   | 14                                            |
-| `REGISTRY_LICENCE_MAX_TOKENS`     | `registry.licence.maxTokens`   | 20 live tokens per licence                    |
-| `REGISTRY_OIDC_ISSUER`            | —                              | `https://token.actions.githubusercontent.com` |
-| `REGISTRY_OIDC_KEYS_SECONDS`      | —                              | 3600                                          |
-| `REGISTRY_OPEN_PACKUMENT_MAX_AGE` | —                              | 60 (also the keys and catalogue max-age)      |
-| `REGISTRY_CATALOGUE_MAX_LIMIT`    | —                              | 100                                           |
-| `REGISTRY_LICENCE_DOCS_URL`       | —                              | where `npm login` is pointed                  |
-| `REGISTRY_SIGNING_KEY_EXPIRES`    | —                              | `""` (none)                                   |
-| `REGISTRY_RETIRED_KEYS`           | —                              | `[]`                                          |
-| `REGISTRY_OIDC_AUDIENCES`         | —                              | `""` (only `npm:<REGISTRY_HOST>`)             |
-| `REGISTRY_READ_ONLY`              | —                              | `""` (`"true"`: every write answers 503)      |
+| Var                                | ADR setting                    | Default                                       |
+| ---------------------------------- | ------------------------------ | --------------------------------------------- |
+| `REGISTRY_HOST`                    | —                              | `npm.stackra.figentra.com`                    |
+| `REGISTRY_MAX_TARBALL_BYTES`       | `registry.maxTarballBytes`     | 52428800 (50 MiB)                             |
+| `REGISTRY_MAX_UNPACKED_BYTES`      | —                              | 104857600 (gzip bomb guard)                   |
+| `REGISTRY_PUBLISH_TOKEN_SECONDS`   | `registry.publishTokenSeconds` | 900                                           |
+| `REGISTRY_TOKEN_CACHE_SECONDS`     | `registry.tokenCacheSeconds`   | 60                                            |
+| `REGISTRY_LICENCE_GRACE_DAYS`      | `registry.licence.graceDays`   | 14                                            |
+| `REGISTRY_LICENCE_MAX_TOKENS`      | `registry.licence.maxTokens`   | 20 live tokens per licence                    |
+| `REGISTRY_OIDC_ISSUER`             | —                              | `https://token.actions.githubusercontent.com` |
+| `REGISTRY_OIDC_KEYS_SECONDS`       | —                              | 3600                                          |
+| `REGISTRY_OPEN_PACKUMENT_MAX_AGE`  | —                              | 60 (also the keys and catalogue max-age)      |
+| `REGISTRY_PACKUMENT_CACHE_SECONDS` | —                              | 86400 (a KV packument's life, at least 60)    |
+| `REGISTRY_CATALOGUE_MAX_LIMIT`     | —                              | 100                                           |
+| `REGISTRY_LICENCE_DOCS_URL`        | —                              | where `npm login` is pointed                  |
+| `REGISTRY_SIGNING_KEY_EXPIRES`     | —                              | `""` (none)                                   |
+| `REGISTRY_RETIRED_KEYS`            | —                              | `[]`                                          |
+| `REGISTRY_OIDC_AUDIENCES`          | —                              | `""` (only `npm:<REGISTRY_HOST>`)             |
+| `REGISTRY_READ_ONLY`               | —                              | `""` (`"true"`: every write answers 503)      |
 
 Secret: `REGISTRY_SIGNING_KEY`, the PKCS#8 PEM of the ECDSA P-256 key (sops scope `ci/production/registry`). To rotate, move
 the old key's SPKI (base64, from `/-/npm/v1/keys`) into `REGISTRY_RETIRED_KEYS` with its `expires`, then set the new

@@ -6,7 +6,7 @@
  *           `name_rules` of migration 0002, for the read rule and the catalogue.
  * Runtime: worker
  * Governing contract: ADR 0453 (decision 3); ADR 0461 (decision 3); migrations/0001_registry.sql and
- *                     0002_licences.sql.
+ *                     0002_licences.sql; 0018's triggers bump `packages.rev` on every packument change (STA-2154).
  */
 import type { AuditEvent } from "#src/interfaces/audit-event.interface";
 import type { CatalogueQuery } from "#src/interfaces/catalogue-query.interface";

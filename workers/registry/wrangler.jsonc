@@ -49,6 +49,9 @@
     "REGISTRY_OIDC_KEYS_SECONDS": 3600,
     // Cache-Control max-age of an open packument.
     "REGISTRY_OPEN_PACKUMENT_MAX_AGE": 60,
+    // How long a rendered packument stays in KV (at least 60). Its key names the package revision, so a new version is
+    // never held back by it (STA-2154); it only bounds how long an old revision's entry lingers.
+    "REGISTRY_PACKUMENT_CACHE_SECONDS": 86400,
     "REGISTRY_CATALOGUE_MAX_LIMIT": 100,
     // Where `npm login` is pointed instead (it answers 403).
     "REGISTRY_LICENCE_DOCS_URL": "https://docs.stackra.figentra.com/licensing",

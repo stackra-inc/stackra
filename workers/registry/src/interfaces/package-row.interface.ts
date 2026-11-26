@@ -18,4 +18,10 @@ export interface PackageRow {
   readonly created_at: string;
   /** When the package last changed, as an ISO 8601 timestamp. */
   readonly modified_at: string;
+  /**
+   * The package's revision (migration 0018): D1 triggers bump it in the transaction of every version write,
+   * deprecation change and dist-tag change, and it is part of the KV packument key, so a cached packument is never
+   * older than D1.
+   */
+  readonly rev: number;
 }

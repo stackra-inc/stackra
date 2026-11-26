@@ -12,6 +12,4 @@ export interface KvNamespace {
   get: (key: string) => Promise<string | null>;
   /** Stores a value under the key, optionally expiring after a number of seconds. */
   put: (key: string, value: string, options?: { readonly expirationTtl?: number }) => Promise<void>;
-  /** Removes the value stored under the key. */
-  delete: (key: string) => Promise<void>;
 }
