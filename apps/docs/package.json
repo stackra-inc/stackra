@@ -34,6 +34,8 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "api-reference": "node scripts/api-reference/write-api-reference.ts",
+    "api-reference:check": "node scripts/api-reference/write-api-reference.ts --check",
     "clean": "rm -rf .stackra .turbo .wrangler test-results playwright-report"
   },
   "dependencies": {
