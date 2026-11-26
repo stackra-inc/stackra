@@ -19,7 +19,8 @@
  *          and one that declares `@stackra/scope` and `@stackra/database` binds `ScopeTree` to `postgres` (STA-2810).
  *          One that declares `@stackra/iam` and `@stackra/scope` also binds scope's `GrantedScopes` to IAM's `iam`
  *          driver and `ScopeResolver` to the `chain`, which the generated endpoints ask for a signed-in caller's scope
- *          (`servedCallOptions`, STA-3274).
+ *          (`servedCallOptions`, STA-3274). One that declares `@stackra/scheduler` and `@stackra/tenancy` binds the
+ *          scheduler's `CronScopes` to tenancy's `tenancy` driver, so a per-scope cron runs once per tenant (STA-2856).
  * Boundary: pure. A package's own wiring is left to its test default; a host that does not declare the port's package
  *           gets none. One wiring serves every runtime of an app, so an app with both a browser and a native target
  *           takes `memory` in its wiring and asks for the `native` rows again for its native entry's `nativeWiring`.
@@ -166,6 +167,15 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     requires: ["@stackra/iam"],
     port: { name: "ScopeResolver", from: "@stackra/scope/contracts" },
     server: "chain",
+  },
+  // The scopes a per-scope cron runs in: tenancy's tenant list in a service that declares the scheduler and tenancy,
+  // so a `perScope` cron runs once per tenant with no host wiring. The scheduler's own memory driver lists none, and
+  // with two candidates and no default the boot could not choose (ADR 0148 decision 5, STA-2856).
+  {
+    package: "@stackra/scheduler",
+    requires: ["@stackra/tenancy"],
+    port: { name: "CronScopes", from: "@stackra/scheduler/contracts" },
+    server: "tenancy",
   },
 ];
 
