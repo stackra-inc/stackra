@@ -174,6 +174,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runbooks/renovate",
             "runbooks/deploys",
             "runbooks/monitoring",
+            "runbooks/slo-burn-rate",
             "runbooks/restore-drill",
             "runbooks/security-testing",
             "runbooks/test-infrastructure",
