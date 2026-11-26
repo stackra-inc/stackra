@@ -9,7 +9,9 @@ npm registry protocol that npm, pnpm and Yarn need
 R2 holds the bytes, D1 the truth, KV the caches. It never proxies an upstream.
 A packument is cached in KV under its package revision (`packages.rev`, which D1 triggers bump with every version,
 deprecation and dist-tag change), so a new version is served at once, never a stale copy KV has not yet dropped; a KV
-failure costs a render, never the request (STA-2154).
+failure costs a render, never the request (STA-2154). Every write also drops the unversioned
+`packument:<form>:<name>` keys the earlier code stored with no expiry, so a rollback to that code never serves a body
+older than the last write.
 
 ## Consumers
 

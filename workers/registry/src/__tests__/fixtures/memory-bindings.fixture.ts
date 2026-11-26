@@ -72,6 +72,11 @@ export class MemoryKv implements KvNamespace {
     this.calls.push({ method: "put", args: [key, value, options] });
     this.values.set(key, value);
   }
+
+  async delete(key: string): Promise<void> {
+    this.calls.push({ method: "delete", args: [key] });
+    this.values.delete(key);
+  }
 }
 
 /** The edge cache in memory. */

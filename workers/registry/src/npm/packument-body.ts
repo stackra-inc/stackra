@@ -8,16 +8,9 @@
  * Governing contract: ADR 0453 (decisions 3, 4, 8 and 9); STA-2154.
  */
 import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
+import { logCacheFailure } from "#src/npm/log-cache-failure";
 import { packumentKey } from "#src/npm/packument-key";
 import { renderPackument } from "#src/npm/render-packument";
-
-/** Logs a failed KV call by its kind only: the key names a package, never a token. */
-const logCacheFailure = (operation: string, error: unknown): void =>
-  console.error(
-    "stackra-registry",
-    `packument cache ${operation} failed:`,
-    error instanceof Error ? `${error.name}: ${error.message}` : "unknown error",
-  );
 
 /** The cached body under `key`, or null on a miss or a failed read (the caller renders from D1). */
 async function cachedBody(deps: RegistryDeps, key: string): Promise<string | null> {

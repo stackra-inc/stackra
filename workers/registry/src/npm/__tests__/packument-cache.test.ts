@@ -3,7 +3,9 @@
  * Purpose: tests of the KV packument cache (STA-2154): a cached body is keyed by the package revision, so a publish,
  *          a dist-tag write or removal and a deprecation are served at once even while KV still holds the old body
  *          (eventual consistency: another location's copy, or a racing miss that stored it after the write); the body
- *          is stored after the answer with the configured TTL; a failing KV read or write never fails an install.
+ *          is stored after the answer with the configured TTL; a failing KV read or write never fails an install;
+ *          every write drops the unversioned keys of the code before STA-2154, so a rollback never serves a body
+ *          older than the write, and a failed drop never fails the write.
  * Boundary: test only; D1 is node:sqlite with the real migrations, everything else in memory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0453 (decisions 3, 8 and 9); STA-2154.
@@ -173,6 +175,77 @@ describe("the KV packument cache (STA-2154)", () => {
       "packument cache write failed:",
     ]);
     errors.mockRestore();
+  });
+
+  describe("the unversioned keys of the code before STA-2154 (a rollback reads them)", () => {
+    const LEGACY = ["packument:full:@stackra/core", "packument:abbreviated:@stackra/core"];
+    const OTHER = "packument:full:@stackra/other";
+
+    /** Stores the pre-STA-2154 keys as the old Worker left them, runs `write`, and settles the deferred work. */
+    const writeOverLegacy = async (write: () => Promise<Response>): Promise<Response> => {
+      for (const key of [...LEGACY, OTHER]) registry.cache.values.set(key, '{"stale":true}');
+      const response = await write();
+      await Promise.all(registry.deferred);
+      return response;
+    };
+
+    it.each([
+      ["a publish", () => registry.publish({ ...CORE, version: "0.2.0" })],
+      [
+        "a dist-tag set",
+        async () =>
+          registry.request("/-/package/@stackra%2fcore/dist-tags/beta", {
+            method: "PUT",
+            token: await registry.publishToken("@stackra/core"),
+            body: "0.1.0",
+          }),
+      ],
+      [
+        "a dist-tag removal",
+        async () =>
+          registry.request("/-/package/@stackra%2fcore/dist-tags/beta", {
+            method: "DELETE",
+            token: await registry.publishToken("@stackra/core"),
+          }),
+      ],
+      [
+        "a deprecation",
+        async () =>
+          registry.request("/@stackra%2fcore", {
+            method: "PUT",
+            token: await registry.publishToken("@stackra/core"),
+            body: { name: "@stackra/core", versions: { "0.1.0": { ...CORE, deprecated: "old" } } },
+          }),
+      ],
+    ] as const)("leaves no unversioned key of the package behind after %s", async (_, write) => {
+      const response = await writeOverLegacy(write);
+      expect(response.status).toBeLessThan(300);
+      for (const key of LEGACY) expect(registry.cache.values.has(key)).toBe(false);
+      // Only the written package's keys go.
+      expect(registry.cache.values.has(OTHER)).toBe(true);
+    });
+
+    it("keeps the write when KV refuses the delete, and logs it", async () => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      vi.spyOn(registry.cache, "delete").mockRejectedValue(
+        new Error("KV DELETE failed: 429 Too Many Requests"),
+      );
+      const response = await writeOverLegacy(() => registry.publish({ ...CORE, version: "0.2.0" }));
+      expect(response.status).toBe(201);
+      expect(errors.mock.calls.map((call) => call[1])).toEqual([
+        "packument cache legacy delete failed:",
+      ]);
+      expect(Object.keys((await packument(registry, true)).versions)).toEqual(["0.1.0", "0.2.0"]);
+      errors.mockRestore();
+    });
+
+    it("never deletes on a read", async () => {
+      registry.cache.calls.length = 0;
+      await packument(registry, false);
+      await packument(registry, true);
+      await Promise.all(registry.deferred);
+      expect(registry.cache.calls.filter((call) => call.method === "delete")).toEqual([]);
+    });
   });
 
   it("answers 404 for an unknown package without touching KV", async () => {

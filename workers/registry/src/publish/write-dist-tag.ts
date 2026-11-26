@@ -9,6 +9,7 @@
 import { failure } from "#src/http/failure";
 import { json } from "#src/http/json";
 import type { RegistryDeps } from "#src/interfaces/registry-deps.interface";
+import { forgetLegacyPackument } from "#src/npm/forget-legacy-packument";
 import { publishAuth } from "#src/publish/publish-auth";
 
 /**
@@ -50,5 +51,6 @@ export async function writeDistTag(
       version: target,
     });
   }
+  forgetLegacyPackument(deps, name);
   return json({ ok: true }, 201);
 }

@@ -8,7 +8,8 @@
 
 /**
  * The KV key of one packument form at one package revision (`packages.rev`). A write bumps the revision, so it never
- * has to delete a key: readers move to a key no location has cached, and the old one expires.
+ * has to delete a revision key: readers move to a key no location has cached, and the old one expires. (A write still
+ * drops the unversioned keys of the code before STA-2154 for a rollback: `forgetLegacyPackument`.)
  *
  * @example
  * packumentKey("@stackra/core", true, 7); // "packument:abbreviated:@stackra/core:7"
