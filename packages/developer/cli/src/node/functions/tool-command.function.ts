@@ -4,7 +4,8 @@
  *          runs gen first (except for `lint`, and for members without `stackra.config.ts`), so the tool always sees
  *          fresh generated configs and entries, then starts the tool `resolveTool` picks. At the workspace root it fans
  *          out through `turbo run <task>`, whose member scripts call `stackra <task>` again: the task's `TASKS` entry
- *          (A45), printed before it runs, with the words after `--` added.
+ *          (A45), printed before it runs, with the words after `--` added (`test --coverage` runs `turbo run test:coverage`,
+ *          `test --tier e2e` runs `turbo run test:e2e`).
  *          A docs app (`src/config/docs.config.ts`, STA-1316) always runs gen first, `lint` included, since the
  *          checks read the site gen assembles: `dev` keeps gen watching `src/` while the site's dev server runs. For a
  *          Mintlify site `lint` runs `mint broken-links`, then `mint a11y`; for a Fumadocs site (STA-2026) it builds the
@@ -67,7 +68,7 @@ const OPTIONS: Readonly<Record<ToolTask, CliCommand["options"]>> = {
   build: { target: { type: "string" } },
   start: {},
   typecheck: {},
-  test: { tier: { type: "string" }, target: { type: "string" } },
+  test: { tier: { type: "string" }, target: { type: "string" }, coverage: { type: "boolean" } },
   lint: {},
 };
 
@@ -103,6 +104,7 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       // The flag in this run, or the variable a root run (or the developer) set for every member run.
       const verbose =
         values["verbose"] === true || ["1", "true"].includes(process.env[VERBOSE_VARIABLE] ?? "");
+      const coverage = values["coverage"] === true;
 
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
@@ -110,7 +112,12 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         if (tier !== undefined && tier !== "unit" && tier !== "contract" && tier !== "e2e") {
           throw new CliUsageError(`unknown tier: ${tier} (expected unit, contract or e2e)`);
         }
-        const turboTask = tier === undefined || tier === "unit" ? task : `test:${tier}`;
+        if (coverage && tier !== undefined && tier !== "unit") {
+          throw new CliUsageError(`--coverage measures the unit tier, not ${tier}`);
+        }
+        // The unit tier is the task itself, or `test:coverage` with --coverage; another tier is its own task.
+        const unitTask = coverage ? "test:coverage" : task;
+        const turboTask = tier === undefined || tier === "unit" ? unitTask : `test:${tier}`;
         // turbo starts the members with `stackra <task>` and no flags, so the variable carries --verbose to them.
         const env = values["verbose"] === true ? { [VERBOSE_VARIABLE]: "1" } : undefined;
         // A45: at the root the command is the task's `TASKS` entry (or the app's override of it), printed before it
@@ -148,7 +155,7 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         if (deprecation !== undefined) io.err(`${deprecation}\n`);
         await deliverEngine({ log: (line) => io.err(`${line}\n`) });
       }
-      const resolved = resolveTool(task, member, { target, tier });
+      const resolved = resolveTool(task, member, { target, tier, coverage });
       // Verbose: the tool's own output, untouched (the service runtime's banner included).
       const { filter, ...unfiltered } = resolved;
       const tool = verbose || filter === undefined ? unfiltered : resolved;

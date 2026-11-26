@@ -32,8 +32,12 @@ partial — the contract tier is enforced (STA-2837, 2026-11-26): gen writes `.s
 contract` and the turbo task `test:contract` run it, and `stackra contract` runs `oasdiff breaking` (pinned in
 `mise.toml`) on every member's OpenAPI projection of its `stackra.manifest.json` against the base commit. The Quality
 Gate runs `stackra contract --base HEAD~1` on every pull request; a breaking change fails unless an unexpired entry of
-`tools/contract/accepted-breaks.yaml` names it. Planned: `pnpm validate` checks that each test file name has a known
-tier infix, and the turbo tasks run the remaining tiers.
+`tools/contract/accepted-breaks.yaml` names it. Decision 2 is enforced too (STA-229): `withCoverage` in `@stackra/vitest-config/coverage` gives every
+package and service its floor (80/80/70, and 90/90/80 for the packages in `STRICT_COVERAGE_PACKAGES`: every
+`packages/security` package, actions, outbox, workflow, versioning and validation), `pnpm test:coverage` covers packages
+and services, and the testbed's `verify` preset (`pnpm verify:box`: `pnpm verify`, `test:int`, `test:coverage`) and
+`stackra check --with-tests` (the `coverage` phase) run the floors. Planned: `pnpm validate` checks that each test file
+name has a known tier infix, and the turbo tasks run the remaining tiers.
 
 ## Open questions
 
