@@ -250,7 +250,7 @@
           "deps": [
             {
               "class": {
-                "name": "PostgreSqlMikroORM",
+                "name": "MikroORM",
                 "from": "@mikro-orm/postgresql"
               }
             }
