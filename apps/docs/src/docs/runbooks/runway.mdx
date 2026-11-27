@@ -78,7 +78,9 @@ decisions 1 and 2, STA-609). The caller passes the image repository (ECR in the 
 repository), the base image pinned by digest, its environment and, for ECR, the role ARN the job assumes over GitHub
 OIDC. The job grants `contents: read`, `id-token: write` (the keyless signature and the ECR sign-in) and, for GHCR,
 `packages: write`. A critical vulnerability with a released fix fails the job before anything is pushed. The signature
-is keyless unless `kms-key` names a KMS key (air-gapped installs). The deploy job pins the `reference` output
+is keyless unless `kms-key` names a KMS key (air-gapped installs). Each architecture is its own call and its own tag,
+`<image>:<sha>-<arch>`, so an arm64 run never moves the amd64 tag; the tag is only a label, and the digest is what is
+signed and pinned. No multi-arch index is built yet (STA-2907). The deploy job pins the `reference` output
 (`<image>@sha256:<digest>`) and checks it first:
 
 ```bash
@@ -89,9 +91,8 @@ A keyless verify pins the caller's ref as well as its repository: the job that s
 `refs/heads/main` (the certificate's GitHub workflow ref). A workflow pushed to any other branch could call a copy of
 `runway-image.yml` with the main-only check and the Trivy gate removed, and its certificate would still name Runway's
 workflow and the caller repository, so its signature is refused. The signer must be `runway-image.yml` called by a full
-commit, a `runway-v<n>` tag or Stackra's main, never another branch. A caller that signs from another ref passes `--ref
-
-<full ref>` to the image step and to every verify; to pin one released commit exactly, pass `--identity` with that
+commit, a `runway-v<n>` tag or Stackra's main, never another branch. A caller that signs from another ref passes
+`--ref <full ref>` to the image step and to every verify; to pin one released commit exactly, pass `--identity` with that
 commit. Anyone can check a published image the same way with cosign alone:
 
 ```bash
@@ -101,6 +102,12 @@ cosign verify-attestation --type cyclonedx \
   --certificate-github-workflow-repository <owner>/<repo> \
   --certificate-github-workflow-ref refs/heads/main <image>@sha256:<digest>
 ```
+
+**What keyless signing makes public.** A keyless signature is logged in the public Rekor transparency log, and its
+certificate names the caller repository, its ref, the commit SHA, the workflow run URL and whether the repository is
+public or private, beside the image digest. Anyone can read the entry, and it cannot be removed. A private repository
+that must not disclose these signs with a KMS key (`kms-key`, `--key`, below) or with its own Sigstore
+(`--signing-config` and `--trusted-root`).
 
 **Air-gapped (KMS key).** A KMS signature writes no transparency-log entry and uses no timestamp authority: the image
 step signs with a Sigstore signing config that names no service, so signing reaches only the KMS and the registry, and
@@ -249,16 +256,19 @@ tell the owner.
 
 ## What is not built yet
 
-| Item                                                                               | Waits for                                          |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Encore deploy spike and its ADR (STA-136)                                          | gen emitting the Encore app (STA-59)               |
-| The engine's managed-cloud provider and a staging release on every merge (STA-608) | STA-136                                            |
-| Compose smoke test of each release image (STA-609, ADR 0289 decision 8)            | a Compose deployable and the self-hosted deploy    |
-| Generated CI pipelines (STA-256)                                                   | gen                                                |
-| The sync itself (STA-606)                                                          | gen, STA-136, STA-17                               |
-| `stackra validate`, `stackra deploy`, `stackra promote` (STA-607)                  | the CLI branch landing                             |
-| Snapshot `next` releases (STA-209)                                                 | the first publish                                  |
-| The R2 Turbo cache Worker (STA-604)                                                | nothing; it uses the `cloudflare-workers` provider |
+| Item                                                                                             | Waits for                                          |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Encore deploy spike and its ADR (STA-136)                                                        | gen emitting the Encore app (STA-59)               |
+| The engine's managed-cloud provider and a staging release on every merge (STA-608)               | STA-136                                            |
+| Compose smoke test of each release image (STA-2909, ADR 0289 decision 8)                         | a Compose deployable and the self-hosted deploy    |
+| A self-hosted deploy driver that pins and verifies the image (STA-2910)                          | nothing; it builds on the image step (STA-609)     |
+| A signed multi-arch image index over the per-architecture images (STA-2907, ADR 0174 decision 1) | nothing; it builds on the image step (STA-609)     |
+| Signed OCI image tarballs for on-prem and air-gapped installs (STA-2908, ADR 0174 decision 1)    | nothing; it builds on the image step (STA-609)     |
+| Generated CI pipelines (STA-256)                                                                 | gen                                                |
+| The sync itself (STA-606)                                                                        | gen, STA-136, STA-17                               |
+| `stackra validate`, `stackra deploy`, `stackra promote` (STA-607)                                | the CLI branch landing                             |
+| Snapshot `next` releases (STA-209)                                                               | the first publish                                  |
+| The R2 Turbo cache Worker (STA-604)                                                              | nothing; it uses the `cloudflare-workers` provider |
 
 ## Owner steps
 
