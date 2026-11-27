@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `doctorChecks(root, workspace, options?, deps?)`, the `stackra doctor` checklist of the workspace at `root`,
- *          in order: the base checks (mise tools, pnpm install, disk, network, GitHub), then one group per need
+ *          in order: the supported system (`platformCheck`, a warning naming WSL 2 on native Windows, kept by `quick`
+ *          and `fresh`), the base checks (mise tools, pnpm install, disk, network, GitHub), then one group per need
  *          `doctorNeeds` finds (Docker, the service runtime and its ports; the `@stackra` and `@figentra` registry reads
  *          and the effective `.npmrc` mapping of each Stackra scope the workspace installs, `scopeRegistryCheck`;
  *          Pulumi; Xcode and a simulator; the agent tooling, sops, its Google login and the secrets checkout included),
@@ -23,7 +24,8 @@
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
  *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04);
- *                     ADR 0453 (decisions 4 and 10: a Stackra scope never resolves from npmjs; STA-2900).
+ *                     ADR 0453 (decisions 4 and 10: a Stackra scope never resolves from npmjs; STA-2900);
+ *                     STA-2899 (supported systems).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
@@ -40,6 +42,7 @@ import { dockerState } from "#node/doctor/functions/docker-state.function";
 import { doctorNeeds } from "#node/doctor/functions/doctor-needs.function";
 import { googleCredentialsPath } from "#node/doctor/functions/google-credentials-path.function";
 import { networkCheck } from "#node/doctor/functions/network-check.function";
+import { platformCheck } from "#node/doctor/functions/platform-check.function";
 import { publishedDependency } from "#node/doctor/functions/published-dependency.function";
 import { missingMiseTools } from "#node/doctor/functions/missing-mise-tools.function";
 import { npmConfigValue } from "#node/doctor/functions/npm-config-value.function";
@@ -120,6 +123,8 @@ export async function doctorChecks(
   const add = (result: DoctorResult): void => {
     out.push(result);
   };
+
+  add(platformCheck());
 
   if (!has("mise"))
     add({
