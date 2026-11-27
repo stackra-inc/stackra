@@ -9,7 +9,7 @@
  *          repository, and the scope as `stackra.scope`, which `stackra new` names new members under), the licence
  *          file and the root `NOTICE` (each question also a flag; `--yes` takes every default; without a terminal
  *          nothing is asked and nothing is required). It runs the doctor for what the profile needs, writes the
- *          profile's files under the chosen names and renders the launch files (`.claude/launch.json`, the `dev: …`
+ *          profile's files under the chosen names (the `.npmrc` mapping `@stackra` to the registry it fetched from) and renders the launch files (`.claude/launch.json`, the `dev: …`
  *          tasks of `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would (plan item A24). It
  *          starts the git repository BEFORE the install, so the install's hook step finds `.git` and the app has its
  *          git hooks on day one (when the install left none, it runs the app's own `lefthook install`), installs,
@@ -255,14 +255,16 @@ export class CreateCommand extends Command({
     );
 
     const version = cliVersion();
+    const registry = registryOrigin(cwd, undefined);
     const starter = await io.output.task("Fetching the starter", () =>
-      this.readStarter(cwd, version),
+      this.readStarter(cwd, registry, version),
     );
     const written = starterFiles(starter, {
       profile: this.profile,
       name,
       scope,
       stackraVersion: version,
+      registry,
       ...(this.tarballs === undefined
         ? {}
         : { tarballs: tarballSpecs(resolve(cwd, this.tarballs)) }),
@@ -513,10 +515,14 @@ export class CreateCommand extends Command({
   }
 
   /** The starter: `--starter`, else the registry's at the CLI's version, else its latest. */
-  private async readStarter(cwd: string, version: string): Promise<Map<string, Uint8Array>> {
+  private async readStarter(
+    cwd: string,
+    registry: string,
+    version: string,
+  ): Promise<Map<string, Uint8Array>> {
     if (this.starter !== undefined) return readStarter(resolve(cwd, this.starter));
     const client = httpCatalogueClient({
-      origin: registryOrigin(cwd, undefined),
+      origin: registry,
       token: process.env["STACKRA_LICENCE_TOKEN"] || undefined,
     });
     // shortcut: falls back to `latest` when the CLI's own version has no starter; pick the newest of the CLI's minor
