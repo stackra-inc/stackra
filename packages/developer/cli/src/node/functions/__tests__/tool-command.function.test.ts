@@ -15,7 +15,8 @@
  *          pinned engine first and runs it, and refuses an app pinned to another engine version before anything starts
  *          (V6, R16, loop 1 step 8). A service's dev run passes the runtime's output through its banner filter, and
  *          `--verbose` or `STACKRA_VERBOSE=1` starts it unfiltered; a root `dev --verbose` hands `STACKRA_VERBOSE=1`
- *          to turbo; the usage shows the flag without a value (A48).
+ *          to turbo; the usage shows the flag without a value (A48); a member's `dev` copies the tool's output into the
+ *          repository's dev log, redacted, between a start and an end line (STA-2889).
  * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
  *           generated, downloaded or started.
  * Runtime: node (vitest)
@@ -28,6 +29,7 @@ import { join } from "node:path";
 
 import { DEV_ISSUER } from "@stackra/app";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
+import { devLogFile, readDevLog } from "@stackra/runway/node";
 import { vi } from "vitest";
 
 import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
@@ -361,6 +363,52 @@ describe("toolCommand", () => {
       { command: "turbo", args: ["run", "start"], cwd: root },
       expect.anything(),
     );
+  });
+
+  it("copies a member's dev output into the repository's dev log, redacted", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    const member = join(root, "apps", "console");
+    mkdirSync(member, { recursive: true });
+    writeFileSync(join(member, "stackra.config.ts"), "export default defineWorker({});\n");
+    spawn.mockImplementation(async (run) => {
+      run.tee?.("stdout", "  VITE ready\n");
+      run.tee?.("stderr", "4:25AM ERR call failed authorization=Bearer abc.def\n");
+      return 1;
+    });
+    expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: member })).toBe(1);
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({ cwd: member, tee: expect.any(Function) }),
+      expect.anything(),
+    );
+    const log = readDevLog(devLogFile(member));
+    expect(log.map(({ level, member: folder }) => [level, folder])).toEqual([
+      ["info", "apps/console"],
+      ["info", "apps/console"],
+      ["error", "apps/console"],
+      ["warn", "apps/console"],
+    ]);
+    expect(log[2]?.message).toBe("4:25AM ERR call failed authorization=[redacted]");
+  });
+
+  it("copies a docs site's dev output into the dev log too, without the dev secrets", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    const site = join(root, "apps", "docs");
+    mkdirSync(join(site, "src", "config"), { recursive: true });
+    writeFileSync(join(site, "src", "config", "docs.config.ts"), "");
+    spawn.mockImplementation(async (run) => {
+      run.tee?.("stderr", "Error: page not found: /guides/missing\n");
+      return 0;
+    });
+    expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: site })).toBe(0);
+    const [run] = spawn.mock.calls[0] ?? [];
+    expect(run).toMatchObject({ command: "mint", tee: expect.any(Function) });
+    expect(run?.env).toBeUndefined();
+    const log = readDevLog(devLogFile(site));
+    expect(log.map(({ level, member, message }) => [level, member, message.slice(0, 22)])).toEqual([
+      ["info", "apps/docs", "stackra dev: started m"],
+      ["error", "apps/docs", "Error: page not found:"],
+      ["info", "apps/docs", "stackra dev: mint dev "],
+    ]);
   });
 
   it("fans out through turbo at the workspace root", async () => {

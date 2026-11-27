@@ -35,6 +35,7 @@ describe("@stackra/runway", () => {
       "CacheEviction",
       "CacheMode",
       "DEV_INFRA_KINDS",
+      "DEV_LOG_PATH",
       "DeployKind",
       "ENGINE_BLOCK_REMOVED",
       "EnvironmentTier",
