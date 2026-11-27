@@ -4,7 +4,9 @@
  *          `npx @stackra/cli create` works only once the `@stackra` scope is mapped to the Stackra registry). It shows
  *          the banner, refuses a folder that is not empty, asks the name, npm scope, edition and package manager,
  *          fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's version, or `--starter
- *          <dir|tgz>`), then asks the description, licence, author and repository with the starter's own values as
+ *          <dir|tgz>`), asks where staging and production run when the starter has a root runway (`--region`: any
+ *          AWS or Google Cloud region id, a key of the starter's `regions`, or a preset me, eu or ksa; the default
+ *          keeps the starter's) and places the root runway there (`placeRegion`), then asks the description, licence, author and repository with the starter's own values as
  *          defaults and writes them into the root `package.json` (with `homepage` and `bugs` derived from a GitHub
  *          repository, and the scope as `stackra.scope`, which `stackra new` names new members under), the licence
  *          file and the root `NOTICE` (each question also a flag; `--yes` takes every default; without a terminal
@@ -31,23 +33,27 @@
  *                     description, author and repository questions, lesson L30); A15 (the scope recorded as
  *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61); A24
  *                     (the launch files rendered for the app's own runway, lesson L25); ADR 0453 (decisions 4
- *                     and 10: a Stackra scope never resolves from npmjs; STA-2900).
+ *                     and 10: a Stackra scope never resolves from npmjs; STA-2900); ADR 0524 (amendment
+ *                     2026-11-27, STA-2896: the app's own region).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { tarballSpecs } from "@stackra/console/node";
+import { resolveRegion } from "@stackra/runway";
 import { Str } from "@stackra/validation";
 
 import { ITEM_SCOPES } from "#node/constants/item-scopes.constant";
 import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
+import { placeRegion } from "#node/create/functions/place-region.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
 import { repositoryFields } from "#node/create/functions/repository-fields.function";
 import { rootScripts } from "#node/create/functions/root-scripts.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
+import { starterRegion } from "#node/create/functions/starter-region.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
 import { starterWorkspace } from "#node/create/functions/starter-workspace.function";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
@@ -89,6 +95,10 @@ const LEFTHOOK_CONFIGS = [
   "lefthook.json",
   "lefthook.toml",
 ];
+
+/** The forms a region takes, for the question and the refusal. */
+const REGION_FORMS =
+  "an AWS or Google Cloud region id (us-east-1, ap-south-1, europe-west1), or a preset (me, eu, ksa)";
 
 /** Creates a new Stackra app. */
 export class CreateCommand extends Command({
@@ -151,6 +161,14 @@ export class CreateCommand extends Command({
   @Option({ description: "The package manager; pnpm (the workspace uses pnpm catalogs)" })
   @Str({ pattern: /^pnpm$/ })
   pm?: string;
+
+  /** Where staging and production run. */
+  @Option({
+    description:
+      "Where staging and production run: an AWS or Google Cloud region id (us-east-1, europe-west1) or a preset (me, eu, ksa); default: the starter's",
+  })
+  @Str({ pattern: /^[a-z][a-z0-9-]*[a-z0-9]$/ })
+  region?: string;
 
   /** The starter profile. */
   @Option({
@@ -274,6 +292,31 @@ export class CreateCommand extends Command({
         ? {}
         : { tarballs: tarballSpecs(resolve(cwd, this.tarballs)) }),
     });
+    // A starter with no root runway has nothing to place, so the region is only asked when there is one; a
+    // `--region` is still checked.
+    const placed = starterRegion(written);
+    const region = written.has("runway.yaml")
+      ? await ask<string | undefined>(this.region, placed.name, () =>
+          io.prompt.text({
+            message: `Where do staging and production run? ${REGION_FORMS}`,
+            default: placed.name ?? "us-east-1",
+            validate: (value) =>
+              resolveRegion(placed, value) === undefined ? `Name ${REGION_FORMS}` : undefined,
+            option: "region",
+          }),
+        )
+      : this.region;
+    if (region !== undefined && region !== placed.name) {
+      const resolved = resolveRegion(placed, region);
+      if (resolved === undefined)
+        throw new Error(`--region ${region} is not a region Runway knows: name ${REGION_FORMS}`);
+      const runway = written.get("runway.yaml");
+      if (runway !== undefined)
+        written.set(
+          "runway.yaml",
+          new TextEncoder().encode(placeRegion(new TextDecoder().decode(runway), resolved)),
+        );
+    }
 
     // The package questions come after the fetch, so each default is what the starter's profile already says: an
     // answer of Enter (or `--yes`, or no terminal) keeps the file as the starter shipped it.
@@ -499,6 +542,7 @@ export class CreateCommand extends Command({
       scope,
       license,
       edition,
+      ...(region === undefined ? {} : { region }),
       profile: this.profile,
       files: files.size,
       generated,
