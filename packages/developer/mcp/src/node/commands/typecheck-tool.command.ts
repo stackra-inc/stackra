@@ -3,9 +3,9 @@
  * Purpose: `TypecheckToolCommand`, the `typecheck` tool of the local MCP: runs `stackra typecheck` (gen first, then the
  *          member's type check; every member through Turborepo at the root) and returns the run with each TypeScript
  *          diagnostic (file, line, column, code, message) read from its output.
- * Boundary: runs through the CLI runner only; it writes what gen writes and nothing else.
+ * Boundary: runs through the CLI runner only; it writes what gen writes and the tool's log, nothing else.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5: run and explain failures); STA-2873.
+ * Governing contract: ADR 0282 (decision 5: run and explain failures); STA-2873; STA-2886.
  */
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";

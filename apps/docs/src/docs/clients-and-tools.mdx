@@ -78,11 +78,14 @@ declared and who runs the call after the last vote is on [Approvals](/build/appr
 
 Inside a repository, `stackra mcp` serves a local MCP over stdio for an assistant: `app_info`, `manifest`, `routes`
 and `ls` read the repository's facts, committed manifests and HTTP routes, and `new`, `gen`, `validate`, `check`,
-`verify`, `test`, `typecheck` and `lint` run the CLI's own commands through its gates and answer with structured
-results (failing tests, diagnostics by file and line); `explain` explains an error code, and `db_schema`, `db_query`
-and `db_migrations_status` read the local database the way the app does; every tool of the local runtime's tools server
-is proxied as `runtime_<name>`. Seven design tools answer from the installed `@stackra/ui` and `@stackra/tokens` and
-the `stackra-ui` skill, headless: `design_components`, `design_component` and `design_search` find components and their
+`verify`, `test`, `typecheck` and `lint` run the CLI's own commands through its gates. Every one of these tools
+answers `{ ok, diagnostics }`: each failing test, type error, lint finding, gen refusal or check finding is one
+diagnostic with its phase, code, severity, file, line, column, message, fix and docs link, the code being one
+`stackra explain` takes. The full log of a tool's last run, redacted, is in `.stackra/logs/last-<tool>.log`.
+`explain` explains an error code, and `db_schema`, `db_query` and `db_migrations_status` read the local database the
+way the app does; every tool of the local runtime's tools server is proxied as `runtime_<name>`. Seven design tools
+answer from the installed `@stackra/ui` and `@stackra/tokens` and the `stackra-ui` skill, headless, in the
+stackra-design kit's own shapes: `design_components`, `design_component` and `design_search` find components and their
 props, `design_icons` and `design_tokens` name the default icons and theme variables, `design_rules` lists the hard
 rules, and `design_check` checks a board (type check, board lint, icon names) without writing anything. A tool that
 writes is refused in a deployed environment, and when no environment is set; `stackra mcp` sets `dev` itself. It also

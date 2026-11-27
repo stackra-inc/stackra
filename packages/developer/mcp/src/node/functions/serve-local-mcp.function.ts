@@ -11,7 +11,10 @@
  *          `runtime_<name>` (the engine's own name after the prefix) across every `tools/list` page, with the
  *          `ENCORE_TOOL_NOTES` note before its description (the engine's `query_database` points to `db_query`,
  *          STA-2906). The `new` tool lists exactly the kinds the host passes as `newKinds` (STA-3659). Each tool is
- *          listed with its MCP hints (read-only, destructive, idempotent). It also answers `resources/list`,
+ *          listed with its MCP hints (read-only, destructive, idempotent). Every call of a command tool (its own and
+ *          the host's) answers `structuredContent` `{ ok, diagnostics, data?, error? }` (`toolResult`): one
+ *          `Diagnostic` list, each code linked to its `stackra explain` docs (`explainDocs`) through the same runner;
+ *          the design tools keep the stackra-design kit's own result shapes. It also answers `resources/list`,
  *          `resources/templates/list` and `resources/read` with `stackra://guidelines`, the manifests and the rules
  *          and skills of `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes
  *          (STA-2919). Resolves when the client disconnects or the `signal` aborts. A client that disconnects by
@@ -30,8 +33,8 @@
  *           separate deployment, not this server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
- *                     the engine's local tools); STA-1966 FR-020; STA-2873; STA-2919 (resources and prompts); STA-3659
- *                     (`newKinds`); STA-3660 (the design tools).
+ *                     the engine's local tools); STA-1966 FR-020; STA-2873; STA-2886 (one Diagnostic contract);
+ *                     STA-2919 (resources and prompts); STA-3659 (`newKinds`); STA-3660 (the design tools).
  */
 import { toolsOf } from "@stackra/console";
 import type { AgentDocument } from "@stackra/skills";
@@ -50,6 +53,7 @@ import { McpProtocolError } from "#node/errors/mcp-protocol.error";
 import { connectMcp } from "#node/functions/connect-mcp.function";
 import { deployedTarget } from "#node/functions/deployed-target.function";
 import { devToolContainer } from "#node/functions/dev-tool-container.function";
+import { explainDocs } from "#node/functions/explain-docs.function";
 import { getLocalPrompt } from "#node/functions/get-local-prompt.function";
 import { listLocalResources } from "#node/functions/list-local-resources.function";
 import { listUpstreamTools } from "#node/functions/list-upstream-tools.function";
@@ -57,6 +61,7 @@ import { openEncoreMcp } from "#node/functions/open-encore-mcp.function";
 import { promptArguments } from "#node/functions/prompt-arguments.function";
 import { readLocalResource } from "#node/functions/read-local-resource.function";
 import { spawnStackra } from "#node/functions/spawn-stackra.function";
+import { toolResult } from "#node/functions/tool-result.function";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpHandler } from "#node/types/mcp-handler.type";
@@ -97,24 +102,22 @@ const withKinds = (
   };
 };
 
-/** The tool result refusing a write on a deployed target. */
-const refusal = (name: string, reason: string) => {
-  const document = {
-    ok: false,
-    error: {
-      code: "deployed_target",
-      message: `${name} writes, and ${reason}: the local developer MCP only writes in dev or test`,
-      fix:
-        "run it from a local checkout through `stackra mcp` or `stackra dev` (they set STACKRA_ENVIRONMENT=dev), " +
-        "or through the deploy path for that environment",
+/** The tool result refusing a write on a deployed or unnamed target: one `deployed_target` diagnostic. */
+const refusal = (name: string, reason: string) =>
+  toolResult(
+    name,
+    {
+      ok: false,
+      error: {
+        code: "deployed_target",
+        message: `${name} writes, and ${reason}: the local developer MCP only writes in dev or test`,
+        fix:
+          "run it from a local checkout through `stackra mcp` or `stackra dev` (they set STACKRA_ENVIRONMENT=dev), " +
+          "or through the deploy path for that environment",
+      },
     },
-  };
-  return {
-    content: [{ type: "text", text: JSON.stringify(document, null, 2) }],
-    structuredContent: document,
-    isError: true,
-  };
-};
+    1,
+  );
 
 /**
  * Serves the local MCP until the client disconnects or the signal aborts.
@@ -130,6 +133,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   const env = options.env ?? process.env;
   const newKinds = options.newKinds ?? [];
   const run = options.run ?? spawnStackra(root);
+  const docs = explainDocs(run);
   const upstream =
     options.encore === undefined
       ? openEncoreMcp(root, options.version)
@@ -182,13 +186,9 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
     if (tool !== undefined) {
       const reason = tool.readOnly ? undefined : deployedTarget(env, args);
       if (reason !== undefined) return refusal(name, reason);
-      // The command's own --json document is the structured result; its exit code decides isError.
+      // The command's own --json document, as one diagnostic report; its exit code decides isError.
       const { document, exitCode } = await tool.invoke(args ?? {});
-      return {
-        content: [{ type: "text", text: JSON.stringify(document, null, 2) }],
-        structuredContent: document,
-        isError: exitCode !== 0,
-      };
+      return toolResult(name, document, exitCode, docs);
     }
     if (name.startsWith(RUNTIME)) {
       const peer = await upstream;
