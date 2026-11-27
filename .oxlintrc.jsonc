@@ -42,7 +42,7 @@
     ".claude/skills/**",
     // a copy of .agents/hooks linked by `stackra agents sync`; the source is linted (rule-gap N-1)
     ".claude/hooks/**",
-    // private owner-only notes submodule (STA-178); never part of this repo's checks
+    // a local notes checkout left where the old submodule was (git-ignored since STA-2918); never checked
     ".notes/**",
   ],
 }

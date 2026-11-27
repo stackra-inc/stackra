@@ -56,7 +56,7 @@
     ".agents/reference/**",
     ".claude/skills/**",
     ".opencode/commands/**",
-    // private owner-only notes submodule (STA-178); never part of this repo's checks
+    // a local notes checkout left where the old submodule was (git-ignored since STA-2918); never checked
     ".notes/**",
   ],
 }
