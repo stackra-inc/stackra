@@ -20,7 +20,9 @@
  *          `STACKRA_VERBOSE=1` to turbo, whose member runs read it.
  *          A member's `dev` (a docs site's too) copies the tool's output into the repository's dev log (`devLogTee` into
  *          `.stackra/logs/dev.ndjson`, redacted), still printing everything (the lines the output filter keeps, unless
- *          `--verbose`), so the local MCP's `logs` and `last_error` tools can read what the server said (STA-2889).
+ *          `--verbose`), so the local MCP's `logs` and `last_error` tools can read what the server said (STA-2889). A
+ *          tool that draws an interactive screen (Expo, Wrangler) keeps the terminal's stdout, so only its stderr reaches
+ *          the log; `--no-log` runs the tool with the terminal alone and writes no dev log.
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
@@ -68,7 +70,11 @@ const VERBOSE_VARIABLE = "STACKRA_VERBOSE";
 /** The options each task accepts. */
 const OPTIONS: Readonly<Record<ToolTask, CliCommand["options"]>> = {
   // `--verbose` is the console's global flag by name; `dev` parses its own line, so it declares the flag itself.
-  dev: { target: { type: "string" }, verbose: { type: "boolean", short: "v" } },
+  dev: {
+    target: { type: "string" },
+    verbose: { type: "boolean", short: "v" },
+    "no-log": { type: "boolean" },
+  },
   build: { target: { type: "string" } },
   start: {},
   typecheck: {},
@@ -108,10 +114,13 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       // The flag in this run, or the variable a root run (or the developer) set for every member run.
       const verbose =
         values["verbose"] === true || ["1", "true"].includes(process.env[VERBOSE_VARIABLE] ?? "");
+      const log = values["no-log"] !== true;
 
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
           throw new CliUsageError("--target picks one app's target; run it in the app");
+        if (!log)
+          throw new CliUsageError("--no-log applies to one member's dev; run it in the member");
         if (tier !== undefined && tier !== "unit" && tier !== "e2e") {
           throw new CliUsageError(`unknown tier: ${tier} (expected unit or e2e)`);
         }
@@ -172,7 +181,7 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       // The compose sees the run's whole environment, so its placeholder AWS keys stay out when the run has a
       // credential of its own. In a service it also gets the dev sign-in: the dev issuer's public key and
       // STACKRA_ENVIRONMENT=dev (STA-2795). Either way the output is copied into the dev log the local MCP reads
-      // (STA-2889).
+      // (STA-2889), unless `--no-log` asks for the terminal alone.
       if (task === "dev") {
         const watcher = docs
           ? watchDocsSite(
@@ -184,13 +193,15 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
               (error) => io.err(`gen: ${error instanceof Error ? error.message : String(error)}\n`),
             )
           : undefined;
-        const tee = devLogTee(
-          devLogFile(cwd),
-          relative(workspaceRoot(cwd), cwd) || ".",
-          // A labelled run is named by its label, so the log never names the program's vendor (plan item A48).
-          tool.label ?? [tool.command, ...tool.args].join(" "),
-          (error) => io.err(`stackra: the dev log is not written: ${error.message}\n`),
-        );
+        const tee = log
+          ? devLogTee(
+              devLogFile(cwd),
+              relative(workspaceRoot(cwd), cwd) || ".",
+              // A labelled run is named by its label, so the log never names the program's vendor (plan item A48).
+              tool.label ?? [tool.command, ...tool.args].join(" "),
+              (error) => io.err(`stackra: the dev log is not written: ${error.message}\n`),
+            )
+          : undefined;
         let code: number | undefined;
         try {
           let run = tool;
@@ -202,10 +213,10 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
             const engine = member.layout === "service" ? ENGINE_ENV : {};
             run = { ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer, ...engine } };
           }
-          code = await runProcess({ ...run, tee: tee.write }, io);
+          code = await runProcess(tee === undefined ? run : { ...run, tee: tee.write }, io);
           return code;
         } finally {
-          tee.end(code);
+          tee?.end(code);
           watcher?.close();
         }
       }

@@ -6,7 +6,8 @@
  *          when `io.inherit`, so `stackra dev` can drop the service runtime's banner and keep everything else. A run
  *          with a `tee` always pipes its output, hands each chunk (each kept line, with a filter) to the io and to the
  *          tee, and keeps the terminal's input (and colour, through `FORCE_COLOR`, when this process writes to a
- *          terminal). Every `node_modules/.bin` from the tool's directory up (to `run.binsUpTo` when set) goes first
+ *          terminal); a teed `screen` run on the terminal keeps the terminal's stdout too, so the tool still draws its
+ *          interactive screen, and only its stderr is piped and teed. Every `node_modules/.bin` from the tool's directory up (to `run.binsUpTo` when set) goes first
  *          on `PATH`, so the member's own pinned tools win.
  * Boundary: never uses a shell, so no argument is parsed as shell syntax; never reads or prints a secret. A tool that
  *           cannot start resolves 127 with the reason written to `io.err`. One still running past `run.timeoutMs` gets
@@ -61,11 +62,14 @@ export function runProcess(run: ToolRun, io: CliIo): Promise<number> {
       env: { ...process.env, ...colour, ...run.env, PATH: pathFrom(run.cwd, run.binsUpTo) },
       // A filtered or teed run reads the terminal's input (prompts still get their answers) but its output is piped.
       stdio:
-        run.filter !== undefined || tee !== undefined
-          ? [io.inherit ? "inherit" : "ignore", "pipe", "pipe"]
-          : io.inherit
+        run.filter === undefined && tee === undefined
+          ? io.inherit
             ? "inherit"
-            : ["ignore", "pipe", "pipe"],
+            : ["ignore", "pipe", "pipe"]
+          : // A screen tool (Expo, Wrangler) on a terminal keeps its stdout there, or it drops its interactive screen.
+            io.inherit && run.screen === true
+            ? ["inherit", "inherit", "pipe"]
+            : [io.inherit ? "inherit" : "ignore", "pipe", "pipe"],
     });
     // What reaches the io reaches the tee too: with a filter, the dev log keeps the lines the terminal shows.
     const toOut = (text: string): void => {
