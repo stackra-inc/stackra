@@ -20,15 +20,20 @@
  *            other than the empty `memory` one is declared (an own `TenantPlacement` driver, or a hosted package's
  *            non-`memory` candidate): the guard fails closed on a tenant with no placement, so binding it over the
  *            empty map would refuse every tenant call. It is off until a real placement map exists.
+ *          - `AuditConfig` (a config row, `actions.audit`, from `STACKRA_ENVIRONMENT`) when an own or hosted action
+ *            runs, so outside `dev` and `test` an action with no `AuditTrail` bound fails closed (STA-1571).
  * Boundary: pure; reads the IR only. A service only, like `replicaReadsPorts`: a package's own wiring is registered by
  *           its tests. A port no declared package ships a table for stays unbound, and the pipeline names the package
  *           to install. Before STA-2573 these ports were bound only where a constructor injected them, so a service
  *           that only published through `ctx.publish` threw "EventOutbox is not bound". Before STA-2807 a service
  *           that owns tenant rows reached no `CallIsolation`, so the pipeline ran `handle` outside the tenant
  *           transaction; `checkCallIsolation` reports such a service when no declared package ships the driver.
+ *           `AuditConfig` is linked as a package config only when the declared @stackra/actions manifest lists it, so an
+ *           older one adds nothing.
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (gen writes the wiring); ADR 0138 (as amended: the pipeline's steps); ADR 0239
- *                     (decision 1); ADR 0495 (decisions 1 to 3); ADR 0353 (decision 1); STA-2573, STA-2807.
+ *                     (decision 1); ADR 0495 (decisions 1 to 3); ADR 0353 (decision 1); STA-2573, STA-2807; ADR 0212
+ *                     (decisions 1 and 4: no action unaudited outside dev and test), STA-1571.
  */
 import { ownsScopedRows } from "#core/functions/owns-scoped-rows.function";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -44,13 +49,16 @@ const EVENT_OUTBOX: TokenRef = {
   class: { name: "EventOutbox", from: "@stackra/events/contracts" },
 };
 
+/** The audit step's configuration: the running environment that decides whether an action needs an `AuditTrail`. */
+const AUDIT_CONFIG: TokenRef = { class: { name: "AuditConfig", from: "@stackra/actions" } };
+
 /**
  * The pipeline ports `ir`'s wiring must reach.
  *
  * @param ir - the member read by discovery.
  * @example
- * pipelinePorts(notifyIr).map((port) => port.class.name); // ["EventOutbox", "IdempotencyStore"]
- * pipelinePorts(notesIr).map((port) => port.class.name); // ["IdempotencyStore", "UnitOfWork", "CallIsolation"]
+ * pipelinePorts(notifyIr).map((port) => port.class.name); // ["EventOutbox", "IdempotencyStore", "AuditConfig"]
+ * pipelinePorts(notesIr).map((port) => port.class.name); // ["IdempotencyStore", "UnitOfWork", "CallIsolation", "AuditConfig"]
  */
 export function pipelinePorts(ir: MemberIR): TokenRef[] {
   if (ir.layout !== "service") return [];
@@ -68,11 +76,11 @@ export function pipelinePorts(ir: MemberIR): TokenRef[] {
     ) ||
     some("meter") ||
     some("analytics");
+  const hostsActions = ir.dependencies.some(({ manifest }) =>
+    (manifest.actions ?? []).some((action) => action.kind === "action"),
+  );
   const keyed =
-    actions.some((declared) => declared.options["idempotency"] !== "never") ||
-    ir.dependencies.some(({ manifest }) =>
-      (manifest.actions ?? []).some((action) => action.kind === "action"),
-    );
+    actions.some((declared) => declared.options["idempotency"] !== "never") || hostsActions;
   const capped = actions.some(
     (declared) =>
       (declared.options["offline"] as { readonly cap?: unknown } | undefined)?.cap !== undefined,
@@ -114,5 +122,6 @@ export function pipelinePorts(ir: MemberIR): TokenRef[] {
     ...(acts && declares("@stackra/database") ? [actionsPort("UnitOfWork")] : []),
     ...(isolated ? [actionsPort("CallIsolation")] : []),
     ...(isolated && placed ? [actionsPort("TenancyCheck")] : []),
+    ...(actions.length > 0 || hostsActions ? [AUDIT_CONFIG] : []),
   ];
 }
