@@ -32,7 +32,7 @@ describe("workspaceTemplate", () => {
       ".npmrc",
     ]);
     expect(content(".npmrc")).toBe(
-      "@stackra:registry=https://npm.stackra.figentra.com/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
+      "@stackra:registry=https://npm.figentra.com/\n@stackra-pro:registry=https://npm.figentra.com/\n",
     );
     expect(content(".npmrc")).not.toContain("authToken");
   });
