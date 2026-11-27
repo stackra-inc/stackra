@@ -143,7 +143,7 @@ jobs:
           # (push-with-git-cli is off), so no later step needs the checkout's git credentials (zizmor artipacked).
           persist-credentials: false
           fetch-depth: 0 # changesets diffs against history and reads existing tags
-          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+          submodules: false # core has no submodules; stackra validate refuses an undeclared one (STA-2918)
 
       # ADR 0027 D2: node and pnpm come from the caller's mise.toml.
       - name: Toolchain (mise)

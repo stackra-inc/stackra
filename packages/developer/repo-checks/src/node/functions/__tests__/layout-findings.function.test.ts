@@ -2,11 +2,14 @@
  * Stackra file contract:
  * Purpose: unit tests of `layoutFindings`: the template comes from `.agents/agents.yaml`'s `template` (STA-2941); a
  *          repository that names none, such as an app `stackra create` wrote, is held to the stackra template; and
- *          flow.config.json is never read (Flow is retired, A61), so a Flow preset changes nothing.
+ *          flow.config.json is never read (Flow is retired, A61), so a Flow preset changes nothing; and the root
+ *          `.gitmodules` is judged against package.json `stackra.layout.submodules`, so a private submodule left in a
+ *          repository is a `layout` finding and removing it (or declaring a public one) clears it (STA-2918).
  * Boundary: test only; writes small repositories under the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0528 (decision 2); STA-2941; ADR 0022 (test placement); the owner's ruling of 2026-12-04
- *                     that Flow and the spec gate are retired (loop 1 amendment, items A19 and A61).
+ * Governing contract: ADR 0526 (decision 4); ADR 0528 (decision 2); STA-2941; ADR 0022 (test placement); the
+ *                     owner's ruling of 2026-12-04 that Flow and the spec gate are retired (loop 1 amendment, items
+ *                     A19 and A61).
  */
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,5 +70,40 @@ describe("layoutFindings", () => {
   it("never reads flow.config.json", () => {
     const root = repository({ "flow.config.json": '{ "preset": "neutral" }' });
     expect(layoutFindings({ root, files: [...FILES, "flow.config.json"] })).toEqual([]);
+  });
+});
+
+/** The submodule findings of a temporary repository with `gitmodules` and package.json `stackra.layout`. */
+function submoduleFindings(
+  gitmodules: string | undefined,
+  layout: Record<string, unknown> = {},
+): string[] {
+  const root = mkdtempSync(join(tmpdir(), "layout-findings-"));
+  writeFileSync(join(root, "package.json"), JSON.stringify({ stackra: { layout } }));
+  if (gitmodules !== undefined) writeFileSync(join(root, ".gitmodules"), gitmodules);
+  const files = ["package.json", ...(gitmodules === undefined ? [] : [".gitmodules"])];
+  return layoutFindings({ root, files })
+    .filter((finding) => /submodule/.test(finding.text))
+    .map((finding) => `${finding.rule}: ${finding.text}`);
+}
+
+/** A private notes submodule, as core carried until STA-2918. */
+const NOTES =
+  '[submodule ".notes"]\n\tpath = .notes\n\turl = https://github.com/example/private-notes.git\n';
+
+describe("layoutFindings submodules", () => {
+  it("reports an undeclared submodule as a layout finding", () => {
+    const findings = submoduleFindings(NOTES, { allow: { ".gitmodules": "x", ".notes": "y" } });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatch(/^layout: \.gitmodules: submodule \.notes /);
+  });
+
+  it("passes a repository without submodules", () => {
+    expect(submoduleFindings(undefined)).toEqual([]);
+  });
+
+  it("passes a declared public submodule", () => {
+    const text = '[submodule "vendor"]\n\tpath = vendor\n\turl = https://example.com/vendor.git\n';
+    expect(submoduleFindings(text, { submodules: { vendor: "a public upstream" } })).toEqual([]);
   });
 });

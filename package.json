@@ -91,8 +91,6 @@
         "docs"
       ],
       "allow": {
-        ".gitmodules": "the private .notes submodule",
-        ".notes": "the private owner-only notes submodule",
         "THIRD_PARTY_NOTICES.md": "the notices of code the published packages carry",
         "TRADEMARKS.md": "the Stackra trademark policy of the public framework",
         "apps": "the published docs site and the mobile and playground reference apps (ADR 0526 d2, d3)",

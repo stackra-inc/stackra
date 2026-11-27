@@ -5,7 +5,8 @@
  *          app `stackra create` wrote has no `agents.yaml`), the member folders from pnpm-workspace.yaml and the
  *          declared differences from package.json `stackra.layout.allow`, `stackra.layout.banned` and
  *          `stackra.layout.required` (a list of root entries; anything that is not a string is ignored), then runs
- *          `checkRepositoryLayout`.
+ *          `checkRepositoryLayout`; and the root `.gitmodules` against package.json `stackra.layout.submodules`
+ *          through `checkSubmodules` (STA-2918).
  * Boundary: reads those files; returns findings and never prints. It never reads flow.config.json: Flow is retired,
  *           and its preset no longer picks the template (A61).
  * Runtime: node
@@ -19,6 +20,7 @@ import { parse } from "yaml";
 
 import { DEFAULT_LAYOUT_TEMPLATE } from "#node/constants/default-layout-template.constant";
 import { checkRepositoryLayout } from "#node/functions/check-repository-layout.function";
+import { checkSubmodules } from "#node/functions/check-submodules.function";
 import type { RawFinding } from "#node/types/raw-finding.type";
 import type { RepoContext } from "#node/types/repo-context.type";
 
@@ -50,19 +52,31 @@ export function layoutFindings(context: RepoContext): RawFinding[] {
     ? ((parse(readFileSync(workspace, "utf8")) as { packages?: string[] } | null)?.packages ?? [])
     : [];
   const stackra = (manifest["stackra"] ?? {}) as {
-    layout?: { allow?: Record<string, string>; banned?: string[]; required?: string[] };
+    layout?: {
+      allow?: Record<string, string>;
+      banned?: string[];
+      required?: string[];
+      submodules?: Record<string, string>;
+    };
   };
-  return checkRepositoryLayout({
-    entries: [...new Set(files.map((file) => file.split("/")[0] ?? file))],
-    paths: files,
-    // A repository names its template in `.agents/agents.yaml`; one that names none is a Stackra app.
-    preset: typeof agents["template"] === "string" ? agents["template"] : DEFAULT_LAYOUT_TEMPLATE,
-    members: globs.map((glob) => glob.split("/")[0] ?? glob).filter((name) => name !== "apps"),
-    allow: stackra.layout?.allow ?? {},
-    banned: stackra.layout?.banned ?? [],
-    required: Array.isArray(stackra.layout?.required)
-      ? stackra.layout.required.filter((name) => typeof name === "string")
-      : [],
-    toolsReadme: files.includes("tools/README.md"),
-  }).map((text) => ({ rule: "layout", dir: "", text }));
+  const gitmodules = join(root, ".gitmodules");
+  return [
+    ...checkRepositoryLayout({
+      entries: [...new Set(files.map((file) => file.split("/")[0] ?? file))],
+      paths: files,
+      // A repository names its template in `.agents/agents.yaml`; one that names none is a Stackra app.
+      preset: typeof agents["template"] === "string" ? agents["template"] : DEFAULT_LAYOUT_TEMPLATE,
+      members: globs.map((glob) => glob.split("/")[0] ?? glob).filter((name) => name !== "apps"),
+      allow: stackra.layout?.allow ?? {},
+      banned: stackra.layout?.banned ?? [],
+      required: Array.isArray(stackra.layout?.required)
+        ? stackra.layout.required.filter((name) => typeof name === "string")
+        : [],
+      toolsReadme: files.includes("tools/README.md"),
+    }),
+    ...checkSubmodules(
+      existsSync(gitmodules) ? readFileSync(gitmodules, "utf8") : undefined,
+      stackra.layout?.submodules ?? {},
+    ),
+  ].map((text) => ({ rule: "layout", dir: "", text }));
 }
