@@ -11,7 +11,8 @@
  *          an unknown URI, prompt or argument (STA-2919); the skill set is loaded on the first resource or prompt
  *          request only, once, and a failed load answers -32603 and is retried by the next request; no text the server
  *          serves (tool names and descriptions, every resource, every prompt) names the engine (owner ruling of
- *          2026-12-04).
+ *          2026-12-04); the engine's `query_database` is described as running with no tenant and points to
+ *          `db_query` (STA-2906).
  * Boundary: test only; in-memory streams, a fake runner, a fake engine tools peer and a throwaway repository in the
  *           OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real loader unless a test overrides it
  *           once.
@@ -273,6 +274,50 @@ describe("serveLocalMcp", () => {
     disconnect();
     await served;
     await expect(engine.closed).resolves.toBeUndefined();
+  });
+
+  it("tells an agent that the engine's query_database runs with no tenant and points it to db_query", async () => {
+    const upstreamHandle = vi.fn(async (method: string, params: unknown) =>
+      method === "tools/list"
+        ? {
+            tools: [
+              { name: "query_database", description: "Run SQL", inputSchema: { type: "object" } },
+              { name: "get_traces", description: "List traces", inputSchema: { type: "object" } },
+            ],
+          }
+        : { content: [{ type: "text", text: JSON.stringify(params) }] },
+    );
+    const toEncore = new PassThrough();
+    const fromEncore = new PassThrough();
+    connectMcp(toEncore, fromEncore, upstreamHandle);
+    const encore = connectMcp(fromEncore, toEncore);
+
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), encore);
+    const { tools } = (await client.request("tools/list")) as {
+      tools: { name: string; description: string }[];
+    };
+    const query = tools.find((tool) => tool.name === "runtime_query_database");
+    expect(query?.description).toMatch(
+      /^Runs with no tenant set: a table under row-level security answers no rows/,
+    );
+    expect(query?.description).toContain("`db_query`");
+    expect(query?.description).toContain("never turn row-level security off");
+    expect(query?.description.endsWith("Run SQL")).toBe(true);
+    expect(tools.find((tool) => tool.name === "runtime_get_traces")?.description).toBe(
+      "List traces",
+    );
+
+    const called = await client.request("tools/call", {
+      name: "runtime_query_database",
+      arguments: { query: "select 1" },
+    });
+    expect(JSON.parse(textOf(called))).toEqual({
+      name: "query_database",
+      arguments: { query: "select 1" },
+    });
+
+    disconnect();
+    await served;
   });
 
   it("serves command tools with their own schema and handler, replacing a built-in of the same name", async () => {
