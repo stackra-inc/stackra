@@ -6,7 +6,8 @@
  *          fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's version, or `--starter
  *          <dir|tgz>`), asks where staging and production run when the starter has a root runway (`--region`: any
  *          AWS or Google Cloud region id, a key of the starter's `regions`, or a preset me, eu or ksa; the default
- *          keeps the starter's) and places the root runway there (`placeRegion`), then asks the description, licence, author and repository with the starter's own values as
+ *          is the starter's) and places the root runway there (`placeRegion`, for every answer, the starter's own
+ *          too: staging and production must name their `region` for `runway validate`), then asks the description, licence, author and repository with the starter's own values as
  *          defaults and writes them into the root `package.json` (with `homepage` and `bugs` derived from a GitHub
  *          repository, and the scope as `stackra.scope`, which `stackra new` names new members under), the licence
  *          file and the root `NOTICE` (each question also a flag; `--yes` takes every default; without a terminal
@@ -295,18 +296,22 @@ export class CreateCommand extends Command({
     // A starter with no root runway has nothing to place, so the region is only asked when there is one; a
     // `--region` is still checked.
     const placed = starterRegion(written);
+    // The question's default, `--yes` and a run without a terminal all take the same region.
+    const regionDefault = placed.name ?? "us-east-1";
     const region = written.has("runway.yaml")
-      ? await ask<string | undefined>(this.region, placed.name, () =>
+      ? await ask(this.region, regionDefault, () =>
           io.prompt.text({
             message: `Where do staging and production run? ${REGION_FORMS}`,
-            default: placed.name ?? "us-east-1",
+            default: regionDefault,
             validate: (value) =>
               resolveRegion(placed, value) === undefined ? `Name ${REGION_FORMS}` : undefined,
             option: "region",
           }),
         )
       : this.region;
-    if (region !== undefined && region !== placed.name) {
+    // Placed even when the answer is the starter's own region: a starter may list it only in `regions`, and
+    // `checkEnvironmentRegion` refuses a staging or production that names no `region` (STA-2896 review).
+    if (region !== undefined) {
       const resolved = resolveRegion(placed, region);
       if (resolved === undefined)
         throw new Error(`--region ${region} is not a region Runway knows: name ${REGION_FORMS}`);
