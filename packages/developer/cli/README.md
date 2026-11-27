@@ -65,7 +65,7 @@ and `yaml`.
 | `stackra testbed <verb>`                                  | the shared test boxes: `run`, `status`, `unlock`, `ip`, `ssh`, `sync`, `scale`, `image` (below)                                           |
 | `stackra consumer-gate --core --checkout --product --out` | run a consumer product's services against a core tree: link or pack core, gen, typecheck, test; summaries under `--out` (below)           |
 | `stackra engine fetch`                                    | download and verify the pinned engine into the user cache, for offline work (below)                                                      |
-| `stackra doctor`                                          | fresh-machine checklist: toolchain, install, CLIs, agent sync, sops and its Google login, Stackra scopes mapped; no `which` (Windows)     |
+| `stackra doctor`                                          | fresh-machine checklist: supported system (WSL 2 on Windows), toolchain, install, CLIs, agent sync, sops with its Google login, Stackra scopes mapped; finds tools without `which` |
 | `stackra eas-preflight check\|record`                     | before a local EAS build: clean tree, deployed sha, free disk; `record` logs the build id                                                 |
 | `stackra structure [--write-docs]`                        | print or write the generated repository structure standards page                                                                          |
 | `stackra architecture-map [--check]`                      | write the docs architecture map (archify), or fail when it drifted                                                                        |
@@ -278,8 +278,9 @@ only `stackra install` (`i`), help and `--version` run, and every other command 
 `stackra install`. A copy whose `bin` points outside its package folder is refused the same way. `STACKRA_DELEGATED=1`
 forces the launcher's own copy (the delegated child carries it, so two copies never loop).
 
-**Windows** runs Stackra through WSL2. The CLI starts tools without a shell, so the `.cmd` shims a native Windows
-`node_modules/.bin` holds do not start (exit 127); inside WSL2 the POSIX shims run as on Linux and macOS.
+**Windows** runs Stackra through WSL2. The CLI starts tools through cross-spawn, so a `.cmd` shim in a native Windows
+`node_modules/.bin` starts with its arguments escaped, but native Windows stays unsupported (`stackra doctor` warns and
+names `wsl --install`); inside WSL2 the POSIX shims run as on Linux and macOS (STA-2899).
 
 `stackra`, `stackra --help` and `stackra help` print the commands grouped as Tasks, Tools, Project and More commands;
 help never starts a command (`stackra <command> --help` included). Hidden commands are left out, as the console leaves

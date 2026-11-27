@@ -80,6 +80,7 @@
     "@stackra/skills": "workspace:*",
     "@stackra/support": "workspace:*",
     "@stackra/validation": "workspace:*",
+    "cross-spawn": "catalog:",
     "vite": "catalog:frontend",
     "yaml": "catalog:"
   },
@@ -88,6 +89,7 @@
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
     "@stackra/vitest-config": "workspace:*",
+    "@types/cross-spawn": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:quality",
     "oxfmt": "catalog:quality",
