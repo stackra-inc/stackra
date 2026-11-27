@@ -43,12 +43,13 @@ peers, each loaded only by the entry that needs it.
 | `Controller`                                 | `./server`  | `extends Controller({ path })`: a raw endpoint with `handle(request)`                 |
 | `RequestGuard`                               | `./server`  | a check every inbound request passes; `handlers.guard(request, container)` runs them  |
 | `serveTypedCall`, `ENCORE_ERROR_CODES`, `TYPED_KEY_FIELDS` | `./server`  | the one path of every generated typed Encore endpoint (STA-2934): guards over the received request, the actor from the app's verified auth data, the edge-signed tenant check, the pipeline, an API key refused (403, never run with its scopes dropped), a presented credential that verified nobody refused (401, never run anonymous, as raw mode: STA-2947), the answer's `Cache-Control` (`private, no-store` when authenticated); a refusal as an Encore error code with its envelope |
-| `serveGuardedCall`, `HttpConfig`             | `./server`  | the one path of every generated HTTP adapter: capped body (413), guards over the exact bytes, `CallAuthenticator`, input, pipeline; `app.http` `maxBodyBytes` (1 MiB) and `drainTimeoutSeconds` (20) |
+| `serveGuardedCall`, `HttpConfig`             | `./server`  | the one path of every generated HTTP adapter: capped body (413), guards over the exact bytes, `CallAuthenticator`, input, pipeline; `app.http` `maxBodyBytes` (1 MiB), `drainTimeoutSeconds` (20) and the load-shedding `maxConcurrentCalls` (1024), `maxQueuedCalls` (1024), `maxQueueWaitMs` (5000) |
 | `resolveCallerScope`                         | `./server`  | the one scope resolution every server transport asks (STA-3274): HTTP through the serve functions, and a socket's caller, a realtime subscribe token, an MCP gateway's or an AI run's tool call with the verified actor and the scope path its client asked for; `scope_unresolved` (403) when the chain finds none, `undefined` only for an anonymous visitor, an API key or a service without the chain |
 | `SCOPE_RESPONSE_HEADER`                      | `./server`  | `Stackra-Scope`, the answer header `serveGuardedCall` sets on a successful call that resolved a scope: the scope path it ran in (STA-3274); a typed endpoint cannot send it |
 | `servedCallOptions`, `ServedCallOptions`     | `./server`  | the scope step `serveGuardedCall` and `serveTypedCall` run for every caller, generated or hand-written (each passes its `container`, STA-3274): a signed-in user's, agent's or service's scope from @stackra/scope's chain, run in a session over its grants (the `X-Scope-Path` header only inside a grant, the verified token's scope, its one granted scope, the root when granted), added to the call as `scope`; none is `scope_unresolved` (403); an anonymous visitor, an API key and a service without the chain run as before |
 | `nodeBodyStream`                             | `./server`  | a Node or Encore raw request's body as a web stream, with backpressure; `Readable.toWeb` crashes on Encore's `RawRequest` (STA-2794) |
 | `AppDrainingError`                           | `./server`  | the 503 refusal a draining server answers                                             |
+| `AppOverloadedError`                         | `./server`  | the 503 refusal (`Retry-After: 1`) a server at capacity sheds a call with (STA-1467)  |
 | `DrainTimeoutError`                          | `./server`  | reported (never thrown) when the drain deadline passes with calls still in flight     |
 | `EdgeHeaderGuard`                            | `./server`  | the first server check: signed, fresh, unreplayed edge headers (ADR 0437)             |
 | `EdgeSignatureInvalidError`                  | `./server`  | the 401 refusal for a missing, wrong, stale or replayed edge signature                |
@@ -158,6 +159,25 @@ and seed CLIs connect on their own with `directDatabaseUrl()` of `@stackra/datab
 `DATABASE_URL`, ADR 0473). `close()` aborts that signal after the drain, which disconnects the bus and inbox and stops
 the relay. SIGTERM and
 SIGINT close and exit 0, or report and exit 1 when shutdown fails.
+
+### Load shedding
+
+Every call through `handlers.run` (HTTP, a Pub/Sub delivery, a queue job, a cron tick) passes one `Bulkhead` sized by
+`app.http`: at most `maxConcurrentCalls` (1024) run at once, the next `maxQueuedCalls` (1024) wait in arrival order for
+at most `maxQueueWaitMs` (5000), and every other call is refused with `AppOverloadedError` before its request container
+exists, so an overload answers fast instead of piling up until the process stalls. Each shed call is counted on the
+bound `Metrics` as `app.calls.shed` (`reason: overloaded`). The generated HTTP adapter answers it through
+`handlers.shed(request, error)`: 503 with the refusal's envelope, `Retry-After: 1`, `Cache-Control: no-store` and the
+CORS headers, and a draining refusal the same way without a wait. A shed Pub/Sub delivery or queue job is retried by
+its transport. A queued call counts as in flight, so a drain waits for it. `maxConcurrentCalls: 0` turns shedding off.
+`/healthz` and `/readyz` never pass the bulkhead, so an overloaded instance stays live and ready.
+
+```ts
+export class HttpConfig extends BaseHttpConfig {
+  override maxConcurrentCalls = 256;
+  override maxQueueWaitMs = 2000;
+}
+```
 
 ### Readiness
 

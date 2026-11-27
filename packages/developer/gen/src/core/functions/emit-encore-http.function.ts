@@ -12,7 +12,9 @@
  *          `Cache-Control: private, no-store` where `apiCacheControl` forces it (ADR 0325 rule 22), inside
  *          `app.handlers.run` so a drain waits for it. When the service declares `@stackra/errors`, a
  *          `RateLimitedError` thrown by `handle` answers 429 with its envelope and `rateLimitHeaders` (`Retry-After`,
- *          `RateLimit-*`). In typed mode (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
+ *          `RateLimit-*`). A call `app.handlers.run` turns away before it starts (the instance sheds load, or it
+ *          drains) is answered by `app.handlers.shed`: 503 with its envelope, `Retry-After` and the CORS headers
+ *          (STA-1467). In typed mode (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
  *          the bridge of every typed action and query endpoint: the request Encore received (`currentRequest()`: method,
  *          path and query, headers; a `Cookie` split by Encore is joined back with `; `) becomes a body-less Fetch
  *          `Request`, the actor is the app's auth data (`getAuthData()` of `~encore/auth`) through the configured
@@ -31,7 +33,8 @@
  *                     generated); STA-1374 (stackra-216); STA-1385; ADR 0217 (decision 2: the `RateLimit-*` headers
  *                     are sent), STA-1477; STA-2794; ADR 0237 (STA-2934 note: typed endpoints behind the app's auth
  *                     handler); ADR 0098 (the actor from the credential); ADR 0327 (decision 7 and its amendment
- *                     of 2026-12-05: the served call's scope, STA-3274).
+ *                     of 2026-12-05: the served call's scope, STA-3274); ADR 0140 and STA-1467 (load shedding answers
+ *                     503).
  */
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { encoreTypedBridge } from "#core/functions/encore-typed-bridge.function";
@@ -100,7 +103,8 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "/**",
       " * Answers one request: an `OPTIONS` preflight with 204 and the CORS headers, any other with `handle`'s answer and",
       ` * the CORS headers${errors ? " (a rate-limited refusal as 429 with its back-off headers)" : ""}; \`private, no-store\` when the`,
-      " * request is signed in or the answer sets a cookie (ADR 0325 r22).",
+      " * request is signed in or the answer sets a cookie (ADR 0325 r22). A call the app turns away before it starts",
+      " * (overloaded or draining) is answered 503 by `app.handlers.shed`.",
       " */",
       "export function answerHttp(",
       "  request: Request,",
@@ -128,7 +132,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "    const cacheControl = apiCacheControl(request, response);",
       '    if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
       "    return response;",
-      "  });",
+      "  }).catch((error: unknown) => app.handlers.shed(request, error));",
       "}",
       "",
       "/** What an endpoint states: its route, whether anonymous callers may reach it, its action, and the call it runs. */",
