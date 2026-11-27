@@ -83,9 +83,11 @@ a `member`, so a write passes the CLI's own commands and gates; the CLI passes i
 `stackra`. Each result carries the command line, where it ran, the exit code, the time and the tail of the output, plus
 what the tool reads from it.
 
-A tool that is not read-only is refused, before it runs, when the server runs in a deployed environment
-(`STACKRA_ENVIRONMENT` other than `dev` or `test`) or the call names one (`env` or `environment`): the result is the
-error `deployed_target`. A proxied engine tool counts as writing unless the engine marks it `readOnlyHint`.
+A tool that is not read-only is refused, before it runs, unless the server runs in `dev` or `test`: an unset or empty
+`STACKRA_ENVIRONMENT` is not local (fail closed), and neither is a call that names another environment (`env` or
+`environment`). The result is the error `deployed_target`. `stackra mcp` and `stackra dev` set
+`STACKRA_ENVIRONMENT=dev` themselves when it is unset and keep a value that is set; a host calling `serveLocalMcp`
+passes `env` with it. A proxied engine tool counts as writing unless the engine marks it `readOnlyHint`.
 
 The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
 from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway
