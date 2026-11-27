@@ -43,7 +43,7 @@ peers, each loaded only by the entry that needs it.
 | `Controller`                                 | `./server`  | `extends Controller({ path })`: a raw endpoint with `handle(request)`                 |
 | `RequestGuard`                               | `./server`  | a check every inbound request passes; `handlers.guard(request, container)` runs them  |
 | `serveTypedCall`, `ENCORE_ERROR_CODES`, `TYPED_KEY_FIELDS` | `./server`  | the one path of every generated typed Encore endpoint (STA-2934): guards over the received request, the actor from the app's verified auth data, the edge-signed tenant check, the pipeline, an API key refused (403, never run with its scopes dropped), a presented credential that verified nobody refused (401, never run anonymous, as raw mode: STA-2947), the answer's `Cache-Control` (`private, no-store` when authenticated); a refusal as an Encore error code with its envelope |
-| `serveGuardedCall`, `HttpConfig`             | `./server`  | the one path of every generated HTTP adapter: capped body (413), guards over the exact bytes, `CallAuthenticator`, input, pipeline; `app.http` `maxBodyBytes` (1 MiB), `drainTimeoutSeconds` (20) and the load-shedding `maxConcurrentCalls` (1024), `maxQueuedCalls` (1024), `maxQueueWaitMs` (5000) |
+| `serveGuardedCall`, `HttpConfig`             | `./server`  | the one path of every generated HTTP adapter: capped body (413), guards over the exact bytes, `CallAuthenticator`, input, pipeline; `app.http` `maxBodyBytes` (1 MiB), `drainTimeoutSeconds` (20) and the load-shedding `maxConcurrentCalls` (1024), `maxQueuedCalls` (1024), `maxQueueWaitMs` (5000); a body slower than `bodyReadTimeoutMs` (30000) is 408 |
 | `resolveCallerScope`                         | `./server`  | the one scope resolution every server transport asks (STA-3274): HTTP through the serve functions, and a socket's caller, a realtime subscribe token, an MCP gateway's or an AI run's tool call with the verified actor and the scope path its client asked for; `scope_unresolved` (403) when the chain finds none, `undefined` only for an anonymous visitor, an API key or a service without the chain |
 | `SCOPE_RESPONSE_HEADER`                      | `./server`  | `Stackra-Scope`, the answer header `serveGuardedCall` sets on a successful call that resolved a scope: the scope path it ran in (STA-3274); a typed endpoint cannot send it |
 | `servedCallOptions`, `ServedCallOptions`     | `./server`  | the scope step `serveGuardedCall` and `serveTypedCall` run for every caller, generated or hand-written (each passes its `container`, STA-3274): a signed-in user's, agent's or service's scope from @stackra/scope's chain, run in a session over its grants (the `X-Scope-Path` header only inside a grant, the verified token's scope, its one granted scope, the root when granted), added to the call as `scope`; none is `scope_unresolved` (403); an anonymous visitor, an API key and a service without the chain run as before |
@@ -173,6 +173,10 @@ its transport. A cron run is never shed: Encore does not retry a failed CronJob 
 moves no watermark, so the generated cron adapter calls `handlers.run(call, { shed: false })`, which skips the
 bulkhead (the run is still counted in flight and still refused while draining). A queued call counts as in flight, so
 a drain waits for it. `maxConcurrentCalls: 0` turns shedding off.
+An HTTP call reads its body while it holds its place, so the body must arrive within `bodyReadTimeoutMs` (30000): a
+slower upload is answered 408 (`request_timeout`, retryable, `Connection: close`) before any guard runs, so a handful
+of slow-loris clients can never fill the bulkhead for long. `bodyReadTimeoutMs: 0` turns the deadline off; keep a
+body timeout at the gateway then.
 `/healthz` and `/readyz` never pass the bulkhead, so an overloaded instance stays live and ready.
 
 ```ts
