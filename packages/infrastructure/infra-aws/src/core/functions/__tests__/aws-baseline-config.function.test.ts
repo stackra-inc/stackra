@@ -5,7 +5,8 @@
  *          account ownership and sharing follow promotion order; static egress addresses and the jurisdiction come
  *          from the runway; backups that would leave an environment region's jurisdiction are refused; every missing
  *          input is reported with its path; an upload origin that is not https fails; a runway `media.disk` is
- *          ignored (ADR 0465). The engine-cloud link comes from `RunwayConfig`, filled from the environment
+ *          ignored (ADR 0465); the `guard_duty` scanner over a files bucket with versioning off is refused (STA-669).
+ *          The engine-cloud link comes from `RunwayConfig`, filled from the environment
  *          (`STACKRA_RUNWAY_ENCORE_AWS_ACCOUNT_ID`, `STACKRA_RUNWAY_ENCORE_EXTERNAL_ID`), never from the runway file,
  *          whose engine block is refused since 0.34.0; without it an environment shipping there is refused.
  * Boundary: test only; roots are built through `parseRunway`, so each is a valid root runway.
@@ -211,6 +212,36 @@ describe("awsBaselineConfig", () => {
     });
 
     expect(baseline(root, "staging").files).toBeNull();
+  });
+
+  it("refuses the guard_duty scanner over a files bucket with versioning off, and takes it with versioning on", () => {
+    const scanned = (versioning: boolean | undefined) =>
+      templateRoot((draft) => {
+        const staging = at(draft, "environments", "staging");
+        staging.shared = versioning === undefined ? {} : { buckets: { versioning } };
+        at(staging, "defaults", "service").config = {
+          filesystem: { disk: "s3" },
+          media: { scanner: "guard_duty" },
+        };
+      });
+
+    expect(() => baseline(scanned(false), "staging")).toThrow(
+      /guard_duty scanner pins GuardDuty's verdict to an object version/,
+    );
+    expect(pathsOf(() => baseline(scanned(false), "staging"))).toEqual([
+      "environments.staging.shared.buckets.versioning",
+    ]);
+    expect(baseline(scanned(true), "staging").files?.versioning).toBe(true);
+    expect(baseline(scanned(undefined), "staging").files?.versioning).toBe(true);
+    const clamav = templateRoot((draft) => {
+      const staging = at(draft, "environments", "staging");
+      staging.shared = { buckets: { versioning: false } };
+      at(staging, "defaults", "service").config = {
+        filesystem: { disk: "s3" },
+        media: { scanner: "clamav" },
+      };
+    });
+    expect(baseline(clamav, "staging").files?.versioning).toBe(false);
   });
 
   it("reports every missing input with its path", () => {
