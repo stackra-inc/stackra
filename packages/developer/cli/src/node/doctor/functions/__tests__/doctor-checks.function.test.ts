@@ -8,15 +8,18 @@
  *          while lane 0 holds its ports; each Stackra scope the workspace installs from a registry gets its
  *          `<scope> scope mapped` row (a warning when the package manager cannot be asked), and a fresh workspace,
  *          which has no `.npmrc` yet, gets none (ADR 0453); a member's dev port held on 127.0.0.1 only reads as in
- *          use (STA-2794).
+ *          use (STA-2794); the checklist opens with the supported-system line, a warning naming WSL 2 on native
+ *          Windows (STA-2899), so `stackra doctor`, `stackra dev`'s quick check and `stackra create`'s machine check
+ *          all name it before anything else runs.
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
  *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only); the
  *           lane case holds two high local ports itself for the test's length and frees them after, and the loopback
- *           case holds one random port on 127.0.0.1 the same way.
+ *           case holds one random port on 127.0.0.1 the same way; the Windows case sets the platform for one test and
+ *           puts it back.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48;
- *                     ADR 0453 (decisions 4 and 10; STA-2900); STA-2794.
+ *                     ADR 0453 (decisions 4 and 10; STA-2900); STA-2794; STA-2899 (supported systems).
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
@@ -32,6 +35,9 @@ import type { HostProbe } from "#node/doctor/types/host-probe.type";
 /** Text a user outside Figentra could not act on. */
 const INTERNAL =
   /figentra\/secrets|figentra\/infra|\bwarp\b|one\.one\.one\.one|secrets-exec|owner's google/i;
+
+/** The real `process.platform`, put back after a test that pretends to be Windows. */
+const PLATFORM = Object.getOwnPropertyDescriptor(process, "platform") as PropertyDescriptor;
 
 /** A network on which no host answers. */
 const probe = async (hosts: readonly string[]): Promise<HostProbe[]> =>
@@ -49,6 +55,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Object.defineProperty(process, "platform", PLATFORM);
   if (savedPath === undefined) delete process.env["PATH"];
   else process.env["PATH"] = savedPath;
   rmSync(root, { recursive: true, force: true });
@@ -59,7 +66,8 @@ describe("doctorChecks", () => {
   it("reports mise as not installed when it is not on PATH, without needing which", async () => {
     const workspace: DoctorWorkspace = { manifests: [], scripts: {}, devPorts: [] };
     const results = await doctorChecks(root, workspace, { quick: true });
-    expect(results[0]).toMatchObject({
+    // The supported-system line opens the checklist (STA-2899); mise comes right after it.
+    expect(results[1]).toMatchObject({
       name: "mise installed",
       status: "fail",
       detail: "not on PATH",
@@ -208,5 +216,22 @@ describe("doctorChecks", () => {
         server.close(() => resolve());
       });
     }
+  });
+
+  it("opens with a warning naming WSL 2 on native Windows", async () => {
+    Object.defineProperty(process, "platform", { ...PLATFORM, value: "win32" });
+    const workspace: DoctorWorkspace = { manifests: [], scripts: {}, devPorts: [] };
+    const [first] = await doctorChecks(root, workspace, { quick: true });
+    expect(first).toMatchObject({ name: "supported system", status: "warn" });
+    expect(first?.fix).toContain("wsl --install");
+  });
+
+  it("opens with the supported-system line on this machine too", async () => {
+    const workspace: DoctorWorkspace = { manifests: [], scripts: {}, devPorts: [] };
+    const results = await doctorChecks(root, workspace, { quick: true });
+    expect(results.map((result) => result.name).slice(0, 2)).toEqual([
+      "supported system",
+      "mise installed",
+    ]);
   });
 });
