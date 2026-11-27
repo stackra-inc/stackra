@@ -5,7 +5,8 @@
  *          pass (`renameText`: a name that holds a placeholder stays itself), catalog `stackra` pinned to
  *          the CLI's exact version (and packed tarballs as pnpm overrides), the Stackra registry line of each Stackra
  *          scope (`ITEM_SCOPES`: `@stackra`, `@stackra-pro`) in `.npmrc` when the starter's own `.npmrc` does not map
- *          it, and the app's name, key and scope in its spelling list (`spellingWords`).
+ *          it (with `options.registry`, that registry, and every scope line the starter maps to the default host moves
+ *          to it), and the app's name, key and scope in its spelling list (`spellingWords`).
  *          Each service's tsconfig.json gets the Encore `paths` of its package.json `imports` (`encoreTsconfig`,
  *          STA-2794), so `stackra dev` can start Encore whatever the starter's tsconfig says.
  *          `stackra.starter.yaml`, `starter/` and `pnpm-lock.yaml` are never written: the install resolves fresh.
@@ -101,6 +102,19 @@ function pinWorkspace(source: string, options: StarterOptions): string {
   return document.toString();
 }
 
+/** The default registry origin as a pattern, with or without its final `/`. */
+const DEFAULT_ORIGIN = `${REGISTRY_ORIGIN_DEFAULT.replace(/\/$/, "").replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?`;
+
+/** A scope line of `.npmrc` that maps a scope to the default Stackra registry. */
+const DEFAULT_SCOPE_LINE = new RegExp(
+  `^([ \\t]*@[^:\\s]+:registry[ \\t]*=[ \\t]*)${DEFAULT_ORIGIN}[ \\t]*$`,
+  "gm",
+);
+
+/** `.npmrc` with every scope the starter maps to the default Stackra registry mapped to `registry` instead. */
+const moveRegistry = (npmrc: string, registry: string): string =>
+  npmrc.replace(DEFAULT_SCOPE_LINE, (_, head: string) => `${head}${registry}`);
+
 /**
  * Gives each service of the app (a `package.json` with `stackra.tier: "service"` and `imports`) the tsconfig `paths`
  * Encore needs to parse it (`encoreTsconfig`): Encore ignores package.json `imports` and reads `paths` only from the
@@ -180,10 +194,13 @@ export function starterFiles(
     out.set(path, encoder.encode(body));
   }
   encoreServices(out);
-  // Each Stackra scope the starter's `.npmrc` leaves unmapped gets the registry line; one it maps keeps its own line (a
-  // local registry, a mirror), unless that line names a public registry: `@stackra/*` would then install from where
-  // anyone can publish under the name (dependency confusion, ADR 0453).
-  let npmrc = out.has(".npmrc") ? (text(out.get(".npmrc") ?? new Uint8Array()) ?? "") : "";
+  // Each Stackra scope the starter's `.npmrc` leaves unmapped gets the registry line (the chosen registry, else the
+  // Stackra registry); one it maps keeps its own line (a local registry, a mirror; a line on the default host moves to
+  // the chosen registry), unless that line names a public registry: `@stackra/*` would then install from where anyone
+  // can publish under the name (dependency confusion, ADR 0453).
+  const own = out.has(".npmrc") ? (text(out.get(".npmrc") ?? new Uint8Array()) ?? "") : "";
+  let npmrc = options.registry === undefined ? own : moveRegistry(own, options.registry);
+  const registry = options.registry ?? REGISTRY_ORIGIN_DEFAULT;
   for (const scope of ITEM_SCOPES) {
     const mapped = new RegExp(`^\\s*${scope}:registry\\s*=\\s*(\\S+)\\s*$`, "m").exec(npmrc)?.[1];
     if (mapped !== undefined && isPublicNpmRegistry(mapped))
@@ -191,7 +208,7 @@ export function starterFiles(
         `the starter's .npmrc maps ${scope} to ${mapped}, a public registry; Stackra packages never come from there (ADR 0453)`,
       );
     if (mapped === undefined)
-      npmrc = `${npmrc}${npmrc === "" || npmrc.endsWith("\n") ? "" : "\n"}${scope}:registry=${REGISTRY_ORIGIN_DEFAULT}\n`;
+      npmrc = `${npmrc}${npmrc === "" || npmrc.endsWith("\n") ? "" : "\n"}${scope}:registry=${registry}\n`;
   }
   out.set(".npmrc", encoder.encode(npmrc));
   // After the rename: the starter's placeholder entries are the name and the key by now, so only what the rename
