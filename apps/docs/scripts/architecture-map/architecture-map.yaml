@@ -168,7 +168,7 @@ components:
     type: database
     label: developer
     sublabel: browser, isomorphic, node, react-native
-    tag: 14 packages
+    tag: 15 packages
     row: 4
     col: 2
     size: *a1
@@ -292,7 +292,7 @@ cards:
       - "cross-cutting: analytics, seo"
       - "data: assets, content, data-maintenance, data-transfer, database, documents, filesystem, media, model, reports, search, state-machine, storage"
       - "design-system: branding, icons, showcase, tokens, ui"
-      - "developer: agents, brand-kit, cli, coding-standard, console, devtools-kit, gen, mcp, renderers, repo-checks, runway, skills, testing, vite-plugin"
+      - "developer: agents, brand-kit, cli, coding-standard, console, create-stackra, devtools-kit, gen, mcp, renderers, repo-checks, runway, skills, testing, vite-plugin"
       - "experience: builder, collaboration, experience, native-card-terminal, native-cash-drawer, native-customer-display, native-receipt-printer, native-scale, native-share, native-spotlight, navigation, panel, peripherals, platform, shortcuts"
       - "foundation: calendar, config, container, contracts, errors, events, i18n, logger, market-packs, support, transport, validation"
       - "infrastructure: infra-aws, infra-aws-runtime, infra-cloudflare, infra-gcp, infra-github, infra-identity, infra-mobile, infra-observability, infra-testbed, infra-tools"
