@@ -2,15 +2,14 @@
  * Stackra file contract:
  * Purpose: `runDiagnosticsTool(io, task, host, member)`, the body of the `typecheck` and `lint` tools: runs
  *          `stackra <task>` in the repository or one member and returns the run with each compiler or linter finding
- *          (file, line, column, code, message, severity) read from its output.
+ *          (file, line, column, code, message, severity) read from its output as a `Diagnostic` of the task's phase.
  * Boundary: runs only through the host (`runToolCommand`); writes nothing itself.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5: run and explain failures); STA-2873.
+ * Governing contract: ADR 0282 (decision 5: run and explain failures); STA-2873; STA-2886.
  */
 import type { CommandIo } from "@stackra/console";
 
 import type { DevToolHost } from "#core/ports/dev-tool-host.port";
-import { diagnosticsOf } from "#node/functions/diagnostics-of.function";
 import { parseDiagnostics } from "#node/functions/parse-diagnostics.function";
 import { runToolCommand } from "#node/functions/run-tool-command.function";
 
@@ -32,6 +31,6 @@ export function runDiagnosticsTool(
 ): Promise<number> {
   return runToolCommand(io, host, [task], {
     member,
-    read: (output) => diagnosticsOf(parseDiagnostics(output)),
+    read: (output) => ({ diagnostics: parseDiagnostics(output, task) }),
   });
 }

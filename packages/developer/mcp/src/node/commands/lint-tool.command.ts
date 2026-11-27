@@ -6,7 +6,7 @@
  * Boundary: runs through the CLI runner only and never fixes: no `--fix` reaches the linter. Not read-only, because a
  *           docs app's lint regenerates and builds its site.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5: run and explain failures); STA-2873.
+ * Governing contract: ADR 0282 (decision 5: run and explain failures); STA-2873; STA-2886.
  */
 import { Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
