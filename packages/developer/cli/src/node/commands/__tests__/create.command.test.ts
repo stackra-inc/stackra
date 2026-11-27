@@ -6,7 +6,8 @@
  *          what `create` wrote (A13); the package questions answer from flags, from prompts, or from their defaults in a
  *          run with no terminal (A22); the next steps are the app's own scripts and name no engine (A33); the launch
  *          files are rendered from the app's own runway (A24); an app whose effective config leaves a Stackra scope
- *          unmapped or on a public registry is refused before the install, with the `.npmrc` line to add (ADR 0453).
+ *          unmapped or on a public registry is refused before the install, with the `.npmrc` line to add (ADR 0453);
+ *          the app's `.npmrc` names the registry it fetched from (STA-2897).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24;
@@ -170,6 +171,23 @@ describe("CreateCommand", () => {
     expect(result.stdout).toContain("stackra gen wrote 2 files");
     expect(result.stdout).toContain("services/example");
     expect(result.stdout).toContain("the contract");
+  });
+
+  it("writes the registry it fetched from (STACKRA_REGISTRY here) into the app's .npmrc", async () => {
+    vi.stubEnv("STACKRA_REGISTRY", "http://localhost:8787");
+    try {
+      const result = await runCommandForTest(
+        [CreateCommand],
+        [...argv, "--no-install", "--no-git"],
+        { process: new MemoryProcessRunnerDriver(), cwd: root },
+      );
+      expect(result.exitCode).toBe(0);
+      expect(readFileSync(join(root, "app", ".npmrc"), "utf8")).toBe(
+        "@stackra:registry=http://localhost:8787/\n@stackra-pro:registry=http://localhost:8787/\n",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("stops at a failed step and shows the tail of its output", async () => {
