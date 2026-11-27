@@ -3,7 +3,8 @@
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
  *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
  *          `validate` and `verify`) and every tool of the engine's local tools server, proxied as `runtime_<name>`
- *          (the engine's own name after the prefix); `resources/list`, `resources/templates/list` and
+ *          (the engine's own name after the prefix), with the `ENCORE_TOOL_NOTES` note before its description (the
+ *          engine's `query_database` points to `db_query`, STA-2906); `resources/list`, `resources/templates/list` and
  *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
  *          `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
  *          Resolves when the client disconnects.
@@ -20,6 +21,7 @@ import type { AgentDocument } from "@stackra/skills";
 import { loadSkillSet } from "@stackra/skills/node";
 import { z } from "zod";
 
+import { ENCORE_TOOL_NOTES } from "#node/constants/encore-tool-notes.constant";
 import { LOCAL_PROMPTS } from "#node/constants/local-prompts.constant";
 import { LOCAL_RESOURCE_TEMPLATES } from "#node/constants/local-resource-templates.constant";
 import { LOCAL_TOOLS } from "#node/constants/local-tools.constant";
@@ -80,7 +82,13 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   // shortcut: reads the first tools/list page only; follow `nextCursor` when the engine paginates its tools.
   const upstreamTools = upstream
     .then(async (peer) =>
-      peer ? ((await peer.request("tools/list")) as { tools: { name: string }[] }).tools : [],
+      peer
+        ? (
+            (await peer.request("tools/list")) as {
+              tools: { name: string; description?: string }[];
+            }
+          ).tools
+        : [],
     )
     .catch(() => []);
 
@@ -203,7 +211,16 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
                 inputSchema: tool.inputSchema,
                 annotations: { readOnlyHint: tool.readOnly },
               })),
-              ...(await upstreamTools).map((tool) => ({ ...tool, name: `${RUNTIME}${tool.name}` })),
+              ...(await upstreamTools).map((tool) => {
+                const note = ENCORE_TOOL_NOTES.get(tool.name);
+                return {
+                  ...tool,
+                  name: `${RUNTIME}${tool.name}`,
+                  ...(note === undefined
+                    ? {}
+                    : { description: `${note}${tool.description ?? ""}` }),
+                };
+              }),
             ],
           };
         }
