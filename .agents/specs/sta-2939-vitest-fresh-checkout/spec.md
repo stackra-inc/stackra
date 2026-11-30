@@ -132,10 +132,10 @@ refuses an authored config that does not merge gen's, its fix shows that form.
 - **AC-001**: WHEN a member has no `.stackra/vitest.config.ts` THE member config SHALL load through Vitest with the
   stand-in and one warning.
 - **AC-002**: WHEN the generated config exists THE loader SHALL return it without a warning.
-- **AC-003**: WHEN a member config imports `./.stackra/vitest.config` statically and the file is missing THE config
-  SHALL fail to load (the guarded bug).
-- **AC-004**: WHEN an authored root `vitest.config.ts` loads gen's config through `loadGeneratedConfig` THE generator
-  SHALL keep it and report no error.
+- **AC-003**: WHEN a static gen import has no file THE member config SHALL fail to load (the guarded bug: a
+  member config that imports `./.stackra/vitest.config` statically while the file is missing).
+- **AC-004**: WHEN an authored config uses `loadGeneratedConfig` THE generator SHALL keep it and report no error
+  (an authored root `vitest.config.ts` that loads gen's config that way).
 - **AC-005**: WHEN gen refuses an authored root `vitest.config.ts` THE fix SHALL name `loadGeneratedConfig`.
 - **AC-006**: WHEN no member has a `.stackra/` folder THE root config SHALL list every member project.
 

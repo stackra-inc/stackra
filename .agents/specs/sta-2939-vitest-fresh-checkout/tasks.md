@@ -16,7 +16,7 @@ description: "Tasks for STA-2939: member Vitest configs load on a fresh checkout
 
 - [x] T001 [US1] Test first: the stand-in, gen's config, and a member config loaded through Vitest in `packages/tooling/vitest/src/__tests__/generated.test.ts` — covers: FR-001, FR-002, P-001, EC-01, AC-001, AC-002, AC-003 — route: tests
 - [x] T002 [US1] Add `loadGeneratedConfig` in `packages/tooling/vitest/src/functions/load-generated-config.function.ts`, the entry `packages/tooling/vitest/src/generated.ts` and its export in `packages/tooling/vitest/package.json` — covers: FR-001, FR-002, P-001, AC-001, AC-002 — route: package — deps: T001
-- [x] T003 [US1] Use it in every authored member `vitest.config.ts` (`packages/data/database/vitest.config.ts` and the 109 others) — covers: FR-003, P-002, EC-02 — route: package — deps: T002
+- [x] T003 [US1] Use it in every authored member `vitest.config.ts` (`packages/data/database/vitest.config.ts` and the 109 others) — covers: FR-003, P-002, EC-02, AC-001 — route: package — deps: T002
 
 ## Phase 2: User Story 3 - gen keeps and explains the new form (Priority: P2)
 
@@ -28,5 +28,5 @@ description: "Tasks for STA-2939: member Vitest configs load on a fresh checkout
 
 ## Phase 4: Polish
 
-- [x] T006 Docs and changeset: `packages/tooling/vitest/README.md`, `apps/docs/src/docs/runbooks/runway.mdx`, `.changeset/vitest-fresh-checkout.md` — covers: SC-004 — route: steward-docs — deps: T005
+- [x] T006 Docs and changeset: `packages/tooling/vitest/README.md`, `apps/docs/src/docs/runbooks/runway.mdx`, `.changeset/vitest-fresh-checkout.md` — covers: SC-004, AC-001, AC-006 — route: steward-docs — deps: T005
 - [x] T007 Run the tests, typecheck, oxlint and oxfmt of `packages/tooling/vitest` and `packages/developer/gen`, and `vitest list` at the root of a fresh clone — covers: SC-001, SC-002, SC-003, SC-004, AC-001, AC-002, AC-003, AC-004, AC-005, AC-006 — route: verify-fix — deps: T006
