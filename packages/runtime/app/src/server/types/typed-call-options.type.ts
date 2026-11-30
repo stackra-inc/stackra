@@ -6,7 +6,7 @@
  *          seams the generated adapter fills (`guard`, `execute`).
  * Boundary: a type only. The seams are functions, so the library depends on neither `@stackra/actions` nor Encore. The
  *           actor is already mapped from the host's auth data by the generated adapter; nothing here reads a credential,
- *           and the auth data is read only for the fields that mark an API key.
+ *           and the auth data is read only for the fields that mark an API key and for whether one was presented.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0098 (the actor from
  *                     the credential); ADR 0457 (request guards).
@@ -27,7 +27,8 @@ export interface TypedCallOptions {
 
   /**
    * The host's auth data as Encore returned it (`getAuthData()`), read only for the key markers: a call whose auth data
-   * holds a field of `TYPED_KEY_FIELDS` or `keyFields`, or whose actor is an API client, is refused (STA-2934).
+   * holds a field of `TYPED_KEY_FIELDS` or `keyFields`, or whose actor is an API client, is refused (STA-2934); any
+   * auth data with no signed-in actor is a presented credential that verified nobody, refused 401 (STA-2947).
    */
   readonly authData: unknown;
 
