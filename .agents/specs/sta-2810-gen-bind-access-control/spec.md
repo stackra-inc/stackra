@@ -25,6 +25,14 @@ signed-in call fails with 500 "AccessControl is not bound" instead of being deci
 `AccessControl`, had no system row, so a service that declares `@stackra/iam` and `@stackra/scope` got no binding and
 every signed-in call failed closed with 500 "AccessControl is not bound" (ADR 0138, ADR 0208).
 
+## Discovery
+
+### Sources
+
+- **SRC-001**: `packages/developer/gen/src/core/functions/system-driver-defaults.function.ts` on main: no system row for `AccessControl` (FR-001 to FR-005)
+- **SRC-002**: ADR 0138 and ADR 0208 (the permission step is IAM's), ADR 0263 (gen writes the wiring) (FR-001 to FR-005)
+- **SRC-003**: Linear STA-2810 (FR-001 to FR-005)
+
 ## Impact
 
 - **Apps touched**: none
@@ -93,8 +101,13 @@ gen owns the defaults; iam and scope ship the drivers.
 
 ### Files and folders
 
-`packages/developer/gen/src/core/functions/system-driver-defaults.function.ts` and
-`packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts`, with their tests.
+```text
+packages/developer/gen/src/core/
+├── constants/
+│   └── gen-reached-ports.constant.ts
+└── functions/
+    └── system-driver-defaults.function.ts
+```
 
 ### Data models and migrations
 
@@ -103,6 +116,20 @@ None.
 ### Contracts
 
 Additive: four reached ports.
+
+```ts
+interface SystemPort {
+  readonly package: string;
+  readonly port: ClassRef;
+  readonly server?: string;
+  readonly requires?: readonly string[];
+}
+export function systemDriverDefaults(
+  ir: MemberIR,
+  runtime?: "browser" | "native",
+): SystemDriverDefault[];
+export const GEN_REACHED_PORTS: readonly string[];
+```
 
 ### Error handling
 
