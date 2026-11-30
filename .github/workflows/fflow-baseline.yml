@@ -36,6 +36,8 @@ jobs:
           version: "2026.11.4"
       - name: Install
         run: pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra/playground'
+      - name: "Cap turbo at two tasks at once (at full width the runner ran out of memory, STA-2952)"
+        run: "echo 'TURBO_CONCURRENCY=2' >> \"$GITHUB_ENV\""
       # Failures are judged against main's baseline, so the run itself never fails the job.
       - name: Tasks
         run: pnpm exec turbo run lint typecheck build --continue --summarize || true
