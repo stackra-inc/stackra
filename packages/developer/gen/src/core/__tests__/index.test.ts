@@ -123,6 +123,7 @@ describe("@stackra/gen", () => {
       "reportsOf",
       "rootModuleOf",
       "routeKey",
+      "schedulesCronJobId",
       "sequenceKey",
       "settingTypeOf",
       "settingsKeyOf",

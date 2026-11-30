@@ -13,24 +13,27 @@
  */
 import type { ActionOptions } from "@stackra/actions";
 import { kindOf } from "@stackra/container";
-import { cronJobId } from "@stackra/gen";
+import { cronJobId, schedulesCronJobId } from "@stackra/gen";
 
 import { SCHEDULED_JOBS } from "#core/constants/scheduled-jobs.constant";
 import type { CronJobDeclaration } from "#core/types/cron-job-declaration.type";
 
-/** The id of the stored schedules' minute tick. */
+/** The id of the stored schedules' minute tick when no member is named (before STA-2932). */
 const SCHEDULES = "scheduler-schedules";
 
 /**
  * The CronJobs of this process.
  *
+ * @param member - the service's member key; the minute tick is then `schedulesCronJobId(member)`, as gen emits it, so
+ *                 two services of one Encore app never share it (STA-2932). Without it the tick keeps its old id.
  * @throws TypeError when two keys map to one CronJob id.
  * @example
  * for (const job of encoreCronJobs()) emit(`new CronJob("${job.name}", { title: "${job.title}", schedule: "${job.schedule}", endpoint })`);
  */
-export function encoreCronJobs(): readonly CronJobDeclaration[] {
+export function encoreCronJobs(member?: string): readonly CronJobDeclaration[] {
+  const schedules = member === undefined ? SCHEDULES : schedulesCronJobId(member);
   const jobs: CronJobDeclaration[] = [];
-  const seen = new Map<string, string>([[SCHEDULES, "(stored schedules)"]]);
+  const seen = new Map<string, string>([[schedules, "(stored schedules)"]]);
   for (const [type, key] of SCHEDULED_JOBS.keys) {
     const cron = (kindOf(type)?.options as unknown as Pick<ActionOptions, "job"> | undefined)?.job
       ?.cron;
@@ -45,7 +48,7 @@ export function encoreCronJobs(): readonly CronJobDeclaration[] {
     jobs.push(Object.freeze({ name, title: key, schedule: cron.schedule, key }));
   }
   jobs.push(
-    Object.freeze({ name: SCHEDULES, title: "Stored per-scope schedules", schedule: "* * * * *" }),
+    Object.freeze({ name: schedules, title: "Stored per-scope schedules", schedule: "* * * * *" }),
   );
   return jobs;
 }

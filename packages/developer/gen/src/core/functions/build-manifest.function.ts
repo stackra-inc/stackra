@@ -114,6 +114,7 @@ import { moduleDependsOn } from "#core/functions/module-depends-on.function";
 import { seedersOf } from "#core/functions/seeders-of.function";
 import { rootModuleOf } from "#core/functions/root-module-of.function";
 import { routeKey } from "#core/functions/route-key.function";
+import { schedulesCronJobId } from "#core/functions/schedules-cron-job-id.function";
 import { sequenceKey } from "#core/functions/sequence-key.function";
 import { settingsOf } from "#core/functions/settings-of.function";
 import { slotOf } from "#core/functions/slot-of.function";
@@ -728,7 +729,9 @@ export function buildManifest(ir: MemberIR): {
     }
 
   // Cron actions: each locked key is its own Encore CronJob id (ADR 0148 decision 6).
-  const cronIds = new Map<string, string>([["scheduler-schedules", "the stored schedules' tick"]]);
+  const cronIds = new Map<string, string>([
+    [schedulesCronJobId(ir.member), "the stored schedules' tick"],
+  ]);
   for (const entry of actions) {
     const job = entry["job"] as { readonly cron?: unknown } | undefined;
     if (job?.cron === undefined || typeof entry["key"] !== "string") continue;

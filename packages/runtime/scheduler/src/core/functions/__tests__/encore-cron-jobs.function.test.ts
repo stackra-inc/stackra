@@ -51,4 +51,11 @@ describe("encoreCronJobs", () => {
     });
     for (const job of jobs) expect(job.name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   });
+
+  it("names the minute tick after the member, as gen emits it, so services of one Encore app differ (STA-2932)", () => {
+    expect(encoreCronJobs("encore_test").at(-1)?.name).toBe("encore-test-scheduler-schedules");
+    expect(encoreCronJobs("billing").at(-1)?.name).not.toBe(
+      encoreCronJobs("encore_test").at(-1)?.name,
+    );
+  });
 });

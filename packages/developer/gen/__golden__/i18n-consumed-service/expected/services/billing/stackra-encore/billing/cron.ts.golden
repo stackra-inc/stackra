@@ -14,14 +14,14 @@ import { CronJob } from "encore.dev/cron";
 import { app } from "../../.stackra/entry/server";
 
 /** Runs Stored per-scope schedules on its schedule. */
-export const schedulerSchedules = api({ expose: false }, async (): Promise<void> => {
+export const billingSchedulerSchedules = api({ expose: false }, async (): Promise<void> => {
   await app.handlers.run(async (container) => {
     await container.get(SchedulerService).tick(undefined, { crons: false });
   });
 });
 
-export const schedulerSchedulesJob = new CronJob("scheduler-schedules", {
+export const billingSchedulerSchedulesJob = new CronJob("billing-scheduler-schedules", {
   title: "Stored per-scope schedules",
   schedule: "* * * * *",
-  endpoint: schedulerSchedules,
+  endpoint: billingSchedulerSchedules,
 });

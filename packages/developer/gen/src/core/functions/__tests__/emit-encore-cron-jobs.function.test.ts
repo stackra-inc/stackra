@@ -35,7 +35,7 @@ describe("emitEncoreCronJobs", () => {
     expect(content).toContain(
       '    await container.get(SchedulerService).fire("billing.invoice.send_reminders@1");',
     );
-    expect(content).toContain('new CronJob("scheduler-schedules", {');
+    expect(content).toContain('new CronJob("billing-scheduler-schedules", {');
     expect(content).toContain(
       "    await container.get(SchedulerService).tick(undefined, { crons: false });",
     );
