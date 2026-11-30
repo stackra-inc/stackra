@@ -22,4 +22,4 @@ description: "Tasks for STA-2937: functions/ and constants/ are app src groups, 
 ## Phase 2: Polish
 
 - [x] T005 Amend ADR 0294 in `apps/docs/src/docs/adr/0294-programming-model-v3-grammar-folders-identities-and-naming.mdx`, regenerate `apps/docs/src/docs/standards/structure.mdx` and add `.changeset/app-functions-constants-groups.md` — covers: FR-002, FR-005, AC-004 — route: steward-docs — deps: T004
-- [x] T006 Run the `@stackra/repo-checks` and gen tests, typecheck, oxlint and oxfmt, the CLI structure tests and `stackra validate --only structure` in `packages/developer/repo-checks/package.json` — covers: SC-001, SC-002, SC-003, SC-004, SC-005, AC-001, AC-002, AC-003, AC-004 — route: verify-fix — deps: T005
+- [x] T006 Run the repo-checks and gen tests, typecheck, oxlint and oxfmt, the CLI structure tests and `stackra validate --only structure` in `packages/developer/repo-checks/package.json` — covers: SC-001, SC-002, SC-003, SC-004, SC-005, AC-001, AC-002, AC-003, AC-004 — route: verify-fix — deps: T005
