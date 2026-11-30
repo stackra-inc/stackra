@@ -105,8 +105,7 @@ the credential after the app's auth handler rejects it; the call is refused 401,
 
 - **AC-001**: WHEN an anonymous-allowing typed call carries a bad bearer that Encore dropped THE answer SHALL be the
   generic 401 and the call SHALL NOT run.
-- **AC-002**: WHEN the host's actor function answers undefined or an anonymous actor for present auth data THE answer
-  SHALL be the generic 401 and the call SHALL NOT run.
+- **AC-002**: WHEN the host's actor function answers undefined or an anonymous actor for present auth data THE answer SHALL be the generic 401 and the call SHALL NOT run.
 - **AC-003**: WHEN an anonymous-allowing typed call presents no credential THE call SHALL run as a new anonymous visitor.
 
 ## Success Criteria _(mandatory)_
