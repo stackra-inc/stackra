@@ -32,7 +32,7 @@ import type { UseQueryResult } from "#react/query/use-query-result.type";
 export function useQuery<Q extends QueryRef>(
   query: Q,
   input: RefInput<Q>,
-  options: UseQueryOptions = {},
+  options: UseQueryOptions<RefOutput<Q>> = {},
 ): UseQueryResult<RefOutput<Q>> {
   useEffect(() => {
     const subscription = AppState.addEventListener("change", focusFromAppState);
