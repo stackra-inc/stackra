@@ -139,5 +139,6 @@ The daily secrets decrypt, the nightly `main` run and the 6-hourly install of `l
 
 - 2026-11-30 · — → Draft · spec author · written from the branch's diff and the audit item
 - 2026-11-30 · Draft → Clarified · spec author · scope fixed by the item text and STA-2955's Done when
+- 2026-11-30 · Clarified → Planned · Claude (STA-2955 session) · plan.md
 - 2026-11-30 → Tasked (tasks.md)
 - 2026-11-30 → Implementing (built on the branch, tasks ticked)
