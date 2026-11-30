@@ -189,8 +189,12 @@ every member's targets, `encore gen client` parses all members and `encore run` 
    leaves installed packages external, so Node resolves them from there at start. Gen refuses a member whose
    dependency the app does not declare (`encore_host_dependency_missing`); it does not edit the file, since an
    install must follow.
-6. **Every app-wide Encore name carries the member key.** Services, databases, topics and queues already did; the
-   stored schedules' CronJob becomes `<member>-scheduler-schedules` for every service. The Encore copy of a migration
+6. **Every app-wide Encore name carries the member key.** Services, databases, topics and queues already did; every
+   CronJob now does too, for every service: a cron action's is `<member>-<cronJobId(key)>` (`memberCronJobId`), since
+   two members that host one package run the same cron keys, and the stored schedules' tick is
+   `<member>-scheduler-schedules`. HTTP paths are app-wide as well but are the API's public shape, so they are not
+   prefixed: a package whose actions expose routes is hosted by one member of the app, or Encore refuses the
+   duplicate path when it parses the app. The Encore copy of a migration
    also tolerates a role another database of the app creates at the same moment, since Encore migrates the app's
    databases at once and a role belongs to the cluster.
 

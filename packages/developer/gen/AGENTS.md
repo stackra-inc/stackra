@@ -350,7 +350,8 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
   authored member `encore.app` refused (`encore_app_nested`), a runtime dependency the app's package.json leaves out
   refused (`encore_host_dependency_missing`), and git ignoring the output warned (`encore_output_ignored`). Every
   app-wide Encore name a service emits carries its member key (service, database, topics, queues, the
-  `schedulesCronJobId` tick); keep it so for any new Encore resource. Keep the walk in `encoreHostMembers` in step with what `readMemberFacts` calls a service.
+  `memberCronJobId` CronJobs and the `schedulesCronJobId` tick); keep it so for any new Encore resource. HTTP paths
+  are app-wide as well and are not prefixed: two members hosting a package with routes collide in Encore's parser. Keep the walk in `encoreHostMembers` in step with what `readMemberFacts` calls a service.
 - `runwayQueues` (STA-1727): a service's full run refuses `queue_unprovisioned` for each job queue (`default` aside)
   that an environment of the member's `runway.yaml` leaves out of `queues`; the file is read with `yamlKeyTree`, a
   block-YAML key reader, for the same reason as `encoreApp`.

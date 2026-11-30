@@ -88,7 +88,6 @@ import { blockKey } from "#core/functions/block-key.function";
 import { checkCallShape } from "#core/functions/check-call-shape.function";
 import { configKeyOf } from "#core/functions/config-key-of.function";
 import { connectionOf } from "#core/functions/connection-of.function";
-import { cronJobId } from "#core/functions/cron-job-id.function";
 import { deriveEndpoint } from "#core/functions/derive-endpoint.function";
 import { driverName } from "#core/functions/driver-name.function";
 import { egressOf } from "#core/functions/egress-of.function";
@@ -99,6 +98,7 @@ import { eventName } from "#core/functions/event-name.function";
 import { hostedWebhookEvents } from "#core/functions/hosted-webhook-events.function";
 import { integrationKey } from "#core/functions/integration-key.function";
 import { jsonSchemaOf } from "#core/functions/json-schema-of.function";
+import { memberCronJobId } from "#core/functions/member-cron-job-id.function";
 import { modelEntityFacts } from "#core/functions/model-entity-facts.function";
 import { modelKey } from "#core/functions/model-key.function";
 import { permissionKey } from "#core/functions/permission-key.function";
@@ -728,14 +728,15 @@ export function buildManifest(ir: MemberIR): {
       }
     }
 
-  // Cron actions: each locked key is its own Encore CronJob id (ADR 0148 decision 6).
+  // Cron actions: each locked key is its own Encore CronJob id, named after the member (ADR 0148 decision 6; ADR 0091
+  // amendment of 2026-11-30, rule 6), as the emitter writes it.
   const cronIds = new Map<string, string>([
     [schedulesCronJobId(ir.member), "the stored schedules' tick"],
   ]);
   for (const entry of actions) {
     const job = entry["job"] as { readonly cron?: unknown } | undefined;
     if (job?.cron === undefined || typeof entry["key"] !== "string") continue;
-    const id = cronJobId(entry["key"]);
+    const id = memberCronJobId(ir.member, entry["key"]);
     const holder = cronIds.get(id);
     const owner = byName.get(String(entry["class"]));
     if (holder !== undefined && owner !== undefined)

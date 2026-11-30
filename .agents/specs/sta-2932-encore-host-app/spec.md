@@ -29,6 +29,7 @@ generated code and the member's own code import `#node/*` and `#stackra/*`, whic
 ### Sources
 
 - Linear STA-2932 and its Window C findings comment (2026-11-29)
+- The box 2 proof runs and the review of 2026-11-30 (see Amendments), the source of FR-009 to FR-011
 - `packages/developer/gen/src/node/functions/encore-app.function.ts` and `generate.function.ts` on `origin/main`
 - ADR 0091 (decision 2 as amended 2026-11-09 and 2026-11-10; the open question on several members in one app), ADR 0029
   (one Encore app), ADR 0294 (decisions 10 and 22: committed output and `stackra gen --check`)
@@ -44,13 +45,14 @@ generated code and the member's own code import `#node/*` and `#stackra/*`, whic
   `stackra gen`)
 - **Packages touched**: `packages/developer/gen` (`encoreApp`, `generate`, new `encoreHostMembers`, `encoreHostPaths`,
   `encoreOutputIgnored`, `emitEncoreHostPaths`, `ENCORE_HOST_PATHS_MARKERS`, `ENCORE_HOST_COMMITTED`,
-  `schedulesCronJobId`, a golden fixture), `packages/runtime/scheduler` (`encoreCronJobs(member)`)
+  `schedulesCronJobId`, `memberCronJobId`, a golden fixture), `packages/runtime/scheduler` (`encoreCronJobs(member)`)
 - **Public contract change**: additive. `encoreApp` also returns `host`. Gen writes a block in an existing Encore
   app's `tsconfig.json`, outside the member, and treats more generated files as committed for such a member. New
   findings: the refusals `encore_host_tsconfig` and `encore_app_nested`, the warning `encore_output_ignored`.
-  `@stackra/gen` exports `schedulesCronJobId`, and `encoreCronJobs` of `@stackra/scheduler` takes an optional `member`.
-  Behaviour change for every service: the stored schedules' minute tick is the CronJob `<member>-scheduler-schedules`,
-  no longer `scheduler-schedules`, since a CronJob id is unique across an Encore app (FR-009). Nothing else changes for
+  `@stackra/gen` exports `schedulesCronJobId` and `memberCronJobId`, and `encoreCronJobs` of `@stackra/scheduler`
+  takes an optional `member`. Behaviour change for every service: every CronJob is named after the member, the
+  stored schedules' minute tick `<member>-scheduler-schedules` (no longer `scheduler-schedules`) and each cron
+  action's `<member>-<cronJobId(key)>`, since a CronJob id is unique across an Encore app (FR-009). Nothing else changes for
   a service that is not inside an existing Encore app.
 - **Cross-service events**: none
 - **Tenancy and data**: none
@@ -138,34 +140,40 @@ fails and names the files.
 - **EC-07**: The ignore warning is skipped when git is missing, the member is no git checkout, or the member folder is
   itself ignored.
 - **EC-08**: A package or a v2 service inside the host app writes nothing to the app.
+- **EC-09**: Two members that host one package with cron actions (`@stackra/data-maintenance`, say) run the same
+  locked keys; their CronJobs differ by the member prefix (FR-009). Two members that host one package exposing
+  routes declare the same HTTP path, which Encore refuses when it parses the app; gen checks routes per member only,
+  so such a package is hosted by one member. Documented, not refused.
 
 ## Requirements _(mandatory)_
 
 ### Functional Requirements
 
-- **FR-001**: WHEN an `encore.app` sits in a folder between a service member and the repository root, `encoreApp`
+- **FR-001** (example-only): WHEN an `encore.app` sits in a folder between a service member and the repository root, `encoreApp`
   SHALL return that folder as `host`, write no member `encore.app`, and not read `providers.encore.app`.
 - **FR-002**: FOR a host member's full run, gen SHALL write the host app's tsconfig.json with the paths block holding
   the package.json `imports` of every host member, targets relative to the app, members in path order and keys
   sorted, the same for every member's run (`encoreHostPaths`, `emitEncoreHostPaths`).
-- **FR-003**: Gen SHALL refuse a host tsconfig it cannot place the block in as `encore_host_tsconfig` (EC-04).
-- **FR-004**: FOR a host member, `generate` with `check` SHALL report a missing file under `stackra-encore/`,
+- **FR-003** (example-only): Gen SHALL refuse a host tsconfig it cannot place the block in as `encore_host_tsconfig` (EC-04).
+- **FR-004** (example-only): FOR a host member, `generate` with `check` SHALL report a missing file under `stackra-encore/`,
   `.stackra/entry/` or `.stackra/gen/` and a missing or drifted paths block as changed.
-- **FR-005**: FOR a host member, gen SHALL delete a file in `stackra-encore/` that the run did not produce, and
+- **FR-005** (example-only): FOR a host member, gen SHALL delete a file in `stackra-encore/` that the run did not produce, and
   `--check` SHALL report it.
-- **FR-006**: FOR a host member, gen SHALL delete a member-root `encore.app` in gen's shape and refuse any other as
+- **FR-006** (example-only): FOR a host member, gen SHALL delete a member-root `encore.app` in gen's shape and refuse any other as
   `encore_app_nested` (EC-02).
-- **FR-007**: FOR a host member, gen SHALL warn `encore_output_ignored` when git ignores a committed output file
+- **FR-007** (example-only): FOR a host member, gen SHALL warn `encore_output_ignored` when git ignores a committed output file
   (EC-07).
 - **FR-008**: For a service that is not inside a host app, gen's output and refusals SHALL stay as on `main`, except
   the CronJob id of FR-009 (every other golden file unchanged).
 - **FR-009**: Gen SHALL name the stored schedules' minute tick `schedulesCronJobId(member)`
-  (`<member-in-kebab-case>-scheduler-schedules`) in the emitted CronJob and in the manifest's CronJob collision check,
-  and `encoreCronJobs(member)` SHALL give the same id, so two services of one Encore app declare different CronJobs.
-- **FR-011**: FOR a host member, gen SHALL refuse as `encore_host_dependency_missing` each runtime dependency of the
+  (`<member-in-kebab-case>-scheduler-schedules`) and each cron action's CronJob `memberCronJobId(member, key)`
+  (`<member-in-kebab-case>-<cronJobId(key)>`) in the emitted CronJobs and in the manifest's CronJob collision check,
+  and `encoreCronJobs(member)` SHALL give the same ids, so two services of one Encore app declare different
+  CronJobs, also when both host a package with cron actions (EC-09).
+- **FR-011** (example-only): FOR a host member, gen SHALL refuse as `encore_host_dependency_missing` each runtime dependency of the
   member that the host app's package.json does not declare, naming the package and the member's specifier, and SHALL
   NOT edit that package.json.
-- **FR-010**: THE Encore copy of each compiled migration (`encoreMigrationSql`) SHALL let a create-if-missing role
+- **FR-010** (example-only): THE Encore copy of each compiled migration (`encoreMigrationSql`) SHALL let a create-if-missing role
   block pass on `unique_violation` as well as `duplicate_object`, since Encore migrates the app's databases at once and
   a role belongs to the cluster; `.stackra/migrations` and the migration lock stay as they are.
 
@@ -175,26 +183,27 @@ fails and names the files.
   `providers.encore.app` and write no member `encore.app`.
 - **AC-002**: WHEN gen runs in a host member THE host app's tsconfig SHALL list every host member's `#` targets in the
   paths block and keep the host's own entries and comments.
-- **AC-003**: WHEN a committed output file is missing, changed or left over, or the paths block drifts, THE
-  `stackra gen --check` run SHALL fail and name it.
-- **AC-004**: WHEN a host app holds two Stackra members and a hand-written service THE command `encore gen client` in
-  the app folder SHALL parse all three services.
+- **AC-003**: WHEN a committed output file is missing, changed or left over THE `stackra gen --check` run SHALL fail
+  and name it, as it does when the paths block drifts.
+- **AC-004**: WHEN an app holds two Stackra members and a hand-written service THE `encore gen client` run SHALL parse
+  all three services in the app folder.
 - **AC-005**: WHEN git ignores a committed output file THE gen run SHALL warn `encore_output_ignored`.
 - **AC-006**: WHEN the member is not inside a host app THE gen output SHALL equal `main`'s, except the tick's CronJob
   id.
-- **AC-007**: WHEN two Stackra services of one Encore app both run the scheduler THE Encore parser SHALL accept their
-  CronJobs (no "cron job with this name already defined").
+- **AC-007**: WHEN two services of one Encore app run the scheduler or host one cron action THE parser SHALL accept
+  their CronJobs (no "cron job with this name already defined").
 - **AC-009**: WHEN the host app's package.json leaves out a runtime dependency of a member THE gen run SHALL refuse
   with `encore_host_dependency_missing` and write nothing; once it declares them all, `encore run` in the app folder
   SHALL start every service.
-- **AC-008**: WHEN `encore run` migrates two Stackra services' databases of one app at once THE migrations SHALL
-  succeed (no "duplicate key value violates unique constraint pg_authid_rolname_index").
+- **AC-008**: WHEN `encore run` migrates two Stackra databases of one app at once THE migrations SHALL succeed
+  (no "duplicate key value violates unique constraint pg_authid_rolname_index").
 
 ## Success Criteria _(mandatory)_
 
 - **SC-001**: `emit-encore-host-paths.function.test.ts`, `encore-host-paths.function.test.ts`,
   `encore-app.function.test.ts` and `encore-host-app.test.ts` prove FR-001 to FR-007 and fail when the change is
-  reverted; `schedules-cron-job-id.function.test.ts`, `emit-encore-cron-jobs.function.test.ts` and the scheduler's
+  reverted; `schedules-cron-job-id.function.test.ts`, `member-cron-job-id.function.test.ts`,
+  `emit-encore-cron-jobs.function.test.ts` and the scheduler's
   `encore-cron-jobs.function.test.ts` prove FR-009; `encore-migration-sql.function.test.ts` proves FR-010;
   `encore-host-dependencies.function.test.ts` and `encore-host-app.test.ts` prove FR-011 — verified by: unit
 - **SC-002**: the `encore-host-app` golden fixture freezes the output, and every other golden fixture is unchanged
@@ -212,7 +221,8 @@ fails and names the files.
   it has them.
 - A member that had a generated `encore.app` inside the host app loses it on its next `stackra gen`.
 - The host app's package.json declares every converted member's runtime dependencies (gen names the missing ones).
-- Every service's stored-schedules CronJob is renamed to `<member>-scheduler-schedules` on its next `stackra gen`.
+- Every service's CronJobs are renamed on its next `stackra gen`: the stored-schedules tick to
+  `<member>-scheduler-schedules`, each cron action's to `<member>-<cronJobId(key)>`.
 
 ## Risks
 
@@ -223,9 +233,10 @@ fails and names the files.
   documented in ADR 0091 and the gen README.
 - **R-3**: Encore resource names must be unique across the app. Each member's service, database, topics and queues
   were already named after its member key; the stored-schedules CronJob was not, and the box 2 proof failed on it
-  ("cron job with this name already defined") until FR-009. A deployed single-member service gets the renamed CronJob
-  on its next deploy, and Encore drops the old one; the tick holds no state of its own (the schedules' watermarks are
-  in the database).
+  ("cron job with this name already defined") until FR-009. Review found the same for cron actions of a package two
+  members host; they carry the member too. A deployed single-member service gets the renamed CronJobs on its next
+  deploy, and Encore drops the old ones; a CronJob holds no state of its own (dispatch is by the locked key, the
+  schedules' watermarks are in the database). HTTP paths stay unprefixed (EC-09).
 
 ## Out of scope
 
@@ -259,3 +270,7 @@ None.
 - 2026-11-30 · Clarified → Planned · Claude (STA-2932 session) · plan.md
 - 2026-11-30 · Planned → Tasked · Claude (STA-2932 session) · tasks.md
 - 2026-11-30 · Tasked → Implementing · Claude (STA-2932 session) · T001 to T011 on the branch
+- 2026-11-30 · review (Claude, STA-2932 session): every cron action still had the app-wide CronJob id
+  `cronJobId(key)`, so two members hosting a package with cron actions (data-maintenance, identity, tenancy and
+  others) would declare the same CronJob; each is now `memberCronJobId(member, key)`, and the routes of such a
+  package are documented as hosted by one member (FR-009, EC-09, AC-007, T012).

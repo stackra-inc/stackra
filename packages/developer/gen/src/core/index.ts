@@ -56,6 +56,7 @@ export { classifyMigrations } from "#core/functions/classify-migrations.function
 export { compareManifests } from "#core/functions/compare-manifests.function";
 export { configKeyOf } from "#core/functions/config-key-of.function";
 export { cronJobId } from "#core/functions/cron-job-id.function";
+export { memberCronJobId } from "#core/functions/member-cron-job-id.function";
 export { schedulesCronJobId } from "#core/functions/schedules-cron-job-id.function";
 export { deriveEndpoint } from "#core/functions/derive-endpoint.function";
 export { driverName } from "#core/functions/driver-name.function";

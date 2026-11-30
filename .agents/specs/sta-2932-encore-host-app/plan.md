@@ -54,6 +54,10 @@ authored one, and warns when git ignores the committed output (`encoreOutputIgno
 - **P-003**: for a host member, a clean run followed by `check` reports nothing; removing or changing any committed
   output file makes `check` report it — Validates: FR-004, FR-005
 - **P-004**: for a member outside a host app, every golden fixture's output is unchanged — Validates: FR-008
+- **P-005**: two members never share a CronJob id, so Encore accepts the app — Validates: FR-009
+  (for member keys `a` and `b` that differ in kebab case and every locked key `k`,
+  `memberCronJobId(a, k) !== memberCronJobId(b, k)` and `schedulesCronJobId(a) !== schedulesCronJobId(b)`; the emitted
+  CronJobs, the manifest collision check and `encoreCronJobs(member)` call these same functions)
 
 ## Architecture overview
 
@@ -151,3 +155,11 @@ No tenant data. Gen runs `git` with an argument list (no shell) on paths it gene
   `encore-cron-jobs.function.test.ts`, and the box 2 proof.
 - AC-009: `encore-host-dependencies.function.test.ts`, `encore-host-app.test.ts`, and the box 2 proof.
 - AC-008: `encore-migration-sql.function.test.ts` and the box 2 proof (`encore run` migrates both databases).
+
+## Rollout
+
+Minor changesets for `@stackra/gen` and `@stackra/scheduler`. A member inside an existing Encore app is
+converted one at a time: run `stackra gen`, commit the output and the tsconfig block, declare the member's
+dependencies in the app's package.json. Every service's CronJobs are renamed on its next gen and deploy (the
+stored-schedules tick and each cron action, now after the member); Encore drops the old ones, and dispatch is by
+the locked key, so nothing is lost. A package whose actions expose routes is hosted by one member of the app.

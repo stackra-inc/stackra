@@ -601,8 +601,10 @@ amendment of 2026-11-30; STA-2932). Its full run then:
 - refuses the member as `encore_host_dependency_missing` while the app's package.json does not declare one of its
   runtime `dependencies`: Encore bundles the app from its folder and leaves installed packages external, so Node
   resolves them from the app folder at start. The fix names each package with the member's specifier.
-- names its stored schedules' CronJob `<member>-scheduler-schedules` (`schedulesCronJobId`, for every service): a
-  CronJob id is unique across the app. The Encore copy of each migration also lets a role another database of the
+- names every CronJob after the member, for every service: a cron action's is `<member>-<cronJobId(key)>`
+  (`memberCronJobId`), the stored schedules' tick `<member>-scheduler-schedules` (`schedulesCronJobId`). A CronJob id
+  is unique across the app, and two members that host one package (`@stackra/data-maintenance`, say) run the same
+  cron keys. HTTP paths are app-wide too: two members that host a package exposing routes declare the same path, which Encore refuses when it parses the app; gen checks routes per member only, so host such a package in one member. The Encore copy of each migration also lets a role another database of the
   app created at the same moment pass (`unique_violation`), since Encore migrates the app's databases at once.
 - treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed output, since Encore Cloud builds the
   app from git and runs no gen. `stackra gen --check` fails on a missing file there as on a changed one, on a
@@ -616,7 +618,7 @@ deployed, so nothing is refused (STA-1727).
 
 For a service, gen writes the first parts of the Encore app (ADR 0148): `.stackra/encore/<member>/cron.ts` holds one
 `CronJob` per action whose `job` has a `cron` (its endpoint calls `SchedulerService.fire(<locked key>)`; ids by
-`cronJobId`, which `encoreCronJobs()` also calls) and the stored schedules' minute tick; `.stackra/encore/<member>/queues.ts`
+`memberCronJobId`, which `encoreCronJobs(member)` also calls) and the stored schedules' minute tick; `.stackra/encore/<member>/queues.ts`
 holds one Pub/Sub `Topic` and `Subscription` per queue its job actions name, registered as `queue.<name>` for a
 broker-delivered queue driver, each delivery run through `QueueWorkerService.process`. Both reach the member through the
 server app's `handlers`.

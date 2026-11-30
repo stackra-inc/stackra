@@ -4,8 +4,9 @@
  *          `encoreCronJobs()` of @stackra/scheduler gives at run time, written statically as Encore requires: one
  *          CronJob per action whose `job` has a `cron` (its own schedule, its endpoint calling `SchedulerService.fire`
  *          with the locked key) and one every minute that ticks the stored per-scope schedules
- *          (`tick(undefined, { crons: false })`), its id named after the member (`schedulesCronJobId`), since a CronJob id
- *          is unique across an Encore app that may hold several members (STA-2932).
+ *          (`tick(undefined, { crons: false })`). Every id is named after the member (`memberCronJobId`,
+ *          `schedulesCronJobId`): a CronJob id is unique across an Encore app that may hold several members, and two
+ *          members that host one package run the same cron keys (STA-2932).
  * Boundary: pure; reads the manifest's actions, the hosted packages' included. Written only for a service that has a
  *           cron action or runs `@stackra/scheduler`. Each endpoint is internal (`expose: false`) and reaches the
  *           member through `app.handlers.run`, so a drain waits for it. Encore runs one invocation of a CronJob at a
@@ -20,9 +21,9 @@ import { camelCase } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
-import { cronJobId } from "#core/functions/cron-job-id.function";
 import { schedulesCronJobId } from "#core/functions/schedules-cron-job-id.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
+import { memberCronJobId } from "#core/functions/member-cron-job-id.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -58,7 +59,7 @@ export function emitEncoreCronJobs(
 
   const jobs = [
     ...crons.map(({ key, schedule }) => ({
-      id: cronJobId(key),
+      id: memberCronJobId(ir.member, key),
       title: key,
       schedule,
       call: `container.get(SchedulerService).fire(${JSON.stringify(key)})`,

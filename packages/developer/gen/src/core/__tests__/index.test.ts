@@ -108,6 +108,7 @@ describe("@stackra/gen", () => {
       "generateMember",
       "integrationKey",
       "jsonSchemaOf",
+      "memberCronJobId",
       "memberGraphOf",
       "migrationId",
       "migrationLockOf",

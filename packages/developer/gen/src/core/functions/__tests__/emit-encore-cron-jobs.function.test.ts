@@ -25,10 +25,10 @@ describe("emitEncoreCronJobs", () => {
     expect(content).toContain(ENCORE_APP_IMPORT);
     expect(content).toContain(
       [
-        'export const billingInvoiceSendReminders1Job = new CronJob("billing-invoice-send-reminders-1", {',
+        'export const billingBillingInvoiceSendReminders1Job = new CronJob("billing-billing-invoice-send-reminders-1", {',
         '  title: "billing.invoice.send_reminders@1",',
         '  schedule: "0 9 * * *",',
-        "  endpoint: billingInvoiceSendReminders1,",
+        "  endpoint: billingBillingInvoiceSendReminders1,",
         "});",
       ].join("\n"),
     );
@@ -40,6 +40,23 @@ describe("emitEncoreCronJobs", () => {
       "    await container.get(SchedulerService).tick(undefined, { crons: false });",
     );
     expect(content).toContain("api({ expose: false }");
+  });
+
+  it("names every CronJob after the member, so two members of one Encore app running one cron action differ (STA-2932)", () => {
+    // Two members that host the same package (data-maintenance, say) run the same locked cron keys.
+    const manifest = buildManifest(BILLING_IR).manifest;
+    const idsOf = (member: string): string[] =>
+      [
+        ...(emitEncoreCronJobs({ ...BILLING_IR, member }, manifest)?.content ?? "").matchAll(
+          /new CronJob\("([^"]+)"/g,
+        ),
+      ].map((match) => match[1] ?? "");
+    const billing = idsOf("billing");
+    const payments = idsOf("payments");
+    expect(billing).toContain("billing-billing-invoice-send-reminders-1");
+    expect(payments).toContain("payments-billing-invoice-send-reminders-1");
+    expect(billing.length).toBeGreaterThan(1);
+    expect(billing.filter((id) => payments.includes(id))).toEqual([]);
   });
 
   it("loads the running environment, then the Encore database, ahead of the server app (STA-2844)", () => {
