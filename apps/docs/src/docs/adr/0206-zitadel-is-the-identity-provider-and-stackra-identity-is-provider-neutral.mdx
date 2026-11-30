@@ -113,6 +113,14 @@ environment refuses, with a test; ZITADEL and OIDC stay the only path outside lo
    runs.
 4. **ZITADEL stays.** Decision 4's local ZITADEL remains the full-fidelity path (sign-in pages, refresh, real
    organisations); the dev issuer is the zero-setup one.
+5. **The dev role (STA-2810).** Once a service binds `AccessControl` to IAM, a caller with no policy snapshot holds
+   nothing and every call is 403. So the dev key set names the workspace's seeded dev user in its `stackra_dev_user`
+   member, and the generated boot of a service that runs `@stackra/iam` and `@stackra/app` seeds that one user an
+   owner-at-root snapshot (`SystemRole.Owner` at the scope root, version 1) in its own `PolicySnapshotStore` once the
+   database is connected (`seedDevOwner` for `devSignInUser`). The gate is decision 3's: `devSignInUser` answers a
+   user only where the one reader answers `dev` and the dev keys are set, refuses them anywhere else, and never reads
+   a configuration value or assumes a default user. A held snapshot is never replaced, and a token for another user
+   (`--user`) or one minted for a tenant (`--scope`) is not seeded, so permission and tenant rules stay testable.
 
 **Enforcement.** `@stackra/app` tests: `devIssuerKeys`, `verifyCallToken`, `runningEnvironment`, `BearerConfig` (no
 environment field; the dev key set refused as a value), `CallAuthenticator`, `BearerTokenGuard` (a host override naming `environment = "dev"` on a
@@ -120,4 +128,7 @@ production platform still refused) and `createApp` (boot refused in `test`, `pre
 production platform with no variable); `@stackra/cli` tests: `stackra dev token`, `ensureDevIssuer`, `devIssuerEnv`
 (nothing handed under another or a misspelt environment) and the `stackra dev` run of a service; `@stackra/config`
 (`SAFETY_CRITICAL_VARIABLES` holds `STACKRA_DEV_ISSUER_KEYS`) and `@stackra/runway` (`runtimeOnlyFields` and
-`checkRuntimeOnlyConfig` refuse `app.bearer.devKeys` in a runway `config` block).
+`checkRuntimeOnlyConfig` refuse `app.bearer.devKeys` in a runway `config` block); the dev role: `@stackra/app`
+`devSignInUser` and `devIssuerSet` (refused in every deployed environment), `@stackra/iam` `seedDevOwner` (owner at
+the root through the production decision point, no one else), `@stackra/gen` `emitBoot` (the seed only after the
+database and only through `devSignInUser`).

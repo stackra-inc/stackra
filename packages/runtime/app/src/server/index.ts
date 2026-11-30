@@ -42,6 +42,7 @@ export { apiCacheControl } from "#server/functions/api-cache-control.function";
 export { corsHeaders } from "#server/functions/cors-headers.function";
 export { createApp } from "#server/functions/create-app.function";
 export { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
+export { devSignInUser } from "#server/functions/dev-sign-in-user.function";
 export { nodeBodyStream } from "#server/functions/node-body-stream.function";
 export { providePlatformEnvironment } from "#server/functions/provide-platform-environment.function";
 export { serveGuardedCall } from "#server/functions/serve-guarded-call.function";

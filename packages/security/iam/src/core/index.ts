@@ -37,6 +37,7 @@ export { redactFields } from "#core/functions/redact-fields.function";
 export { registerDimensions } from "#core/functions/register-dimensions.function";
 export { registerPolicies } from "#core/functions/register-policies.function";
 export { registerRoles } from "#core/functions/register-roles.function";
+export { seedDevOwner } from "#core/functions/seed-dev-owner.function";
 export { PermissionSnapshotService } from "#core/services/permission-snapshot.service";
 export { PolicyDecisionPointService } from "#core/services/policy-decision-point.service";
 export { PolicySnapshotIntakeService } from "#core/services/policy-snapshot-intake.service";
