@@ -52,6 +52,13 @@ export interface MemberIR {
   readonly encore?: EncoreNames;
 
   /**
+   * The source text of a `defineService({ encore })` value that is not written inline as an object (a reference such
+   * as `NAMES`, which gen cannot read without running the config); `encoreResourcesOf` refuses it, so the service
+   * never falls back to derived names silently (STA-2933).
+   */
+  readonly encoreNotInline?: string;
+
+  /**
    * An app's `defineApp` argument as static data (a reference such as `Target.Ios` is its source text) and the
    * PascalCase alternate icon sets under `assets/app-icons/`. Absent for a member that calls no `defineApp` and in an
    * IR built by hand.

@@ -3,8 +3,8 @@
  * Purpose: unit tests of `encoreResourcesOf`: a service records each Encore resource gen writes for it (service,
  *          database, event and queue topics, queue and listener subscriptions, CronJobs, buckets) with its derived
  *          name and class; a name adopted in `defineService({ encore })` replaces the derived one and is marked
- *          `adopted`; an adopted name for an unknown subject, a name Encore refuses, a malformed path root or map and
- *          two resources on one name are refused; a package or an app gets no section.
+ *          `adopted`; an adopted name for an unknown subject, a name Encore refuses, a malformed path root or map, an
+ *          `encore` value not written inline and two resources on one name are refused; a package or an app gets no section.
  * Boundary: test only; runs on the IR fixtures and the manifests built from them.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); STA-2933.
@@ -143,6 +143,18 @@ describe("encoreResourcesOf", () => {
       ["encore_name_invalid", "cron billing.invoice.send_reminders@1"],
       ["encore_name_invalid", "encore.paths.prefix"],
     ]);
+  });
+
+  it("refuses an `encore` value not written inline, never falling back to derived names", () => {
+    const { section, errors } = resourcesOf({ ...BILLING_IR, encoreNotInline: "NAMES" });
+    expect(errors.map((error) => [error.code, error.subject, error.message])).toEqual([
+      [
+        "encore_name_invalid",
+        "encore",
+        "`encore` must be written inline as static data, but it is `NAMES`",
+      ],
+    ]);
+    expect(section?.resources.some((resource) => resource.adopted === true)).toBe(false);
   });
 
   it("refuses two resources of one kind on one name", () => {

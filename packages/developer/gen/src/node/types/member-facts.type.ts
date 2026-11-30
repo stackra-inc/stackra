@@ -40,6 +40,9 @@ export interface MemberFacts {
   /** The `encore` adopted names of `defineService`, as static data (STA-2933). */
   readonly encore?: MemberIR["encore"];
 
+  /** The source text of a service's `encore` value that is not an inline object, refused downstream (STA-2933). */
+  readonly encoreNotInline?: string;
+
   /** The dependency package names, in package.json order (dependencies, then devDependencies). */
   readonly dependencies: readonly string[];
 

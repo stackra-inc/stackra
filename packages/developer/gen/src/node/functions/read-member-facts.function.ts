@@ -3,7 +3,8 @@
  * Purpose: `readMemberFacts`, the facts discovery needs before it reads a class: the member key from the folder name,
  *          the package name, version and dependencies (and the runtime ones alone, STA-1309) from package.json, the layout from the `define*` call of
  *          `stackra.config.ts` (or the folder the member sits in), and an app's `area` and `targets`, and a service's adopted Encore names
- *          (`encore`, STA-2933).
+ *          (`encore`, STA-2933), or the source text of an `encore` value that is not an inline object (`encoreNotInline`,
+ *          refused by `encoreResourcesOf`, never dropped).
  * Boundary: reads two files; never runs `stackra.config.ts`. The `define*` call holds static data, so its call name and
  *           the enum cases of its top-level `area` and `targets` come from `defineCall`, the one reader of that call
  *           (`readAppDefinition` reads the rest). An argument that is not static data yields no `area` or `targets`.
@@ -84,14 +85,18 @@ export function readMemberFacts(root: string): MemberFacts {
       })
     : undefined;
 
-  // A service's adopted Encore names are static data; `encoreResourcesOf` checks each one (STA-2933).
-  const encore =
-    layout === "service" &&
-    typeof argument["encore"] === "object" &&
-    argument["encore"] !== null &&
-    !Array.isArray(argument["encore"])
-      ? (argument["encore"] as MemberIR["encore"])
-      : undefined;
+  // A service's adopted Encore names are static data; `encoreResourcesOf` checks each one (STA-2933). A value that is
+  // not an inline object (`staticLiteral` keeps a reference such as `NAMES` as its source text) is carried as text so
+  // it is refused, never dropped: dropping it would derive fresh names and provision empty resources.
+  const rawEncore = layout === "service" ? argument["encore"] : undefined;
+  const inline = typeof rawEncore === "object" && rawEncore !== null && !Array.isArray(rawEncore);
+  const encore = inline ? (rawEncore as MemberIR["encore"]) : undefined;
+  const encoreNotInline =
+    rawEncore === undefined || inline
+      ? undefined
+      : typeof rawEncore === "string"
+        ? rawEncore
+        : JSON.stringify(rawEncore);
 
   const specifier = Object.entries({
     ...manifest.dependencies,
@@ -109,6 +114,7 @@ export function readMemberFacts(root: string): MemberFacts {
     ...(area !== undefined ? { area: codeOf(ApiArea, area) } : {}),
     ...(targets !== undefined ? { targets } : {}),
     ...(encore !== undefined ? { encore } : {}),
+    ...(encoreNotInline !== undefined ? { encoreNotInline } : {}),
     dependencies: [
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.devDependencies ?? {}),

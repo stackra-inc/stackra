@@ -615,7 +615,9 @@ export default defineService({
 Each map is keyed by the subject the manifest records (a wire name, `relay <wire name>`, `queue.<name>`, a locked action
 key, `scheduler-schedules`, a bucket key). A key that names no resource of the service is refused
 (`encore_name_unknown`), a name Encore would refuse or a malformed path root is refused (`encore_name_invalid`), and two
-resources of one kind on one name are refused (`encore_name_collision`). Adopted rows carry `"adopted": true`. The
+resources of one kind on one name are refused (`encore_name_collision`). Write `encore` inline: gen reads
+`stackra.config.ts` without running it, so `encore: NAMES` (a shared or imported constant) is refused
+(`encore_name_invalid`) instead of silently falling back to derived names. Adopted rows carry `"adopted": true`. The
 `adopted-encore-names` golden fixture converts a hand-written app and checks every name and route is unchanged.
 
 A service's full run also refuses `queue_unprovisioned` when an environment under `environments` in its `runway.yaml`

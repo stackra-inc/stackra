@@ -9,7 +9,7 @@
  * Boundary: pure; reads the IR's adopted names, classes, publishers and services and the manifest this run built.
  *           Refuses an adopted name for a subject the service has no resource of (`encore_name_unknown`, so a typo
  *           never silently provisions a new, empty resource), a name Encore would refuse or a malformed path root
- *           (`encore_name_invalid`), and two resources of one kind on one name (`encore_name_collision`; for
+ *           (`encore_name_invalid`, also an `encore` value not written inline, such as a reference to a shared constant), and two resources of one kind on one name (`encore_name_collision`; for
  *           subscriptions, two on one topic). Keyspaces are recorded once a keyspace declaration exists (STA-2935); an
  *           adopted keyspace before then is refused as unknown. Nothing for a member that is not a service.
  * Runtime: isomorphic
@@ -173,6 +173,17 @@ export function encoreResourcesOf(
   const names: EncoreNames = ir.encore ?? {};
   const errors: GenError[] = [];
   const subjects = subjectsOf(ir, manifest);
+
+  // An `encore` value gen cannot read (a reference to a shared constant) would silently fall back to derived names.
+  if (ir.encoreNotInline !== undefined)
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        "encore",
+        `\`encore\` must be written inline as static data, but it is \`${ir.encoreNotInline}\``,
+        "write the adopted names inline in `defineService({ encore: { ... } })`; gen reads the config without running it",
+      ),
+    );
 
   // An adopted name for a subject the service has no resource of is a typo or a stale row: refused, never ignored.
   for (const { kind, map } of KINDS) {

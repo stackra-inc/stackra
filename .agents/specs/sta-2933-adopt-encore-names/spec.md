@@ -8,6 +8,8 @@
 
 **Tier**: feature
 
+**Approver**: leader (technical-only stop, under the owner's delegation)
+
 **Linear**: STA-2933
 
 **Linear project**: none
@@ -87,6 +89,7 @@ where clients call them.
 
 1. **Given** a hand-written app declaring service `orders`, database `orders`, topic `order-paid`, subscription `ship-on-order-paid`, CronJob `orders-schedules` and `PUT /shop/orders/:orderId/cancel`, **When** the service is converted with those names adopted, **Then** the generated app declares the same names and route, and nothing else.
 2. **Given** an adopted key that names no resource of the service, **When** gen runs, **Then** it refuses with `encore_name_unknown` and writes nothing.
+3. **Given** `defineService({ encore: NAMES })`, a reference gen cannot read, on a first conversion, **When** gen runs, **Then** it refuses with `encore_name_invalid` and writes nothing (never the derived names).
 
 ### User Story 2 - A name, once generated, does not drift (Priority: P1)
 
@@ -109,6 +112,7 @@ resource.
 - **EC-02**: two subscriptions may share a name on different topics (the relay's); on one topic they collide.
 - **EC-03**: a manifest without an `encore` section (a package's, or one written before this change) locks nothing.
 - **EC-04**: a written `endpoint` override is kept as written; it may sit under the adopted root or its area.
+- **EC-05**: `encore` written as a reference (`encore: NAMES`) rather than inline is refused (`encore_name_invalid`); without it, a first conversion has no locked section to catch the derived names.
 
 ## Requirements
 
@@ -117,7 +121,7 @@ resource.
 - **FR-001**: THE manifest of a service SHALL record every Encore resource gen writes for it in `encore.resources`, each with its kind, subject, name and declaring class, in a stable order. Sources: SRC-001, SRC-004
 - **FR-002**: EVERY Encore emitter SHALL name a resource through `encoreNameOf(manifest, kind, subject)`, and the derived names SHALL equal the ones `origin/main` writes. Sources: SRC-001
 - **FR-003**: WHEN a locked name differs from the one this run derives (by kind and subject, or by class when the subject changed too) `stackra gen --check` SHALL fail with `identity_changed`, unless the class carries `@Renamed(<the locked name>)` or the change is an event version bump. Sources: SRC-002
-- **FR-004**: `defineService({ encore })` SHALL adopt a service, database, topic, subscription, CronJob, keyspace and bucket name by subject, and gen SHALL refuse an unknown subject (`encore_name_unknown`), a name Encore refuses or a map that is not one (`encore_name_invalid`) and two resources of one kind on one name (`encore_name_collision`). Sources: SRC-003, SRC-005
+- **FR-004**: `defineService({ encore })` SHALL adopt a service, database, topic, subscription, CronJob, keyspace and bucket name by subject, and gen SHALL refuse an unknown subject (`encore_name_unknown`), a name Encore refuses, a map that is not one or an `encore` value not written inline (`encore_name_invalid`) and two resources of one kind on one name (`encore_name_collision`). Sources: SRC-003, SRC-005
 - **FR-005**: `defineService({ encore: { paths: { prefix } } })` SHALL root every derived route of the service at `prefix` in place of `/<area>`, and `checkEndpoints` SHALL accept a route under it. Sources: SRC-002, SRC-005
 - **FR-006**: THE keyspace and bucket rows SHALL use the same section, lock and `encoreNameOf`, so STA-2935's emitters inherit them. Sources: SRC-004
 
@@ -133,9 +137,9 @@ resource.
 ## Acceptance criteria
 
 - **AC-001**: WHEN the `adopted-encore-names` fixture is generated THE generated app SHALL declare exactly the legacy app's service, database, topic, subscription and CronJob names and route, and the manifest SHALL lock each as adopted.
-- **AC-002**: IF the committed manifest locked another database or topic name THEN gen SHALL refuse with `identity_changed` and write nothing.
+- **AC-002**: IF the committed manifest locked another database or topic name THEN THE gen SHALL refuse with `identity_changed` and write nothing.
 - **AC-003**: WHEN `@Renamed(<the locked name>)` is on the declaring class THE lock SHALL pass.
-- **AC-004**: IF an adopted key names no resource, or a name breaks Encore's rule, or two resources share a name THEN gen SHALL refuse with `encore_name_unknown`, `encore_name_invalid` or `encore_name_collision`.
+- **AC-004**: IF an adopted key names no resource, or a name breaks Encore's rule, or `encore` is not written inline, or two resources share a name THEN THE gen SHALL refuse with `encore_name_unknown`, `encore_name_invalid` or `encore_name_collision`.
 - **AC-005**: WHEN a prefix is adopted THE derived routes SHALL start with it and pass `checkEndpoints`.
 - **AC-006**: WHEN the existing golden fixtures are generated THE Encore files SHALL be unchanged.
 

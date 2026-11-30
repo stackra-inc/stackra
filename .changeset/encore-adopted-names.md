@@ -8,6 +8,7 @@ names (STA-2933). The manifest gains `encore.resources` (service, database, topi
 each with its subject, class and name) and `stackra gen --check` fails with `identity_changed` when a locked name
 changes, unless the class carries `@Renamed(<the locked name>)`. `defineService({ encore })` (new `EncoreNames` type)
 adopts the names an existing Encore app already uses and `paths.prefix`, the root of the derived routes in place of
-`/<area>`; unknown keys, names Encore refuses and collisions are refused (`encore_name_unknown`,
+`/<area>`; `encore` must be written inline (a reference such as `encore: NAMES` is refused, never dropped); unknown
+keys, names Encore refuses and collisions are refused (`encore_name_unknown`,
 `encore_name_invalid`, `encore_name_collision`). Every Encore emitter names a resource through the new `encoreNameOf`,
 so derived names are unchanged; regenerate a service's manifest once to record its section.

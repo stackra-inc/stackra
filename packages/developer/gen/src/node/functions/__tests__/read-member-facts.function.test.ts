@@ -80,4 +80,28 @@ describe("readMemberFacts", () => {
     });
     expect(readMemberFacts(app).encore).toBeUndefined();
   });
+
+  it("carries a service's `encore` that is not inline static data, so it is refused (STA-2933)", () => {
+    const root = writeFixtureMember("reports-shared", {
+      "stackra.config.ts": [
+        'import { defineService } from "@stackra/contracts";',
+        'import { NAMES } from "./encore-names";',
+        "export default defineService({ encore: NAMES });",
+        "",
+      ].join("\n"),
+    });
+    const facts = readMemberFacts(root);
+    expect(facts.encore).toBeUndefined();
+    expect(facts.encoreNotInline).toBe("NAMES");
+    const listed = writeFixtureMember("reports-listed", {
+      "stackra.config.ts":
+        'import { defineService } from "@stackra/contracts";\nexport default defineService({ encore: ["reports"] });\n',
+    });
+    expect(readMemberFacts(listed).encoreNotInline).toBe('["reports"]');
+    const inline = writeFixtureMember("reports-inline", {
+      "stackra.config.ts":
+        'import { defineService } from "@stackra/contracts";\nexport default defineService({ encore: { database: "reports" } });\n',
+    });
+    expect(readMemberFacts(inline).encoreNotInline).toBeUndefined();
+  });
 });

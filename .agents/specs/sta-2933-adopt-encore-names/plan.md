@@ -76,6 +76,7 @@ name>)` as the way to accept a new resource. `paths.prefix` replaces `/<area>` a
 - **P-003**: a changed locked name passes only with `@Renamed(<that name>)` on its class or as an event version bump — Validates: FR-003
 - **P-004**: an adopted name is used only for a subject the service has, and only when Encore accepts it — Validates: FR-004
 - **P-005**: with a prefix, every derived route starts with it and no derived route starts with `/<area>` — Validates: FR-005
+- **P-006**: a bucket (and, once STA-2935 declares them, a keyspace) is a row of the same section, adopted, locked and named through `encoreNameOf` like every other kind — Validates: FR-006
 
 ## Architecture overview
 
@@ -90,6 +91,9 @@ flowchart TD
 ```
 
 ## Components and responsibilities
+
+Three components: the names and their section (C1), the lock (C2), and the emitters and routes that read the names
+back (C3).
 
 ### C1 The names and their section
 
@@ -159,16 +163,96 @@ core/functions/emit-encore-{service,database,events,queues,cron-jobs}.function.t
 core/functions/derive-endpoint.function.ts                                          (changed: prefix)
 core/functions/check-endpoints.function.ts                                          (changed: the adopted root)
 core/functions/generate-member.function.ts                                          (changed: passes the manifest)
-node/functions/read-member-facts.function.ts, discover-member.function.ts           (changed: encore)
+packages/developer/gen/src/node/functions/read-member-facts.function.ts             (changed: encore, encoreNotInline)
+packages/developer/gen/src/node/functions/discover-member.function.ts               (changed: encore, encoreNotInline)
+packages/developer/gen/__golden__/adopted-encore-names/                               (new fixture)
+packages/developer/gen/__golden__/refusal-encore-name-changed/                        (new fixture)
+packages/developer/gen/__golden__/refusal-encore-name-not-inline/                     (new fixture)
+packages/developer/gen/__golden__/README.md                                           (changed: the fixtures)
+packages/developer/gen/README.md                                                      (changed: adopted names)
+packages/developer/gen/AGENTS.md                                                      (changed: adopted names)
+services/example/stackra.manifest.json                                                (regenerated: encore section)
+services/health/stackra.manifest.json                                                 (regenerated: encore section)
+```
+
+```ts
+export function deriveEndpoint(request: {
+  readonly key: string;
+  readonly kind: "action" | "query";
+  readonly inputFields: readonly string[];
+  readonly actors?: readonly string[];
+  readonly area?: string;
+  readonly endpoint?: unknown;
+  readonly prefix?: string;
+}): Endpoint | undefined;
+export function emitEncoreDatabase(
+  ir: MemberIR,
+  manifest?: StackraManifest,
+): GeneratedFile | undefined;
+export function emitEncoreService(
+  ir: MemberIR,
+  manifest?: StackraManifest,
+): GeneratedFile | undefined;
 ```
 
 **Behaviour**: FR-002, FR-005. **Failure modes**: none new.
 
-## Test strategy
+## Files and folders
+
+- `packages/foundation/contracts/src/core/types/encore-names.type.ts`, `encore-resource.type.ts` (new);
+  `service-definition.type.ts`, `stackra-manifest.type.ts`, `src/core/index.ts` (changed)
+- `packages/developer/gen/src/core/constants/encore-name-rules.constant.ts`, `encore-path-prefix.constant.ts` (new)
+- `packages/developer/gen/src/core/functions/default-encore-name.function.ts`, `encore-name-of.function.ts`,
+  `encore-resources-of.function.ts`, `encore-subscriptions-of.function.ts`, `cron-jobs-of.function.ts`,
+  `integration-wire-names.function.ts`, `check-encore-name-lock.function.ts` (new)
+- `packages/developer/gen/src/core/functions/build-manifest.function.ts`, `derive-endpoint.function.ts`,
+  `check-endpoints.function.ts`, `check-identity-lock.function.ts`, `generate-member.function.ts`,
+  `emit-encore-{service,database,events,queues,cron-jobs}.function.ts` (changed)
+- `packages/developer/gen/src/core/types/encore-subscription-plan.type.ts`, `encore-topic-source.type.ts`,
+  `cron-job-row.type.ts` (new); `member-ir.type.ts` (changed: `encore`, `encoreNotInline`)
+- `packages/developer/gen/src/core/index.ts` (the new exports)
+- `packages/developer/gen/src/node/functions/read-member-facts.function.ts`, `discover-member.function.ts`,
+  `src/node/types/member-facts.type.ts` (changed)
+- Tests beside each in `__tests__/`; `src/node/__tests__/adopted-encore-names.test.ts`, `golden.test.ts`
+- Golden: `__golden__/adopted-encore-names/`, `refusal-encore-name-changed/`, `refusal-encore-name-not-inline/`
+- Manifests: `services/example/stackra.manifest.json`, `services/health/stackra.manifest.json`
+- Docs: gen `README.md`, `AGENTS.md`, `__golden__/README.md`; `.changeset/encore-adopted-names.md`
+
+## Data models and migrations
+
+none: the committed `stackra.manifest.json` gains an additive `encore` section; no database schema changes.
+
+## Contracts
+
+Additive only. `@stackra/contracts`: `ServiceDefinition.encore?: EncoreNames`, `EncoreNames`, `EncoreResource`,
+`StackraManifest.encore?`. `@stackra/gen`: exports `defaultEncoreName`, `encoreNameOf`, `encoreResourcesOf`;
+`deriveEndpoint` takes an optional `prefix`; `emitEncoreDatabase` and `emitEncoreService` take an optional manifest;
+refusal codes `encore_name_unknown`, `encore_name_invalid`, `encore_name_collision`; `identity_changed` also covers
+Encore names.
+
+## Error handling
+
+Every refusal carries a fix and writes nothing. `encore_name_unknown`: an adopted key for a subject the service has no
+resource of. `encore_name_invalid`: a name Encore refuses, a map that is not one, a malformed path root, or an `encore`
+value not written inline (a reference such as `encore: NAMES`, which gen cannot read without running the config; it is
+carried as `encoreNotInline` and refused, never dropped, so a first conversion never falls back to derived names).
+`encore_name_collision`: two resources of one kind on one name. `identity_changed`: a locked name changed without
+`@Renamed` or an event version bump.
+
+## Security and tenancy
+
+none: names and route roots only; no guard, tenant or secret changes (see the Constitution Check).
+
+## Testing strategy
 
 - Unit: each new function; each emitter with an adopted name; the lock; the prefix in `deriveEndpoint` and
   `checkEndpoints`; `readMemberFacts`.
 - Golden: `adopted-encore-names` (a conversion, compared with `legacy-encore.ts.golden` by
-  `adopted-encore-names.test.ts`) and `refusal-encore-name-changed`; every other fixture's Encore files unchanged.
+  `adopted-encore-names.test.ts`), `refusal-encore-name-changed` and `refusal-encore-name-not-inline`; every other fixture's Encore files unchanged.
 - End to end: a demo app on this branch's tarballs in the stackra-demo container: lock refusal, then `encore run` on the
   adopted names.
+
+## Rollout
+
+A minor changeset for `@stackra/gen` and `@stackra/contracts` (versioned together). Existing services regenerate
+their manifest once to record the `encore` section; derived names are unchanged, so no Encore resource moves.
