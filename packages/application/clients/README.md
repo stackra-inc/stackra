@@ -36,8 +36,10 @@ and zod. React is an optional peer for `./react`.
 | `.`           | `TransportError`, `ServerRefusalError`                                           | no readable answer; a refusal code no loaded ref declares       |
 | `.`           | `ActionInput`, `QueryOutput`, `ClientError`, `ActionRef`, `QueryRef`             | the types the template names                                    |
 | `./contracts` | `ClientTransport`, `ClientSession`, `ClientRequest`, `TransportFailure`          | how calls are sent; what the session provides                   |
+| `./contracts` | `NetworkMode`, `RefreshMoment`                                                   | when a read may fetch; when a write's refresh runs              |
 | `./contracts` | `DEVICE_ORDER`                                                                   | the device-order headers and the acknowledged query's key       |
 | `./react`     | `useQuery`, `useInfiniteQuery`, `useQueryClient`, `useAction`, `useIntentRouter` | consumed queries and actions in a component                     |
+| `./react`     | `useLazyQuery`                                                                   | a consumed query fetched on a press                             |
 | `./server`    | `createPublicClients`, `RetryOn`, `PublicClients`                                | a Worker's anonymous calls to the public area                   |
 | `./worker`    | `forwardedFacts`                                                                 | the visitor facts a Worker forwards to the gateway              |
 | `./testing`   | `fakeClient`, `ClientFake`, `fakeClientError`, `memoryTransport`                 | a scripted client for tests; the `memory` `ClientTransport`     |
@@ -97,6 +99,43 @@ The hooks resolve the `ClientTransport` and `@stackra/query`'s `ServerStateCache
 action the offline map lets the queue hold is queued and `run` resolves `{ queued: true }`; the queue replays it later
 through `ClientMutationSenderDriver` with the Idempotency-Key minted at queue time. A capped action past its offline
 cap rejects with `offline_cap_reached`. `isAllowed` reads `ClientSession.can`; it decides presentation only.
+
+### Hook options
+
+Every option is typed by the ref, so a wrong answer shape or field fails `tsc`; anything unset follows `QueryConfig`.
+
+```ts
+// A write: declared refreshes, refreshes its answer names, refresh on settled, one refresh per turn, a callback.
+const save = useAction(SaveSessionAction, {
+  invalidates: [ListSessionsQuery],
+  refreshFrom: (session) => [queryTarget(GetSessionQuery, { sessionId: session.id })],
+  refreshOn: RefreshMoment.Settled, // an aborted write may still have landed
+  batchRefresh: true, // writes that settle in the same turn share one refetch per query
+  onSettled: ({ error }) => (error ? toast.danger(messageOf(error)) : haptics.success()),
+});
+
+// A read: a kept copy to start from, a network mode, a retry policy.
+const config = useQuery(GetConfigQuery, {}, {
+  initialData: kept?.payload,
+  initialDataUpdatedAt: kept?.storedAt,
+  networkMode: NetworkMode.OfflineFirst,
+  retry: 2,
+});
+
+// A cursor list whose failed page is retried with its cursor; the loaded pages stay.
+const inbox = useInfiniteQuery(ListInboxQuery, { limit: 20 }, { retry: 3, retryDelay: 500 });
+
+// A GET fired by a press, cached under [Query.key, input] like useQuery's.
+const lookup = useLazyQuery(FindVoucherQuery);
+<Button isDisabled={lookup.isFetching} onPress={() => lookup.fetch({ code })} />;
+```
+
+`refreshFrom` runs only after a call that answered; with `refreshOn: settled` a failed call still refreshes
+`invalidates`; a queued call refreshes nothing. `onSettled` runs after the refresh, once per run, and a run that
+failed still rejects with its own error. The transport mints each write's Idempotency-Key, as before. `useLazyQuery`
+fetches nothing on render, fetches on every press unless `reuseCached`, retries only when `retry` says so, and keeps
+only the latest press's state. `NetworkMode` and `RefreshMoment` come from `./contracts`; `queryTarget`, `QueryTarget`,
+`QueryRetry`, `QueryRetryDelay` and `ReadPolicy` from `.`.
 
 ## Offline
 

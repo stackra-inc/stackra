@@ -18,6 +18,8 @@ describe("@stackra/clients/contracts", () => {
       "ClientSession",
       "ClientTransport",
       "DEVICE_ORDER",
+      "NetworkMode",
+      "RefreshMoment",
       "TransportFailure",
     ]);
   });

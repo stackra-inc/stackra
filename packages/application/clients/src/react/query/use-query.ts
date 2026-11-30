@@ -4,7 +4,8 @@
  *          cache, fetched through the client transport, refetched on focus per config, and kept live when the query
  *          declares `invalidateOn`. A read addressed by more than one argument (`/athletes/:athleteId/terms/:termId`)
  *          takes them all as input fields: each is in the key and the call, and the hook waits, sending nothing, until
- *          every `:param` of the route is present.
+ *          every `:param` of the route is present. A read may start from a kept answer (`initialData`), fetch in
+ *          another network mode, and retry per hook.
  * Boundary: TanStack Query core's observer under `useSyncExternalStore`; no `@tanstack/react-query`. The input is
  *           validated when the fetch runs, so a disabled query may hold an input that would be refused. Live queries
  *           share one subscription per query through `ServerStateCache.watch`. While a `:param` is `null`, `undefined`
@@ -19,7 +20,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { UseQueryInput } from "#core/types/use-query-input.type";
 import type { QueryRef } from "#core/types/query-ref.type";
 import type { RefOutput } from "#core/types/ref-output.type";
-import { queryObserverOptions } from "#react/query/query-observer-options.function";
+import { queryObserverOptionsOf } from "#react/query/query-observer-options-of.function";
 import type { UseQueryOptions } from "#react/query/use-query-options.type";
 import type { UseQueryResult } from "#react/query/use-query-result.type";
 import { useClientRuntime } from "#react/runtime/use-client-runtime";
@@ -37,10 +38,10 @@ import { useClientRuntime } from "#react/runtime/use-client-runtime";
 export function useQuery<Q extends QueryRef>(
   query: Q,
   input: UseQueryInput<Q>,
-  options: UseQueryOptions = {},
+  options: UseQueryOptions<RefOutput<Q>> = {},
 ): UseQueryResult<RefOutput<Q>> {
   const { transport, cache } = useClientRuntime();
-  const observerOptions = queryObserverOptions(query, input, options, transport);
+  const observerOptions = queryObserverOptionsOf(transport, query, input, options);
   const [observer] = useState(() => new QueryObserver(cache.client, observerOptions));
   useEffect(() => {
     observer.setOptions(observerOptions);
