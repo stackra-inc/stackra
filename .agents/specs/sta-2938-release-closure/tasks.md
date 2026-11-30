@@ -35,4 +35,5 @@ description: "Tasks for STA-2938: latest moves only after a complete, installabl
 
 ## Phase 4: Polish
 
+- [x] T006 [US1] the re-run tags what a stopped run published (step 2 of `.github/workflows/runway-npm.yml`) and its tests — covers: NFR-002, AC-006, EC-04 — route: spec-task — deps: T004
 - [x] T005 [P] docs in `apps/docs/src/docs/runbooks/release.mdx` and `.github/workflows/README.md` — covers: FR-002, FR-004, FR-005, AC-001, AC-005 — route: steward-docs — deps: T003

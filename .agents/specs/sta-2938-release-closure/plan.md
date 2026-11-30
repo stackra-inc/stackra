@@ -135,6 +135,10 @@ none
 
 - Preflight refusal: one `::error title=Release closure::` per offending dependency, exit 1, nothing published.
 - A publish failure: the run stops; `latest` is unchanged; a re-run skips what is on the registry and continues.
+- Any stop after a publish pushes no tags (changesets/action fails the step). The re-run does not republish a
+  version on the registry, but tags it and emits its git-tag event when the checkout (all of origin's tags,
+  fetch-depth 0) lacks the tag, so the stopped run's versions get their tags, GitHub releases, SBOM and
+  `sha256sums.txt`; a version whose tag origin has is skipped with no event (NFR-002, AC-006).
 - Closure read-back or release-version smoke failure: `::error`, exit 1, `latest` unchanged.
 - `@latest` smoke failure after the move: the run is red (an incident for release-operations, per the runbook).
 - Removing `staged` failing: a warning only; `latest` is already right.
@@ -155,6 +159,10 @@ and its token reference are never read. No tenancy.
 - AC-005, FR-005: "the install smoke runs at the release version before latest moves, then as @latest".
 - FR-004 (P-003): "latest never moves backwards"; FR-002 (P-001): "a complete release publishes under staged".
 - FR-006 (P-005): "release.yml: the Stackra release smokes what a new app installs".
+- NFR-002, AC-006: the part-way test asserts the re-run's git-tag events for every package; "the re-run after a
+  failed smoke tags every version the stopped run published", "the re-run after a failed closure check tags what
+  was published", "a version already on the registry and tagged is skipped with no git-tag event". Revert check:
+  with the step 2 of the first commit (skip before tagging), those four fail.
 - Revert check (SC-001): with the `runway-npm.yml` and `release.yml` of `origin/main`, all nine tests fail.
 - SC-002 (e2e, build box): the extracted `smoke` function against the real registry fails for
   `@stackra/app@latest @stackra/cli@latest` (`ERR_PNPM_NO_MATCHING_VERSION`) and passes for 0.33.0.

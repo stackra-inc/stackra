@@ -5,10 +5,12 @@
  *          that was never published. The script refuses before publishing when a public package depends on a private
  *          workspace package, publishes under `staged`, and moves `latest` only after the registry holds every public
  *          package and every workspace dependency they pin and the install smoke passes at the release version; it
- *          never moves `latest` backwards, and a re-run finishes a stopped release.
+ *          never moves `latest` backwards, and a re-run finishes a stopped release: it publishes what is missing and
+ *          tags (one git-tag event each) every version the stopped run published but never pushed a tag for.
  * Boundary: extracts the Registry step's `registry-publish.sh` and runs it with bash in a temp folder against an
- *           in-process fake registry over loopback HTTP, with `pnpm` and `git` stubbed on PATH; real curl and jq. No
- *           network beyond 127.0.0.1, never writes this checkout.
+ *           in-process fake registry over loopback HTTP, with `pnpm` and `git` stubbed on PATH (the `git` stub keeps
+ *           the checkout's tags in a file: the tags of origin a fresh checkout fetches); real curl and jq. No network
+ *           beyond 127.0.0.1, never writes this checkout.
  * Runtime: node
  * Governing contract: ADR 0453 (decisions 6, 7); ADR 0177 (PK5, the fixed version group); ADR 0022 (tests live in
  *                     tests folders); STA-2938.
@@ -130,7 +132,7 @@ before(async () => {
 after(() => server.close());
 
 // ---------------------------------------------------------------------------------------------------------------
-// The stubs: `pnpm` (ls, publish, add) and `git`, logging each call.
+// The stubs: `pnpm` (ls, publish, add), logging each call, and `git` (rev-parse and tag over a tags file).
 // ---------------------------------------------------------------------------------------------------------------
 
 const PNPM_STUB = String.raw`#!/usr/bin/env node
@@ -195,22 +197,36 @@ const registry = process.env.REGISTRY;
 })();
 `;
 
+/** `git rev-parse -q --verify refs/tags/<tag>` and `git tag -a <tag> -m …` over the file STUB_TAGS. */
+const GIT_STUB = [
+  "#!/bin/sh",
+  'case "$1" in',
+  '  rev-parse) grep -qxF -- "${4#refs/tags/}" "$STUB_TAGS"; exit $? ;;',
+  '  tag) printf \'%s\\n\' "$3" >> "$STUB_TAGS"; exit 0 ;;',
+  "esac",
+  "exit 0",
+  "",
+].join("\n");
+
 /** A workspace row; `deps` are the manifest's dependencies. */
 function member(name, version, { deps = {}, isPrivate = false } = {}) {
   return { name, version, private: isPrivate, deps };
 }
 
 /**
- * Writes the workspace to disk and runs the publish script once against the fake registry.
+ * Writes the workspace to disk and runs the publish script once against the fake registry, in a fresh checkout
+ * whose tags are `tagged` (what origin holds: a stopped run never pushed its tags).
  *
- * @returns {Promise<{ status: number, out: string, calls: object[], tags: string }>}
+ * @returns {Promise<{ status: number, out: string, calls: object[], tags: string, events: string[] }>}
  */
-async function release(members, { installSmoke = "@stackra/app @stackra/cli" } = {}) {
+async function release(members, { installSmoke = "@stackra/app @stackra/cli", tagged = [] } = {}) {
   const dir = mkdtempSync(join(root, "run-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
   writeFileSync(join(bin, "pnpm"), PNPM_STUB);
-  writeFileSync(join(bin, "git"), '#!/bin/sh\n[ "$1" = rev-parse ] && exit 1\nexit 0\n');
+  writeFileSync(join(bin, "git"), GIT_STUB);
+  const gitTags = join(dir, "git-tags");
+  writeFileSync(gitTags, tagged.map((tag) => `${tag}\n`).join(""));
   chmodSync(join(bin, "pnpm"), 0o755);
   chmodSync(join(bin, "git"), 0o755);
   const workspace = members.map((m) => {
@@ -239,6 +255,7 @@ async function release(members, { installSmoke = "@stackra/app @stackra/cli" } =
       ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request-token",
       STUB_LOG: log,
       STUB_WORKSPACE: join(dir, "workspace.json"),
+      STUB_TAGS: gitTags,
     },
   });
   let out = "";
@@ -251,7 +268,18 @@ async function release(members, { installSmoke = "@stackra/app @stackra/cli" } =
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line));
-  return { status, out, calls, tags: readFileSync(tags, "utf8") };
+  const ndjson = readFileSync(tags, "utf8");
+  const events = ndjson
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .map((event) => {
+      assert.equal(event.type, "git-tag");
+      assert.ok(event.tag.startsWith(`${event.packageName}@`), event.tag);
+      return event.tag;
+    })
+    .sort();
+  return { status, out, calls, tags: ndjson, events };
 }
 
 /** A registry holding a complete release at `version` with `latest` on it. */
@@ -281,6 +309,8 @@ function nextRelease(extra = {}) {
   ];
 }
 const latestOf = (name) => packages.get(name).tags.latest;
+/** The git-tag events a run of the 0.34.0 release should emit: every public package. */
+const ALL_TAGS = NAMES.map((name) => `${name}@0.34.0`);
 
 test("runway-npm: a complete release publishes under staged, then moves latest and drops staged", async () => {
   seed(NAMES, "0.33.0");
@@ -351,8 +381,15 @@ test("runway-npm: a publish that stops part way (0.33.1) leaves latest on the la
     rerun.calls.filter((call) => call.cmd === "publish").map((call) => call.name),
     ["@stackra/csp"],
   );
-  assert.match(rerun.out, /skip @stackra\/app@0\.34\.0: already on the registry/);
+  assert.match(
+    rerun.out,
+    /skip @stackra\/app@0\.34\.0: already on the registry, not tagged; tagging it/,
+  );
   for (const name of NAMES) assert.equal(latestOf(name), "0.34.0", name);
+  // The stopped run's tags were never pushed: the re-run tags what it published as well as what it publishes, so
+  // the release gets every tag, GitHub release, SBOM and sha256sums.txt.
+  assert.deepEqual(run.events.sort(), ["@stackra/app@0.34.0", "@stackra/cli@0.34.0"]);
+  assert.deepEqual(rerun.events, ALL_TAGS);
 });
 
 test("runway-npm: a public package depending on a private workspace package is refused before any publish", async () => {
@@ -393,6 +430,68 @@ test("runway-npm: a release whose smoke install fails does not move latest", asy
     /::error title=Install smoke::installing @stackra\/app@0\.34\.0 @stackra\/cli@0\.34\.0/,
   );
   for (const name of NAMES) assert.equal(latestOf(name), "0.33.0", `${name}: latest did not move`);
+});
+
+test("runway-npm: the re-run after a failed smoke tags every version the stopped run published", async () => {
+  seed(NAMES, "0.33.0");
+  const members = nextRelease({
+    deps: { "@stackra/csp": "workspace:*", "@stackra/ghost": "1.0.0" },
+  });
+  const run = await release(members);
+  assert.equal(run.status, 1);
+  // Every package was published before the smoke stopped the run, so a re-run publishes nothing.
+  for (const name of NAMES) assert.ok("0.34.0" in packages.get(name).versions, name);
+  // The missing dependency appears on the registry; the failed job is re-run on the same commit.
+  packages.set("@stackra/ghost", {
+    versions: { "1.0.0": { name: "@stackra/ghost", version: "1.0.0" } },
+    tags: { latest: "1.0.0" },
+  });
+  const rerun = await release(members);
+  assert.equal(rerun.status, 0, rerun.out);
+  assert.ok(!rerun.calls.some((call) => call.cmd === "publish"), "nothing is republished");
+  assert.deepEqual(
+    rerun.events,
+    ALL_TAGS,
+    "one git-tag event per version, though none was published",
+  );
+  for (const name of NAMES) assert.equal(latestOf(name), "0.34.0", name);
+});
+
+test("runway-npm: the re-run after a failed closure check tags what was published", async () => {
+  seed(NAMES, "0.33.0");
+  // cli 0.34.0 is already on the registry from a run before, pinning a csp version that is not there.
+  packages.set("@stackra/cli", {
+    versions: {
+      "0.33.0": { name: "@stackra/cli", version: "0.33.0" },
+      "0.34.0": {
+        name: "@stackra/cli",
+        version: "0.34.0",
+        dependencies: { "@stackra/csp": "0.33.9" },
+      },
+    },
+    tags: { latest: "0.33.0" },
+  });
+  const run = await release(nextRelease());
+  assert.equal(run.status, 1);
+  assert.match(
+    run.out,
+    /@stackra\/cli@0\.34\.0 depends on @stackra\/csp@0\.33\.9, which the registry does not have/,
+  );
+  for (const name of NAMES) assert.equal(latestOf(name), "0.33.0", `${name}: latest did not move`);
+  packages.get("@stackra/csp").versions["0.33.9"] = { name: "@stackra/csp", version: "0.33.9" };
+  const rerun = await release(nextRelease());
+  assert.equal(rerun.status, 0, rerun.out);
+  assert.deepEqual(rerun.events, ALL_TAGS);
+});
+
+test("runway-npm: a version already on the registry and tagged is skipped with no git-tag event", async () => {
+  seed(NAMES, "0.34.0");
+  packages.get("@stackra/app").versions["0.34.0"].dependencies = { "@stackra/csp": "0.34.0" };
+  const run = await release(nextRelease(), { tagged: ALL_TAGS });
+  assert.equal(run.status, 0, run.out);
+  assert.ok(!run.calls.some((call) => call.cmd === "publish"), "nothing is republished");
+  assert.deepEqual(run.events, [], "nothing to tag: no GitHub release, no SBOM job");
+  assert.match(run.out, /skip @stackra\/app@0\.34\.0: already on the registry and tagged/);
 });
 
 test("runway-npm: latest never moves backwards", async () => {

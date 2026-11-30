@@ -223,7 +223,8 @@ jobs:
           # every workspace dependency each published manifest pins), installs the `install-smoke` packages at the
           # release version in a throwaway consumer, and only then moves `latest`, and finally installs them again as
           # `@latest`. A run that stops anywhere before the move leaves `latest` on the last complete release; a re-run
-          # skips what is published and finishes the move.
+          # skips what is published, tags what the stopped run published but never pushed a tag for, and finishes the
+          # move.
           cat > "$RUNNER_TEMP/registry-publish.sh" <<'SH'
           set -euo pipefail
           # A stalled TLS handshake waited curl's 300 s default and failed run 40891451236: bound each call and
@@ -306,23 +307,34 @@ jobs:
           [ "$refused" -eq 0 ] || { echo "::error title=Release::refused before publishing anything"; exit 1; }
 
           # 2. Publish every version not yet on the registry under `staged`; `latest` does not move here.
+          #    The checkout holds every tag of origin (fetch-depth 0), so a version on the registry without its tag
+          #    was published by a run that stopped before changesets/action pushed the tags (a publish failure, the
+          #    closure check or the install smoke). It is not republished, but it is tagged and gets its git-tag event
+          #    like a new publish, so the re-run that finishes the release also gives it its tag, its GitHub release,
+          #    the signed SBOM and sha256sums.txt (the `sbom` job reads the same list).
           for row in "${public[@]}"; do
             IFS=$'\t' read -r name version dir <<< "$row"
+            tag="${name}@${version}"
             # Versions are immutable (ADR 0453 decision 7): one already there is skipped, never republished.
             if on_registry "$name" "$version"; then
-              echo "skip ${name}@${version}: already on the registry"
-              continue
+              if git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
+                echo "skip ${tag}: already on the registry and tagged"
+                continue
+              fi
+              echo "skip ${tag}: already on the registry, not tagged; tagging it (an earlier run stopped before its tags were pushed)"
+            else
+              exchange "$name"
+              (cd "$dir" && pnpm publish --no-git-checks --access public --provenance --tag "$stage" --registry "$REGISTRY")
+              unset NODE_AUTH_TOKEN
             fi
-            exchange "$name"
-            (cd "$dir" && pnpm publish --no-git-checks --access public --provenance --tag "$stage" --registry "$REGISTRY")
-            unset NODE_AUTH_TOKEN
             # A tag left by an earlier run that published nothing is kept (run 40896627689); a new one is
             # annotated, so it carries its tagger and date (changesets/action has set the git user).
-            git rev-parse -q --verify "refs/tags/${name}@${version}" >/dev/null || git tag -a "${name}@${version}" -m "${name}@${version}"
-            # One git-tag event per publish: the action pushes the tag and creates the GitHub release from it.
-            jq -nc --arg tag "${name}@${version}" --arg name "$name" '{type: "git-tag", tag: $tag, packageName: $name}' \
+            git rev-parse -q --verify "refs/tags/${tag}" > /dev/null || git tag -a "${tag}" -m "${tag}"
+            # One git-tag event per version this run publishes or tags: the action pushes the tag and creates the
+            # GitHub release from it.
+            jq -nc --arg tag "$tag" --arg name "$name" '{type: "git-tag", tag: $tag, packageName: $name}' \
               >> "$CHANGESETS_OUTPUT"
-            echo "New tag: ${name}@${version}"
+            echo "New tag: ${tag}"
           done
 
           # 3. The closure, read back from the registry: every public package at its version, and every workspace

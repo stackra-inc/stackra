@@ -85,7 +85,7 @@ Someone who runs `pnpm add @stackra/app` (or `stackra new`) gets a release whose
 **Acceptance Scenarios**:
 
 1. **Given** a complete release, **When** the publish script runs, **Then** each package is published under `staged`, `latest` moves to the release and `staged` is removed.
-2. **Given** a publish that fails part way (0.33.1), **When** the run stops, **Then** `latest` of every package stays on the last complete release; **When** it is re-run, **Then** it publishes the rest and moves `latest`.
+2. **Given** a publish that fails part way (0.33.1), **When** the run stops, **Then** `latest` of every package stays on the last complete release; **When** it is re-run, **Then** it publishes the rest, emits a git-tag event for every version of the release (those the stopped run published too) and moves `latest`.
 
 ### User Story 2 - A broken release is refused (Priority: P1)
 
@@ -114,6 +114,7 @@ After the release, a throwaway consumer installs `@stackra/app` and `@stackra/cl
 - **EC-01**: a registry `latest` above the release (a re-run of an older release) is never moved backwards; `staged` is still removed.
 - **EC-02**: an `install-smoke` name that is not a public workspace package fails the run before `latest` moves.
 - **EC-03**: a brand-new package has no `latest` until the move sets it.
+- **EC-04**: a run that stops after publishing (closure check, install smoke, `latest` move) pushes no tags; its re-run tags every version on the registry whose tag origin lacks, and skips a version whose tag origin has with no event.
 
 ## Requirements
 
@@ -129,6 +130,7 @@ After the release, a throwaway consumer installs `@stackra/app` and `@stackra/cl
 ### Non-functional Requirements
 
 - **NFR-001**: a re-run SHALL finish a stopped release without republishing a version (ADR 0453 decision 7). Sources: SRC-002
+- **NFR-002**: a re-run SHALL emit one git-tag event (so a tag, a GitHub release, the signed SBOM and `sha256sums.txt`) for every version of the release on the registry whose tag the checkout lacks, published by this run or a stopped one. Sources: SRC-002
 
 ## Acceptance criteria
 
@@ -137,6 +139,7 @@ After the release, a throwaway consumer installs `@stackra/app` and `@stackra/cl
 - **AC-003**: IF a public package depends on a private workspace package THEN THE script SHALL exit 1 before any publish.
 - **AC-004**: IF the release-version install smoke fails THEN THE publish script SHALL exit 1 and leave `latest` unchanged for every package.
 - **AC-005**: WHEN the release completes THE `@latest` install smoke SHALL run and pass.
+- **AC-006**: WHEN a release stopped after publishing (a publish failure, the closure check or the install smoke) is re-run THE run SHALL emit a git-tag event for every public package of the release, and none for a version whose tag origin already has.
 
 ## Success Criteria
 
