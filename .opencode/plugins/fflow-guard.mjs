@@ -1,7 +1,7 @@
 /**
  * Figentra Flow file contract:
  * Purpose: the guard plugin for OpenCode (STA-1945 FR-7): every shell, edit, read, glob and grep call is put to the
- *   repository's guard bundle (`.agents/hooks/fflow-guard.mjs PreToolUse`, which `fflow sync` writes and which runs
+ *   repository's guard bundle (`.agents/hooks/fflow-guard.mjs PreToolUse`, vendored from Figentra Flow 0.11.0, which runs
  *   with no install, A-8) as the Claude Code hook puts it, so both assistants answer to one engine and one set of
  *   preset tables. An ask is a deny here: OpenCode runs unattended (`--auto` approves any ask). A shell command is
  *   decided again with its real working folder just before it runs. The call runs with `STACKRA_EXECUTOR=1`, so the
@@ -66,7 +66,7 @@ export function refusal(root, cwd, action, resource, extra = {}, timeout = TIMEO
   const bundle = join(root, ".agents/hooks/fflow-guard.mjs");
   const closed = (/** @type {string} */ why) =>
     `fflow-guard: ${why}, so the call is denied (OpenCode runs unattended)`;
-  if (!existsSync(bundle)) return closed(`${bundle} is missing; \`fflow sync\` writes it`);
+  if (!existsSync(bundle)) return closed(`${bundle} is missing; restore it with \`git checkout -- .agents/hooks/fflow-guard.mjs\``);
   const r = spawnSync("node", [bundle, "PreToolUse"], {
     cwd,
     input: JSON.stringify({

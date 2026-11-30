@@ -30,7 +30,7 @@ testbed run "<session> <what>" <project-dir> "<command>"
 - The testbed spans several regions. The CLI tries its enabled regions in order and starts a box where there is room,
   so you never pick a region or a box. `--regions a,b` or `STACKRA_TESTBED_REGIONS` overrides the list only for a
   deliberate test of one region.
-- A tool that runs jobs (`fflow gate`) adds `--json`. The job's output then goes to stderr, and stdout gets one line:
+- A tool that runs jobs (`fflow gate run`) adds `--json`. The job's output then goes to stderr, and stdout gets one line:
   `{"region","box","slot","waitSeconds","runSeconds","exitCode"}`. `testbed status --json` gives each region's
   free and startable slots.
 

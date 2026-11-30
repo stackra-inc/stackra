@@ -27,6 +27,10 @@ verifyDepsBeforeRun: warn
 # Default catalog (`catalog:`): shared by many members, no reason to fork a version per topic.
 catalog:
   "@types/node": 26.6.4
+  # Figentra Flow, pinned for the development workflow commands alone (`fflow start`, `spec`, `task`, `plan`,
+  # `review`, `next`, `gate run`, `land`, `clean`, `status`, `linear`) until @stackra/agents ports them (STA-2941).
+  # The spec gate, the trace and the agent sync are `stackra spec gate`, `stackra spec trace` and `stackra agents sync`.
+  "@figentra-oss/flow": 0.11.0
   # YAML reader for repo-owned config (.agents/models.yaml, .mcp.yaml) read by tools/scripts.
   yaml: 2.9.1
   # HTTP client for tools/scripts' GitHub and Linear calls: an Agent with a 30 s connect timeout (STA-302).

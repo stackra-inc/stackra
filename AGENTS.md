@@ -140,7 +140,9 @@ repository or directory.
 ## How work flows
 
 Every change carries a spec in `.agents/specs/` (ADR 0502). `stackra spec gate ci` and `stackra spec trace ci`
-(@stackra/agents, in `pnpm validate`) hold the specs to their stage.
+(@stackra/agents, in `pnpm validate`) hold the specs to their stage. The workflow commands (`fflow start`, `spec`,
+`task`, `plan`, `review`, `next`, `gate run`, `land`, `clean`) are Figentra Flow's, pinned until they are ported
+(ADR 0536); Flow's sync, gate ci and trace are Stackra's now (`pnpm agents:sync`, `pnpm spec:gate`, `pnpm spec:trace`).
 
 - Every branch and pull request carries a linear key (`STA-<n>`); branches are
   `figentra/<key>-<slug>`.

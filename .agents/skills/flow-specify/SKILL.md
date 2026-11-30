@@ -60,8 +60,8 @@ Given that feature description, do this:
    - `mkdir -p FEATURE_DIR`
    - If `FEATURE_DIR/spec.md` exists (`fflow start` created it from the template and committed it), edit it in
      place: never overwrite it
-   - Otherwise print the active spec template with `fflow spec template spec-template` (the repository's
-     `.flow/overrides/` first, then the preset) and write it to `FEATURE_DIR/spec.md` as the starting point
+   - Otherwise print the active spec template with `fflow spec template spec-template` (read from
+     `.agents/templates/`, the preset `flow.config.json` names) and write it to `FEATURE_DIR/spec.md` as the starting point
    - Set `SPEC_FILE` to `FEATURE_DIR/spec.md`
 
    **IMPORTANT**:
