@@ -51,6 +51,7 @@ nonce claim.
 - **P-002**: for every request not marked typed, the header-only signature never lets it through — Validates: FR-005
 - **P-003**: for every typed request, a forged, replayed, stale or host-less header-only signature is the one 401 and the call never runs — Validates: FR-004, FR-006
 - **P-004**: for every Worker without the flag, neither new header is sent — Validates: FR-007
+- **P-005**: for every call `serveTypedCall` serves, its request is marked typed before the guards run — Validates: FR-003
 
 ## Architecture overview
 
