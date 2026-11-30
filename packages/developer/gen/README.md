@@ -637,6 +637,28 @@ does), and every other adopts it as `cluster: { name: "academorix", declared: "e
 `CacheCluster.named("academorix")`. Encore refuses a second `new CacheCluster` of one name ("cache cluster with this
 name already defined"); the `encore-shared-cluster` golden fixture generates two services on one cluster.
 
+A converted app often keeps keyspaces that are not caches (`IntKeyspace` counters, idempotency keys, one-time codes):
+the `Cache` port has no counter, so they stay in the app's own code. List each beside the generated cache, keyed by any
+subject but `cache.entries` / `cache.sets`, with its key pattern and the cluster it lives on:
+
+```ts
+encore: {
+  cluster: { name: "academorix", declared: "elsewhere" }, // the generated cache shares the app's evicting cluster
+  keyspaces: {
+    signup: { name: "tenancy/signup/:bucket/:key/:window", cluster: "academorix", declared: "elsewhere" },
+    codes: { name: "files/upload/:token", cluster: "academorix-strict", declared: "elsewhere" }, // noeviction
+  },
+},
+```
+
+Gen writes no Encore code for them (the app's `new IntKeyspace(...)` stays where it is, on its own cluster), never
+renames them and never refuses them as unknown, with or without the `encore` cache driver. Each is a manifest row with
+`"declared": "elsewhere"` and its `cluster`; its key pattern is locked like any name (a change fails
+`stackra gen --check` with `identity_changed`), while its cluster is recorded, not locked, so a keyspace can move to a
+`noeviction` cluster, starting empty there. One on a generated subject, not `declared: "elsewhere"`, or with a key
+pattern or cluster name Encore refuses is `encore_name_invalid`; two keyspaces with one key pattern on one cluster are
+`encore_name_collision`. A string value still names only the generated keyspaces.
+
 ### Encore cache, secrets and buckets
 
 A service's generated Encore app also declares the resources its runtime drivers run on, each only when it is used

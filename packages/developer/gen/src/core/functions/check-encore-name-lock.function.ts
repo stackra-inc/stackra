@@ -10,10 +10,12 @@
  *          topic, ADR 0305 rule 5); the other fix is to adopt the locked name in `defineService({ encore })`. A cluster's eviction policy is locked
  *          with its name: a changed policy fails too, since Encore would reconfigure the existing cluster.
  * Boundary: pure; reads both manifests' `encore` sections. A resource that disappeared is a removal, not a change.
- *           A resource with no class (the stored schedules' tick) can only be adopted, never `@Renamed`.
+ *           A resource with no class (the stored schedules' tick) can only be adopted, never `@Renamed`. A keyspace the
+ *           app declares itself (STA-2949) locks its key pattern; its cluster is recorded, not locked, so the app can
+ *           move it to another cluster (one-time codes onto a `noeviction` one) knowing its keys start empty there.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: the manifest lock and `@Renamed`); ADR 0305 (rule 5: the event
- *                     version bump); STA-2933; STA-2935.
+ *                     version bump); STA-2933; STA-2935; STA-2949.
  */
 import type { EncoreResource, StackraManifest } from "@stackra/contracts";
 
@@ -69,6 +71,9 @@ function clusterValue(locked: EncoreResource): string {
 function adoptLine(resource: EncoreResource, name: string, locked?: EncoreResource): string {
   if (resource.kind === "cluster" && locked !== undefined)
     return `\`encore: { cluster: ${clusterValue({ ...locked, name })} }\``;
+  // A keyspace the app declares itself is adopted with its cluster and `declared: "elsewhere"` (STA-2949).
+  if (resource.kind === "keyspace" && locked?.declared === "elsewhere")
+    return `\`encore: { keyspaces: { ${JSON.stringify(resource.subject)}: { name: ${JSON.stringify(name)}, cluster: ${JSON.stringify(locked.cluster ?? "")}, declared: "elsewhere" } } }\``;
   const map = MAPS[resource.kind];
   return map === undefined
     ? `\`encore: { ${resource.kind}: ${JSON.stringify(name)} }\``

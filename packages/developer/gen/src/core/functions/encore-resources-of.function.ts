@@ -15,12 +15,17 @@
  *           resources only of a service runway runs on the `encore` cache driver (`usesEncoreCache`), and a secret is
  *           one of each `@Secret` name it reads (`encoreSecretNames`, STA-2935); an adopted name for one it lacks is
  *           refused as unknown. An adopted cluster must state its eviction policy or `declared: "elsewhere"`
- *           (`encore_name_invalid`): a policy is never assumed for an existing cluster. Nothing for a member that is
+ *           (`encore_name_invalid`): a policy is never assumed for an existing cluster. A keyspace the app declares
+ *           itself (`keyspaces: { "<subject>": { name, cluster, declared: "elsewhere" } }`, STA-2949: counters,
+ *           idempotency keys, one-time codes) is a locked row with its cluster, whether or not the service runs the
+ *           `encore` cache driver; gen declares, renames and refuses none of them, but refuses one on a generated
+ *           subject, one not declared elsewhere, or a name or cluster Encore would refuse (`encore_name_invalid`), and
+ *           two keyspaces with one key pattern on one cluster (`encore_name_collision`). Nothing for a member that is
  *           not a service.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: locked identities, `@Renamed` and refusals with a fix); ADR 0091
  *                     (the generated Encore app); ADR 0238 (decision 1: one database per service); STA-2933;
- *                     STA-2935.
+ *                     STA-2935; STA-2949.
  */
 import type { EncoreNames, EncoreResource, StackraManifest } from "@stackra/contracts";
 
@@ -48,6 +53,8 @@ interface Subject {
   readonly class?: string;
   /** The topic subject a subscription is on: two subscriptions collide only on one topic. */
   readonly topic?: string;
+  /** A keyspace the app declares itself (STA-2949): recorded and locked, never declared by gen. */
+  readonly app?: true;
 }
 
 /** The kinds in the order the section lists them, with the `defineService({ encore })` map each adopts from. */
@@ -145,6 +152,9 @@ function subjectsOf(ir: MemberIR, manifest: StackraManifest): Subject[] {
     subjects.push({ kind: "cluster", subject: "cache" });
     for (const keyspace of KEYSPACES) subjects.push({ kind: "keyspace", subject: keyspace });
   }
+  // oxlint-disable-next-line unicorn/no-array-sort -- sorts a fresh key array; toSorted is ES2023 and the base lib is ES2022
+  for (const subject of Object.keys(appKeyspacesOf(ir.encore ?? {})).sort())
+    subjects.push({ kind: "keyspace", subject, app: true });
   for (const bucket of encoreBucketsOf(ir))
     subjects.push({ kind: "bucket", subject: bucket.key, class: bucket.class });
   for (const name of encoreSecretNames(ir)) subjects.push({ kind: "secret", subject: name });
@@ -154,6 +164,67 @@ function subjectsOf(ir: MemberIR, manifest: StackraManifest): Subject[] {
 /** Whether a value is a plain object: a map of subjects to names. */
 function isMap(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The keyspaces the app declares itself: each `keyspaces` row whose value is an object, by subject. */
+function appKeyspacesOf(
+  names: EncoreNames,
+): Readonly<Record<string, Readonly<Record<string, unknown>>>> {
+  const map: unknown = names.keyspaces;
+  if (!isMap(map)) return {};
+  const rows: Record<string, Readonly<Record<string, unknown>>> = {};
+  for (const [subject, value] of Object.entries(map)) if (isMap(value)) rows[subject] = value;
+  return rows;
+}
+
+/** The refusals of one keyspace the app declares itself: a generated subject, not elsewhere, a bad name or cluster. */
+function appKeyspaceRefusals(subject: string, row: Readonly<Record<string, unknown>>): GenError[] {
+  const at = `encore.keyspaces.${subject}`;
+  const shape =
+    'write `keyspaces: { "<subject>": { name: "<key pattern>", cluster: "<cluster>", declared: "elsewhere" } }` ' +
+    "with the key pattern and cluster the app declares";
+  if ((KEYSPACES as readonly string[]).includes(subject))
+    return [
+      refusal(
+        "encore_name_invalid",
+        at,
+        `\`${subject}\` is a keyspace gen declares for the \`encore\` cache driver; it cannot be declared elsewhere`,
+        `adopt its key pattern as a string (\`keyspaces: { ${JSON.stringify(subject)}: "<key pattern>" }\`), or key the app's own keyspace by another subject`,
+      ),
+    ];
+  const errors: GenError[] = [];
+  if (row["declared"] !== "elsewhere")
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        `${at}.declared`,
+        `\`${at}\` is an object but not \`declared: "elsewhere"\`; gen declares only the cache's own keyspaces`,
+        shape,
+      ),
+    );
+  const name = row["name"];
+  const pattern = ENCORE_NAME_RULES["app keyspace"];
+  if (typeof name !== "string" || !(pattern?.test(name) ?? false))
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        `${at}.name`,
+        `the key pattern ${JSON.stringify(name)} of \`${subject}\` is not one Encore accepts`,
+        `write the key pattern exactly as the app declares it, matching ${String(pattern)}`,
+      ),
+    );
+  const cluster = row["cluster"];
+  const rule = ENCORE_NAME_RULES["cluster"];
+  if (typeof cluster !== "string" || !(rule?.test(cluster) ?? false))
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        `${at}.cluster`,
+        `the cluster ${JSON.stringify(cluster)} of \`${subject}\` is not a cluster name Encore accepts`,
+        `name the \`CacheCluster\` the keyspace lives on (\`"academorix-strict"\`), matching ${String(rule)}`,
+      ),
+    );
+  return errors;
 }
 
 /** The adopted cluster's refusals: not `{ name, evictionPolicy }` or `{ name, declared: "elsewhere" }`. */
@@ -227,7 +298,9 @@ function adoptedOf(names: EncoreNames, kind: string, subject: string): unknown {
   if (kind === "cluster") return isMap(names.cluster) ? names.cluster["name"] : names.cluster;
   const map = KINDS.find((row) => row.kind === kind)?.map;
   const entries: unknown = map === undefined ? undefined : names[map];
-  return isMap(entries) && Object.hasOwn(entries, subject) ? entries[subject] : undefined;
+  const value = isMap(entries) && Object.hasOwn(entries, subject) ? entries[subject] : undefined;
+  // A keyspace the app declares itself is an object; its row is built from it, never named like a generated one.
+  return kind === "keyspace" && isMap(value) ? undefined : value;
 }
 
 /**
@@ -302,7 +375,22 @@ export function encoreResourcesOf(
   }
 
   const resources: EncoreResource[] = [];
+  const appKeyspaces = appKeyspacesOf(names);
   for (const row of subjects) {
+    const app = row.app === true ? appKeyspaces[row.subject] : undefined;
+    if (app !== undefined) {
+      const refused = appKeyspaceRefusals(row.subject, app);
+      errors.push(...refused);
+      resources.push({
+        kind: "keyspace",
+        subject: row.subject,
+        name: String(app["name"]),
+        adopted: true,
+        declared: "elsewhere",
+        cluster: String(app["cluster"]),
+      });
+      continue;
+    }
     const adopted = adoptedOf(names, row.kind, row.subject);
     const rule = ENCORE_NAME_RULES[row.kind];
     if (adopted !== undefined && (typeof adopted !== "string" || !(rule?.test(adopted) ?? false)))
@@ -327,9 +415,14 @@ export function encoreResourcesOf(
   }
 
   // Two resources of one kind on one name would be one Encore resource; subscriptions only clash on one topic.
+  // Keyspaces collide only on one cluster: the generated ones live on the cache cluster, the app's on their own.
+  const cacheCluster = resources.find((resource) => resource.kind === "cluster")?.name;
   const owners = new Map<string, string>();
   for (const [index, resource] of resources.entries()) {
-    const topic = subjects[index]?.topic;
+    const topic =
+      resource.kind === "keyspace"
+        ? `on ${resource.cluster ?? cacheCluster ?? ""}`
+        : subjects[index]?.topic;
     const slot = `${resource.kind} ${topic === undefined ? "" : `${topic} `}${resource.name}`;
     const holder = owners.get(slot);
     if (holder === undefined) {
