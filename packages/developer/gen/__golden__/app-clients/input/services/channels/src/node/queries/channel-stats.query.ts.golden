@@ -1,0 +1,17 @@
+import { HttpMethod } from "@stackra/contracts";
+import { Query } from "@stackra/actions";
+
+import { ChannelStatsInput } from "#node/schemas/channel-stats-input.schema";
+import { PublishChannelsOutput } from "#node/schemas/publish-channels-output.schema";
+
+// A read addressed by two arguments: the channel in the path and a filters object in the query string. Its client keys
+// and sends both, and the app's useQuery waits until the channel is picked.
+export class ChannelStatsQuery extends Query({
+  key: "channels.stats",
+  actors: ["user"],
+  endpoint: { method: HttpMethod.Get, path: "/app/channels/:channelId/stats" },
+}) {
+  async handle(input: ChannelStatsInput): Promise<PublishChannelsOutput> {
+    return PublishChannelsOutput.create({ status: "live" });
+  }
+}

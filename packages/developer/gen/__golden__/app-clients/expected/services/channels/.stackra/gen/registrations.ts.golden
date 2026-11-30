@@ -13,6 +13,8 @@ import "#stackra/schemas/channels";
 import { ChannelsPermissions } from "#node/access/channels.permissions";
 import { PublishChannelsAction } from "#node/actions/publish-channels.action";
 import { ChannelsPublished } from "#node/events/channels-published.event";
+import { ChannelStatsQuery } from "#node/queries/channel-stats.query";
+import { ChannelStatsInput } from "#node/schemas/channel-stats-input.schema";
 import { PublishChannelsInput } from "#node/schemas/publish-channels-input.schema";
 import { PublishChannelsOutput } from "#node/schemas/publish-channels-output.schema";
 import { registerActions } from "@stackra/actions";
@@ -29,4 +31,5 @@ registerPermissions([
 
 registerActions([
   { type: PublishChannelsAction, key: "channels.channels.publish@1", permission: "channels.channels.publish", risk: "L2", input: PublishChannelsInput, output: PublishChannelsOutput },
+  { type: ChannelStatsQuery, key: "channels.channels.stats@1", permission: "channels.channels.read", risk: "L0", input: ChannelStatsInput, output: PublishChannelsOutput },
 ]);

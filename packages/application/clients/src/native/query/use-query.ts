@@ -13,8 +13,8 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
 
+import type { QueryInput } from "#core/types/query-input.type";
 import type { QueryRef } from "#core/types/query-ref.type";
-import type { RefInput } from "#core/types/ref-input.type";
 import type { RefOutput } from "#core/types/ref-output.type";
 import { focusFromAppState } from "#native/functions/focus-from-app-state.function";
 import { useQuery as useSharedQuery } from "#react/query/use-query";
@@ -22,7 +22,8 @@ import type { UseQueryOptions } from "#react/query/use-query-options.type";
 import type { UseQueryResult } from "#react/query/use-query-result.type";
 
 /**
- * The answer of `query` for `input`, refetched when the app returns to the foreground.
+ * The answer of `query` for `input`, refetched when the app returns to the foreground; it waits while a route `:param`
+ * of the input is not there yet.
  *
  * @throws Error outside a `ContainerProvider` whose container binds `ClientTransport` and `ServerStateCache`.
  * @example
@@ -31,7 +32,7 @@ import type { UseQueryResult } from "#react/query/use-query-result.type";
  */
 export function useQuery<Q extends QueryRef>(
   query: Q,
-  input: RefInput<Q>,
+  input: QueryInput<Q>,
   options: UseQueryOptions = {},
 ): UseQueryResult<RefOutput<Q>> {
   useEffect(() => {
