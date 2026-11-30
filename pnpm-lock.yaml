@@ -210,9 +210,6 @@ catalogs:
     '@faker-js/faker':
       specifier: 10.6.0
       version: 10.6.0
-    '@figentra-oss/flow':
-      specifier: 0.11.0
-      version: 0.11.0
     '@google-cloud/storage':
       specifier: 8.4.0
       version: 8.4.0
@@ -754,9 +751,9 @@ importers:
       '@commitlint/cli':
         specifier: catalog:release
         version: 21.2.3(@types/node@26.6.4)(conventional-commits-parser@7.1.3)(typescript@6.0.3)
-      '@figentra-oss/flow':
-        specifier: 'catalog:'
-        version: 0.11.0(@types/react@19.3.0)(cac@7.1.0)(commander@14.0.3)(react-devtools-core@6.1.5)(react@19.3.0)
+      '@stackra/agents':
+        specifier: workspace:*
+        version: link:packages/developer/agents
       '@stackra/commitlint-config':
         specifier: workspace:*
         version: link:packages/tooling/commitlint
@@ -4324,6 +4321,52 @@ importers:
         specifier: catalog:quality
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.3)(jsdom@30.1.0(@noble/hashes@1.8.0))(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
+  packages/developer/agents:
+    dependencies:
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@stackra/contracts':
+        specifier: workspace:*
+        version: link:../../foundation/contracts
+      '@stackra/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@stackra/tsdown-config':
+        specifier: workspace:*
+        version: link:../../tooling/tsdown
+      '@stackra/typescript-config':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      '@stackra/vitest-config':
+        specifier: workspace:*
+        version: link:../../tooling/vitest
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
+      '@vitest/coverage-v8':
+        specifier: catalog:quality
+        version: 5.0.3(vitest@5.0.5)
+      oxfmt:
+        specifier: catalog:quality
+        version: 0.71.0
+      oxlint:
+        specifier: catalog:quality
+        version: 1.86.0
+      tsdown:
+        specifier: catalog:build
+        version: 0.23.1(oxc-resolver@11.24.2)(typescript@7.0.2)
+      typescript:
+        specifier: catalog:build
+        version: 7.0.2
+      vitest:
+        specifier: catalog:quality
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.3)(jsdom@30.1.0(@noble/hashes@1.8.0))(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
+
   packages/developer/brand-kit:
     dependencies:
       '@resvg/resvg-wasm':
@@ -4375,6 +4418,9 @@ importers:
 
   packages/developer/cli:
     dependencies:
+      '@stackra/agents':
+        specifier: workspace:*
+        version: link:../agents
       '@stackra/config':
         specifier: workspace:*
         version: link:../../foundation/config
@@ -4585,12 +4631,6 @@ importers:
       vitest:
         specifier: catalog:quality
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(@vitest/coverage-v8@5.0.3)(jsdom@30.1.0(@noble/hashes@1.8.0))(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
-
-  packages/developer/flow-preset:
-    devDependencies:
-      '@figentra-oss/flow':
-        specifier: 'catalog:'
-        version: 0.11.0(@types/react@19.3.0)(cac@7.1.0)(commander@14.0.3)(react-devtools-core@6.1.5)(react@19.3.0)
 
   packages/developer/gen:
     dependencies:
@@ -11745,11 +11785,6 @@ packages:
     resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
 
-  '@figentra-oss/flow@0.11.0':
-    resolution: {integrity: sha512-Qlf7wO+VGrZ8A+zNiOW1zkAAUr9gVH3+fN1o17L28pGLHfI0HBIhY7ezHlhp0Snf9RGwUK0/4d+G+8ArODpIpA==}
-    engines: {node: '>=24.0.0'}
-    hasBin: true
-
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
 
@@ -14177,28 +14212,6 @@ packages:
 
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
-
-  '@stackra/console@0.21.0':
-    resolution: {integrity: sha512-V72/W/dFtjhtu4n/k/zmZXiC9ZjPtWC7wVzMY4m7v1KpmvabP5YH3r+Nnzr581dvJLdPGQAbof2NYhxuuM5ohw==}
-    engines: {node: '>=24.0.0'}
-    hasBin: true
-
-  '@stackra/container@0.21.0':
-    resolution: {integrity: sha512-1cE91NqQsM+jxK333iXALsTxaQKNfRJikeHVWOUliiUTv9febLdJ1IFzgP2nWKMzP8MbrzXvkFnb4ENp8S//jw==}
-    engines: {node: '>=24.0.0'}
-    peerDependencies:
-      react: 19.3.0
-    peerDependenciesMeta:
-      react:
-        optional: true
-
-  '@stackra/contracts@0.21.0':
-    resolution: {integrity: sha512-mgtEAZdvt6sG59KqUN6xVxibVHtV3j0JnryzTwYuzDDdEB5R79YrYuPZIYmNay/m6yPUWi960yMXIKDaRKRGJg==}
-    engines: {node: '>=24.0.0'}
-
-  '@stackra/validation@0.21.0':
-    resolution: {integrity: sha512-ZZTT7AUxwOE/IZzCB5MVRJpSY+rNiDcZTa+RR+2Dl+WVWtoKNJYy5DDGotEC4EACzaE3s1H1rP8rPwDP5otflg==}
-    engines: {node: '>=24.0.0'}
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -21380,22 +21393,27 @@ packages:
   yuku-analyzer@0.19.0:
     resolution: {integrity: sha512-Iu7DV5cWOQ3ERSA7oBquz/RT5IEGsUyUeCivYs9lQaZ4nSjM31yD17mH616JKcTyVoVWYivsFZ+twT3UyBosTA==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-ast@0.19.0:
     resolution: {integrity: sha512-PyCsiScaelhxBGzL8dyeJkLqvRZycoh78R31Vrt/WqYrm0hMFoKwIw/X7Dx5mBKLWAMlV9I9HEyBOHnj2gZVyw==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-codegen@0.19.0:
     resolution: {integrity: sha512-uymAKHjDuaP4BEpkXC/BSLz4DUEF5oArZ5AuD3888nb2miChjWSgpPdojEJxm3pjpXkgUaCRJQyNAbnMN33wHg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-core@0.19.0:
     resolution: {integrity: sha512-kYK9e1XdfirNhkipzW0wmMcSWcVF/CWnuugodfVYRCUwvoBefweL9HzB96OiKEhsx78V5WbUxbJqlizMX869Qg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-parser@0.19.0:
     resolution: {integrity: sha512-XrBh9ZiQK5mJVRxZBAvD6LwRyAYrK3MFtH3+onyuxFL5hFD44EC3QOmIC1FjTj6H2MMwq46/NAI+NZxLZPZgxg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   zbsearch@4.0.2:
     resolution: {integrity: sha512-ma4P7eyXSX5kNPU7yJvCyqa/X8E8aA90Fyd/vMz2K2wFhb4i+Yw1Qezo8/X8hNVzot3+oq5XmwgMcKcFgMOz4Q==}
@@ -24826,19 +24844,6 @@ snapshots:
 
   '@faker-js/faker@10.6.0': {}
 
-  '@figentra-oss/flow@0.11.0(@types/react@19.3.0)(cac@7.1.0)(commander@14.0.3)(react-devtools-core@6.1.5)(react@19.3.0)':
-    dependencies:
-      '@stackra/console': 0.21.0(@types/react@19.3.0)(cac@7.1.0)(commander@14.0.3)(react-devtools-core@6.1.5)
-      '@stackra/validation': 0.21.0(react@19.3.0)
-      undici: 8.12.2
-    transitivePeerDependencies:
-      - '@types/react'
-      - cac
-      - citty
-      - commander
-      - react
-      - react-devtools-core
-
   '@floating-ui/core@1.8.0':
     dependencies:
       '@floating-ui/utils': 0.2.12
@@ -27594,38 +27599,6 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
 
   '@speed-highlight/core@1.2.24': {}
-
-  '@stackra/console@0.21.0(@types/react@19.3.0)(cac@7.1.0)(commander@14.0.3)(react-devtools-core@6.1.5)':
-    dependencies:
-      '@bomb.sh/tab': 0.0.22(cac@7.1.0)(commander@14.0.3)
-      '@clack/prompts': 1.8.1
-      '@stackra/container': 0.21.0(react@19.3.0)
-      '@stackra/contracts': 0.21.0
-      '@stackra/validation': 0.21.0(react@19.3.0)
-      ink: 8.0.0(@types/react@19.3.0)(react-devtools-core@6.1.5)(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - cac
-      - citty
-      - commander
-      - react-devtools-core
-
-  '@stackra/container@0.21.0(react@19.3.0)':
-    dependencies:
-      '@stackra/contracts': 0.21.0
-    optionalDependencies:
-      react: 19.3.0
-
-  '@stackra/contracts@0.21.0': {}
-
-  '@stackra/validation@0.21.0(react@19.3.0)':
-    dependencies:
-      '@stackra/container': 0.21.0(react@19.3.0)
-      '@stackra/contracts': 0.21.0
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - react
 
   '@standard-schema/spec@1.1.0': {}
 

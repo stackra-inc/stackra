@@ -17,7 +17,7 @@ permissions:
     effect: deny
 ---
 
-<!-- generated from .agents/agents/i18n-steward.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/i18n-steward.md by stackra agents sync — edit the source, not this file -->
 
 # i18n-steward
 

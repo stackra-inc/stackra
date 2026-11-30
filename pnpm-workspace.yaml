@@ -27,10 +27,6 @@ verifyDepsBeforeRun: warn
 # Default catalog (`catalog:`): shared by many members, no reason to fork a version per topic.
 catalog:
   "@types/node": 26.6.4
-  # Figentra Flow, the spec gates and the development workflow (ADR 0503), from the Figentra registry's open
-  # @figentra-oss scope (.npmrc). It replaces tools/scripts' spec-gate, spec-trace, spec-parse, spec-linear and
-  # speckit-sync, which remain as thin shims for the hooks, setup-plan.sh and the docs that name them.
-  "@figentra-oss/flow": 0.11.0
   # YAML reader for repo-owned config (.agents/models.yaml, .mcp.yaml) read by tools/scripts.
   yaml: 2.9.1
   # HTTP client for tools/scripts' GitHub and Linear calls: an Agent with a 30 s connect timeout (STA-302).

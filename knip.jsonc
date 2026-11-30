@@ -120,13 +120,6 @@
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": ["@electric-sql/pglite-postgis"],
     },
-    // The preset ships data only (agents, rules, skills), no source. @figentra-oss/flow: the dev dependency installs
-    // its own peer (Flow) in the workspace, so the preset resolves where Flow reads it; nothing imports it.
-    "packages/developer/flow-preset": {
-      "entry": [],
-      "project": [],
-      "ignoreDependencies": ["@figentra-oss/flow"],
-    },
     // The docs app scaffold template (`stackra new app:docs`), a knip workspace only so its `mint: catalog:docs` counts
     // as the docs catalog's reference; it is never installed, so its own dependencies read as unused. A Fumadocs
     // template replaces it (STA-2664); then the `mint` entry and this block go.
