@@ -6,8 +6,9 @@
 
 A new package, `@stackra/agents`, ports Figentra Flow 0.11.0's spec gate, trace and assistant projection as Stackra
 code: pure rules in `.` and the repository runners in `./node`. The CLI's `spec gate`, `spec trace`, `agents sync` and
-`agents check` call it. The repository drops `.flow/`, `flow.config.json`, `@figentra-oss/flow` and
-`packages/developer/flow-preset`; their sources live in `.agents/`.
+`agents check` call it. The repository drops `.flow/`'s tracked files and `packages/developer/flow-preset`; their
+sources live in `.agents/`. `@figentra-oss/flow` stays pinned at 0.11.0 for the workflow commands alone, with a
+minimal `flow.config.json` (ADR 0536 decision 4), until STA-2790 ports them.
 
 ## Technical Context
 
@@ -28,7 +29,7 @@ TypeScript on Node 24; `yaml` and `zod` from the catalog; vitest. No network, no
 | Versions and catalogs                 | PASS   | catalog versions; changesets for agents, cli and repo-checks      |
 | Deploy modes (ADR 0076)               | PASS   | same in all three                                                 |
 | Licence tier (ADR 0077)               | PASS   | free, MIT                                                         |
-| Docs and ADRs                         | PASS   | the agents docs pages; the ADR draft in this folder               |
+| Docs and ADRs                         | PASS   | the agents docs pages; ADR 0536; 0503 and 0510 marked amended     |
 
 ## Deploy modes
 
@@ -155,5 +156,5 @@ repository differs from Flow's only in the marker line.
 
 ## Rollout
 
-One pull request. The template repository follows in its own. Figentra Flow's workflow commands stay with Figentra's
-machines.
+One pull request. The template repository follows in its own. Figentra Flow's workflow commands stay, pinned, until
+STA-2790 ports them; `no-flow-install.test.mjs` keeps every agent source on the commands that exist.
