@@ -37,6 +37,12 @@ converted fixture.
   `packages/runtime/app/src/server/functions/serve-guarded-call.function.ts` (the order of checks a call runs through),
   ADR 0437 (server-check order), ADR 0098 (the actor from the credential), ADR 0209 (token forwarding)
 - FR-010: ADR 0294 (decision 22: a refusal carries its fix)
+- FR-012: `packages/developer/repo-checks/src/node/functions/check-encore-service.function.ts` (the tsconfig paths a
+  service may carry), `packages/developer/cli/src/node/encore/functions/prepare-encore-service.function.ts` (what
+  `stackra encore:prepare` rewrites), Encore's bundler (it resolves `~encore/*` only through a tsconfig path)
+- FR-013: `packages/runtime/app/src/server/functions/api-cache-control.function.ts` (`apiCacheControl`), ADR 0325
+  (rule 22), the CTO's rulings of 2026-11-30 on PR #1210 (every authenticated typed answer is `private, no-store`;
+  an anonymous one `no-store`), Encore's `Header<"Cache-Control">` response fields (`encore.dev/api`)
 - FR-002, FR-011: the Window C example (Academorix branch `feat/stackra-gen-example-2026-11-30` at `ed1845a76`, `@stackra`
   0.33.0): gen wrote `api.raw` with `expose: true, auth: false` answered by `answerCall`
 
@@ -55,7 +61,9 @@ converted fixture.
   `@stackra/gen` exports `checkEncoreEndpoints`; `@stackra/repo-checks/node` exports `ENCORE_GEN_PATHS`. A service
   tsconfig may now carry `"~encore/*": ["./encore.gen/*"]` beside its imports paths (validate accepts it, prepare keeps
   it). New gen refusal codes: `encore_endpoints_invalid`, `encore_actor_unresolved`, `encore_typed_tsconfig_path`,
-  `encore_typed_stream`, `encore_typed_shape`, `encore_typed_query_shape`.
+  `encore_typed_stream`, `encore_typed_shape`, `encore_typed_query_shape`, `encore_typed_reserved_field`. A typed
+  endpoint answers `<Output>Answer` (its output plus `cacheControl: Header<"Cache-Control">`), so its Encore client
+  reads `cacheControl` from the response header.
 - **Cross-service events**: none
 - **Tenancy and data**: in typed mode the call's actor, and with it the tenant (`scopeId`), comes only from the auth data
   the app's own Encore auth handler returned, mapped by the function the service names; never from a body field, a
@@ -126,11 +134,25 @@ actor that function maps from the auth data, in the auth data's tenant.
    or `encore_actor_unresolved`.
 5. **Given** a typed service whose `tsconfig.json` does not map `~encore/*` to `./encore.gen/*`, **Then**
    `encore_typed_tsconfig_path` (Encore's bundler resolves the generated `~encore/auth` import only through it).
+6. **Given** an output with a field named `cacheControl`, **Then** `encore_typed_reserved_field` (the answer type sends
+   that field as the `Cache-Control` header).
+
+### User Story 4 - A typed answer is never cached as shared data (Priority: P1)
+
+A typed endpoint behind the app's auth handler answers tenant data, so ADR 0325 rule 22 applies to it as to a raw one.
+
+**Acceptance Scenarios**:
+
+1. **Given** an authenticated caller, **When** a typed call succeeds, **Then** the answer carries
+   `Cache-Control: private, no-store`.
+2. **Given** an anonymous caller with no credential, **When** an anonymous-allowing typed call succeeds, **Then** the
+   answer carries `Cache-Control: no-store`.
 
 ### Edge Cases
 
 - **EC-01**: A typed service's controllers stay raw (`answerCall`, `CallAuthenticator`): they are hand-written HTTP.
-- **EC-02**: An action without input is `api({ ... }, (): Promise<Output> => ...)`; without output, `Promise<void>`.
+- **EC-02**: An action without input is `api({ ... }, (): Promise<OutputAnswer> => ...)`; without output, its answer
+  type is `NoContentAnswer` (the `Cache-Control` header alone, an empty body).
 - **EC-03**: Two schemas of one class name are both named with their module first; a class whose name a wire type took
   is imported under an alias.
 - **EC-04**: A hosted package's entry is typed from its package's manifest schemas.
@@ -162,12 +184,15 @@ actor that function maps from the auth data, in the auth data's tenant.
   the error envelope as its details; the output SHALL be the JSON a raw adapter sends.
 - **FR-009**: THE path parameters SHALL win over the parsed input.
 - **FR-010**: Gen SHALL refuse `encore_endpoints_invalid`, `encore_actor_unresolved`, `encore_typed_stream`,
-  `encore_typed_shape` and `encore_typed_query_shape` as described in User Story 3.
+  `encore_typed_shape`, `encore_typed_query_shape` and `encore_typed_reserved_field` as described in User Story 3.
 - **FR-011**: On a converted fixture `encore gen client` SHALL print the same bytes for the hand-written and the
   generated service.
 - **FR-012**: Gen SHALL refuse a typed service whose `tsconfig.json` lacks `"~encore/*": ["./encore.gen/*"]`
   (`encore_typed_tsconfig_path`); `stackra validate --repository` SHALL accept that exact entry beside the imports
   paths and `stackra encore:prepare` SHALL keep it.
+- **FR-013**: EVERY successful typed answer SHALL carry `Cache-Control` through its answer type's
+  `cacheControl: Header<"Cache-Control">` field: `private, no-store` WHEN the actor is verified or the request carries
+  an `Authorization` header or a cookie (ADR 0325 rule 22), `no-store` otherwise.
 
 ## Acceptance criteria _(mandatory for a tiered spec, ADR 0502)_
 
@@ -180,6 +205,10 @@ actor that function maps from the auth data, in the auth data's tenant.
 - **AC-005**: WHEN the converted fixture runs `encore gen client` THE client SHALL be byte-identical to the
   hand-written app's.
 - **AC-006**: WHEN no section is set THE generated files SHALL be byte-identical to before (every existing golden).
+- **AC-007**: WHEN an authenticated typed call succeeds THE answer SHALL carry `Cache-Control: private, no-store`, and
+  an anonymous one with no credential `Cache-Control: no-store`.
+- **AC-008**: WHEN a typed service declares a call a typed endpoint cannot carry, a malformed section or no `~encore/*` path THE gen SHALL refuse it with the matching code and its fix.
+- **AC-009**: WHEN a typed service maps `~encore/*` to `./encore.gen/*` in its `tsconfig.json` THE repository check SHALL accept it and `stackra encore:prepare` SHALL keep it.
 
 ## Success Criteria _(mandatory)_
 
@@ -194,6 +223,9 @@ actor that function maps from the auth data, in the auth data's tenant.
 - **SC-005**: on box 2, `encore gen client` on the hand-written and the converted app prints identical bytes, and a real
   Encore run of a typed demo service shows the auth handler's actor and tenant reaching the pipeline — verified by:
   manual (proof logs)
+- **SC-006**: `serve-typed-call.function.test.ts` and `emit-encore-api.function.test.ts` prove FR-013 and fail without
+  the header; a real Encore run answers every authenticated 200 with `Cache-Control: private, no-store` — verified by:
+  unit and manual (proof logs)
 
 ## Compatibility and migration
 
@@ -212,8 +244,17 @@ actor that function maps from the auth data, in the auth data's tenant.
   `answerTyped` sets from `serveTypedCall`: `private, no-store` for every authenticated answer (ADR 0325 rule 22, a
   verified actor or a signed-in request through `apiCacheControl`) and `no-store` for an anonymous one, since a typed
   endpoint states no cache profile and Encore's generated client requires the header on every answer. An output field
-  named `cacheControl` is refused (`encore_typed_reserved_field`). A refusal (`APIError`) carries no `Cache-Control`;
-  its envelope holds no record data.
+  named `cacheControl` is refused (`encore_typed_reserved_field`).
+- **R-4 (known limit)**: our own refusals of a typed call (the 400 and 403 `APIError`s `answerTyped` throws) carry no
+  `Cache-Control`, although the CTO ruled on 2026-11-30 that they send `private, no-store`. Encore 1.58.8 gives a typed
+  endpoint no way to set a header on an error: `APIError` takes only a code, a message, a cause and details
+  (`encore.dev/api/error.ts`), and a middleware's `HandlerResponse.header` applies only to a successful answer. The one
+  workaround, a service middleware that catches the `APIError` and answers a `HandlerResponse` with the status override
+  and the header, was run on box 2 (`/work/stackra-b2/wt/2934cc-probe2.sh`): the header is sent, but the body is
+  re-encoded against the endpoint's answer type (`{}`, the error envelope lost) and Encore records the call as
+  `code=ok`, so the client, the dashboard and the error metrics would all misread the refusal. It is not shipped. Encore's
+  own 401 (the auth handler's refusal) does answer `private, no-store`; a refusal envelope holds no record data. Revisit
+  when Encore lets an `APIError` carry headers.
 - **R-3**: An anonymous typed call gets a new visitor id each call (no signed visitor cookie can be set on a typed
   answer).
 
@@ -233,7 +274,8 @@ None.
 
 ## Amendments
 
-None.
+- 2026-11-30 · Claude (STA-2934 session) · FR-013, User Story 4, AC-007 to AC-009, SC-006 and R-4 added after the CTO's
+  `Cache-Control` rulings on PR #1210; FR-010 and User Story 3 name `encore_typed_reserved_field`.
 
 ## Status history
 

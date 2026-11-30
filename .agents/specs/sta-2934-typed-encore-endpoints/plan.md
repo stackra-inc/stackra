@@ -50,12 +50,17 @@ typed endpoint cannot carry. Raw mode is untouched: the action and controller ta
 
 ## Correctness properties
 
-- **P-001**: for every typed call, the actor `execute` receives is the mapped auth-data actor, or a new anonymous
-  visitor only when the call lists the anonymous actor; otherwise the call does not run — Validates: FR-006, FR-007
+- **P-001**: for every typed call, the actor `execute` receives is the mapped auth-data actor, or a new anonymous visitor only when the call lists the anonymous actor; otherwise the call does not run — Validates: FR-006, FR-007
 - **P-002**: for every typed call with an edge-signed tenant, an actor of another tenant never runs — Validates: FR-007
 - **P-003**: for every refusal kind, the Encore code is defined and the envelope is the refusal's — Validates: FR-008
 - **P-004**: for every member without the section, the generated tree equals the raw one — Validates: FR-005
 - **P-005**: for every typed endpoint, the path parameters override same-named input fields — Validates: FR-009
+- **P-006**: for every `defineService` call, the IR's `encoreEndpoints` holds the section's mode and actor as written, and none when the section is absent — Validates: FR-001
+- **P-007**: for every typed action or query with an endpoint, the endpoints file holds one `api<Input, OutputAnswer>()` with the entry's method and path, `auth: true` unless the entry lists the anonymous actor, typed by wire types written into the same file, running the action pipeline through `answerTyped` — Validates: FR-002, FR-003
+- **P-008**: for every typed endpoint, wire type and answer type, no comment precedes its declaration — Validates: FR-004
+- **P-009**: for every typed service with a call a typed endpoint cannot carry, a malformed section or no `~encore/*` path, gen answers the matching refusal code with its fix, and the repository check and `stackra encore:prepare` accept and keep that exact path — Validates: FR-010, FR-012
+- **P-010**: for every converted fixture, `encore gen client` prints the same bytes for the hand-written and the generated service — Validates: FR-011
+- **P-011**: for every successful typed call, the answer's `Cache-Control` is `private, no-store` when the actor is verified or the request signed in, and `no-store` otherwise — Validates: FR-013
 
 ## Architecture overview
 
@@ -71,25 +76,34 @@ and typed endpoints) and `emitEncoreHttp` (+ `encoreTypedBridge`). Runtime: the 
 - `encoreWireTypes`, `schemaKeyOf`, `encoreSchemasOf` (gen): the wire types.
 - `emitEncoreApi`, `emitEncoreHttp`, `encoreTypedBridge` (gen): the files.
 - `checkEncoreEndpoints` (gen): the refusals.
+- `ENCORE_GEN_PATHS`, `checkEncoreService` (repo-checks) and `prepareEncoreService` (cli): the `~encore/*` path.
 - `serveTypedCall`, `ENCORE_ERROR_CODES` (app server): the call's checks and answer.
 
 ## Files and folders
 
 ```text
-packages/foundation/contracts/src/core/
-├── enums/encore-endpoint-mode.enum.ts
-├── enums/__tests__/encore-endpoint-mode.enum.test.ts
-├── types/encore-endpoints-definition.type.ts
-├── types/service-definition.type.ts
-└── index.ts
-packages/runtime/app/src/server/
-├── constants/encore-error-codes.constant.ts
-├── functions/serve-typed-call.function.ts
-├── functions/__tests__/serve-typed-call.function.test.ts
-├── types/typed-call-answer.type.ts
-├── types/typed-call-options.type.ts
-└── index.ts
+apps/docs/src/docs/adr/
+└── 0237-generated-api-gateway-in-four-layers.mdx
+packages/foundation/contracts/
+├── stackra.manifest.json
+└── src/core/
+    ├── enums/encore-endpoint-mode.enum.ts
+    ├── enums/__tests__/encore-endpoint-mode.enum.test.ts
+    ├── types/encore-endpoints-definition.type.ts
+    ├── types/service-definition.type.ts
+    └── index.ts
+packages/runtime/app/
+├── README.md
+└── src/server/
+    ├── constants/encore-error-codes.constant.ts
+    ├── functions/serve-typed-call.function.ts
+    ├── functions/__tests__/serve-typed-call.function.test.ts
+    ├── types/typed-call-answer.type.ts
+    ├── types/typed-call-options.type.ts
+    └── index.ts
 packages/developer/gen/
+├── README.md
+├── __golden__/README.md
 ├── __golden__/typed-endpoints/
 └── src/
     ├── core/functions/check-encore-endpoints.function.ts
@@ -99,17 +113,22 @@ packages/developer/gen/
     ├── core/functions/encore-schemas-of.function.ts
     ├── core/functions/encore-typed-bridge.function.ts
     ├── core/functions/encore-wire-types.function.ts
+    ├── core/functions/generate-member.function.ts
     ├── core/functions/schema-key-of.function.ts
     ├── core/types/encore-adapter-targets.type.ts
     ├── core/types/encore-wire-types.type.ts
     ├── core/types/member-ir.type.ts
+    ├── core/index.ts
     ├── node/functions/read-member-facts.function.ts
-    └── node/functions/discover-member.function.ts
+    ├── node/functions/discover-member.function.ts
+    └── node/types/member-facts.type.ts
+packages/developer/repo-checks/src/node/
+├── constants/encore-gen-paths.constant.ts
+├── functions/check-encore-service.function.ts
+└── index.ts
+packages/developer/cli/src/node/encore/functions/
+└── prepare-encore-service.function.ts
 ```
-
-- `packages/developer/gen/src/core/functions/emit-encore-api.function.ts`
-- `packages/developer/gen/src/core/functions/encore-typed-bridge.function.ts`
-- `packages/runtime/app/src/server/functions/serve-typed-call.function.ts`
 
 ## Data models and migrations
 
@@ -142,6 +161,11 @@ over the input.
 - AC-002, AC-003, AC-004: `serve-typed-call.function.test.ts`.
 - AC-005: the parity script on box 2 (`encore gen client` on both apps, `cmp`).
 - AC-006: every existing golden fixture.
+- AC-007: `serve-typed-call.function.test.ts`, `emit-encore-api.function.test.ts`, `emit-encore-http.function.test.ts`,
+  the `typed-endpoints` golden and the Encore run on box 2 (`Cache-Control` of every answer).
+- AC-008: `check-encore-endpoints.function.test.ts`.
+- AC-009: `check-encore-endpoints.function.test.ts`, `check-encore-service.function.test.ts`,
+  `encore-prepare.command.test.ts`.
 - Revert check: without the tenant check, the anonymous-actor check, the typed emitter, the stream refusal or the path
   merge, the matching tests fail (logged in the proof).
 
