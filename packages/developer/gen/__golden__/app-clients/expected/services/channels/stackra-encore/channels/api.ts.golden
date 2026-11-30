@@ -8,6 +8,8 @@
  */
 import "./environment";
 import { PublishChannelsAction } from "#node/actions/publish-channels.action";
+import { ChannelStatsQuery } from "#node/queries/channel-stats.query";
+import { ChannelStatsInput } from "#node/schemas/channel-stats-input.schema";
 import { PreviewChannelsQuery } from "#node/queries/preview-channels.query";
 import { PreviewChannelsInput } from "#node/schemas/preview-channels-input.schema";
 import { PublishChannelsInput } from "#node/schemas/publish-channels-input.schema";
@@ -28,6 +30,20 @@ export const channelsChannelsPublishV1 = api.raw(
       input: PublishChannelsInput,
       execute: (container, input, actor, request, call) =>
         new ActionPipeline(container).execute(PublishChannelsAction, input as never, { actor, ...requestCallOptions(request), ...call }),
+    }),
+);
+
+/** GET /app/channels/:channelId/stats: channels.channels.stats@1 through the action pipeline. */
+export const channelsChannelsStatsV1 = api.raw(
+  { method: "GET", path: "/app/channels/:channelId/stats", expose: true, auth: false },
+  (req, resp) =>
+    answerCall(req, resp, {
+      path: "/app/channels/:channelId/stats",
+      anonymous: false,
+      action: ChannelStatsQuery,
+      input: ChannelStatsInput,
+      execute: (container, input, actor, request, call) =>
+        new ActionPipeline(container).execute(ChannelStatsQuery, input as never, { actor, ...requestCallOptions(request), ...call }),
     }),
 );
 

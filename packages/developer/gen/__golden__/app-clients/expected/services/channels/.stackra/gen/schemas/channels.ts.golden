@@ -7,6 +7,8 @@
  * Runtime: isomorphic
  */
 import { ChannelsPublished } from "#node/events/channels-published.event";
+import { ChannelStatsFilters } from "#node/schemas/channel-stats-filters.schema";
+import { ChannelStatsInput } from "#node/schemas/channel-stats-input.schema";
 import { PreviewChannelsInput } from "#node/schemas/preview-channels-input.schema";
 import { PublishChannelsInput } from "#node/schemas/publish-channels-input.schema";
 import { PublishChannelsOutput } from "#node/schemas/publish-channels-output.schema";
@@ -21,6 +23,20 @@ export const ChannelsPublished$ = z.object({
   id: publicId("itm"),
 });
 export type ChannelsPublished$Check = Assert<Same<z.output<typeof ChannelsPublished$>, Fields<ChannelsPublished>>>;
+
+/** schema `ChannelStatsFilters` (src/node/schemas/channel-stats-filters.schema.ts). */
+export const ChannelStatsFilters$ = z.object({
+  from: z.string(),
+  to: z.string().exactOptional(),
+});
+export type ChannelStatsFilters$Check = Assert<Same<z.output<typeof ChannelStatsFilters$>, Fields<ChannelStatsFilters>>>;
+
+/** schema `ChannelStatsInput` (src/node/schemas/channel-stats-input.schema.ts). */
+export const ChannelStatsInput$ = z.object({
+  channelId: z.string(),
+  filters: ChannelStatsFilters$,
+});
+export type ChannelStatsInput$Check = Assert<Same<z.output<typeof ChannelStatsInput$>, Fields<ChannelStatsInput>>>;
 
 /** schema `PreviewChannelsInput` (src/node/schemas/preview-channels-input.schema.ts). */
 export const PreviewChannelsInput$ = z.object({
@@ -49,6 +65,9 @@ declare module "#node/schemas/publish-channels-output.schema" {
 /** action `PublishChannelsAction` (src/node/actions/publish-channels.action.ts): the schemas of its `handle`. */
 export const PublishChannelsAction$ = { input: PublishChannelsInput$, output: PublishChannelsOutput$ } as const;
 
+/** query `ChannelStatsQuery` (src/node/queries/channel-stats.query.ts): the schemas of its `handle`. */
+export const ChannelStatsQuery$ = { input: ChannelStatsInput$, output: PublishChannelsOutput$ } as const;
+
 /** query `PreviewChannelsQuery` (src/node/queries/preview-channels.query.ts): the schemas of its `handle`. */
 export const PreviewChannelsQuery$ = { input: PreviewChannelsInput$, output: PublishChannelsOutput$ } as const;
 
@@ -58,6 +77,8 @@ export const PreviewChannelsQuery$ = { input: PreviewChannelsInput$, output: Pub
  */
 registerSchemas([
   [ChannelsPublished, ChannelsPublished$],
+  [ChannelStatsFilters, ChannelStatsFilters$],
+  [ChannelStatsInput, ChannelStatsInput$],
   [PreviewChannelsInput, PreviewChannelsInput$],
   [PublishChannelsInput, PublishChannelsInput$],
   [PublishChannelsOutput, PublishChannelsOutput$],
