@@ -68,23 +68,27 @@ with a test that a deployed environment refuses it. HIGH (auth): dev-only, off b
 
 - **AC-001**: WHEN `stackra dev` runs a service THE CLI SHALL name the workspace's seeded dev user in the dev key
   set's `stackra_dev_user` member, beside the public keys only.
-- **AC-002**: WHEN the running environment is `dev` and the dev key set names a user THE `devSignInUser` function
-  SHALL answer that user; with no `BearerConfig` bound or no dev keys it SHALL answer none without reading the
-  environment.
-- **AC-003**: IF dev keys are set where the one reader answers `test`, `preview`, `staging` or `production`, or on a
-  deployed platform (with no variable or with `dev`) THEN THE `devSignInUser` function SHALL refuse with
-  `ConfigInvalidError` and answer no user.
+- **AC-002**: WHEN dev keys name a user in `dev` THE `devSignInUser` function SHALL answer that user (the running
+  environment from the one reader).
+- **AC-003**: IF dev keys are set in any running environment but `dev` THEN THE `devSignInUser` function SHALL refuse
+  with `ConfigInvalidError`.
 - **AC-004**: IF the set's `stackra_dev_user` is not a `usr_` public id THEN THE dev set parser SHALL refuse the set
   with `ConfigInvalidError`, even in `dev`, so `createApp` fails boot.
 - **AC-005**: WHEN `seedDevOwner` runs THE function SHALL write the user a version-1 snapshot granting
   `SystemRole.Owner` at the scope root (`ScopeConfig.root`, `platform` without it; the tree's node id when it has the
   node) with the owner role holding the wildcard, so the production decision point allows any permission at the root
   and below for that user and for no one else.
-- **AC-006**: IF the store already holds a snapshot for the user, or no store is bound, THEN `seedDevOwner` SHALL
-  write nothing.
-- **AC-007**: WHEN gen writes the boot of a service that runs `@stackra/iam`, `@stackra/app` and a database THE
-  `emitBoot` function SHALL seed the owner role after the database connects, only for the user `devSignInUser`
-  answers; a service without either package gets no seed.
+- **AC-006**: IF the user holds a snapshot or no store is bound THEN THE `seedDevOwner` function SHALL write nothing.
+- **AC-007**: WHEN gen writes a service boot with iam and app THE `emitBoot` function SHALL seed the owner role after
+  the database connects, for the user `devSignInUser` answers (a service that runs `@stackra/iam`, `@stackra/app`
+  and a database).
+- **AC-008**: IF no `BearerConfig` is bound or it holds no dev keys THEN THE `devSignInUser` function SHALL answer no
+  user without reading the environment.
+- **AC-009**: IF a service does not run both `@stackra/iam` and `@stackra/app` THEN THE `emitBoot` function SHALL emit
+  no seed.
+
+AC-003 covers `test`, `preview`, `staging` and `production` named by the variable, and a deployed platform that
+reports its environment with no variable or with `STACKRA_ENVIRONMENT=dev` set by mistake.
 
 ## Compatibility and migration
 
