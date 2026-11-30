@@ -144,7 +144,7 @@ None.
 ## Status history
 
 - 2026-11-26 → Clarified (STA-2795's "Done when"; the STA-2794 create proof)
-- 2026-11-26 → Planned (plan.md)
+- 2026-11-26 → Planned (plan.md) — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-26 → Tasked (tasks.md; built in the same branch)
 - 2026-11-27 → Implementing (rebased onto the one environment reader, STA-2844: the dev-token gate reads
   `readEnvironment`, never `app.bearer.environment`, per the CTO's verdict of 2026-11-26; awaiting the CTO's approval)
