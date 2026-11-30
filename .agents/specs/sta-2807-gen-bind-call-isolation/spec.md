@@ -27,6 +27,14 @@ calls ran without the caller's isolation transaction and `app.tenant_id`, and th
 A service with an action that declares `@stackra/database` never reached `UnitOfWork`, so the action's writes did not
 commit.
 
+## Discovery
+
+### Sources
+
+- **SRC-001**: `packages/developer/gen/src/core/functions/pipeline-ports.function.ts` and `generate-member.function.ts` on main: no port for `CallIsolation` or `UnitOfWork` (FR-001 to FR-004)
+- **SRC-002**: ADR 0263 (gen writes the wiring), ADR 0239 decision 1, ADR 0495, ADR 0353 (FR-001, FR-002, FR-003)
+- **SRC-003**: Linear STA-2807 (FR-001 to FR-004)
+
 ## Impact
 
 - **Apps touched**: none
@@ -96,10 +104,17 @@ gen owns the port decision and the check; tenancy and database ship the drivers 
 
 ### Files and folders
 
-`packages/developer/gen/src/core/functions/` (`pipeline-ports.function.ts`, `owns-scoped-rows.function.ts`,
-`check-call-isolation.function.ts`, `generate-member.function.ts`) and
-`packages/developer/gen/src/core/constants/` (`gen-reached-ports.constant.ts`, `staged-refusal-codes.constant.ts`),
-with their tests.
+```text
+packages/developer/gen/src/core/
+├── constants/
+│   ├── gen-reached-ports.constant.ts
+│   └── staged-refusal-codes.constant.ts
+└── functions/
+    ├── check-call-isolation.function.ts
+    ├── generate-member.function.ts
+    ├── owns-scoped-rows.function.ts
+    └── pipeline-ports.function.ts
+```
 
 ### Data models and migrations
 
@@ -108,6 +123,13 @@ None.
 ### Contracts
 
 Additive: three reached ports and one staged check code.
+
+```ts
+export function ownsScopedRows(ir: MemberIR): boolean;
+export function checkCallIsolation(ir: MemberIR): GenError[];
+export function pipelinePorts(ir: MemberIR): TokenRef[];
+export const GEN_REACHED_PORTS: readonly string[];
+```
 
 ### Error handling
 
