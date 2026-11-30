@@ -171,6 +171,13 @@
 
   // ── Tests ──────────────────────────────────────────────────────────────────────────────────
   "playwright.reuseBrowser": true,
+  // Vitest: one root config whose projects are the members' configs (vitest.config.ts at the root), instead of one
+  // config per member past the extension's limit. A member config loads before `stackra gen` has run (STA-2939).
+  // `--conditions=@stackra/source` lets the configs read workspace packages (@stackra/vitest-config) from src/, so a
+  // fresh clone needs no build before the extension loads them.
+  "vitest.rootConfig": "vitest.config.ts",
+  "vitest.maximumConfigs": 1,
+  "vitest.nodeExecArgs": ["--conditions=@stackra/source"],
 
   // ── Explorer: nest generated and companion files under their source ───────────────────────────
   "explorer.fileNesting.enabled": true,
