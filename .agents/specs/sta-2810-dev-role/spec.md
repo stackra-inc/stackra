@@ -114,6 +114,6 @@ None.
 ## Status history
 
 - 2026-11-30 → Clarified (batch WE item WE.3; STA-2810's "every call is 403" follow-up of STA-2795)
-- 2026-11-30 → Planned (plan.md)
+- 2026-11-30 → Planned (plan.md) — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 → Tasked (tasks.md; built in the same branch)
 - 2026-11-30 → Implementing (built on figentra/sta-2795-dev-sign-in; awaiting the CTO's approval)
