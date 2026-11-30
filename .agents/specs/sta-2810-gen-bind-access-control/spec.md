@@ -1,0 +1,139 @@
+# Feature Specification: gen binds AccessControl to IAM in services that declare iam and scope
+
+**Feature Branch**: `figentra/sta-2810-gen-bind-access-control`
+
+**Created**: 2026-11-30
+
+**Status**: Implementing
+
+**Tier**: small
+
+**Linear**: STA-2810
+
+**Linear project**: none
+
+**Clarifications status**: complete
+
+**Analyze**: —
+
+**Input**: Linear STA-2810: a generated service that declares `@stackra/iam` has no `AccessControl` binding, so a
+signed-in call fails with 500 "AccessControl is not bound" instead of being decided by IAM.
+
+## Problem
+
+`stackra gen` binds system ports from the packages a service declares. The action pipeline's permission step,
+`AccessControl`, had no system row, so a service that declares `@stackra/iam` and `@stackra/scope` got no binding and
+every signed-in call failed closed with 500 "AccessControl is not bound" (ADR 0138, ADR 0208).
+
+## Impact
+
+- **Apps touched**: none
+- **Services touched**: none (generated wiring of services that declare iam and scope changes on their next gen)
+- **Packages touched**: packages/developer/gen
+- **Public contract change**: additive: `GEN_REACHED_PORTS` lists `AccessControl`, `PolicySource`,
+  `PolicySnapshotStore` and `ScopeTree`
+- **Cross-service events**: none
+- **Tenancy and data**: `PolicySnapshotStore` and `ScopeTree` read the service's own Postgres tables when
+  `@stackra/database` is declared
+- **Security and privacy**: the decision point reads the production `store` source, never `memory`: a principal with
+  no stored snapshot holds nothing, so a fresh service answers 403 and never allows by default
+- **Secrets**: none
+- **ADR needed**: no; it applies ADR 0138, ADR 0208 and ADR 0263
+- **New dependencies**: none
+- **Deploy modes**: same in all three
+- **Licence tier**: free
+- **UI surfaces**: none
+- **Docs to update**: none (the changeset carries the release note)
+- **Lane**: lite
+- **Change risk**: R1
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: WHEN a service declares `@stackra/iam` and `@stackra/scope` THE generator SHALL bind `AccessControl` to
+  IAM's `iam` driver.
+- **FR-002**: WHEN a service declares `@stackra/iam` and `@stackra/scope` THE generator SHALL bind `PolicySource` to the
+  `store` source.
+- **FR-003**: WHEN a service declares `@stackra/iam` and `@stackra/database` THE generator SHALL bind
+  `PolicySnapshotStore` to `postgres`.
+- **FR-004**: WHEN a service declares `@stackra/scope` and `@stackra/database` THE generator SHALL bind `ScopeTree` to
+  `postgres`.
+- **FR-005**: IF a service declares `@stackra/iam` without `@stackra/scope` THEN THE generator SHALL write no
+  `AccessControl` row.
+
+## Acceptance criteria
+
+- **AC-001**: WHEN the declared packages are iam and scope THE system defaults SHALL hold `AccessControl` on `iam` and
+  `PolicySource` on `store`.
+- **AC-002**: WHEN `@stackra/database` is declared beside iam THE system defaults SHALL hold `PolicySnapshotStore` on
+  `postgres`.
+- **AC-003**: WHEN `@stackra/database` is declared beside scope THE system defaults SHALL hold `ScopeTree` on `postgres`.
+- **AC-004**: IF scope is not declared THEN THE system defaults SHALL hold no `AccessControl` row.
+- **AC-005**: WHEN the reached ports are listed THE list SHALL include the four ports.
+
+## Success Criteria
+
+- **SC-001**: the gen unit tests for AC-001 to AC-005 pass — verified by: unit
+
+## Design
+
+### Summary
+
+Four system-port rows in gen's driver defaults; the four ports join the reached-ports list.
+
+### Architecture overview
+
+`systemDriverDefaults` gains rows for `AccessControl`, `PolicySource`, `PolicySnapshotStore` and `ScopeTree`, each
+gated on the packages it needs; `GEN_REACHED_PORTS` lists them so their driver tables are written.
+
+### Components and responsibilities
+
+gen owns the defaults; iam and scope ship the drivers.
+
+### Files and folders
+
+`packages/developer/gen/src/core/functions/system-driver-defaults.function.ts` and
+`packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts`, with their tests.
+
+### Data models and migrations
+
+None.
+
+### Contracts
+
+Additive: four reached ports.
+
+### Error handling
+
+A service that lacks scope gets no `AccessControl` row and keeps failing closed.
+
+### Security and tenancy
+
+Deny by default: the `store` source holds nothing for a principal with no snapshot, so the answer is 403.
+
+### Testing strategy
+
+Unit: the system defaults for each package combination and the reached-ports list.
+
+### Rollout
+
+Changeset minor for `@stackra/gen`; services pick it up on their next gen.
+
+## Tasks
+
+- [x] T001 The four rows in `packages/developer/gen/src/core/functions/system-driver-defaults.function.ts` — covers: FR-001, FR-002, FR-003, FR-004, FR-005, AC-001, AC-002, AC-003, AC-004
+- [x] T002 The four ports in `packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts` — covers: AC-005, SC-001
+
+## Out of scope
+
+- The template example declaring `@stackra/scope` (the template repository's half of STA-2810).
+
+## Assumptions
+
+- iam's and scope's manifests name the `iam`, `store` and `postgres` drivers.
+
+## Status history
+
+- 2026-11-30 · — → Draft · Flow lane (Claude) · created from STA-2810
+- 2026-11-30 · Draft → Implementing · Flow lane (Claude) · small tier, no approval stop (ADR 0502)
