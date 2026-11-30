@@ -159,6 +159,44 @@ discovered and parsed the service, and followed its imports into `.stackra/entry
    `stackra-encore/` with its `.stackra/` and rewrites the `#` imports in both.
 4. A consumer repository adds `stackra-encore/` to its `.gitignore`.
 
+## Amendment 2026-11-30: a member of an existing Encore app
+
+The amendment of 2026-11-09 left open a product with several service members sharing one Encore app. Academorix is
+one Encore app (`services/encore.app`) with 48 members, built by Encore Cloud from git, and it moves onto Stackra one
+member at a time (Window C, asked by the Academorix CTO, STA-2932). A spike on Encore 1.58.8 showed that Encore's
+parser resolves `#` imports only through the app's root tsconfig `paths`: a member's package.json `imports` and its
+own tsconfig are not read, and the build fails with "unable to resolve module #node/…". With the root `paths` listing
+every member's targets, `encore gen client` parses all members and `encore run` serves each member with its own files.
+
+1. **A member inside an existing Encore app is that app's service.** When an `encore.app` sits in a folder between a
+   service member and the repository root, gen writes no `encore.app` for the member and needs no
+   `providers.encore.app`. The app's own file is the only one. A member-root `encore.app` gen wrote before is deleted;
+   an authored one is refused (`encore_app_nested`). An `encore.app` at the repository root is still
+   `encore_app_stray`.
+2. **Gen owns one block of the app's tsconfig `paths`.** Between two `// stackra gen:` comment lines it writes the
+   package.json `imports` of every Stackra service member of the app (a folder with `stackra.config.ts` declaring a
+   service), the targets relative to the app, members in path order. Every member's run writes the same block. The
+   rest of the file stays the host's. Where two members have a file at the same `#` path, the parser reads the first
+   member's; at run time each member's own `imports` apply. Gen refuses an app tsconfig it cannot place the block in
+   (`encore_host_tsconfig`).
+3. **The Encore output of such a member is committed.** Encore Cloud builds the app from git and runs no gen, so
+   `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` of the member are committed, replacing rule 4 of the
+   amendment of 2026-11-10 for these members. `stackra gen --check` fails on a missing, changed or leftover file there
+   and on a drifted tsconfig block. Gen warns `encore_output_ignored` when git ignores one of them.
+4. **The app's hand-written services stay as they are.** Gen writes nothing outside the member except the tsconfig
+   block.
+5. **The app's package.json declares each member's runtime dependencies.** Encore bundles the app from its folder and
+   leaves installed packages external, so Node resolves them from there at start. Gen refuses a member whose
+   dependency the app does not declare (`encore_host_dependency_missing`); it does not edit the file, since an
+   install must follow.
+6. **Every app-wide Encore name carries the member key.** Services, databases, topics and queues already did; the
+   stored schedules' CronJob becomes `<member>-scheduler-schedules` for every service. The Encore copy of a migration
+   also tolerates a role another database of the app creates at the same moment, since Encore migrates the app's
+   databases at once and a role belongs to the cluster.
+
+Still open: `stackra dev` runs `encore run` in the member root, which for such a member is not the app root. The
+host runs `encore run` in the app folder until `stackra dev` learns the app root.
+
 ## Supersedes and sources
 
 Supersedes: [0041](/adr/0041-decorated-controllers-and-build-time-generator) (decisions 1, 3 to 7 restated; output moves from

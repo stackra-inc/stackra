@@ -343,7 +343,14 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
 - `encoreApp` (STA-1322): a service's full run writes `.stackra/encore/encore.app` from the root runway's
   `providers.encore.app`, refused as `encore_app_missing` without it (never a default id); an `encore.app` at the member
   or repository root is `encore_app_stray`. The root runway is read by a block-YAML lookup because gen does not depend
-  on `@stackra/runway`; move to `readRunway` once it does.
+  on `@stackra/runway`; move to `readRunway` once it does. A member below an `encore.app` that sits between it and the
+  repository root is a service of that existing app (STA-2932): no `encore.app`, the app's tsconfig `paths` block
+  (`encoreHostPaths`, `emitEncoreHostPaths`; `encore_host_tsconfig`), its Encore output committed
+  (`ENCORE_HOST_COMMITTED`, so `--check` reports a missing file there), a leftover in `stackra-encore/` deleted, an
+  authored member `encore.app` refused (`encore_app_nested`), a runtime dependency the app's package.json leaves out
+  refused (`encore_host_dependency_missing`), and git ignoring the output warned (`encore_output_ignored`). Every
+  app-wide Encore name a service emits carries its member key (service, database, topics, queues, the
+  `schedulesCronJobId` tick); keep it so for any new Encore resource. Keep the walk in `encoreHostMembers` in step with what `readMemberFacts` calls a service.
 - `runwayQueues` (STA-1727): a service's full run refuses `queue_unprovisioned` for each job queue (`default` aside)
   that an environment of the member's `runway.yaml` leaves out of `queues`; the file is read with `yamlKeyTree`, a
   block-YAML key reader, for the same reason as `encoreApp`.

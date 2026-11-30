@@ -96,6 +96,9 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "refusal-tool-reason", base: "package-drivers", members: ["packages/shop"] },
   { name: "refusal-encore-stray", base: "service", members: ["services/shop"] },
   { name: "refusal-encore-missing", base: "service", members: ["services/shop"] },
+  // The shop inside an existing Encore app (services/encore.app): no encore.app of its own, the app's tsconfig paths
+  // block, the hand-written service beside it untouched (STA-2932).
+  { name: "encore-host-app", base: "service", members: ["services/shop"] },
   { name: "refusal-identity-changed", base: "service", members: ["services/shop"] },
   // A second action on the derived route's shape: `endpoint_collision` for both, nothing written (STA-340).
   { name: "refusal-endpoint-collision", base: "service", members: ["services/shop"] },

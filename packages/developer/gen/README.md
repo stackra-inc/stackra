@@ -583,6 +583,32 @@ Encore app root is the member, the generated services stay in `.stackra/encore/<
 `encore_app_missing` rather than invent one. Any run refuses an `encore.app` at the repository root
 (`encore_app_stray`, ADR 0029): gen writes the only one (STA-1322).
 
+### A member of an existing Encore app
+
+A service whose folder sits inside an existing Encore app, an `encore.app` in a folder between the member and the
+repository root (for example `services/encore.app` with members under `services/`), is a service of that app (ADR 0091,
+amendment of 2026-11-30; STA-2932). Its full run then:
+
+- writes no `encore.app` and needs no `providers.encore.app`: the app's own file is the only one. A member-root
+  `encore.app` an earlier run wrote is deleted (`--check` reports it); an authored one is refused as
+  `encore_app_nested`.
+- writes the app's `tsconfig.json` block of `compilerOptions.paths` between two `// stackra gen:` comment lines: every
+  Stackra service member's package.json `imports`, the targets relative to the app. Encore's parser resolves `#`
+  imports only through the app's root tsconfig `paths`. The rest of the file, comments included, stays the host's. An
+  app without a tsconfig.json, without `compilerOptions`, or with a `baseUrl` other than `.` is refused as
+  `encore_host_tsconfig`. Where two members have a file at the same `#` path, the parser reads the first member's; at
+  run time each member's own `imports` apply.
+- refuses the member as `encore_host_dependency_missing` while the app's package.json does not declare one of its
+  runtime `dependencies`: Encore bundles the app from its folder and leaves installed packages external, so Node
+  resolves them from the app folder at start. The fix names each package with the member's specifier.
+- names its stored schedules' CronJob `<member>-scheduler-schedules` (`schedulesCronJobId`, for every service): a
+  CronJob id is unique across the app. The Encore copy of each migration also lets a role another database of the
+  app created at the same moment pass (`unique_violation`), since Encore migrates the app's databases at once.
+- treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed output, since Encore Cloud builds the
+  app from git and runs no gen. `stackra gen --check` fails on a missing file there as on a changed one, on a
+  leftover file in `stackra-encore/`, and on a drifted tsconfig block; a write run deletes the leftover. When git
+  ignores any of these files, gen warns `encore_output_ignored`. The app's hand-written services are never touched.
+
 A service's full run also refuses `queue_unprovisioned` when an environment under `environments` in its `runway.yaml`
 has no `queues.<name>` entry for a queue its job actions run on (`default` aside, the shared pool), so a job never runs
 on a queue without its visibility timeout and dead-letter queue. A member with no runway file or no environment is not

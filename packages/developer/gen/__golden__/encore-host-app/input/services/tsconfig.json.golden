@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "paths": {
+      // The existing app keeps its own aliases; gen adds its block above them.
+      "~encore/*": ["./encore.gen/*"]
+    }
+  },
+  "exclude": ["node_modules", "encore.gen/internal", ".encore"]
+}
