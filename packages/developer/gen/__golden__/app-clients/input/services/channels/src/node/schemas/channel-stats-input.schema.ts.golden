@@ -1,0 +1,8 @@
+import { Schema } from "@stackra/validation";
+
+import { ChannelStatsFilters } from "#node/schemas/channel-stats-filters.schema";
+
+export class ChannelStatsInput extends Schema {
+  channelId!: string;
+  filters!: ChannelStatsFilters;
+}

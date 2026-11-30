@@ -37,6 +37,14 @@ const cancel = useAction(CancelOrderAction, { invalidates: [GetOrderQuery, ListO
 const result = await cancel.run({ orderId }); // { queued: false, data } أو { queued: true }
 ```
 
+والقراءة التي تُعنوَن بأكثر من وسيط (لاعب ومرشّحاته) تأخذها كلها حقولًا في المُدخل. يدخل كلٌّ منها في مفتاح الذاكرة
+وفي الاستدعاء، وينتظر الخطّاف دون أن يرسل شيئًا حتى يحضر كل `:param` في المسار:
+
+```ts
+// GET /app/athletes/:athleteId/attendance
+const attendance = useQuery(AthleteAttendanceQuery, { athleteId: picked ?? null, filters });
+```
+
 تحلّ خطّافات `@stackra/clients/react` النقلَ وذاكرة حالة الخادم من الحاوية. والاستعلام ذو `invalidateOn` حيٌّ
 يُعاد جلبه مع كل بثّ؛ وذو `replica` متاح دون اتصال. ودون اتصال، يُصفّ الإجراء الذي تسمح به خريطة العمل دون اتصال
 ويحلّ `run` بـ`{ queued: true }`؛ ثم يعيد الطابور تشغيله لاحقًا بترتيب الجهاز مع `Idempotency-Key` المسكوك وقت

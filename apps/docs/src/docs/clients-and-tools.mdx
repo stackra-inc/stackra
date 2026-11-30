@@ -38,6 +38,14 @@ const cancel = useAction(CancelOrderAction, { invalidates: [GetOrderQuery, ListO
 const result = await cancel.run({ orderId }); // { queued: false, data } or { queued: true }
 ```
 
+A read addressed by more than one argument (an athlete and its filters) takes them all as input fields. Each is in the
+cache key and the call, and the hook waits, sending nothing, until every `:param` of the route is there:
+
+```ts
+// GET /app/athletes/:athleteId/attendance
+const attendance = useQuery(AthleteAttendanceQuery, { athleteId: picked ?? null, filters });
+```
+
 The hooks of `@stackra/clients/react` resolve the transport and the server-state cache from the container. A query
 with `invalidateOn` is live and refetches on each broadcast; one with a `replica` is available offline. Offline, an
 action the offline map allows is queued and `run` resolves `{ queued: true }`; the queue replays it later in device

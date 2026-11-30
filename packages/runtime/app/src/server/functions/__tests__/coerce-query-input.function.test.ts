@@ -3,10 +3,12 @@
  * Purpose: unit tests of `coerceQueryInput` and its use by `serveGuardedCall` over a registered input schema: `limit=20`
  *          becomes 20, `limit=abc` stays a string and the schema refuses it, `active=true` becomes true, repeated and
  *          single values fill an array field, a string field keeps `"007"`, a wrapped (optional, default) number
- *          coerces, an unregistered class or none coerces nothing.
+ *          coerces, an object or record field takes its JSON text (and a path param beside it stays the path's), an
+ *          unregistered class or none coerces nothing.
  * Boundary: test only; real zod schemas registered with `registerSchemas`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0237 (STA-2577 note); ADR 0095 as amended by 0294.
+ * Governing contract: ADR 0022 (test placement); ADR 0237 (STA-2577 note); ADR 0095 as amended by 0294; ADR 0260
+ *                     (decision 4, amendment of 2026-11-30).
  */
 import { ActorKind } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -30,6 +32,19 @@ registerSchemas([
       sizes: z.array(z.number()).optional(),
       code: z.string().optional(),
       status: z.enum(["open", "paid"]).optional(),
+    }),
+  ],
+]);
+
+/** A read addressed by an athlete and a filters object. */
+class AttendanceInput {}
+registerSchemas([
+  [
+    AttendanceInput,
+    z.object({
+      athleteId: z.string(),
+      filters: z.object({ from: z.string(), teamIds: z.array(z.string()).optional() }),
+      tags: z.record(z.string(), z.string()).optional(),
     }),
   ],
 ]);
@@ -74,6 +89,23 @@ describe(coerceQueryInput, () => {
     expect(coerceQueryInput({ code: "007" }, ListInput)).toEqual({ code: "007" });
   });
 
+  it("takes an object or record field from the JSON text the client sends", () => {
+    expect(
+      coerceQueryInput(
+        { filters: '{"from":"2026-09-01","teamIds":["t1"]}', tags: '{"kit":"home"}' },
+        AttendanceInput,
+      ),
+    ).toEqual({ filters: { from: "2026-09-01", teamIds: ["t1"] }, tags: { kit: "home" } });
+  });
+
+  it("leaves object text that is not a JSON object as sent, for the schema to refuse", () => {
+    for (const text of ["{oops", "[1]", "null", "7"]) {
+      const sent = coerceQueryInput({ athleteId: "ath_1", filters: text }, AttendanceInput);
+      expect(sent).toEqual({ athleteId: "ath_1", filters: text });
+      expect(schemaOf(AttendanceInput).safeParse(sent).success).toBe(false);
+    }
+  });
+
   it("leaves unknown fields alone and coerces nothing without a registered schema", () => {
     expect(coerceQueryInput({ other: "1" }, ListInput)).toEqual({ other: "1" });
     expect(coerceQueryInput({ limit: "20" }, UnregisteredInput)).toEqual({ limit: "20" });
@@ -95,5 +127,26 @@ describe("serveGuardedCall query input", () => {
       execute,
     });
     expect(execute.mock.calls[0]?.[0]).toEqual({ limit: 20, ids: ["a"], active: true });
+  });
+
+  it("passes both arguments of a two-argument read: the path param and the filters object", async () => {
+    const execute = vi.fn(async (_input: unknown) => ({}));
+    const filters = encodeURIComponent(JSON.stringify({ from: "2026-09-01" }));
+    await serveGuardedCall({
+      request: new Request(
+        `https://api.example.test/app/athletes/ath_1/attendance?filters=${filters}&athleteId=ath_9`,
+      ),
+      path: "/app/athletes/:athleteId/attendance",
+      maxBodyBytes: 1024,
+      anonymous: true,
+      input: AttendanceInput,
+      guard: async () => undefined,
+      authenticate: async () => ({ actor: { kind: ActorKind.Anonymous, id: "anon_1" as never } }),
+      execute,
+    });
+    expect(execute.mock.calls[0]?.[0]).toEqual({
+      athleteId: "ath_1",
+      filters: { from: "2026-09-01" },
+    });
   });
 });
