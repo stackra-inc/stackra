@@ -116,8 +116,8 @@ dir`, `spec paths`, `spec template`, `next` and `task wave` run, and that `spec 
 
 ## Status history
 
-- 2026-11-30 → Clarified (the audit item CL.3 and the issue's Done list)
-- 2026-11-30 → Planned (plan.md)
+- 2026-11-30 → Clarified (the audit item CL.3 and the issue's Done list) — Approved by Abdelrhman Kouta (owner) 2026-11-30
+- 2026-11-30 → Planned (plan.md) — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 → Tasked (tasks.md; built in the same branch)
 - 2026-11-30 → Implementing (parity run against `fflow` 0.11.0: 68 of 68 runs the same; after review, Flow kept
   pinned for the workflow commands, ADR 0536, AC-005 revised and AC-008 added)
