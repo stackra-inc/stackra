@@ -51,7 +51,7 @@ converted fixture.
 
 ## Impact _(mandatory, answer every line before /flow-clarify completes)_
 
-- **Apps touched**: none
+- **Apps touched**: apps/docs (the typed-endpoint note on ADR 0237 only)
 - **Services touched**: none (a service opts in through its `stackra.config.ts`)
 - **Packages touched**: packages/foundation/contracts (`EncoreEndpointMode`, `EncoreEndpointsDefinition`,
   `ServiceDefinition.encore`), packages/runtime/app (`serveTypedCall`, `ENCORE_ERROR_CODES`, `TypedCallOptions`,
