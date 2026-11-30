@@ -12,7 +12,9 @@
  *          path, expose: true, auth })`, typed by wire types written into this file from the manifest's JSON Schemas
  *          (`encoreWireTypes`), `auth: true` unless it lists the anonymous actor, and answered by `answerTyped` of
  *          `./http`, which takes the actor from the app's own Encore auth handler and runs the same pipeline call;
- *          controllers stay raw. The endpoint is named by the camel-cased key and its version (`shop.order.cancel@1` is
+ *          controllers stay raw. A typed endpoint answers `<Output>Answer` (`NoContentAnswer` for no output), its
+ *          output with a `cacheControl: Header<"Cache-Control">` field that `answerTyped` sets, so every answer carries
+ *          ADR 0325 rule 22's `Cache-Control` (`private, no-store` for an authenticated one) as a real header. The endpoint is named by the camel-cased key and its version (`shop.order.cancel@1` is
  *          `shopOrderCancelV1`), a controller by its class name. A hosted package's actions, queries and controllers get
  *          the same adapters, imported from the entry its manifest's `services` names, when the host imports its root
  *          module (the manifest names the module's file), as the wiring binds them (`encoreAdapterTargets`). An action
@@ -60,8 +62,15 @@ const RESERVED = [
   "answerTyped",
   "api",
   "app",
+  "Header",
   "requestCallOptions",
 ];
+
+/** The answer type of a typed endpoint with no output: the `Cache-Control` header alone. */
+const NO_CONTENT_ANSWER = "NoContentAnswer";
+
+/** The field of every typed answer that Encore sends as the `Cache-Control` header (ADR 0325 rule 22). */
+const CACHE_CONTROL_FIELD = '  cacheControl: Header<"Cache-Control">;';
 
 /**
  * The Encore endpoints of a service, or undefined when it has no own action or query with an endpoint.
@@ -110,6 +119,18 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       )
     : undefined;
   for (const name of wire?.names.values() ?? []) taken.add(name);
+  // Typed mode: the answer type of each output (`""` for none), its output plus the `Cache-Control` header field.
+  const answers = new Map<string, string>();
+  const answerOf = (output: string | undefined): string => {
+    const known = answers.get(output ?? "");
+    if (known !== undefined) return known;
+    const base = output === undefined ? NO_CONTENT_ANSWER : `${output}Answer`;
+    let name = base;
+    for (let index = 2; taken.has(name); index += 1) name = `${base}${index}`;
+    taken.add(name);
+    answers.set(output ?? "", name);
+    return name;
+  };
 
   const body: string[] = [];
   for (const target of targets.actions) {
@@ -121,7 +142,7 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       const inputKey = schemaKeyOf(entry["input"]);
       const outputKey = schemaKeyOf(entry["output"]);
       const input = inputKey === undefined ? undefined : wire.names.get(inputKey);
-      const output = (outputKey === undefined ? undefined : wire.names.get(outputKey)) ?? "void";
+      const output = answerOf(outputKey === undefined ? undefined : wire.names.get(outputKey));
       body.push(
         input === undefined
           ? `export const ${name} = api(`
@@ -196,6 +217,19 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
     use("@stackra/actions", "requestCallOptions", false);
   }
   use("encore.dev/api", "api", false);
+  if (answers.size > 0) use("encore.dev/api", "Header", true);
+  const answerDeclarations = [...answers]
+    // oxlint-disable-next-line unicorn/no-array-sort -- sorts the array spread here; toSorted is ES2023 and the base lib is ES2022
+    .sort(([, left], [, right]) => (left < right ? -1 : 1))
+    .map(([output, name]) =>
+      [
+        output === ""
+          ? `export interface ${name} {`
+          : `export interface ${name} extends ${output} {`,
+        CACHE_CONTROL_FIELD,
+        "}",
+      ].join("\n"),
+    );
   const helpers = [
     ...(body.some((line) => line.includes("answerCall(")) ? ["answerCall"] : []),
     ...(body.some((line) => line.includes("answerTyped<")) ? ["answerTyped"] : []),
@@ -208,8 +242,9 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       : `the Encore endpoints of ${ir.package}: one api.raw() per action, query and controller, all answered by answerCall.`,
     boundary: typed
       ? "each action and query is auth: true to Encore unless it lists the anonymous actor, so the app's own auth " +
-        "handler verifies the caller and answerTyped maps its auth data to the actor; controllers are raw and " +
-        "authenticate in answerCall. Never decided here."
+        "handler verifies the caller and answerTyped maps its auth data to the actor; each answer carries its " +
+        "Cache-Control as a header field (ADR 0325 r22); controllers are raw and authenticate in answerCall. " +
+        "Never decided here."
       : "every endpoint is raw and auth: false to Encore; the guards, the authentication (CallAuthenticator) and the " +
         "anonymous actor, only where the call lists it, are decided in answerCall, never here.",
     runtime: "node",
@@ -227,6 +262,7 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       ...(wire === undefined || wire.declarations.length === 0
         ? []
         : wire.declarations.flatMap((declaration) => [declaration, ""])),
+      ...answerDeclarations.flatMap((declaration) => [declaration, ""]),
       ...body,
     ]
       .join("\n")

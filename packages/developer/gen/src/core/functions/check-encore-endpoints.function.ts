@@ -8,9 +8,10 @@
  *          tsconfig.json does not map `~encore/*` to `./encore.gen/*`), and, in typed mode, for each action or query the
  *          endpoints file adapts: `encore_typed_stream` (a `stream: true` call, which a typed Encore endpoint cannot
  *          answer), `encore_typed_shape` (an input or output schema reference no manifest holds, or an input or output
- *          that is not an object, which Encore refuses as a request or response type) and `encore_typed_query_shape`
+ *          that is not an object, which Encore refuses as a request or response type), `encore_typed_query_shape`
  *          (a GET or DELETE input field that is an object or a list of objects, which Encore cannot read from a query
- *          string).
+ *          string) and `encore_typed_reserved_field` (an output field named `cacheControl`, the field the generated
+ *          answer type declares as the `Cache-Control` header).
  * Boundary: pure; reads the IR's `encoreEndpoints`, its files' exports and the built manifest (entries and schemas,
  *           a hosted package's from its manifest). Runs in the full pass beside the other whole-member checks. Raw mode
  *           with no `actor` has nothing to check.
@@ -32,6 +33,9 @@ type Node = Readonly<Record<string, unknown>>;
 
 /** The file a configuration refusal points at. */
 const CONFIG_FILE = "stackra.config.ts";
+
+/** The output field the generated answer type declares as the `Cache-Control` header (ADR 0325 rule 22). */
+const CACHE_CONTROL_FIELD = "cacheControl";
 
 /** Methods whose input Encore reads from the query string. */
 const QUERY_METHODS: ReadonlySet<string> = new Set(["GET", "DELETE", "HEAD"]);
@@ -195,6 +199,19 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
             key,
             `the ${side} of ${key} (${schemaKey}) is not an object, which Encore refuses as a ${side === "input" ? "request" : "response"} type`,
             `make the ${side} a Schema class with fields (wrap a list in a field: { items: [...] })`,
+          ),
+        );
+      else if (
+        side === "output" &&
+        Object.hasOwn((schema["properties"] ?? {}) as object, CACHE_CONTROL_FIELD)
+      )
+        errors.push(
+          refusal(
+            "encore_typed_reserved_field",
+            file,
+            `${key}.${CACHE_CONTROL_FIELD}`,
+            `the output of ${key} (${schemaKey}) has a field named ${CACHE_CONTROL_FIELD}, which a typed answer sends as its Cache-Control header`,
+            `rename the output field ${CACHE_CONTROL_FIELD}, or keep this service in raw mode`,
           ),
         );
       else if (side === "input" && QUERY_METHODS.has(method))

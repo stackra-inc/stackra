@@ -106,6 +106,13 @@ describe("emitEncoreHttp in typed mode (STA-2934)", () => {
       expect(content).toContain(line);
   });
 
+  it("answers a typed output with serveTypedCall's Cache-Control in its header field (ADR 0325 r22)", () => {
+    expect(content).toContain(
+      "  if (answer.ok) return { ...(answer.output as object | undefined), cacheControl: answer.cacheControl } as Output;",
+    );
+    expect(content).not.toContain("return answer.output as Output;");
+  });
+
   it("never reads a credential or tenant header in answerTyped: only the auth data names the actor", () => {
     const typed = content.slice(content.indexOf("export async function answerTyped"));
     expect(typed).not.toMatch(/authorization|tenant|CallAuthenticator|authenticate/i);

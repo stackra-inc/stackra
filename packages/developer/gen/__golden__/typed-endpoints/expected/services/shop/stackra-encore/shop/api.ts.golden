@@ -3,8 +3,9 @@
  * Purpose: the Encore endpoints of @golden/service-shop: one typed api() per action and query, answered by
  *          answerTyped, and one api.raw() per controller, answered by answerCall.
  * Boundary: each action and query is auth: true to Encore unless it lists the anonymous actor, so the app's own
- *           auth handler verifies the caller and answerTyped maps its auth data to the actor; controllers are raw
- *           and authenticate in answerCall. Never decided here.
+ *           auth handler verifies the caller and answerTyped maps its auth data to the actor; each answer carries
+ *           its Cache-Control as a header field (ADR 0325 r22); controllers are raw and authenticate in answerCall.
+ *           Never decided here.
  * Runtime: node
  */
 import "./environment";
@@ -12,7 +13,7 @@ import "./database";
 import { CancelOrderAction } from "#node/actions/cancel-order.action";
 import { GetOrderStatusQuery } from "#node/queries/get-order-status.query";
 import { ActionPipeline, requestCallOptions } from "@stackra/actions";
-import { api } from "encore.dev/api";
+import { api, type Header } from "encore.dev/api";
 
 import { app } from "../../.stackra/entry/server";
 import { answerTyped } from "./http";
@@ -39,11 +40,19 @@ export interface GetOrderStatusOutput {
 
 export type OrderStatus = "pending" | "paid" | "cancelled";
 
-export const shopOrderCancelV1 = api<CancelOrderInput, CancelOrderOutput>(
+export interface CancelOrderOutputAnswer extends CancelOrderOutput {
+  cacheControl: Header<"Cache-Control">;
+}
+
+export interface GetOrderStatusOutputAnswer extends GetOrderStatusOutput {
+  cacheControl: Header<"Cache-Control">;
+}
+
+export const shopOrderCancelV1 = api<CancelOrderInput, CancelOrderOutputAnswer>(
   { method: "PUT", path: "/app/orders/:orderId/cancel", expose: true, auth: true },
   // PUT /app/orders/:orderId/cancel: shop.order.cancel@1 through the action pipeline, as the auth handler's actor.
   (input) =>
-    answerTyped<CancelOrderOutput>({
+    answerTyped<CancelOrderOutputAnswer>({
       anonymous: false,
       action: CancelOrderAction,
       input,
@@ -52,11 +61,11 @@ export const shopOrderCancelV1 = api<CancelOrderInput, CancelOrderOutput>(
     }),
 );
 
-export const shopOrderStatusV1 = api<GetOrderStatusInput, GetOrderStatusOutput>(
+export const shopOrderStatusV1 = api<GetOrderStatusInput, GetOrderStatusOutputAnswer>(
   { method: "GET", path: "/app/orders/status", expose: true, auth: false },
   // GET /app/orders/status: shop.order.status@1 through the action pipeline, as the auth handler's actor.
   (input) =>
-    answerTyped<GetOrderStatusOutput>({
+    answerTyped<GetOrderStatusOutputAnswer>({
       anonymous: true,
       action: GetOrderStatusQuery,
       input,

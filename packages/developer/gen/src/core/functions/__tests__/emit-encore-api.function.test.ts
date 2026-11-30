@@ -265,11 +265,11 @@ describe("emitEncoreApi in typed mode (STA-2934)", () => {
   it("writes each action as api<Input, Output>() behind the app's auth handler, through answerTyped", () => {
     expect(content).toContain(
       [
-        "export const ordersOrderCancelV1 = api<CancelOrderInput, CancelOrderOutput>(",
+        "export const ordersOrderCancelV1 = api<CancelOrderInput, CancelOrderOutputAnswer>(",
         `  { method: "${method}", path: "${path}", expose: true, auth: true },`,
         `  // ${method} ${path}: orders.order.cancel@1 through the action pipeline, as the auth handler's actor.`,
         "  (input) =>",
-        "    answerTyped<CancelOrderOutput>({",
+        "    answerTyped<CancelOrderOutputAnswer>({",
         "      anonymous: false,",
         "      action: CancelOrderAction,",
         "      input,",
@@ -297,7 +297,7 @@ describe("emitEncoreApi in typed mode (STA-2934)", () => {
   it("opens only an anonymous entry to a call without auth data: auth: false to Encore", () => {
     expect(content).toContain("export const ordersHealthCheckV1 = api(");
     expect(content).toMatch(/\{ method: "GET", path: "[^"]+", expose: true, auth: false \},/);
-    expect(content).toContain("  (): Promise<void> =>");
+    expect(content).toContain("  (): Promise<NoContentAnswer> =>");
     expect(content).toContain("      input: {},");
     expect(content.match(/anonymous: true/g)).toHaveLength(1);
     expect(content.match(/auth: false/g)).toHaveLength(1);
@@ -320,7 +320,7 @@ describe("emitEncoreApi in typed mode (STA-2934)", () => {
     expect(text).toContain('import { answerCall, answerTyped } from "./http";');
     expect(text).toContain("export const authCallbackController = api.raw(");
     expect(text).toContain(
-      "export const ordersOrderCancelV1 = api<CancelOrderInput, CancelOrderOutput>(",
+      "export const ordersOrderCancelV1 = api<CancelOrderInput, CancelOrderOutputAnswer>(",
     );
   });
 
@@ -342,8 +342,35 @@ describe("emitEncoreApi in typed mode (STA-2934)", () => {
     expect(text).toContain(
       'import { CancelOrderAction as CancelOrderAction2 } from "#modules/orders/actions/cancel-order.action";',
     );
-    expect(text).toContain("api<CancelOrderInput, CancelOrderAction>(");
+    expect(text).toContain("api<CancelOrderInput, CancelOrderActionAnswer>(");
     expect(text).toContain("      action: CancelOrderAction2,");
+  });
+
+  it("answers every typed endpoint, authenticated ones included, with a Cache-Control header field (ADR 0325 r22)", () => {
+    const endpoints = [
+      ...content.matchAll(
+        /^export const (\w+) = api(?:<\w+, (\w+)>)?\(\n {2}\{ [^\n]*auth: (true|false) \},\n[^\n]*\n {2}\((?:input)?\)(?:: Promise<(\w+)>)? =>\n {4}answerTyped<(\w+)>\(/gm,
+      ),
+    ];
+    expect(endpoints.map(([, name]) => name)).toEqual(
+      [...content.matchAll(/^export const (\w+) = api[<(]/gm)].map(([, name]) => name),
+    );
+    expect(endpoints.filter(([, , , auth]) => auth === "true").length).toBeGreaterThan(0);
+    for (const [, name, typed, , promised, answered] of endpoints) {
+      const answer = typed ?? promised;
+      expect({ name, answered }).toEqual({ name, answered: answer });
+      expect(content).toMatch(
+        new RegExp(
+          `^export interface ${answer}(?: extends \\w+)? \\{\\n  cacheControl: Header<"Cache-Control">;\\n\\}$`,
+          "m",
+        ),
+      );
+    }
+    expect(content).toContain(
+      "export interface CancelOrderOutputAnswer extends CancelOrderOutput {",
+    );
+    expect(content).toContain("export interface NoContentAnswer {");
+    expect(content).toContain('import { api, type Header } from "encore.dev/api";');
   });
 
   it("writes raw adapters, byte for byte as before, when the mode is raw or the section is absent", () => {
@@ -353,5 +380,6 @@ describe("emitEncoreApi in typed mode (STA-2934)", () => {
     expect(raw).toContain("export const ordersOrderCancelV1 = api.raw(");
     expect(raw).not.toContain("answerTyped");
     expect(raw).not.toContain("export interface");
+    expect(raw).not.toContain("Cache-Control");
   });
 });

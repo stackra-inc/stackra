@@ -156,6 +156,29 @@ describe(checkEncoreEndpoints, () => {
     ).toEqual(["encore_typed_shape"]);
   });
 
+  it("refuses an output field named cacheControl, which a typed answer sends as its Cache-Control header", () => {
+    const errors = checkEncoreEndpoints(
+      { ...IR, encoreEndpoints: { mode: "typed", encorePath: true } },
+      withCancel(
+        { output: { $ref: "#/schemas/orders.Cached" } },
+        { "orders.Cached": { type: "object", properties: { cacheControl: { type: "string" } } } },
+      ),
+    );
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["encore_typed_reserved_field", "orders.order.cancel@1.cacheControl"],
+    ]);
+    // an input field of that name is the caller's own data, never a header
+    expect(
+      codes(
+        { mode: "typed", encorePath: true },
+        withCancel(
+          { input: { $ref: "#/schemas/orders.Cached" } },
+          { "orders.Cached": { type: "object", properties: { cacheControl: { type: "string" } } } },
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   it("reads a hosted entry's schema from its package's manifest", () => {
     const kitSchemas = {
       "kit.KitInput": { type: "object", properties: { id: { type: "string" } } },

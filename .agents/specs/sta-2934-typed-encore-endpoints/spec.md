@@ -206,8 +206,14 @@ actor that function maps from the auth data, in the auth data's tenant.
 
 - **R-1**: Guards see no body in typed mode, so an edge-signed body is refused. A typed service is one an app's own
   gateway fronts; the edge signature stays the raw mode's.
-- **R-2**: A typed answer cannot set response headers, so `answerHttp`'s CORS and `private, no-store` headers are not
-  added; Encore's own CORS config and the host's gateway own them in typed mode.
+- **R-2**: A typed answer sets only the response headers its type declares, so `answerHttp`'s CORS headers are not
+  added (Encore's own CORS config owns them in typed mode). `Cache-Control` is declared: each endpoint answers
+  `<Output>Answer` (`NoContentAnswer` for no output), its output plus `cacheControl: Header<"Cache-Control">`, which
+  `answerTyped` sets from `serveTypedCall`: `private, no-store` for every authenticated answer (ADR 0325 rule 22, a
+  verified actor or a signed-in request through `apiCacheControl`) and `no-store` for an anonymous one, since a typed
+  endpoint states no cache profile and Encore's generated client requires the header on every answer. An output field
+  named `cacheControl` is refused (`encore_typed_reserved_field`). A refusal (`APIError`) carries no `Cache-Control`;
+  its envelope holds no record data.
 - **R-3**: An anonymous typed call gets a new visitor id each call (no signed visitor cookie can be set on a typed
   answer).
 

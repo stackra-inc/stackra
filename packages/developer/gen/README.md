@@ -734,10 +734,14 @@ own `actor` field when none is named), its tenant included, the path parameters 
 `serveTypedCall` of `@stackra/app/server` runs the pipeline. A guard refusal or a call with no actor is the generic
 `request_refused` (401 or 403); an anonymous call is a new visitor only where the entry lists the anonymous actor; an
 actor whose tenant differs from the edge-signed one is 403; a refusal of the call is thrown as Encore's `APIError` with
-the code from `ENCORE_ERROR_CODES` and the envelope as its details. No user token is held for forwarding, and an
+the code from `ENCORE_ERROR_CODES` and the envelope as its details. Each endpoint answers `<Output>Answer`
+(`NoContentAnswer` for no output): its output plus `cacheControl: Header<"Cache-Control">`, which `answerTyped` sets,
+so Encore sends `private, no-store` on every authenticated answer (ADR 0325 rule 22) and `no-store` on an anonymous one.
+No user token is held for forwarding, and an
 edge-signed body is refused (Encore parsed it). Controllers stay raw. Gen refuses what a typed endpoint cannot carry:
 `encore_typed_stream`, `encore_typed_shape` (a schema no manifest holds, or a non-object input or output),
-`encore_typed_query_shape` (a GET or DELETE field that is an object or a list of objects), `encore_endpoints_invalid`
+`encore_typed_query_shape` (a GET or DELETE field that is an object or a list of objects),
+`encore_typed_reserved_field` (an output field named `cacheControl`), `encore_endpoints_invalid`
 and `encore_actor_unresolved` (`checkEncoreEndpoints`). The `typed-endpoints` golden is the reference output.
 
 The full `CallOptions` of an endpoint come in two parts and nothing else: the verified facts from the credential

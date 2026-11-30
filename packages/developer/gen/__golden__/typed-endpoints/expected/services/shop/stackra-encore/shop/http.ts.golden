@@ -160,6 +160,7 @@ export async function answerTyped<Output>(call: TypedCall): Promise<Output> {
       execute: (verified) => call.execute(container, input, verified, request),
     }),
   );
-  if (answer.ok) return answer.output as Output;
+  // ADR 0325 r22: the answer's Cache-Control, which the answer type declares as an Encore header field.
+  if (answer.ok) return { ...(answer.output as object | undefined), cacheControl: answer.cacheControl } as Output;
   throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, { ...answer.envelope });
 }

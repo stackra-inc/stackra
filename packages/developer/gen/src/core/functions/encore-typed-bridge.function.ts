@@ -7,8 +7,10 @@
  *          app's verified auth data (`getAuthData()` of `~encore/auth`, which the service's tsconfig maps to Encore's `encore.gen/`) to the actor with the service's configured
  *          `encore.endpoints.actor` function (imported as `hostActorOf`), or reads its `actor` field when none is
  *          configured, lets the path parameters win over the parsed input, and runs `serveTypedCall` inside
- *          `app.handlers.run`; a refusal is thrown as Encore's `APIError`, its code from `ENCORE_ERROR_CODES` and the
- *          error envelope as its details.
+ *          `app.handlers.run`; the output is answered with `serveTypedCall`'s `Cache-Control` value in its
+ *          `cacheControl` field, which the endpoint's answer type declares as `Header<"Cache-Control">`, so Encore sends
+ *          it as the header (ADR 0325 rule 22: `private, no-store` for every authenticated answer); a refusal is thrown
+ *          as Encore's `APIError`, its code from `ENCORE_ERROR_CODES` and the error envelope as its details.
  * Boundary: pure; writes text only. The generated function reads no credential header and no tenant header: the
  *           actor and its tenant come only from the auth data the app's auth handler returned, which Encore runs
  *           before the endpoint (`auth: true`), or whenever a credential is presented (`auth: false`).
@@ -91,7 +93,8 @@ export function encoreTypedBridge(ir: MemberIR): {
       "      execute: (verified) => call.execute(container, input, verified, request),",
       "    }),",
       "  );",
-      "  if (answer.ok) return answer.output as Output;",
+      "  // ADR 0325 r22: the answer's Cache-Control, which the answer type declares as an Encore header field.",
+      "  if (answer.ok) return { ...(answer.output as object | undefined), cacheControl: answer.cacheControl } as Output;",
       '  throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, { ...answer.envelope });',
       "}",
       "",

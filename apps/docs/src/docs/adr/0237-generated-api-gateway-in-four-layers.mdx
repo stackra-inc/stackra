@@ -72,8 +72,10 @@ description: "Accepted, amended by 0290, 0297, 0325, 0334 · 2026-10-20 · amend
   the function the service names (`encore.endpoints.actor`). `serveTypedCall` keeps the rest of the
   order: every request guard runs, a call with no actor is 401 unless it lists the anonymous actor,
   and a tenant the edge signed wins over a different one (403). What typed mode gives up: guards see
-  no body, so an edge-signed body is refused; the answer cannot set headers, so CORS and
-  `private, no-store` are the app's gateway's job; and no user token is forwarded on a second hop.
+  no body, so an edge-signed body is refused; the answer sets only the headers its type declares, so
+  CORS is Encore's own config; and no user token is forwarded on a second hop. `Cache-Control` is
+  declared: each answer type adds `cacheControl: Header<"Cache-Control">`, so every authenticated
+  typed answer is `private, no-store` (ADR 0325 rule 22) and an anonymous one `no-store`.
   Controllers stay raw. The service maps Encore's `~encore/*` to `./encore.gen/*` in its tsconfig, which
   gen requires (`encore_typed_tsconfig_path`), `stackra validate` accepts and `stackra encore:prepare` keeps.
 </Note>

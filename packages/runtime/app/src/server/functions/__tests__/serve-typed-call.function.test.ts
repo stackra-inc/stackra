@@ -8,7 +8,8 @@
  *          403, naming no check), an edge-signed body is refused since a typed call has none, and a rate-limited guard
  *          keeps its 429 envelope; `credentials: "ignore"` drops the auth data; a refusal of the call is its kind's
  *          Encore code, status and envelope; the output is JSON data; a non-refusal error propagates; a stream output
- *          is a TypeError; no user token is held for forwarding.
+ *          is a TypeError; no user token is held for forwarding; every authenticated answer is `private, no-store`
+ *          (ADR 0325 rule 22) and an anonymous one `no-store`.
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0237 (STA-2934 note); ADR 0437 (decisions 4 and 8); ADR 0140.
@@ -132,12 +133,17 @@ describe(serveTypedCall, () => {
     expect(answer).toEqual({
       ok: true,
       output: { status: "cancelled", cancelledAt: "2026-11-30T10:00:00.000Z" },
+      cacheControl: "private, no-store",
     });
   });
 
   it("answers undefined for a call with no output", async () => {
     const { options: call } = options({ execute: async () => undefined });
-    expect(await serveTypedCall(call)).toEqual({ ok: true, output: undefined });
+    expect(await serveTypedCall(call)).toEqual({
+      ok: true,
+      output: undefined,
+      cacheControl: "private, no-store",
+    });
   });
 
   it("refuses a call with no actor with the generic 401 unless it lists the anonymous actor", async () => {
@@ -308,6 +314,48 @@ describe(serveTypedCall, () => {
     });
     await serveTypedCall(call);
     expect(held).toBeUndefined();
+  });
+
+  it("answers every authenticated call private, no-store (ADR 0325 rule 22), whatever carried the credential", async () => {
+    const requests = {
+      bearer: { authorization: "Bearer host-session" },
+      cookie: { cookie: "sid=host-session" },
+      // an auth handler may read its credential from a query parameter: the verified actor still makes it private
+      "no credential header": {},
+    } satisfies Record<string, Record<string, string>>;
+    for (const [carried, headers] of Object.entries(requests)) {
+      const request = new Request("https://api.example.test/orders/ord_1?token=t", {
+        method: "PUT",
+        headers,
+      });
+      for (const anonymous of [false, true]) {
+        const { options: call } = options({ request, anonymous });
+        const answer = await serveTypedCall(call);
+        expect({ carried, anonymous, answer }).toMatchObject({
+          carried,
+          anonymous,
+          answer: { ok: true, cacheControl: "private, no-store" },
+        });
+      }
+    }
+  });
+
+  it("answers an anonymous call no-store, and private, no-store when its request is signed in", async () => {
+    const unsigned = options({
+      request: new Request("https://api.example.test/orders/status"),
+      actor: undefined,
+      anonymous: true,
+    });
+    expect(await serveTypedCall(unsigned.options)).toMatchObject({
+      ok: true,
+      cacheControl: "no-store",
+    });
+    // credentials: "ignore" drops the actor, but the request still carried a credential: rule 22 keeps it private
+    const ignored = options({ action: SubscribeAction, anonymous: true });
+    expect(await serveTypedCall(ignored.options)).toMatchObject({
+      ok: true,
+      cacheControl: "private, no-store",
+    });
   });
 
   it("maps every refusal kind to an Encore code", () => {
