@@ -312,6 +312,6 @@ None.
 
 - 2026-11-30 · — → Draft · Claude (STA-2934 session) · created from the branch's diff
 - 2026-11-30 · Draft → Clarified · Claude (STA-2934 session) · clarifications complete
-- 2026-11-30 · Clarified → Planned · Claude (STA-2934 session) · plan.md
+- 2026-11-30 · Clarified → Planned · Claude (STA-2934 session) · plan.md — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 · Planned → Tasked · Claude (STA-2934 session) · tasks.md
 - 2026-11-30 · Tasked → Implementing · Claude (STA-2934 session) · T001 to T010 on the branch
