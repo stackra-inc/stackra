@@ -3,10 +3,13 @@
  * Purpose: unit tests of `checkMigrationLock`: a lock every unit matches passes, and so does a migration the lock does
  *          not name (still editable); a locked migration that compiles to other SQL is `migration_locked_changed`, one
  *          that is gone is `migration_locked_missing`, and a locked migration after its module's unlocked previous one
- *          or after an unlocked `after` id is `migration_lock_gap`.
+ *          or after an unlocked `after` id is `migration_lock_gap`. An adopted file (STA-2936) is locked by its bytes,
+ *          has no gap against its module's compiled migrations, and one not locked yet is `migration_adopted_late`
+ *          once a compiled migration or a later adopted version is locked.
  * Boundary: test only; units and locks are built inline.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0159 (2026-10-23 note: the SHA-256 lock); STA-2160.
+ * Governing contract: ADR 0022 (test placement); ADR 0159 (2026-10-23 note: the SHA-256 lock; amendment of
+ *                     2026-11-30: an adopted history); STA-2160; STA-2936.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -30,6 +33,17 @@ const unit = (id: string, sha256: string, after: readonly string[] = []): Migrat
 
 /** The lock entry of `id`. */
 const lock = (id: string, sha256: string): LockedMigration => ({ id, sha256 });
+
+/** One adopted file of the people module, version `version`. */
+const adopted = (version: number, name: string, sha256: string): MigrationUnit => ({
+  id: `people.applied_${version}_${name}`,
+  owner: "member",
+  file: `src/modules/people/database/applied/${version}_${name}.up.sql`,
+  after: [],
+  steps: [{ sql: [`create table ${name} ()`], transactional: true, inverse: false }],
+  sha256,
+  adopted: { name: `${version}_${name}`, version, up: `create table ${name} ();\n` },
+});
 
 describe(checkMigrationLock, () => {
   it("passes a lock every unit still matches, and a new migration the lock does not name", () => {
@@ -99,5 +113,55 @@ describe(checkMigrationLock, () => {
         ],
       ).map((error) => [error.code, error.message.includes("search.0001_create_text_functions")]),
     ).toEqual([["migration_lock_gap", true]]);
+  });
+
+  describe("an adopted history (STA-2936)", () => {
+    it("locks an adopted file by its bytes, and has no gap against its module's own migrations", () => {
+      expect(
+        checkMigrationLock(
+          [lock("people.applied_1_people", sha("1"))],
+          [adopted(1, "people", sha("1")), unit("people.0001_add_notes", sha("2"))],
+        ),
+      ).toEqual([]);
+      expect(
+        checkMigrationLock(
+          [lock("people.applied_1_people", sha("1"))],
+          [adopted(1, "people", sha("8"))],
+        ).map((error) => error.code),
+      ).toEqual(["migration_locked_changed"]);
+      expect(
+        checkMigrationLock([lock("people.applied_1_people", sha("1"))], []).map(
+          (error) => error.code,
+        ),
+      ).toEqual(["migration_locked_missing"]);
+    });
+
+    it("takes a new adopted file only before anything compiled is locked, and only above the locked versions", () => {
+      expect(
+        checkMigrationLock(
+          [lock("people.applied_1_people", sha("1"))],
+          [adopted(1, "people", sha("1")), adopted(2, "wiring", sha("2"))],
+        ),
+      ).toEqual([]);
+      expect(
+        checkMigrationLock(
+          [
+            lock("people.applied_1_people", sha("1")),
+            lock("outbox.0001_create_messages", sha("3")),
+          ],
+          [
+            adopted(1, "people", sha("1")),
+            adopted(2, "wiring", sha("2")),
+            unit("outbox.0001_create_messages", sha("3")),
+          ],
+        ).map((error) => [error.code, error.subject]),
+      ).toEqual([["migration_adopted_late", "people.applied_2_wiring"]]);
+      expect(
+        checkMigrationLock(
+          [lock("people.applied_7_search", sha("7"))],
+          [adopted(4, "documents", sha("4")), adopted(7, "search", sha("7"))],
+        ).map((error) => [error.code, error.subject]),
+      ).toEqual([["migration_adopted_late", "people.applied_4_documents"]]);
+    });
   });
 });

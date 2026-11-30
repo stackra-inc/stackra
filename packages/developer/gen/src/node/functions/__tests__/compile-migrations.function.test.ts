@@ -13,11 +13,13 @@
  *          migration a newer rule would refuse still compiling with a `migration_rule_frozen` warning, and every rule
  *          applying to an unlocked one; and the ADR 0159 classes it returns with a `migration_banned` refusal for a
  *          data write unless the lock names its migration, and an empty classification for a service with no
- *          migration (STA-2866).
+ *          migration (STA-2866); and an adopted history (STA-2936): its files head the stream byte for byte under their
+ *          own names, the compiled ones numbered after its highest version, its data writes released, locked first,
+ *          a changed byte refused, an `after` id on it met.
  * Boundary: test only; writes under the OS temp folder and removes it. No workspace dependency is used.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0159 as amended by ADR 0305; ADR 0159 decision 3 (STA-2866);
- *                     STA-2160.
+ *                     STA-2160; ADR 0159 amendment of 2026-11-30 (STA-2936).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -567,5 +569,89 @@ describe("compileMigrations under the migration lock (STA-2160)", () => {
       ["migration_compile_failed", "shop.0001_create_shops"],
     ]);
     expect(unlocked.errors[0]?.message).toContain("legacy_shops: a newer rule");
+  });
+});
+
+describe("compileMigrations with an adopted history (STA-2936)", () => {
+  /** The people module's applied history: a data write (banned in a new migration), a down file, a gap. */
+  const UP =
+    "-- applied by Encore\r\nCREATE TABLE people (id TEXT PRIMARY KEY);\nUPDATE people SET id = id;\n";
+  const HISTORY: Readonly<Record<string, string>> = {
+    "src/modules/people/database/applied/1_people.up.sql": UP,
+    "src/modules/people/database/applied/1_people.down.sql": "DROP TABLE people;\n",
+    "src/modules/people/database/applied/11_registration_form.up.sql":
+      "ALTER TABLE people ADD COLUMN form jsonb;\n",
+  };
+
+  it("heads the stream with the history byte for byte and numbers the compiled migrations after it", async () => {
+    const { files, errors, lock, adopted, safety } = await compileMigrations(
+      host(HISTORY),
+      serviceIr(["people"]),
+    );
+    expect(errors).toEqual([]);
+    expect(files.map((file) => file.path)).toEqual([
+      ".stackra/migrations/1_people.up.sql",
+      ".stackra/migrations/1_people.down.sql",
+      ".stackra/migrations/11_registration_form.up.sql",
+      ".stackra/migrations/0012_tenancy_0001_create_tenants.up.sql",
+      ".stackra/migrations/0013_ai_0001_create_agents.up.sql",
+    ]);
+    expect(files[0]?.content).toBe(UP);
+    expect(files[1]?.content).toBe("DROP TABLE people;\n");
+    expect(lock?.map((entry) => entry.id)).toEqual([
+      "people.applied_1_people",
+      "people.applied_11_registration_form",
+      "tenancy.0001_create_tenants",
+      "ai.0001_create_agents",
+    ]);
+    expect(adopted).toEqual([
+      ".stackra/migrations/1_people.up.sql",
+      ".stackra/migrations/1_people.down.sql",
+      ".stackra/migrations/11_registration_form.up.sql",
+    ]);
+    // The data write a database already ran is classified, not refused.
+    expect(safety?.migrations[0]).toMatchObject({ id: "people.applied_1_people", class: "banned" });
+  });
+
+  it("passes its own lock, and refuses one changed byte of a locked file", async () => {
+    const first = await compileMigrations(host(HISTORY), serviceIr(["people"]));
+    const locked = first.lock ?? [];
+    expect(
+      (await compileMigrations(host(HISTORY), serviceIr(["people"]), { locked })).errors,
+    ).toEqual([]);
+    const changed = await compileMigrations(
+      host({
+        ...HISTORY,
+        "src/modules/people/database/applied/1_people.up.sql": UP.replace("\r\n", "\n"),
+      }),
+      serviceIr(["people"]),
+      { locked },
+    );
+    expect(changed.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_locked_changed", "people.applied_1_people"],
+    ]);
+    expect(changed.files).toEqual([]);
+  });
+
+  it("meets a compiled migration's after id on the history by its place at the head", async () => {
+    const { errors, lock } = await compileMigrations(
+      host({
+        ...HISTORY,
+        "src/modules/people/database/migrations/0001-add-notes.migration.ts": [
+          "export class AddNotesMigration {",
+          '  static after = ["people.applied_11_registration_form"];',
+          '  up(schema) { schema.create("notes", () => {}); }',
+          "}",
+          "",
+        ].join("\n"),
+      }),
+      serviceIr(["people"]),
+    );
+    expect(errors).toEqual([]);
+    expect(lock?.slice(0, 2).map((entry) => entry.id)).toEqual([
+      "people.applied_1_people",
+      "people.applied_11_registration_form",
+    ]);
+    expect(lock?.map((entry) => entry.id)).toContain("people.0001_add_notes");
   });
 });

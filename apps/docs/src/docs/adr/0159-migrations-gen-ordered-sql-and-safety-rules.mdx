@@ -1,7 +1,30 @@
 ---
 title: "0159 — Migrations: gen-ordered SQL, migrations shipped in packages, and safety rules"
-description: "Accepted, amended by 0294, 0305, 0334 · 2026-10-20 · amended 2026-10-24 (STA-408), 2026-11-10 (STA-2678), 2026-11-26 (STA-2160)"
+description: "Accepted, amended by 0294, 0305, 0334 · 2026-10-20 · amended 2026-10-24 (STA-408), 2026-11-10 (STA-2678), 2026-11-26 (STA-2160), 2026-11-30 (STA-2936)"
 ---
+
+<Note>
+  Amended 2026-11-30 (STA-2936), asked by the Academorix CTO for Window C: an app that already runs on Encore
+  keeps the migration history its databases recorded.
+
+- **An adopted history.** A service module may hold the files an existing runner already applied, unchanged, in
+  `src/modules/<key>/database/applied/` (`<version>_<name>.up.sql`, with its `.down.sql` when it has one). Gen
+  never compiles them: the compiled stream reproduces them byte for byte under their own names, before every
+  compiled migration, and numbers the compiled steps from the highest adopted version plus one, so a database that
+  recorded versions 1 to N applies only what is new. The authoring rules of `compileMigration` (the column comment,
+  the module's Postgres schema) do not apply to them, so their tables stay where they are, `public` included.
+- **Locked like the rest.** Each file is locked in the `migrations` section as `<key>.applied_<name>`, by the
+  SHA-256 of its name and bytes, so a changed byte is `migration_locked_changed` and a removed file
+  `migration_locked_missing`. Its statements count as released (decision 3 is not applied to what a database
+  already ran). A file added to the history once a compiled migration is locked, or at or below a locked version,
+  is refused (`migration_adopted_late`): a history is adopted once, as it stands, and every later change is a new
+  migration.
+- **One history per member.** A member has one database and one version sequence, so one module adopts
+  (`migration_adopted_twice`); only a service does (`migration_adopted_layout`). A file that is not an applied
+  migration (`migration_adopted_name`), a version used twice (`migration_adopted_version_twice`), a `.down.sql`
+  alone (`migration_adopted_down_orphan`) and a file that is not UTF-8 (`migration_adopted_encoding`) are refused.
+  The Encore copy of an adopted file is the file itself.
+  </Note>
 
 <Note>
   Amended 2026-11-26 (STA-2160), carrying out the leader's decision of 2026-11-06 (os 0.14 migration,
@@ -165,7 +188,7 @@ owner also set expand-and-contract rules and a forward-only policy (DP13 and DP1
 
 ## Enforcement
 
-planned — the squawk lint in CI, the lock and statement timeouts in the migration runner, and `stackra gen --check` for stale SQL. The migration lock is enforced by `stackra gen` and `stackra db diff` (`checkMigrationLock`, STA-2160) and, for an applied file, by the runner's checksum.
+planned — the squawk lint in CI, the lock and statement timeouts in the migration runner, and `stackra gen --check` for stale SQL. The migration lock is enforced by `stackra gen` and `stackra db diff` (`checkMigrationLock`, STA-2160) and, for an applied file, by the runner's checksum. An adopted history is read by `readAdoptedMigrations` and locked by the same check (STA-2936).
 The upgrade runbook is a final-pass item (`runbooks/upgrade.mdx`).
 
 ## Alternatives
