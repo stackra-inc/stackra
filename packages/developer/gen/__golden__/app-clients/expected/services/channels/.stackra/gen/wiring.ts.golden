@@ -10,6 +10,7 @@
  * Runtime: isomorphic
  */
 import { PublishChannelsAction } from "#node/actions/publish-channels.action";
+import { PreviewChannelsQuery } from "#node/queries/preview-channels.query";
 import { ChannelsModule } from "#stackra/module";
 import { EdgeNonceStore, EdgeSigningKeys } from "@stackra/app/contracts";
 import { CorsConfig, CsrfConfig, CsrfGuard, EdgeConfig, EdgeHeaderGuard, HttpConfig, OriginGuard } from "@stackra/app/server";
@@ -28,6 +29,7 @@ export const wiring = {
   platform: [],
   bindings: [
     { module: "channels", kind: "action", provide: PublishChannelsAction, deps: [] },
+    { module: "channels", kind: "query", provide: PreviewChannelsQuery, deps: [] },
     { module: "channels", kind: "service", provide: EdgeHeaderGuard, deps: [EdgeSigningKeys, EdgeNonceStore] },
     { module: "channels", kind: "service", provide: OriginGuard, deps: [CorsConfig, CsrfConfig] },
     { module: "channels", kind: "service", provide: CsrfGuard, deps: [CsrfConfig] },

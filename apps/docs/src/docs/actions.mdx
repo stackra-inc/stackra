@@ -59,6 +59,13 @@ Every action and query becomes one HTTP operation whose method follows its idemp
 the `x-stackra-*` extensions (permission, risk, area, idempotency) that the [API reference](/api) shows as badges.
 Nobody writes a route by hand.
 
+A query reads with `GET`. When its input is too large or too structured for a query string (a booking preview, an
+audience preview, an order quote), it overrides its route to `POST`: `endpoint: { method: HttpMethod.Post, path }`.
+It stays a query: it runs read-only, takes no Idempotency-Key, and its generated client is a `remoteQuery`, so
+`useQuery` caches the answer under the query's key and input and refetches it when that key is invalidated
+([ADR 0294](/adr/0294-programming-model-v3-grammar-folders-identities-and-naming), amendment of 2026-11-30). Gen
+refuses a query on `PUT`, `PATCH` or `DELETE`, and an action on `GET` (`endpoint_method_mismatch`).
+
 ## Tools
 
 An action a user can perform is also an MCP tool, unless it says `tool: false` with a `// reason:` line gen reads
