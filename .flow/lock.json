@@ -121,7 +121,7 @@
     "CLAUDE.md": "sha256:1bb66f4650b13073d4dab49176c59479864a28274e4c6fb4a7902500a3c21dfc",
     "lefthook.yml": "sha256:56d729654d9993aebf75d7b7bedf829cbdd138ae121d08f3d30bcbdba9459c6b",
     "README.md": "sha256:ece6c89119dd00daebdee62a167cc671d059619c2b359c9a951729e935c9a102",
-    ".github/workflows/fflow-baseline.yml": "sha256:21164d6f6eab0ac0f1cc25be52daa83a69f5f1765339a16b02d71835cdc6f3f4",
+    ".github/workflows/fflow-baseline.yml": "sha256:dc7054fe3cffd943936fe99e25ab67260b30ebea681cb726215f1a7df84475ba",
     ".github/workflows/fflow-approve.yml": "sha256:ac6cf910062f6c1eb83d64bd1e1a7ee43685245f13edd9f30eed425401e68048",
     ".github/CODEOWNERS": "sha256:a5195bfed135306e598e58ba0ded06d8f02bb2f8e9cfb2be7f9558a4b074ff2d"
   },
