@@ -51,6 +51,13 @@ with `invalidateOn` is live and refetches on each broadcast; one with a `replica
 action the offline map allows is queued and `run` resolves `{ queued: true }`; the queue replays it later in device
 order with the `Idempotency-Key` minted at queue time, so a reconnect never repeats a write.
 
+Each hook takes typed options. `useAction` refreshes its `invalidates` (a ref, or one input with `queryTarget`),
+plus what `refreshFrom` reads from the answer; `refreshOn: RefreshMoment.Settled` refreshes after a failed call too,
+since an aborted write may have landed; `batchRefresh` gives the writes of one turn one refetch per query; and
+`onSettled` runs once after every run. The read hooks take `networkMode`, `retry` and `retryDelay` (a cursor list
+retries the failed page with its cursor), and `useQuery` takes `initialData` with `initialDataUpdatedAt`.
+`useLazyQuery(Query)` fetches only when `fetch(input)` is called, from a press, into the same cache.
+
 ## Actions as MCP tools
 
 Gen decides what is a tool: every action a user can perform, unless it declares `tool: false` with a `// reason:`

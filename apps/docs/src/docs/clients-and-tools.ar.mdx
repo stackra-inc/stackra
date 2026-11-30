@@ -50,6 +50,13 @@ const attendance = useQuery(AthleteAttendanceQuery, { athleteId: picked ?? null,
 ويحلّ `run` بـ`{ queued: true }`؛ ثم يعيد الطابور تشغيله لاحقًا بترتيب الجهاز مع `Idempotency-Key` المسكوك وقت
 الصفّ، فلا تُكرَّر كتابة بعد عودة الاتصال.
 
+لكل خطّاف خيارات مُنمَّطة. يُحدِّث `useAction` ما في `invalidates` (مرجعًا، أو مُدخلًا واحدًا عبر `queryTarget`)
+وما يقرؤه `refreshFrom` من الجواب؛ ومع `refreshOn: RefreshMoment.Settled` يُحدِّث بعد الاستدعاء الفاشل أيضًا، إذ
+قد تكون الكتابة المُجهَضة وصلت؛ ويجعل `batchRefresh` كتابات الدورة الواحدة تُعيد جلب كل استعلام مرة واحدة؛ ويُستدعى
+`onSettled` مرة بعد كل تشغيل. وتأخذ خطّافات القراءة `networkMode` و`retry` و`retryDelay` (وتعيد القائمة ذات
+المؤشّر الصفحةَ الفاشلة بمؤشّرها)، ويأخذ `useQuery` الخيارَ `initialData` مع `initialDataUpdatedAt`. أمّا
+`useLazyQuery(Query)` فلا يجلب إلا حين يُستدعى `fetch(input)` من ضغطة، وفي الذاكرة نفسها.
+
 ## الإجراءات أدواتِ MCP
 
 gen هو من يقرّر ما يكون أداة: كل إجراء يستطيع المستخدم تنفيذه، ما لم يعلن `tool: false` مع سطر `// reason:`، وكل
