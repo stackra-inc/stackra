@@ -126,6 +126,8 @@ jobs:
       dry-run: ${{ inputs.dry_run == true }}
       # STA-2876: no tarball names an internal product, person, host, account or home folder.
       pack-check: node tools/scripts/guard-public-content.mjs --pack
+      # STA-2938: what `stackra new` and a new app install; `latest` moves only after they install at the release.
+      install-smoke: "@stackra/app @stackra/cli"
       # The one place the registry is set: runway.yaml `providers.npm.registry` (ADR 0453).
       registry: https://npm.stackra.figentra.com/
     secrets:
