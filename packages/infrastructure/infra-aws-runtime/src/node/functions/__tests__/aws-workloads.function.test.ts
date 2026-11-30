@@ -212,7 +212,7 @@ beforeAll(async () => {
   class ExtensionsRun extends pulumi.CustomResource {}
   const extensionsRun = new ExtensionsRun(
     "pulumi-nodejs:dynamic:Resource",
-    "academorix-production-main-db-extensions",
+    "academy-production-main-db-extensions",
     {},
   );
   const out = awsWorkloads(PLAN, OPTIONS, "sg-workloads", new Map([["main-db", extensionsRun]]));
@@ -330,17 +330,17 @@ describe("awsWorkloads", () => {
   });
 
   it("starts a workload's migration and service only after the extensions of the database it uses", async () => {
-    expect(await waitsOf("academorix-production-zitadel-migrate")).toContain(
-      "academorix-production-main-db-extensions",
+    expect(await waitsOf("academy-production-zitadel-migrate")).toContain(
+      "academy-production-main-db-extensions",
     );
-    expect(await waitsOf("academorix-production-zitadel")).toEqual(
+    expect(await waitsOf("academy-production-zitadel")).toEqual(
       expect.arrayContaining([
-        "academorix-production-zitadel-migrate",
-        "academorix-production-main-db-extensions",
+        "academy-production-zitadel-migrate",
+        "academy-production-main-db-extensions",
       ]),
     );
-    expect(await waitsOf("academorix-production-ocr")).not.toContain(
-      "academorix-production-main-db-extensions",
+    expect(await waitsOf("academy-production-ocr")).not.toContain(
+      "academy-production-main-db-extensions",
     );
   });
 
