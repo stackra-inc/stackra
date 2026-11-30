@@ -56,6 +56,7 @@ export { classifyMigrations } from "#core/functions/classify-migrations.function
 export { compareManifests } from "#core/functions/compare-manifests.function";
 export { configKeyOf } from "#core/functions/config-key-of.function";
 export { cronJobId } from "#core/functions/cron-job-id.function";
+export { defaultEncoreName } from "#core/functions/default-encore-name.function";
 export { deriveEndpoint } from "#core/functions/derive-endpoint.function";
 export { driverName } from "#core/functions/driver-name.function";
 export { egressOf } from "#core/functions/egress-of.function";
@@ -95,6 +96,8 @@ export { emitToolConfigs } from "#core/functions/emit-tool-configs.function";
 export { emitUiFacade } from "#core/functions/emit-ui-facade.function";
 export { emitWebhooks } from "#core/functions/emit-webhooks.function";
 export { emitWiring } from "#core/functions/emit-wiring.function";
+export { encoreNameOf } from "#core/functions/encore-name-of.function";
+export { encoreResourcesOf } from "#core/functions/encore-resources-of.function";
 export { eventName } from "#core/functions/event-name.function";
 export { expectedSchema } from "#core/functions/expected-schema.function";
 export { folderKey } from "#core/functions/folder-key.function";

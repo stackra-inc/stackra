@@ -1,0 +1,13 @@
+---
+"@stackra/gen": minor
+"@stackra/contracts": minor
+---
+
+Lock each Encore resource name of a service in its manifest and let a converted service adopt an existing Encore app's
+names (STA-2933). The manifest gains `encore.resources` (service, database, topics, subscriptions, CronJobs, buckets,
+each with its subject, class and name) and `stackra gen --check` fails with `identity_changed` when a locked name
+changes, unless the class carries `@Renamed(<the locked name>)`. `defineService({ encore })` (new `EncoreNames` type)
+adopts the names an existing Encore app already uses and `paths.prefix`, the root of the derived routes in place of
+`/<area>`; unknown keys, names Encore refuses and collisions are refused (`encore_name_unknown`,
+`encore_name_invalid`, `encore_name_collision`). Every Encore emitter names a resource through the new `encoreNameOf`,
+so derived names are unchanged; regenerate a service's manifest once to record its section.

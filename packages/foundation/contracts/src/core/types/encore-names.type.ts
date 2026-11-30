@@ -1,0 +1,39 @@
+/**
+ * Stackra file contract:
+ * Purpose: `EncoreNames`, the `encore` section of `defineService`: the names an existing Encore app already uses, so a
+ *          service converted to Stackra keeps them (its service, its database, each topic, subscription, CronJob,
+ *          cache keyspace and bucket) instead of the derived ones, and the root of its derived endpoint paths.
+ * Boundary: a type only; static data. Each map is keyed by the resource subject gen records in the manifest's
+ *           `encore.resources` (an event wire name, `queue.<name>`, a locked action key, ...); gen refuses a key that
+ *           names no resource of the service (`encore_name_unknown`) and a name Encore would refuse
+ *           (`encore_name_invalid`). Once written, a name is locked in the manifest like any identity.
+ * Runtime: isomorphic
+ * Governing contract: ADR 0294 (decisions 20 and 22: locked identities and `@Renamed`); ADR 0091 (the generated Encore
+ *                     app); STA-2933.
+ */
+
+/** The Encore names a service adopts from an existing Encore app. */
+export type EncoreNames = {
+  /** The Encore service name (`new Service(name)`); the member key when absent. */
+  readonly service?: string;
+  /** The `SQLDatabase` name; the snake_case member key when absent. */
+  readonly database?: string;
+  /**
+   * The root of every derived endpoint path, in place of `/<area>` (`"/commerce"` puts `order.cancel` on
+   * `/commerce/orders/:orderId/cancel`), so the routes match the ones the existing app serves.
+   */
+  readonly paths?: { readonly prefix: string };
+  /** Topic names by subject: an integration event's wire name (`orders.order.paid.v1`) or `queue.<name>`. */
+  readonly topics?: Readonly<Record<string, string>>;
+  /**
+   * Subscription names by subject: a consumed event's wire name, `relay <wire name>` for the relay, or
+   * `queue.<name>` for a queue's worker.
+   */
+  readonly subscriptions?: Readonly<Record<string, string>>;
+  /** CronJob ids by subject: a cron action's locked key (`billing.invoice.send_reminders@1`) or `scheduler-schedules`. */
+  readonly crons?: Readonly<Record<string, string>>;
+  /** Cache keyspace key patterns by subject. */
+  readonly keyspaces?: Readonly<Record<string, string>>;
+  /** Bucket names by subject: a bucket's key (`catalogue.product_images`). */
+  readonly buckets?: Readonly<Record<string, string>>;
+};

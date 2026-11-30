@@ -1,0 +1,126 @@
+/**
+ * Stackra file contract:
+ * Purpose: unit tests of `checkEncoreNameLock`: an unchanged name passes; a changed database, topic or CronJob name
+ *          fails with `identity_changed` and a fix that adopts the locked name; the change passes with
+ *          `@Renamed(<locked name>)` on the class, or once the locked name is adopted; a resource whose subject
+ *          changed too (a renamed event) is paired by its class; an event version bump and a removal pass.
+ * Boundary: test only; hand-built manifests.
+ * Runtime: node (vitest)
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); ADR 0305 (rule 5); STA-2933.
+ */
+import type { EncoreResource, StackraManifest } from "@stackra/contracts";
+import { describe, expect, it } from "@stackra/testing";
+
+import { checkEncoreNameLock } from "#core/functions/check-encore-name-lock.function";
+
+/** A manifest of the shop service with these Encore resources. */
+function shop(resources: readonly EncoreResource[]): StackraManifest {
+  return {
+    member: "shop",
+    package: "@acme/service-shop",
+    version: "0.1.0",
+    encore: { resources },
+  };
+}
+
+/** The resources the committed manifest locked. */
+const LOCKED: readonly EncoreResource[] = [
+  { kind: "service", subject: "service", name: "orders", class: "ShopModule", adopted: true },
+  { kind: "database", subject: "database", name: "orders", class: "ShopModule", adopted: true },
+  { kind: "topic", subject: "shop.order.paid.v1", name: "order-paid", class: "OrderPaid" },
+  {
+    kind: "subscription",
+    subject: "shop.order.paid.v1",
+    name: "ship-on-order-paid",
+    class: "ShipOnOrderPaidListener",
+  },
+  { kind: "cron", subject: "scheduler-schedules", name: "orders-schedules" },
+];
+
+/** `LOCKED` with one resource replaced. */
+function changed(slot: string, change: Partial<EncoreResource>): EncoreResource[] {
+  return LOCKED.map((row) => (`${row.kind} ${row.subject}` === slot ? { ...row, ...change } : row));
+}
+
+describe("checkEncoreNameLock", () => {
+  it("passes the locked names, and a manifest with none locked", () => {
+    expect(checkEncoreNameLock(shop(LOCKED), shop(LOCKED), new Map())).toEqual([]);
+    const bare: StackraManifest = {
+      member: "shop",
+      package: "@acme/service-shop",
+      version: "0.1.0",
+    };
+    expect(checkEncoreNameLock(bare, shop(LOCKED), new Map())).toEqual([]);
+  });
+
+  it("fails a changed database name, with a fix that adopts the locked one", () => {
+    const errors = checkEncoreNameLock(
+      shop(LOCKED),
+      shop(changed("database database", { name: "shop" })),
+      new Map(),
+    );
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["identity_changed", "database database"],
+    ]);
+    expect(errors[0]?.message).toContain("`orders` became `shop`");
+    expect(errors[0]?.fix).toContain('`encore: { database: "orders" }`');
+    expect(errors[0]?.fix).toContain('@Renamed("orders") to ShopModule');
+  });
+
+  it("accepts the change with @Renamed(<the locked name>) on the class", () => {
+    const next = shop(changed("database database", { name: "shop" }));
+    expect(checkEncoreNameLock(shop(LOCKED), next, new Map([["ShopModule", "orders"]]))).toEqual(
+      [],
+    );
+    // A @Renamed naming something else does not.
+    expect(checkEncoreNameLock(shop(LOCKED), next, new Map([["ShopModule", "shop"]]))).toHaveLength(
+      1,
+    );
+  });
+
+  it("fails a classless CronJob's change with the adopt fix only", () => {
+    const errors = checkEncoreNameLock(
+      shop(LOCKED),
+      shop(changed("cron scheduler-schedules", { name: "scheduler-schedules" })),
+      new Map(),
+    );
+    expect(errors[0]?.fix).toBe(
+      'keep it with `encore: { crons: { "scheduler-schedules": "orders-schedules" } }` in defineService',
+    );
+  });
+
+  it("pairs a resource whose subject changed by its class: a renamed event keeps no topic silently", () => {
+    const next = shop(
+      changed("topic shop.order.paid.v1", {
+        subject: "shop.order.settled.v1",
+        name: "shop-event-shop-order-settled-v1",
+      }),
+    );
+    expect(
+      checkEncoreNameLock(shop(LOCKED), next, new Map()).map((error) => error.subject),
+    ).toEqual(["topic shop.order.settled.v1"]);
+    // Adopting the locked name under the new subject keeps the topic.
+    const adopted = shop(
+      changed("topic shop.order.paid.v1", { subject: "shop.order.settled.v1", adopted: true }),
+    );
+    expect(checkEncoreNameLock(shop(LOCKED), adopted, new Map())).toEqual([]);
+  });
+
+  it("passes an event version bump and a removed resource", () => {
+    const bumped = shop([
+      ...changed("topic shop.order.paid.v1", {
+        subject: "shop.order.paid.v2",
+        name: "shop-event-shop-order-paid-v2",
+      }).filter((row) => row.kind !== "subscription"),
+      {
+        kind: "subscription",
+        subject: "shop.order.paid.v2",
+        name: "shop-shop-order-paid-v2",
+        class: "ShipOnOrderPaidListener",
+      },
+    ]);
+    expect(checkEncoreNameLock(shop(LOCKED), bumped, new Map())).toEqual([]);
+    const removed = shop(LOCKED.filter((row) => row.kind !== "cron"));
+    expect(checkEncoreNameLock(shop(LOCKED), removed, new Map())).toEqual([]);
+  });
+});

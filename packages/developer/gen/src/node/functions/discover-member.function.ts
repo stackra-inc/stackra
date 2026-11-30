@@ -281,6 +281,7 @@ export async function discoverMember(
       ...(facts.kind !== undefined ? { kind: facts.kind } : {}),
       ...(facts.area !== undefined ? { area: facts.area } : {}),
       ...(facts.targets !== undefined ? { targets: facts.targets } : {}),
+      ...(facts.encore !== undefined ? { encore: facts.encore } : {}),
       ...(appDefinition.app !== undefined ? { app: appDefinition.app } : {}),
       // A v2 service keeps its authored entry until STA-344 converts it (`isV2Service` in repo-checks).
       ...(facts.layout === "service" && existsSync(join(facts.root, "src/main.ts"))

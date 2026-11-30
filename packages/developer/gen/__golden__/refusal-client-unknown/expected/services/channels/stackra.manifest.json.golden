@@ -24,5 +24,19 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "channels"
+      },
+      {
+        "kind": "cron",
+        "subject": "scheduler-schedules",
+        "name": "scheduler-schedules"
+      }
+    ]
+  },
   "schemas": {}
 }

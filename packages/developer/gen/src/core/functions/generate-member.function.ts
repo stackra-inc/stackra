@@ -319,11 +319,11 @@ export function generateMember(
   ];
   for (const [path, content] of optional) if (content !== undefined) files.push({ path, content });
   for (const encore of [
-    emitEncoreService(ir),
+    emitEncoreService(ir, manifest),
     emitEncoreApi(ir, manifest),
     emitEncoreCronJobs(ir, manifest),
     emitEncoreEnvironment(ir),
-    emitEncoreDatabase(ir),
+    emitEncoreDatabase(ir, manifest),
     emitEncoreQueues(ir, manifest),
     emitEncoreHttp(ir),
     emitEncoreInbox(ir),

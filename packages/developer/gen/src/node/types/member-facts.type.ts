@@ -37,6 +37,9 @@ export interface MemberFacts {
   /** The `targets` of `defineApp`. */
   readonly targets?: readonly string[];
 
+  /** The `encore` adopted names of `defineService`, as static data (STA-2933). */
+  readonly encore?: MemberIR["encore"];
+
   /** The dependency package names, in package.json order (dependencies, then devDependencies). */
   readonly dependencies: readonly string[];
 

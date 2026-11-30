@@ -57,4 +57,27 @@ describe("readMemberFacts", () => {
     expect(readMemberFacts(root).layout).toBe("service");
     expect(() => readMemberFacts(`${root}/src`)).toThrow(/no package.json/);
   });
+
+  it("reads a service's adopted Encore names as static data (STA-2933)", () => {
+    const root = writeFixtureMember("reports", {
+      "stackra.config.ts": [
+        'import { ApiArea, defineService } from "@stackra/contracts";',
+        "export default defineService({",
+        "  area: ApiArea.App,",
+        '  encore: { database: "reports", paths: { prefix: "/reports" }, crons: { "reports.digest.send@1": "reports-digests" } },',
+        "});",
+        "",
+      ].join("\n"),
+    });
+    expect(readMemberFacts(root).encore).toEqual({
+      database: "reports",
+      paths: { prefix: "/reports" },
+      crons: { "reports.digest.send@1": "reports-digests" },
+    });
+    const app = writeFixtureMember("web-encore", {
+      "stackra.config.ts":
+        'import { defineApp } from "@stackra/contracts";\nexport default defineApp({ encore: { service: "web" } });\n',
+    });
+    expect(readMemberFacts(app).encore).toBeUndefined();
+  });
 });

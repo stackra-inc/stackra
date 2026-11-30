@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `readMemberFacts`, the facts discovery needs before it reads a class: the member key from the folder name,
  *          the package name, version and dependencies (and the runtime ones alone, STA-1309) from package.json, the layout from the `define*` call of
- *          `stackra.config.ts` (or the folder the member sits in), and an app's `area` and `targets`.
+ *          `stackra.config.ts` (or the folder the member sits in), and an app's `area` and `targets`, and a service's adopted Encore names
+ *          (`encore`, STA-2933).
  * Boundary: reads two files; never runs `stackra.config.ts`. The `define*` call holds static data, so its call name and
  *           the enum cases of its top-level `area` and `targets` come from `defineCall`, the one reader of that call
  *           (`readAppDefinition` reads the rest). An argument that is not static data yields no `area` or `targets`.
@@ -83,6 +84,15 @@ export function readMemberFacts(root: string): MemberFacts {
       })
     : undefined;
 
+  // A service's adopted Encore names are static data; `encoreResourcesOf` checks each one (STA-2933).
+  const encore =
+    layout === "service" &&
+    typeof argument["encore"] === "object" &&
+    argument["encore"] !== null &&
+    !Array.isArray(argument["encore"])
+      ? (argument["encore"] as MemberIR["encore"])
+      : undefined;
+
   const specifier = Object.entries({
     ...manifest.dependencies,
     ...manifest.devDependencies,
@@ -98,6 +108,7 @@ export function readMemberFacts(root: string): MemberFacts {
     ...(layout === "app" ? { kind: "app" as const } : {}),
     ...(area !== undefined ? { area: codeOf(ApiArea, area) } : {}),
     ...(targets !== undefined ? { targets } : {}),
+    ...(encore !== undefined ? { encore } : {}),
     dependencies: [
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.devDependencies ?? {}),

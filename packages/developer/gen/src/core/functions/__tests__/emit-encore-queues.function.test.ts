@@ -42,6 +42,19 @@ describe("emitEncoreQueues", () => {
     expect(content).toContain('import type { QueuedJob } from "@stackra/queue/contracts";');
   });
 
+  it("names a queue's topic and subscription as the manifest locks or adopts them (STA-2933)", () => {
+    const ir = {
+      ...BILLING_IR,
+      encore: {
+        topics: { "queue.default": "finance-jobs" },
+        subscriptions: { "queue.default": "finance-jobs-worker" },
+      },
+    };
+    const content = emitEncoreQueues(ir, buildManifest(ir).manifest)?.content ?? "";
+    expect(content).toContain('new Topic<BrokerMessage>("finance-jobs", {');
+    expect(content).toContain('new Subscription(queueDefault, "finance-jobs-worker", {');
+  });
+
   it("writes nothing for a package, an app or a service without jobs", () => {
     expect(
       emitEncoreQueues(LOYALTY_KIT_IR, buildManifest(LOYALTY_KIT_IR).manifest),
