@@ -6,7 +6,8 @@
  *          rows are the native drivers; a package and a host that does not declare the port's package take none; and
  *          `emitWiring` lists the port's table with that `default` and its config row although no constructor injects
  *          it, and a `nativeWiring` for a mixed app; a service that declares iam and scope binds `AccessControl` to `iam`
- *          over the `store` source (STA-2810).
+ *          over the `store` source, and one that declares neither, or only one of them, binds and writes
+ *          none (STA-2810).
  * Boundary: test only; asserts on the returned rows and the generated source text.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0263; ADR 0266; STA-1535; STA-1536.
@@ -43,6 +44,10 @@ const APP_PERMISSIONS: DeclaredClass = {
 /** The pairs of port and driver name of `ir`. */
 const pairs = (ir: MemberIR): string[][] =>
   systemDriverDefaults(ir).map(({ port, driver }) => [port.name, driver]);
+
+/** The port names a service that declares `packages` binds. */
+const names = (packages: string[]): string[] =>
+  systemDriverDefaults({ ...COMMERCE_IR, packages }).map(({ port }) => port.name);
 
 describe("systemDriverDefaults", () => {
   it("gives an Expo-only app the native drivers and memory permissions without its own driver", () => {
@@ -208,6 +213,19 @@ describe("systemDriverDefaults", () => {
     const app = pairs({ ...WEB_APP_IR, targets: ["web"], packages: all });
     for (const row of [access, source, store, tree]) expect(app).not.toContainEqual(row);
     expect(systemDriverDefaults({ ...LOYALTY_KIT_IR, packages: all })).toEqual([]);
+  });
+
+  it("binds no access row in a service that declares neither iam nor scope, or only one of them", () => {
+    const ports = ["AccessControl", "PolicySource", "PolicySnapshotStore", "ScopeTree"];
+    // neither: nothing changes for it, with or without the database
+    for (const packages of [[], ["@stackra/database"]])
+      for (const port of ports) expect(names(packages)).not.toContain(port);
+    // iam only: no decision point, no source and no tree, since the driver cannot read a node without scope
+    for (const port of ports) expect(names(["@stackra/iam"])).not.toContain(port);
+    // scope only: no decision point, no source and no snapshots; the tree only once the database is declared
+    for (const port of ports) expect(names(["@stackra/scope"])).not.toContain(port);
+    for (const port of ["AccessControl", "PolicySource", "PolicySnapshotStore"])
+      expect(names(["@stackra/scope", "@stackra/database"])).not.toContain(port);
   });
 
   it("gives a package, and a host without the port's package, none", () => {
@@ -399,6 +417,31 @@ describe("emitWiring with IAM's access control (STA-2810)", () => {
     expect(content).toMatch(/kind: "service", provide: PolicyDecisionPointService, deps: \[/);
     // the store source is the default, never the memory one
     expect(content).not.toMatch(/key: "iam\.PolicySource",\n {6}default: "memory"/);
+  });
+
+  it("writes no access table in a service that declares neither iam nor scope", () => {
+    const content = emitWiring({
+      ...COMMERCE_IR,
+      dependencies: [...COMMERCE_IR.dependencies, database],
+    });
+    for (const key of [
+      "actions.AccessControl",
+      "iam.PolicySource",
+      "iam.PolicySnapshotStore",
+      "scope.ScopeTree",
+    ])
+      expect(content).not.toContain(`key: "${key}"`);
+    expect(content).not.toContain("IamAccessControlDriver");
+  });
+
+  it("leaves AccessControl unbound in a service that declares @stackra/iam without @stackra/scope", () => {
+    const content = emitWiring({
+      ...COMMERCE_IR,
+      dependencies: [...COMMERCE_IR.dependencies, iam, database],
+    });
+    expect(content).not.toContain('key: "actions.AccessControl"');
+    expect(content).not.toContain("IamAccessControlDriver");
+    expect(content).not.toMatch(/key: "iam\.PolicySource",\n {6}default: "store"/);
   });
 
   it("leaves AccessControl unbound in a service that does not declare @stackra/iam", () => {

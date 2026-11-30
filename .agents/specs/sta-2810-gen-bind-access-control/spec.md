@@ -31,7 +31,7 @@ every signed-in call failed closed with 500 "AccessControl is not bound" (ADR 01
 
 - **SRC-001**: `packages/developer/gen/src/core/functions/system-driver-defaults.function.ts` on main: no system row for `AccessControl` (FR-001 to FR-005)
 - **SRC-002**: ADR 0138 and ADR 0208 (the permission step is IAM's), ADR 0263 (gen writes the wiring) (FR-001 to FR-005)
-- **SRC-003**: Linear STA-2810 (FR-001 to FR-005)
+- **SRC-003**: Linear STA-2810 and its tier ruling (FR-001 to FR-006)
 
 ## Impact
 
@@ -69,6 +69,8 @@ every signed-in call failed closed with 500 "AccessControl is not bound" (ADR 01
   `postgres`.
 - **FR-005**: IF a service declares `@stackra/iam` without `@stackra/scope` THEN THE generator SHALL write no
   `AccessControl` row.
+- **FR-006**: IF a service declares neither `@stackra/iam` nor `@stackra/scope`, or only `@stackra/scope`, THEN THE
+  generator SHALL write no `AccessControl`, `PolicySource` or `PolicySnapshotStore` row, so its wiring is unchanged.
 
 ## Acceptance criteria
 
@@ -79,10 +81,14 @@ every signed-in call failed closed with 500 "AccessControl is not bound" (ADR 01
 - **AC-003**: WHEN `@stackra/database` is declared beside scope THE system defaults SHALL hold `ScopeTree` on `postgres`.
 - **AC-004**: IF scope is not declared THEN THE system defaults SHALL hold no `AccessControl` row.
 - **AC-005**: WHEN the reached ports are listed THE list SHALL include the four ports.
+- **AC-006**: IF neither iam nor scope is declared THEN THE system defaults and the generated wiring SHALL hold none of
+  the four ports.
+- **AC-007**: IF only iam or only scope is declared THEN THE system defaults SHALL hold no `AccessControl`,
+  `PolicySource` or `PolicySnapshotStore` row.
 
 ## Success Criteria
 
-- **SC-001**: the gen unit tests for AC-001 to AC-005 pass — verified by: unit
+- **SC-001**: the gen unit tests for AC-001 to AC-007 pass — verified by: unit
 
 ## Design
 
@@ -147,10 +153,13 @@ Unit: the system defaults for each package combination and the reached-ports lis
 
 Changeset minor for `@stackra/gen`; services pick it up on their next gen.
 
+Before any Academorix service adopts this binding, the adoption is HIGH risk and the test track runs an adversarial verify of it.
+
 ## Tasks
 
 - [x] T001 The four rows in `packages/developer/gen/src/core/functions/system-driver-defaults.function.ts` — covers: FR-001, FR-002, FR-003, FR-004, FR-005, AC-001, AC-002, AC-003, AC-004
 - [x] T002 The four ports in `packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts` — covers: AC-005, SC-001
+- [x] T003 The no-binding cases (neither, iam only, scope only) in `packages/developer/gen/src/core/functions/__tests__/system-driver-defaults.function.test.ts` — covers: FR-006, AC-006, AC-007
 
 ## Out of scope
 
