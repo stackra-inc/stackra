@@ -149,6 +149,6 @@ None.
 
 - 2026-11-30 · — → Draft · Claude (STA-2937, batch WC) · written from the branch's diff
 - 2026-11-30 · Draft → Clarified · Claude (STA-2937, batch WC) · clarifications complete (none open)
-- 2026-11-30 · Clarified → Planned · Claude (STA-2937, batch WC) · plan.md
+- 2026-11-30 · Clarified → Planned · Claude (STA-2937, batch WC) · plan.md — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 · Planned → Tasked · Claude (STA-2937, batch WC) · tasks.md
 - 2026-11-30 · Tasked → Implementing · Claude (STA-2937, batch WC) · the tasks marked done are on the branch; the approver's Planned approval is still to be written
