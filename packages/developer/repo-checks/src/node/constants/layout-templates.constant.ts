@@ -37,12 +37,11 @@ const NEUTRAL = [
   "LICENSE",
   "README.md",
   "SECURITY.md",
-  // The repo's current state and its agent index (master plan 2026-11-07, Phase 0 steps 1 and 8).
-  "STATE.md",
   "cspell.config.yaml",
   "docs",
   "flow.config.json",
   "knip.jsonc",
+  // The agent index (master plan 2026-11-07, Phase 0 step 8). The dated STATE.md snapshot left with STA-2940.
   "llms.txt",
   "lefthook.yml",
   "mise.toml",
@@ -64,7 +63,6 @@ const STACKRA = Object.freeze([
   ...NEUTRAL,
   ".easignore",
   ".markdownlint.yaml",
-  ".testbed",
   ".vscode",
   "NOTICE",
   "assets",

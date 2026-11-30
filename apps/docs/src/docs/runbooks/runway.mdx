@@ -52,8 +52,9 @@ amendment of 2026-11-03). Never edit the generated entries: change the runway an
   layout never counts) and two servers on one port; `stackra gen --check` fails on a stale file. In `.vscode/tasks.json`
   gen owns only the `dev: …` tasks and keeps the others and the comment lines at the top.
 - OpenCode has no dev-server list to write; its agents start these servers with the same commands, through `pnpm`.
-- Vitest needs nothing here: the recommended `vitest.explorer` extension finds each member's `vitest.config.ts`, which
-  imports the `.stackra/vitest.config` gen already writes.
+- Vitest needs nothing here: the recommended `vitest.explorer` extension loads the root `vitest.config.ts`, whose
+  projects are the members' `vitest.config.ts` files; each merges the `.stackra/vitest.config` gen writes through
+  `loadGeneratedConfig`, so it loads before gen has run too (STA-2939).
 - Later: a surface serves a production build through the local edge today. When `stackra dev --surface <key>` runs
   without an OS checkout (gen writes the bundle-mode Vite config, [0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells)
   decision 6), the `surface-<key>` entries switch to it with the same name and port, and nothing else changes for Claude.

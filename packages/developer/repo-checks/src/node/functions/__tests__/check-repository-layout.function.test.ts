@@ -51,6 +51,22 @@ describe("checkRepositoryLayout", () => {
     expect(checkRepositoryLayout({ ...BASE, entries, allow })).toHaveLength(1);
   });
 
+  /**
+   * The dated STATE.md snapshot and the .testbed folder are no template entries any more (STA-2940): a repository
+   * that keeps one declares it.
+   */
+  it("refuses a root STATE.md and .testbed unless the repository declares them", () => {
+    for (const preset of ["stackra", "neutral"]) {
+      const entries = [...BASE.entries, "STATE.md", ".testbed"];
+      const findings = checkRepositoryLayout({ ...BASE, preset, entries });
+      expect(findings).toHaveLength(2);
+      expect(findings.join("\n")).toMatch(/STATE\.md/);
+      expect(findings.join("\n")).toMatch(/\.testbed/);
+      const allow = { "STATE.md": "kept for a reason", ".testbed": "kept for a reason" };
+      expect(checkRepositoryLayout({ ...BASE, preset, entries, allow })).toEqual([]);
+    }
+  });
+
   /** tools/ is allowed only with its README. */
   it("needs tools/README.md", () => {
     const entries = [...BASE.entries, "tools"];
