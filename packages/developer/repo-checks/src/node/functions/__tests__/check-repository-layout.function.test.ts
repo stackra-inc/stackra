@@ -14,7 +14,7 @@ import type { LayoutInput } from "#node/types/layout-input.type";
 
 /** A stackra-preset repository with one services/ member and nothing extra. */
 const BASE: LayoutInput = {
-  entries: ["AGENTS.md", "README.md", "docs", "flow.config.json", "package.json", "services"],
+  entries: [".agents", "AGENTS.md", "README.md", "docs", "package.json", "services"],
   paths: ["services/example/package.json"],
   preset: "stackra",
   members: ["services"],
@@ -56,6 +56,14 @@ describe("checkRepositoryLayout", () => {
     const entries = [...BASE.entries, "tools"];
     expect(checkRepositoryLayout({ ...BASE, entries })).toHaveLength(1);
     expect(checkRepositoryLayout({ ...BASE, entries, toolsReadme: true })).toEqual([]);
+  });
+
+  /** The agent folder holds the configuration, so it is required (STA-2941). */
+  it("reports a missing .agents/", () => {
+    const entries = BASE.entries.filter((name) => name !== ".agents");
+    expect(checkRepositoryLayout({ ...BASE, entries })).toEqual([
+      ".agents: missing; the stackra template has it (ADR 0526)",
+    ]);
   });
 
   /** The required entries and the preset come from the template. */

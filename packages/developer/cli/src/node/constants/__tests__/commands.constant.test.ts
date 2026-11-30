@@ -47,6 +47,8 @@ describe("COMMANDS", () => {
         "mcp:exec",
         "agents:sync",
         "agents:check",
+        "spec:gate",
+        "spec:trace",
         "db:migrate",
         "db:rollback",
         "db:seed",
