@@ -46,6 +46,38 @@
       }
     },
     {
+      "key": "channels.channels.stats@1",
+      "kind": "query",
+      "module": "channels",
+      "class": "ChannelStatsQuery",
+      "file": "src/node/queries/channel-stats.query.ts",
+      "permission": "channels.channels.read",
+      "risk": "L0",
+      "actors": ["user"],
+      "area": "app",
+      "endpoint": {
+        "method": "GET",
+        "path": "/app/channels/:channelId/stats",
+        "derived": false
+      },
+      "tool": {
+        "name": "channels_channels_stats",
+        "default": true,
+        "hints": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "input": {
+        "$ref": "#/schemas/channels.ChannelStatsInput"
+      },
+      "output": {
+        "$ref": "#/schemas/channels.PublishChannelsOutput"
+      }
+    },
+    {
       "key": "channels.channels.preview@1",
       "kind": "query",
       "module": "channels",
@@ -151,6 +183,30 @@
         "id": {
           "type": "string",
           "pattern": "^itm_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
+    "channels.ChannelStatsFilters": {
+      "type": "object",
+      "required": ["from"],
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "channels.ChannelStatsInput": {
+      "type": "object",
+      "required": ["channelId", "filters"],
+      "properties": {
+        "channelId": {
+          "type": "string"
+        },
+        "filters": {
+          "$ref": "#/schemas/channels.ChannelStatsFilters"
         }
       }
     },

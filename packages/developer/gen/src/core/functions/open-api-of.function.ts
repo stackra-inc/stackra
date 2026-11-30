@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `openApiOf`, the projection of a member's manifest to its `openapi.json`: OpenAPI 3.1 with one operation
  *          per action or query that has an endpoint (path parameters from `:name` segments, query parameters for a
- *          GET, the input as the JSON body otherwise, the output, `text/event-stream` for a stream action, or 204, and the shared refusal response with the
+ *          GET, an object one as JSON text the way the client sends it, the input as the JSON body otherwise, the output, `text/event-stream` for a stream action, or 204, and the shared refusal response with the
  *          ADR 0140 envelope), the manifest's shapes as components, and `x-stackra-*` extensions for the key,
  *          permission, risk, idempotency, cache and refusal codes; a `@Deprecated` action is `deprecated: true` with
  *          `x-stackra-sunset` and `x-stackra-replacement` (STA-2836).
@@ -11,7 +11,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 10: openapi.json beside the manifest); ADR 0158; ADR 0140 (the error
  *                     envelope and statuses); ADR 0082 (an anonymous-callable call is public; STA-2025); ADR 0131
- *                     (decision 4: deprecations).
+ *                     (decision 4: deprecations); ADR 0260 (decision 4, amendment of 2026-11-30: a read's filters
+ *                     object travels as one JSON query field).
  */
 import type { Json, StackraManifest } from "@stackra/contracts";
 
@@ -107,7 +108,11 @@ export function openApiOf(manifest: StackraManifest): OpenApiDocument {
             name,
             in: "query",
             required: required.includes(name),
-            schema: rehome(schema),
+            // An object travels as one JSON field (`filters={"from":"..."}`), which httpCall writes and the server
+            // reads back; OpenAPI's `content` says so, where `schema` would mean exploded `from=...` fields.
+            ...(resolve(schema)?.["type"] === "object"
+              ? { content: { "application/json": { schema: rehome(schema) } } }
+              : { schema: rehome(schema) }),
           });
     const operation: JsonObject = {
       operationId: toolName(action.key),

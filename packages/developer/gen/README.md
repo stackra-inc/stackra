@@ -142,6 +142,12 @@ a required one it omits, or a value of another JSON type; a run without `input` 
 `actions.<key>.intents` list in each base-language catalogue that ships the module's namespace, or in
 `assets/lang/en/<module>.json` when none does).
 
+A read addressed by two arguments (STA-2943, ADR 0260 amendment of 2026-11-30) is one `GET` query: the record in the
+route path (`/app/athletes/:athleteId/attendance`) and the rest as query fields. Its `remoteQuery` keeps the route
+path literal, so the app's `useQuery` waits until every `:param` is there. In `openapi.json` a query field that is an
+object is a parameter with `content: application/json` (it travels as one JSON value, `filters={"from":"..."}`);
+scalars and arrays keep `schema`.
+
 The query cache (ADR 0305 rule 31, STA-1445): `site_cache_reads_caller` (`checkQueryCache`, full pass only) refuses a
 query cached `per: CacheScope.Site` whose `handle` reads its caller from its context (`ctx.actor`, `scopeId`, `scope`,
 `authorize`, `deviceId`, `assurance`, `client`, or a destructuring of them; the reader records them as

@@ -14,6 +14,12 @@ import { Enum, HttpMethod } from "@stackra/contracts";
 import { publicId } from "@stackra/validation";
 import { z } from "zod";
 
+const ChannelStatsFilters$ = z.object({ "from": z.string(), "to": z.string().optional() });
+export class ChannelStatsFilters extends remoteShape("channels.ChannelStatsFilters", ChannelStatsFilters$) {}
+
+const ChannelStatsInput$ = z.object({ "channelId": z.string(), "filters": ChannelStatsFilters$ });
+export class ChannelStatsInput extends remoteShape("channels.ChannelStatsInput", ChannelStatsInput$) {}
+
 const ChannelsPublished$ = z.object({ "id": publicId("itm") });
 
 export const ChannelsStatus = Enum.of({
@@ -39,11 +45,13 @@ export class ChannelsPermissions extends permissionsRef("channels.channels", ["r
 
 export const PreviewChannelsQuery = remoteQuery("channels.channels.preview@1", { input: PreviewChannelsInput, output: PublishChannelsOutput, endpoint: { method: HttpMethod.Post, path: "/app/channels/preview" } });
 export const PublishChannelsAction = remoteAction("channels.channels.publish@1", { input: PublishChannelsInput, output: PublishChannelsOutput, endpoint: { method: HttpMethod.Post, path: "/app/channelses/publish" } });
+export const ChannelStatsQuery = remoteQuery("channels.channels.stats@1", { input: ChannelStatsInput, output: PublishChannelsOutput, endpoint: { method: HttpMethod.Get, path: "/app/channels/:channelId/stats" } });
 
 /** The channels service, injected. */
 export class ChannelsClient extends ServiceClient {
   readonly channels = {
     preview: this.member(PreviewChannelsQuery),
     publish: this.member(PublishChannelsAction),
+    stats: this.member(ChannelStatsQuery),
   };
 }

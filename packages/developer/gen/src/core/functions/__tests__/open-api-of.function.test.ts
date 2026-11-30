@@ -2,12 +2,15 @@
  * Stackra file contract:
  * Purpose: unit tests of `openApiOf`: one operation per endpoint with its path and query parameters, body, responses,
  *          refusal reference and `x-stackra-*` extensions, `auth: false` as an empty security list, the manifest's
- *          shapes as components with rewritten references, a stream action as `text/event-stream`, a deterministic
- *          projection, and a `@Deprecated` action and field as OpenAPI's `deprecated` with their sunset (STA-2836).
+ *          shapes as components with rewritten references, a stream action as `text/event-stream`, an object query
+ *          field of a two-argument read as one JSON parameter, a deterministic projection, and a `@Deprecated` action
+ *          and field as OpenAPI's `deprecated` with their sunset (STA-2836).
  * Boundary: test only; projects the manifest built from the commerce IR fixture.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 10); ADR 0158; ADR 0140; ADR 0131 (decision 4).
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 10); ADR 0158; ADR 0140; ADR 0131 (decision 4);
+ *                     ADR 0260 (decision 4, amendment of 2026-11-30).
  */
+import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
@@ -15,6 +18,11 @@ import { buildManifest } from "#core/functions/build-manifest.function";
 import { openApiOf } from "#core/functions/open-api-of.function";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 import { DEPRECATED_COMMERCE_IR } from "#core/__tests__/fixtures/deprecated-commerce-ir.fixture";
+
+/** An OpenAPI parameter's `content` that carries `schema` as one JSON value. */
+function json(schema: unknown): { content: { "application/json": { schema: unknown } } } {
+  return { content: { "application/json": { schema } } };
+}
 
 describe("openApiOf", () => {
   const { manifest } = buildManifest(COMMERCE_IR);
@@ -34,6 +42,56 @@ describe("openApiOf", () => {
       },
     });
     expect(document.components.responses["Refusal"]).toBeDefined();
+  });
+
+  it("sends an object query field of a two-argument read as one JSON parameter", () => {
+    const [first] = manifest.actions ?? [];
+    if (first === undefined) throw new Error("the fixture has no action");
+    const read = {
+      ...first,
+      key: "orders.customer.stats@1",
+      endpoint: { method: "GET", path: "/app/customers/:customerId/stats" },
+      input: {
+        type: "object",
+        required: ["customerId", "filters"],
+        properties: {
+          customerId: { type: "string" },
+          filters: { $ref: "#/schemas/orders.StatsFilters" },
+          totals: { type: "object", properties: { net: { type: "boolean" } } },
+          ids: { type: "array", items: { type: "string" } },
+          limit: { type: "integer" },
+        },
+      },
+    };
+    const twoArguments = {
+      ...manifest,
+      actions: [read],
+      schemas: {
+        ...(manifest.schemas as Record<string, unknown>),
+        "orders.StatsFilters": { type: "object", properties: { from: { type: "string" } } },
+      },
+    } as unknown as StackraManifest;
+    expect(
+      openApiOf(twoArguments).paths["/app/customers/{customerId}/stats"]?.["get"],
+    ).toMatchObject({
+      parameters: [
+        { name: "customerId", in: "path", required: true, schema: { type: "string" } },
+        {
+          name: "filters",
+          in: "query",
+          required: true,
+          ...json({ $ref: "#/components/schemas/orders.StatsFilters" }),
+        },
+        {
+          name: "totals",
+          in: "query",
+          required: false,
+          ...json({ type: "object", properties: { net: { type: "boolean" } } }),
+        },
+        { name: "ids", in: "query", required: false, schema: { type: "array" } },
+        { name: "limit", in: "query", required: false, schema: { type: "integer" } },
+      ],
+    });
   });
 
   it("projects an action with a path parameter and a body", () => {
