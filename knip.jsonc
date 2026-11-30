@@ -100,6 +100,28 @@
       // the MCP server spawns it from PATH (`pnpm exec stackra mcp`) instead of declaring it (a cycle).
       "ignoreBinaries": ["encore", "stackra"],
     },
+    // The generated-wiring integration test (STA-2956) runs gen on a fixture service under .cache/ and boots it from
+    // what gen wrote, which imports these at run time (the model base, the queue worker, the scheduler, the
+    // registrations' entitlements, the storage drivers) or names them for gen's generated_dependency_missing check
+    // (the console entry); none is imported by a path knip reads.
+    "packages/runtime/app": {
+      "entry": [
+        "stackra.config.ts",
+        "vitest.config.ts",
+        ".stackra/**/*.{ts,tsx}",
+        "src/**/__tests__/*.e2e.page.tsx",
+        "src/**/__tests__/*.e2e.test.ts",
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": [
+        "@stackra/console",
+        "@stackra/entitlements",
+        "@stackra/model",
+        "@stackra/queue",
+        "@stackra/scheduler",
+        "@stackra/storage",
+      ],
+    },
     // gen loads the member's own @stackra/database to compile its migrations (`require.resolve` from the member root,
     // stackra-248): the member declares it, gen must not, or gen would depend on a package it compiles for.
     "packages/developer/gen": {
