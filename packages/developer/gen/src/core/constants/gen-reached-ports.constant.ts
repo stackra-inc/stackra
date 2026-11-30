@@ -7,9 +7,11 @@
  * Boundary: a frozen list of class names. Discovery counts them as used, so a dependency imported only through its
  *           `./contracts` entry that drives one of them stays fully hosted and its driver table is written (STA-2584).
  *           Over-hosting is the safe side; a test keeps the pipeline and system names in step with their functions.
+ *           Before STA-2956 `WorkflowRunner` (reached for a service that declares a workflow) was missing, so a
+ *           contracts-only dependency driving it was demoted and its runner table never written.
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (gen writes the wiring); ADR 0294 (decision 15); STA-2567, STA-2573, STA-2584, STA-2807,
- *                     STA-2810.
+ *                     STA-2810, STA-2956.
  */
 import { SERVER_CONTRIBUTIONS } from "#core/constants/server-contributions.constant";
 
@@ -23,6 +25,7 @@ export const GEN_REACHED_PORTS: readonly string[] = Object.freeze([
     "OfflineCapStore",
     "ReviewItemSink",
     "StepUpCheck",
+    "WorkflowRunner",
     "ReplicaReads",
     "UnitOfWork",
     "CallIsolation",
