@@ -26,6 +26,9 @@ const EVERYTHING: MemberIR = {
     "@stackra/identity",
     "@stackra/app",
     "@stackra/actions",
+    "@stackra/iam",
+    "@stackra/scope",
+    "@stackra/database",
   ],
   classes: COMMERCE_IR.classes.map((declared) =>
     declared.kind === "action"
