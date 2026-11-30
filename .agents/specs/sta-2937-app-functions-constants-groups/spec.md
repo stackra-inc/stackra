@@ -34,6 +34,7 @@ added to Stackra itself. This spec is written from what the branch built.
 - the `workspace-layout` rule: `packages/developer/flow-preset/preset/rules/workspace-layout.md`, its override
   `.flow/overrides/rules/workspace-layout.md` and the rendered `.agents/rules/workspace-layout.md`
 - Linear STA-2937 ("Done when"); the Stackra template repository's `AGENTS.md` and workspace-layout rule (template PR)
+- FR-001 to FR-005: Linear STA-2937's "Done when", the CTO's ruling of 2026-11-30, and the branch's diff and tests
 
 ## Impact _(mandatory, answer every line before /flow-clarify completes)_
 
@@ -92,10 +93,10 @@ An app author moves `lib/format-money.ts` to `src/functions/format-money.functio
 ### Functional Requirements
 
 - **FR-001**: `APP_GROUPS` SHALL hold `functions` (suffix `function`) and `constants` (suffix `constant`).
-- **FR-002**: the generated structure page SHALL list both rows in its app group table.
-- **FR-003**: the `workspace-layout` rule SHALL list `functions/` and `constants/` among the app groups.
+- **FR-002** (example-only): the generated structure page SHALL list both rows in its app group table.
+- **FR-003** (example-only): the `workspace-layout` rule SHALL list `functions/` and `constants/` among the app groups.
 - **FR-004**: gen SHALL generate an app holding both groups without an error.
-- **FR-005**: ADR 0294 SHALL record the amendment in a note and in decision 14's table.
+- **FR-005** (example-only): ADR 0294 SHALL record the amendment in a note and in decision 14's table.
 
 ## Acceptance criteria _(mandatory for a tiered spec, ADR 0502)_
 

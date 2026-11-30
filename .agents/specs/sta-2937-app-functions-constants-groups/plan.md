@@ -47,8 +47,7 @@ both groups generates clean.
 
 ## Correctness properties
 
-- **P-001**: for each of `function` and `constant`, `groupsFor` names exactly one module group and one app group, and
-  they have the same name — Validates: FR-001
+- **P-001**: for each of `function` and `constant`, `groupsFor` names exactly one module group and one app group, and they have the same name — Validates: FR-001
 - **P-002**: an app holding both groups generates with no error, idempotently — Validates: FR-004
 
 ## Architecture overview
@@ -66,6 +65,7 @@ both groups generates clean.
 ## Files and folders
 
 ```text
+packages/developer/repo-checks/package.json
 packages/developer/repo-checks/src/node/constants/app-groups.constant.ts
 packages/developer/repo-checks/src/node/functions/__tests__/structure-lookups.test.ts
 packages/developer/gen/src/node/functions/__tests__/generate.function.test.ts
