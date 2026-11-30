@@ -5,6 +5,8 @@
  *          code and standard error.
  * Boundary: no shell, so no argument is ever interpreted; the environment is the caller's (CI's OIDC login, the owner's
  *           session). Output is capped at 16 MB, more than any deploy CLI prints.
+ *           The shared secrets-decrypt action runs this file from source with no install (STA-2954): keep its
+ *           imports to node builtins and runway's own #core / #node files.
  * Runtime: node
  * Governing contract: ADR 0352 (decision 3), ADR 0173 (no secret is an argument).
  */

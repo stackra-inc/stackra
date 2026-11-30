@@ -8,6 +8,8 @@
  *           fixed, value-free message (sops' own text is inspected, never repeated). Subfolders are other scopes and
  *           are not read. Which job may decrypt which scope is Cloud KMS's (figentra/infra's Workload Identity pins),
  *           not this function's.
+ *           The shared secrets-decrypt action runs this file from source with no install (STA-2954): keep its
+ *           imports to node builtins and runway's own #core / #node files.
  * Runtime: node
  * Governing contract: ADR 0525 (SOPS and Cloud KMS; CI decrypts in place); ADR 0257; ADR 0267.
  */
