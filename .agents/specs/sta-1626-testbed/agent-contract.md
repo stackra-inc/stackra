@@ -17,11 +17,6 @@ side (`stackra testbed`) only ever calls these verbs over SSH as `ubuntu`. Outpu
 Exit codes reserved: 73 slot busy, 75 box unhealthy (caller picks another box), 124 job timeout (3 h).
 
 - The workspace is `/data/jobs/<id>/<project>`; the Mac rsyncs into it after `job prepare`.
-- Install: the container runs `pnpm install --frozen-lockfile` (prefer offline, the box's store) with the project's
-  own flags from `TESTBED_DEFAULTS.installArgs` (the agent's `install_args`): `core` and `stackra` add
-  `--filter=!@figentra/mobile --filter=!@figentra/playground`, leaving out the two Uniwind Pro members; any other
-  project installs every member. No file in the workspace changes the install (the old `.testbed/install-args` is gone,
-  STA-2940).
 - Secrets: `/etc/testbed/grants.json` (written from the plan at boot, no value) maps a project name to a list of
   `{ projectId, environment, path }`; the key `*` adds its paths to every project (the registry read path), and a
   project with no paths at all runs with no Infisical token. A job that gets `FIGENTRA_REGISTRY_TOKEN` (or the old
