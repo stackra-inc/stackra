@@ -157,6 +157,22 @@ describe("encoreResourcesOf", () => {
     expect(section?.resources.some((resource) => resource.adopted === true)).toBe(false);
   });
 
+  it("refuses a `defineService` argument that is not static data, never reading it as `{}`", () => {
+    const { section, errors } = resourcesOf({
+      ...BILLING_IR,
+      serviceDefinitionNotStatic:
+        "not static data at offset 3: a shorthand or method property `encore`",
+    });
+    expect(errors.map((error) => [error.code, error.subject, error.message])).toEqual([
+      [
+        "encore_name_invalid",
+        "defineService",
+        "the defineService argument must be static data: not static data at offset 3: a shorthand or method property `encore`",
+      ],
+    ]);
+    expect(section?.resources.some((resource) => resource.adopted === true)).toBe(false);
+  });
+
   it("refuses two resources of one kind on one name", () => {
     const { errors } = resourcesOf({
       ...BILLING_IR,
