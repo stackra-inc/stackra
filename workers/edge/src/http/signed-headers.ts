@@ -2,13 +2,16 @@
  * Stackra file contract:
  * Purpose: `signedHeaders`: the headers of one request the edge sends to the origin — the inbound headers with every
  *          edge header stripped, then the host's identity headers, a request id, the timestamp and the
- *          `signEdgeRequest` signature over them, the method, the path and the body hash.
+ *          `signEdgeRequest` signature over them, the method, the path and the body hash; given the public hostname
+ *          (typed-route signing on, STA-2946), also that host and the `signEdgeHeaders` header-only signature over the
+ *          identity headers, the host, the same request id and timestamp, the method and the path, which a typed Encore
+ *          endpoint (whose guards never see the body) is checked by. Raw mode's body signature is sent either way.
  * Boundary: the signed bytes are `signEdgeRequest`'s only. Used for every forwarded request and for the edge's own
  *           calls to the origin (the frame-ancestor resolver), so the API's `EdgeHeaderGuard` checks both alike.
  * Runtime: worker
- * Governing contract: ADR 0437 (decisions 2 and 4).
+ * Governing contract: ADR 0437 (decisions 2 and 4; STA-2946 note of 2026-11-30: header-only signing for typed routes).
  */
-import { signEdgeRequest } from "@stackra/app";
+import { signEdgeHeaders, signEdgeRequest } from "@stackra/app";
 import { EdgeHeader } from "@stackra/app/contracts";
 
 import { stripEdgeHeaders } from "#src/http/strip-edge-headers";
@@ -26,6 +29,7 @@ const sha256Hex = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> =>
  *
  * @example
  * const headers = await signedHeaders(request.headers, host, "GET", "/api/x", null, deps);
+ * const typed = await signedHeaders(request.headers, host, "POST", "/app/notes", body, deps, "app.acme.example");
  */
 export async function signedHeaders(
   inbound: Headers,
@@ -34,6 +38,7 @@ export async function signedHeaders(
   path: string,
   body: Uint8Array<ArrayBuffer> | null,
   deps: Pick<EdgeDeps, "secret" | "now" | "requestId">,
+  hostname?: string,
 ): Promise<Headers> {
   const input = {
     scope: host.scope,
@@ -54,5 +59,14 @@ export async function signedHeaders(
   headers.set(EdgeHeader.RequestId, input.requestId);
   headers.set(EdgeHeader.Timestamp, String(input.timestamp));
   headers.set(EdgeHeader.Signature, await signEdgeRequest(input, deps.secret));
+  if (hostname !== undefined) {
+    // one request id and timestamp for both signatures, so the API claims the nonce once whichever it checks
+    const publicHost = hostname.toLowerCase();
+    headers.set(EdgeHeader.Host, publicHost);
+    headers.set(
+      EdgeHeader.HeaderSignature,
+      await signEdgeHeaders({ ...input, host: publicHost }, deps.secret),
+    );
+  }
   return headers;
 }

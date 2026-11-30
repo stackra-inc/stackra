@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `readSettings`: the edge Worker's settings from its vars, the host map and each surface's security
- *          policy (`EDGE_CSP`, validated as `CspConfig`) included.
+ *          policy (`EDGE_CSP`, validated as `CspConfig`) included, and whether typed routes get the header-only
+ *          signature (`EDGE_SIGN_TYPED_HEADERS`, off by default; STA-2946).
  * Boundary: parsing only; the values live in wrangler.jsonc. A missing, malformed or out-of-range var throws a
  *           `RangeError` naming the var, so a misconfigured Worker fails every request instead of guessing.
  * Runtime: worker
@@ -28,6 +29,15 @@ const count = (env: EdgeEnv, name: string, min: number): number => {
   if (!Number.isInteger(value) || value < min)
     throw new RangeError(`EDGE_${name} must be a whole number of at least ${min}`);
   return value;
+};
+
+/** An optional `true` / `false` var, `fallback` when unset. */
+const flag = (env: EdgeEnv, name: string, fallback: boolean): boolean => {
+  const value = env[`EDGE_${name}`];
+  if (value === undefined || value === "") return fallback;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  throw new RangeError(`EDGE_${name} must be true or false`);
 };
 
 /** A non-empty string field of a host map entry. */
@@ -103,5 +113,6 @@ export function readSettings(env: EdgeEnv): EdgeSettings {
     csp: cspOf(env),
     baselineCsp: buildConfig(CspConfig),
     frameAncestorsSeconds: count(env, "FRAME_ANCESTORS_SECONDS", 0),
+    signTypedHeaders: flag(env, "SIGN_TYPED_HEADERS", false),
   };
 }

@@ -5,7 +5,11 @@
  *          a rotation), a timestamp inside the validity window and a request id not seen inside it. A request that
  *          carries any edge header (an identity header, the signature, the request id or the timestamp) must verify;
  *          one that carries none is not edge traffic (a service call, a cross-app delivery, a provider's webhook) and
- *          goes on to authentication or its endpoint's own signature check.
+ *          goes on to authentication or its endpoint's own signature check. A typed Encore call (marked in
+ *          `TYPED_EDGE_REQUESTS` by `serveTypedCall`) that carries the Worker's header-only signature is verified by it
+ *          instead (STA-2946: the identity headers, the public host, the request id, the timestamp, the method and the
+ *          path; no body, which a typed endpoint's guards never see); every other request, raw mode's included, is
+ *          verified by the body signature, and a header-only signature on it counts for nothing.
  * Boundary: stateless; the keys come from the bound `EdgeSigningKeys` and the seen ids from the bound `EdgeNonceStore`
  *           (both configuration: the driver is chosen by wiring). Every failure is one `EdgeSignatureInvalidError`.
  *           The nonce is claimed only after the signature verifies, so unsigned traffic cannot fill the store. Replays
@@ -15,7 +19,8 @@
  *           pipeline, not this one; a request with no edge header is authenticated there (ADR 0437 note of 2026-11-09).
  *           A verified request's signed tenant is recorded in `VERIFIED_EDGE_SCOPE`, keyed by the request.
  * Runtime: node
- * Governing contract: ADR 0437 (decisions 4 and 8; Enforcement); ADR 0457 (RequestGuard); ADR 0306 (overrides).
+ * Governing contract: ADR 0437 (decisions 4 and 8; Enforcement; STA-2946 note of 2026-11-30: header-only signing for
+ *                     typed routes); ADR 0457 (RequestGuard); ADR 0306 (overrides).
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 
@@ -24,8 +29,10 @@ import { Enum, isPublicId } from "@stackra/contracts";
 import { EdgeHeader } from "#contracts/enums/edge-header.enum";
 import type { EdgeNonceStore } from "#contracts/ports/edge-nonce-store.port";
 import type { EdgeSigningKeys } from "#contracts/ports/edge-signing-keys.port";
+import { signEdgeHeaders } from "#core/functions/sign-edge-headers.function";
 import { signEdgeRequest } from "#core/functions/sign-edge-request.function";
 import { RequestGuard } from "#server/bases/request-guard.base";
+import { TYPED_EDGE_REQUESTS } from "#server/constants/typed-edge-requests.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import { EdgeSignatureInvalidError } from "#server/errors/edge-signature-invalid.error";
 
@@ -69,7 +76,8 @@ export class EdgeHeaderGuard extends RequestGuard {
    * Lets `request` through when its edge signature holds.
    *
    * @throws EdgeSignatureInvalidError when a request carrying an edge header has no signature, or one that is wrong,
-   *         stale or replayed, or when its signed scope is not a tenant's public id (`scp_…`).
+   *         stale or replayed, or when its signed scope is not a tenant's public id (`scp_…`), or a typed call's
+   *         header-only signature comes without the signed host header.
    * @remarks A verified request's signed tenant is recorded in `VERIFIED_EDGE_SCOPE` for `serveGuardedCall`.
    */
   async check(request: Request): Promise<void> {
@@ -77,7 +85,12 @@ export class EdgeHeaderGuard extends RequestGuard {
     const header = (name: EdgeHeader) => request.headers.get(name);
     // no edge header at all: not edge traffic, so authentication (or the endpoint's own signature) decides
     if (Enum.values(EdgeHeader).every((name) => header(name) === null)) return;
-    const signature = header(EdgeHeader.Signature);
+    // a typed Encore call's guards see no body, so the header-only signature is checked there when the Worker sent
+    // one (STA-2946); every other request is checked by the body signature, as before
+    const headerSignature = TYPED_EDGE_REQUESTS.has(request)
+      ? header(EdgeHeader.HeaderSignature)
+      : null;
+    const signature = headerSignature ?? header(EdgeHeader.Signature);
     if (signature === null) throw EdgeSignatureInvalidError.create();
     const product = header(EdgeHeader.Product);
     const surface = header(EdgeHeader.Surface);
@@ -88,22 +101,43 @@ export class EdgeHeaderGuard extends RequestGuard {
       throw EdgeSignatureInvalidError.create();
     if (!Number.isInteger(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > this.maxAge)
       throw EdgeSignatureInvalidError.create();
-    const body = new Uint8Array(await request.clone().arrayBuffer());
-    const input = {
-      scope: header(EdgeHeader.Scope),
-      product,
-      surface,
-      realm,
-      requestId,
-      timestamp,
-      method: request.method,
-      path: url.pathname + url.search,
-      bodyHash: createHash("sha256").update(body).digest("hex"),
-    };
+    const scope = header(EdgeHeader.Scope);
+    const path = url.pathname + url.search;
+    let sign: (secret: string) => Promise<string>;
+    if (headerSignature === null) {
+      const body = new Uint8Array(await request.clone().arrayBuffer());
+      const input = {
+        scope,
+        product,
+        surface,
+        realm,
+        requestId,
+        timestamp,
+        method: request.method,
+        path,
+        bodyHash: createHash("sha256").update(body).digest("hex"),
+      };
+      sign = (secret) => signEdgeRequest(input, secret);
+    } else {
+      const host = header(EdgeHeader.Host);
+      if (host === null) throw EdgeSignatureInvalidError.create();
+      const input = {
+        scope,
+        product,
+        surface,
+        realm,
+        host,
+        requestId,
+        timestamp,
+        method: request.method,
+        path,
+      };
+      sign = (secret) => signEdgeHeaders(input, secret);
+    }
     const given = Buffer.from(signature);
     let valid = false;
     for (const secret of await this.keys.active()) {
-      const expected = Buffer.from(await signEdgeRequest(input, secret));
+      const expected = Buffer.from(await sign(secret));
       // every key is tried, so the time taken does not say which one matched
       if (expected.length === given.length && timingSafeEqual(expected, given)) valid = true;
     }
@@ -113,9 +147,9 @@ export class EdgeHeaderGuard extends RequestGuard {
       throw EdgeSignatureInvalidError.create();
     // only now is the tenant the Worker resolved from the host trusted (ADR 0437); a signed scope that is not a
     // tenant's public id fails closed, never as a call with no tenant
-    if (input.scope !== null) {
-      if (!isPublicId(input.scope, "scp")) throw EdgeSignatureInvalidError.create();
-      VERIFIED_EDGE_SCOPE.set(request, input.scope);
+    if (scope !== null) {
+      if (!isPublicId(scope, "scp")) throw EdgeSignatureInvalidError.create();
+      VERIFIED_EDGE_SCOPE.set(request, scope);
     }
   }
 }

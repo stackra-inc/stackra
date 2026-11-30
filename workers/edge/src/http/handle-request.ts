@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `handleRequest`: one request through the edge — resolve the host (unknown is 404), refuse a JWT bearer token
  *          the issuer's keys do not verify (401), strip every inbound edge header, sign the identity headers, request
- *          id, timestamp, method, path and body hash with `signEdgeRequest`, and forward to the origin. Every answer,
+ *          id, timestamp, method, path and body hash with `signEdgeRequest` (and, with `signTypedHeaders` on, the
+ *          header-only `signEdgeHeaders` signature a typed Encore endpoint is checked by, STA-2946), and forward to the
+ *          origin. Every answer,
  *          the edge's own included, leaves with the surface's security headers and policy (`withSecurityHeaders`).
  * Boundary: the Worker never authorises (ADR 0437 decision 1): the token check is an early refusal, the
  *           `Authorization` header is forwarded untouched, and the API still authenticates (its `BearerTokenGuard` or
@@ -75,7 +77,15 @@ export async function handleRequest(request: Request, deps: EdgeDeps): Promise<R
   const method = request.method.toUpperCase();
   const body = BODILESS.has(method) ? null : new Uint8Array(await request.arrayBuffer());
   const path = url.pathname + url.search;
-  const headers = await signedHeaders(request.headers, host, method, path, body, deps);
+  const headers = await signedHeaders(
+    request.headers,
+    host,
+    method,
+    path,
+    body,
+    deps,
+    deps.settings.signTypedHeaders ? url.hostname : undefined,
+  );
   const response = await deps.fetcher(
     new Request(new URL(path, deps.settings.origin), {
       method,

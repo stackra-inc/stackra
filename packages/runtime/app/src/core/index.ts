@@ -10,11 +10,12 @@
  *           loader and part) stay internal; `RouteSession` is exported so its `RouteServices` augmentation ships.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0127 2026-10-24 note;
- *                     ADR 0457; ADR 0437 (decision 4: `signEdgeRequest`, shared with the edge Worker);
+ *                     ADR 0457; ADR 0437 (decision 4: `signEdgeRequest` and `signEdgeHeaders`, shared with the edge Worker);
  *                     ADR 0206 (decision 8: `verifyBearerToken`, `jwksKeySource`).
  */
 export { bootApp } from "#core/functions/boot-app.function";
 export { jwksKeySource } from "#core/functions/jwks-key-source.function";
+export { signEdgeHeaders } from "#core/functions/sign-edge-headers.function";
 export { signEdgeRequest } from "#core/functions/sign-edge-request.function";
 export { verifyBearerToken } from "#core/functions/verify-bearer-token.function";
 export { AppWiring } from "#core/values/app-wiring.value";

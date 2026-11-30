@@ -33,6 +33,7 @@ peers, each loaded only by the entry that needs it.
 | `AppSections`, `BootOptions`, `BootedApp`    | `.`         | the wiring sections this package reads; boot's options and result                     |
 | `RouteSession`                               | `.`         | `ctx.session` and `ctx.identity`, added to navigation's `RouteServices`               |
 | `signEdgeRequest`                            | `.`         | the edge signature (HMAC-SHA256, base64url); the Worker signs, the guard recomputes   |
+| `signEdgeHeaders`                            | `.`         | the header-only edge signature for typed routes (STA-2946); no body hash               |
 | `verifyBearerToken`, `jwksKeySource`         | `.`         | Web Crypto JWT check (RS256, ES256) and an issuer's cached keys; Worker and API share |
 | `Contexts`                                   | `./react`   | the client contexts in graph order, with the locale and catalogues                    |
 | `registerContext`                            | `./react`   | a client package names the component of its context key                               |
@@ -189,6 +190,15 @@ The edge Worker forwards `EdgeHeader.Scope` (`x-figentra-tenant`; absent on a pl
 the signed bytes once: the `EdgeSignatureInput` fields joined by newlines (scope, product, surface, realm, request id,
 timestamp, method, path with query, SHA-256 of the body in hex), HMAC-SHA256, base64url. The Worker imports it, so the
 two sides cannot drift.
+
+Typed routes (STA-2946, ADR 0437 note of 2026-11-30). A typed Encore endpoint parses the body before any guard runs, so
+its guards never see the bytes the body signature covers. With `EDGE_SIGN_TYPED_HEADERS` on, the Worker also sends
+`EdgeHeader.Host` (`x-figentra-host`, the public hostname, lower case) and `EdgeHeader.HeaderSignature`
+(`x-figentra-header-signature`): `signEdgeHeaders(input, secret)` over the label `stackra-edge-headers-v1`, scope,
+product, surface, realm, host, request id, timestamp, method and path with query (`EdgeHeaderSignatureInput`). The
+guard accepts it only for a request `serveTypedCall` marked (`TYPED_EDGE_REQUESTS`, keyed by the very `Request`, never
+by a header), with the same key rotation, age window and nonce claim as the body signature; a raw-mode request is still
+checked by the body signature, and a header-only signature on it counts for nothing. Off by default.
 
 `EdgeHeaderGuard` is the first `RequestGuard` (order -100, ADR 0437 decision 8). It refuses with
 `EdgeSignatureInvalidError` (401) unless the signature matches one of the keys `EdgeSigningKeys` answers (newest

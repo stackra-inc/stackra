@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: the shared boot (`bootApp`), the `AppWiring` token and
- *          `signEdgeRequest`, `verifyBearerToken` and `jwksKeySource` are exported, nothing else is (no `createApp`, no `Module`, `Service` or `define*`), its types resolve, and
+ *          `signEdgeRequest`, `signEdgeHeaders`, `verifyBearerToken` and `jwksKeySource` are exported, nothing else is (no `createApp`, no `Module`, `Service` or `define*`), its types resolve, and
  *          `RouteSession` adds `session` and `identity` to navigation's `RouteServices`.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
@@ -20,6 +20,7 @@ describe("@stackra/app", () => {
       "AppWiring",
       "bootApp",
       "jwksKeySource",
+      "signEdgeHeaders",
       "signEdgeRequest",
       "verifyBearerToken",
     ]);

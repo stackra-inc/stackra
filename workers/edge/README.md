@@ -22,6 +22,11 @@ non-public request.
 4. **Sign and forward.** The Worker sets the host's identity headers (no tenant header on a platform host), a new
    request id and the timestamp, and the HMAC of `signEdgeRequest` over them, the method, the path with query and the
    SHA-256 of the body, under `EDGE_SIGNING_SECRET`. It forwards to `EDGE_ORIGIN` with the same path, query, method and
+   With `EDGE_SIGN_TYPED_HEADERS` on, it also sends the public host (`x-figentra-host`) and
+   `x-figentra-header-signature`: the HMAC of `signEdgeHeaders` over the identity headers, the host, the same request
+   id and timestamp, the method and the path, with no body (STA-2946). A typed Encore endpoint (whose guards never see
+   the body) is checked by it; raw mode is still checked by the body signature only. TLS protects the body to the
+   origin.
 5. **Security headers.** Every answer, the edge's own 404 and 401 included, leaves with `@stackra/csp`'s
    `securityHeaders` and, unless the origin sent its own policy (only it knows its nonce), `contentSecurityPolicy` for
    the host's surface (`EDGE_CSP["<product>.<surface>"]`, else the baseline). On a path whose `frameAncestors` entry is
@@ -43,6 +48,7 @@ non-public request.
 | `EDGE_TOKEN_LEEWAY_SECONDS` | clock skew on `exp` and `nbf`                                                          |
 | `EDGE_CSP` | JSON: `{ "<product>.<surface>": <CspConfig values> }`; a surface not listed gets the baseline |
 | `EDGE_FRAME_ANCESTORS_SECONDS` | how long a product's framers answer for one path is kept |
+| `EDGE_SIGN_TYPED_HEADERS` | `true` adds `x-figentra-host` and the header-only `signEdgeHeaders` signature (STA-2946) a typed Encore endpoint is checked by; off unless `true` |
 
 `readSettings` throws on a missing or malformed var, so a misconfigured Worker fails every request. ZITADEL issues
 opaque access tokens unless the app's token type is set to JWT; set it to JWT for the edge to verify them.
