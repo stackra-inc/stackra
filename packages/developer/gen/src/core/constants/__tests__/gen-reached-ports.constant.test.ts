@@ -5,7 +5,7 @@
  *          package whose driver gen binds without injection.
  * Boundary: test only; runs the functions on the commerce IR fixture with every option set.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-2584, STA-2807.
+ * Governing contract: ADR 0022 (test placement); STA-2584, STA-2807, STA-2810.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -26,6 +26,8 @@ const EVERYTHING: MemberIR = {
     "@stackra/identity",
     "@stackra/app",
     "@stackra/actions",
+    "@stackra/iam",
+    "@stackra/scope",
     "@stackra/database",
     "@stackra/tenancy",
   ],
