@@ -10,7 +10,12 @@ replaced, never repaired.
 - `./node`: `awsTestbed(plan, options)` declares the security group `stackra-testbed`, the instance role and profile,
   one launch template, the `heavy` and `light` Auto Scaling groups and the EC2 Image Builder pipeline.
 - `src/agent/testbed-agent.sh`: the box agent (POSIX sh), installed at `/usr/local/bin/testbed-agent`. Its verbs, exit
-  codes, paths and tags are the contract in `.agents/specs/sta-1626-testbed/agent-contract.md`.
+  codes, paths and tags are the contract in `.agents/specs/sta-1626-testbed/agent-contract.md`. Install: the job
+  container runs `pnpm install --frozen-lockfile` (prefer offline, the box's store) with the project's own flags from
+  `TESTBED_DEFAULTS.installArgs` (the agent's `install_args`): `core` and `stackra` add
+  `--filter=!@figentra/mobile --filter=!@figentra/playground`, leaving out the two Uniwind Pro members; any other
+  project installs every member. No file in the workspace changes the install (the old `.testbed/install-args` is
+  gone, STA-2940).
 - `images/job/Dockerfile`: the job image. `images/host/`: the Image Builder components and the systemd files the
   AMI carries.
 
