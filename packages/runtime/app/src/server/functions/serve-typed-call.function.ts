@@ -4,7 +4,8 @@
  *          its call through, in a fixed order: run every request guard on the request Encore received (method, URL and
  *          headers; its body was parsed by Encore), take the actor the host app's own auth handler verified (mapped
  *          from its auth data by the generated adapter), refuse a call with none unless it lists the anonymous actor
- *          (then a new anonymous visitor, in the tenant the edge signed when it did), refuse an actor whose tenant
+ *          (then a new anonymous visitor, in the tenant the edge signed when it did), refuse an API key (an `api_client`
+ *          actor, or auth data holding a field of `TYPED_KEY_FIELDS` or the host's `keyFields`), refuse an actor whose tenant
  *          differs from the one the edge signed, run the call, and answer its output as JSON data with the
  *          `Cache-Control` value the generated adapter sends as its `Header<"Cache-Control">` field, or a refusal as
  *          Encore's error code with the raw adapter's status and the error envelope.
@@ -16,6 +17,9 @@
  *           `CallAuthenticator`, so ADR 0209's forwarding never starts here. A guard that needs the body bytes (the
  *           edge signature over a body) sees none, so it refuses: a typed service serves no edge-signed body. A
  *           `stream: true` action has no typed endpoint (gen refuses it), so a stream or `Response` output is a bug.
+ *           A typed call cannot carry an API key's scopes or sandbox flag (the adapter passes no credential, origin or
+ *           sandbox to the call), so a key is refused with the generic 403, never run as its user with the scopes
+ *           dropped; a host whose auth data marks a key otherwise names the field in `encore.endpoints.actor.keyFields`.
  *           Every answer names its `Cache-Control` (ADR 0325 rule 22): `private, no-store` for a verified actor or a
  *           signed-in request (`apiCacheControl`), and `no-store` for an anonymous one, since a typed endpoint states
  *           no cache profile and Encore's generated client requires a declared response header on every answer.
@@ -29,6 +33,7 @@ import type { Actor } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 
 import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
+import { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
 import { apiCacheControl } from "#server/functions/api-cache-control.function";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import type { TypedCallAnswer } from "#server/types/typed-call-answer.type";
@@ -52,6 +57,16 @@ function refused(status: 401 | 403): TypedCallAnswer {
       retryable: false,
     },
   };
+}
+
+/** Whether `authData` holds a field that marks an API key, or a credential carrying scopes or a sandbox flag. */
+function carriesKey(authData: unknown, keyFields: readonly string[]): boolean {
+  if (typeof authData !== "object" || authData === null) return false;
+  const fields = authData as Readonly<Record<string, unknown>>;
+  return [...TYPED_KEY_FIELDS, ...keyFields].some(
+    (field) =>
+      Object.hasOwn(fields, field) && fields[field] !== undefined && fields[field] !== null,
+  );
 }
 
 /** `value` as JSON sends it: a date as its ISO string, a class instance as its own fields, `undefined` fields dropped. */
@@ -95,6 +110,13 @@ export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCa
   // `credentials: "ignore"`: the auth data is never used, so the call runs anonymous or not at all
   const ignored = kindOf(options.action)?.options["credentials"] === "ignore";
   const verified = ignored ? undefined : options.actor;
+  // Fail closed (STA-2934): a typed call cannot carry an API key's scopes or sandbox, so a key never runs as its user.
+  if (
+    !ignored &&
+    (verified?.kind === ActorKind.ApiClient ||
+      carriesKey(options.authData, options.keyFields ?? []))
+  )
+    return refused(403);
   // Set by the edge guard above only for a verified signature; a raw tenant header never counts.
   const signedScope = VERIFIED_EDGE_SCOPE.get(request);
   let actor: Actor;

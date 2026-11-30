@@ -60,6 +60,8 @@ typed endpoint cannot carry. Raw mode is untouched: the action and controller ta
 - **P-008**: for every typed endpoint, wire type and answer type, no comment precedes its declaration — Validates: FR-004
 - **P-009**: for every typed service with a call a typed endpoint cannot carry, a malformed section or no `~encore/*` path, gen answers the matching refusal code with its fix, and the repository check and `stackra encore:prepare` accept and keep that exact path — Validates: FR-010, FR-012
 - **P-010**: for every converted fixture, `encore gen client` prints the same bytes for the hand-written and the generated service — Validates: FR-011
+- **P-012**: for every typed call whose auth data marks an API key, the answer is the generic 403 and `execute` never runs — Validates: FR-014
+- **P-013**: for every tsconfig text, the `~encore/*` path counts only when the JSONC-parsed `compilerOptions.paths` maps it to exactly `["./encore.gen/*"]` — Validates: FR-012
 - **P-011**: for every successful typed call, the answer's `Cache-Control` is `private, no-store` when the actor is verified or the request signed in, and `no-store` otherwise — Validates: FR-013
 
 ## Architecture overview
@@ -96,6 +98,7 @@ packages/runtime/app/
 ├── README.md
 └── src/server/
     ├── constants/encore-error-codes.constant.ts
+    ├── constants/typed-key-fields.constant.ts
     ├── functions/serve-typed-call.function.ts
     ├── functions/__tests__/serve-typed-call.function.test.ts
     ├── types/typed-call-answer.type.ts
@@ -114,6 +117,7 @@ packages/developer/gen/
     ├── core/functions/encore-typed-bridge.function.ts
     ├── core/functions/encore-wire-types.function.ts
     ├── core/functions/generate-member.function.ts
+    ├── core/functions/parse-jsonc.function.ts
     ├── core/functions/schema-key-of.function.ts
     ├── core/types/encore-adapter-targets.type.ts
     ├── core/types/encore-wire-types.type.ts
@@ -164,6 +168,8 @@ over the input.
 - AC-007: `serve-typed-call.function.test.ts`, `emit-encore-api.function.test.ts`, `emit-encore-http.function.test.ts`,
   the `typed-endpoints` golden and the Encore run on box 2 (`Cache-Control` of every answer).
 - AC-008: `check-encore-endpoints.function.test.ts`.
+- AC-010: `serve-typed-call.function.test.ts`, `emit-encore-http.function.test.ts`.
+- AC-011: `parse-jsonc.function.test.ts`, `read-member-facts.function.test.ts`.
 - AC-009: `check-encore-endpoints.function.test.ts`, `check-encore-service.function.test.ts`,
   `encore-prepare.command.test.ts`.
 - Revert check: without the tenant check, the anonymous-actor check, the typed emitter, the stream refusal or the path

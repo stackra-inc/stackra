@@ -5,7 +5,8 @@
  *          app's auth handler verified, whether the call lists the anonymous actor, the action it runs, and the two
  *          seams the generated adapter fills (`guard`, `execute`).
  * Boundary: a type only. The seams are functions, so the library depends on neither `@stackra/actions` nor Encore. The
- *           actor is already mapped from the host's auth data by the generated adapter; nothing here reads a credential.
+ *           actor is already mapped from the host's auth data by the generated adapter; nothing here reads a credential,
+ *           and the auth data is read only for the fields that mark an API key.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0098 (the actor from
  *                     the credential); ADR 0457 (request guards).
@@ -23,6 +24,15 @@ export interface TypedCallOptions {
    * when the call presented no credential, which Encore allows only on an `auth: false` endpoint.
    */
   readonly actor: Actor | undefined;
+
+  /**
+   * The host's auth data as Encore returned it (`getAuthData()`), read only for the key markers: a call whose auth data
+   * holds a field of `TYPED_KEY_FIELDS` or `keyFields`, or whose actor is an API client, is refused (STA-2934).
+   */
+  readonly authData: unknown;
+
+  /** The host's own key-marker fields (`encore.endpoints.actor.keyFields`), beside `TYPED_KEY_FIELDS`. */
+  readonly keyFields?: readonly string[];
 
   /** True when the call lists the anonymous actor: with no auth data it runs as a new anonymous visitor. */
   readonly anonymous: boolean;

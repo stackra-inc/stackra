@@ -9,4 +9,5 @@ the app's own Encore auth handler, its typed dashboard and `encore gen client` a
 `cacheControl: Header<"Cache-Control">`, so every authenticated answer is `private, no-store` (ADR 0325 rule 22). Raw
 mode, the default, writes exactly what it wrote before. New refusals: `encore_endpoints_invalid`,
 `encore_actor_unresolved`, `encore_typed_stream`, `encore_typed_shape`, `encore_typed_query_shape` and
-`encore_typed_reserved_field` (STA-2934).
+`encore_typed_reserved_field`. The generated `answerTyped` hands the auth data and the declared `keyFields` to
+`serveTypedCall`, so an API key is refused; the `~encore/*` tsconfig path is read as JSONC (STA-2934).

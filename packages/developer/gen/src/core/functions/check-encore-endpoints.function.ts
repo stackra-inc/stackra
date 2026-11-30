@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `checkEncoreEndpoints`, the refusals of a service's `encore.endpoints` section (STA-2934):
  *          `encore_endpoints_invalid` (the section on a member that is not a service, a mode that is not an
- *          `EncoreEndpointMode` case, an `actor` that is not `{ from, name }` with an identifier name, or an `actor` in
+ *          `EncoreEndpointMode` case, an `actor` that is not `{ from, name }` with an identifier name, `keyFields` that are
+ *          not a list of identifiers, or an `actor` in
  *          raw mode, where nothing reads it), `encore_actor_unresolved` (an `actor` whose `from` is one of the member's
  *          own `#` specifiers but whose file does not export `name`), `encore_typed_tsconfig_path` (a typed service whose
  *          tsconfig.json does not map `~encore/*` to `./encore.gen/*`), and, in typed mode, for each action or query the
@@ -116,6 +117,7 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
   if (actor !== undefined) {
     const from = (actor as { from?: unknown } | null)?.from;
     const name = (actor as { name?: unknown } | null)?.name;
+    const keyFields = (actor as { keyFields?: unknown } | null)?.keyFields;
     if (section.mode !== EncoreEndpointMode.Typed)
       errors.push(
         invalid(
@@ -133,6 +135,17 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
         invalid(
           "encore.endpoints.actor must name an exported function as { from, name }",
           'write actor: { from: "#node/auth/actor-of-auth-data.function", name: "actorOfAuthData" }',
+        ),
+      );
+    else if (
+      keyFields !== undefined &&
+      (!Array.isArray(keyFields) ||
+        keyFields.some((field) => typeof field !== "string" || !/^[A-Za-z_$][\w$]*$/.test(field)))
+    )
+      errors.push(
+        invalid(
+          "encore.endpoints.actor.keyFields must list the auth-data field names that mark an API key",
+          'write keyFields: ["apiKeyId"], or remove it when the auth data marks a key only with call, credential, scopes or sandbox',
         ),
       );
     else if (

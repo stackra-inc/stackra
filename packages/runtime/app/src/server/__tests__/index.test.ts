@@ -48,6 +48,7 @@ describe("@stackra/app/server", () => {
       "RequestGuard",
       "SecretsEdgeSigningKeysDriver",
       "ServiceClientSessionDriver",
+      "TYPED_KEY_FIELDS",
       "VerifiedToken",
       "VisitorConfig",
       "VisitorIdentityService",

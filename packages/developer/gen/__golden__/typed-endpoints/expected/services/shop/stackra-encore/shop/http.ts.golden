@@ -154,6 +154,7 @@ export async function answerTyped<Output>(call: TypedCall): Promise<Output> {
     serveTypedCall({
       request,
       actor,
+      authData: auth,
       anonymous: call.anonymous,
       action: call.action,
       guard: (guarded) => app.handlers.guard(guarded, container),

@@ -8,7 +8,7 @@
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
  *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
  *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
- *          `ENCORE_ERROR_CODES`, `nodeBodyStream`
+ *          `ENCORE_ERROR_CODES` and `TYPED_KEY_FIELDS`, `nodeBodyStream`
  *          (the adapter's request body as a web stream, STA-2794), and `apiCacheControl`, the rule 22 `private, no-store` header),
  *          `providePlatformEnvironment` (the generated Encore `environment.ts` settles the running environment, STA-2844), until
  *          `stackra gen` writes the entry barrels (STA-339).
@@ -26,6 +26,7 @@ export { VisitorConfig } from "#config/visitor.config";
 export { Controller } from "#server/bases/controller.base";
 export { RequestGuard } from "#server/bases/request-guard.base";
 export { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
+export { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
 export { CacheEdgeNonceStoreDriver } from "#server/drivers/cache-edge-nonce-store.driver";
 export { EnvEdgeSigningKeysDriver } from "#server/drivers/env-edge-signing-keys.driver";
 export { MemoryEdgeNonceStoreDriver } from "#server/drivers/memory-edge-nonce-store.driver";

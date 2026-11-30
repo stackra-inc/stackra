@@ -744,6 +744,20 @@ edge-signed body is refused (Encore parsed it). Controllers stay raw. Gen refuse
 `encore_typed_reserved_field` (an output field named `cacheControl`), `encore_endpoints_invalid`
 and `encore_actor_unresolved` (`checkEncoreEndpoints`). The `typed-endpoints` golden is the reference output.
 
+A typed call fails closed on an API key: `answerTyped` hands the auth data to `serveTypedCall`, which refuses with the
+generic 403 an `api_client` actor or auth data holding `call`, `credential`, `scopes` or `sandbox`
+(`TYPED_KEY_FIELDS`), or a field the service lists in `encore.endpoints.actor.keyFields` (`["apiKeyId"]`), since a
+typed endpoint cannot carry a key's scopes or sandbox flag. The `~encore/*` path is read from `tsconfig.json` as JSONC
+(`parseJsonc`), so a commented-out entry does not count.
+
+Typed-service checklist:
+
+- Name the actor function, and in `keyFields` every auth-data field the host's auth handler marks an API key with.
+- Keep `OriginGuard` and `CsrfGuard` wired when callers sign in with a cookie: Encore parses a `text/plain` body as
+  JSON, so a cross-site form post reaches a typed endpoint, and only those guards refuse it.
+- Map `"~encore/*": ["./encore.gen/*"]` in the service's `tsconfig.json`.
+- Expect no `Cache-Control` on a refusal (an `APIError`); every successful answer carries one.
+
 The full `CallOptions` of an endpoint come in two parts and nothing else: the verified facts from the credential
 (`actor`, then `scope`, `device`, `origin`, `sandbox`, `assurance`; ADR 0098, never a header or the body) and the
 header-borne values the pipeline checks itself, lifted by `requestCallOptions(request)` of `@stackra/actions`:

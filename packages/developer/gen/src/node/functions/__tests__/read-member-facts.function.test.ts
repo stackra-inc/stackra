@@ -107,6 +107,44 @@ describe("readMemberFacts", () => {
     expect(readMemberFacts(other).encoreEndpoints).toEqual({ mode: "typed" });
   });
 
+  it("parses the tsconfig as JSONC: a commented-out ~encore/* entry does not count (STA-2934 L5)", () => {
+    const config = [
+      'import { defineService, EncoreEndpointMode } from "@stackra/contracts";',
+      "export default defineService({ encore: { endpoints: { mode: EncoreEndpointMode.Typed } } });",
+      "",
+    ].join("\n");
+    for (const tsconfig of [
+      '{ "compilerOptions": { "paths": {\n  // "~encore/*": ["./encore.gen/*"]\n} } }\n',
+      '{ "compilerOptions": { "paths": { /* "~encore/*": ["./encore.gen/*"] */ } } }\n',
+      '{ "compilerOptions": { "paths": {} } }\n// "~encore/*": ["./encore.gen/*"]\n',
+      '{ "compilerOptions": { "paths": { "~encore/*": ["./encore.gen/*", "./other/*"] } } }\n',
+      '{ "compilerOptions": { "paths": { "~encore/*": ["./encore.gen/*"] }\n',
+    ]) {
+      const root = writeFixtureMember("shop", {
+        "stackra.config.ts": config,
+        "tsconfig.json": tsconfig,
+      });
+      expect(readMemberFacts(root).encoreEndpoints).toEqual({ mode: "typed" });
+    }
+    const trailing = writeFixtureMember("shop", {
+      "stackra.config.ts": config,
+      "tsconfig.json":
+        '{\n  "compilerOptions": {\n    "paths": { "~encore/*": ["./encore.gen/*",], },\n  },\n}\n',
+    });
+    expect(readMemberFacts(trailing).encoreEndpoints).toEqual({ mode: "typed", encorePath: true });
+  });
+
+  it("keeps an actor's keyFields as written (STA-2934 M1)", () => {
+    expect(
+      written(
+        '{ encore: { endpoints: { mode: EncoreEndpointMode.Typed, actor: { from: "#node/a.function", name: "a", keyFields: ["apiKeyId"] } } } }',
+      ),
+    ).toEqual({
+      mode: "typed",
+      actor: { from: "#node/a.function", name: "a", keyFields: ["apiKeyId"] },
+    });
+  });
+
   it("keeps a mode that is no EncoreEndpointMode case as written, for the check to refuse; none without the section", () => {
     expect(written('{ encore: { endpoints: { mode: "typed" } } }')).toEqual({ mode: "typed" });
     expect(written("{ encore: { endpoints: { mode: EncoreEndpointMode.Fancy } } }")).toEqual({

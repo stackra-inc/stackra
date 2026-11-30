@@ -17,6 +17,7 @@ import { basename, join, resolve, sep } from "node:path";
 import { ApiArea, EncoreEndpointMode, Target } from "@stackra/contracts";
 
 import { defineCall } from "#core/functions/define-call.function";
+import { parseJsonc } from "#core/functions/parse-jsonc.function";
 import { folderKey } from "#core/functions/folder-key.function";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { MemberFacts } from "#node/types/member-facts.type";
@@ -33,6 +34,20 @@ const LAYOUTS: Readonly<Record<string, MemberIR["layout"]>> = {
 function codeOf(enumeration: Readonly<Record<string, unknown>>, name: string): string {
   const code = enumeration[name];
   return typeof code === "string" ? code : name;
+}
+
+/** Whether a tsconfig's JSONC text maps exactly `"~encore/*": ["./encore.gen/*"]` in `compilerOptions.paths`. */
+function mapsEncoreGen(text: string): boolean {
+  let config: unknown;
+  try {
+    config = parseJsonc(text);
+  } catch {
+    return false;
+  }
+  const paths = (config as { compilerOptions?: { paths?: Record<string, unknown> } } | null)
+    ?.compilerOptions?.paths;
+  const target = typeof paths === "object" && paths !== null ? paths["~encore/*"] : undefined;
+  return Array.isArray(target) && target.length === 1 && target[0] === "./encore.gen/*";
 }
 
 /**
@@ -95,13 +110,10 @@ export function readMemberFacts(root: string): MemberFacts {
     const section = endpoints as Record<string, unknown>;
     const written = typeof section["mode"] === "string" ? section["mode"] : "";
     const name = /^EncoreEndpointMode\.(\w+)$/.exec(written)?.[1];
-    // Encore's bundler resolves `~encore/*` only through this tsconfig's own paths; read as text, never run.
+    // Encore's bundler resolves `~encore/*` only through this tsconfig's own paths; parsed as JSONC, never run, so a
+    // commented-out entry does not count.
     const tsconfigPath = join(absolute, "tsconfig.json");
-    const mapped =
-      existsSync(tsconfigPath) &&
-      /"~encore\/\*"\s*:\s*\[\s*"\.\/encore\.gen\/\*"\s*\]/.test(
-        readFileSync(tsconfigPath, "utf8"),
-      );
+    const mapped = existsSync(tsconfigPath) && mapsEncoreGen(readFileSync(tsconfigPath, "utf8"));
     encoreEndpoints = {
       mode: name === undefined ? written : codeOf(EncoreEndpointMode, name),
       ...(section["actor"] === undefined ? {} : { actor: section["actor"] }),

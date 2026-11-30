@@ -9,7 +9,8 @@
  *          keeps its 429 envelope; `credentials: "ignore"` drops the auth data; a refusal of the call is its kind's
  *          Encore code, status and envelope; the output is JSON data; a non-refusal error propagates; a stream output
  *          is a TypeError; no user token is held for forwarding; every authenticated answer is `private, no-store`
- *          (ADR 0325 rule 22) and an anonymous one `no-store`.
+ *          (ADR 0325 rule 22) and an anonymous one `no-store`; an API key (an `api_client` actor, or auth data with a
+ *          key, scope or sandbox field, or a host's declared key field) is the generic 403 and never runs.
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0237 (STA-2934 note); ADR 0437 (decisions 4 and 8); ADR 0140.
@@ -114,6 +115,7 @@ function options(overrides: Partial<TypedCallOptions> = {}) {
         headers: { authorization: "Bearer host-session" },
       }),
       actor: MEMBER,
+      authData: { userID: MEMBER.id, actor: MEMBER },
       anonymous: false,
       action: CancelOrderAction,
       guard,
@@ -356,6 +358,70 @@ describe(serveTypedCall, () => {
       ok: true,
       cacheControl: "private, no-store",
     });
+  });
+
+  it("refuses an API key or any credential carrying scopes or a sandbox flag with the generic 403, never running it", async () => {
+    const key = { publicId: "key_01j9z3k4m5n6p7q8r9s0t1v2a1", scopes: ["orders:read"] };
+    const marked = {
+      "a key's CallAuthData": {
+        userID: MEMBER.id,
+        actor: MEMBER,
+        call: { credential: key, sandbox: false },
+      },
+      "a credential field": { userID: MEMBER.id, actor: MEMBER, credential: key },
+      scopes: { userID: MEMBER.id, actor: MEMBER, scopes: ["orders:read"] },
+      "an empty scope list": { userID: MEMBER.id, actor: MEMBER, scopes: [] },
+      "a sandbox flag, even false": { userID: MEMBER.id, actor: MEMBER, sandbox: false },
+    } satisfies Record<string, Record<string, unknown>>;
+    for (const [carried, authData] of Object.entries(marked))
+      for (const anonymous of [false, true]) {
+        const { options: call, execute } = options({ authData, anonymous });
+        expect({ carried, anonymous, answer: await serveTypedCall(call) }).toEqual({
+          carried,
+          anonymous,
+          answer: {
+            ok: false,
+            code: "permission_denied",
+            status: 403,
+            envelope: { code: "request_refused", category: "forbidden", retryable: false },
+          },
+        });
+        expect(execute).not.toHaveBeenCalled();
+      }
+  });
+
+  it("refuses an api_client actor, and a host's own declared key field", async () => {
+    const client: Actor = {
+      kind: ActorKind.ApiClient,
+      id: "key_01j9z3k4m5n6p7q8r9s0t1v2a1" as never,
+    };
+    const asClient = options({ actor: client, authData: { userID: client.id } });
+    expect(await serveTypedCall(asClient.options)).toMatchObject({ ok: false, status: 403 });
+    expect(asClient.execute).not.toHaveBeenCalled();
+    const declared = options({
+      authData: { userID: MEMBER.id, apiKeyId: "key_01j9z3k4m5n6p7q8r9s0t1v2a1" },
+      keyFields: ["apiKeyId"],
+    });
+    expect(await serveTypedCall(declared.options)).toMatchObject({ ok: false, status: 403 });
+    expect(declared.execute).not.toHaveBeenCalled();
+    // undeclared, the same field is the host's own data, and a null or undefined marker counts as absent
+    for (const authData of [
+      { userID: MEMBER.id, apiKeyId: "key_01j9z3k4m5n6p7q8r9s0t1v2a1" },
+      { userID: MEMBER.id, call: undefined, scopes: null },
+    ]) {
+      const plain = options({ authData });
+      expect((await serveTypedCall(plain.options)).ok).toBe(true);
+    }
+  });
+
+  it('runs a credentials: "ignore" call anonymous even when the dropped auth data was a key', async () => {
+    const { options: call, execute } = options({
+      action: SubscribeAction,
+      anonymous: true,
+      authData: { userID: MEMBER.id, actor: MEMBER, call: { sandbox: true } },
+    });
+    expect((await serveTypedCall(call)).ok).toBe(true);
+    expect(execute.mock.calls[0]?.[0]?.kind).toBe(ActorKind.Anonymous);
   });
 
   it("maps every refusal kind to an Encore code", () => {

@@ -4,7 +4,8 @@
  *          (STA-2934): the imports and the `answerTyped(call)` function every typed action and query endpoint answers
  *          through. It rebuilds the request Encore received from `currentRequest()` (method, path and query, headers;
  *          Encore splits a `Cookie` header, so it is joined back with `; `) as a body-less Fetch `Request`, maps the
- *          app's verified auth data (`getAuthData()` of `~encore/auth`, which the service's tsconfig maps to Encore's `encore.gen/`) to the actor with the service's configured
+ *          app's verified auth data (`getAuthData()` of `~encore/auth`, also handed to `serveTypedCall` as `authData`
+ *          with the configured `keyFields`, so an API key is refused, never run with its scopes dropped; which the service's tsconfig maps to Encore's `encore.gen/`) to the actor with the service's configured
  *          `encore.endpoints.actor` function (imported as `hostActorOf`), or reads its `actor` field when none is
  *          configured, lets the path parameters win over the parsed input, and runs `serveTypedCall` inside
  *          `app.handlers.run`; the output is answered with `serveTypedCall`'s `Cache-Control` value in its
@@ -40,7 +41,14 @@ export function encoreTypedBridge(ir: MemberIR): {
     actor !== null &&
     typeof (actor as { from?: unknown }).from === "string" &&
     typeof (actor as { name?: unknown }).name === "string"
-      ? (actor as { from: string; name: string })
+      ? (actor as { from: string; name: string; keyFields?: unknown })
+      : undefined;
+  // The host's own key markers; checkEncoreEndpoints refuses a malformed list before anything is written.
+  const keyFields =
+    Array.isArray(mapped?.keyFields) &&
+    mapped.keyFields.length > 0 &&
+    mapped.keyFields.every((field) => typeof field === "string")
+      ? (mapped.keyFields as string[])
       : undefined;
   return {
     imports: [
@@ -87,6 +95,8 @@ export function encoreTypedBridge(ir: MemberIR): {
       "    serveTypedCall({",
       "      request,",
       "      actor,",
+      "      authData: auth,",
+      ...(keyFields === undefined ? [] : [`      keyFields: ${JSON.stringify(keyFields)},`]),
       "      anonymous: call.anonymous,",
       "      action: call.action,",
       "      guard: (guarded) => app.handlers.guard(guarded, container),",

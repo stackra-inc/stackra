@@ -89,10 +89,19 @@ describe(checkEncoreEndpoints, () => {
       { from: ACTOR.from },
       { from: "", name: "x" },
       { from: ACTOR.from, name: "not-a-name" },
+      { ...ACTOR, keyFields: "apiKeyId" },
+      { ...ACTOR, keyFields: ["api-key"] },
+      { ...ACTOR, keyFields: [42] },
     ])
       expect(codes({ mode: "typed", actor, encorePath: true })).toEqual([
         "encore_endpoints_invalid",
       ]);
+  });
+
+  it("accepts keyFields that list identifiers", () => {
+    expect(
+      codes({ mode: "typed", actor: { ...ACTOR, keyFields: ["apiKeyId"] }, encorePath: true }),
+    ).toEqual([]);
   });
 
   it("refuses an own specifier whose file does not export the actor function; a package specifier is not checked", () => {

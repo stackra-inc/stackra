@@ -113,6 +113,25 @@ describe("emitEncoreHttp in typed mode (STA-2934)", () => {
     expect(content).not.toContain("return answer.output as Output;");
   });
 
+  it("hands serveTypedCall the auth data, and the host's key fields when declared, so an API key is refused", () => {
+    expect(content).toContain("      authData: auth,\n      anonymous: call.anonymous,");
+    expect(content).not.toContain("keyFields");
+    const declared =
+      emitEncoreHttp({
+        ...BILLING_IR,
+        encoreEndpoints: {
+          mode: "typed",
+          actor: { ...actor, keyFields: ["apiKeyId", "scopeSet"] },
+        },
+      })?.content ?? "";
+    expect(declared).toContain(
+      '      authData: auth,\n      keyFields: ["apiKeyId","scopeSet"],\n      anonymous: call.anonymous,',
+    );
+    const bare =
+      emitEncoreHttp({ ...BILLING_IR, encoreEndpoints: { mode: "typed" } })?.content ?? "";
+    expect(bare).toContain("      authData: auth,");
+  });
+
   it("never reads a credential or tenant header in answerTyped: only the auth data names the actor", () => {
     const typed = content.slice(content.indexOf("export async function answerTyped"));
     expect(typed).not.toMatch(/authorization|tenant|CallAuthenticator|authenticate/i);

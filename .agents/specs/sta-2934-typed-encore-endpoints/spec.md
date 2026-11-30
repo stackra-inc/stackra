@@ -40,6 +40,9 @@ converted fixture.
 - FR-012: `packages/developer/repo-checks/src/node/functions/check-encore-service.function.ts` (the tsconfig paths a
   service may carry), `packages/developer/cli/src/node/encore/functions/prepare-encore-service.function.ts` (what
   `stackra encore:prepare` rewrites), Encore's bundler (it resolves `~encore/*` only through a tsconfig path)
+- FR-014: `packages/runtime/app/src/server/types/key-call-options.type.ts` (an API key's credential, origin and
+  sandbox, which `answerTyped` does not pass), `packages/runtime/app/src/server/types/call-auth-data.type.ts` (`call`
+  marks a key), the adversarial verify of PR #1210 (finding M1) and the CTO's ruling of 2026-11-30 to fail closed
 - FR-013: `packages/runtime/app/src/server/functions/api-cache-control.function.ts` (`apiCacheControl`), ADR 0325
   (rule 22), the CTO's rulings of 2026-11-30 on PR #1210 (every authenticated typed answer is `private, no-store`;
   an anonymous one `no-store`), Encore's `Header<"Cache-Control">` response fields (`encore.dev/api`)
@@ -67,7 +70,8 @@ converted fixture.
 - **Cross-service events**: none
 - **Tenancy and data**: in typed mode the call's actor, and with it the tenant (`scopeId`), comes only from the auth data
   the app's own Encore auth handler returned, mapped by the function the service names; never from a body field, a
-  path parameter or a header. A tenant the edge signed still wins over a different one (403), as in raw mode.
+  path parameter or a header. A tenant the edge signed still wins over a different one (403), as in raw mode. An
+  API key is refused in typed mode (FR-014), since its scopes and sandbox flag cannot reach the call.
 - **Security and privacy**: HIGH. The typed mode moves authentication from `CallAuthenticator` to the host app's auth
   handler. Guards still run (over the request without its body), a missing actor is the generic 401, an anonymous call
   runs only where the action lists the anonymous actor, `credentials: "ignore"` still drops the credential, path
@@ -148,6 +152,17 @@ A typed endpoint behind the app's auth handler answers tenant data, so ADR 0325 
 2. **Given** an anonymous caller with no credential, **When** an anonymous-allowing typed call succeeds, **Then** the
    answer carries `Cache-Control: no-store`.
 
+### User Story 5 - An API key never runs typed with its scopes dropped (Priority: P1)
+
+A typed endpoint passes no credential, origin or sandbox to the call, so an API key's scopes and sandbox flag would be
+lost. The typed call refuses an API key instead of running it as the key's user.
+
+**Acceptance Scenarios**:
+
+1. **Given** auth data that marks an API key (an `api_client` actor, a `call`, `credential`, `scopes` or `sandbox`
+   field, or a declared `keyFields` field), **When** a typed call runs, **Then** it is refused with the generic 403 and
+   never reaches the pipeline.
+
 ### Edge Cases
 
 - **EC-01**: A typed service's controllers stay raw (`answerCall`, `CallAuthenticator`): they are hand-written HTTP.
@@ -159,6 +174,10 @@ A typed endpoint behind the app's auth handler answers tenant data, so ADR 0325 
 - **EC-05**: Encore splits a `Cookie` header into parts; `answerTyped` joins them back with `; ` for the CSRF guard.
 - **EC-06**: Without `actor`, the auth data must carry `actor` itself (Stackra's `CallAuthData`); the host's TypeScript
   refuses one that does not.
+- **EC-07**: A `credentials: "ignore"` action drops the auth data, so a key presented to it runs the call anonymous,
+  as in raw mode; the key is never used.
+- **EC-08**: A `tsconfig.json` whose `~encore/*` entry is commented out does not count as mapped (it is parsed as
+  JSONC).
 
 ## Requirements _(mandatory)_
 
@@ -189,10 +208,13 @@ A typed endpoint behind the app's auth handler answers tenant data, so ADR 0325 
   generated service.
 - **FR-012**: Gen SHALL refuse a typed service whose `tsconfig.json` lacks `"~encore/*": ["./encore.gen/*"]`
   (`encore_typed_tsconfig_path`); `stackra validate --repository` SHALL accept that exact entry beside the imports
-  paths and `stackra encore:prepare` SHALL keep it.
+  paths and `stackra encore:prepare` SHALL keep it; gen SHALL read the path from the tsconfig parsed as JSONC.
 - **FR-013**: EVERY successful typed answer SHALL carry `Cache-Control` through its answer type's
   `cacheControl: Header<"Cache-Control">` field: `private, no-store` WHEN the actor is verified or the request carries
   an `Authorization` header or a cookie (ADR 0325 rule 22), `no-store` otherwise.
+- **FR-014**: WHEN a typed call's auth data marks an API key (an `api_client` actor, a `call`, `credential`, `scopes`
+  or `sandbox` field, or a field named in `encore.endpoints.actor.keyFields`), `serveTypedCall` SHALL refuse it with
+  the generic 403 and never run it.
 
 ## Acceptance criteria _(mandatory for a tiered spec, ADR 0502)_
 
@@ -208,6 +230,8 @@ A typed endpoint behind the app's auth handler answers tenant data, so ADR 0325 
 - **AC-007**: WHEN an authenticated typed call succeeds THE answer SHALL carry `Cache-Control: private, no-store`, and
   an anonymous one with no credential `Cache-Control: no-store`.
 - **AC-008**: WHEN a typed service declares a call a typed endpoint cannot carry, a malformed section or no `~encore/*` path THE gen SHALL refuse it with the matching code and its fix.
+- **AC-010**: WHEN a typed call's auth data marks an API key THE call SHALL be refused 403 and never run.
+- **AC-011**: WHEN a typed service's tsconfig has the `~encore/*` entry only in a comment THE gen SHALL refuse `encore_typed_tsconfig_path`.
 - **AC-009**: WHEN a typed service maps `~encore/*` to `./encore.gen/*` in its `tsconfig.json` THE repository check SHALL accept it and `stackra encore:prepare` SHALL keep it.
 
 ## Success Criteria _(mandatory)_
@@ -245,6 +269,11 @@ A typed endpoint behind the app's auth handler answers tenant data, so ADR 0325 
   verified actor or a signed-in request through `apiCacheControl`) and `no-store` for an anonymous one, since a typed
   endpoint states no cache profile and Encore's generated client requires the header on every answer. An output field
   named `cacheControl` is refused (`encore_typed_reserved_field`).
+- **R-5**: A typed endpoint reads its body as Encore parses it, and Encore parses a `text/plain` body as JSON, so a
+  cross-site form post reaches it. A service whose callers sign in with a cookie keeps `OriginGuard` and `CsrfGuard`
+  wired (the typed-service checklist in `packages/developer/gen/README.md`).
+- **R-6**: The key refusal is as complete as the host's declaration: a host whose auth data marks a key with a field
+  other than `call`, `credential`, `scopes` or `sandbox` names it in `keyFields`.
 - **R-4 (known limit)**: our own refusals of a typed call (the 400 and 403 `APIError`s `answerTyped` throws) carry no
   `Cache-Control`, although the CTO ruled on 2026-11-30 that they send `private, no-store`. Encore 1.58.8 gives a typed
   endpoint no way to set a header on an error: `APIError` takes only a code, a message, a cause and details
@@ -276,6 +305,8 @@ None.
 
 - 2026-11-30 · Claude (STA-2934 session) · FR-013, User Story 4, AC-007 to AC-009, SC-006 and R-4 added after the CTO's
   `Cache-Control` rulings on PR #1210; FR-010 and User Story 3 name `encore_typed_reserved_field`.
+- 2026-11-30 · Claude (STA-2934 session) · after the adversarial verify: FR-014, User Story 5, AC-010, AC-011, EC-07,
+  EC-08, R-5 and R-6 (M1: API keys refused; L5: the tsconfig read as JSONC; L4: the cookie-guard checklist).
 
 ## Status history
 

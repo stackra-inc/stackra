@@ -76,8 +76,16 @@ description: "Accepted, amended by 0290, 0297, 0325, 0334 · 2026-10-20 · amend
   CORS is Encore's own config; and no user token is forwarded on a second hop. `Cache-Control` is
   declared: each answer type adds `cacheControl: Header<"Cache-Control">`, so every authenticated
   typed answer is `private, no-store` (ADR 0325 rule 22) and an anonymous one `no-store`.
-  Controllers stay raw. The service maps Encore's `~encore/*` to `./encore.gen/*` in its tsconfig, which
-  gen requires (`encore_typed_tsconfig_path`), `stackra validate` accepts and `stackra encore:prepare` keeps.
+  Typed mode cannot carry an API key's scopes or sandbox flag, so it fails closed: a call whose auth
+  data marks an API key (an `api_client` actor, a `call`, `credential`, `scopes` or `sandbox` field,
+  or a field the service names in `encore.endpoints.actor.keyFields`) is refused with the generic 403,
+  never run as the key's user with its scopes dropped. A service whose callers sign in with a cookie
+  keeps `OriginGuard` and `CsrfGuard` wired, because Encore parses a `text/plain` body as JSON, so a
+  cross-site form post reaches a typed endpoint. Our own 400 and 403 refusals carry no
+  `Cache-Control`: Encore gives a typed endpoint no way to set a header on an `APIError`.
+  Controllers stay raw. The service maps Encore's `~encore/*` to `./encore.gen/*` in its tsconfig
+  (read as JSONC, so a commented-out entry does not count), which gen requires
+  (`encore_typed_tsconfig_path`), `stackra validate` accepts and `stackra encore:prepare` keeps.
 </Note>
 
 ## Context
