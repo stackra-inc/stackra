@@ -36,8 +36,13 @@ providers:
         branches: [main]
         tags: ["schemas@*"]
         reviewers: [stackra-usr]
+      # deploy-docs.yml's deploy job runs here after the `production` approval job, as `static`'s does. Declared
+      # reviewed so `stackra deploy` accepts that job's OIDC token as approved (proveGithubJob; the 26 Nov run was
+      # refused with "docs is neither production nor a reviewed one", STA-2953). The human gate is that approval job;
+      # the GitHub `docs` environment, like `static`, has no required reviewer of its own.
       docs:
         branches: [main]
+        reviewers: [stackra-usr]
       # The one owner approval per package release (ADR 0468 decision 3): only the version PR's squash merge runs here.
       release:
         branches: [main]
@@ -231,8 +236,9 @@ secrets:
   sync: on-deploy
   ci:
     # Core's own deploy token (ADR 0519 decision 8): an account token scoped to Editor on the `stackra-static`,
-    # `stackra-registry` and `stackra-turbo-cache` Workers, plus Workers Routes Write on figentra.com. The name stays;
-    # the owner replaces the broad token's value in `/ci` with it (STA-1991). A first deploy of a new Worker is the owner's.
+    # `stackra-registry`, `stackra-turbo-cache` and `stackra-docs` Workers, plus Workers Routes Write on figentra.com.
+    # The name stays; the owner replaces the broad token's value in `/ci` with it (STA-1991). A first deploy of a new
+    # Worker is the owner's.
     - CLOUDFLARE_API_TOKEN
     - CLOUDFLARE_API_TOKEN_READ
     - UNIWIND_AUTH_TOKEN

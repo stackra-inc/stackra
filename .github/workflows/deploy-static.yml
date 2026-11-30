@@ -27,10 +27,9 @@ on:
         type: string
         default: ""
 
-# One deploy at a time, in order: a newer run waits instead of cancelling one that is mid-upload.
-concurrency:
-  group: deploy-static
-  cancel-in-progress: false
+# Concurrency sits on the jobs, not the workflow (STA-2953, `stackra check` approval-concurrency): a workflow-level
+# group was held by a run waiting for the approval, so every later run queued behind it and was cancelled by the
+# next, and nothing deployed until someone approved or cancelled the old run.
 
 # ADR 0019 D2: nothing by default; the job grants what the provider's job asks for.
 permissions: {}
@@ -45,6 +44,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production
+    # A newer run supersedes one still waiting for the approval: it deploys the newer head.
+    concurrency:
+      group: deploy-static-approval
+      cancel-in-progress: true
     permissions: {}
     steps:
       - name: Approved
@@ -53,6 +56,10 @@ jobs:
   deploy:
     name: Deploy static.stackra.figentra.com
     needs: approve
+    # One deploy at a time, in order: a newer approved run waits instead of cutting one that is mid-upload.
+    concurrency:
+      group: deploy-static
+      cancel-in-progress: false
     # workflow_dispatch can name any branch; only main or a schema release tag deploys. The provider also refuses a
     # commit that is not on main.
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/schemas@')
