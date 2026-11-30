@@ -721,6 +721,25 @@ user's tenant; a forward beside a user bearer, of a service token, or for anothe
 (all inside `CallAuthenticator`, ADR 0209 amendment of 2026-11-07). An issuer outage stays its own error. Still waiting:
 the rest of `CallOptions`.
 
+**Typed mode (STA-2934, ADR 0237 note).** A service hosted in an Encore app that brings its own auth handler opts in
+with `defineService({ encore: { endpoints: { mode: EncoreEndpointMode.Typed, actor: { from, name } } } })`. Each
+action and query is then `api<Input, Output>({ method, path, expose: true, auth })`, `auth: true` unless its actors list
+`ActorKind.Anonymous`, typed by wire types gen writes into the same `api.ts` from the manifest's JSON Schemas (an object
+schema is an interface named by its class; an enum a union alias; a date or public id a `string`; a field optional
+unless required; two schemas of one class name are named with their module first). Neither the wire types nor the
+endpoints carry a comment before them, since Encore prints one in `encore gen client`. Each endpoint calls `answerTyped`
+of `http.ts`: the request Encore received (`currentRequest()`, no body) runs through every `RequestGuard`, the actor is
+the app's verified auth data (`getAuthData()` of `~encore/auth`; the service's `tsconfig.json` maps `"~encore/*": ["./encore.gen/*"]`, as Encore's bundler needs, and gen refuses a typed service without it, `encore_typed_tsconfig_path`) through the named `actor` function (or the auth data's
+own `actor` field when none is named), its tenant included, the path parameters win over the parsed input, and
+`serveTypedCall` of `@stackra/app/server` runs the pipeline. A guard refusal or a call with no actor is the generic
+`request_refused` (401 or 403); an anonymous call is a new visitor only where the entry lists the anonymous actor; an
+actor whose tenant differs from the edge-signed one is 403; a refusal of the call is thrown as Encore's `APIError` with
+the code from `ENCORE_ERROR_CODES` and the envelope as its details. No user token is held for forwarding, and an
+edge-signed body is refused (Encore parsed it). Controllers stay raw. Gen refuses what a typed endpoint cannot carry:
+`encore_typed_stream`, `encore_typed_shape` (a schema no manifest holds, or a non-object input or output),
+`encore_typed_query_shape` (a GET or DELETE field that is an object or a list of objects), `encore_endpoints_invalid`
+and `encore_actor_unresolved` (`checkEncoreEndpoints`). The `typed-endpoints` golden is the reference output.
+
 The full `CallOptions` of an endpoint come in two parts and nothing else: the verified facts from the credential
 (`actor`, then `scope`, `device`, `origin`, `sandbox`, `assurance`; ADR 0098, never a header or the body) and the
 header-borne values the pipeline checks itself, lifted by `requestCallOptions(request)` of `@stackra/actions`:

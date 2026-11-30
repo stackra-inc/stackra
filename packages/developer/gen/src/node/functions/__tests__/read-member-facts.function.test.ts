@@ -11,6 +11,15 @@ import { describe, expect, it } from "@stackra/testing";
 import { readMemberFacts } from "#node/functions/read-member-facts.function";
 import { writeFixtureMember } from "#node/__tests__/fixtures/write-fixture-member";
 
+/** The `encoreEndpoints` read from a service whose `defineService` argument is `config`. */
+function written(config: string): unknown {
+  return readMemberFacts(
+    writeFixtureMember("shop", {
+      "stackra.config.ts": `import { defineService } from "@stackra/contracts";\nexport default defineService(${config});\n`,
+    }),
+  ).encoreEndpoints;
+}
+
 describe("readMemberFacts", () => {
   it("reads a package", () => {
     const root = writeFixtureMember("loyalty-kit", {
@@ -56,5 +65,57 @@ describe("readMemberFacts", () => {
     });
     expect(readMemberFacts(root).layout).toBe("service");
     expect(() => readMemberFacts(`${root}/src`)).toThrow(/no package.json/);
+  });
+
+  it("reads a service's encore.endpoints: the mode's case code and the actor as written (STA-2934)", () => {
+    const root = writeFixtureMember("shop", {
+      "stackra.config.ts": [
+        'import { defineService, EncoreEndpointMode } from "@stackra/contracts";',
+        "export default defineService({",
+        "  encore: {",
+        "    endpoints: {",
+        "      mode: EncoreEndpointMode.Typed,",
+        '      actor: { from: "#node/functions/actor-of-auth-data.function", name: "actorOfAuthData" },',
+        "    },",
+        "  },",
+        "});",
+        "",
+      ].join("\n"),
+    });
+    expect(readMemberFacts(root).encoreEndpoints).toEqual({
+      mode: "typed",
+      actor: { from: "#node/functions/actor-of-auth-data.function", name: "actorOfAuthData" },
+    });
+  });
+
+  it("records a tsconfig that maps ~encore/* to Encore's encore.gen, for a typed service's generated import", () => {
+    const config = [
+      'import { defineService, EncoreEndpointMode } from "@stackra/contracts";',
+      "export default defineService({ encore: { endpoints: { mode: EncoreEndpointMode.Typed } } });",
+      "",
+    ].join("\n");
+    const mapped = writeFixtureMember("shop", {
+      "stackra.config.ts": config,
+      "tsconfig.json":
+        '// header\n{ "compilerOptions": { "paths": {\n  "#src/*": ["./src/*"],\n  "~encore/*": [ "./encore.gen/*" ]\n} } }\n',
+    });
+    expect(readMemberFacts(mapped).encoreEndpoints).toEqual({ mode: "typed", encorePath: true });
+    const other = writeFixtureMember("shop", {
+      "stackra.config.ts": config,
+      "tsconfig.json": '{ "compilerOptions": { "paths": { "~encore/*": ["./generated/*"] } } }\n',
+    });
+    expect(readMemberFacts(other).encoreEndpoints).toEqual({ mode: "typed" });
+  });
+
+  it("keeps a mode that is no EncoreEndpointMode case as written, for the check to refuse; none without the section", () => {
+    expect(written('{ encore: { endpoints: { mode: "typed" } } }')).toEqual({ mode: "typed" });
+    expect(written("{ encore: { endpoints: { mode: EncoreEndpointMode.Fancy } } }")).toEqual({
+      mode: "Fancy",
+    });
+    expect(written("{ encore: { endpoints: { mode: Other.Typed } } }")).toEqual({
+      mode: "Other.Typed",
+    });
+    expect(written("{ encore: {} }")).toBeUndefined();
+    expect(written("{}")).toBeUndefined();
   });
 });

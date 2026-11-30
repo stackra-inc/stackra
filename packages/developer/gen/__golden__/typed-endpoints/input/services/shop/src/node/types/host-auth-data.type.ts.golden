@@ -1,0 +1,5 @@
+/** What the host app's own Encore auth handler returns. */
+export interface HostAuthData {
+  userID: string;
+  tenantID: string | null;
+}

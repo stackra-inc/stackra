@@ -58,6 +58,7 @@ import type { StackraManifest } from "@stackra/contracts";
 
 import { buildManifest } from "#core/functions/build-manifest.function";
 import { checkConventions } from "#core/functions/check-conventions.function";
+import { checkEncoreEndpoints } from "#core/functions/check-encore-endpoints.function";
 import { checkEndpoints } from "#core/functions/check-endpoints.function";
 import { checkBlindIndexes } from "#core/functions/check-blind-indexes.function";
 import { checkEncryptedFields } from "#core/functions/check-encrypted-fields.function";
@@ -210,6 +211,8 @@ export function generateMember(
     ...checkI18n(ir),
     ...checkConventions(ir, manifest),
     ...checkEndpoints(ir, manifest),
+    // The `encore.endpoints` section and, in typed mode, what a typed Encore endpoint cannot carry (STA-2934).
+    ...checkEncoreEndpoints(ir, manifest),
     ...checkSemanticSearch(ir),
     ...checkSearchableDrift(ir),
     ...checkEncryptedFields(ir),

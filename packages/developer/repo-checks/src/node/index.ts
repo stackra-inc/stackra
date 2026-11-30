@@ -17,6 +17,7 @@ export { CATEGORIES } from "#node/constants/categories.constant";
 export { CATEGORY_NAMES } from "#node/constants/category-names.constant";
 export { CONSTITUTION_PATHS } from "#node/constants/constitution-paths.constant";
 export { DEPENDENCY_FIELDS } from "#node/constants/dependency-fields.constant";
+export { ENCORE_GEN_PATHS } from "#node/constants/encore-gen-paths.constant";
 export { ENTRIES } from "#node/constants/entries.constant";
 export { ENTRY_NAMES } from "#node/constants/entry-names.constant";
 export { EXPLORER } from "#node/constants/explorer.constant";

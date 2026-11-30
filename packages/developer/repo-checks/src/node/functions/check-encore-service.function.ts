@@ -6,18 +6,21 @@
  *          `paths` with each package.json `imports` key and its first target (Encore's parser ignores `imports`, reads
  *          `paths` only when written in the app root's own tsconfig, not through `extends`, and honours only a key's
  *          first `./` target), with no `baseUrl`: TypeScript 7 removed it (TS5102), and `paths` resolve from the
- *          tsconfig's folder without it.
+ *          tsconfig's folder without it. Encore's own `"~encore/*": ["./encore.gen/*"]` may stand beside them
+ *          (`ENCORE_GEN_PATHS`, which a typed service needs, STA-2934).
  * Boundary: pure; the fix is `stackra encore:prepare`.
  * Runtime: node
- * Governing contract: ADR 0091 (decision 2, amendment of 2026-11-09, rule 4 as corrected 2026-11-10).
+ * Governing contract: ADR 0091 (decision 2, amendment of 2026-11-09, rule 4 as corrected 2026-11-10); ADR 0237
+ *                     (STA-2934 note).
  */
+import { ENCORE_GEN_PATHS } from "#node/constants/encore-gen-paths.constant";
 import { pathsOfImports } from "#node/functions/paths-of-imports.function";
 import type { PackageManifest } from "#node/types/package-manifest.type";
 
 const FIX = "run `stackra encore:prepare` in the service";
 
 /** The JSON of `value` with its keys sorted, so two maps compare by content. */
-const canonical = (value: Record<string, string[]>): string =>
+const canonical = (value: Readonly<Record<string, readonly string[]>>): string =>
   JSON.stringify(Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b)));
 
 /**
@@ -48,7 +51,12 @@ export function checkEncoreService(member: {
     );
   if (pkg.imports === undefined) return out;
   const compiler = tsconfig?.compilerOptions;
-  if (canonical(compiler?.paths ?? {}) !== canonical(pathsOfImports(pkg.imports)))
+  // Encore's own `~encore/*` path may stand beside them, exactly as Encore writes it (a typed service needs it, STA-2934).
+  const encorePaths = Object.entries(ENCORE_GEN_PATHS).filter(
+    ([key, target]) => JSON.stringify(compiler?.paths?.[key]) === JSON.stringify(target),
+  );
+  const expected = { ...pathsOfImports(pkg.imports), ...Object.fromEntries(encorePaths) };
+  if (canonical(compiler?.paths ?? {}) !== canonical(expected))
     out.push(
       `tsconfig.json compilerOptions.paths must hold each package.json imports key with its first target: Encore ignores imports and reads one target per key (ADR 0091); ${FIX}`,
     );

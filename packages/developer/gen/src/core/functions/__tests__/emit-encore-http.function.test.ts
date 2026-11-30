@@ -81,3 +81,58 @@ describe(emitEncoreHttp, () => {
     expect(emitEncoreHttp({ ...BILLING_IR, layout: "app" })).toBeUndefined();
   });
 });
+
+describe("emitEncoreHttp in typed mode (STA-2934)", () => {
+  const actor = { from: "#node/functions/actor-of-auth-data.function", name: "actorOfAuthData" };
+  const content =
+    emitEncoreHttp({ ...BILLING_IR, encoreEndpoints: { mode: "typed", actor } })?.content ?? "";
+
+  it("adds answerTyped: the request Encore received, the actor from the app's verified auth data, serveTypedCall", () => {
+    for (const line of [
+      'import { currentRequest } from "encore.dev";',
+      'import { APIError, type ErrCode } from "encore.dev/api";',
+      'import { getAuthData } from "~encore/auth";',
+      'import { actorOfAuthData as hostActorOf } from "#node/functions/actor-of-auth-data.function";',
+      "  serveTypedCall,",
+      "export async function answerTyped<Output>(call: TypedCall): Promise<Output> {",
+      '  if (meta?.type !== "api-call") throw new Error("answerTyped runs only inside an Encore API call");',
+      '    headers.set(name, Array.isArray(value) ? value.join(name.toLowerCase() === "cookie" ? "; " : ", ") : value);',
+      "  const auth = getAuthData();",
+      "  const actor = auth === null || auth === undefined ? undefined : hostActorOf(auth);",
+      "  const input = { ...(call.input as Record<string, unknown>), ...meta.pathParams };",
+      "      guard: (guarded) => app.handlers.guard(guarded, container),",
+      '  throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, { ...answer.envelope });',
+    ])
+      expect(content).toContain(line);
+  });
+
+  it("never reads a credential or tenant header in answerTyped: only the auth data names the actor", () => {
+    const typed = content.slice(content.indexOf("export async function answerTyped"));
+    expect(typed).not.toMatch(/authorization|tenant|CallAuthenticator|authenticate/i);
+  });
+
+  it("reads the auth data's own actor when no actor function is configured, and keeps the raw bridge", () => {
+    const bare =
+      emitEncoreHttp({ ...BILLING_IR, encoreEndpoints: { mode: "typed" } })?.content ?? "";
+    expect(bare).toContain(
+      "  const actor = auth === null || auth === undefined ? undefined : auth.actor;",
+    );
+    expect(bare).not.toContain("hostActorOf");
+    expect(bare).toContain("export async function answerCall(");
+  });
+
+  it("imports the configured function under its own name when it is already hostActorOf", () => {
+    const named = emitEncoreHttp({
+      ...BILLING_IR,
+      encoreEndpoints: { mode: "typed", actor: { from: "@acme/auth", name: "hostActorOf" } },
+    })?.content;
+    expect(named).toContain('import { hostActorOf } from "@acme/auth";');
+  });
+
+  it("writes nothing typed in raw mode", () => {
+    const raw = emitEncoreHttp({ ...BILLING_IR, encoreEndpoints: { mode: "raw" } })?.content;
+    expect(raw).toBe(emitEncoreHttp(BILLING_IR)?.content);
+    expect(raw).not.toContain("answerTyped");
+    expect(raw).not.toContain("~encore/auth");
+  });
+});

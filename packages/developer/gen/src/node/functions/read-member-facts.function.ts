@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `readMemberFacts`, the facts discovery needs before it reads a class: the member key from the folder name,
  *          the package name, version and dependencies (and the runtime ones alone, STA-1309) from package.json, the layout from the `define*` call of
- *          `stackra.config.ts` (or the folder the member sits in), and an app's `area` and `targets`.
+ *          `stackra.config.ts` (or the folder the member sits in), an app's `area` and `targets`, and a service's
+ *          `encore.endpoints` (STA-2934).
  * Boundary: reads two files; never runs `stackra.config.ts`. The `define*` call holds static data, so its call name and
  *           the enum cases of its top-level `area` and `targets` come from `defineCall`, the one reader of that call
  *           (`readAppDefinition` reads the rest). An argument that is not static data yields no `area` or `targets`.
@@ -13,7 +14,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 
-import { ApiArea, Target } from "@stackra/contracts";
+import { ApiArea, EncoreEndpointMode, Target } from "@stackra/contracts";
 
 import { defineCall } from "#core/functions/define-call.function";
 import { folderKey } from "#core/functions/folder-key.function";
@@ -83,6 +84,31 @@ export function readMemberFacts(root: string): MemberFacts {
       })
     : undefined;
 
+  // `encore.endpoints`: the mode's case code (`EncoreEndpointMode.Typed` is `typed`), else as written for the check.
+  const encore = argument["encore"];
+  const endpoints =
+    typeof encore === "object" && encore !== null && !Array.isArray(encore)
+      ? (encore as Record<string, unknown>)["endpoints"]
+      : undefined;
+  let encoreEndpoints: MemberFacts["encoreEndpoints"];
+  if (typeof endpoints === "object" && endpoints !== null && !Array.isArray(endpoints)) {
+    const section = endpoints as Record<string, unknown>;
+    const written = typeof section["mode"] === "string" ? section["mode"] : "";
+    const name = /^EncoreEndpointMode\.(\w+)$/.exec(written)?.[1];
+    // Encore's bundler resolves `~encore/*` only through this tsconfig's own paths; read as text, never run.
+    const tsconfigPath = join(absolute, "tsconfig.json");
+    const mapped =
+      existsSync(tsconfigPath) &&
+      /"~encore\/\*"\s*:\s*\[\s*"\.\/encore\.gen\/\*"\s*\]/.test(
+        readFileSync(tsconfigPath, "utf8"),
+      );
+    encoreEndpoints = {
+      mode: name === undefined ? written : codeOf(EncoreEndpointMode, name),
+      ...(section["actor"] === undefined ? {} : { actor: section["actor"] }),
+      ...(mapped ? { encorePath: true as const } : {}),
+    };
+  } else if (endpoints !== undefined) encoreEndpoints = { mode: String(endpoints) };
+
   const specifier = Object.entries({
     ...manifest.dependencies,
     ...manifest.devDependencies,
@@ -98,6 +124,7 @@ export function readMemberFacts(root: string): MemberFacts {
     ...(layout === "app" ? { kind: "app" as const } : {}),
     ...(area !== undefined ? { area: codeOf(ApiArea, area) } : {}),
     ...(targets !== undefined ? { targets } : {}),
+    ...(encoreEndpoints !== undefined ? { encoreEndpoints } : {}),
     dependencies: [
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.devDependencies ?? {}),

@@ -52,6 +52,7 @@ describe("@stackra/gen", () => {
       "checkActionFirst",
       "checkApproval",
       "checkCallShape",
+      "checkEncoreEndpoints",
       "checkEncryptedFields",
       "checkEndpoints",
       "checkIdentityLock",

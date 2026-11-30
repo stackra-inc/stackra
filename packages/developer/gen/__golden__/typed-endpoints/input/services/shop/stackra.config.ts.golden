@@ -1,0 +1,10 @@
+import { defineService, EncoreEndpointMode } from "@stackra/contracts";
+
+export default defineService({
+  encore: {
+    endpoints: {
+      mode: EncoreEndpointMode.Typed,
+      actor: { from: "#node/functions/actor-of-auth-data.function", name: "actorOfAuthData" },
+    },
+  },
+});

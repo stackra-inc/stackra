@@ -1,0 +1,10 @@
+---
+"@stackra/gen": minor
+---
+
+A service in typed Encore mode (`defineService({ encore: { endpoints: { mode: EncoreEndpointMode.Typed } } })`) gets
+`api<Input, Output>()` endpoints typed by wire types written from the manifest's schemas, `auth: true` unless the action
+lists the anonymous actor, answered by a generated `answerTyped` that maps the app's verified auth data to the actor, so
+the app's own Encore auth handler, its typed dashboard and `encore gen client` all work. Raw mode, the default, writes
+exactly what it wrote before. New refusals: `encore_endpoints_invalid`, `encore_actor_unresolved`,
+`encore_typed_stream`, `encore_typed_shape` and `encore_typed_query_shape` (STA-2934).

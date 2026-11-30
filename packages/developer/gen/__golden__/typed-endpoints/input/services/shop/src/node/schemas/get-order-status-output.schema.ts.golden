@@ -1,0 +1,10 @@
+import type { PublicId } from "@stackra/contracts";
+import { Schema } from "@stackra/validation";
+
+import { OrderStatus } from "#contracts/enums/order-status.enum";
+
+export class GetOrderStatusOutput extends Schema {
+  orderId!: PublicId<"ord">;
+
+  status!: OrderStatus;
+}

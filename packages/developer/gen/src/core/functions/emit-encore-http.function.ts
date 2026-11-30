@@ -11,18 +11,28 @@
  *          `Cache-Control: private, no-store` where `apiCacheControl` forces it (ADR 0325 rule 22), inside
  *          `app.handlers.run` so a drain waits for it. When the service declares `@stackra/errors`, a
  *          `RateLimitedError` thrown by `handle` answers 429 with its envelope and `rateLimitHeaders` (`Retry-After`,
- *          `RateLimit-*`).
+ *          `RateLimit-*`). In typed mode (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
+ *          the bridge of every typed action and query endpoint: the request Encore received (`currentRequest()`: method,
+ *          path and query, headers; a `Cookie` split by Encore is joined back with `; `) becomes a body-less Fetch
+ *          `Request`, the actor is the app's auth data (`getAuthData()` of `~encore/auth`) through the configured
+ *          `actor` function (or its own `actor` field), the path parameters win over the parsed input, and
+ *          `serveTypedCall` runs the guards and the call inside `app.handlers.run`; a refusal is thrown as Encore's
+ *          `APIError` with the envelope as its details.
  * Boundary: pure; written only for a service that declares `@stackra/app` (the wiring then binds `CorsConfig` as
  *           `app.cors`). The adapter never decides an origin itself: `corsHeaders` echoes only an allowed one and
  *           `OriginGuard` refuses the request. `Vary: Origin` is appended to what the handler set, never replacing it.
- *           Only the rate-limited refusal is answered here; any other error propagates as before.
+ *           Only the rate-limited refusal is answered here; any other error propagates as before. `answerTyped` never
+ *           reads a credential header: the app's auth handler verified the caller before it runs, and only its auth
+ *           data names the actor and its tenant.
  * Runtime: isomorphic
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order); ADR 0325 (rule 22: the gateway marks signed-in answers); ADR 0295
  *                     (decision 8: the adapters reach the member through `handlers`); ADR 0091 and 0124 (Encore is
  *                     generated); STA-1374 (stackra-216); STA-1385; ADR 0217 (decision 2: the `RateLimit-*` headers
- *                     are sent), STA-1477; STA-2794.
+ *                     are sent), STA-1477; STA-2794; ADR 0237 (STA-2934 note: typed endpoints behind the app's auth
+ *                     handler); ADR 0098 (the actor from the credential).
  */
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
+import { encoreTypedBridge } from "#core/functions/encore-typed-bridge.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
@@ -43,6 +53,8 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
   if (!declares("@stackra/app")) return undefined;
   // The 429 answer imports @stackra/errors, so it is written only for a service that declares it.
   const errors = declares("@stackra/errors");
+  // Typed mode adds `answerTyped`, the bridge of the typed endpoints, and the imports only it uses (STA-2934).
+  const typed = ir.encoreEndpoints?.mode === "typed" ? encoreTypedBridge(ir) : undefined;
   const header = generatedHeader({
     from: "the service layout and its @stackra/app dependency",
     purpose:
@@ -70,6 +82,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "  type KeyCallOptions,",
       "  nodeBodyStream,",
       "  serveGuardedCall,",
+      ...(typed === undefined ? [] : ["  serveTypedCall,"]),
       "  VisitorConfig,",
       "  VisitorIdentityService,",
       '} from "@stackra/app/server";',
@@ -78,6 +91,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       ...(errors
         ? ['import { isRefusal, RateLimitedError, rateLimitHeaders } from "@stackra/errors";']
         : []),
+      ...(typed?.imports ?? []),
       "",
       ENCORE_APP_IMPORT,
       "",
@@ -172,6 +186,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "  else Readable.fromWeb(response.body as never).pipe(resp);",
       "}",
       "",
+      ...(typed?.body ?? []),
     ].join("\n"),
   };
 }

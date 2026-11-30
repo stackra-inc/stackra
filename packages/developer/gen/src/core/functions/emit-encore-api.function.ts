@@ -1,53 +1,67 @@
 /**
  * Stackra file contract:
- * Purpose: `emitEncoreApi`, a service's Encore endpoints (`stackra-encore/<member>/api.ts`): one `api.raw()` per own
+ * Purpose: `emitEncoreApi`, a service's Encore endpoints (`stackra-encore/<member>/api.ts`): one endpoint per own
  *          action or query whose manifest entry has an endpoint (that entry's method and path) and one per own
- *          controller (any method, its `path`, a trailing `/*` as Encore's `/*rest`), each `expose: true` and
- *          `auth: false` to Encore, each calling `answerCall` of `./http`. That helper reads the body once under the
- *          cap, runs the request guards over its exact bytes, authenticates, then runs the call as `new
- *          ActionPipeline(container).execute(<class>, input, { actor, ...requestCallOptions(request), ...call })` (an
- *          action or query; `call` is an API key's credential, origin and sandbox) or `container.get(<class>)
- *          .handle(request)` (a controller). The endpoint is named by the camel-cased key and its version (`shop.order
- *          .cancel@1` is `shopOrderCancelV1`), a controller by its class name. A hosted package's actions, queries and
- *          controllers get the same adapters, imported from the entry its manifest's `services` names, when the host
- *          imports its root module (the manifest names the module's file), as the wiring binds them. An action or
- *          query endpoint names its class to the helper as `action`, so `serveGuardedCall` knows whether a forwarded user token may travel a
- *          second hop through it (ADR 0209, amendment of 2026-11-07).
- * Boundary: pure; reads the manifest's actions and the member's classes. The actor comes only from the verified
- *           `Authorization` header (`CallAuthenticator`, inside the helper), never from the body, a path parameter or
- *           another header. An entry may run without one only when its actors list `ActorKind.Anonymous`
- *           (`anonymous` in the manifest, STA-2025); a controller is reachable without a session, since it is raw (its
- *           own login or callback logic), and still goes through every guard. No adapter is written for an entry
- *           without an endpoint, or a hosted entry whose package has no authored root module or lists no class for it;
- *           a service with none gets no file. A hosted entry's query string is not coerced. Input is parsed by the
- *           helper (JSON body, or the query string for GET and DELETE, then the path parameters) and validated by the
- *           pipeline; a path parameter is always an input field (`buildManifest` refuses one that is not,
- *           `endpoint_param_unbound`).
+ *          controller (any method, its `path`, a trailing `/*` as Encore's `/*rest`). By default (raw mode) each is an
+ *          `api.raw()`, `expose: true` and `auth: false` to Encore, calling `answerCall` of `./http`. That helper reads
+ *          the body once under the cap, runs the request guards over its exact bytes, authenticates, then runs the call
+ *          as `new ActionPipeline(container).execute(<class>, input, { actor, ...requestCallOptions(request), ...call })`
+ *          (an action or query; `call` is an API key's credential, origin and sandbox) or `container.get(<class>)
+ *          .handle(request)` (a controller). In typed mode (`defineService({ encore: { endpoints: { mode:
+ *          EncoreEndpointMode.Typed } } })`, STA-2934) each action and query is instead `api<Input, Output>({ method,
+ *          path, expose: true, auth })`, typed by wire types written into this file from the manifest's JSON Schemas
+ *          (`encoreWireTypes`), `auth: true` unless it lists the anonymous actor, and answered by `answerTyped` of
+ *          `./http`, which takes the actor from the app's own Encore auth handler and runs the same pipeline call;
+ *          controllers stay raw. The endpoint is named by the camel-cased key and its version (`shop.order.cancel@1` is
+ *          `shopOrderCancelV1`), a controller by its class name. A hosted package's actions, queries and controllers get
+ *          the same adapters, imported from the entry its manifest's `services` names, when the host imports its root
+ *          module (the manifest names the module's file), as the wiring binds them (`encoreAdapterTargets`). An action
+ *          or query endpoint names its class to the helper as `action`, so `serveGuardedCall` knows whether a forwarded
+ *          user token may travel a second hop through it (ADR 0209, amendment of 2026-11-07).
+ * Boundary: pure; reads the manifest's actions and schemas and the member's classes. The actor comes only from the
+ *           verified `Authorization` header (`CallAuthenticator`, raw) or the app's verified auth data (`getAuthData()`,
+ *           typed), never from the body, a path parameter or another header. An entry may run without one only when
+ *           its actors list `ActorKind.Anonymous` (`anonymous` in the manifest, STA-2025); a controller is reachable
+ *           without a session, since it is raw (its own login or callback logic), and still goes through every guard.
+ *           No adapter is written for an entry without an endpoint, or a hosted entry whose package has no authored
+ *           root module or lists no class for it; a service with none gets no file. A raw hosted entry's query string is
+ *           not coerced. Raw input is parsed by the helper (JSON body, or the query string for GET and DELETE, then the
+ *           path parameters) and validated by the pipeline; typed input is parsed and checked by Encore against the
+ *           wire types, then validated by the pipeline; a path parameter is always an input field (`buildManifest`
+ *           refuses one that is not, `endpoint_param_unbound`). A typed endpoint and its wire types carry no comment
+ *           before them: Encore reads one as API documentation, which `encore gen client` would print.
  * Runtime: isomorphic
- * Governing contract: ADR 0091 (decision 2) and 0124 (Encore is generated); ADR 0237 (STA-2577 note: every generated
- *                     adapter is raw, so the edge signature covers the body); ADR 0294 (decision 21: the derived
- *                     endpoint); ADR 0098 (the actor from the credential); ADR 0295 (decision 8: the adapters reach the
- *                     member through `handlers`); STA-2025 (the anonymous opt-in); STA-2063; STA-2577.
+ * Governing contract: ADR 0091 (decision 2) and 0124 (Encore is generated); ADR 0237 (STA-2577 note: the raw
+ *                     adapters; STA-2934 note: the typed opt-in); ADR 0294 (decision 21: the derived endpoint); ADR 0098
+ *                     (the actor from the credential); ADR 0295 (decision 8: the adapters reach the member through
+ *                     `handlers`); STA-2025 (the anonymous opt-in); STA-2063; STA-2577; STA-2934.
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { camelCase } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
+import { encoreAdapterTargets } from "#core/functions/encore-adapter-targets.function";
+import { encoreSchemasOf } from "#core/functions/encore-schemas-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
+import { encoreWireTypes } from "#core/functions/encore-wire-types.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { importLines } from "#core/functions/import-lines.function";
-import { ownClass } from "#core/functions/own-class.function";
+import { schemaKeyOf } from "#core/functions/schema-key-of.function";
 import { shapeOfRef } from "#core/functions/shape-of-ref.function";
 import type { ClassRef } from "#core/types/class-ref.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
-/** A manifest entry, read loosely: each section's entries are open records. */
-type Entry = Readonly<Record<string, unknown>>;
-
-/** The local names this file always binds, which a member class never takes. */
-const RESERVED = ["ActionPipeline", "answerCall", "api", "app", "requestCallOptions"];
+/** The local names this file always binds, which a member class or a wire type never takes. */
+const RESERVED = [
+  "ActionPipeline",
+  "answerCall",
+  "answerTyped",
+  "api",
+  "app",
+  "requestCallOptions",
+];
 
 /**
  * The Encore endpoints of a service, or undefined when it has no own action or query with an endpoint.
@@ -59,6 +73,7 @@ const RESERVED = ["ActionPipeline", "answerCall", "api", "app", "requestCallOpti
  */
 export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): GeneratedFile | undefined {
   if (ir.layout !== "service") return undefined;
+  const typed = ir.encoreEndpoints?.mode === "typed";
   const imports = new Map<string, Map<string, boolean>>();
   const local = new Map<string, string>();
   const taken = new Set(RESERVED);
@@ -80,42 +95,57 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
     use(target.from, name === target.name ? name : `${target.name} as ${name}`, typeOnly);
     return name;
   };
-  // A hosted package's module surface, as the wiring binds it: the classes its manifest lists in `services` (with the
-  // entry each is exported from), for a dependency whose root module the host imports (its manifest names the file).
-  const hosted = new Map<string, Entry[]>();
-  for (const { package: name, manifest: dependency } of ir.dependencies) {
-    const root = dependency.modules?.find((candidate) => candidate.key === dependency.member);
-    const listed = dependency["services"];
-    if (typeof root?.["file"] !== "string" || dependency.kind === "app" || !Array.isArray(listed))
-      continue;
-    hosted.set(name, listed as Entry[]);
-  }
-  /** The class of `entry` and the specifier it is imported from: the member's own, or a hosted package's. */
-  const classOf = (entry: Entry): { name: string; importPath: string } | undefined => {
-    if (typeof entry["from"] !== "string") return ownClass(ir, entry["class"], entry["module"]);
-    const row = hosted
-      .get(entry["from"])
-      ?.find((candidate) => candidate["class"] === entry["class"]);
-    return typeof row?.["from"] === "string"
-      ? { name: String(row["class"]), importPath: row["from"] }
-      : undefined;
-  };
-  const body: string[] = [];
-  for (const entry of (manifest.actions ?? []) as readonly Entry[]) {
-    const endpoint = entry["endpoint"] as { method?: unknown; path?: unknown } | false | undefined;
-    if (typeof endpoint !== "object") continue;
-    const declared = classOf(entry);
-    if (declared === undefined) continue;
+  const targets = encoreAdapterTargets(ir, manifest);
 
-    const key = String(entry["key"]);
-    const method = String(endpoint.method);
-    const path = String(endpoint.path);
-    const type = ref({ name: declared.name, from: declared.importPath }, false);
+  // Typed mode: the wire types every endpoint's input and output reach, named before any class takes a name.
+  const wire = typed
+    ? encoreWireTypes(
+        encoreSchemasOf(ir, manifest),
+        targets.actions.flatMap(({ entry }) =>
+          [schemaKeyOf(entry["input"]), schemaKeyOf(entry["output"])].flatMap((key) =>
+            key === undefined ? [] : [key],
+          ),
+        ),
+        taken,
+      )
+    : undefined;
+  for (const name of wire?.names.values() ?? []) taken.add(name);
+
+  const body: string[] = [];
+  for (const target of targets.actions) {
+    const { entry, key, method, path } = target;
+    const type = ref({ name: target.className, from: target.importPath }, false);
+    const name = camelCase(key.replace("@", "_v"));
+    const anonymous = entry["anonymous"] === true;
+    if (wire !== undefined) {
+      const inputKey = schemaKeyOf(entry["input"]);
+      const outputKey = schemaKeyOf(entry["output"]);
+      const input = inputKey === undefined ? undefined : wire.names.get(inputKey);
+      const output = (outputKey === undefined ? undefined : wire.names.get(outputKey)) ?? "void";
+      body.push(
+        input === undefined
+          ? `export const ${name} = api(`
+          : `export const ${name} = api<${input}, ${output}>(`,
+        `  { method: ${JSON.stringify(method)}, path: ${JSON.stringify(path)}, expose: true, auth: ${!anonymous} },`,
+        `  // ${method} ${path}: ${key} through the action pipeline, as the auth handler's actor.`,
+        input === undefined ? `  (): Promise<${output}> =>` : "  (input) =>",
+        `    answerTyped<${output}>({`,
+        `      anonymous: ${anonymous},`,
+        `      action: ${type},`,
+        input === undefined ? "      input: {}," : "      input,",
+        "      execute: (container, input, actor, request) =>",
+        `        new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request) }),`,
+        "    }),",
+        ");",
+        "",
+      );
+      continue;
+    }
     // The input schema class types a GET or DELETE's query string; one the member does not declare coerces nothing.
     // shortcut: a hosted entry's input class is not known here, so its query string is not coerced; list the hosted
     // shapes' entries in the manifest when a hosted GET takes a number or a boolean.
     const shape =
-      entry["input"] === undefined || typeof entry["from"] === "string"
+      entry["input"] === undefined || target.hosted !== undefined
         ? undefined
         : shapeOfRef(ir, entry["input"]);
     const input =
@@ -124,12 +154,12 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
         : [`      input: ${ref({ name: shape.name, from: shape.importPath }, false)},`];
     body.push(
       `/** ${method} ${path}: ${key} through the action pipeline. */`,
-      `export const ${camelCase(key.replace("@", "_v"))} = api.raw(`,
+      `export const ${name} = api.raw(`,
       `  { method: ${JSON.stringify(method)}, path: ${JSON.stringify(path)}, expose: true, auth: false },`,
       "  (req, resp) =>",
       "    answerCall(req, resp, {",
       `      path: ${JSON.stringify(path)},`,
-      `      anonymous: ${entry["anonymous"] === true},`,
+      `      anonymous: ${anonymous},`,
       `      action: ${type},`,
       ...input,
       "      execute: (container, input, actor, request, call) =>",
@@ -139,23 +169,8 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       "",
     );
   }
-  const controllers = [
-    ...ir.classes
-      .filter((declared) => declared.kind === "controller" && declared.abstract !== true)
-      .map((declared) => ({
-        name: declared.name,
-        from: declared.importPath,
-        path: declared.options["path"],
-      })),
-    ...[...hosted.values()].flat().map((row) => ({
-      name: String(row["class"]),
-      from: String(row["from"]),
-      path: row["path"],
-    })),
-  ];
-  for (const controller of controllers) {
+  for (const controller of targets.controllers) {
     const { path } = controller;
-    if (typeof path !== "string") continue;
     const type = ref({ name: controller.name, from: controller.from }, false);
     // Encore names a wildcard segment: `/api/auth/*` is `/api/auth/*rest`.
     const route = path.endsWith("/*") ? `${path}rest` : path;
@@ -181,12 +196,22 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
     use("@stackra/actions", "requestCallOptions", false);
   }
   use("encore.dev/api", "api", false);
+  const helpers = [
+    ...(body.some((line) => line.includes("answerCall(")) ? ["answerCall"] : []),
+    ...(body.some((line) => line.includes("answerTyped<")) ? ["answerTyped"] : []),
+  ];
   const header = generatedHeader({
     from: "stackra.manifest.json (the own actions and queries with an endpoint)",
-    purpose: `the Encore endpoints of ${ir.package}: one api.raw() per action, query and controller, all answered by answerCall.`,
-    boundary:
-      "every endpoint is raw and auth: false to Encore; the guards, the authentication (CallAuthenticator) and the " +
-      "anonymous actor, only where the call lists it, are decided in answerCall, never here.",
+    purpose: typed
+      ? `the Encore endpoints of ${ir.package}: one typed api() per action and query, answered by answerTyped, ` +
+        "and one api.raw() per controller, answered by answerCall."
+      : `the Encore endpoints of ${ir.package}: one api.raw() per action, query and controller, all answered by answerCall.`,
+    boundary: typed
+      ? "each action and query is auth: true to Encore unless it lists the anonymous actor, so the app's own auth " +
+        "handler verifies the caller and answerTyped maps its auth data to the actor; controllers are raw and " +
+        "authenticate in answerCall. Never decided here."
+      : "every endpoint is raw and auth: false to Encore; the guards, the authentication (CallAuthenticator) and the " +
+        "anonymous actor, only where the call lists it, are decided in answerCall, never here.",
     runtime: "node",
   });
   return {
@@ -197,8 +222,11 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       ...importLines(imports),
       "",
       ENCORE_APP_IMPORT,
-      'import { answerCall } from "./http";',
+      `import { ${helpers.join(", ")} } from "./http";`,
       "",
+      ...(wire === undefined || wire.declarations.length === 0
+        ? []
+        : wire.declarations.flatMap((declaration) => [declaration, ""])),
       ...body,
     ]
       .join("\n")

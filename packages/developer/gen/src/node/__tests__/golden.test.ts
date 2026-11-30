@@ -83,6 +83,9 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "contracts-port-host", base: "service", members: ["services/shop"] },
   // An anonymous-only action still gets its route, served with `auth: false` (STA-2578).
   { name: "anonymous-route", base: "service", members: ["services/shop"] },
+  // Typed Encore endpoints behind the app's own auth handler (STA-2934): api<Input, Output>() typed by wire types from
+  // the manifest's schemas, auth: true unless anonymous, answered by answerTyped with the actor from the auth data.
+  { name: "typed-endpoints", base: "service", members: ["services/shop"] },
   // A package imported only through ./contracts that drives a port gen binds without injection stays hosted (STA-2584):
   // the shop publishes OrderPaid, so its EventOutbox table comes from the outbox it reaches only by a type.
   { name: "contracts-pipeline-port", base: "service", members: ["services/shop"] },

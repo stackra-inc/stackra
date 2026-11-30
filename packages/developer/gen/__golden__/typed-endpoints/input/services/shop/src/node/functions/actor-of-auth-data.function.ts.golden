@@ -1,0 +1,13 @@
+import type { Actor } from "@stackra/contracts";
+
+import type { HostAuthData } from "#node/types/host-auth-data.type";
+
+/** The host's auth data as the actor the pipeline runs as, its tenant from the auth data. */
+export function actorOfAuthData(auth: HostAuthData): Actor {
+  return {
+    kind: "user",
+    id: auth.userID,
+    realm: "customer",
+    ...(auth.tenantID === null ? {} : { scopeId: auth.tenantID }),
+  } as Actor;
+}

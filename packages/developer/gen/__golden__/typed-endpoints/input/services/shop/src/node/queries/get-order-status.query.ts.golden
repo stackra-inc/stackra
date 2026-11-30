@@ -1,0 +1,10 @@
+import { Query } from "@stackra/actions";
+
+import { GetOrderStatusInput } from "#node/schemas/get-order-status-input.schema";
+import { GetOrderStatusOutput } from "#node/schemas/get-order-status-output.schema";
+
+export class GetOrderStatusQuery extends Query({ key: "order.status", actors: ["anonymous", "user"] }) {
+  async handle(input: GetOrderStatusInput): Promise<GetOrderStatusOutput> {
+    return GetOrderStatusOutput.create({ orderId: input.orderId, status: "pending" });
+  }
+}
