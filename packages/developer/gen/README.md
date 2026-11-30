@@ -589,7 +589,9 @@ Every Encore resource a service's generated app declares is recorded in its mani
 per resource with its kind, subject, name and declaring class: the service (the member key), the database (the
 snake_case member key), each integration event topic (`<member>-event-<wire name>`) and queue topic
 (`<member>-queue-<queue>`), each subscription (`<member>-<wire name>`, `<member>-relay`, `<member>-queue-<queue>`), each
-CronJob (`cronJobId` of the action key, and `scheduler-schedules`) and each bucket (`<member>-<module>-<name>`). Each
+CronJob (`cronJobId` of the action key, and `scheduler-schedules`), each bucket (`<member>-<module>-<name>`), and,
+for a service on the Encore cache driver and secret store, the cache cluster (`<member>-cache`), its keyspaces
+(`<member>/cache-entries/:key`, `<member>/cache-sets/:key`) and each secret (its `@Secret` name). Each
 name is locked like any identity: `stackra gen --check` fails with `identity_changed` when one changes, since Encore
 would provision a renamed database empty and a renamed topic or subscription without its messages. A resource whose
 subject changed too (a renamed event, action or member) is matched by its class. Keep the old name by adopting it
@@ -608,17 +610,48 @@ export default defineService({
     topics: { "reports.digest.requested.v1": "report-digest-requested" },
     subscriptions: { "people.attendance.submitted.v1": "reports-attendance" },
     crons: { "reports.digest.send@1": "reports-digests" },
+    cluster: "academorix", // the CacheCluster of the encore cache driver
+    keyspaces: { "cache.entries": "reports/entries/:key" }, // exactly one :key segment
+    buckets: { "reports.exports": "account-exports" },
+    secrets: { REPORTS_API_KEY: "ReportsApiKey" }, // the Encore secret that holds the @Secret value
   },
 });
 ```
 
 Each map is keyed by the subject the manifest records (a wire name, `relay <wire name>`, `queue.<name>`, a locked action
-key, `scheduler-schedules`, a bucket key). A key that names no resource of the service is refused
+key, `scheduler-schedules`, a bucket key, `cache.entries` / `cache.sets`, a `@Secret` name). A key that names no
+resource of the service is refused
 (`encore_name_unknown`), a name Encore would refuse or a malformed path root is refused (`encore_name_invalid`), and two
 resources of one kind on one name are refused (`encore_name_collision`). Write `encore` inline: gen reads
 `stackra.config.ts` without running it, so `encore: NAMES` (a shared or imported constant) is refused
 (`encore_name_invalid`) instead of silently falling back to derived names. Adopted rows carry `"adopted": true`. The
 `adopted-encore-names` golden fixture converts a hand-written app and checks every name and route is unchanged.
+
+### Encore cache, secrets and buckets
+
+A service's generated Encore app also declares the resources its runtime drivers run on, each only when it is used
+(STA-2935):
+
+| File                               | Written when                                              | Declares                                                                                              | Handed to (driver)                                                   |
+| ---------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `stackra-encore/<member>/cache.ts` | runway sets `config.cache.driver: encore` in an environment | a `CacheCluster` (`allkeys-lru`), a `StringKeyspace` for entries and a `StringSetKeyspace` for sets | `provideEncoreCache` (`@stackra/cache/node`, the `encore` `Cache` driver) |
+| `stackra-encore/<member>/secrets.ts` | runway sets `config.secrets.store: encore` in an environment | one top-level `secret("<name>")` per `@Secret` name of the manifest's `env` section            | `provideEncoreSecrets` (`@stackra/config`, the `encore` `SecretStore` driver) |
+| `stackra-encore/<member>/buckets.ts` | the service has a `.bucket.ts` class                     | one `Bucket` per class, public for `BucketVisibility.Public`, never versioned                         | `provideEncoreBuckets` (`@stackra/filesystem/node`, the `provided` `EncoreBucket` driver behind the `encore_bucket` disk; `filesystem.encore.bucket` picks the bucket) |
+
+```yaml
+# services/reports/runway.yaml
+environments:
+  production:
+    config:
+      cache: { driver: encore }
+      config.secrets: { store: encore }
+      filesystem: { disk: encore_bucket, encore: { bucket: reports.exports } }
+```
+
+Secrets are declared only for the `encore` store because Encore refuses to deploy while a declared secret is unset: set
+each value with `encore secret set` (or let runway sync it) before the first deploy. Every Encore call in these files is
+a method call on the resource itself, the only usage Encore's parser accepts. The `encore-resources` golden fixture
+covers all three, with adopted names.
 
 A service's full run also refuses `queue_unprovisioned` when an environment under `environments` in its `runway.yaml`
 has no `queues.<name>` entry for a queue its job actions run on (`default` aside, the shared pool), so a job never runs

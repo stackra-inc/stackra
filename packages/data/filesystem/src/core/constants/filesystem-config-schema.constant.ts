@@ -37,5 +37,13 @@ export const FILESYSTEM_CONFIG_SCHEMA = z.object({
       projectId: z.string().min(1).nullable().default(null),
     })
     .default(() => ({ bucket: "", projectId: null })),
+  encore: z
+    .object({
+      bucket: z
+        .string()
+        .regex(/^(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*)?$/)
+        .default(""),
+    })
+    .default(() => ({ bucket: "" })),
   health: HEALTH_CHECK_SCHEMA,
 });

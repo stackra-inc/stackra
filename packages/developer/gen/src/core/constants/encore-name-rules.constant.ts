@@ -17,5 +17,9 @@ export const ENCORE_NAME_RULES: Readonly<Record<string, RegExp>> = {
   subscription: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
   cron: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
   bucket: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
-  keyspace: /^[a-z][a-z0-9_-]*(?:\/(?::[A-Za-z][A-Za-z0-9]*|[a-z0-9][a-z0-9_-]*))*$/,
+  cluster: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/,
+  // A string-keyed keyspace: static segments and exactly one `:key` (Encore's rule for a basic key type).
+  keyspace: /^(?=[^:]*:key(?:\/|$)[^:]*$)[a-z][a-z0-9_-]*(?:\/(?::key|[a-z0-9][a-z0-9_-]*))+$/,
+  // An Encore secret is an identifier: `STRIPE_SECRET_KEY`, or an existing app's `StripeSecretKey`.
+  secret: /^[A-Za-z][A-Za-z0-9_]*$/,
 };

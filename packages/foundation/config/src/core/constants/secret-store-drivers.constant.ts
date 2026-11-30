@@ -8,4 +8,4 @@
  */
 
 /** The `SecretStore` drivers of this package, by name; `memory` is the default. */
-export const SECRET_STORE_DRIVERS = ["memory", "aws_secrets_manager"] as const;
+export const SECRET_STORE_DRIVERS = ["memory", "aws_secrets_manager", "encore"] as const;

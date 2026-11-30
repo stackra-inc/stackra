@@ -1,0 +1,7 @@
+import { Bucket, BucketVisibility, MediaType } from "@stackra/media";
+
+export class InvoicesBucket extends Bucket({
+  visibility: BucketVisibility.Private,
+  maxBytes: 2_000_000,
+  accept: [MediaType.Pdf],
+}) {}

@@ -1,0 +1,12 @@
+import { defineService } from "@stackra/contracts";
+
+// Names an existing Encore app already uses: its cache cluster, one keyspace, the invoices bucket and the Stripe secret.
+// The other keyspace, the product images bucket and the shipping secret keep their derived names (STA-2935).
+export default defineService({
+  encore: {
+    cluster: "academorix",
+    keyspaces: { "cache.entries": "shop/entries/:key" },
+    buckets: { "shop.invoices": "care-files" },
+    secrets: { STRIPE_SECRET_KEY: "StripeSecretKey" },
+  },
+});

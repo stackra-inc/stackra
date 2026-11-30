@@ -12,7 +12,7 @@
  *           A resource with no class (the stored schedules' tick) can only be adopted, never `@Renamed`.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: the manifest lock and `@Renamed`); ADR 0305 (rule 5: the event
- *                     version bump); STA-2933.
+ *                     version bump); STA-2933; STA-2935.
  */
 import type { EncoreResource, StackraManifest } from "@stackra/contracts";
 
@@ -26,6 +26,16 @@ const MAPS: Readonly<Record<string, string>> = {
   cron: "crons",
   keyspace: "keyspaces",
   bucket: "buckets",
+  secret: "secrets",
+};
+
+/** What Encore loses when it provisions a resource of each kind anew; topics and subscriptions lose their messages. */
+const LOSS: Readonly<Record<string, string>> = {
+  database: ", empty",
+  bucket: ", empty",
+  cluster: ", empty (every cached value gone)",
+  keyspace: ", empty (every cached value gone)",
+  secret: ", unset (its value is set under the old name)",
 };
 
 /** The `kind subject` slot of a resource. */
@@ -98,7 +108,7 @@ export function checkEncoreNameLock(
       line: 0,
       column: 0,
       subject: `${resource.kind} ${resource.subject}`,
-      message: `the locked Encore ${resource.kind} name \`${before.name}\` became \`${resource.name}\`; Encore would provision it anew${resource.kind === "database" ? ", empty" : ", without its messages"}`,
+      message: `the locked Encore ${resource.kind} name \`${before.name}\` became \`${resource.name}\`; Encore would provision it anew${LOSS[resource.kind] ?? ", without its messages"}`,
       fix:
         `keep it with ${adoptLine(resource, before.name)} in defineService` +
         (resource.class === undefined

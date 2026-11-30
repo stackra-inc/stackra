@@ -32,7 +32,7 @@ describe("defaultEncoreName", () => {
     );
   });
 
-  it("derives a CronJob id from the locked key, a bucket under the member and a keyspace as written", () => {
+  it("derives a CronJob id from the locked key, a bucket, the cache cluster and a keyspace under the member, a secret as named", () => {
     expect(defaultEncoreName("cron", "billing", "billing.invoice.send_reminders@1")).toBe(
       "billing-invoice-send-reminders-1",
     );
@@ -40,7 +40,12 @@ describe("defaultEncoreName", () => {
     expect(defaultEncoreName("bucket", "shop", "catalogue.product_images")).toBe(
       "shop-catalogue-product-images",
     );
-    expect(defaultEncoreName("keyspace", "shop", "carts/:cartId")).toBe("carts/:cartId");
+    expect(defaultEncoreName("cluster", "front_desk", "cache")).toBe("front-desk-cache");
+    expect(defaultEncoreName("keyspace", "shop", "cache.entries")).toBe("shop/cache-entries/:key");
+    expect(defaultEncoreName("keyspace", "front_desk", "cache.sets")).toBe(
+      "front-desk/cache-sets/:key",
+    );
+    expect(defaultEncoreName("secret", "shop", "STRIPE_SECRET_KEY")).toBe("STRIPE_SECRET_KEY");
   });
 
   it("refuses a kind gen writes no resource of", () => {

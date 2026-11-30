@@ -156,7 +156,7 @@ export type StackraManifest = {
   };
   /**
    * A service's Encore resources with their locked names (STA-2933): the service, its database, topics,
-   * subscriptions, CronJobs, keyspaces and buckets, and the root of its derived paths when it adopts one.
+   * subscriptions, CronJobs, cache cluster and keyspaces, buckets and secrets, and the root of its derived paths when it adopts one.
    */
   readonly encore?: {
     readonly paths?: { readonly prefix: string };

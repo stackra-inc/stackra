@@ -7,7 +7,7 @@ Purpose: the agent rules of @stackra/gen: where code goes, entries and barrels, 
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0294; ADR 0295; ADR 0305; ADR 0260 (generated clients and typed events); ADR 0263; ADR 0162 and ADR 0222
-                    (the translated and upload shape kinds); ADR 0338 (a replica query's `ReplicaPage` output); STA-1290 (the shipped shape kind); STA-1293 (i18n, clients for apps, undeclared packages); STA-1296 (client modules and permission sets, config overrides, the root Vitest shim); STA-1298 (package lang namespaces in `I18n`, `i18n_key_missing`, `i18n_namespace_clash`); STA-1309 (catalogue loaders); STA-1306 (the quality-gate refusals); STA-1316 (the docs site); STA-1363 (consumed services' lang, remote shapes, `Settings.pick`); stackra-209 (`#stackra/settings`, `settings_key_unresolved`); STA-1322 (the Encore app file); STA-1251 (`searchable_semantic_ai_never`); data-layer gap se10 (`searchable_columns_drift`, stackra-273); ADR 0438 (shell slots and fills, stackra-03); ADR 0436 (surface targets, `modulepreloadOf`, stackra-04); ADR 0336 (model additions, stackra-64); ADR 0452 (the system graph, stackra-59); STA-1365 (gen agrees with the base-matches-suffix lint, `I18nKey`, members off the container); ADR 0159 (the migration target, stackra-248); ADR 0465 d5 (the encryption wiring and checks, stackra-262); ADR 0238 (the Encore database and the boot's url, replicas and timeouts, stackra-250); STA-2933 (locked and adopted Encore names).
+                    (the translated and upload shape kinds); ADR 0338 (a replica query's `ReplicaPage` output); STA-1290 (the shipped shape kind); STA-1293 (i18n, clients for apps, undeclared packages); STA-1296 (client modules and permission sets, config overrides, the root Vitest shim); STA-1298 (package lang namespaces in `I18n`, `i18n_key_missing`, `i18n_namespace_clash`); STA-1309 (catalogue loaders); STA-1306 (the quality-gate refusals); STA-1316 (the docs site); STA-1363 (consumed services' lang, remote shapes, `Settings.pick`); stackra-209 (`#stackra/settings`, `settings_key_unresolved`); STA-1322 (the Encore app file); STA-1251 (`searchable_semantic_ai_never`); data-layer gap se10 (`searchable_columns_drift`, stackra-273); ADR 0438 (shell slots and fills, stackra-03); ADR 0436 (surface targets, `modulepreloadOf`, stackra-04); ADR 0336 (model additions, stackra-64); ADR 0452 (the system graph, stackra-59); STA-1365 (gen agrees with the base-matches-suffix lint, `I18nKey`, members off the container); ADR 0159 (the migration target, stackra-248); ADR 0465 d5 (the encryption wiring and checks, stackra-262); ADR 0238 (the Encore database and the boot's url, replicas and timeouts, stackra-250); STA-2933 (locked and adopted Encore names); STA-2935 (the Encore cache, secrets and buckets).
 -->
 
 The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the programming model v3.1 shape (ADR 0294,
@@ -191,8 +191,18 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   resource only through `encoreNameOf(manifest, kind, subject)`; the derived formula is `defaultEncoreName` and nothing
   else spells one. A service converted from an existing Encore app adopts that app's names in `defineService({ encore })`
   (and `paths.prefix`, the root of its derived routes in place of `/<area>`); an adopted key that names no resource is
-  refused (`encore_name_unknown`), never ignored. A new Encore emitter (STA-2935's keyspaces and buckets) adds its
-  subjects to `encoreResourcesOf` and names through `encoreNameOf`.
+  refused (`encore_name_unknown`), never ignored. A new Encore emitter adds its subjects to `encoreResourcesOf` and
+  names through `encoreNameOf`.
+- Encore cache, secrets and buckets (STA-2935): `emitEncoreCache` (`cache.ts`: one `CacheCluster` and the
+  `cache.entries` / `cache.sets` keyspaces, handed to `provideEncoreCache`) is written only when runway selects
+  `config.cache.driver: encore` (`usesEncoreCache`); `emitEncoreSecrets` (`secrets.ts`: one top-level `secret()` per
+  `encoreSecretNames`, handed to `provideEncoreSecrets`) only when runway selects `config.secrets.store: encore`, because
+  Encore refuses to deploy while a declared secret is unset; `emitEncoreBuckets` (`buckets.ts`: one `Bucket` per
+  `.bucket.ts` class, `encoreBucketsOf`, handed to `provideEncoreBuckets` only when the service declares
+  `@stackra/filesystem`). Runway decides through `runwaySelects`, never the service's source. Every Encore call in these
+  files is a method call on the resource itself (a closure), the only usage Encore's parser accepts; never hand a
+  resource around as a value (`invalid topic usage` and its bucket twin). A private bucket's `publicUrl` throws instead
+  of calling Encore's, which its parser refuses. Each file is loaded by `encoreSetupImports` before the server app.
 - Server contributions (STA-1385): request guards and `HealthIndicator` drivers a service binds are rows of
   `SERVER_CONTRIBUTIONS` (package, class, constructor tokens, config rows), gated on the declared package; add a new
   one there, never a branch in `emitWiring`. Their config rows come after the packages' own rows, so a manifest's

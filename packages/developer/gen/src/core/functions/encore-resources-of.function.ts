@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `encoreResourcesOf`, a service manifest's `encore` section: every Encore resource gen writes for the
  *          service (the service, its database, each integration and queue topic, each relay, typed and queue
- *          subscription, each CronJob and each bucket) with its subject, its declaring class and its name, and the
+ *          subscription, each CronJob, the cache cluster and its keyspaces, each bucket and each secret) with its subject, its declaring class and its name, and the
  *          adopted root of its derived paths. A name is the one `defineService({ encore })` adopts for that subject,
  *          else the derived one (`defaultEncoreName`). The section is what `checkIdentityLock` locks and what the
  *          Encore emitters name each resource from (`encoreNameOf`).
@@ -10,24 +10,29 @@
  *           Refuses an adopted name for a subject the service has no resource of (`encore_name_unknown`, so a typo
  *           never silently provisions a new, empty resource), a name Encore would refuse or a malformed path root
  *           (`encore_name_invalid`, also an `encore` value not written inline, such as a reference to a shared constant), and two resources of one kind on one name (`encore_name_collision`; for
- *           subscriptions, two on one topic). Keyspaces are recorded once a keyspace declaration exists (STA-2935); an
- *           adopted keyspace before then is refused as unknown. Nothing for a member that is not a service.
+ *           subscriptions, two on one topic). The cluster and its keyspaces (`cache.entries`, `cache.sets`) are
+ *           resources only of a service runway runs on the `encore` cache driver (`usesEncoreCache`), and a secret is
+ *           one of each `@Secret` name it reads (`encoreSecretNames`, STA-2935); an adopted name for one it lacks is
+ *           refused as unknown. Nothing for a member that is not a service.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: locked identities, `@Renamed` and refusals with a fix); ADR 0091
- *                     (the generated Encore app); ADR 0238 (decision 1: one database per service); STA-2933.
+ *                     (the generated Encore app); ADR 0238 (decision 1: one database per service); STA-2933;
+ *                     STA-2935.
  */
 import type { EncoreNames, EncoreResource, StackraManifest } from "@stackra/contracts";
-import { snakeCase } from "@stackra/support";
 
 import { DEFAULT_QUEUE } from "#core/constants/default-queue.constant";
 import { ENCORE_NAME_RULES } from "#core/constants/encore-name-rules.constant";
 import { ENCORE_PATH_PREFIX } from "#core/constants/encore-path-prefix.constant";
 import { cronJobsOf } from "#core/functions/cron-jobs-of.function";
 import { defaultEncoreName } from "#core/functions/default-encore-name.function";
+import { encoreBucketsOf } from "#core/functions/encore-buckets-of.function";
+import { encoreSecretNames } from "#core/functions/encore-secret-names.function";
 import { encoreSubscriptionsOf } from "#core/functions/encore-subscriptions-of.function";
 import { integrationWireNames } from "#core/functions/integration-wire-names.function";
 import { jobQueues } from "#core/functions/job-queues.function";
 import { usesDatabase } from "#core/functions/uses-database.function";
+import { usesEncoreCache } from "#core/functions/uses-encore-cache.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -47,9 +52,14 @@ const KINDS: readonly { readonly kind: string; readonly map?: keyof EncoreNames 
   { kind: "topic", map: "topics" },
   { kind: "subscription", map: "subscriptions" },
   { kind: "cron", map: "crons" },
+  { kind: "cluster" },
   { kind: "keyspace", map: "keyspaces" },
   { kind: "bucket", map: "buckets" },
+  { kind: "secret", map: "secrets" },
 ];
+
+/** The subjects of the `encore` cache driver's keyspaces: its entries and its sets. */
+const KEYSPACES = ["cache.entries", "cache.sets"] as const;
 
 /** The refusals' file: the adopted names are written in `stackra.config.ts`. */
 const CONFIG = "stackra.config.ts";
@@ -69,12 +79,6 @@ function queueClasses(manifest: StackraManifest): Map<string, string> {
     if (!classes.has(queue)) classes.set(queue, String(entry["class"]));
   }
   return classes;
-}
-
-/** The bucket key of a bucket class: its module and its file stem in snake_case (`catalogue.product_images`). */
-function bucketKey(module: string, file: string): string {
-  const stem = (file.split("/").pop() ?? file).replace(/\.bucket\.ts$/, "");
-  return `${module}.${snakeCase(stem)}`;
 }
 
 /** Every resource subject of the service, in section order within each kind. */
@@ -132,13 +136,13 @@ function subjectsOf(ir: MemberIR, manifest: StackraManifest): Subject[] {
       subject: row.subject,
       ...(row.class === undefined ? {} : { class: row.class }),
     });
-  for (const declared of ir.classes)
-    if (declared.kind === "bucket" && declared.abstract !== true)
-      subjects.push({
-        kind: "bucket",
-        subject: bucketKey(declared.module, declared.file),
-        class: declared.name,
-      });
+  if (usesEncoreCache(ir)) {
+    subjects.push({ kind: "cluster", subject: "cache" });
+    for (const keyspace of KEYSPACES) subjects.push({ kind: "keyspace", subject: keyspace });
+  }
+  for (const bucket of encoreBucketsOf(ir))
+    subjects.push({ kind: "bucket", subject: bucket.key, class: bucket.class });
+  for (const name of encoreSecretNames(ir)) subjects.push({ kind: "secret", subject: name });
   return subjects;
 }
 
@@ -151,6 +155,7 @@ function isMap(value: unknown): value is Readonly<Record<string, unknown>> {
 function adoptedOf(names: EncoreNames, kind: string, subject: string): unknown {
   if (kind === "service") return names.service;
   if (kind === "database") return names.database;
+  if (kind === "cluster") return names.cluster;
   const map = KINDS.find((row) => row.kind === kind)?.map;
   const entries: unknown = map === undefined ? undefined : names[map];
   return isMap(entries) && Object.hasOwn(entries, subject) ? entries[subject] : undefined;
@@ -182,6 +187,17 @@ export function encoreResourcesOf(
         "encore",
         `\`encore\` must be written inline as static data, but it is \`${ir.encoreNotInline}\``,
         "write the adopted names inline in `defineService({ encore: { ... } })`; gen reads the config without running it",
+      ),
+    );
+
+  // An adopted cluster for a service that never runs the `encore` cache driver would provision nothing: refused.
+  if (names.cluster !== undefined && !subjects.some((row) => row.kind === "cluster"))
+    errors.push(
+      refusal(
+        "encore_name_unknown",
+        "encore.cluster",
+        "`encore.cluster` names a cache cluster, but runway never selects the `encore` cache driver for the service",
+        "set `config.cache.driver: encore` for an environment in runway.yaml, or remove `cluster`",
       ),
     );
 

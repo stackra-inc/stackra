@@ -53,6 +53,38 @@ describe("checkEncoreNameLock", () => {
     expect(checkEncoreNameLock(bare, shop(LOCKED), new Map())).toEqual([]);
   });
 
+  it("fails a changed cluster, keyspace or secret name, saying what Encore would lose and how to adopt it (STA-2935)", () => {
+    const locked: EncoreResource[] = [
+      ...LOCKED,
+      { kind: "cluster", subject: "cache", name: "academorix", adopted: true },
+      { kind: "keyspace", subject: "cache.entries", name: "shop/entries/:key", adopted: true },
+      { kind: "secret", subject: "STRIPE_SECRET_KEY", name: "StripeSecretKey", adopted: true },
+    ];
+    const derived: Readonly<Record<string, string>> = {
+      cluster: "shop-cache",
+      keyspace: "shop/cache-entries/:key",
+      secret: "STRIPE_SECRET_KEY",
+    };
+    const next = locked.map((row) => {
+      const name = derived[row.kind];
+      return name === undefined ? row : { kind: row.kind, subject: row.subject, name };
+    });
+    const errors = checkEncoreNameLock(shop(locked), shop(next), new Map());
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["identity_changed", "cluster cache"],
+      ["identity_changed", "keyspace cache.entries"],
+      ["identity_changed", "secret STRIPE_SECRET_KEY"],
+    ]);
+    expect(errors[0]?.message).toContain("empty (every cached value gone)");
+    expect(errors[0]?.fix).toBe(
+      'keep it with `encore: { cluster: "academorix" }` in defineService',
+    );
+    expect(errors[2]?.message).toContain("unset (its value is set under the old name)");
+    expect(errors[2]?.fix).toBe(
+      'keep it with `encore: { secrets: { "STRIPE_SECRET_KEY": "StripeSecretKey" } }` in defineService',
+    );
+  });
+
   it("fails a changed database name, with a fix that adopts the locked one", () => {
     const errors = checkEncoreNameLock(
       shop(LOCKED),

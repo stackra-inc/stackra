@@ -44,6 +44,10 @@ driver).
   `CACHE_METRICS_DRIVERS`, the schema enums and the `DriverRegistry` entries together. `locks` lives in
   @stackra/locking (`LocksCacheLockDriver`), which depends on this package; never the reverse.
 - `./worker` code reads Worker bindings only through `workerBinding` (`src/worker/functions/`), which tests mock.
+- The `encore` driver (STA-2935) imports no `encore.dev`: it runs on the keyspace calls the generated
+  `stackra-encore/<member>/cache.ts` hands `provideEncoreCache`, and refuses to start without them. A set member is
+  `<instant>:<key>`; an add drops dead members and writes the set's lifetime from its longest live member (Encore has
+  no extend-only expiry). Keep `EncoreCacheOperations` in step with gen's `emitEncoreCache`.
 - The `postgres` driver reaches Postgres only through the `CacheSql` port; this package never depends on
   @stackra/database (that package reaches this one through @stackra/actions, so the dependency would be a cycle).
   Raw SQL lives in `PostgresCacheDriver` only, each statement with a `// raw-sql:` reason, every value bound, the

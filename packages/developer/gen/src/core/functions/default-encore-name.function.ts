@@ -4,12 +4,14 @@
  *          service is the member key; the database its snake_case key; an integration event's topic
  *          `<member>-event-<wire>` and a queue's topic and worker subscription `<member>-queue-<queue>`; a consumed
  *          event's subscription `<member>-<wire>` and the relay's `<member>-relay`; a cron action's CronJob its
- *          `cronJobId`; a bucket `<member>-<module>-<name>`; a keyspace its subject. Every other part is kebab-case.
+ *          `cronJobId`; a bucket `<member>-<module>-<name>`; the cache cluster `<member>-cache` and a keyspace
+ *          `<member>/<subject>/:key` (`shop/cache-entries/:key`); a secret its `@Secret` name. Every other part is
+ *          kebab-case.
  * Boundary: pure. The derived name only: `encoreNameOf` returns a locked or adopted one first, and the emitters call
  *           that, never this, so a name is spelt in one place.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 20: one formula per identity); ADR 0148 (decisions 3, 4 and 6); ADR 0238
- *                     (decision 1: one database per service); STA-2933.
+ *                     (decision 1: one database per service); STA-2933; STA-2935.
  */
 import { kebabCase, snakeCase } from "@stackra/support";
 
@@ -29,7 +31,7 @@ function words(value: string): string {
 /**
  * The derived Encore name of one resource of a service.
  *
- * @param kind - `service`, `database`, `topic`, `subscription`, `cron`, `bucket` or `keyspace`.
+ * @param kind - `service`, `database`, `topic`, `subscription`, `cron`, `cluster`, `keyspace`, `bucket` or `secret`.
  * @param member - the member key.
  * @param subject - what it is the resource of (`service`, `database`, a wire name, `relay <wire>`, `queue.<name>`, a
  *                  locked action key, a bucket key).
@@ -64,7 +66,13 @@ export function defaultEncoreName(kind: string, member: string, subject: string)
     case "bucket": {
       return `${prefix}-${words(subject)}`;
     }
+    case "cluster": {
+      return `${prefix}-cache`;
+    }
     case "keyspace": {
+      return `${prefix}/${words(subject)}/:key`;
+    }
+    case "secret": {
       return subject;
     }
     default: {
