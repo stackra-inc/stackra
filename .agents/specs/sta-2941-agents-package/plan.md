@@ -115,6 +115,7 @@ tools/scripts/
 .mcp.yaml
 .oxfmtrc.jsonc
 .oxlintrc.jsonc
+.pnpmfile.mjs
 AGENTS.md
 CLAUDE.md
 README.md
@@ -124,6 +125,7 @@ knip.jsonc
 lefthook.yml
 opencode.jsonc
 package.json
+pnpm-lock.yaml
 pnpm-workspace.yaml
 ```
 
