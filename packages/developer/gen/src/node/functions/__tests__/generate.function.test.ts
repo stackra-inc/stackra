@@ -202,6 +202,29 @@ describe("generate's root Vitest shim (STA-1296)", () => {
     expect(readFileSync(join(root, "vitest.config.ts"), "utf8")).toBe(authored);
     expect(existsSync(join(root, ".stackra/vitest.config.ts"))).toBe(true);
   });
+
+  it("keeps an authored root vitest.config.ts that loads the generated config at run time (STA-2939)", async () => {
+    const authored =
+      'import { loadGeneratedConfig } from "@stackra/vitest-config/generated";\n' +
+      'import { mergeConfig } from "vitest/config";\n\n' +
+      'const generated = await loadGeneratedConfig(new URL("./.stackra/vitest.config.ts", import.meta.url));\n\n' +
+      "export default mergeConfig(generated, { test: { testTimeout: 10_000 } });\n";
+    const root = writeFixtureMember("shop", { ...SHOP_SOURCES, "vitest.config.ts": authored });
+    const result = await generate(root);
+    expect(result.errors).toEqual([]);
+    expect(readFileSync(join(root, "vitest.config.ts"), "utf8")).toBe(authored);
+    expect(existsSync(join(root, ".stackra/vitest.config.ts"))).toBe(true);
+  });
+
+  it("names loadGeneratedConfig in the fix of a refused root vitest.config.ts (STA-2939)", async () => {
+    const root = writeFixtureMember("shop", {
+      ...SHOP_SOURCES,
+      "vitest.config.ts": "export default {};\n",
+    });
+    const [refused] = (await generate(root)).errors;
+    expect(refused?.fix).toContain("loadGeneratedConfig");
+    expect(refused?.fix).toContain("@stackra/vitest-config/generated");
+  });
 });
 
 describe("generate's tool configs and code hatches (STA-1306)", () => {

@@ -74,6 +74,7 @@
     "turbo": "catalog:build",
     "typescript": "catalog:tooling",
     "undici": "catalog:",
+    "vitest": "catalog:quality",
     "yaml": "catalog:"
   },
   "engines": {
