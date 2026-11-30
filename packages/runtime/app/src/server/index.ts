@@ -6,7 +6,9 @@
  *          configuration and refusals, the JWKS bearer-token guard with its configuration, key drivers, refusal and the request's
  *          `VerifiedToken`, `CallAuthenticator` (the generated Encore auth handler's check, API keys included) with its call types,
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
- *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`, `nodeBodyStream`
+ *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
+ *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
+ *          `ENCORE_ERROR_CODES`, `nodeBodyStream`
  *          (the adapter's request body as a web stream, STA-2794), and `apiCacheControl`, the rule 22 `private, no-store` header),
  *          `providePlatformEnvironment` (the generated Encore `environment.ts` settles the running environment, STA-2844), until
  *          `stackra gen` writes the entry barrels (STA-339).
@@ -23,6 +25,7 @@ export { HttpConfig } from "#config/http.config";
 export { VisitorConfig } from "#config/visitor.config";
 export { Controller } from "#server/bases/controller.base";
 export { RequestGuard } from "#server/bases/request-guard.base";
+export { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
 export { CacheEdgeNonceStoreDriver } from "#server/drivers/cache-edge-nonce-store.driver";
 export { EnvEdgeSigningKeysDriver } from "#server/drivers/env-edge-signing-keys.driver";
 export { MemoryEdgeNonceStoreDriver } from "#server/drivers/memory-edge-nonce-store.driver";
@@ -43,6 +46,7 @@ export { createApp } from "#server/functions/create-app.function";
 export { nodeBodyStream } from "#server/functions/node-body-stream.function";
 export { providePlatformEnvironment } from "#server/functions/provide-platform-environment.function";
 export { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
+export { serveTypedCall } from "#server/functions/serve-typed-call.function";
 export { BearerTokenGuard } from "#server/services/bearer-token.guard";
 export { CallAuthenticator } from "#server/services/call-authenticator.service";
 export { CsrfGuard } from "#server/services/csrf.guard";
@@ -55,6 +59,8 @@ export type { CallCredentials } from "#server/types/call-credentials.type";
 export type { ControllerClass } from "#server/types/controller-class.type";
 export type { GuardedCallOptions } from "#server/types/guarded-call-options.type";
 export type { KeyCallOptions } from "#server/types/key-call-options.type";
+export type { TypedCallAnswer } from "#server/types/typed-call-answer.type";
+export type { TypedCallOptions } from "#server/types/typed-call-options.type";
 export type { VisitorIdentity } from "#server/types/visitor-identity.type";
 export type { ControllerOptions } from "#server/types/controller-options.type";
 export type { ProbeAnswer } from "#server/types/probe-answer.type";

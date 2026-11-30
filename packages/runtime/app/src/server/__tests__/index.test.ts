@@ -33,6 +33,7 @@ describe("@stackra/app/server", () => {
       "CsrfGuard",
       "CsrfTokenInvalidError",
       "DrainTimeoutError",
+      "ENCORE_ERROR_CODES",
       "EdgeConfig",
       "EdgeHeaderGuard",
       "EdgeSignatureInvalidError",
@@ -56,6 +57,7 @@ describe("@stackra/app/server", () => {
       "nodeBodyStream",
       "providePlatformEnvironment",
       "serveGuardedCall",
+      "serveTypedCall",
     ]);
   });
 

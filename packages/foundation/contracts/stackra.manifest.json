@@ -54,6 +54,10 @@
       "type": "string",
       "enum": ["personal", "financial", "health", "pseudonymous", "regulated", "credential"]
     },
+    "contracts.EncoreEndpointMode": {
+      "type": "string",
+      "enum": ["raw", "typed"]
+    },
     "contracts.HealthStatus": {
       "type": "string",
       "enum": ["up", "down", "degraded"]
