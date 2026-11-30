@@ -1,0 +1,9 @@
+# Tasks: gen: a declared read on POST is a query with a cached, keyed, refetchable client
+
+**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Linear**: STA-2942
+
+- [x] T001 the runtime method rule: `packages/application/actions/src/core/functions/read-call-options.function.ts`, `packages/application/actions/src/core/bases/query.base.ts`, `packages/application/actions/src/core/types/query-options.type.ts`, with tests in `packages/application/actions/src/core/functions/__tests__/read-call-options.function.test.ts` and `packages/application/actions/src/core/bases/__tests__/query.base.test.ts` — covers: AC-002, P-001 — route: spec-task
+- [x] T002 gen's method rule: `packages/developer/gen/src/core/functions/check-endpoints.function.ts`, with tests in `packages/developer/gen/src/core/functions/__tests__/check-endpoints.function.test.ts` — covers: AC-001, P-001 — route: spec-task
+- [x] T003 the golden: a `POST` query in `packages/developer/gen/__golden__/app-clients/input/` and the regenerated `expected/` tree, run by `packages/developer/gen/src/node/__tests__/golden.test.ts` — covers: AC-003, P-002 — route: spec-task — deps: T002
+- [x] T004 the client proof: `packages/application/clients/src/react/query-client/__tests__/use-query-client.test.tsx` and `packages/application/clients/src/core/functions/__tests__/http-call.function.test.ts` — covers: AC-004, P-003 — route: spec-task — deps: T003
+- [x] T005 docs and changeset: `apps/docs/src/docs/adr/0294-programming-model-v3-grammar-folders-identities-and-naming.mdx`, `apps/docs/src/docs/actions.mdx`, `apps/docs/src/docs/actions.ar.mdx`, `packages/developer/gen/README.md`, `packages/foundation/contracts/src/core/enums/http-method.enum.ts`, `.changeset/query-post-body-read.md` — covers: AC-001, AC-002, AC-003 — route: spec-task — deps: T001, T002

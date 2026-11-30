@@ -75,6 +75,26 @@ describe("httpCall", () => {
     expect(sent[0]?.headers.get("Authorization")).toBe("Bearer t");
   });
 
+  it("sends a query read with POST as a JSON body, with no query string (STA-2942)", async () => {
+    const { transport, sent } = answering(() =>
+      Response.json({ variantId: "var_1", title: "Tee" }),
+    );
+    const answer = await httpCall(
+      {
+        ...lookup,
+        endpoint: { method: HttpMethod.Post, path: "/variants/by-barcode/:barcode/preview" },
+      },
+      { baseUrl: API, transport, headers: {} },
+    );
+    expect(answer).toEqual({ variantId: "var_1", title: "Tee" });
+    const url = new URL(sent[0]?.url ?? "");
+    expect(url.pathname).toBe("/variants/by-barcode/6281000000001/preview");
+    expect(url.search).toBe("");
+    expect(sent[0]?.method).toBe("POST");
+    expect(sent[0]?.headers.get("Content-Type")).toBe("application/json");
+    expect(await sent[0]?.json()).toEqual({ filter: { status: ["active"] }, limit: 10 });
+  });
+
   it("sends a write's remaining input as JSON with the caller's Idempotency-Key", async () => {
     const { transport, sent } = answering(() =>
       Response.json({ variantId: "var_1", title: "Tee" }),

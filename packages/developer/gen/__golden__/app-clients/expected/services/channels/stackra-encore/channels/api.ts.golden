@@ -8,6 +8,8 @@
  */
 import "./environment";
 import { PublishChannelsAction } from "#node/actions/publish-channels.action";
+import { PreviewChannelsQuery } from "#node/queries/preview-channels.query";
+import { PreviewChannelsInput } from "#node/schemas/preview-channels-input.schema";
 import { PublishChannelsInput } from "#node/schemas/publish-channels-input.schema";
 import { ActionPipeline, requestCallOptions } from "@stackra/actions";
 import { api } from "encore.dev/api";
@@ -26,5 +28,19 @@ export const channelsChannelsPublishV1 = api.raw(
       input: PublishChannelsInput,
       execute: (container, input, actor, request, call) =>
         new ActionPipeline(container).execute(PublishChannelsAction, input as never, { actor, ...requestCallOptions(request), ...call }),
+    }),
+);
+
+/** POST /app/channels/preview: channels.channels.preview@1 through the action pipeline. */
+export const channelsChannelsPreviewV1 = api.raw(
+  { method: "POST", path: "/app/channels/preview", expose: true, auth: false },
+  (req, resp) =>
+    answerCall(req, resp, {
+      path: "/app/channels/preview",
+      anonymous: false,
+      action: PreviewChannelsQuery,
+      input: PreviewChannelsInput,
+      execute: (container, input, actor, request, call) =>
+        new ActionPipeline(container).execute(PreviewChannelsQuery, input as never, { actor, ...requestCallOptions(request), ...call }),
     }),
 );

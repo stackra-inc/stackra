@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `Query({ key, actors, ... })`, the kind base of a read: one class drives the `GET` endpoint, the MCP tool
- *          (on by default), the intent, the cache profile and the generated clients. Input and output are the types of
- *          its `handle`.
+ * Purpose: `Query({ key, actors, ... })`, the kind base of a read: one class drives the `GET` endpoint (or a `POST` one
+ *          for a body read, STA-2942), the MCP tool (on by default), the intent, the cache profile and the generated
+ *          clients. Input and output are the types of its `handle`.
  * Boundary: called only. A query changes no state: it takes no preconditions, idempotency, job or offline option, runs
  *           without a transaction and is never audited by the pipeline. A binding with constructor dependencies; it
  *           runs only through `ActionPipeline`.

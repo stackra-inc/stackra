@@ -46,7 +46,10 @@ export interface QueryOptions {
   /** Wrappers around the whole call, the first outermost. */
   readonly interceptors?: readonly AnyClass<Interceptor>[];
 
-  /** A `GET` route override, or `false` for no endpoint; derived from the key when absent. */
+  /**
+   * A `GET` route override (or `POST` for a read whose input travels as a body, such as a preview or a quote; it
+   * stays a read-only query, STA-2942), or `false` for no endpoint; derived from the key when absent.
+   */
   readonly endpoint?: EndpointOptions | false;
 
   /**
