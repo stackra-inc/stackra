@@ -1,14 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: `readCallOptions`, the checks `Action({...})` and `Query({...})` share: the key's shape, the actors, the
- *          version, the area, the endpoint override (a query reads with `GET`, an action never does), the
- *          interceptors, an explicit `tool: true` without an agent actor, `analytics` (`true` or an
- *          `AnalyticsEvent` class), and `queryBudget` (a whole number from 1).
+ *          version, the area, the endpoint override (a query reads with `GET`, or `POST` for a body read; an action
+ *          never uses `GET`), the interceptors, an explicit `tool: true` without an agent actor, `analytics` (`true`
+ *          or an `AnalyticsEvent` class), and `queryBudget` (a whole number from 1).
  * Boundary: runs once per declared class, when its module loads, and throws a `TypeError` or `RangeError` naming the
  *           option; gen repeats the same checks from source (STA-340). Returns the shared fields with their defaults.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decisions 20 and 21); ADR 0305 (rules 28 and 30: `tool_without_agent_actor`); ADR 0138
- *                     (as amended); STA-1512 (`analytics`); STA-1400 (`queryBudget`).
+ * Governing contract: ADR 0294 (decisions 20 and 21, decision 21 amended 2026-11-30 by STA-2942); ADR 0305 (rules 28
+ *                     and 30: `tool_without_agent_actor`); ADR 0138 (as amended); STA-1512 (`analytics`); STA-1400
+ *                     (`queryBudget`).
  */
 import { type AnyClass, kindOf } from "@stackra/container";
 import { ActorKind, ApiArea, Enum, HttpMethod } from "@stackra/contracts";
@@ -77,12 +78,18 @@ export function readCallOptions(
       throw new TypeError(
         `${base}({ endpoint: { path } }) must start with "/", got ${JSON.stringify(endpoint.path)}`,
       );
-    if ((base === "Query") !== (endpoint.method === HttpMethod.Get))
+    // A query reads with GET, or with POST when its input travels as a body (a preview or a quote, STA-2942); it
+    // still runs read-only, so POST never makes it a write.
+    if (
+      base === "Query" &&
+      endpoint.method !== HttpMethod.Get &&
+      endpoint.method !== HttpMethod.Post
+    )
       throw new TypeError(
-        base === "Query"
-          ? `A query is read with GET, not ${endpoint.method} (${options.key})`
-          : `An action changes state, so it is never GET (${options.key})`,
+        `A query is read with GET, or POST for a body read, not ${endpoint.method} (${options.key})`,
       );
+    if (base === "Action" && endpoint.method === HttpMethod.Get)
+      throw new TypeError(`An action changes state, so it is never GET (${options.key})`);
   }
   const interceptors = options.interceptors ?? [];
   for (const type of interceptors)

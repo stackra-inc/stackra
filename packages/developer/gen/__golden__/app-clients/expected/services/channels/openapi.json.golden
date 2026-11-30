@@ -42,6 +42,41 @@
           }
         }
       }
+    },
+    "/app/channels/preview": {
+      "post": {
+        "operationId": "channels_channels_preview",
+        "summary": "PreviewChannelsQuery",
+        "tags": ["channels"],
+        "x-stackra-action": "channels.channels.preview@1",
+        "x-stackra-permission": "channels.channels.read",
+        "x-stackra-risk": "L0",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/channels.PreviewChannelsInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/channels.PublishChannelsOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -57,6 +92,19 @@
           "id": {
             "type": "string",
             "pattern": "^itm_[0-9A-Za-z]{26}$"
+          }
+        }
+      },
+      "channels.PreviewChannelsInput": {
+        "type": "object",
+        "required": ["ids"],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^itm_[0-9A-Za-z]{26}$"
+            }
           }
         }
       },

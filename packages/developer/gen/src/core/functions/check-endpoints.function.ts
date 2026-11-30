@@ -4,7 +4,7 @@
  *          `endpoint_collision` (two calls on one route shape: one method, one path once parameter names are erased),
  *          `endpoint_versioned` (a `v<digits>` path segment), `endpoint_area_mismatch` (a path that is neither
  *          `/<area>` nor under `/<area>/`, except a public call under RFC 8615's `/.well-known/` and a path under the
- *          service's adopted root, `defineService({ encore: { paths } })`, STA-2933), `endpoint_method_mismatch` (a query not on `GET`, an action on `GET`, or a
+ *          service's adopted root, `defineService({ encore: { paths } })`, STA-2933), `endpoint_method_mismatch` (a query on neither `GET` nor `POST`, an action on `GET`, or a
  *          transition overridden away from `PUT`), `job_without_system_actor` (a `job` without the `system` or `job`
  *          actor), `cron_input_invalid` (a `job.cron.input` property the input schema does not have, a required one it
  *          omits, or a value of another JSON type) and `intent_phrases_missing` (`intent: true` without a non-empty
@@ -20,9 +20,10 @@
  *           module's namespace, or once against `assets/lang/en/<module>.json` when none does. Runs in the full pass
  *           beside the other whole-member checks, never in the manifest pass.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 21: the endpoint convention; decision 22: a refusal carries its fix); ADR 0305
- *                     (rules 28 and 30); ADR 0082 (decision 3: areas); ADR 0237 (decision 1: the edge routes by area);
- *                     ADR 0118 (paths stay unversioned); STA-340.
+ * Governing contract: ADR 0294 (decision 21: the endpoint convention, amended 2026-11-30 by STA-2942 for a body read
+ *                     on POST; decision 22: a refusal carries its fix); ADR 0305 (rules 28 and 30); ADR 0082 (decision
+ *                     3: areas); ADR 0237 (decision 1: the edge routes by area); ADR 0118 (paths stay unversioned);
+ *                     STA-340.
  */
 import type { StackraManifest } from "@stackra/contracts";
 
@@ -248,14 +249,16 @@ function routeRefusals(manifest: StackraManifest, entry: Entry): GenError[] {
         `start the path with \`/${area}/\`, or set the \`area\` the route belongs to`,
       ),
     );
-  if (entry.kind === "query" && route.method !== "GET")
+  // A query reads with GET, or with POST when its input travels as a body (a preview or a quote, STA-2942): it still
+  // runs read-only, and its generated client is a `remoteQuery`, so `useQuery` caches it by its input.
+  if (entry.kind === "query" && route.method !== "GET" && route.method !== "POST")
     errors.push(
       refusal(
         "endpoint_method_mismatch",
         file,
         entry.class,
-        `${entry.class} is a query on ${at}; a query reads with GET`,
-        "write `method: HttpMethod.Get`, or make it an Action if it changes state",
+        `${entry.class} is a query on ${at}; a query reads with GET, or POST when its input travels as a body`,
+        "write `method: HttpMethod.Get` (or `HttpMethod.Post` for a body read), or make it an Action if it changes state",
       ),
     );
   if (entry.kind === "action" && route.method === "GET")

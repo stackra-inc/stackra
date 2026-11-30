@@ -44,6 +44,38 @@
       "output": {
         "$ref": "#/schemas/channels.PublishChannelsOutput"
       }
+    },
+    {
+      "key": "channels.channels.preview@1",
+      "kind": "query",
+      "module": "channels",
+      "class": "PreviewChannelsQuery",
+      "file": "src/node/queries/preview-channels.query.ts",
+      "permission": "channels.channels.read",
+      "risk": "L0",
+      "actors": ["user"],
+      "area": "app",
+      "endpoint": {
+        "method": "POST",
+        "path": "/app/channels/preview",
+        "derived": false
+      },
+      "tool": {
+        "name": "channels_channels_preview",
+        "default": true,
+        "hints": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      },
+      "input": {
+        "$ref": "#/schemas/channels.PreviewChannelsInput"
+      },
+      "output": {
+        "$ref": "#/schemas/channels.PublishChannelsOutput"
+      }
     }
   ],
   "events": [
@@ -119,6 +151,19 @@
         "id": {
           "type": "string",
           "pattern": "^itm_[0-9A-Za-z]{26}$"
+        }
+      }
+    },
+    "channels.PreviewChannelsInput": {
+      "type": "object",
+      "required": ["ids"],
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^itm_[0-9A-Za-z]{26}$"
+          }
         }
       }
     },
