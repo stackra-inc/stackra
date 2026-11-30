@@ -5,7 +5,9 @@
  *          unless an adopted cluster locks another policy; or `CacheCluster.named` for a cluster the app declares
  *          once elsewhere and its services share) and its two keyspaces, the entries (`StringKeyspace`, JSON text with its expiry)
  *          and the sets (`StringSetKeyspace`, the keys a key covers and the keys carrying a tag), handed to
- *          `provideEncoreCache` of `@stackra/cache/node` as closures over Encore's own methods.
+ *          `provideEncoreCache` of `@stackra/cache/node` under the member key (one slot per member, STA-2949) as
+ *          closures over Encore's own methods. Keyspaces the app declares itself stay in the app's code: this file
+ *          never declares them.
  * Boundary: pure; written only when runway selects `config.cache.driver: encore` (`usesEncoreCache`). The cluster and
  *           keyspace names come from the manifest's `encore` section (`encoreNameOf`), so an adopted or locked name is
  *           the one Encore provisions. Each keyspace call is a method call on the keyspace itself, the only usage
@@ -13,7 +15,7 @@
  *           `CacheKeyExists` is the one error `setIfNotExists` answers as false.
  * Runtime: isomorphic
  * Governing contract: ADR 0150 (decisions 1, 2 and 4); ADR 0091 and 0124 (Encore is generated); ADR 0294 (decision
- *                     20); STA-2933; STA-2935.
+ *                     20); STA-2933; STA-2935; STA-2949.
  */
 import type { EncoreResource, StackraManifest } from "@stackra/contracts";
 
@@ -89,7 +91,7 @@ export function emitEncoreCache(
       `const sets = new StringSetKeyspace<string>(cacheCluster, { keyPattern: ${JSON.stringify(sets)} });`,
       "",
       "// The `encore` cache driver of @stackra/cache runs on these calls; every generated Encore file imports this one first.",
-      "provideEncoreCache({",
+      `provideEncoreCache(${JSON.stringify(ir.member)}, {`,
       "  get: (key) => entries.get(key),",
       "  set: (key, text, milliseconds) => entries.set(key, text, { expiry: expireIn(milliseconds) }),",
       "  setIfNotExists: async (key, text, milliseconds) => {",

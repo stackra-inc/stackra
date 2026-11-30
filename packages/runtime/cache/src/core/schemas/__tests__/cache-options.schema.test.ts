@@ -40,6 +40,7 @@ describe("CacheOptions", () => {
       valkey: { keyPrefix: "cache:" },
       postgres: { schema: "cache", sweep: 100 },
       workers: { binding: "CACHE" },
+      encore: { member: "" },
       health: { timeout: "PT2S", critical: true },
     });
   });

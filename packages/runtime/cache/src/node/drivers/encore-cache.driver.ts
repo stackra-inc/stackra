@@ -16,8 +16,12 @@
  *           member outlives the lifetime it wrote, writes again with that member's: the last write is always followed
  *           by a read that sees every member, so the set never ends before its longest live member. Single-flight is
  *           per process.
+ *           The calls are the member's own (`provideEncoreCache` keeps one slot per member): config
+ *           `cache.encore.member` picks it, and when it is empty the one member that provided calls is used; several
+ *           and no choice is refused at construction, never shared (STA-2949).
  * Runtime: node
- * Governing contract: ADR 0150 (decisions 1, 2 and 4); ADR 0124 (Encore is generated); ADR 0305 (rule 32); STA-2935.
+ * Governing contract: ADR 0150 (decisions 1, 2 and 4); ADR 0124 (Encore is generated); ADR 0305 (rule 32); STA-2935;
+ *                     STA-2949.
  */
 import { type Clock, Duration } from "@stackra/contracts";
 
@@ -62,6 +66,37 @@ function millisecondsOf(ttl: Duration): number {
 }
 
 /**
+ * The keyspace calls of the driver's member: the one config `cache.encore.member` names, else the only member's.
+ *
+ * @throws TypeError when no member provided calls, the named member did not, or several did and none is named.
+ */
+function operationsOf(member: string): EncoreCacheOperations {
+  const provided = ENCORE_CACHE.members;
+  if (provided.size === 0)
+    throw new TypeError(
+      "The encore cache driver needs the Encore cache the generated app declares: select " +
+        "`config.cache.driver: encore` in runway.yaml and run `stackra gen`, so stackra-encore/<member>/cache.ts " +
+        "declares the cluster and its keyspaces",
+    );
+  const members = [...provided.keys()].map((key) => `\`${key}\``).join(", ");
+  if (member !== "") {
+    const named = provided.get(member);
+    if (named === undefined)
+      throw new TypeError(
+        `The encore cache driver runs on the member \`${member}\` (config \`cache.encore.member\`), but only ` +
+          `${members} provided Encore keyspaces; run \`stackra gen\` for it, or name a member that did`,
+      );
+    return named;
+  }
+  const [only] = provided.values();
+  if (provided.size === 1 && only !== undefined) return only;
+  throw new TypeError(
+    `Several members provided Encore cache keyspaces in this process (${members}); set config ` +
+      "`cache.encore.member` to the member key, so a member never caches on another member's keyspaces",
+  );
+}
+
+/**
  * Keeps values in the Encore cache cluster of the generated app.
  *
  * @example
@@ -84,13 +119,7 @@ export class EncoreCacheDriver extends StoredCacheDriver<Cache> {
     lock: CacheLock,
     metrics: CacheMetrics,
   ) {
-    const encore: EncoreCacheOperations | undefined = ENCORE_CACHE.operations;
-    if (encore === undefined)
-      throw new TypeError(
-        "The encore cache driver needs the Encore cache the generated app declares: select " +
-          "`config.cache.driver: encore` in runway.yaml and run `stackra gen`, so stackra-encore/<member>/cache.ts " +
-          "declares the cluster and its keyspaces",
-      );
+    const encore = operationsOf(config.encore.member);
     super(
       textEntryStore({
         read: (key) => encore.get(key),

@@ -85,6 +85,27 @@ describe("emitEncoreCache", () => {
     expect(content).toContain("await sets.delete(set);");
   });
 
+  it("hands its calls under the member key, and never declares a keyspace the app declares itself (STA-2949)", () => {
+    const content =
+      cacheOf(
+        billing("encore", {
+          cluster: { name: "academorix", declared: "elsewhere" },
+          keyspaces: {
+            signup: {
+              name: "billing/signup/:bucket/:key/:window",
+              cluster: "academorix-strict",
+              declared: "elsewhere",
+            },
+          },
+        }),
+      ) ?? "";
+    expect(content).toContain('provideEncoreCache("billing", {');
+    expect(content).toContain('export const cacheCluster = CacheCluster.named("academorix");');
+    expect(content).not.toContain("billing/signup");
+    expect(content).not.toContain("academorix-strict");
+    expect(content.match(/Keyspace</g)).toHaveLength(2);
+  });
+
   it("uses the names adopted from an existing app", () => {
     const content =
       cacheOf(
