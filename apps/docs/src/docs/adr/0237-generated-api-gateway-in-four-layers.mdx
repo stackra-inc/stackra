@@ -1,6 +1,6 @@
 ---
 title: "0237 — The API gateway is generated, in four layers, with no gateway service"
-description: "Accepted, amended by 0290, 0297, 0325, 0334 · 2026-10-20 · amended 2026-10-24 (STA-428) · amended 2026-10-24 (STA-417)"
+description: "Accepted, amended by 0290, 0297, 0325, 0334 · 2026-10-20 · amended 2026-10-24 (STA-428) · amended 2026-10-24 (STA-417) · amended 2026-11-30 (STA-2934)"
 ---
 
 <Note>
@@ -60,6 +60,22 @@ description: "Accepted, amended by 0290, 0297, 0325, 0334 · 2026-10-20 · amend
   Encore's typed request and response shapes in its dashboard and in Encore-generated clients, and
   its auth handler and `Gateway` (no `auth.ts` is generated). Stackra's OpenAPI and clients come
   from the manifest, not from Encore.
+</Note>
+
+<Note>
+  **Amended 2026-11-30 (STA-2934): typed endpoints behind the app's own auth handler, by opt-in.**
+  Raw stays the default. A service hosted in an existing Encore app that has its own auth handler
+  sets `encore.endpoints.mode: EncoreEndpointMode.Typed` in `defineService`. Gen then writes each
+  action and query as `api<Input, Output>()`, typed by wire types from the manifest's schemas, and
+  `auth: true` to Encore unless the action lists the anonymous actor, so the app's auth handler
+  verifies every caller. The actor and its tenant come only from that handler's auth data, through
+  the function the service names (`encore.endpoints.actor`). `serveTypedCall` keeps the rest of the
+  order: every request guard runs, a call with no actor is 401 unless it lists the anonymous actor,
+  and a tenant the edge signed wins over a different one (403). What typed mode gives up: guards see
+  no body, so an edge-signed body is refused; the answer cannot set headers, so CORS and
+  `private, no-store` are the app's gateway's job; and no user token is forwarded on a second hop.
+  Controllers stay raw. The service maps Encore's `~encore/*` to `./encore.gen/*` in its tsconfig, which
+  gen requires (`encore_typed_tsconfig_path`), `stackra validate` accepts and `stackra encore:prepare` keeps.
 </Note>
 
 ## Context
