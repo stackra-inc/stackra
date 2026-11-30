@@ -171,7 +171,7 @@ The existing cluster, keyspaces, buckets and secret names are adopted, and locke
 
 - 2026-11-30 · — → Draft · spec author · written from the branch's diff and the item text
 - 2026-11-30 · Draft → Clarified · spec author · secrets gated on the `encore` store (Encore refuses unset declared secrets); pubsub already fixed on main
-- 2026-11-30 → Planned (plan.md)
+- 2026-11-30 → Planned (plan.md) — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 → Tasked (tasks.md)
 - 2026-11-30 → Implementing (built on the branch, tasks ticked)
 - 2026-11-30 · Implementing → Implementing · review fixes: adopted cluster policy locked, shared cluster via `declared: "elsewhere"`, set-lifetime race fixed (FR-008, FR-009; T013 to T016)

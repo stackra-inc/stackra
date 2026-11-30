@@ -122,6 +122,6 @@ Encore code for them, so the app's counters and codes stay on their clusters.
 
 - 2026-11-30 · — → Draft · spec author · from the issue and its ruling
 - 2026-11-30 · Draft → Clarified · Claude (STA-2949 session) · the ruling on the issue (option 2, a passthrough)
-- 2026-11-30 · Clarified → Planned · Claude (STA-2949 session) · plan.md
+- 2026-11-30 · Clarified → Planned · Claude (STA-2949 session) · plan.md — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 · Planned → Tasked · Claude (STA-2949 session) · tasks.md
 - 2026-11-30 · Tasked → Implementing · Claude (STA-2949 session) · built on the branch
