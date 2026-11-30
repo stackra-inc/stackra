@@ -164,6 +164,6 @@ resource.
 
 - 2026-11-30 · — → Draft · spec author · written from the branch's diff and the item text
 - 2026-11-30 · Draft → Clarified · spec author · scope fixed by the item text (emitters for keyspaces and buckets are STA-2935's)
-- 2026-11-30 → Planned (plan.md)
+- 2026-11-30 → Planned (plan.md) — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 → Tasked (tasks.md)
 - 2026-11-30 → Implementing (built on the branch, tasks ticked)
