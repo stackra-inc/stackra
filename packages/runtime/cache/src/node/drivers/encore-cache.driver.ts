@@ -19,8 +19,7 @@
  * Runtime: node
  * Governing contract: ADR 0150 (decisions 1, 2 and 4); ADR 0124 (Encore is generated); ADR 0305 (rule 32); STA-2935.
  */
-import type { Clock } from "@stackra/contracts";
-import { Duration } from "@stackra/contracts";
+import { type Clock, Duration } from "@stackra/contracts";
 
 import type { CacheConfig } from "#config/cache.config";
 import type { Cache } from "#contracts/ports/cache.port";
