@@ -14,7 +14,7 @@
 
 **Linear project**: none
 
-**Clarifications status**: complete (the ruling on the issue picks option 2, a passthrough, for launch)
+**Clarifications status**: complete
 
 **Analyze**: —
 
@@ -53,9 +53,9 @@ driver keeps one slot per process, so two members in one process share the calls
 
 ### Sources
 
-- **SRC-001**: `encore-resources-of.function.ts`, `provide-encore-cache.function.ts`, `encore-cache.constant.ts` on the STA-2935 branch (FR-001, FR-004)
+- **SRC-001**: `encore-resources-of.function.ts`, `provide-encore-cache.function.ts`, `encore-cache.constant.ts` on the STA-2935 branch (FR-001, FR-004, FR-005)
 - **SRC-002**: `.agents/specs/sta-2935-encore-resource-emitters/` (FR-001, FR-002)
-- **SRC-003**: the CTO ruling on STA-2949 (option 2; each keyspace picks its cluster) (FR-001, FR-003)
+- **SRC-003**: the ruling on STA-2949 (option 2, a passthrough, for launch; each keyspace picks its cluster) (FR-001, FR-003)
 
 ## User Scenarios & Testing
 
@@ -104,7 +104,13 @@ Encore code for them, so the app's counters and codes stay on their clusters.
 ## Acceptance criteria
 
 - **AC-001**: WHEN a fixture app with a generated cache and app keyspaces on two clusters is parsed by Encore THE parse SHALL pass.
-- **AC-002**: WHEN the new unit tests run THEY SHALL pass.
+- **AC-002**: WHEN a service lists an app keyspace declared elsewhere beside a generated cache THE manifest SHALL record it with its cluster, and `cache.ts` SHALL declare only the two generated keyspaces.
+- **AC-003**: IF an app keyspace is on a generated subject, is not declared elsewhere, or has a key pattern or cluster Encore refuses THEN THE generator SHALL refuse it with `encore_name_invalid`.
+- **AC-004**: IF two keyspaces share one key pattern on one cluster THEN THE generator SHALL refuse them with `encore_name_collision`.
+- **AC-005**: WHEN a locked app keyspace's key pattern changes THE `stackra gen --check` run SHALL fail with `identity_changed` and a fix that adopts it declared elsewhere.
+- **AC-006**: WHEN two members in one process each provide keyspace calls THE `encore` driver SHALL write each member's entries to that member's keyspaces.
+- **AC-007**: IF several members are provided and `cache.encore.member` names none THEN THE `encore` driver SHALL be refused, never shared.
+- **AC-008**: WHEN gen writes a service's `cache.ts` THE file SHALL pass the service's member key to `provideEncoreCache`.
 
 ## Out of scope
 
@@ -115,4 +121,7 @@ Encore code for them, so the app's counters and codes stay on their clusters.
 ## Status history
 
 - 2026-11-30 · — → Draft · spec author · from the issue and its ruling
-- 2026-11-30 → Implementing (built on the branch)
+- 2026-11-30 · Draft → Clarified · Claude (STA-2949 session) · the ruling on the issue (option 2, a passthrough)
+- 2026-11-30 · Clarified → Planned · Claude (STA-2949 session) · plan.md
+- 2026-11-30 · Planned → Tasked · Claude (STA-2949 session) · tasks.md
+- 2026-11-30 · Tasked → Implementing · Claude (STA-2949 session) · built on the branch
