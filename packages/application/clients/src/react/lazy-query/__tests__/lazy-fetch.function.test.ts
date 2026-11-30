@@ -55,6 +55,10 @@ const found = () => Promise.resolve({ percent: 10 });
 const freshClient = () =>
   new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: false } } });
 
+/** A client built like `ServerStateCache`, whose `QueryConfig` defaults `retry` to 3. */
+const retryingClient = () =>
+  new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 0 } } });
+
 afterEach(() => {
   onlineManager.setOnline(true);
 });
@@ -91,21 +95,16 @@ describe("lazyFetch", () => {
     expect(transport.sent).toHaveLength(1);
   });
 
-  it("retries only when retry says so", async () => {
+  it("retries only when retry says so, even when the cache retries by default", async () => {
     const once = new StubTransport(timeout, found);
     await expect(
-      lazyFetch(
-        { transport: once, client: new QueryClient() },
-        FindVoucherQuery,
-        { code: "A" },
-        {},
-      ),
+      lazyFetch({ transport: once, client: retryingClient() }, FindVoucherQuery, { code: "A" }, {}),
     ).rejects.toSatisfy((error) => error instanceof TransportError);
     expect(once.sent).toHaveLength(1);
     const retried = new StubTransport(timeout, found);
     expect(
       await lazyFetch(
-        { transport: retried, client: new QueryClient() },
+        { transport: retried, client: retryingClient() },
         FindVoucherQuery,
         { code: "A" },
         { retry: 1, retryDelay: 0 },

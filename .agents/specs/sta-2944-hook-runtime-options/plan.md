@@ -55,7 +55,7 @@ caller's `ReadPolicy` (`networkMode`, `retry`, `retryDelay`, through `fetchPolic
 - **P-002**: after an answer, `runAction` refreshes `[...invalidates, ...refreshFrom(answer, input)]`; `keyOf(queryTarget(Q, i))` equals `[Q.key, i]` — Validates: AC-002
 - **P-003**: on a failure that is not queued, `runAction` refreshes `invalidates` iff `refreshOn === settled`; a queued run returns before any refresh — Validates: AC-003
 - **P-004**: batched `refreshQueries` calls on one client before the flush share one `invalidateQueries` per distinct key — Validates: AC-004
-- **P-005**: `lazyFetch` is `client.fetchQuery({ queryKey: [Q.key, input], staleTime: 0 unless reuseCached, ...fetchPolicyOf(options) })`; `useLazyQuery` renders without sending — Validates: AC-005
+- **P-005**: `lazyFetch` is `client.fetchQuery({ queryKey: [Q.key, input], staleTime: 0 unless reuseCached, ...fetchPolicyOf(options), retry: options.retry ?? false })`; `useLazyQuery` renders without sending — Validates: AC-005
 - **P-006**: `queryObserverOptionsOf` passes `initialData`, `initialDataUpdatedAt` and the mapped `networkMode` through — Validates: AC-006
 - **P-007**: `fetchPolicyOf` sets `retry` and `retryDelay` only when given, and both observer builders and `lazyFetch` spread it last — Validates: AC-007
 
