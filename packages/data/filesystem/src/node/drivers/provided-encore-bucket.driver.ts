@@ -53,7 +53,7 @@ export class ProvidedEncoreBucketDriver extends Driver(EncoreBucket) {
     this.calls = chosen(config.encore.bucket);
   }
 
-  /** See `EncoreBucket.upload`. */
+  /** Writes `data` to the object `name` in the chosen bucket. See `EncoreBucket.upload`. */
   upload(
     name: string,
     data: Uint8Array,
@@ -62,29 +62,29 @@ export class ProvidedEncoreBucketDriver extends Driver(EncoreBucket) {
     return this.calls.upload(name, data, options);
   }
 
-  /** See `EncoreBucket.download`. */
+  /** Reads the bytes of the object `name` from the chosen bucket. See `EncoreBucket.download`. */
   download(name: string): Promise<Uint8Array> {
     return this.calls.download(name);
   }
 
-  /** See `EncoreBucket.exists`. */
+  /** Answers whether the object `name` is in the chosen bucket. See `EncoreBucket.exists`. */
   exists(name: string): Promise<boolean> {
     return this.calls.exists(name);
   }
 
-  /** See `EncoreBucket.remove`. */
+  /** Deletes the object `name` from the chosen bucket. See `EncoreBucket.remove`. */
   remove(name: string): Promise<void> {
     return this.calls.remove(name);
   }
 
-  /** See `EncoreBucket.list`. */
+  /** Lists the objects of the chosen bucket under `query.prefix`. See `EncoreBucket.list`. */
   list(query: {
     readonly prefix?: string;
   }): AsyncIterable<{ readonly name: string; readonly size: number }> {
     return this.calls.list(query);
   }
 
-  /** See `EncoreBucket.attrs`. */
+  /** Reads the size and content type of the object `name`. See `EncoreBucket.attrs`. */
   attrs(name: string): Promise<{ readonly size: number; readonly contentType?: string }> {
     return this.calls.attrs(name);
   }
@@ -94,7 +94,7 @@ export class ProvidedEncoreBucketDriver extends Driver(EncoreBucket) {
     return this.calls.publicUrl(name);
   }
 
-  /** See `EncoreBucket.signedUploadUrl`. */
+  /** Signs a URL that uploads the object `name` for `options.ttl`. See `EncoreBucket.signedUploadUrl`. */
   signedUploadUrl(
     name: string,
     options: { readonly ttl: number },
@@ -102,7 +102,7 @@ export class ProvidedEncoreBucketDriver extends Driver(EncoreBucket) {
     return this.calls.signedUploadUrl(name, options);
   }
 
-  /** See `EncoreBucket.signedDownloadUrl`. */
+  /** Signs a URL that downloads the object `name` for `options.ttl`. See `EncoreBucket.signedDownloadUrl`. */
   signedDownloadUrl(
     name: string,
     options: { readonly ttl: number },
