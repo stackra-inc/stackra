@@ -111,6 +111,16 @@ test("every v3 suffix has one home per tier, except .change in modules and .erro
   assert.deepEqual(groupsFor("nope"), { module: [], app: [] });
 });
 
+// ADR 0294 amendment of 2026-11-30 (STA-2937): an app holds plain functions and fixed values as a module does.
+test("functions/ and constants/ are app groups as well as module groups, each the one home of its suffix", () => {
+  assert.deepEqual(groupsFor("function"), { module: ["functions"], app: ["functions"] });
+  assert.deepEqual(groupsFor("constant"), { module: ["constants"], app: ["constants"] });
+  const app = new Map(APP_GROUPS.map((g) => [g.group, g]));
+  const module = new Map(MODULE_GROUPS.map((g) => [g.group, g]));
+  for (const group of ["functions", "constants"])
+    assert.deepEqual(app.get(group)?.suffixes, module.get(group)?.suffixes, group);
+});
+
 test("kindOfFile maps names to kinds, hooks and the root module", () => {
   assert.equal(kindOfFile("create-user.action.ts")?.folder, "actions");
   assert.equal(kindOfFile("user.model.ts")?.test, "int");
