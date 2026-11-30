@@ -61,6 +61,7 @@ that stops anywhere before the move leaves `latest` on the last complete release
 - **P-002**: `latest` of any package moves only in a run whose closure check and release-version smoke passed — Validates: FR-003, FR-004, FR-005
 - **P-003**: `latest` never moves to a lower version — Validates: FR-004
 - **P-004**: a refused preflight publishes nothing — Validates: FR-001
+- **P-005**: the Stackra release (`release.yml`) passes `install-smoke: "@stackra/app @stackra/cli"` — Validates: FR-006
 
 ## Architecture overview
 
@@ -78,34 +79,104 @@ flowchart TD
 
 ## Components and responsibilities
 
-### C1 The publish script
-
-**Responsibility**: all-or-nothing `latest` · **Location**: `.github/workflows/runway-npm.yml` (Registry step)
-
-```text
-.github/workflows/
-├── runway-npm.yml   (changed: input install-smoke, staged publish, closure, smoke, latest move)
-├── release.yml      (changed: install-smoke "@stackra/app @stackra/cli")
-└── README.md        (changed)
-```
+- C1 the publish script (`.github/workflows/runway-npm.yml`, the Registry step): the closure preflight, the `staged`
+  publish, the registry read-back, the release-version install smoke, the `latest` move (never backwards) with the
+  `staged` removal, and the `@latest` install smoke. New `workflow_call` input `install-smoke`.
+- C2 the Stackra release (`.github/workflows/release.yml`): passes `install-smoke: "@stackra/app @stackra/cli"`, what
+  `stackra new` and a new app install.
+- C3 the tests (`tools/scripts/__tests__/runway-npm-workflow.test.mjs`): extract the script from the workflow and run
+  it with real bash, curl and jq against a fake registry over loopback HTTP, `pnpm` and `git` stubbed.
+- C4 the docs (`apps/docs/src/docs/runbooks/release.mdx`, `.github/workflows/README.md`): `staged`, the closure, the
+  smoke and how a stopped release finishes.
 
 ```ts
-// runway-npm.yml, workflow_call input (YAML shown as its TypeScript shape)
+// C1: runway-npm.yml workflow_call input, YAML shown as its TypeScript shape.
 type RunwayNpmInputs = {
-  /** Public workspace package names installed after the publish; "" runs no smoke. */
+  /** Space-separated public workspace package names installed after the publish; "" runs no smoke. */
   "install-smoke"?: string;
+};
+
+// C3: the fake registry each test starts; `latest` and `staged` are read back after the run.
+type FakePackument = {
+  "dist-tags": Record<string, string>;
+  versions: Record<string, { dependencies?: Record<string, string> }>;
 };
 ```
 
-**Failure modes**: preflight refusal (nothing published); a publish failure (`latest` unchanged); closure or smoke
-failure (`latest` unchanged); `@latest` smoke failure after the move (an incident, the run is red).
-
-### C2 Tests and docs
+## Files and folders
 
 ```text
-tools/scripts/__tests__/runway-npm-workflow.test.mjs   (new)
-apps/docs/src/docs/runbooks/release.mdx                (changed)
+.github/workflows/
+├── runway-npm.yml                                   (changed)
+├── release.yml                                      (changed)
+└── README.md                                        (changed)
+tools/scripts/__tests__/runway-npm-workflow.test.mjs (new)
+apps/docs/src/docs/runbooks/release.mdx              (changed)
+.agents/specs/sta-2938-release-closure/              (new)
 ```
+
+- `.github/workflows/runway-npm.yml`
+- `.github/workflows/release.yml`
+- `tools/scripts/__tests__/runway-npm-workflow.test.mjs`
+
+## Data models and migrations
+
+none
+
+## Contracts
+
+- `runway-npm.yml` `workflow_call` input `install-smoke` (new, optional, default `""`: no smoke; the closure check runs
+  regardless).
+- Registry dist-tags: every version is published under `staged`; `latest` is written with
+  `PUT {registry}-/package/<name>/dist-tags/latest` and the same per-package OIDC publish token, and `staged` is
+  removed with `DELETE` (the npm dist-tag protocol the registry serves in `write-dist-tag.ts`).
+
+## Error handling
+
+- Preflight refusal: one `::error title=Release closure::` per offending dependency, exit 1, nothing published.
+- A publish failure: the run stops; `latest` is unchanged; a re-run skips what is on the registry and continues.
+- Closure read-back or release-version smoke failure: `::error`, exit 1, `latest` unchanged.
+- `@latest` smoke failure after the move: the run is red (an incident for release-operations, per the runbook).
+- Removing `staged` failing: a warning only; `latest` is already right.
+
+## Security and tenancy
+
+No secret value: each package still gets its own short-lived token from the OIDC exchange, masked and unset after
+use. The smoke consumer runs outside the repository with scripts off and a HOME of its own, so the runner's `~/.npmrc`
+and its token reference are never read. No tenancy.
+
+## Testing strategy
+
+- AC-001, AC-002, NFR-001: "a publish that stops part way (0.33.1) leaves latest on the last complete release", with
+  its re-run in the same test.
+- AC-003: "a public package depending on a private workspace package is refused before any publish"; the exact pin of
+  FR-001: "an exact internal pin the release does not publish and the registry lacks is refused".
+- AC-004: "a release whose smoke install fails does not move latest".
+- AC-005, FR-005: "the install smoke runs at the release version before latest moves, then as @latest".
+- FR-004 (P-003): "latest never moves backwards"; FR-002 (P-001): "a complete release publishes under staged".
+- FR-006 (P-005): "release.yml: the Stackra release smokes what a new app installs".
+- Revert check (SC-001): with the `runway-npm.yml` and `release.yml` of `origin/main`, all nine tests fail.
+- SC-002 (e2e, build box): the extracted `smoke` function against the real registry fails for
+  `@stackra/app@latest @stackra/cli@latest` (`ERR_PNPM_NO_MATCHING_VERSION`) and passes for 0.33.0.
+
+## Rollout
+
+No package changes, so no changeset. The next release (the version PR) runs the new path: it publishes the whole
+fixed group under `staged`, checks the closure, smokes and only then moves `latest`, which repairs the broken `latest`
+of today. Publishing stays behind the owner's `release` environment approval (ADR 0468).
+
+## Delegation and risk plan
+
+One session, one branch in core. Change risk R2 (the release path): leader approval of the plan. Follow-up: STA-2705
+(#1120, pre-publish package checks) is complementary.
+
+## ADRs
+
+ADR 0453 (decisions 6, 7 and 9), ADR 0177 (PK4, PK5), ADR 0468, ADR 0502: all Accepted.
+
+## Docs
+
+`apps/docs/src/docs/runbooks/release.mdx`, `.github/workflows/README.md`.
 
 ## Deploy modes
 
@@ -114,3 +185,7 @@ apps/docs/src/docs/runbooks/release.mdx                (changed)
 | SaaS       | as described |
 | On-prem    | same         |
 | Air-gapped | same         |
+
+## Complexity tracking
+
+none

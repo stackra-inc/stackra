@@ -135,7 +135,7 @@ After the release, a throwaway consumer installs `@stackra/app` and `@stackra/cl
 - **AC-001**: WHEN a publish fails part way THE registry's `latest` SHALL be unchanged for every package.
 - **AC-002**: WHEN the stopped release is re-run THE remaining packages SHALL publish and `latest` SHALL move to the release.
 - **AC-003**: IF a public package depends on a private workspace package THEN THE script SHALL exit 1 before any publish.
-- **AC-004**: IF the release-version install smoke fails THEN `latest` SHALL NOT move.
+- **AC-004**: IF the release-version install smoke fails THEN THE publish script SHALL exit 1 and leave `latest` unchanged for every package.
 - **AC-005**: WHEN the release completes THE `@latest` install smoke SHALL run and pass.
 
 ## Success Criteria
@@ -160,3 +160,4 @@ After the release, a throwaway consumer installs `@stackra/app` and `@stackra/cl
 - 2026-11-30 → Planned (plan.md)
 - 2026-11-30 → Tasked (tasks.md)
 - 2026-11-30 → Implementing (built on the branch, tasks ticked)
+- 2026-11-30 · Implementing · spec author · plan completed to the ADR 0502 shape (P-005, contracts, error handling, testing, rollout); AC-004 in EARS form; the Planned approval is the leader's
