@@ -83,8 +83,8 @@ them, with the gate and the trace ported (not wrapped) so CI keeps the same rule
 - **AC-001**: WHEN `stackra agents sync` runs THE command SHALL write each assistant's agents, the skill, hook and
   template links, the reviewer list, `CLAUDE.md`, `.mcp.json` and, where their folders exist, Cursor's rules and
   Codex's config from `.agents/`, each generated file carrying a marker that names its source.
-- **AC-002**: IF a generated file is stale or missing, was written by hand, or its source is broken THEN THE
-  `stackra agents check` command SHALL fail with one row per file and write nothing.
+- **AC-002**: IF a generated file drifted THEN THE `stackra agents check` command SHALL fail with one row per
+  file and write nothing, as it SHALL for a hand-written file in a generated file's place or a broken source.
 - **AC-003**: WHEN `stackra spec gate ci` runs THE gate SHALL report the problems `fflow gate ci` 0.11.0 reported for
   the same diff, with Flow's install check replaced by the agent-file check.
 - **AC-004**: WHEN `stackra spec trace ci` runs THE trace SHALL report the problems `fflow trace ci` 0.11.0 reported
