@@ -13,4 +13,5 @@ A service's generated Encore app now declares the cache, secrets and buckets its
 locked in the manifest's `encore` section, and an existing app's names can be adopted with
 `defineService({ encore: { cluster, keyspaces, buckets, secrets } })`. New runtime drivers run on them without importing
 `encore.dev`: `encore` for `Cache` (`@stackra/cache/node`), `encore` for `SecretStore` (`@stackra/config`) and
-`provided` for `EncoreBucket` (`@stackra/filesystem/node`, picked by `filesystem.encore.bucket`).
+`provided` for `EncoreBucket` (`@stackra/filesystem/node`, picked by `filesystem.encore.bucket`). A cache tag or cover set is never cut short of its longest live entry by a concurrent add, so `forgetTag` and
+`forget` always find it.

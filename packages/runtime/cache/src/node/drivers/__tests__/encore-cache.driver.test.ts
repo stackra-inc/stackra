@@ -4,7 +4,8 @@
  *          before the generated Encore cache file provides its keyspace calls, writes each entry with an Encore expiry
  *          in whole milliseconds and reads it back until the lifetime passes on the clock, indexes each key in a member
  *          set under every key that covers it (members carry their instant, dead ones are dropped, the set lives for
- *          its longest member), `forget` and `forgetTag` drop only the covered or tagged entries, and `add` is
+ *          its longest member, even when a concurrent add with a shorter entry writes last), `forget` and `forgetTag` drop
+ *          only the covered or tagged entries, and `add` is
  *          Encore's `setIfNotExists`; `provideEncoreCache` refuses a call set missing a function.
  * Boundary: test only; the calls run on an in-memory stand-in for Encore's keyspaces, so no cluster runs.
  * Runtime: node (vitest)
@@ -38,11 +39,14 @@ class Product {}
 
 class Category {}
 
-/** An in-memory stand-in for the entries and sets keyspaces, recording each lifetime written. */
+/** An in-memory stand-in for the entries and sets keyspaces, recording each lifetime written; a set expires on the clock. */
 class Keyspaces {
   readonly values = new Map<string, string>();
 
   readonly sets = new Map<string, Set<string>>();
+
+  /** When each set goes: as in Encore, every write to a set replaces the whole set's expiry. */
+  readonly setUntil = new Map<string, number>();
 
   readonly lifetimes: {
     readonly kind: "set" | "entry";
@@ -66,10 +70,15 @@ class Keyspaces {
       this.values.delete(key);
     },
     setAdd: async (set, member, ms) => {
+      this.expire(set);
       this.sets.set(set, (this.sets.get(set) ?? new Set()).add(member));
+      if (this.clock !== undefined) this.setUntil.set(set, this.clock.time + ms);
       this.lifetimes.push({ kind: "set", key: set, ms });
     },
-    setItems: async (set) => [...(this.sets.get(set) ?? [])],
+    setItems: async (set) => {
+      this.expire(set);
+      return [...(this.sets.get(set) ?? [])];
+    },
     setRemove: async (set, members) => {
       for (const member of members) this.sets.get(set)?.delete(member);
     },
@@ -77,13 +86,33 @@ class Keyspaces {
       this.sets.delete(set);
     },
   };
+
+  constructor(readonly clock?: ManualClock) {}
+
+  /** Drops `set` when its expiry has passed on the clock, as Redis would. */
+  private expire(set: string): void {
+    const until = this.setUntil.get(set);
+    if (this.clock !== undefined && until !== undefined && until <= this.clock.time) {
+      this.sets.delete(set);
+      this.setUntil.delete(set);
+    }
+  }
+}
+
+/** A promise that settles once its `open` is called: what holds one concurrent call until another is done. */
+function gate(): { readonly passed: Promise<void>; readonly open: () => void } {
+  let settle: (() => void) | undefined;
+  const passed = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  return { passed, open: () => settle?.() };
 }
 
 /** A driver over fresh keyspaces with the shared namespace, the local lock and no metrics. */
 function setup(): { cache: EncoreCacheDriver; clock: ManualClock; keyspaces: Keyspaces } {
-  const keyspaces = new Keyspaces();
-  provideEncoreCache(keyspaces.operations);
   const clock = new ManualClock();
+  const keyspaces = new Keyspaces(clock);
+  provideEncoreCache(keyspaces.operations);
   const config = buildConfig(CacheConfig, { values: { driver: "encore" } });
   const cache = new EncoreCacheDriver(
     config,
@@ -146,6 +175,49 @@ describe(EncoreCacheDriver, () => {
     expect(
       keyspaces.lifetimes.filter((row) => row.key === "k//Product:prd_1").map((row) => row.ms),
     ).toEqual([600_000, 600_000]);
+  });
+
+  it("keeps a tag set alive for its longest entry when a concurrent shorter add writes last, so forgetTag finds it", async () => {
+    const { cache, clock, keyspaces } = setup();
+    const tag = CacheKey.of(Category, "cat_1");
+    const tagSet = "t//Category:cat_1";
+    // Both adds read the tag set before either writes; the hour-long entry is written first, the minute-long one last.
+    let reads = 0;
+    const { passed: readsDone, open: bothRead } = gate();
+    const { passed: longDone, open: longWritten } = gate();
+    const { setItems, setAdd } = keyspaces.operations;
+    provideEncoreCache({
+      ...keyspaces.operations,
+      setItems: async (set) => {
+        if (set === tagSet && reads < 2) {
+          reads += 1;
+          if (reads === 2) bothRead();
+          await readsDone;
+        }
+        return setItems(set);
+      },
+      setAdd: async (set, member, ms) => {
+        if (set === tagSet && member.endsWith("/Product:prd_short")) await longDone;
+        await setAdd(set, member, ms);
+        if (set === tagSet && member.endsWith("/Product:prd_long")) longWritten();
+      },
+    });
+    const racing = new EncoreCacheDriver(
+      buildConfig(CacheConfig, { values: { driver: "encore" } }),
+      new SharedCacheNamespaceDriver(),
+      clock,
+      new LocalCacheLockDriver(),
+      new NoneCacheMetricsDriver(),
+    );
+    await Promise.all([
+      racing.put(CacheKey.of(Product, "prd_long"), "long", Duration.hours(1), { tags: [tag] }),
+      racing.put(CacheKey.of(Product, "prd_short"), "short", Duration.minutes(1), { tags: [tag] }),
+    ]);
+    // Past the short entry's minute: the set must still name the hour-long entry.
+    clock.time += Duration.toMilliseconds(Duration.minutes(2));
+    await racing.forgetTag(tag);
+    expect(keyspaces.values.has("/Product:prd_long")).toBe(false);
+    await expect(cache.get(CacheKey.of(Product, "prd_long"))).resolves.toBeUndefined();
   });
 
   it("drops members past their instant and the same key's earlier member when the set is written again", async () => {

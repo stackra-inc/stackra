@@ -10,9 +10,12 @@
  *           cluster. A set (the keys a key covers, the keys carrying a tag) is a member set in the sets keyspace, each
  *           member stored as `<instant>:<key>`, the instant its entry may go: an add drops the members already past it
  *           (and the same key's earlier members) and keeps the set alive for its longest member, so `forget` and
- *           `forgetTag` read one set and never scan. Encore has no "extend only" expiry, so the set's lifetime is
- *           written from the members read just before; a concurrent add can briefly leave the shorter one, and the next
- *           add restores it. Single-flight is per process.
+ *           `forgetTag` read one set and never scan. Encore has no "extend only" expiry and each write sets the set's
+ *           whole lifetime, so a concurrent add with a shorter entry, written last, would cut the set short and a later
+ *           `forgetTag` would miss the longer entry. So an add reads the set again after its write and, while a live
+ *           member outlives the lifetime it wrote, writes again with that member's: the last write is always followed
+ *           by a read that sees every member, so the set never ends before its longest live member. Single-flight is
+ *           per process.
  * Runtime: node
  * Governing contract: ADR 0150 (decisions 1, 2 and 4); ADR 0124 (Encore is generated); ADR 0305 (rule 32); STA-2935.
  */
@@ -38,6 +41,20 @@ function memberOf(item: string): { readonly until: number; readonly key: string 
   if (at < 1) return undefined;
   const until = Number(item.slice(0, at));
   return Number.isSafeInteger(until) ? { until, key: item.slice(at + 1) } : undefined;
+}
+
+/** The live member (past `now`) with the latest instant, with its stored text, or `undefined` when none is live. */
+function longestOf(
+  items: readonly string[],
+  now: number,
+): { readonly item: string; readonly until: number } | undefined {
+  let longest: { readonly item: string; readonly until: number } | undefined;
+  for (const item of items) {
+    const stored = memberOf(item);
+    if (stored !== undefined && stored.until > now && stored.until > (longest?.until ?? 0))
+      longest = { item, until: stored.until };
+  }
+  return longest;
 }
 
 /** Whole milliseconds of a lifetime, at least one. */
@@ -97,8 +114,16 @@ export class EncoreCacheDriver extends StoredCacheDriver<Cache> {
               dropped.push(item);
             else longest = Math.max(longest, stored.until);
           }
-          await encore.setAdd(set, `${until}${MARK}${member}`, longest - now);
+          let written = longest;
+          await encore.setAdd(set, `${until}${MARK}${member}`, written - now);
           if (dropped.length > 0) await encore.setRemove(set, dropped);
+          // A concurrent add may have written a shorter lifetime after ours: extend until no live member outlives it.
+          for (;;) {
+            const outliving = longestOf(await encore.setItems(set), clock.now().getTime());
+            if (outliving === undefined || outliving.until <= written) break;
+            written = outliving.until;
+            await encore.setAdd(set, outliving.item, written - clock.now().getTime());
+          }
         },
         members: async (set) => {
           const now = clock.now().getTime();
