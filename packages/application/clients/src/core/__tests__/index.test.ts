@@ -52,6 +52,7 @@ describe("@stackra/clients", () => {
       "permissionsRef",
       "producerBaseUrl",
       "queryRef",
+      "queryTarget",
       "refusalRef",
       "remoteAction",
       "remoteEvent",

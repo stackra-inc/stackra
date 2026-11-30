@@ -9,6 +9,8 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision.
  */
 export { DEVICE_ORDER } from "#contracts/constants/device-order.constant";
+export { NetworkMode } from "#contracts/enums/network-mode.enum";
+export { RefreshMoment } from "#contracts/enums/refresh-moment.enum";
 export { TransportFailure } from "#contracts/enums/transport-failure.enum";
 export { ClientSession } from "#contracts/ports/client-session.port";
 export { ClientTransport } from "#contracts/ports/client-transport.port";
