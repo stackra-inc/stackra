@@ -11,8 +11,14 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-import { checkSpec as rules } from "@stackra/agents";
-import { loadAgentsConfig, runSpecGate, specDir as folderOf } from "@stackra/agents/node";
+// By path, not by name: a root dependency on @stackra/agents (tier:lib) would put it under every tier:config member
+// in turbo's graph (`pnpm boundaries`). These are the files the package's default export condition resolves to.
+import { checkSpec as rules } from "../../packages/developer/agents/dist/index.mjs";
+import {
+  loadAgentsConfig,
+  runSpecGate,
+  specDir as folderOf,
+} from "../../packages/developer/agents/dist/node.mjs";
 
 /** The top of the working directory's checkout, else the directory. */
 const ROOT = (() => {

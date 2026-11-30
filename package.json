@@ -64,7 +64,6 @@
     "@changesets/cli": "catalog:release",
     "@commitlint/cli": "catalog:release",
     "@figentra-oss/flow": "catalog:",
-    "@stackra/agents": "workspace:*",
     "@stackra/commitlint-config": "workspace:*",
     "@types/node": "catalog:",
     "jscpd": "catalog:quality",

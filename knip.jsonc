@@ -14,7 +14,9 @@
       // @changesets/config: .changeset/config.json reads its schema from pnpm's hidden hoist
       // (a transitive of @changesets/cli) so VS Code needs no download; it is never imported.
       // jscpd: `stackra duplication` spawns the root binary by path (node_modules/.bin/jscpd), which knip does not trace.
-      "ignoreDependencies": ["@changesets/config", "jscpd"],
+      // @figentra-oss/flow: pinned for the `fflow` workflow commands the skills and `spec:linear` run (ADR 0536
+      // decision 4); `spec:linear` passes it to secrets-exec as an argument, which knip does not trace.
+      "ignoreDependencies": ["@changesets/config", "jscpd", "@figentra-oss/flow"],
       // Developer-machine CLIs the root scripts shell out to (pinned outside pnpm). wrangler: the reusable
       // runway-cloudflare-workers workflow runs `pnpm exec wrangler` in the Worker member's folder, and the member
       // (workers/static) declares it; knip attributes workflow commands to the root. playwright and stackra: the

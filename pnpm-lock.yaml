@@ -757,9 +757,6 @@ importers:
       '@figentra-oss/flow':
         specifier: 'catalog:'
         version: 0.11.0(@types/react@19.3.0)(cac@7.1.0)(commander@14.0.3)(react-devtools-core@6.1.5)(react@19.3.0)
-      '@stackra/agents':
-        specifier: workspace:*
-        version: link:packages/developer/agents
       '@stackra/commitlint-config':
         specifier: workspace:*
         version: link:packages/tooling/commitlint
