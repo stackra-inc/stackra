@@ -4,10 +4,10 @@
   "preset": {
     "name": "./packages/developer/flow-preset/preset",
     "version": "0.11.0",
-    "digest": "sha256:8364f4136426780572ecdbafe6ff22227c2ed91ef1e70843138cd90b63dfe824"
+    "digest": "sha256:e8df6abff056d477b5bf7faf44a327bca71dc560e702e1c352f0ba6a156c8bcf"
   },
   "profile": "framework",
-  "overrides": "sha256:45610e8c5fc12be93195f104ff4cd634192be57082ded8057e791e7ed442197d",
+  "overrides": "sha256:1bcb4e4be7f690c5a438bbafd77ee3a5112943bed3ea1def9418bacfaa5af9b8",
   "files": {
     ".agents/skills/flow-specify/SKILL.md": "sha256:e9bd4919bafea5d6e8ce7dd7d88a47d8ff841bd48d19ccbad8756ecea302d973",
     ".agents/skills/flow-clarify/SKILL.md": "sha256:a21f86c0761479111b99ec88802b44a06c7a0bcab44a9344fb41c109c197bb35",
@@ -62,7 +62,7 @@
     ".agents/rules/tenancy.md": "sha256:1f4abda4c1b0e5102e574e72f37b57b477a2cfa2d2d541f56d8ff633769c4121",
     ".agents/rules/third-party-sources.md": "sha256:b62ce70f21bf2888f6f49022d3268328e5611037dfa40b251507e685c9b386eb",
     ".agents/rules/versions.md": "sha256:c66b505e4e5077fb3839ef4900738f07d65573c7508e9d77ee1465e964af65ef",
-    ".agents/rules/workspace-layout.md": "sha256:e55675457eca374b3f4b98d885606c9a2e0a697007286bd1c74580d5d2c2f1c2",
+    ".agents/rules/workspace-layout.md": "sha256:46c0bafca18dc5ddc085fecc3416ccb8b6d2a24e6a632cf3257ab3a6660c1fa2",
     ".agents/rules/worktrees.md": "sha256:c527c9ff0235e157b26e2b0cf1484f34bef6d408f9c99bd085c4c3d259e3f93a",
     ".agents/skills/ai-mcp-tools/SKILL.md": "sha256:1e083a21b8578729f597342f82632418e71342eb8175f728c669516d4fca0de2",
     ".agents/skills/backend-assets-and-storage/SKILL.md": "sha256:5e473f49b8d8d5a738cc91b5648d4141db02f6a2786f7f3bb0406cc9efc250c7",

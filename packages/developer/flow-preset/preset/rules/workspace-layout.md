@@ -114,7 +114,8 @@ new code in the v3 shape where the member already allows it.
 - App groups (ADR 0294 decision 14, ADR 0305): `src/<key>.module.ts` (optional), `config/`, `routes/<name>/`,
   `components/<name>/`, `blocks/<name>/`, `panels/`, `menus/`, `shortcuts/`, `documents/`, `stores/`, `flags/`,
   `analytics/`, `bridges/`, `hooks/` (two or more importers), `schemas/`, `errors/`, `enums/`,
-  `types/`, `styles/`
+  `functions/` (`.function.ts`, plain functions), `constants/` (`.constant.ts`, fixed values), `types/`, `styles/`;
+  `functions/` and `constants/` mirror the module groups of the same names (ADR 0294 amendment of 2026-11-30, STA-2937)
 - Overrides of any package or service live in one tree, `src/overrides/<owner>/`, which mirrors the owner's paths (ADR 0306)
 - No hand-written native code in an app: Swift and Kotlin live only in Expo module packages, one package per hardware or OS capability, behind a TypeScript port with a mock driver (ADR 0478)
 - Docs (`apps/docs`) has its own layout (ADR 0002, 2026-10-27 amendment): pages in `src/docs/`, `assets/` and `snippets/` in `src/`, the site in `src/config/docs.config.ts`; gen assembles the Fumadocs site into `.stackra/site/`
