@@ -82,6 +82,17 @@ const cancel = useAction(CancelOrderAction, { invalidates: [GetOrderQuery, ListO
 const result = await cancel.run({ orderId }); // { queued: false, data } or { queued: true }
 ```
 
+A read addressed by more than one argument takes them all as input fields; the route's `:params` may be `null` until
+the screen has them, and the hook waits until each is there (ADR 0260, amendment of 2026-11-30):
+
+```ts
+// GET /app/athletes/:athleteId/attendance, filters in the query string
+const attendance = useQuery(AthleteAttendanceQuery, { athleteId: picked ?? null, filters });
+```
+
+Every argument is in the cache key `[AthleteAttendanceQuery.key, input]` and in the call. An object field travels as
+one JSON query value, which the server reads back by the input schema.
+
 The hooks resolve the `ClientTransport` and `@stackra/query`'s `ServerStateCache` from the container. Offline, an
 action the offline map lets the queue hold is queued and `run` resolves `{ queued: true }`; the queue replays it later
 through `ClientMutationSenderDriver` with the Idempotency-Key minted at queue time. A capped action past its offline

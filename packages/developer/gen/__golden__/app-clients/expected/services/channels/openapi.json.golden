@@ -42,6 +42,53 @@
           }
         }
       }
+    },
+    "/app/channels/{channelId}/stats": {
+      "get": {
+        "operationId": "channels_channels_stats",
+        "summary": "ChannelStatsQuery",
+        "tags": ["channels"],
+        "x-stackra-action": "channels.channels.stats@1",
+        "x-stackra-permission": "channels.channels.read",
+        "x-stackra-risk": "L0",
+        "parameters": [
+          {
+            "name": "channelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filters",
+            "in": "query",
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/channels.ChannelStatsFilters"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/channels.PublishChannelsOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Refusal"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -57,6 +104,30 @@
           "id": {
             "type": "string",
             "pattern": "^itm_[0-9A-Za-z]{26}$"
+          }
+        }
+      },
+      "channels.ChannelStatsFilters": {
+        "type": "object",
+        "required": ["from"],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "channels.ChannelStatsInput": {
+        "type": "object",
+        "required": ["channelId", "filters"],
+        "properties": {
+          "channelId": {
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/channels.ChannelStatsFilters"
           }
         }
       },
