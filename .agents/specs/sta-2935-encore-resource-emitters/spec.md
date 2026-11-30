@@ -160,7 +160,7 @@ The existing cluster, keyspaces, buckets and secret names are adopted, and locke
 
 - Routing each media bucket to its own Encore bucket: `@stackra/media` stores every bucket on the one `FileSystem` disk (ADR 0465); the disk runs on the bucket `filesystem.encore.bucket` names.
 - Generating the multi-member app itself (STA-2932): one Encore app over several members, and a per-member slot for the `encore` cache driver's keyspace calls (today `provideEncoreCache` keeps one slot per process, so two members in one process would share the last one provided). Sharing one cluster between services is in scope (FR-008).
-- Academorix's keyspaces that are not caches (idempotency keys, sign-up rate limits, one-time codes on `IntKeyspace` increments and the `noeviction` `academorix-strict` cluster): the `Cache` port has no counter, so they need either a Stackra counter/lock port on the strict cluster or a passthrough that keeps the app's own keyspaces. That is a CTO ruling, tracked as a follow-up; until it lands, WC.6 hosts Academorix's buckets, secrets and cache-port caches, not its counters.
+- Academorix's keyspaces that are not caches (idempotency keys, sign-up rate limits, one-time codes on `IntKeyspace` increments and the `noeviction` `academorix-strict` cluster): the `Cache` port has no counter, so they need either a Stackra counter/lock port on the strict cluster or a passthrough that keeps the app's own keyspaces. That is a CTO ruling, tracked as STA-2949 (which also owns the per-member provide slot); until it lands, WC.6 hosts Academorix's buckets, secrets and cache-port caches, not its counters.
 - Academorix's typed cache keyspaces: they move onto the `Cache` port; only the cluster and Stackra's two keyspaces are declared.
 
 ## Assumptions
