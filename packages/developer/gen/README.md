@@ -610,7 +610,7 @@ export default defineService({
     topics: { "reports.digest.requested.v1": "report-digest-requested" },
     subscriptions: { "people.attendance.submitted.v1": "reports-attendance" },
     crons: { "reports.digest.send@1": "reports-digests" },
-    cluster: "academorix", // the CacheCluster of the encore cache driver
+    cluster: { name: "academorix", evictionPolicy: "allkeys-lru" }, // the CacheCluster, with the policy it runs with
     keyspaces: { "cache.entries": "reports/entries/:key" }, // exactly one :key segment
     buckets: { "reports.exports": "account-exports" },
     secrets: { REPORTS_API_KEY: "ReportsApiKey" }, // the Encore secret that holds the @Secret value
@@ -627,6 +627,16 @@ resources of one kind on one name are refused (`encore_name_collision`). Write `
 (`encore_name_invalid`) instead of silently falling back to derived names. Adopted rows carry `"adopted": true`. The
 `adopted-encore-names` golden fixture converts a hand-written app and checks every name and route is unchanged.
 
+An adopted cache cluster states the eviction policy the existing cluster runs with, because gen declares the cluster
+with it: re-declaring an existing `noeviction` cluster (counters, rate limits, one-time codes) as a cache would let
+Redis evict those keys. `cluster: { name: "academorix" }` with no policy, or a bare `cluster: "academorix"`, is refused
+(`encore_name_invalid`). The policy is locked on the manifest's cluster row next to the name, so a changed policy fails
+`stackra gen --check` with `identity_changed`. Several services of one Encore app share one cluster by declaring it
+once: one service adopts it with its policy (or the app's own code declares it, as `services/lib/cache-cluster.ts`
+does), and every other adopts it as `cluster: { name: "academorix", declared: "elsewhere" }`, which references it with
+`CacheCluster.named("academorix")`. Encore refuses a second `new CacheCluster` of one name ("cache cluster with this
+name already defined"); the `encore-shared-cluster` golden fixture generates two services on one cluster.
+
 ### Encore cache, secrets and buckets
 
 A service's generated Encore app also declares the resources its runtime drivers run on, each only when it is used
@@ -634,7 +644,7 @@ A service's generated Encore app also declares the resources its runtime drivers
 
 | File                               | Written when                                              | Declares                                                                                              | Handed to (driver)                                                   |
 | ---------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `stackra-encore/<member>/cache.ts` | runway sets `config.cache.driver: encore` in an environment | a `CacheCluster` (`allkeys-lru`), a `StringKeyspace` for entries and a `StringSetKeyspace` for sets | `provideEncoreCache` (`@stackra/cache/node`, the `encore` `Cache` driver) |
+| `stackra-encore/<member>/cache.ts` | runway sets `config.cache.driver: encore` in an environment | a `CacheCluster` (`allkeys-lru`, or an adopted cluster's own policy; `CacheCluster.named` when declared elsewhere), a `StringKeyspace` for entries and a `StringSetKeyspace` for sets | `provideEncoreCache` (`@stackra/cache/node`, the `encore` `Cache` driver) |
 | `stackra-encore/<member>/secrets.ts` | runway sets `config.secrets.store: encore` in an environment | one top-level `secret("<name>")` per `@Secret` name of the manifest's `env` section            | `provideEncoreSecrets` (`@stackra/config`, the `encore` `SecretStore` driver) |
 | `stackra-encore/<member>/buckets.ts` | the service has a `.bucket.ts` class                     | one `Bucket` per class, public for `BucketVisibility.Public`, never versioned                         | `provideEncoreBuckets` (`@stackra/filesystem/node`, the `provided` `EncoreBucket` driver behind the `encore_bucket` disk; `filesystem.encore.bucket` picks the bucket) |
 

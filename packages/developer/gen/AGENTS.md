@@ -194,7 +194,9 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   refused (`encore_name_unknown`), never ignored. A new Encore emitter adds its subjects to `encoreResourcesOf` and
   names through `encoreNameOf`.
 - Encore cache, secrets and buckets (STA-2935): `emitEncoreCache` (`cache.ts`: one `CacheCluster` and the
-  `cache.entries` / `cache.sets` keyspaces, handed to `provideEncoreCache`) is written only when runway selects
+  `cache.entries` / `cache.sets` keyspaces, handed to `provideEncoreCache`; the cluster takes the policy its manifest
+  row locks, never an assumed one for an adopted cluster, and a cluster adopted `declared: "elsewhere"` is referenced
+  with `CacheCluster.named`, never declared twice in one app) is written only when runway selects
   `config.cache.driver: encore` (`usesEncoreCache`); `emitEncoreSecrets` (`secrets.ts`: one top-level `secret()` per
   `encoreSecretNames`, handed to `provideEncoreSecrets`) only when runway selects `config.secrets.store: encore`, because
   Encore refuses to deploy while a declared secret is unset; `emitEncoreBuckets` (`buckets.ts`: one `Bucket` per

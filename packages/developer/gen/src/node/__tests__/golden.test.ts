@@ -4,7 +4,7 @@
  *          `packages/developer/gen/__golden__/<fixture>/input/` is copied to `.cache/golden/<fixture>/`, `generate`
  *          runs over its members in order, and every file the runs wrote or changed (outside `node_modules`) must
  *          equal the committed tree in `<fixture>/expected/`, and the refusals and warnings must equal
- *          `<fixture>/refusals.json`.
+ *          `<fixture>/refusals.json`. A fixture's input overlays its base's, which may overlay its own base.
  *          A clean member is also checked again (`check: true`) and must report nothing stale. With
  *          `UPDATE_GOLDEN=1` the run rewrites `expected/` and `refusals.json` instead of comparing; that is the only
  *          way the expected output changes, and its diff is reviewed like code.
@@ -105,6 +105,13 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "refusal-encore-name-not-inline", base: "service", members: ["services/shop"] },
   // The shop on the Encore cache driver, with @Secret fields and two buckets, some names adopted (STA-2935).
   { name: "encore-resources", base: "service", members: ["services/shop"] },
+  // Two services of one Encore app sharing one cache cluster (STA-2935): the shop declares it with its policy, billing
+  // adopts it `declared: "elsewhere"` and references it with `CacheCluster.named`, never re-declaring it.
+  {
+    name: "encore-shared-cluster",
+    base: "encore-resources",
+    members: ["services/shop", "services/billing"],
+  },
   // A second action on the derived route's shape: `endpoint_collision` for both, nothing written (STA-340).
   { name: "refusal-endpoint-collision", base: "service", members: ["services/shop"] },
   { name: "refusal-docs-misplaced", base: "docs", members: ["apps/handbook"] },
@@ -127,6 +134,12 @@ function filesUnder(root: string): string[] {
   };
   walk(root);
   return found.sort();
+}
+
+/** The inputs a fixture's workspace is built from, its base's base first: a base may itself overlay a base. */
+function chainOf(fixture: GoldenFixture): string[] {
+  const base = FIXTURES.find((candidate) => candidate.name === fixture.base);
+  return [...(base === undefined ? [] : chainOf(base)), fixture.name];
 }
 
 /** Copies a fixture's `input/` to `target`, stripping `.golden` and writing `_modules/` as `node_modules/`. */
@@ -170,8 +183,7 @@ describe("gen golden snapshots (STA-1320)", () => {
         const workspace = join(CACHE, fixture.name);
         rmSync(workspace, { recursive: true, force: true });
         mkdirSync(workspace, { recursive: true });
-        if (fixture.base !== undefined) copyInput(fixture.base, workspace);
-        copyInput(fixture.name, workspace);
+        for (const name of chainOf(fixture)) copyInput(name, workspace);
 
         const before = snapshot(workspace);
         const refusals: GoldenRefusal[] = [];

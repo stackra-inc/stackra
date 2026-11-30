@@ -212,10 +212,12 @@ Every driver also reads `jitter`, `fill.wait` and `fill.poll`, and takes the `Ca
   are an in-memory set (`memory`) or one empty marker key per member under `#` that expires with its entry (`storage`,
   `workers`).
 - `encore`: runway `config.cache.driver: encore` makes gen declare a `CacheCluster` and two keyspaces in
-  `stackra-encore/<member>/cache.ts` (names adoptable, `defineService({ encore: { cluster, keyspaces } })`); the driver
+  `stackra-encore/<member>/cache.ts` (names adoptable, `defineService({ encore: { cluster, keyspaces } })`; an adopted cluster states its eviction policy,
+  or is declared elsewhere in the app and shared); the driver
   runs on them and refuses to start without them. `add` is Encore's `setIfNotExists`. A set is a member set whose
   members carry their instant (`<instant>:<key>`); an add drops dead members and keeps the set for its longest live
-  member, so `forget` and `forgetTag` read one set and never scan.
+  member (an add reads the set again after its write and extends it while a concurrent add left it shorter than a live
+  member), so `forget` and `forgetTag` read one set and never scan.
 - `workers`: the KV namespace is found through `cloudflare:workers` by `workers.binding` when the driver is built, and a
   missing binding fails the boot. KV keeps a key at least 60 seconds, so a shorter lifetime ends on the clock instead.
   KV is eventually consistent: a write, a `forget` or a `forgetTag` reaches other locations within about a minute.

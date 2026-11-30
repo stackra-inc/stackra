@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `emitEncoreCache`, the Encore cache of a service that runs the `encore` `Cache` driver
- *          (`stackra-encore/<member>/cache.ts`): one `CacheCluster` (evicting the least recently used key under memory
- *          pressure, as a cache should) and its two keyspaces, the entries (`StringKeyspace`, JSON text with its expiry)
+ *          (`stackra-encore/<member>/cache.ts`): one `CacheCluster` (evicting the least recently used key under memory pressure, as a cache should,
+ *          unless an adopted cluster locks another policy; or `CacheCluster.named` for a cluster the app declares
+ *          once elsewhere and its services share) and its two keyspaces, the entries (`StringKeyspace`, JSON text with its expiry)
  *          and the sets (`StringSetKeyspace`, the keys a key covers and the keys carrying a tag), handed to
  *          `provideEncoreCache` of `@stackra/cache/node` as closures over Encore's own methods.
  * Boundary: pure; written only when runway selects `config.cache.driver: encore` (`usesEncoreCache`). The cluster and
@@ -14,7 +15,9 @@
  * Governing contract: ADR 0150 (decisions 1, 2 and 4); ADR 0091 and 0124 (Encore is generated); ADR 0294 (decision
  *                     20); STA-2933; STA-2935.
  */
-import type { StackraManifest } from "@stackra/contracts";
+import type { EncoreResource, StackraManifest } from "@stackra/contracts";
+
+import { DEFAULT_EVICTION_POLICY } from "#core/constants/default-eviction-policy.constant";
 
 import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
@@ -22,6 +25,22 @@ import { generatedHeader } from "#core/functions/generated-header.function";
 import { usesEncoreCache } from "#core/functions/uses-encore-cache.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+
+/** The cluster's declaration: its own, with the locked policy, or a reference to the one the app declares elsewhere. */
+function clusterLines(name: string, row: EncoreResource | undefined): string[] {
+  if (row?.declared === "elsewhere")
+    return [
+      "/** The app's cache cluster, declared once elsewhere in the app and shared by its services: referenced, never re-declared. */",
+      `export const cacheCluster = CacheCluster.named(${JSON.stringify(name)});`,
+    ];
+  const policy = row?.evictionPolicy ?? DEFAULT_EVICTION_POLICY;
+  return [
+    policy === DEFAULT_EVICTION_POLICY
+      ? "/** The service's cache cluster: under memory pressure Redis evicts the least recently used key. */"
+      : `/** The service's cache cluster, with the \`${policy}\` eviction policy the existing cluster runs with. */`,
+    `export const cacheCluster = new CacheCluster(${JSON.stringify(name)}, { evictionPolicy: ${JSON.stringify(policy)} });`,
+  ];
+}
 
 /**
  * The Encore cache file of a service, or undefined when runway never selects the `encore` cache driver.
@@ -43,6 +62,9 @@ export function emitEncoreCache(
     runtime: "node",
   });
   const cluster = encoreNameOf(manifest, "cluster", "cache");
+  const row = manifest.encore?.resources.find(
+    (resource) => resource.kind === "cluster" && resource.subject === "cache",
+  );
   const entries = encoreNameOf(manifest, "keyspace", "cache.entries");
   const sets = encoreNameOf(manifest, "keyspace", "cache.sets");
   return {
@@ -58,8 +80,7 @@ export function emitEncoreCache(
       "  StringSetKeyspace,",
       '} from "encore.dev/storage/cache";',
       "",
-      "/** The service's cache cluster: under memory pressure Redis evicts the least recently used key. */",
-      `export const cacheCluster = new CacheCluster(${JSON.stringify(cluster)}, { evictionPolicy: "allkeys-lru" });`,
+      ...clusterLines(cluster, row),
       "",
       "/** The cache's entries: each value as JSON text with its expiry. */",
       `const entries = new StringKeyspace<string>(cacheCluster, { keyPattern: ${JSON.stringify(entries)} });`,

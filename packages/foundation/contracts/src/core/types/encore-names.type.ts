@@ -12,6 +12,7 @@
  * Governing contract: ADR 0294 (decisions 20 and 22: locked identities and `@Renamed`); ADR 0091 (the generated Encore
  *                     app); STA-2933; STA-2935 (the cache cluster and keyspaces, buckets and secrets).
  */
+import type { EncoreCluster } from "#core/types/encore-cluster.type";
 
 /** The Encore names a service adopts from an existing Encore app. */
 export type EncoreNames = {
@@ -34,10 +35,11 @@ export type EncoreNames = {
   /** CronJob ids by subject: a cron action's locked key (`billing.invoice.send_reminders@1`) or `scheduler-schedules`. */
   readonly crons?: Readonly<Record<string, string>>;
   /**
-   * The `CacheCluster` name of the `encore` cache driver (runway `config.cache.driver: encore`); `<member>-cache` when
-   * absent.
+   * The `CacheCluster` of the `encore` cache driver (runway `config.cache.driver: encore`): an existing cluster's name
+   * with its eviction policy, or with `declared: "elsewhere"` when the app declares it once for several services;
+   * `<member>-cache` with `allkeys-lru` when absent.
    */
-  readonly cluster?: string;
+  readonly cluster?: EncoreCluster;
   /**
    * Cache keyspace key patterns by subject: `cache.entries` (a `StringKeyspace`) and `cache.sets` (a
    * `StringSetKeyspace`), each with exactly one `:key` segment (`"academorix/entries/:key"`).

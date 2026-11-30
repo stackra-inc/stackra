@@ -1,0 +1,6 @@
+# Billing runs the Encore cache driver in production, on the app's shared cluster (STA-2935).
+environments:
+  production:
+    config:
+      cache:
+        driver: encore

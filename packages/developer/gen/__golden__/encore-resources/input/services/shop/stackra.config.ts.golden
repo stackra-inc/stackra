@@ -4,7 +4,7 @@ import { defineService } from "@stackra/contracts";
 // The other keyspace, the product images bucket and the shipping secret keep their derived names (STA-2935).
 export default defineService({
   encore: {
-    cluster: "academorix",
+    cluster: { name: "academorix", evictionPolicy: "allkeys-lru" },
     keyspaces: { "cache.entries": "shop/entries/:key" },
     buckets: { "shop.invoices": "care-files" },
     secrets: { STRIPE_SECRET_KEY: "StripeSecretKey" },

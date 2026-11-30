@@ -7,7 +7,8 @@
  *          (a renamed event, action or member), when it is the one lost and the one gained resource of that kind
  *          declared by one class. The change passes when the class carries `@Renamed(<the locked name>)` (a new,
  *          empty resource is wanted), or when the event only had its version bumped (a new event version is a new
- *          topic, ADR 0305 rule 5); the other fix is to adopt the locked name in `defineService({ encore })`.
+ *          topic, ADR 0305 rule 5); the other fix is to adopt the locked name in `defineService({ encore })`. A cluster's eviction policy is locked
+ *          with its name: a changed policy fails too, since Encore would reconfigure the existing cluster.
  * Boundary: pure; reads both manifests' `encore` sections. A resource that disappeared is a removal, not a change.
  *           A resource with no class (the stored schedules' tick) can only be adopted, never `@Renamed`.
  * Runtime: isomorphic
@@ -55,8 +56,19 @@ function byClass(rows: readonly EncoreResource[], resource: EncoreResource): Enc
   );
 }
 
+/** The `cluster` value that adopts `locked` as it was: its name with its policy, or declared elsewhere. */
+function clusterValue(locked: EncoreResource): string {
+  const terms =
+    locked.declared === "elsewhere"
+      ? 'declared: "elsewhere"'
+      : `evictionPolicy: ${JSON.stringify(locked.evictionPolicy ?? "allkeys-lru")}`;
+  return `{ name: ${JSON.stringify(locked.name)}, ${terms} }`;
+}
+
 /** How to keep the locked name: the `defineService({ encore })` line that adopts it. */
-function adoptLine(resource: EncoreResource, name: string): string {
+function adoptLine(resource: EncoreResource, name: string, locked?: EncoreResource): string {
+  if (resource.kind === "cluster" && locked !== undefined)
+    return `\`encore: { cluster: ${clusterValue({ ...locked, name })} }\``;
   const map = MAPS[resource.kind];
   return map === undefined
     ? `\`encore: { ${resource.kind}: ${JSON.stringify(name)} }\``
@@ -100,6 +112,26 @@ export function checkEncoreNameLock(
       )
         continue;
     }
+    // A cluster's eviction policy is locked with its name: Encore would reconfigure the existing cluster, and a
+    // `noeviction` cluster turned into a cache lets Redis evict counters and locks under memory pressure.
+    if (
+      resource.kind === "cluster" &&
+      before.name === resource.name &&
+      before.evictionPolicy !== undefined &&
+      resource.evictionPolicy !== undefined &&
+      before.evictionPolicy !== resource.evictionPolicy
+    ) {
+      errors.push({
+        code: "identity_changed",
+        file: "stackra.config.ts",
+        line: 0,
+        column: 0,
+        subject: `${resource.kind} ${resource.subject}`,
+        message: `the locked eviction policy \`${before.evictionPolicy}\` of the Encore cluster \`${resource.name}\` became \`${resource.evictionPolicy}\`; Encore would reconfigure the existing cluster`,
+        fix: `keep it with ${adoptLine(resource, before.name, before)} in defineService`,
+      });
+      continue;
+    }
     if (before.name === resource.name) continue;
     if (resource.class !== undefined && renames.get(resource.class) === before.name) continue;
     errors.push({
@@ -110,7 +142,7 @@ export function checkEncoreNameLock(
       subject: `${resource.kind} ${resource.subject}`,
       message: `the locked Encore ${resource.kind} name \`${before.name}\` became \`${resource.name}\`; Encore would provision it anew${LOSS[resource.kind] ?? ", without its messages"}`,
       fix:
-        `keep it with ${adoptLine(resource, before.name)} in defineService` +
+        `keep it with ${adoptLine(resource, before.name, before)} in defineService` +
         (resource.class === undefined
           ? ""
           : `, or add @Renamed(${JSON.stringify(before.name)}) to ${resource.class} to accept a new ${resource.kind}`),

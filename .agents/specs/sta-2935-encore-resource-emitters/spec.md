@@ -28,7 +28,7 @@ cache, read a secret or store a file on Encore. The report also said the pubsub 
 - **Apps touched**: none
 - **Services touched**: none (the derived output of every existing golden fixture and committed service manifest is unchanged)
 - **Packages touched**: packages/developer/gen (three emitters, names, golden fixture, docs), packages/foundation/contracts (types), packages/runtime/cache (`encore` driver), packages/foundation/config (`encore` secret store), packages/data/filesystem (`provided` EncoreBucket driver, `encore.bucket` option)
-- **Public contract change**: additive. `@stackra/contracts`: `EncoreNames.cluster` and `EncoreNames.secrets`; `EncoreResource.kind` gains `cluster` and `secret`. `@stackra/gen`: new exports `emitEncoreCache`, `emitEncoreSecrets`, `emitEncoreBuckets`; new files `stackra-encore/<member>/cache.ts`, `secrets.ts`, `buckets.ts`; the derived keyspace name is now `<member>/<subject>/:key` (no keyspace was ever written before); the keyspace name rule takes exactly one `:key`. `@stackra/cache`: driver `encore` (`EncoreCacheDriver`, `provideEncoreCache`, `EncoreCacheOperations` from `./node`). `@stackra/config`: `SecretStore` driver `encore` (`EncoreSecretStoreDriver`, `provideEncoreSecrets`). `@stackra/filesystem`: `EncoreBucket` driver `provided` (`ProvidedEncoreBucketDriver`, `provideEncoreBuckets`, `EncoreBucketCalls` from `./node`) and the `encore.bucket` config option.
+- **Public contract change**: additive. `@stackra/contracts`: `EncoreNames.cluster` (an `EncoreCluster`: `{ name, evictionPolicy }` or `{ name, declared: "elsewhere" }`) and `EncoreNames.secrets`; new types `EncoreCluster` and `EncoreEvictionPolicy`; `EncoreResource.kind` gains `cluster` and `secret`, and a cluster row gains `evictionPolicy` (locked) or `declared: "elsewhere"`. `@stackra/gen`: new exports `emitEncoreCache`, `emitEncoreSecrets`, `emitEncoreBuckets`; new files `stackra-encore/<member>/cache.ts`, `secrets.ts`, `buckets.ts`; the derived keyspace name is now `<member>/<subject>/:key` (no keyspace was ever written before); the keyspace name rule takes exactly one `:key`. `@stackra/cache`: driver `encore` (`EncoreCacheDriver`, `provideEncoreCache`, `EncoreCacheOperations` from `./node`). `@stackra/config`: `SecretStore` driver `encore` (`EncoreSecretStoreDriver`, `provideEncoreSecrets`). `@stackra/filesystem`: `EncoreBucket` driver `provided` (`ProvidedEncoreBucketDriver`, `provideEncoreBuckets`, `EncoreBucketCalls` from `./node`) and the `encore.bucket` config option.
 - **Cross-service events**: none
 - **Tenancy and data**: protects data: an adopted cluster, keyspace, bucket or secret name keeps a converted service on the existing Redis keys, objects and secret values
 - **Security and privacy**: secrets are handled by name only; the `encore` store never surfaces a value or Encore's error text; a private bucket never answers a public URL
@@ -66,6 +66,7 @@ cache, read a secret or store a file on Encore. The report also said the pubsub 
 - **SRC-003**: `.agents/specs/sta-2933-adopt-encore-names/` and its code (FR-005, FR-006)
 - **SRC-004**: `read-runway-config.function.ts` (STA-2798) (FR-001, FR-002)
 - **SRC-005**: Encore's TypeScript docs (`/docs/ts/primitives/secrets`, `/docs/platform/deploy/troubleshooting`) and `encore.dev@1.58.8`'s `storage/cache`, `storage/objects` and `config/secrets` sources (FR-001 to FR-003)
+- **SRC-006**: the review of WC.6 on 30 Nov (Academorix's two clusters in `services/lib/cache-cluster.ts`, the set-lifetime race) and Encore 1.58.8's `CacheCluster.named` (FR-008, FR-009)
 
 ## Glossary
 
@@ -114,6 +115,9 @@ The existing cluster, keyspaces, buckets and secret names are adopted, and locke
 - **EC-04**: a cache set member past its instant, or written by something else, is ignored and dropped on the next add.
 - **EC-05**: several buckets and no `filesystem.encore.bucket` is refused, naming the declared keys.
 - **EC-06**: a service with buckets but no `@stackra/filesystem` only declares them.
+- **EC-07**: an adopted cluster with no stated eviction policy is refused: gen would otherwise re-declare an existing `noeviction` cluster as `allkeys-lru` and Redis could evict counters and locks.
+- **EC-08**: two services of one Encore app on one cluster: Encore refuses a second `new CacheCluster` of one name, so every service but the declaring one adopts it `declared: "elsewhere"` and references it with `CacheCluster.named`.
+- **EC-09**: two concurrent adds to one cache set, the shorter entry written last: the set still lives as long as the longer entry, so `forgetTag` finds it.
 
 ## Requirements
 
@@ -126,6 +130,8 @@ The existing cluster, keyspaces, buckets and secret names are adopted, and locke
 - **FR-005**: THE cluster, keyspaces, buckets and secrets SHALL be rows of the manifest's `encore` section, named through `encoreNameOf`, adoptable through `defineService({ encore })` and locked. Sources: SRC-003
 - **FR-006**: EVERY generated Encore file SHALL load these files first (`encoreSetupImports`). Sources: SRC-003
 - **FR-007**: THE generated Encore files SHALL pass Encore's parser (pubsub included). Sources: SRC-002, SRC-005
+- **FR-008**: AN adopted cluster SHALL state its eviction policy or `declared: "elsewhere"`; gen SHALL declare it with that policy (or reference it with `CacheCluster.named`), and lock the policy on its manifest row so a change fails `stackra gen --check` with `identity_changed`. Sources: SRC-005, SRC-006
+- **FR-009**: THE `encore` cache driver SHALL never leave a set expiring before its longest live member, under concurrent adds. Sources: SRC-006
 
 ### Non-functional Requirements
 
@@ -139,9 +145,11 @@ The existing cluster, keyspaces, buckets and secret names are adopted, and locke
 
 - **AC-001**: WHEN the `encore-resources` fixture is generated THE app SHALL declare the cluster, both keyspaces, both secrets and both buckets, with the adopted names where adopted.
 - **AC-002**: WHEN Encore 1.58.8 parses those files verbatim THE parse SHALL pass, and `encore run` SHALL serve the drivers on them.
-- **AC-003**: IF an adopted cluster or secret has no resource, or a name breaks Encore's rule THEN gen SHALL refuse it.
+- **AC-003**: IF an adopted cluster or secret has no resource, or a name breaks Encore's rule THEN THE gen SHALL refuse it.
 - **AC-004**: WHEN a locked cluster, keyspace or secret name changes THE check SHALL fail with `identity_changed`.
 - **AC-005**: WHEN the existing golden fixtures are generated THE output SHALL be unchanged.
+- **AC-006**: WHEN two services adopt one cluster, one declaring it and one `declared: "elsewhere"`, THE app SHALL pass Encore's parser and both SHALL cache on it (the `encore-shared-cluster` fixture and the proof).
+- **AC-007**: WHEN an adopted `noeviction` cluster is generated THE file SHALL declare it `noeviction`, and WHEN its locked policy changes THE check SHALL fail.
 
 ## Success Criteria
 
@@ -151,8 +159,9 @@ The existing cluster, keyspaces, buckets and secret names are adopted, and locke
 ## Out of scope
 
 - Routing each media bucket to its own Encore bucket: `@stackra/media` stores every bucket on the one `FileSystem` disk (ADR 0465); the disk runs on the bucket `filesystem.encore.bucket` names.
-- One cache cluster shared by several services of one Encore app (STA-2932, the multi-member app).
-- Academorix's own 113 typed keyspaces: its caches move onto the `Cache` port; only the cluster and Stackra's two keyspaces are declared.
+- Generating the multi-member app itself (STA-2932): one Encore app over several members, and a per-member slot for the `encore` cache driver's keyspace calls (today `provideEncoreCache` keeps one slot per process, so two members in one process would share the last one provided). Sharing one cluster between services is in scope (FR-008).
+- Academorix's keyspaces that are not caches (idempotency keys, sign-up rate limits, one-time codes on `IntKeyspace` increments and the `noeviction` `academorix-strict` cluster): the `Cache` port has no counter, so they need either a Stackra counter/lock port on the strict cluster or a passthrough that keeps the app's own keyspaces. That is a CTO ruling, tracked as a follow-up; until it lands, WC.6 hosts Academorix's buckets, secrets and cache-port caches, not its counters.
+- Academorix's typed cache keyspaces: they move onto the `Cache` port; only the cluster and Stackra's two keyspaces are declared.
 
 ## Assumptions
 
@@ -165,3 +174,4 @@ The existing cluster, keyspaces, buckets and secret names are adopted, and locke
 - 2026-11-30 → Planned (plan.md)
 - 2026-11-30 → Tasked (tasks.md)
 - 2026-11-30 → Implementing (built on the branch, tasks ticked)
+- 2026-11-30 · Implementing → Implementing · review fixes: adopted cluster policy locked, shared cluster via `declared: "elsewhere"`, set-lifetime race fixed (FR-008, FR-009; T013 to T016)

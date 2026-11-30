@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `encoreResourcesOf`, a service manifest's `encore` section: every Encore resource gen writes for the
  *          service (the service, its database, each integration and queue topic, each relay, typed and queue
- *          subscription, each CronJob, the cache cluster and its keyspaces, each bucket and each secret) with its subject, its declaring class and its name, and the
+ *          subscription, each CronJob, the cache cluster and its keyspaces, each bucket and each secret) with its subject, its declaring class and its name (a cluster also with its
+ *          eviction policy, or `declared: "elsewhere"` when the app declares it once for several services), and the
  *          adopted root of its derived paths. A name is the one `defineService({ encore })` adopts for that subject,
  *          else the derived one (`defaultEncoreName`). The section is what `checkIdentityLock` locks and what the
  *          Encore emitters name each resource from (`encoreNameOf`).
@@ -13,7 +14,9 @@
  *           subscriptions, two on one topic). The cluster and its keyspaces (`cache.entries`, `cache.sets`) are
  *           resources only of a service runway runs on the `encore` cache driver (`usesEncoreCache`), and a secret is
  *           one of each `@Secret` name it reads (`encoreSecretNames`, STA-2935); an adopted name for one it lacks is
- *           refused as unknown. Nothing for a member that is not a service.
+ *           refused as unknown. An adopted cluster must state its eviction policy or `declared: "elsewhere"`
+ *           (`encore_name_invalid`): a policy is never assumed for an existing cluster. Nothing for a member that is
+ *           not a service.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: locked identities, `@Renamed` and refusals with a fix); ADR 0091
  *                     (the generated Encore app); ADR 0238 (decision 1: one database per service); STA-2933;
@@ -22,6 +25,8 @@
 import type { EncoreNames, EncoreResource, StackraManifest } from "@stackra/contracts";
 
 import { DEFAULT_QUEUE } from "#core/constants/default-queue.constant";
+import { DEFAULT_EVICTION_POLICY } from "#core/constants/default-eviction-policy.constant";
+import { ENCORE_EVICTION_POLICIES } from "#core/constants/encore-eviction-policies.constant";
 import { ENCORE_NAME_RULES } from "#core/constants/encore-name-rules.constant";
 import { ENCORE_PATH_PREFIX } from "#core/constants/encore-path-prefix.constant";
 import { cronJobsOf } from "#core/functions/cron-jobs-of.function";
@@ -151,11 +156,75 @@ function isMap(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** The adopted cluster's refusals: not `{ name, evictionPolicy }` or `{ name, declared: "elsewhere" }`. */
+function clusterRefusals(cluster: unknown): GenError[] {
+  const shape =
+    'write `cluster: { name: "<name>", evictionPolicy: "<policy>" }` with the policy the existing cluster runs with ' +
+    '(`noeviction` for counters and locks, `allkeys-lru` for a cache), or `cluster: { name: "<name>", declared: ' +
+    '"elsewhere" }` when the app declares it once for several services';
+  if (!isMap(cluster) || typeof cluster["name"] !== "string")
+    return [
+      refusal(
+        "encore_name_invalid",
+        "encore.cluster",
+        `\`encore.cluster\` must name the cluster and its eviction policy, but it is ${JSON.stringify(cluster)}`,
+        shape,
+      ),
+    ];
+  const { declared, evictionPolicy } = cluster;
+  if (declared !== undefined && declared !== "elsewhere")
+    return [
+      refusal(
+        "encore_name_invalid",
+        "encore.cluster.declared",
+        `\`encore.cluster.declared\` is ${JSON.stringify(declared)}; the only value is \`"elsewhere"\``,
+        shape,
+      ),
+    ];
+  if (declared === "elsewhere")
+    return evictionPolicy === undefined
+      ? []
+      : [
+          refusal(
+            "encore_name_invalid",
+            "encore.cluster.evictionPolicy",
+            "a cluster declared elsewhere takes its eviction policy from where it is declared",
+            "remove `evictionPolicy`, or remove `declared` to declare the cluster in this service",
+          ),
+        ];
+  if (
+    typeof evictionPolicy !== "string" ||
+    !(ENCORE_EVICTION_POLICIES as readonly string[]).includes(evictionPolicy)
+  )
+    return [
+      refusal(
+        "encore_name_invalid",
+        "encore.cluster.evictionPolicy",
+        evictionPolicy === undefined
+          ? `the adopted cluster \`${cluster["name"]}\` states no eviction policy; gen would re-declare it as ` +
+              `\`${DEFAULT_EVICTION_POLICY}\` and Redis could evict keys the existing app keeps`
+          : `${JSON.stringify(evictionPolicy)} is not a Redis eviction policy`,
+        `${shape}; the policies are ${ENCORE_EVICTION_POLICIES.map((policy) => `\`${policy}\``).join(", ")}`,
+      ),
+    ];
+  return [];
+}
+
+/** What a cluster row locks beside its name: its eviction policy, or that the app declares it elsewhere. */
+function clusterTerms(
+  names: EncoreNames,
+): { readonly evictionPolicy: string } | { readonly declared: "elsewhere" } {
+  const cluster: unknown = names.cluster;
+  if (isMap(cluster) && cluster["declared"] === "elsewhere") return { declared: "elsewhere" };
+  const policy = isMap(cluster) ? cluster["evictionPolicy"] : undefined;
+  return { evictionPolicy: typeof policy === "string" ? policy : DEFAULT_EVICTION_POLICY };
+}
+
 /** The adopted name of one subject, when `defineService({ encore })` writes one. */
 function adoptedOf(names: EncoreNames, kind: string, subject: string): unknown {
   if (kind === "service") return names.service;
   if (kind === "database") return names.database;
-  if (kind === "cluster") return names.cluster;
+  if (kind === "cluster") return isMap(names.cluster) ? names.cluster["name"] : names.cluster;
   const map = KINDS.find((row) => row.kind === kind)?.map;
   const entries: unknown = map === undefined ? undefined : names[map];
   return isMap(entries) && Object.hasOwn(entries, subject) ? entries[subject] : undefined;
@@ -200,6 +269,10 @@ export function encoreResourcesOf(
         "set `config.cache.driver: encore` for an environment in runway.yaml, or remove `cluster`",
       ),
     );
+
+  // An adopted cluster states the policy it runs with, or that the app declares it elsewhere: a policy is never
+  // assumed, because re-declaring an existing `noeviction` cluster as a cache would let Redis evict counters and locks.
+  if (names.cluster !== undefined) errors.push(...clusterRefusals(names.cluster));
 
   // An adopted name for a subject the service has no resource of is a typo or a stale row: refused, never ignored.
   for (const { kind, map } of KINDS) {
@@ -249,6 +322,7 @@ export function encoreResourcesOf(
       name,
       ...(row.class === undefined ? {} : { class: row.class }),
       ...(typeof adopted === "string" ? { adopted: true as const } : {}),
+      ...(row.kind === "cluster" ? clusterTerms(names) : {}),
     });
   }
 

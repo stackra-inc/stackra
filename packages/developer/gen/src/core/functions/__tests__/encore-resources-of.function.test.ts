@@ -11,6 +11,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); STA-2933; STA-2935.
  */
+import type { EncoreNames } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { buildManifest } from "#core/functions/build-manifest.function";
@@ -177,7 +178,7 @@ describe("encoreResourcesOf", () => {
         production: { cache: { driver: "encore" }, "config.secrets": { store: "encore" } },
       },
       encore: {
-        cluster: "academorix",
+        cluster: { name: "academorix-strict", evictionPolicy: "noeviction" },
         keyspaces: { "cache.sets": "pay/sets/:key" },
         secrets: { PAY_EVENTS_SIGNING_KEY: "PayEventsSigningKey" },
       },
@@ -188,18 +189,79 @@ describe("encoreResourcesOf", () => {
         .filter((row) => ["cluster", "keyspace", "secret"].includes(row.kind))
         .map((row) => [row.kind, row.subject, row.name, row.adopted ?? false]),
     ).toEqual([
-      ["cluster", "cache", "academorix", true],
+      ["cluster", "cache", "academorix-strict", true],
       ["keyspace", "cache.entries", "pay/cache-entries/:key", false],
       ["keyspace", "cache.sets", "pay/sets/:key", true],
       ["secret", "PAY_EVENTS_SIGNING_KEY", "PayEventsSigningKey", true],
       ["secret", "STACKRA_EVENTS_SIGNING_KEY", "STACKRA_EVENTS_SIGNING_KEY", false],
     ]);
+    // The adopted policy is locked on the row beside the name.
+    expect(section?.resources.find((row) => row.kind === "cluster")?.evictionPolicy).toBe(
+      "noeviction",
+    );
+  });
+
+  it("locks allkeys-lru on a derived cluster and records a cluster the app declares elsewhere", () => {
+    const encoreCache = { production: { cache: { driver: "encore" } } };
+    const derived = resourcesOf({ ...PRODUCER_IR, runwayConfig: encoreCache });
+    expect(derived.section?.resources.find((row) => row.kind === "cluster")).toEqual({
+      kind: "cluster",
+      subject: "cache",
+      name: "pay-cache",
+      evictionPolicy: "allkeys-lru",
+    });
+    const shared = resourcesOf({
+      ...PRODUCER_IR,
+      runwayConfig: encoreCache,
+      encore: { cluster: { name: "academorix", declared: "elsewhere" } },
+    });
+    expect(shared.errors).toEqual([]);
+    expect(shared.section?.resources.find((row) => row.kind === "cluster")).toEqual({
+      kind: "cluster",
+      subject: "cache",
+      name: "academorix",
+      adopted: true,
+      declared: "elsewhere",
+    });
+  });
+
+  it("refuses an adopted cluster that states no eviction policy, a policy Redis lacks, or a bare name", () => {
+    const encoreCache = { production: { cache: { driver: "encore" } } };
+    const refused = (cluster: unknown) =>
+      resourcesOf({
+        ...PRODUCER_IR,
+        runwayConfig: encoreCache,
+        encore: { cluster } as unknown as EncoreNames,
+      }).errors.map((error) => [error.code, error.subject]);
+    expect(refused({ name: "academorix" })).toEqual([
+      ["encore_name_invalid", "encore.cluster.evictionPolicy"],
+    ]);
+    expect(refused({ name: "academorix", evictionPolicy: "evict-all" })).toEqual([
+      ["encore_name_invalid", "encore.cluster.evictionPolicy"],
+    ]);
+    expect(
+      refused({ name: "academorix", declared: "elsewhere", evictionPolicy: "noeviction" }),
+    ).toEqual([["encore_name_invalid", "encore.cluster.evictionPolicy"]]);
+    expect(refused({ name: "academorix", declared: "here" })).toEqual([
+      ["encore_name_invalid", "encore.cluster.declared"],
+    ]);
+    expect(refused("academorix")).toEqual([["encore_name_invalid", "encore.cluster"]]);
+    const [missing] = resourcesOf({
+      ...PRODUCER_IR,
+      runwayConfig: encoreCache,
+      encore: { cluster: { name: "academorix" } } as unknown as EncoreNames,
+    }).errors;
+    expect(missing?.message).toContain("would re-declare it as `allkeys-lru`");
+    expect(missing?.fix).toContain('declared: "elsewhere"');
   });
 
   it("has no cluster, keyspace or secret without the encore cache driver and store, and refuses adopting one", () => {
     const { section, errors } = resourcesOf({
       ...PRODUCER_IR,
-      encore: { cluster: "academorix", secrets: { PAY_EVENTS_SIGNING_KEY: "PayEventsSigningKey" } },
+      encore: {
+        cluster: { name: "academorix", evictionPolicy: "allkeys-lru" },
+        secrets: { PAY_EVENTS_SIGNING_KEY: "PayEventsSigningKey" },
+      },
     });
     expect(
       section?.resources.some((row) => ["cluster", "keyspace", "secret"].includes(row.kind)),

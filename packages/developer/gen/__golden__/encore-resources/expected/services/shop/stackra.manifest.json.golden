@@ -337,7 +337,8 @@
         "kind": "cluster",
         "subject": "cache",
         "name": "academorix",
-        "adopted": true
+        "adopted": true,
+        "evictionPolicy": "allkeys-lru"
       },
       {
         "kind": "keyspace",

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitEncoreCache` and `usesEncoreCache`: a service gets `stackra-encore/<member>/cache.ts`
  *          only when runway selects `config.cache.driver: encore` for some environment; the file declares one
- *          `CacheCluster` (`allkeys-lru`) and the entries `StringKeyspace` and sets `StringSetKeyspace` under the names
+ *          `CacheCluster` (`allkeys-lru`, or the policy an adopted cluster states, `noeviction` included; or
+ *          `CacheCluster.named` for one the app declares elsewhere) and the entries `StringKeyspace` and sets `StringSetKeyspace` under the names
  *          the manifest's `encore` section records (derived `<member>-cache` and `<member>/cache-*\/:key`, or adopted),
  *          and hands `provideEncoreCache` closures that call each keyspace's own method; a package gets none.
  * Boundary: test only; runs on the billing IR fixture and the manifest built from it.
@@ -88,12 +89,31 @@ describe("emitEncoreCache", () => {
     const content =
       cacheOf(
         billing("encore", {
-          cluster: "academorix",
+          cluster: { name: "academorix", evictionPolicy: "allkeys-lru" },
           keyspaces: { "cache.entries": "billing/entries/:key", "cache.sets": "billing/sets/:key" },
         }),
       ) ?? "";
     expect(content).toContain('new CacheCluster("academorix", { evictionPolicy: "allkeys-lru" })');
     expect(content).toContain('{ keyPattern: "billing/entries/:key" }');
     expect(content).toContain('{ keyPattern: "billing/sets/:key" }');
+  });
+
+  it("declares an adopted noeviction cluster as noeviction, never as a cache", () => {
+    const content =
+      cacheOf(
+        billing("encore", { cluster: { name: "academorix-strict", evictionPolicy: "noeviction" } }),
+      ) ?? "";
+    expect(content).toContain(
+      'export const cacheCluster = new CacheCluster("academorix-strict", { evictionPolicy: "noeviction" });',
+    );
+    expect(content).not.toContain("allkeys-lru");
+  });
+
+  it("references a cluster the app declares elsewhere with CacheCluster.named, never re-declaring it", () => {
+    const content =
+      cacheOf(billing("encore", { cluster: { name: "academorix", declared: "elsewhere" } })) ?? "";
+    expect(content).toContain('export const cacheCluster = CacheCluster.named("academorix");');
+    expect(content).not.toContain("new CacheCluster(");
+    expect(content).not.toContain("evictionPolicy");
   });
 });
