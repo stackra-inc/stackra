@@ -3,7 +3,8 @@
  * Purpose: `lazyFetch`, one press of a lazy read: fetches `query` for `input` through the transport into the
  *          server-state cache under `[Query.key, input]`, so a `useQuery` of the same input shares the answer.
  * Boundary: internal to `useLazyQuery`; not exported from an entry. TanStack `fetchQuery`: a concurrent press of the same
- *           input shares one request. Without `reuseCached` every press fetches; without `retry` nothing is retried.
+ *           input shares one request. Without `reuseCached` every press fetches; without `retry` nothing is retried, whatever
+ *           the cache's default `retry` is.
  * Runtime: isomorphic
  * Governing contract: ADR 0079 (TanStack Query core); ADR 0260 (decision 4).
  */
@@ -45,5 +46,7 @@ export function lazyFetch<Q extends QueryRef>(
       runtime.transport.send(clientRequest(query, input, { signal })) as Promise<RefOutput<Q>>,
     ...(options.reuseCached === true ? {} : { staleTime: 0 }),
     ...fetchPolicyOf(options),
+    // The cache's default `retry` (3 in `QueryConfig`) is for background reads; a press does not inherit it.
+    retry: options.retry ?? false,
   });
 }
