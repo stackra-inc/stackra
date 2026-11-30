@@ -42,7 +42,43 @@ first, so CI is not affected; people and editors are.
 - **Apps touched**: none (the docs runbook text only)
 - **Services touched**: none
 - **Packages touched**: packages/tooling/vitest (new `./generated` entry), packages/developer/gen (refusal fix text),
-  and the authored `vitest.config.ts` of 110 members (test configuration only, not shipped)
+  and the authored `vitest.config.ts` of 110 members (test configuration only, not shipped);
+  those members: `packages/application/achievements`, `packages/application/actions`, `packages/application/ai`,
+  `packages/application/clients`, `packages/application/registry`, `packages/application/rules`,
+  `packages/application/segments`, `packages/commerce/fiscal`, `packages/commerce/ledger`,
+  `packages/commerce/loyalty-kit`, `packages/commerce/money`, `packages/commerce/payments`,
+  `packages/commerce/pricing`, `packages/commerce/shipping`, `packages/communication/integrations`,
+  `packages/communication/notifications`, `packages/communication/versioning`, `packages/communication/webhooks`,
+  `packages/cross-cutting/analytics`, `packages/cross-cutting/seo`, `packages/data/assets`, `packages/data/content`,
+  `packages/data/database`, `packages/data/data-maintenance`, `packages/data/data-transfer`,
+  `packages/data/documents`, `packages/data/filesystem`, `packages/data/media`, `packages/data/model`,
+  `packages/data/reports`, `packages/data/search`, `packages/data/state-machine`, `packages/data/storage`,
+  `packages/design-system/icons`, `packages/design-system/showcase`, `packages/design-system/tokens`,
+  `packages/design-system/ui`, `packages/developer/brand-kit`, `packages/developer/cli`,
+  `packages/developer/coding-standard`, `packages/developer/devtools-kit`, `packages/developer/mcp`,
+  `packages/developer/renderers`, `packages/developer/repo-checks`, `packages/developer/runway`,
+  `packages/developer/skills`, `packages/developer/vite-plugin`, `packages/experience/builder`,
+  `packages/experience/collaboration`, `packages/experience/experience`, `packages/experience/native-card-terminal`,
+  `packages/experience/native-cash-drawer`, `packages/experience/native-customer-display`,
+  `packages/experience/native-receipt-printer`, `packages/experience/native-scale`,
+  `packages/experience/native-share`, `packages/experience/native-spotlight`, `packages/experience/navigation`,
+  `packages/experience/panel`, `packages/experience/peripherals`, `packages/experience/platform`,
+  `packages/experience/shortcuts`, `packages/foundation/calendar`, `packages/foundation/config`,
+  `packages/foundation/container`, `packages/foundation/contracts`, `packages/foundation/errors`,
+  `packages/foundation/events`, `packages/foundation/i18n`, `packages/foundation/logger`,
+  `packages/foundation/market-packs`, `packages/foundation/support`, `packages/foundation/transport`,
+  `packages/foundation/validation`, `packages/infrastructure/infra-aws`, `packages/infrastructure/infra-aws-runtime`,
+  `packages/infrastructure/infra-cloudflare`, `packages/infrastructure/infra-gcp`,
+  `packages/infrastructure/infra-github`, `packages/infrastructure/infra-identity`,
+  `packages/infrastructure/infra-mobile`, `packages/infrastructure/infra-observability`,
+  `packages/infrastructure/infra-tools`, `packages/runtime/app`, `packages/runtime/cache`, `packages/runtime/devices`,
+  `packages/runtime/locking`, `packages/runtime/outbox`, `packages/runtime/queue`, `packages/runtime/realtime`,
+  `packages/runtime/sandbox`, `packages/runtime/scheduler`, `packages/runtime/workflow`,
+  `packages/security/access-log`, `packages/security/consent`, `packages/security/csp`,
+  `packages/security/entitlements`, `packages/security/iam`, `packages/security/identity`,
+  `packages/security/licensing`, `packages/security/privacy`, `packages/security/scope`, `packages/security/tenancy`,
+  `packages/state/coordinator`, `packages/state/feature-flags`, `packages/state/query`, `packages/state/settings`,
+  `packages/state/state`, `packages/state/theming`.
 - **Public contract change**: additive. `@stackra/vitest-config` gains the `./generated` export with
   `loadGeneratedConfig(url, warn?)`. Gen's `shim_authored` fix text for Vitest changes; its code and subject do not.
 - **Cross-service events**: none
