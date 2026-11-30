@@ -30,6 +30,7 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `.`         | `updateFeed(member)`                                                                                                                                        | the desktop update feed of the build's environment, or `null` in dev                                                                                                   |
 | `.`         | `parseRunway(kind, document, source?)`                                                                                                                      | check a parsed runway against its version 3 schema                                                                                                                     |
 | `.`         | `checkPlacement(root, members)`                                                                                                                             | every topology placement failure, for `stackra validate`                                                                                                               |
+| `.`         | `plannedExtensions(services, environment, members?)`, `createExtensionsScript(extensions)` | the approved Postgres extensions a server's services name, and the idempotent psql script the infra runs with the admin login before migrations, in `template1` and every database (ADR 0160 note of 2026-11-26) |
 | `.`         | `poolMaxOf(root, service, member, environment)`                                                                                                             | one instance's share of the service's `poolBudget`, handed over as `DATABASE_POOL_MAX` (ADR 0473)                                                                      |
 | `.`         | `previewDatabaseOf(root, branch)`, `previewSeedStep(database, product)`, `PreviewDatabaseBrancher`, `PreviewDatabaseSource`                                 | how a pull request's preview gets its database (seed pack or Neon branch), its seed command, and the branching port                                                    |
 | `.`         | `checkRegions(root)`, `regionsOf(root, environment)`                                                                                                        | region failures for `stackra validate`; an environment's resolved regions                                                                                              |
@@ -55,7 +56,7 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `./node`    | `screenshotCaptureJob(request)`, `runScreenshotCapture`, `SCREENSHOT_CAPTURE_DEFAULTS`, `ScreenshotCaptureJob`, …                                           | the store-screenshot capture job on a Mac CI runner                                                                                                                    |
 | `./node`    | `smokePreview(request)`, `PlaywrightSmokeDriver`, `MaestroSmokeDriver`, `ElectronSmokeDriver`, `SmokePreviewRequest`                                        | the smoke step after a preview deploy (STA-265); the `SmokeDriver` port and smoke types are `.`'s                                                                      |
 | `./node`    | `launchCheckJob(request)`, `runLaunchCheck`, `LAUNCH_CHECK_DEFAULTS`, `LaunchCheckJob`, `LaunchCheckRequest`                                                | the mobile launch check: Maestro flows on a CI simulator or emulator (STA-265)                                                                                         |
-| `./node`    | `publishProduct(request)`, `pullRequestPreviewHost(product, n)`, `PULL_REQUEST_PREVIEW_SETTINGS`, `ProductPublishRequest`, `ProductPublishResult`                                                                                  | the publish step: bundles to R2, platform `host:`/`wellknown:` rows, the `release:` pointer or the canary                                                              |
+| `./node`    | `publishProduct(request)`, `pullRequestPreviewHost(product, n, zone)`, `PULL_REQUEST_PREVIEW_SETTINGS`, `ProductPublishRequest`, `ProductPublishResult`                                                                                  | the publish step: bundles to R2, platform `host:`/`wellknown:` rows, the `release:` pointer or the canary                                                              |
 | `./node`    | `publishShell`, `promoteCanary`, `canaryVerdict`, `EDGE_PUBLISH_SETTINGS`, `EdgeCanary`, `CanarySample`, …                                                  | the shell canary list and health-gated promotion of release and shell canaries                                                                                         |
 | `./node`    | `checkShellCompatibility(request)`, `checkOpsReview(review)`                                                                                                | the shell compatibility gate and the ops second-reviewer gate                                                                                                          |
 | `./node`    | `platformRows`, `readBundles`, `uploadBundle`, `bundleSurfaces`                                                                                             | the publish step's parts: rows from the root runway, built bundles, the R2 upload, the surfaces that bundle                                                            |
@@ -82,6 +83,17 @@ root runway states where members run: providers, destinations, shared pools, def
 `topology`. In a grouped environment every service member sits in exactly one group, or in the `default` group;
 `checkPlacement` reports what is not. `checkRequires(root, service)` reports each `valkey` requirement that no environment's
 cache driver serves (`config.cache.driver`, in the member or the root's `defaults.service.config`).
+`checkActionStores(root, service, manifest)` reports each deployed environment (`preview`, `staging`, `production`)
+that keeps an action store the member's generated manifest binds (`actions.IdempotencyStore`,
+`actions.RateLimitStore`) in `memory`: set `config.actions.stores.idempotency` and `.rateLimit` to `postgres` or
+`valkey`, in the member or the root's `defaults.service.config`, and to a driver the manifest lists as a candidate of
+the port (`postgres` comes with `@stackra/database`). `@stackra/actions` refuses the same thing at boot, where gen's
+`#stackra/runway-config` delivers these values (STA-2798).
+
+A `config` block never sets a field only the runtime may set: `checkRuntimeOnlyConfig(document, fields)` reports each
+one, where `fields` are the `env` rows that the manifests the files configure map to a safety-critical variable
+(`runtimeOnlyFields`, or `runtimeOnlyFieldsOf(root)` from `./node`). The running environment (`STACKRA_ENVIRONMENT`)
+is the first such field: it comes from the platform or the runtime, never from a runway file (STA-2844).
 
 A `config` block never sets a field only the runtime may set: `checkRuntimeOnlyConfig(document, fields)` reports each
 one, where `fields` are the `env` rows that the manifests the files configure map to a safety-critical variable
@@ -335,9 +347,9 @@ capture job's runner it runs before `runScreenshotCapture`, from the same build.
 2. Builds the platform rows (`platformRows`): a `host:<hostname>` row (product, surface, home region, status, realm,
    canonical host) for every `host` and `hosts` entry of every web surface, and the app-link files
    (`wellknown:<host>:apple-app-site-association`, `wellknown:<host>:assetlinks.json`) of every mobile app on its
-   `identity.links` hosts. A host name is relative to `environments.<env>.domains.zone` (`console.mezzora` →
-   `console.mezzora.figentra.com`, D9) unless it already ends in that zone or ends in `.` (a product's own domain,
-   `mezzora.com.`); every host of a surface names the canonical one (D2). The home region is the request's, else the
+   `identity.links` hosts. A host name is relative to `environments.<env>.domains.zone` (`console.bistro` →
+   `console.bistro.figentra.com`, D9) unless it already ends in that zone or ends in `.` (a product's own domain,
+   `bistro.example.`); every host of a surface names the canonical one (D2). The home region is the request's, else the
    environment's first. Apple team ids and Android certificate fingerprints are request data (`appLinks`).
 3. Reads each bundle surface's one built bundle (`<bundleDir>/<surface>/<version>/bundle.manifest.json`, written by
    `stackra.bundleConfig`), and the `ops` bundle when the product sets `surfaces.ops.contributes` (`buildProduct`
@@ -368,10 +380,10 @@ so a preview nobody pushes to cleans itself up:
 
 | Row                                | Holds                                                                                              |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `host:<product>-pr-<n>.figentra.cloud` | an `EdgeHostRow` (product, surface `console`, region, status, realm, canonical) plus `pullRequest` |
+| `host:<product>-pr-<n>.<zone>`      | an `EdgeHostRow` (product, surface `console`, region, status, realm, canonical) plus `pullRequest` |
 | `release:<product>:console:pr-<n>` | the console's `EdgeRelease`, written directly: a preview has no canary                             |
 
-The answer's `host` is `<product>-pr-<n>.figentra.cloud` (`pullRequestPreviewHost(product, n)`): the product is in the label because every product repository numbers its pull requests from 1, and the publish refuses a host row another product already holds (ADR 0289's 2026-11-09 note). No app-link file and no ops review run,
+The answer's `host` is `<product>-pr-<n>.<zone>` (`pullRequestPreviewHost(product, n, zone)`), where the zone is the root runway's `environments.preview.domains.pullRequestZone` (a publish without it is refused): the product is in the label because every product repository numbers its pull requests from 1, and the publish refuses a host row another product already holds (ADR 0289's 2026-11-09 note). No app-link file and no ops review run,
 and the shared `preview` environment's rows are untouched. The router Worker that serves the host (`/api/*` to the
 Encore Cloud preview, the console at `/`) is not built here; the asset-store objects are not expired (a bucket
 lifecycle rule is infrastructure's).
@@ -382,7 +394,7 @@ workflows that call these functions.
 
 ## Dev lanes and the repository index
 
-`environments.dev.lanes.repos` is the one repository index table (`os: 0, commerce: 1, …, academorix: 7`; no two
+`environments.dev.lanes.repos` is the one repository index table (`os: 0, commerce: 1, …, academy: 7`; no two
 repositories share an index) and `lanes.worktrees` the lanes per repository (default 10): lane = index × worktrees +
 worktree, and every dev port moves by lane × `portStep`. `checkPorts(root, members)` walks every lane of the table over
 the root's dev infra ports (gateway, Encore dashboard, Postgres, otel UI, …; a block with `perLane: false` is one
@@ -392,6 +404,40 @@ shared port) and each member's dev ports (service, web, docs, dev console, Elect
 ```ts
 checkPorts(root, { console: consoleRunway }); // [] when every effective port has one owner
 ```
+
+## The dev compose
+
+`environments.dev.infra` names what `stackra dev` runs beside the code. `gateway` and `postgres` are Encore's own
+(`encore run` starts them). Every other block is one container of the dev compose: `devComposeOf(input)` plans it from
+the block's `kind` (the block name when absent, `DEV_INFRA_KINDS`) or, for any other image, its own `containerPorts`.
+Each port is the host port, written in the runway so `checkPorts` sees it, moved by lane × `portStep` unless
+`perLane: false`; every container is published on 127.0.0.1 only and runs without a credential.
+
+| Kind        | Ports                             | A member's run gets                                                                    |
+| ----------- | --------------------------------- | -------------------------------------------------------------------------------------- |
+| `valkey`    | `port` (6379)                     | `CACHE_`, `LOCKING_`, `QUEUE_BROKER_`, `REALTIME_` and `ACTIONS_VALKEY_URL`            |
+| `seaweedfs` | `port` (8333); `buckets` made     | `AWS_ENDPOINT_URL_S3`, for the `s3` disk; a placeholder key pair only without an AWS credential |
+| `mailpit`   | `smtpPort` (1025), `uiPort` (8025) | `SMTP_HOST`, `SMTP_PORT`; the inbox at the `uiPort`                                   |
+| `clamav`    | `port` (3310); one for every lane | nothing: `MediaConfig.clamav` already reads 127.0.0.1:3310                             |
+| `otel-lgtm` | `grpcPort`, `httpPort`, `uiPort`  | `OTEL_EXPORTER_OTLP_ENDPOINT`                                                          |
+
+```yaml
+environments:
+  dev:
+    infra:
+      valkey: { image: "valkey/valkey:8.1@sha256:…", port: 6379 }
+      seaweedfs: { image: "chrislusf/seaweedfs:4.45@sha256:…", port: 8333, buckets: [acme-files] }
+      mailpit: { image: "axllent/mailpit:v1.31.6@sha256:…", smtpPort: 1025, uiPort: 8025 }
+      clamav: { image: "clamav/clamav:1.5.3@sha256:…", port: 3310 }
+      otel-lgtm: { image: "grafana/otel-lgtm:0.37.0@sha256:…", grpcPort: 4317, httpPort: 4318, uiPort: 3000, when: opt-in }
+```
+
+A missing image or port, an unknown kind, a bad bucket name or two blocks that give one variable is a `DevInfraIssue`,
+and nothing is planned; an image without a digest is a warning. Object storage is SeaweedFS because MinIO publishes no
+community image any more. It has no identity configured, so it takes any signature: a developer's own AWS credential
+(a profile, SSO) signs for it, and its placeholder key pair is returned apart as `fallbackCredentials`, never in `env`,
+so a global `AWS_ACCESS_KEY_ID` never shadows that credential for the run's other AWS clients. `writeDevFacts` writes the gateway's and each container's address into the dev facts, so a
+`from-port: valkey` var resolves.
 
 ## Regions and clouds
 
@@ -486,6 +532,8 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 | `runway secrets decrypt --scope <s> [--dir <d>] [--names A,B]` | One figentra/secrets scope (ADR 0525), decrypted with the job's own Cloud KMS identity from the ciphertext `.github/actions/secrets-decrypt` downloads, masked and exported into `GITHUB_ENV`; names only on output, and it refuses to run without `GITHUB_ENV` | 0; throws on a bad scope, a missing name or a refused key |
 | `runway env check` | Every environment name (manifest `env` rows, member `secrets:`, the `names:` of a `secrets-decrypt` step) has a sops scope (`products/<project>/<dev\|staging\|production>`; a preview reads dev's); a raw read of an undeclared name warns. Names only, no login | 1 on an error |
 | `runway env check --values --env <env>` | CI only: each declared name of `<env>`, read from the job's environment after `secrets-decrypt`, checked against its rules; prints names, the scope, pass or the broken rule and a SHA-256 prefix, never a value | 1 on an error |
+| `runway evidence <env> --target <t> --sha <sha> [--member <m>] [--previous <record>]` | The approvals bot's evidence for one deploy job (ADR 0533): `rollout`, and `destructive` from gen's migration classes against the `runway-migrations` record of the environment's last successful deploy; writes `runway-evidence-<env>[-<m>].json` | 0; 2 on a bad option or record |
+| `runway migrations:record <env> --target <t> --sha <sha> [--member <m>]` | After the deploy step succeeded: the `<member>:<id>` keys of the migrations it applied, `runway-migrations-<env>[-<m>].json`, the next evidence's `--previous` | 0; 2 on a bad option |
 | `runway env orphans <env> [--dir <d>]` | CI only: warns on each name in `<env>`'s sops scope (its ciphertext file names under `<d>`, default `.secrets`) that no code declares; decrypts nothing | 0 |
 
 Approvals and "CI only" are proved by the job's GitHub OIDC token (`proveGithubJob`, audience `stackra-runway`), never

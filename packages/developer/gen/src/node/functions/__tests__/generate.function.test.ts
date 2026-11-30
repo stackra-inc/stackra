@@ -16,11 +16,14 @@
  *          is reported by a check run and deleted by a write run (STA-2062); a service's migrations are locked in its
  *          manifest, a new one after them, an edit to a locked one is refused with nothing written, a manifest
  *          missing its lock is stale, a malformed lock is refused, and a package's own migrations are checked but
- *          never locked (STA-2160).
+ *          never locked (STA-2160); and a service with no migration gets an empty `.stackra/migration-safety.json`,
+ *          which also replaces one left after the last migration is gone, so a missing file means gen has not run
+ *          (STA-2866); and an app whose `src/` holds the `functions/` and `constants/` groups generates clean
+ *          (STA-2937).
  * Boundary: test only; writes the shop fixture under `.cache/` and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); ADR 0295 (decision 5); ADR 0159
- *                     (2026-10-23 note: the SHA-256 lock); STA-2160.
+ *                     (2026-10-23 note: the SHA-256 lock); STA-2160; ADR 0294 (amendment of 2026-11-30, STA-2937).
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -200,6 +203,29 @@ describe("generate's root Vitest shim (STA-1296)", () => {
     expect(readFileSync(join(root, "vitest.config.ts"), "utf8")).toBe(authored);
     expect(existsSync(join(root, ".stackra/vitest.config.ts"))).toBe(true);
   });
+
+  it("keeps an authored root vitest.config.ts that loads the generated config at run time (STA-2939)", async () => {
+    const authored =
+      'import { loadGeneratedConfig } from "@stackra/vitest-config/generated";\n' +
+      'import { mergeConfig } from "vitest/config";\n\n' +
+      'const generated = await loadGeneratedConfig(new URL("./.stackra/vitest.config.ts", import.meta.url));\n\n' +
+      "export default mergeConfig(generated, { test: { testTimeout: 10_000 } });\n";
+    const root = writeFixtureMember("shop", { ...SHOP_SOURCES, "vitest.config.ts": authored });
+    const result = await generate(root);
+    expect(result.errors).toEqual([]);
+    expect(readFileSync(join(root, "vitest.config.ts"), "utf8")).toBe(authored);
+    expect(existsSync(join(root, ".stackra/vitest.config.ts"))).toBe(true);
+  });
+
+  it("names loadGeneratedConfig in the fix of a refused root vitest.config.ts (STA-2939)", async () => {
+    const root = writeFixtureMember("shop", {
+      ...SHOP_SOURCES,
+      "vitest.config.ts": "export default {};\n",
+    });
+    const [refused] = (await generate(root)).errors;
+    expect(refused?.fix).toContain("loadGeneratedConfig");
+    expect(refused?.fix).toContain("@stackra/vitest-config/generated");
+  });
 });
 
 describe("generate's tool configs and code hatches (STA-1306)", () => {
@@ -296,6 +322,37 @@ describe("generate's v2 services (authored src/main.ts, until STA-344)", () => {
     expect(existsSync(stale)).toBe(false);
   });
 
+  /** runway reads a missing file as "gen has not run", so a service with no migration says so with no rows. */
+  it("writes an empty migration-safety.json for a service with no migration", async () => {
+    const root = exampleService(true);
+    const file = join(root, ".stackra/migration-safety.json");
+    expect((await generate(root)).changed).toContain(".stackra/migration-safety.json");
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+      schema: "stackra.migration-safety/v1",
+      migrations: [],
+    });
+  });
+
+  /** runway would class migrations that are gone, so a leftover safety file is rewritten without them. */
+  it("reports, then rewrites, a migration-safety.json left over after the last migration is gone", async () => {
+    const root = exampleService(true);
+    const stale = join(root, ".stackra/migration-safety.json");
+    mkdirSync(dirname(stale), { recursive: true });
+    const gone = {
+      schema: "stackra.migration-safety/v1",
+      migrations: [
+        { id: "example.0001_gone", destructive: true, files: ["0001_example_0001_gone"] },
+      ],
+    };
+    writeFileSync(stale, JSON.stringify(gone));
+    expect((await generate(root, { check: true })).changed).toContain(
+      ".stackra/migration-safety.json",
+    );
+    expect(JSON.parse(readFileSync(stale, "utf8"))).toEqual(gone);
+    expect((await generate(root)).changed).toContain(".stackra/migration-safety.json");
+    expect(JSON.parse(readFileSync(stale, "utf8"))).toMatchObject({ migrations: [] });
+  });
+
   it("still refuses a v3 service that does not declare what its generated files import", async () => {
     const result = await generate(exampleService(false));
     expect(result.errors.map((error) => error.code)).not.toEqual([]);
@@ -349,6 +406,30 @@ describe("generate's Expo config shim (STA-768)", () => {
       'export { default } from "./.stackra/app.config";',
     );
     expect((await generate(root)).errors).toEqual([]);
+  });
+});
+
+/** The app groups of plain functions and fixed values (ADR 0294 amendment of 2026-11-30, STA-2937). */
+const APP_FUNCTIONS_AND_CONSTANTS: Readonly<Record<string, string>> = {
+  "src/constants/greeting.constant.ts": 'export const GREETING_PREFIX = "Hello";\n',
+  "src/functions/format-greeting.function.ts": [
+    'import { GREETING_PREFIX } from "../constants/greeting.constant";',
+    "",
+    "export function formatGreeting(name: string): string {",
+    "  return `${GREETING_PREFIX}, ${name}`;",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("generate's app groups functions/ and constants/ (STA-2937)", () => {
+  it("generates an app whose src/ holds functions/ and constants/, and a second run changes nothing", async () => {
+    const root = writeFixtureMember("mobile", { ...IOS_APP, ...APP_FUNCTIONS_AND_CONSTANTS });
+    expect((await generate(root)).errors).toEqual([]);
+    const again = await generate(root);
+    expect(again.errors).toEqual([]);
+    expect(again.changed).toEqual([]);
+    expect((await generate(root, { check: true })).errors).toEqual([]);
   });
 });
 

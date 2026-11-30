@@ -6,7 +6,11 @@
 #          `sha256sums.txt` of the published tarballs, to each GitHub release it created. A Trivy filesystem scan of
 #          the lockfile blocks the publish on a critical vulnerability that has a fix (ADR 0174). Every tarball
 #          is made by `pnpm publish` (or `pnpm pack` for the dry run), so the workspace `.pnpmfile.mjs` beforePacking
-#          hook strips the repo-only `imports` map and `@stackra/source` condition first.
+#          hook strips the repo-only `imports` map and `@stackra/source` condition first. With `pack-check`, the caller's
+#          command reads every tarball that would be published before anything is (STA-2876). `latest` is all or
+#          nothing (STA-2938): versions publish under the `staged` dist-tag, and `latest` moves only once every public
+#          package and every workspace dependency its published manifest pins is on the registry and the
+#          `install-smoke` packages install at the release version; they are then installed again as `@latest`.
 # Boundary: publishes only to `registry`; never to npmjs (the optional mirror of ADR 0453 decision 16 is off and not
 #           built here) and never with a long-lived token. Selecting what is published is the caller's (`build-args`).
 # Runtime: GitHub Actions
@@ -20,7 +24,7 @@
 #          that one name (ADR 0453 decision 6, the workflow-run form), masks it and passes it as NODE_AUTH_TOKEN;
 #          `~/.npmrc` names the variable, never the value. The registry matches the CALLING workflow, ref and
 #          environment, so the trusted publisher row names the caller (`release.yml`, `refs/heads/main`, `release`).
-# Governing contract: ADR 0453 (decisions 6, 7 and 9); ADR 0168; ADR 0174; ADR 0177 (PK4, PK5); ADR 0019.
+# Governing contract: ADR 0453 (decisions 6, 7 and 9); ADR 0168; ADR 0174; ADR 0177 (PK4, PK5); ADR 0019; STA-2938.
 # Owner: release-operations
 name: Runway npm
 
@@ -43,6 +47,21 @@ on:
         description: Pack and run `pnpm -r publish --dry-run` instead of the version PR and the publish.
         type: boolean
         default: false
+      pack-check:
+        description: >-
+          A command run with the path of every tarball that would be published (`pnpm pack` of each package with
+          "private" not true) as its last arguments, after the build and before the dry run, the version PR or the
+          publish; a non-zero exit stops the job, so nothing is published. Space-separated words, no quoting. Empty
+          (the default): no check.
+        type: string
+        default: ""
+      install-smoke:
+        description: >-
+          Space-separated public workspace package names a throwaway consumer installs from `registry` after a publish:
+          at the release version before `latest` moves (a failure leaves `latest` where it was), then as `@latest`.
+          Empty (the default): no install smoke; the registry closure check still runs (STA-2938).
+        type: string
+        default: ""
       registry:
         description: >-
           The npm-compatible registry packages publish to, an https URL ending in /. The caller passes its root
@@ -166,6 +185,27 @@ jobs:
           # shellcheck disable=SC2086 # word splitting of the argument list is the point
           pnpm turbo run build $BUILD_ARGS
 
+      # STA-2876: the caller's content check reads exactly what would be published (the same `pnpm pack`, so the same
+      # beforePacking hook) before the dry run, the version PR or the publish.
+      - name: Tarball check
+        if: inputs.pack-check != ''
+        env:
+          PACK_CHECK: ${{ inputs.pack-check }}
+        run: |
+          set -euo pipefail
+          packs="$RUNNER_TEMP/packs"
+          mkdir -p "$packs"
+          pnpm -r ls --depth -1 --json |
+            jq -r '.[] | select(.private != true) | .path' |
+            while IFS= read -r dir; do
+              (cd "$dir" && pnpm pack --pack-destination "$packs" > /dev/null)
+            done
+          mapfile -t tarballs < <(find "$packs" -name '*.tgz' | sort)
+          [ "${#tarballs[@]}" -gt 0 ] || { echo "::error title=pack-check::no tarball was packed"; exit 1; }
+          read -ra check <<< "$PACK_CHECK"
+          echo "${#tarballs[@]} tarballs: ${check[*]}"
+          "${check[@]}" "${tarballs[@]}"
+
       - name: Registry
         env:
           REGISTRY: ${{ inputs.registry }}
@@ -176,41 +216,194 @@ jobs:
           # shellcheck disable=SC2016 # the literal ${…} is the point
           printf '//%s:_authToken=${NODE_AUTH_TOKEN}\n' "$host" >> ~/.npmrc
           # The one script `changeset publish` is replaced by, so each package gets its own short-lived token.
+          # STA-2938 (0.33.1 left `latest` of @stackra/app pinning csp, identity and settings at a version that was
+          # never published): a release is all or nothing for `latest`. The script refuses before the first publish
+          # when a public package depends on a workspace package that is never published, publishes every version
+          # under the `staged` dist-tag, then checks the closure on the registry (every public package at its version,
+          # every workspace dependency each published manifest pins), installs the `install-smoke` packages at the
+          # release version in a throwaway consumer, and only then moves `latest`, and finally installs them again as
+          # `@latest`. A run that stops anywhere before the move leaves `latest` on the last complete release; a re-run
+          # skips what is published, tags what the stopped run published but never pushed a tag for, and finishes the
+          # move.
           cat > "$RUNNER_TEMP/registry-publish.sh" <<'SH'
           set -euo pipefail
           # A stalled TLS handshake waited curl's 300 s default and failed run 40891451236: bound each call and
           # retry the transient failures (timeouts, 429, 5xx); a 404 still answers at once.
           curl() { command curl --connect-timeout 20 --max-time 90 --retry 4 --retry-delay 5 "$@"; }
-          host="${REGISTRY#https://}"
+          host="${REGISTRY#*://}"
+          stage=staged
+          work="$(mktemp -d)"
           # changesets/action v2 reads the published tags from the NDJSON file it names in CHANGESETS_OUTPUT, not from
           # stdout: an absent file left 0.2.0 (run 41166821024) without tags or GitHub releases. Created empty first.
           : > "$CHANGESETS_OUTPUT"
-          pnpm -r ls --depth -1 --json |
-            jq -r '.[] | select(.private != true) | [.name, .version, .path] | @tsv' |
-            while IFS=$'\t' read -r name version dir; do
-              encoded="${name/\//%2f}"
-              # Versions are immutable (ADR 0453 decision 7): one already there is skipped, never republished.
-              if curl -fsS -o /dev/null "${REGISTRY}${encoded}/${version}"; then
-                echo "skip ${name}@${version}: already on the registry"
+
+          encode() { printf '%s' "${1/\//%2f}"; }
+          exact() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; }
+          on_registry() { curl -fsS -o /dev/null "${REGISTRY}$(encode "$1")/$2" 2> /dev/null; }
+          # Per package: a GitHub ID token exchanged for a publish token bound to that one name (ADR 0453 decision 6),
+          # masked and exported as NODE_AUTH_TOKEN. A global, never a command substitution, so the masks reach the log.
+          exchange() {
+            local id_token
+            id_token="$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -r '.value')"
+            echo "::add-mask::${id_token}"
+            NODE_AUTH_TOKEN="$(curl -fsS -X POST -H "Authorization: Bearer ${id_token}" \
+              "${REGISTRY}-/npm/v1/oidc/token/exchange/package/$(encode "$1")" | jq -r '.token')"
+            echo "::add-mask::${NODE_AUTH_TOKEN}"
+            export NODE_AUTH_TOKEN
+          }
+          # The workspace dependencies a manifest declares for its consumers (devDependencies are never installed).
+          internal() {
+            jq -r '[.dependencies, .optionalDependencies, .peerDependencies] | map(. // {}) | add | to_entries[]
+              | [.key, .value] | @tsv' "$@" |
+              while IFS=$'\t' read -r dep spec; do
+                [ -z "${ws_version[$dep]+set}" ] || printf '%s\t%s\n' "$dep" "$spec"
+              done
+          }
+          # A throwaway consumer outside the repository installs `specs` from the registry, scripts off, with no
+          # minimum release age (the versions are minutes old) and a HOME of its own, so the runner's ~/.npmrc and
+          # its token reference are never read.
+          smoke() {
+            local label="$1" dir scope
+            shift
+            dir="$(mktemp -d)"
+            mkdir "$dir/home"
+            printf '{"name":"release-install-smoke","private":true}\n' > "$dir/package.json"
+            for scope in $(printf '%s\n' "$@" | sed -n 's|^\(@[^/]*\)/.*|\1|p' | sort -u); do
+              printf '%s:registry=%s\n' "$scope" "$REGISTRY" >> "$dir/.npmrc"
+            done
+            if ! (cd "$dir" && HOME="$dir/home" pnpm add --ignore-scripts --config.minimum-release-age=0 "$@"); then
+              echo "::error title=Install smoke::installing ${*} (${label}) from ${REGISTRY} failed"
+              return 1
+            fi
+            echo "::notice title=Install smoke::${*} (${label}) installs from ${REGISTRY}"
+          }
+
+          declare -A ws_version=() ws_private=()
+          public=()
+          while IFS=$'\t' read -r name version private dir; do
+            ws_version[$name]="$version"
+            ws_private[$name]="$private"
+            [ "$private" = true ] || public+=("${name}"$'\t'"${version}"$'\t'"${dir}")
+          done < <(pnpm -r ls --depth -1 --json | jq -r '.[] | [.name, .version, (.private // false | tostring), .path] | @tsv')
+          [ "${#public[@]}" -gt 0 ] || { echo "::error title=Release::no public package in the workspace"; exit 1; }
+
+          # 1. Before anything is published: every workspace dependency of a public package is published too, and one
+          #    pinned outside the workspace protocol names a version this release publishes or the registry has.
+          refused=0
+          for row in "${public[@]}"; do
+            IFS=$'\t' read -r name version dir <<< "$row"
+            while IFS=$'\t' read -r dep spec; do
+              if [ "${ws_private[$dep]}" = true ]; then
+                echo "::error title=Release closure::${name}@${version} depends on ${dep}, a private workspace package that is never published"
+                refused=1
+              elif [[ "$spec" != workspace:* ]] && exact "$spec" && [ "$spec" != "${ws_version[$dep]}" ] &&
+                ! on_registry "$dep" "$spec"; then
+                echo "::error title=Release closure::${name}@${version} pins ${dep}@${spec}, which this release does not publish and the registry does not have"
+                refused=1
+              fi
+            done < <(internal "$dir/package.json")
+          done
+          [ "$refused" -eq 0 ] || { echo "::error title=Release::refused before publishing anything"; exit 1; }
+
+          # 2. Publish every version not yet on the registry under `staged`; `latest` does not move here.
+          #    The checkout holds every tag of origin (fetch-depth 0), so a version on the registry without its tag
+          #    was published by a run that stopped before changesets/action pushed the tags (a publish failure, the
+          #    closure check or the install smoke). It is not republished, but it is tagged and gets its git-tag event
+          #    like a new publish, so the re-run that finishes the release also gives it its tag, its GitHub release,
+          #    the signed SBOM and sha256sums.txt (the `sbom` job reads the same list).
+          for row in "${public[@]}"; do
+            IFS=$'\t' read -r name version dir <<< "$row"
+            tag="${name}@${version}"
+            # Versions are immutable (ADR 0453 decision 7): one already there is skipped, never republished.
+            if on_registry "$name" "$version"; then
+              if git rev-parse -q --verify "refs/tags/${tag}" > /dev/null; then
+                echo "skip ${tag}: already on the registry and tagged"
                 continue
               fi
-              id_token="$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-                "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -r '.value')"
-              echo "::add-mask::${id_token}"
-              NODE_AUTH_TOKEN="$(curl -fsS -X POST -H "Authorization: Bearer ${id_token}" \
-                "${REGISTRY}-/npm/v1/oidc/token/exchange/package/${encoded}" | jq -r '.token')"
-              echo "::add-mask::${NODE_AUTH_TOKEN}"
-              export NODE_AUTH_TOKEN
-              (cd "$dir" && pnpm publish --no-git-checks --access public --provenance --registry "$REGISTRY")
+              echo "skip ${tag}: already on the registry, not tagged; tagging it (an earlier run stopped before its tags were pushed)"
+            else
+              exchange "$name"
+              (cd "$dir" && pnpm publish --no-git-checks --access public --provenance --tag "$stage" --registry "$REGISTRY")
               unset NODE_AUTH_TOKEN
-              # A tag left by an earlier run that published nothing is kept (run 40896627689); a new one is
-              # annotated, so it carries its tagger and date (changesets/action has set the git user).
-              git rev-parse -q --verify "refs/tags/${name}@${version}" >/dev/null || git tag -a "${name}@${version}" -m "${name}@${version}"
-              # One git-tag event per publish: the action pushes the tag and creates the GitHub release from it.
-              jq -nc --arg tag "${name}@${version}" --arg name "$name" '{type: "git-tag", tag: $tag, packageName: $name}' \
-                >> "$CHANGESETS_OUTPUT"
-              echo "New tag: ${name}@${version}"
-            done
+            fi
+            # A tag left by an earlier run that published nothing is kept (run 40896627689); a new one is
+            # annotated, so it carries its tagger and date (changesets/action has set the git user).
+            git rev-parse -q --verify "refs/tags/${tag}" > /dev/null || git tag -a "${tag}" -m "${tag}"
+            # One git-tag event per version this run publishes or tags: the action pushes the tag and creates the
+            # GitHub release from it.
+            jq -nc --arg tag "$tag" --arg name "$name" '{type: "git-tag", tag: $tag, packageName: $name}' \
+              >> "$CHANGESETS_OUTPUT"
+            echo "New tag: ${tag}"
+          done
+
+          # 3. The closure, read back from the registry: every public package at its version, and every workspace
+          #    dependency its published manifest pins exactly is there too.
+          missing=0
+          for row in "${public[@]}"; do
+            IFS=$'\t' read -r name version dir <<< "$row"
+            if ! curl -fsS -o "$work/manifest.json" "${REGISTRY}$(encode "$name")/${version}" 2> /dev/null; then
+              echo "::error title=Release closure::${name}@${version} is not on the registry"
+              missing=1
+              continue
+            fi
+            while IFS=$'\t' read -r dep spec; do
+              if exact "$spec" && ! on_registry "$dep" "$spec"; then
+                echo "::error title=Release closure::${name}@${version} depends on ${dep}@${spec}, which the registry does not have"
+                missing=1
+              fi
+            done < <(internal "$work/manifest.json")
+          done
+          [ "$missing" -eq 0 ] || { echo "::error title=Release::incomplete on the registry; latest was not moved"; exit 1; }
+
+          # 4. What `latest` is about to name installs, at the release version.
+          smoke_specs=()
+          for name in ${INSTALL_SMOKE:-}; do
+            if [ -z "${ws_version[$name]+set}" ] || [ "${ws_private[$name]}" = true ]; then
+              echo "::error title=Install smoke::${name} is not a public workspace package"
+              exit 1
+            fi
+            smoke_specs+=("$name")
+          done
+          if [ "${#smoke_specs[@]}" -gt 0 ]; then
+            pinned=()
+            for name in "${smoke_specs[@]}"; do pinned+=("${name}@${ws_version[$name]}"); done
+            smoke "release version" "${pinned[@]}" || { echo "::error title=Release::latest was not moved"; exit 1; }
+          fi
+
+          # 5. Move `latest` to the release (never backwards) and drop `staged`, package by package.
+          for row in "${public[@]}"; do
+            IFS=$'\t' read -r name version dir <<< "$row"
+            curl -fsS -o "$work/packument.json" "${REGISTRY}$(encode "$name")"
+            latest="$(jq -r '."dist-tags".latest // ""' "$work/packument.json")"
+            staged="$(jq -r --arg t "$stage" '."dist-tags"[$t] // ""' "$work/packument.json")"
+            move=false
+            if [ "$latest" != "$version" ] &&
+              [ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -n 1)" = "$version" ]; then
+              move=true
+            fi
+            [ "$move" = true ] || [ -n "$staged" ] || continue
+            exchange "$name"
+            if [ "$move" = true ]; then
+              curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer ${NODE_AUTH_TOKEN}" \
+                -H "content-type: application/json" --data "\"${version}\"" \
+                "${REGISTRY}-/package/$(encode "$name")/dist-tags/latest"
+              echo "latest: ${name}@${version} (was ${latest:-none})"
+            fi
+            if [ -n "$staged" ]; then
+              curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer ${NODE_AUTH_TOKEN}" \
+                "${REGISTRY}-/package/$(encode "$name")/dist-tags/${stage}" ||
+                echo "::warning title=Dist-tag::${name}: could not remove ${stage}"
+            fi
+            unset NODE_AUTH_TOKEN
+          done
+
+          # 6. What a new user gets: `latest` installs.
+          if [ "${#smoke_specs[@]}" -gt 0 ]; then
+            tagged=()
+            for name in "${smoke_specs[@]}"; do tagged+=("${name}@latest"); done
+            smoke latest "${tagged[@]}"
+          fi
           SH
 
       # Packs every published package through the beforePacking hook; nothing leaves the runner.
@@ -223,7 +416,8 @@ jobs:
       # ADR 0025 / 0119 D7: automation prepares, the owner decides. With pending changesets this opens or updates the
       # "chore(release): version packages" PR (`pnpm changeset:version` also refreshes the lockfile); the owner merges
       # it. On the merge run the registry script above publishes every package with "private": false to `registry`
-      # with provenance and tags it; the action pushes the tags and creates the GitHub releases.
+      # with provenance under `staged`, tags it, checks the closure, runs the install smoke and moves `latest`; the
+      # action pushes the tags and creates the GitHub releases.
       - name: Version PR / publish
         id: changesets
         if: ${{ !inputs.dry-run }}
@@ -236,6 +430,7 @@ jobs:
           github-token: ${{ steps.bot.outputs.token }}
         env:
           REGISTRY: ${{ inputs.registry }}
+          INSTALL_SMOKE: ${{ inputs.install-smoke }}
           NPM_CONFIG_PROVENANCE: "true"
 
       # The published list goes to the SBOM job as an artifact, not a job output: GitHub drops a job output that holds a

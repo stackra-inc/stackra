@@ -25,6 +25,7 @@ import { join } from "node:path";
 import { DOCS_CONFIG_FILE, formatGenError } from "@stackra/gen";
 import { watchDocsSite } from "@stackra/gen/node";
 
+import { devInfraEnv } from "#node/dev-infra/functions/dev-infra-env.function";
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
 import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
@@ -130,20 +131,16 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
           watcher.close();
         }
       }
-      // A local run gets the workspace's generated dev values for the secrets this member declares (STA-2679) and,
-      // in a service, the dev sign-in: the dev issuer's public key and STACKRA_ENVIRONMENT=dev (STA-2795).
-      if (task === "dev")
-        return runProcess(
-          {
-            ...tool,
-            env: {
-              ...tool.env,
-              ...devSecretEnv(cwd),
-              ...(await devIssuerEnv(cwd, member.layout, { ...process.env, ...tool.env })),
-            },
-          },
-          io,
-        );
+      // A local run gets the dev compose's addresses (STA-2664), then the workspace's generated dev values for the
+      // secrets this member declares (STA-2679), which win over them. The compose sees the run's whole environment,
+      // so its placeholder AWS keys stay out when the run has a credential of its own. In a service it also gets the
+      // dev sign-in: the dev issuer's public key and STACKRA_ENVIRONMENT=dev (STA-2795).
+      if (task === "dev") {
+        const secrets = devSecretEnv(cwd);
+        const infra = devInfraEnv(cwd, { ...process.env, ...tool.env, ...secrets });
+        const issuer = await devIssuerEnv(cwd, member.layout, { ...process.env, ...tool.env });
+        return runProcess({ ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer } }, io);
+      }
       return runProcess(tool, io);
     },
   };

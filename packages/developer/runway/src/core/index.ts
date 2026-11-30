@@ -3,12 +3,13 @@
  * Purpose: Stand-in barrel: the `.` entry of @stackra/runway until `stackra gen` writes the entry barrels (STA-339):
  *          the runway readers the generated configs import (`baseUrlOf`, `devPorts`, `updateFeed`, folded in from the
  *          old `./ports` entry, owner Q4; `productOf`, ADR 0335), the version 3 runway check, the JSON Schema derivation, the placement
- *          check, the duplicate dev port check (`checkPorts`, STA-863), the requirement driver check (`checkRequires`, STA-2049), the runtime-only config check (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`, STA-1796), the region check and reader (ADR 0354), the one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and the
+ *          check, the duplicate dev port check (`checkPorts`, STA-863), the dev compose plan (`devComposeOf`, `DEV_INFRA_KINDS`, STA-2664), the requirement driver check (`checkRequires`, STA-2049), the durable action store check (`checkActionStores`, STA-2798), the runtime-only config check (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`, STA-1796), the region check and reader (ADR 0354), the one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and the
  *          `deploy`, `promote` and `rollback` orchestration (ADR 0352 decision 3, ADR 0400), the per-environment
  *          deploy lock (`withDeployLock`, ADR 0435), the preview database plan (`previewDatabaseOf`, `previewSeedStep`,
  *          the `PreviewDatabaseBrancher` port, ADR 0238 decision 1), the mobile onboarding ports and the store id derivation
  *          (`mobileIdsOf`, ADR 0482), the resource kinds and sizes (ADR 0493), the approved Postgres extensions (`PostgresExtension`,
- *          `APPROVED_POSTGRES_EXTENSIONS`, ADR 0160), the `SmokeDriver` port of the smoke
+ *          `APPROVED_POSTGRES_EXTENSIONS`, ADR 0160) with the extensions a server must hold and the script that creates them
+ *          (`plannedExtensions`, `createExtensionsScript`, ADR 0160 note of 2026-11-26), the `SmokeDriver` port of the smoke
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
  *          STA-2786), their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
@@ -19,6 +20,7 @@
 export { RunwayConfig } from "#config/runway.config";
 export { APPROVED_POSTGRES_EXTENSIONS } from "#core/constants/approved-postgres-extensions.constant";
 export { RunwayConfig$ } from "#core/constants/runway-config-schema.constant";
+export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { AppleCapability } from "#core/enums/apple-capability.enum";
@@ -46,6 +48,7 @@ export { RunwayLockedError } from "#core/errors/runway-locked.error";
 export { RunwaySmokeFailedError } from "#core/errors/runway-smoke-failed.error";
 export { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 export { baseUrlOf } from "#core/functions/base-url-of.function";
+export { checkActionStores } from "#core/functions/check-action-stores.function";
 export { checkPlacement } from "#core/functions/check-placement.function";
 export { checkDestinations } from "#core/functions/check-destinations.function";
 export { checkEnvironmentRegion } from "#core/functions/check-environment-region.function";
@@ -58,11 +61,14 @@ export { checkRequires } from "#core/functions/check-requires.function";
 export { checkRuntimeOnlyConfig } from "#core/functions/check-runtime-only-config.function";
 export { checkRegions } from "#core/functions/check-regions.function";
 export { checkZoneOwners } from "#core/functions/check-zone-owners.function";
+export { createExtensionsScript } from "#core/functions/create-extensions-script.function";
 export { deploy } from "#core/functions/deploy.function";
 export { deployTargets } from "#core/functions/deploy-targets.function";
+export { devComposeOf } from "#core/functions/dev-compose-of.function";
 export { devPorts } from "#core/functions/dev-ports.function";
 export { mobileIdsOf } from "#core/functions/mobile-ids-of.function";
 export { parseRunway } from "#core/functions/parse-runway.function";
+export { plannedExtensions } from "#core/functions/planned-extensions.function";
 export { poolMaxOf } from "#core/functions/pool-max-of.function";
 export { previewDatabaseOf } from "#core/functions/preview-database-of.function";
 export { previewSeedStep } from "#core/functions/preview-seed-step.function";
@@ -99,6 +105,15 @@ export type { DeployTarget } from "#core/types/deploy-target.type";
 export type { DriftRow } from "#core/types/drift-row.type";
 export type { EnvironmentSizes } from "#core/types/environment-sizes.type";
 export type { WorkerDrift } from "#core/types/worker-drift.type";
+export type { ComposeDocument } from "#core/types/compose-document.type";
+export type { ComposeService } from "#core/types/compose-service.type";
+export type { DevComposeInput } from "#core/types/dev-compose-input.type";
+export type { DevComposePlan } from "#core/types/dev-compose-plan.type";
+export type { DevCredentialFallback } from "#core/types/dev-credential-fallback.type";
+export type { DevInfraHealthcheck } from "#core/types/dev-infra-healthcheck.type";
+export type { DevInfraIssue } from "#core/types/dev-infra-issue.type";
+export type { DevInfraKind } from "#core/types/dev-infra-kind.type";
+export type { DevInfraService } from "#core/types/dev-infra-service.type";
 export type { DevPorts } from "#core/types/dev-ports.type";
 export type { EnvironmentCloud } from "#core/types/environment-cloud.type";
 export type { ExpoCredentials } from "#core/types/expo-credentials.type";

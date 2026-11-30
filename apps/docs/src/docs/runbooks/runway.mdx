@@ -52,8 +52,9 @@ amendment of 2026-11-03). Never edit the generated entries: change the runway an
   layout never counts) and two servers on one port; `stackra gen --check` fails on a stale file. In `.vscode/tasks.json`
   gen owns only the `dev: …` tasks and keeps the others and the comment lines at the top.
 - OpenCode has no dev-server list to write; its agents start these servers with the same commands, through `pnpm`.
-- Vitest needs nothing here: the recommended `vitest.explorer` extension finds each member's `vitest.config.ts`, which
-  imports the `.stackra/vitest.config` gen already writes.
+- Vitest needs nothing here: the recommended `vitest.explorer` extension loads the root `vitest.config.ts`, whose
+  projects are the members' `vitest.config.ts` files; each merges the `.stackra/vitest.config` gen writes through
+  `loadGeneratedConfig`, so it loads before gen has run too (STA-2939).
 - Later: a surface serves a production build through the local edge today. When `stackra dev --surface <key>` runs
   without an OS checkout (gen writes the bundle-mode Vite config, [0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells)
   decision 6), the `surface-<key>` entries switch to it with the same name and port, and nothing else changes for Claude.
@@ -62,10 +63,10 @@ amendment of 2026-11-03). Never edit the generated entries: change the runway an
 
 Each provider is a `workflow_call` workflow in `.github/workflows/`. Its job takes its GitHub environment from an input, so the environment's protection, its OIDC subject and GitHub's deployment record apply to every deploy. Each job decrypts the `figentra/secrets` scopes it needs with the shared `secrets-decrypt` action, signed in to Google Cloud as itself through GitHub OIDC, and takes only the names it uses from each. figentra/infra's `estate/secret-callers.mjs` grants each caller workflow, in its environment, its scopes; a job with no row is refused at the decrypt ([Secrets](/runbooks/secrets#reading-in-ci)).
 
-| Provider                        | Caller here                            | Does                                                                                                                        |
-| ------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `runway-cloudflare-workers.yml` | `deploy-static.yml`, `deploy-docs.yml` | refuses a commit that is not on main, tests and builds the member, `wrangler deploy`, smoke test with readiness per attempt |
-| `runway-npm.yml`                | `release.yml`                          | Trivy scan of the lockfile, version PR or trusted publish with provenance, a cosign-signed SBOM on each new release         |
+| Provider                        | Caller here                            | Does                                                                                                                                                              |
+| ------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runway-cloudflare-workers.yml` | `deploy-static.yml`, `deploy-docs.yml` | refuses a commit that is not on main, tests and builds the member, `wrangler deploy`, smoke test with readiness per attempt                                       |
+| `runway-npm.yml`                | `release.yml`                          | Trivy scan of the lockfile, the caller's `pack-check` over every tarball, version PR or trusted publish with provenance, a cosign-signed SBOM on each new release |
 
 npm checks the calling workflow, not the reusable one, so each package's trusted publisher names `release.yml`.
 

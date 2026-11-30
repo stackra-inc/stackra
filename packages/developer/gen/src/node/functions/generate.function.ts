@@ -13,7 +13,8 @@
  *           files (when the clients target itself is clean) and the manifest (when the manifest pass is clean). The
  *           committed `stackra.manifest.json` is read first, so its identities stay locked. An authored root
  *           `vitest.config.ts` (no generated notice) is never overwritten: one that imports `./.stackra/vitest.config`
- *           is kept and the shim skipped; any other is refused as `shim_authored` (STA-1296, STA-1297), and the root
+ *           is kept and the shim skipped (for Vitest, `loadGeneratedConfig` from `@stackra/vitest-config/generated`,
+ *           which loads before gen has run, STA-2939); any other is refused as `shim_authored` (STA-1296, STA-1297), and the root
  *           `tsdown.config.ts` the same way when gen writes a tsdown config (STA-1306). A root `*.extend.ts` hatch
  *           outside the closed set (vite, expo, metro, desktop, pwa) or without
  *           a `Reason:` header is refused as `tool_reason_missing` (STA-1306); whether a hatch changes an owned key is
@@ -31,7 +32,10 @@
  *           in apply order); a migration the committed lock names is frozen: changed, gone or out of place, it is
  *           refused, and a rule added since its lock only warns (STA-2160). A malformed lock is refused
  *           (`migration_lock_malformed`). A package's own migrations are checked but not locked: only a service's
- *           database applies them, so the lock of each service that hosts the package freezes them.
+ *           database applies them, so the lock of each service that hosts the package freezes them. Beside them it
+ *           writes `.stackra/migration-safety.json`, the ADR 0159 class of each migration (`classifyMigrations`,
+ *           STA-2866), for every service, with no rows when it has no migration, so a missing file always means gen
+ *           has not run; and it refuses a banned statement outside a released migration (`migration_banned`).
  *           A package or service with an `.int.test.ts` under `src/` also gets `.stackra/vitest.int.config.ts`, the
  *           unit config narrowed to the integration tier (`emitIntTierConfig`, STA-1819).
  *           A package with a `.e2e.page.tsx` under `src/` also gets `.stackra/e2e/` (a Vite app that renders the page)
@@ -60,6 +64,7 @@ import { emitE2ePageFiles } from "#core/functions/emit-e2e-page-files.function";
 import { emitIntTierConfig } from "#core/functions/emit-int-tier-config.function";
 import { emitMigrationsCheck } from "#core/functions/emit-migrations-check.function";
 import { checkSubscriptions } from "#core/functions/check-subscriptions.function";
+import { emitMigrationSafety } from "#core/functions/emit-migration-safety.function";
 import { encoreMigrationSql } from "#core/functions/encore-migration-sql.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { formatJson } from "#core/functions/format-json.function";
@@ -170,7 +175,8 @@ const BLUEPRINT_FILE = ".stackra/gen/blueprint.ts";
 /**
  * The `.sql` files in `.stackra/migrations` this run did not produce (a renumbered or removed migration), deleted
  * unless `check`, so the runner never applies a stale file; with `compiled` (the migrations ran), also a leftover
- * `.stackra/gen/blueprint.ts`, which would import a deleted macro. `--check` reports them as changed.
+ * `.stackra/gen/blueprint.ts`, which would import a deleted macro. `--check` reports them as changed. The
+ * `.stackra/migration-safety.json` of a service is rewritten on every run, never left stale.
  */
 function staleMigrations(
   root: string,
@@ -328,7 +334,11 @@ export async function generate(
         })),
         ...(migrations.files.length > 0 ? emitMigrationsCheck(ir) : []),
       ]
-    : migrations.files;
+    : [
+        ...migrations.files,
+        // The ADR 0159 class of each migration, which `runway evidence` reads, empty without one (STA-2866).
+        ...(migrations.safety === undefined ? [] : [emitMigrationSafety(migrations.safety)]),
+      ];
   // Encore reads migrations only from a local folder, so a
   // service's compiled files are copied under its Encore service too. Encore runs each file in one transaction, so
   // an online step's copy builds in its plain form (ADR 0159, amendment of 2026-11-10).
@@ -385,7 +395,9 @@ export async function generate(
           "shim_authored",
           config,
           `an authored ${config} sits at the member root and does not import ./.stackra/${tool}.config, so the generated config never loads`,
-          `import the generated config and merge it: \`import generated from "./.stackra/${tool}.config"\` and extend it, or delete the file so gen writes the shim`,
+          tool === "vitest"
+            ? 'merge the generated config, loaded so the file still loads before gen has run: `const generated = await loadGeneratedConfig(new URL("./.stackra/vitest.config.ts", import.meta.url))` from `@stackra/vitest-config/generated`, or delete the file so gen writes the shim'
+            : `import the generated config and merge it: \`import generated from "./.stackra/${tool}.config"\` and extend it, or delete the file so gen writes the shim`,
         ),
       );
     // An authored root config that loads the generated one is kept, and the shim is not written over it; an authored

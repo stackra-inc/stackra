@@ -8,12 +8,17 @@
  *          between its bounds; an internal one gets none of them; a worker with no port gets no port mapping and its
  *          health command as the container's health check; a public workload without a certificate is refused; a
  *          workload with `migrate` gets a migration task (the same image and secrets, its own arguments, no port) and
- *          one migration run of that revision with its timeout, and a workload without one gets neither.
+ *          one migration run of that revision with its timeout, and a workload without one gets neither; the
+ *          migration and the service of a workload that uses a database wait for that database's extensions run,
+ *          and a workload that uses none waits for no run.
  * Boundary: test only; no cloud is called and no state is written (`pulumi.runtime.setMocks`); `dynamic.Resource` is
- *           mocked so the migration run registers without closure serialisation.
+ *           mocked so the migration run registers without closure serialisation, and it and `ecs.Service` keep the
+ *           resources they were told to wait for.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0493 (decisions 2 and 4, owner answers Q5 and Q6); spec sta-1640.
+ * Governing contract: ADR 0022 (test placement); ADR 0493 (decisions 2 and 4, owner answers Q5 and Q6); spec sta-1640;
+ *                     ADR 0160 (note of 2026-11-26).
  */
+import type * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 import { beforeAll, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -21,6 +26,9 @@ import { vi } from "vitest";
 import type { RuntimePlan } from "#core/types/runtime-plan.type";
 import type { WorkloadPlan } from "#core/types/workload-plan.type";
 import { awsWorkloads } from "#node/functions/aws-workloads.function";
+
+/** What each migration run and service was told to wait for, by logical name. */
+const waits = vi.hoisted(() => new Map<string, unknown>());
 
 // Vitest rewrites the provider's code, so Pulumi's closure serialisation of it never settles under the mocks; the
 // dynamic resource registers here without its serialised provider.
@@ -34,9 +42,22 @@ vi.mock("@pulumi/pulumi", async (original) => {
       opts?: pulumi.CustomResourceOptions,
     ) {
       super("pulumi-nodejs:dynamic:Resource", name, props, opts);
+      waits.set(name, opts?.dependsOn);
     }
   }
   return { ...actual, dynamic: { ...actual.dynamic, Resource } };
+});
+
+// The ECS service keeps its options too, so the test sees what it waits for.
+vi.mock("@pulumi/aws", async (original) => {
+  const actual = await original<typeof aws>();
+  class Service extends actual.ecs.Service {
+    constructor(name: string, args: aws.ecs.ServiceArgs, opts?: pulumi.CustomResourceOptions) {
+      super(name, args, opts);
+      waits.set(name, opts?.dependsOn);
+    }
+  }
+  return { ...actual, ecs: { ...actual.ecs, Service } };
 });
 
 /** One resource the program registered. */
@@ -59,7 +80,7 @@ function workload(
   return {
     key: `workloads.${name}`,
     workload: name,
-    name: `academorix-production-${name}`,
+    name: `academy-production-${name}`,
     image: DIGEST,
     port: 8080,
     health: "/debug/healthz",
@@ -85,7 +106,7 @@ function worker(name: string, healthCommand: readonly string[]): WorkloadPlan {
   return {
     key: `workloads.${name}`,
     workload: name,
-    name: `academorix-production-${name}`,
+    name: `academy-production-${name}`,
     image: DIGEST,
     healthCommand,
     command: [],
@@ -102,7 +123,7 @@ function worker(name: string, healthCommand: readonly string[]): WorkloadPlan {
 }
 
 const PLAN: RuntimePlan = {
-  project: "academorix",
+  project: "academy",
   environment: "production",
   queues: [],
   caches: [],
@@ -111,7 +132,7 @@ const PLAN: RuntimePlan = {
     {
       key: "resources.main-db",
       resource: "main-db",
-      name: "academorix-production-main-db",
+      name: "academy-production-main-db",
       engine: "rds",
       version: "18",
       instanceClass: "db.r7g.large",
@@ -151,6 +172,21 @@ function resource(kind: string, name: string): Registered {
 
 let hosts: { internal: string; public: string | undefined };
 
+/** The logical names of what `name` was told to wait for. */
+async function waitsOf(name: string): Promise<string[]> {
+  const dependsOn = (waits.get(name) ?? []) as pulumi.Resource[];
+  return Promise.all(
+    dependsOn.map(
+      (dependency) =>
+        new Promise<string>((resolve) => {
+          dependency.urn.apply((urn) => {
+            resolve(urn.split("::").at(-1) ?? "");
+          });
+        }),
+    ),
+  );
+}
+
 beforeAll(async () => {
   await pulumi.runtime.setMocks(
     {
@@ -172,7 +208,14 @@ beforeAll(async () => {
     "production",
     false,
   );
-  const out = awsWorkloads(PLAN, OPTIONS, "sg-workloads");
+  // The main database's extensions run, as awsDatabases hands it back.
+  class ExtensionsRun extends pulumi.CustomResource {}
+  const extensionsRun = new ExtensionsRun(
+    "pulumi-nodejs:dynamic:Resource",
+    "academorix-production-main-db-extensions",
+    {},
+  );
+  const out = awsWorkloads(PLAN, OPTIONS, "sg-workloads", new Map([["main-db", extensionsRun]]));
   const zitadel = out["workloads.zitadel"];
   if (zitadel?.publicHost === undefined) throw new Error("No public host");
   hosts = {
@@ -194,7 +237,7 @@ describe("awsWorkloads", () => {
   // @covers sta-1640:FR-009
   // @covers sta-1640:FR-010
   it("reads the workload's own secrets and its resources' variables from SSM by name", () => {
-    const task = resource("TaskDefinition", "academorix-production-zitadel").inputs;
+    const task = resource("TaskDefinition", "academy-production-zitadel").inputs;
     const [container] = JSON.parse(String(task["containerDefinitions"])) as {
       secrets: { name: string; valueFrom: string }[];
       image: string;
@@ -211,12 +254,12 @@ describe("awsWorkloads", () => {
       expect.arrayContaining([
         {
           name: "ZITADEL_MASTERKEY",
-          valueFrom: "/academorix/production/workloads/zitadel/ZITADEL_MASTERKEY",
+          valueFrom: "/academy/production/workloads/zitadel/ZITADEL_MASTERKEY",
         },
-        { name: "MAIN_DB_URL", valueFrom: "/academorix/production/runtime/main-db/MAIN_DB_URL" },
+        { name: "MAIN_DB_URL", valueFrom: "/academy/production/runtime/main-db/MAIN_DB_URL" },
         {
           name: "ZITADEL_DATABASE_POSTGRES_DSN",
-          valueFrom: "/academorix/production/runtime/main-db/MAIN_DB_URL",
+          valueFrom: "/academy/production/runtime/main-db/MAIN_DB_URL",
         },
       ]),
     );
@@ -230,19 +273,19 @@ describe("awsWorkloads", () => {
 
   // @covers sta-1640:FR-009
   it("leaves an image's default command when the workload names no arguments", () => {
-    const task = resource("TaskDefinition", "academorix-production-ocr").inputs;
+    const task = resource("TaskDefinition", "academy-production-ocr").inputs;
     const [container] = JSON.parse(String(task["containerDefinitions"])) as { command?: unknown }[];
 
     expect(container).not.toHaveProperty("command");
   });
 
   it("gives a worker with no port no port mapping and its health command as the container's check", () => {
-    const task = resource("TaskDefinition", "academorix-production-sidekiq").inputs;
+    const task = resource("TaskDefinition", "academy-production-sidekiq").inputs;
     const [container] = JSON.parse(String(task["containerDefinitions"])) as Record<
       string,
       unknown
     >[];
-    const ocr = resource("TaskDefinition", "academorix-production-ocr").inputs;
+    const ocr = resource("TaskDefinition", "academy-production-ocr").inputs;
     const [served] = JSON.parse(String(ocr["containerDefinitions"])) as Record<string, unknown>[];
 
     expect(container).not.toHaveProperty("portMappings");
@@ -252,12 +295,12 @@ describe("awsWorkloads", () => {
     expect(served).not.toHaveProperty("healthCheck");
     expect(served?.["portMappings"]).toEqual([{ containerPort: 8080, protocol: "tcp" }]);
     expect(all("TargetGroup").map((group) => group.name)).not.toContain(
-      "academorix-production-sidekiq",
+      "academy-production-sidekiq",
     );
   });
 
   it("runs a workload's migration as its own task, once per revision, before the service", () => {
-    const task = resource("TaskDefinition", "academorix-production-zitadel-migrate").inputs;
+    const task = resource("TaskDefinition", "academy-production-zitadel-migrate").inputs;
     const [container] = JSON.parse(String(task["containerDefinitions"])) as {
       name: string;
       image: string;
@@ -266,7 +309,7 @@ describe("awsWorkloads", () => {
       secrets: { name: string }[];
     }[];
 
-    expect(task).toMatchObject({ family: "academorix-production-zitadel-migrate", cpu: "1024" });
+    expect(task).toMatchObject({ family: "academy-production-zitadel-migrate", cpu: "1024" });
     expect(container).toMatchObject({
       name: "zitadel",
       image: DIGEST,
@@ -276,9 +319,9 @@ describe("awsWorkloads", () => {
     expect(container?.secrets.map((secret) => secret.name)).toEqual(
       expect.arrayContaining(["ZITADEL_MASTERKEY", "ZITADEL_DATABASE_POSTGRES_DSN"]),
     );
-    expect(resource("Resource", "academorix-production-zitadel-migrate").inputs).toMatchObject({
-      name: "academorix-production-zitadel",
-      taskDefinition: "arn:mock:academorix-production-zitadel-migrate",
+    expect(resource("Resource", "academy-production-zitadel-migrate").inputs).toMatchObject({
+      name: "academy-production-zitadel",
+      taskDefinition: "arn:mock:academy-production-zitadel-migrate",
       container: "zitadel",
       subnets: ["subnet-a"],
       securityGroups: ["sg-workloads"],
@@ -286,51 +329,64 @@ describe("awsWorkloads", () => {
     });
   });
 
+  it("starts a workload's migration and service only after the extensions of the database it uses", async () => {
+    expect(await waitsOf("academorix-production-zitadel-migrate")).toContain(
+      "academorix-production-main-db-extensions",
+    );
+    expect(await waitsOf("academorix-production-zitadel")).toEqual(
+      expect.arrayContaining([
+        "academorix-production-zitadel-migrate",
+        "academorix-production-main-db-extensions",
+      ]),
+    );
+    expect(await waitsOf("academorix-production-ocr")).not.toContain(
+      "academorix-production-main-db-extensions",
+    );
+  });
+
   it("gives a workload without migrate no migration task and no run", () => {
-    expect(
-      registered.filter((entry) => entry.name === "academorix-production-ocr-migrate"),
-    ).toEqual([]);
+    expect(registered.filter((entry) => entry.name === "academy-production-ocr-migrate")).toEqual(
+      [],
+    );
   });
 
   // @covers sta-1640:FR-009
   it("puts a public workload behind an HTTPS ALB open to Cloudflare only, with autoscaling", () => {
-    const group = resource("SecurityGroup", "academorix-production-workloads-alb").inputs;
+    const group = resource("SecurityGroup", "academy-production-workloads-alb").inputs;
     const [rule] = group["ingress"] as { cidrBlocks: string[]; fromPort: number }[];
     expect(rule?.fromPort).toBe(443);
     expect(rule?.cidrBlocks).toContain("104.16.0.0/13");
 
-    expect(resource("Listener", "academorix-production-zitadel").inputs).toMatchObject({
+    expect(resource("Listener", "academy-production-zitadel").inputs).toMatchObject({
       protocol: "HTTPS",
       certificateArn: "arn:aws:acm:mock:cert",
     });
-    expect(resource("TargetGroup", "academorix-production-zitadel").inputs).toMatchObject({
+    expect(resource("TargetGroup", "academy-production-zitadel").inputs).toMatchObject({
       healthCheck: { path: "/debug/healthz" },
       targetType: "ip",
     });
-    expect(resource("Target", "academorix-production-zitadel").inputs).toMatchObject({
+    expect(resource("Target", "academy-production-zitadel").inputs).toMatchObject({
       minCapacity: 2,
       maxCapacity: 4,
     });
-    expect(hosts.public).toBe("academorix-production-zitadel.elb.mock");
-    expect(hosts.internal).toBe("zitadel.production.workloads.academorix.internal");
+    expect(hosts.public).toBe("academy-production-zitadel.elb.mock");
+    expect(hosts.internal).toBe("zitadel.production.workloads.academy.internal");
   });
 
   // @covers sta-1640:FR-009
   it("gives an internal workload discovery only: no load balancer and no autoscaling", () => {
     const ecs = registered.find(
       (entry) =>
-        entry.type === "aws:ecs/service:Service" && entry.name === "academorix-production-ocr",
+        entry.type === "aws:ecs/service:Service" && entry.name === "academy-production-ocr",
     );
     expect(ecs?.inputs).toMatchObject({
       desiredCount: 1,
       launchType: "FARGATE",
     });
-    expect(all("LoadBalancer").map((entry) => entry.name)).toEqual([
-      "academorix-production-zitadel",
-    ]);
+    expect(all("LoadBalancer").map((entry) => entry.name)).toEqual(["academy-production-zitadel"]);
     // a streamed answer (60 to 120 s) outlives the ALB's default 60 s idle timeout
     expect(all("LoadBalancer")[0]?.inputs).toMatchObject({ idleTimeout: 180 });
-    expect(all("Target").map((entry) => entry.name)).toEqual(["academorix-production-zitadel"]);
+    expect(all("Target").map((entry) => entry.name)).toEqual(["academy-production-zitadel"]);
   });
 
   it("refuses a public workload without a certificate", () => {
