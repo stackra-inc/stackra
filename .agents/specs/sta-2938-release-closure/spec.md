@@ -160,7 +160,7 @@ After the release, a throwaway consumer installs `@stackra/app` and `@stackra/cl
 
 - 2026-11-30 · — → Draft · spec author · written from the branch's diff and the audit item
 - 2026-11-30 · Draft → Clarified · spec author · scope fixed by the item text and STA-2938's Done when
-- 2026-11-30 → Planned (plan.md)
+- 2026-11-30 → Planned (plan.md) — Approved by Abdelrhman Kouta (owner) 2026-11-30
 - 2026-11-30 → Tasked (tasks.md)
 - 2026-11-30 → Implementing (built on the branch, tasks ticked)
 - 2026-11-30 · Implementing · spec author · plan completed to the ADR 0502 shape (P-005, contracts, error handling, testing, rollout); AC-004 in EARS form; the Planned approval is the leader's
