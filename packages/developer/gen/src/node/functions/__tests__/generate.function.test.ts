@@ -18,11 +18,12 @@
  *          missing its lock is stale, a malformed lock is refused, and a package's own migrations are checked but
  *          never locked (STA-2160); and a service with no migration gets an empty `.stackra/migration-safety.json`,
  *          which also replaces one left after the last migration is gone, so a missing file means gen has not run
- *          (STA-2866).
+ *          (STA-2866); and an app whose `src/` holds the `functions/` and `constants/` groups generates clean
+ *          (STA-2937).
  * Boundary: test only; writes the shop fixture under `.cache/` and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); ADR 0295 (decision 5); ADR 0159
- *                     (2026-10-23 note: the SHA-256 lock); STA-2160.
+ *                     (2026-10-23 note: the SHA-256 lock); STA-2160; ADR 0294 (amendment of 2026-11-30, STA-2937).
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -405,6 +406,30 @@ describe("generate's Expo config shim (STA-768)", () => {
       'export { default } from "./.stackra/app.config";',
     );
     expect((await generate(root)).errors).toEqual([]);
+  });
+});
+
+/** The app groups of plain functions and fixed values (ADR 0294 amendment of 2026-11-30, STA-2937). */
+const APP_FUNCTIONS_AND_CONSTANTS: Readonly<Record<string, string>> = {
+  "src/constants/greeting.constant.ts": 'export const GREETING_PREFIX = "Hello";\n',
+  "src/functions/format-greeting.function.ts": [
+    'import { GREETING_PREFIX } from "../constants/greeting.constant";',
+    "",
+    "export function formatGreeting(name: string): string {",
+    "  return `${GREETING_PREFIX}, ${name}`;",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("generate's app groups functions/ and constants/ (STA-2937)", () => {
+  it("generates an app whose src/ holds functions/ and constants/, and a second run changes nothing", async () => {
+    const root = writeFixtureMember("mobile", { ...IOS_APP, ...APP_FUNCTIONS_AND_CONSTANTS });
+    expect((await generate(root)).errors).toEqual([]);
+    const again = await generate(root);
+    expect(again.errors).toEqual([]);
+    expect(again.changed).toEqual([]);
+    expect((await generate(root, { check: true })).errors).toEqual([]);
   });
 });
 
