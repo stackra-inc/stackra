@@ -1,6 +1,6 @@
 ---
 title: "0294 — Programming model v3: grammar, group folders, derived identities and naming"
-description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874)"
+description: "Accepted · 2026-10-22 · amended 2026-10-23 (STA-349, STA-406) and 2026-10-24 (STA-428) · amended 2026-10-24 (STA-456) · amended 2026-10-24 (STA-469) · amended 2026-10-24 (STA-479) · amended 2026-10-27 (showcase registry) · amended 2026-10-31 (STA-1730) · amended 2026-11-01 (STA-1874) · amended 2026-11-30 (STA-2942)"
 ---
 
 <Note>
@@ -430,7 +430,8 @@ in the separate records of this wave: [0295](/adr/0295-build-and-entry-stackra-c
     `endpoint: { method, path }` overrides the route, and `endpoint: false` removes it. An action whose actors include
     neither a user nor an agent gets no public endpoint. (Amended 2026-11-08, STA-2578: an anonymous caller counts too, so an
     anonymous-only action or query gets its route, served with `auth: false`; only a call whose actors include no user,
-    agent or anonymous caller, such as a system-only job, has none.)
+    agent or anonymous caller, such as a system-only job, has none.) (Amended 2026-11-30, STA-2942: a query may override
+    its route to `POST` when its input travels as a body; see the amendment of that date.)
 
 22. **The manifest lock.** `stackra.manifest.json` records every identity. A changed identity fails `stackra gen --check`
     unless the class or field carries `@Renamed(old)`. Gen also fails when a derived i18n key is missing in any locale;
@@ -448,7 +449,7 @@ in the separate records of this wave: [0295](/adr/0295-build-and-entry-stackra-c
     | Entry                                              | A package subpath export: `.`, `./contracts`, `./node`, `./react`, `./native`, `./testing`                                                | —                                                                                                                             |
     | Tier, category, layer                              | The tier tag; `packages/<category>`; a config precedence layer                                                                            | "Layer" never means an entry                                                                                                  |
     | Action                                             | A write operation                                                                                                                         | A resource action is a button that runs an Action; React Router's `action` export is a route `submit()`                       |
-    | Query                                              | A read operation (L0 to L1, GET, cacheable, MCP tool)                                                                                     | —                                                                                                                             |
+    | Query                                              | A read operation (L0 to L1, GET or a POST body read, cacheable, MCP tool)                                                                 | —                                                                                                                             |
     | Command                                            | A CLI command only                                                                                                                        | Palette and key entries are Shortcuts (`@stackra/kbd` becomes `@stackra/shortcuts`); the client's `.queue()` is a queued call |
     | Job                                                | An action run from a queue or a cron (`job:` option)                                                                                      | Not a kind                                                                                                                    |
     | Workflow, step, signal, heartbeat                  | A durable run; one of its methods; a fact sent into a parked run; liveness of a long step                                                 | A signal is not a component signal                                                                                            |
@@ -679,6 +680,25 @@ decision it changes. Everything else stands.
    module of a registered prefix's owner (the `identity` service for `usr`, `identity.user`) may declare a model with
    that prefix under its own module key. The manifest's model entry records the key it hosts (`hosts`), and a hosted
    package manifest with the same model is not `prefix_duplicate`.
+
+## Amendment 2026-11-30: a query may read with a body on POST (STA-2942)
+
+Decision 21 derived every query route as `GET`, and gen refused an overridden query route on any other method
+(`endpoint_method_mismatch`). Some reads take an input too large or too structured for a query string: a booking or
+series preview, an audience preview, an order quote, a report run. Those were declared as actions to get a `POST`
+route, so their generated client was a `remoteAction` and a screen called them through a mutation, without a cache key,
+a cached answer or a refetch; or they stayed hand-written.
+
+1. **A query may override its route to `POST`.** `endpoint: { method: HttpMethod.Post, path }` on a `Query` is a body
+   read: the client sends the input that the path does not take as a JSON body, with no query string. `GET` stays the
+   derived route and the default; `PUT`, `PATCH` and `DELETE` on a query are still `endpoint_method_mismatch` in gen
+   and a `TypeError` from `Query({...})`. An action is still never on `GET`.
+2. **It stays a query.** The kind, not the method, decides what it is: it runs read-only through the pipeline with no
+   transaction, no Idempotency-Key claim and no audit; its MCP tool keeps the read-only hints; and gen writes its
+   client as a `remoteQuery`, so `useQuery` caches it under its key and input, and invalidating that key refetches it.
+3. **What the method still says.** A `POST` read is not cached by HTTP intermediaries, and a browser sends it with the
+   unsafe-method guards (origin, CSRF) like any `POST`; a generic transport may add an Idempotency-Key, which the
+   pipeline ignores for a query.
 
 ## Amendment 2026-11-03: the extension point is a binding (STA-2055)
 

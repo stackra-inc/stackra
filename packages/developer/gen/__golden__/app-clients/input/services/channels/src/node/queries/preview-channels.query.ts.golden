@@ -1,0 +1,16 @@
+import { HttpMethod } from "@stackra/contracts";
+import { Query } from "@stackra/actions";
+
+import { PreviewChannelsInput } from "#node/schemas/preview-channels-input.schema";
+import { PublishChannelsOutput } from "#node/schemas/publish-channels-output.schema";
+
+// A read whose input travels as a body (a preview of many channels): a query on POST, so its client is a remoteQuery.
+export class PreviewChannelsQuery extends Query({
+  key: "channels.preview",
+  actors: ["user"],
+  endpoint: { method: HttpMethod.Post, path: "/app/channels/preview" },
+}) {
+  async handle(input: PreviewChannelsInput): Promise<PublishChannelsOutput> {
+    return PublishChannelsOutput.create({ status: "live" });
+  }
+}

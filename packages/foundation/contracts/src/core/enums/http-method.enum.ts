@@ -10,11 +10,11 @@
  */
 import { Enum } from "#core/bases/enum.base";
 
-/** A query is `Get`; an action is `Post`, `Put`, `Patch` or `Delete`. */
+/** A query is `Get`, or `Post` for a body read (STA-2942); an action is `Post`, `Put`, `Patch` or `Delete`. */
 export const HttpMethod = Enum.of({
   /** Safe and idempotent, no body; queries only. */
   Get: "GET",
-  /** Not idempotent; creates. */
+  /** Not idempotent; creates. A query uses it only for a read whose input travels as a body. */
   Post: "POST",
   /** An idempotent state transition. */
   Put: "PUT",

@@ -7,6 +7,7 @@
  * Runtime: isomorphic
  */
 import { ChannelsPublished } from "#node/events/channels-published.event";
+import { PreviewChannelsInput } from "#node/schemas/preview-channels-input.schema";
 import { PublishChannelsInput } from "#node/schemas/publish-channels-input.schema";
 import { PublishChannelsOutput } from "#node/schemas/publish-channels-output.schema";
 import { type Assert, type Fields, publicId, registerSchemas, type Same } from "@stackra/validation";
@@ -20,6 +21,12 @@ export const ChannelsPublished$ = z.object({
   id: publicId("itm"),
 });
 export type ChannelsPublished$Check = Assert<Same<z.output<typeof ChannelsPublished$>, Fields<ChannelsPublished>>>;
+
+/** schema `PreviewChannelsInput` (src/node/schemas/preview-channels-input.schema.ts). */
+export const PreviewChannelsInput$ = z.object({
+  ids: z.array(publicId("itm")),
+});
+export type PreviewChannelsInput$Check = Assert<Same<z.output<typeof PreviewChannelsInput$>, Fields<PreviewChannelsInput>>>;
 
 /** schema `PublishChannelsInput` (src/node/schemas/publish-channels-input.schema.ts). */
 export const PublishChannelsInput$ = z.object({
@@ -42,12 +49,16 @@ declare module "#node/schemas/publish-channels-output.schema" {
 /** action `PublishChannelsAction` (src/node/actions/publish-channels.action.ts): the schemas of its `handle`. */
 export const PublishChannelsAction$ = { input: PublishChannelsInput$, output: PublishChannelsOutput$ } as const;
 
+/** query `PreviewChannelsQuery` (src/node/queries/preview-channels.query.ts): the schemas of its `handle`. */
+export const PreviewChannelsQuery$ = { input: PreviewChannelsInput$, output: PublishChannelsOutput$ } as const;
+
 /**
  * Links each class to its schema, for `validate`, `X.create()` and `schemaOf` (gap G1); a schema the class's own
  * package already registered (its shipped `X$`, STA-1284) is kept.
  */
 registerSchemas([
   [ChannelsPublished, ChannelsPublished$],
+  [PreviewChannelsInput, PreviewChannelsInput$],
   [PublishChannelsInput, PublishChannelsInput$],
   [PublishChannelsOutput, PublishChannelsOutput$],
 ], { replace: false });
