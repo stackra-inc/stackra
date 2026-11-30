@@ -58,6 +58,10 @@ no `define*` call as an app.
 - **P-003**: a lock entry of an adopted file changes with any byte of it — Validates: FR-003
 - **P-004**: no adopted file is accepted that a database holding the locked versions would skip — Validates: FR-004
 - **P-005**: a nested runway file is placed only at a member's root — Validates: FR-007
+- **P-006**: the adopted units of a folder are exactly its `.up.sql` files, in ascending numeric version — Validates: FR-001
+- **P-007**: an applied folder that breaks a rule yields its refusal and no unit — Validates: FR-005
+- **P-008**: `tierFor` is `tier:app` exactly for `packages/integrations/<one folder>` among `packages/` members — Validates: FR-008
+- **P-009**: a member under `packages/integrations/<platform>` is never read as a package unless its `define*` call says so — Validates: FR-009
 
 ## Architecture overview
 
@@ -86,6 +90,7 @@ stackra check ── runwayKindOf(path, members), serviceKeysOf(dirs), tierFor(d
 ```text
 packages/developer/gen/
 ├── README.md
+├── package.json (scripts run for T011; unchanged)
 └── src/
     ├── core/
     │   ├── functions/
@@ -94,7 +99,7 @@ packages/developer/gen/
     │   │   ├── encore-migration-files.function.ts
     │   │   ├── migration-step-names.function.ts
     │   │   └── __tests__/
-    │   └── types/migration-unit.type.ts
+    │   └── types/migration-unit.type.ts (`MigrationUnit.adopted`)
     └── node/functions/
         ├── compile-migrations.function.ts
         ├── generate.function.ts
@@ -113,6 +118,16 @@ packages/developer/repo-checks/
 apps/docs/src/docs/adr/0159-migrations-gen-ordered-sql-and-safety-rules.mdx
 .changeset/adopted-migration-history.md
 ```
+
+## Rollout
+
+- Ships in the next `@stackra/gen` and `@stackra/repo-checks` minor (changeset). Nothing changes for a member without
+  `database/applied/`: `services/example` and `services/health` pass `stackra gen --check` unchanged.
+- Academorix adopts per service in Window C: move one database's applied files to one module's `database/applied/`,
+  run `stackra gen`, commit the manifest, deploy; Encore applies only the new versions. Before the first deploy,
+  `stackra gen --check` in CI holds the lock.
+- Rollback: revert the release; an adopted service then falls back to its own Encore folder, which still holds the
+  same files, so no database is touched.
 
 ## Data models and migrations
 

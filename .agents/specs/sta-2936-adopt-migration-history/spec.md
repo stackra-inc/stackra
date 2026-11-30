@@ -179,8 +179,13 @@ the same 11 files byte for byte, then the package and own migrations from `0012`
 - **AC-004**: WHEN an adopted file joins after a compiled migration was locked THE gen run SHALL refuse with
   `migration_adopted_late`.
 - **AC-005**: WHEN an adopted file holds a data write THE gen run SHALL compile and class it `banned` without refusing.
-- **AC-006**: WHEN a product repository holds `services/<product>/<name>` and `packages/integrations/<platform>`
-  members with runway files THE structure phase SHALL report no finding for their tier, names or runway placement.
+- **AC-006**: WHEN the structure phase reads a service in a product folder or a deployed integration with a runway file THE validator SHALL report no finding for its tier, its name or its runway placement.
+- **AC-007**: WHEN a member's applied folder breaks a rule of FR-005 THE gen run SHALL refuse it with the named code and
+  write nothing.
+- **AC-008**: WHEN an adopted file opens with `-- stackra:transactional=false` THE Encore copy SHALL still be the file
+  byte for byte.
+- **AC-009**: WHEN a member under `packages/integrations/<platform>` has no `define*` call THE gen run SHALL read it as
+  an app.
 
 ## Success Criteria _(mandatory)_
 
