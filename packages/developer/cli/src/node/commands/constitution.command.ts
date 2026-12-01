@@ -1,9 +1,9 @@
 /**
  * Stackra file contract:
- * Purpose: `ConstitutionCommand`, `stackra constitution [--check]`: writes `.flow/constitution.md`, the file Figentra
- *          Flow's `flow-*` commands read, from the docs laws; `--check` instead reports drift as a failed checklist row
+ * Purpose: `ConstitutionCommand`, `stackra constitution [--check]`: writes `.agents/constitution.md`, the file the
+ *          `flow-*` skills read, from the docs laws; `--check` instead reports drift as a failed checklist row
  *          and exits 1 (was part of `tools/scripts/agents-sync.mjs`, STA-2098 H6).
- * Boundary: writes only `.flow/constitution.md`; a workspace without laws writes nothing.
+ * Boundary: writes only `.agents/constitution.md`; a workspace without laws writes nothing.
  * Runtime: node
  * Governing contract: ADR 0510; STA-2098 (H6).
  */
@@ -21,14 +21,14 @@ import {
 import { reportFindings } from "#node/functions/report-findings.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 
-/** Writes `.flow/constitution.md`, or checks it for drift. */
+/** Writes `.agents/constitution.md`, or checks it for drift. */
 export class ConstitutionCommand extends Command({
   name: "constitution",
-  description: "Write .flow/constitution.md from the docs laws, or --check it for drift",
+  description: "Write .agents/constitution.md from the docs laws, or --check it for drift",
   bin: true,
 }) {
   /** Report drift instead of writing. */
-  @Option({ description: "Fail when .flow/constitution.md drifted, instead of writing it" })
+  @Option({ description: "Fail when .agents/constitution.md drifted, instead of writing it" })
   check = false;
 
   /** Checks the rendered constitution, or writes it. */

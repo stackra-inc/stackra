@@ -51,7 +51,7 @@ describe("presetTemplateKey", () => {
           banned: [],
           toolsReadme: false,
         }),
-      ).toEqual(['flow.config.json: preset "./preset" has no template (ADR 0528)']);
+      ).toEqual(['.agents/agents.yaml: template "./preset" has no layout (ADR 0528)']);
     }
   });
 });

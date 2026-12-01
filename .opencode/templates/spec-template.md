@@ -1,0 +1,1 @@
+../../.agents/templates/spec-template.md

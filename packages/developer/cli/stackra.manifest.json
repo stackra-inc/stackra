@@ -366,6 +366,26 @@
       "entry": "node"
     },
     {
+      "name": "spec:gate",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "SpecGateCommand",
+      "file": "src/node/commands/spec-gate.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "spec:trace",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "SpecTraceCommand",
+      "file": "src/node/commands/spec-trace.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "structure",
       "aliases": [],
       "hidden": false,

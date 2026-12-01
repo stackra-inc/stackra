@@ -1,8 +1,7 @@
 {
   "$schema": "./node_modules/@figentra-oss/flow/schema/flow.config.schema.json",
   "version": 1,
-  "preset": "./packages/developer/flow-preset/preset",
-  "projection": true,
+  "preset": "./.agents",
   "tracker": {
     "kind": "linear",
     "team": "STA",
@@ -32,122 +31,7 @@
   "gate": {
     "check": "pnpm verify"
   },
-  "approve": {
-    "ownerOnly": [".opencode/plugins/**", ".claude/hooks/**"]
-  },
   "clean": {
     "keep": ["g-*", "*-gate", "land-*", "tpl-core", "c6-lock*", "template-wt-lean"]
-  },
-  "baseline": {
-    "tasks": ["lint", "typecheck", "build"],
-    "mustPass": [
-      "@stackra/tenancy#typecheck",
-      "@stackra/identity#typecheck",
-      "@stackra/infra-identity#typecheck",
-      "@stackra/licensing#typecheck",
-      "@stackra/access-log#typecheck"
-    ],
-    "setup": [
-      {
-        "name": "Toolchain (mise)",
-        "uses": "jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7",
-        "with": {
-          "install_args": "node pnpm gitleaks shfmt aqua:rhysd/actionlint aqua:zizmorcore/zizmor aqua:google/osv-scanner"
-        }
-      }
-    ],
-    "install": "pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra/playground'",
-    "afterInstall": [
-      {
-        "name": "Cap turbo at two tasks at once (at full width the runner ran out of memory, STA-2952)",
-        "run": "echo 'TURBO_CONCURRENCY=2' >> \"$GITHUB_ENV\""
-      }
-    ]
-  },
-  "agentsMd": {
-    "facts": "pnpm 12 + Turborepo monorepo. Every rule lives in this repository (`.agents/rules/`, indexed below); there are no\nglobal rules. Full guides: `apps/docs` (`pnpm docs`). Every member keeps its code in `src/`.\n\nWhere things live (path: what it holds, tier tag):\n\n- `apps/console`: `@figentra/console` — Vite web app; authored `src/main.ts` until v3 generates the entry (ADR 0295) (`tier:app`)\n- `apps/mobile`: `@figentra/mobile` — Expo app; authored `src/main.ts` until v3 generates the entry (ADR 0295) (`tier:app`)\n- `apps/docs`: `@figentra/docs` — Fumadocs (ADR 0514); pages in `src/docs/` (ADRs in `src/docs/adr`), site config `src/config/docs.config.ts` (`tier:app`)\n- `packages/<category>/<name>`: `@stackra/<name>`, flat inside one category: foundation, application, communication, connectors, cross-cutting, data, developer, experience, runtime, security, state (`tier:lib`)\n- `packages/tooling/*`: `@stackra/{typescript,oxlint,vitest,tsdown,commitlint}-config`, exactly five presets (ADR 0300) (`tier:config`)\n- `services/<name>`: `@figentra/service-<name>` — one member per service (`example`, `health`); root module `src/<key>.module.ts` (ADR 0294) (`tier:service`)\n- `workers/<name>`: `@figentra/worker-<name>` — Cloudflare Worker members (`static`: `stackra-static`, static.stackra.figentra.com), `wrangler.jsonc`, ADR 0284 (`tier:app`)\n- `tools/scripts`: repo helpers (Linear, bots, spec gates, runway); the checks and `pnpm new` are `stackra` commands, templates in `tools/scaffold`\n- `.agents/hooks`, `.claude/settings.json`, `opencode.jsonc`: agent hooks and config\n- `.notes`: private owner-only submodule (`git submodule update --init .notes`); CI and agents never need it; never reference its contents from public docs\n\nRules every member follows (`pnpm validate` enforces them):\n\n- Versions come only from `pnpm-workspace.yaml` catalogs (`catalog:<name>`) or `workspace:*`. `catalogMode: strict`.\n- `turbo.jsonc` extends `//` with exactly one tier tag, then its category and runtime tags; `tsconfig.json` extends one\n  `@stackra/typescript-config` preset.\n- `package.json` carries `keywords`, `repository` (with `directory`), `homepage`, `bugs`, `author`, `engines` and\n  `\"stackra\": { \"kind\": \"package\", \"tier\", \"category\", \"runtimes\", \"summary\" }`, checked against\n  `STACKRA_MANIFEST_SCHEMA` and the folder (ADR 0453 decision 11, amendment of 2026-10-27; `/standards/members`).\n- Every test file sits directly in a `__tests__/` folder beside its subject (`src/**/__tests__/<name>.test.ts`), anywhere in the repo; no root `tests/`, no `.spec`. App e2e lives in the app. ADR 0022, enforced by `pnpm validate`.\n- A package never imports an app, a service or `encore.dev`, nor another package's `src/`.\n- A JSON config is `.jsonc` (comments welcome) when its tool reads JSONC; tsconfig files keep `.json` and take comments.\n  The files that must stay strict `.json`, with the reason, are `MUST_STAY_JSON` in `@stackra/repo-checks`.\n\nThe programming model v3 is the target for new code (ADR 0294, 0295, 0296): a class declares its kind by its base\nclass, each file sits in its kind's one home group, identities are derived and locked in `stackra.manifest.json`, and\nnobody writes `main.ts` or a tool config. No member is converted yet (STA-344) and its checks are planned (STA-338,\nSTA-339, STA-340), so today's code and `stackra validate --repository` still show the older shapes.\n\nReserve an ADR number before writing the ADR: `pnpm adr:reserve <slug> --issue STA-n` lands it in\n`apps/docs/adr/numbers.yaml` on main first (STA-1732); never take \"the highest on disk plus one\" from a branch.\n\nDone = `pnpm verify` green on the box after the merge (format, lint, typecheck, test, build, validate, boundaries, knip; \"Tests run\nlater\" below). Conventional commits.\n\nScope: every package is `@stackra/*` (free) or `@stackra-pro/*` (Pro, ADR 0461), never renamed and never another npm scope; publishing goes only to the Stackra registry (`https://npm.stackra.figentra.com/`, ADR 0453) from `.github/workflows/release.yml`, never npmjs or Keygen.\n\nDeploys (owner decision 2026-10-28, ADR 0468): agents develop and deploy end to end. Dev and staging deploys and\nprereleases run without the owner; production (a deploy, promote, rollback or package release) runs in CI and waits on\nthe owner's one GitHub Environment approval, which an agent may start. Secret values stay with the owner, main changes\nonly through a merged pull request, and a workstation `encore deploy` stays denied. Until the owner applies the guard\nand settings edits listed on STA-1395, the guard still asks before staging deploys.\n\n## Tests run later: merge now, label `needs-testing`\n\nOwner decision 2026-11-03 (STA-2083, replaces \"Tests run on the box\"): nothing waits on tests before it lands. No box\nrun before the merge and no waiting on CI: open the pull request and merge it right away\n(`figentra pr merge --admin [-R figentra/<repo>] <n>`, as stackra-bot; see below), then add the Linear label\n`needs-testing` to its STA issue and a `Needs testing: <what to run>` line to the pull request body. The tester\nlane later runs those tests on the box (`testbed run \"core STA-n\" . \"pnpm verify\"`) and removes the label.\nGitHub CI runs no tests; its checks still run after the merge and stay visible. Nothing installs or tests on a\nworkstation.\n\n## GitHub identity: agents are stackra-bot\n\nOwner decision 2026-11-04 (STA-2105): agents act on GitHub only as the `stackra-bot` App. Raw `gh` and a plain\n`git push` run as the owner's login `figentra-usr`, so they mean the owner; an agent never runs them, in any\nrepository or directory.\n\n- In this repository: `pnpm bot:gh -- …`, `pnpm bot:git -- push origin HEAD`, `pnpm pr:merge <n>`.\n- Anywhere else (another repository, `~/Projects/figentra`): `figentra bot gh …`,\n  `figentra bot git push origin HEAD` and `figentra pr merge --admin [-R figentra/<repo>] <n>` from\n  `@figentra/cli`. Each mints the installation token in-process from the sops `agents` scope (`secrets-exec.mjs`); none\n  prints it or puts it on argv.\n- A merge-now (`--admin`) merge lands only where the repository's rulesets name stackra-bot as a bypass actor. Where\n  GitHub refuses it, hand the pull request to the leader for the owner; never retry as the owner.\n- The bot has no `administration`, `environments`, `secrets` or `variables` permission. Rulesets, environments,\n  branch protection, secrets, variables, App permissions and production approvals stay the owner's; a production\n  dispatch by the bot stops at the owner check (`github.triggering_actor`).",
-    "land": "Merge the pull request right away with `pnpm pr:merge <n>` under the owner's merge-now rule above (STA-2083): never wait on the gate. Then add the `needs-testing` label to its STA issue and a `Needs testing:` line to its body, and remove the worktree yourself."
-  },
-  "session": {
-    "contextCommands": [
-      ["node", "tools/scripts/ai-spend.mjs", "--context"],
-      [
-        "bash",
-        "-c",
-        "if [ -n \"${LINEAR_AGENT_TOKEN:-}${LINEAR_API_KEY:-}${LINEAR_AGENT_CLIENT_ID:-}\" ]; then exec node tools/scripts/linear.mjs digest; fi; exec tools/scripts/mcp.sh node tools/scripts/linear.mjs digest"
-      ]
-    ]
-  },
-  "claudeCode": {
-    "enabledPlugins": {
-      "frontend-design@claude-plugins-official": true,
-      "encore-skills@encore-skills": true,
-      "cloudflare@cloudflare": true,
-      "engineering@knowledge-work-plugins": true,
-      "product-management@knowledge-work-plugins": true,
-      "marketing@knowledge-work-plugins": true,
-      "finance@knowledge-work-plugins": true
-    },
-    "extraKnownMarketplaces": {
-      "encore-skills": {
-        "source": {
-          "source": "github",
-          "repo": "encoredev/skills"
-        }
-      },
-      "cloudflare": {
-        "source": {
-          "source": "github",
-          "repo": "cloudflare/skills"
-        }
-      },
-      "knowledge-work-plugins": {
-        "source": {
-          "source": "github",
-          "repo": "anthropics/knowledge-work-plugins"
-        }
-      }
-    }
-  },
-  "mcp": {
-    "context7": {
-      "command": "./tools/scripts/mcp.sh",
-      "args": ["npx", "-y", "@upstash/context7-mcp@latest", "--api-key", "$CONTEXT7_API_KEY"]
-    },
-    "sanity": {
-      "type": "http",
-      "url": "https://mcp.sanity.io"
-    },
-    "github": {
-      "command": "./tools/scripts/mcp.sh",
-      "args": [
-        "npx",
-        "-y",
-        "mcp-remote@latest",
-        "https://api.githubcopilot.com/mcp/",
-        "--header",
-        "Authorization:Bearer $GITHUB_PERSONAL_ACCESS_TOKEN"
-      ]
-    },
-    "stripe": {
-      "command": "./tools/scripts/mcp.sh",
-      "args": ["npx", "-y", "@stripe/mcp", "--api-key=$STRIPE_SECRET_KEY"]
-    },
-    "resend": {
-      "command": "./tools/scripts/mcp.sh",
-      "args": ["npx", "-y", "resend-mcp@latest"]
-    },
-    "elevenlabs": {
-      "type": "http",
-      "url": "https://api.elevenlabs.io/v1/mcp"
-    },
-    "encore": {
-      "command": "encore",
-      "args": ["mcp", "run", "--app=<TODO>"]
-    },
-    "sentry": {
-      "type": "http",
-      "url": "https://mcp.sentry.dev/mcp"
-    }
   }
 }

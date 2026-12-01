@@ -1,9 +1,18 @@
 ---
 title: "0510 — Figentra Flow replaces spec-kit"
-description: "Accepted · 2026-11-01"
+description: "Accepted, amended by 0536 · 2026-11-01"
 ---
 
 <Note>Vellum is now Figentra Flow (renamed 2026-11-01).</Note>
+
+<Note>
+  Partly superseded 2026-11-30 (STA-2941) by
+  [0536](/adr/0536-stackra-agents-owns-the-spec-gate-and-agent-sync): decision 7 (Flow's install
+  check) and the amendment's decisions 4 and 6 (`@stackra/flow-preset`, Flow's rendering) no longer
+  hold. `.agents/` is the one source, `stackra agents sync` writes every tool's files, and `stackra
+  spec gate ci` holds the gate; `.flow/` keeps only the git-ignored `current.json`. Flow's `spec
+  paths|setup-plan|setup-tasks|template` commands stay, reading `.agents/templates/`.
+</Note>
 
 <Note>
   Amended 2026-11-04 (STA-2097, STA-2098; the owner's decisions of that date): a preset is an npm
