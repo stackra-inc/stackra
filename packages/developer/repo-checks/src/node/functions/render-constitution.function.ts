@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `renderConstitution(laws)`: `.flow/constitution.md` from the docs laws, each a `## <title>` section in the
+ * Purpose: `renderConstitution(laws)`: `.agents/constitution.md` from the docs laws, each a `## <title>` section in the
  *          given order with its headings demoted one level. Docs components keep their text and lose their tags: a
  *          `<Step title>` joins into one list item, another component's body is dedented (indented, it would render as
  *          code), and a lone tag line is dropped.

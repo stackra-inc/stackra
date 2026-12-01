@@ -15,7 +15,7 @@ export type LayoutInput = {
   /** Every listed file, repository-relative. */
   readonly paths: readonly string[];
 
-  /** The Flow preset from flow.config.json, which names the template. */
+  /** The template: `.agents/agents.yaml`'s `template`, else the Flow preset of flow.config.json. */
   readonly preset: string;
 
   /** The root folders `pnpm-workspace.yaml` takes members from. */
