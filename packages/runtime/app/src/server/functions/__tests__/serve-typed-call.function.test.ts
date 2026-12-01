@@ -8,10 +8,12 @@
  *          403, naming no check), an edge-signed body is refused since a typed call has none, and a rate-limited guard
  *          keeps its 429 envelope; `credentials: "ignore"` drops the auth data; a refusal of the call is its kind's
  *          Encore code, status and envelope; the output is JSON data; a non-refusal error propagates; a stream output
- *          is a TypeError; no user token is held for forwarding; every authenticated answer is `private, no-store`
- *          (ADR 0325 rule 22) and an anonymous one `no-store`; a presented credential that verified nobody (a bad
- *          bearer or forwarded token Encore dropped, auth data mapped to no or an anonymous actor) is the generic 401
- *          even where the call lists the anonymous actor, as in the raw mode (STA-2947); an API key (an `api_client` actor, or auth data with a
+ *          is a TypeError; an edge-signed typed POST runs by the header-only signature in its signed tenant, and a
+ *          replayed or tenant-moved one is the generic 401 (STA-2946); no user token is held for forwarding; every
+ *          authenticated answer is `private, no-store` (ADR 0325 rule 22) and an anonymous one `no-store`; a presented
+ *          credential that verified nobody (a bad bearer or forwarded token Encore dropped, auth data mapped to no or an
+ *          anonymous actor) is the generic 401 even where the call lists the anonymous actor, as in the raw mode
+ *          (STA-2947); an API key (an `api_client` actor, or auth data with a
  *          key, scope or sandbox field, or a host's declared key field) is the generic 403 and never runs.
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`.
  * Runtime: node (vitest)
@@ -27,6 +29,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { EdgeHeader } from "#contracts/enums/edge-header.enum";
+import { signEdgeHeaders } from "#core/functions/sign-edge-headers.function";
 import { signEdgeRequest } from "#core/functions/sign-edge-request.function";
 import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
 import { ON_BEHALF_OF_TOKEN } from "#server/constants/on-behalf-of-token.constant";
@@ -92,6 +95,41 @@ async function forwarded(signed: string, scope: string | null = null): Promise<R
   });
   if (scope !== null) headers.set(EdgeHeader.Scope, scope);
   return new Request("https://api.example.test/orders/ord_1", { method: "GET", headers });
+}
+
+/**
+ * A typed POST as the edge forwards it with typed-route signing on (STA-2946): both signatures over one request id,
+ * the body signature over `{"text":"typed"}`, and no body (Encore parsed it). `requestId` repeats a capture.
+ */
+async function headerSigned(scope: string | null, requestId = `typed-${(next += 1)}`) {
+  const shared = {
+    scope,
+    product: "commerce",
+    surface: "console",
+    realm: "staff",
+    requestId,
+    timestamp: Math.floor(Date.now() / 1000),
+    method: "POST",
+    path: "/orders/ord_1/cancel",
+  };
+  const headers = new Headers({
+    [EdgeHeader.Product]: shared.product,
+    [EdgeHeader.Surface]: shared.surface,
+    [EdgeHeader.Realm]: shared.realm,
+    [EdgeHeader.RequestId]: shared.requestId,
+    [EdgeHeader.Timestamp]: String(shared.timestamp),
+    [EdgeHeader.Host]: "app.acme.example",
+    [EdgeHeader.Signature]: await signEdgeRequest(
+      { ...shared, bodyHash: createHash("sha256").update('{"text":"typed"}').digest("hex") },
+      SECRET,
+    ),
+    [EdgeHeader.HeaderSignature]: await signEdgeHeaders(
+      { ...shared, host: "app.acme.example" },
+      SECRET,
+    ),
+  });
+  if (scope !== null) headers.set(EdgeHeader.Scope, scope);
+  return new Request("http://encore/orders/ord_1/cancel", { method: "POST", headers });
 }
 
 /** The edge guard over memory drivers. */
@@ -231,6 +269,50 @@ describe(serveTypedCall, () => {
     });
     expect(await serveTypedCall(call)).toMatchObject({ ok: false, status: 401 });
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("runs an edge-signed typed POST by its header-only signature, in the signed tenant (STA-2946)", async () => {
+    const guard = edgeGuard();
+    const { options: call, execute } = options({
+      request: await headerSigned(SCOPE_A),
+      guard: (request) => guard.check(request),
+    });
+    expect((await serveTypedCall(call)).ok).toBe(true);
+    expect(execute).toHaveBeenCalledWith(MEMBER);
+    // an anonymous visitor acts in the tenant the header-only signature vouched for
+    const visitor = options({
+      request: await headerSigned(SCOPE_B),
+      actor: undefined,
+      authData: undefined,
+      anonymous: true,
+      action: SubscribeAction,
+      guard: (request) => guard.check(request),
+    });
+    expect((await serveTypedCall(visitor.options)).ok).toBe(true);
+    expect(visitor.execute.mock.calls[0]?.[0]).toMatchObject({
+      kind: ActorKind.Anonymous,
+      scopeId: SCOPE_B,
+    });
+  });
+
+  it("refuses a replayed or tenant-moved typed POST with the generic 401, never running it", async () => {
+    const guard = edgeGuard();
+    const first = options({
+      request: await headerSigned(SCOPE_A, "typed-captured"),
+      guard: (request) => guard.check(request),
+    });
+    expect((await serveTypedCall(first.options)).ok).toBe(true);
+    const replay = options({
+      request: await headerSigned(SCOPE_A, "typed-captured"),
+      guard: (request) => guard.check(request),
+    });
+    expect(await serveTypedCall(replay.options)).toMatchObject({ ok: false, status: 401 });
+    expect(replay.execute).not.toHaveBeenCalled();
+    const moved = await headerSigned(SCOPE_A);
+    moved.headers.set(EdgeHeader.Scope, SCOPE_B);
+    const other = options({ request: moved, guard: (request) => guard.check(request) });
+    expect(await serveTypedCall(other.options)).toMatchObject({ ok: false, status: 401 });
+    expect(other.execute).not.toHaveBeenCalled();
   });
 
   it("answers a refusing guard with the generic 401 or 403, naming no check", async () => {

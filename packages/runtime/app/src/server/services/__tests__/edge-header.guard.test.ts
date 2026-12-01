@@ -10,6 +10,11 @@
  *          correctly signed scope that is not an `scp_` public id is refused (fail closed). With the `cache` nonce
  *          store, a request accepted by one instance is refused as a replay by another that shares the store (with
  *          per-instance `memory` stores it would pass there), and a store that cannot claim fails the check closed.
+ *          A typed call's body-less request (STA-2946) passes on the header-only signature and records its tenant; a
+ *          forged one (unknown key, or a host, path, method or tenant it does not cover), one without the host header,
+ *          a replay (one instance or a shared store) and a stale or future one are refused; on a raw request the
+ *          header-only signature counts for nothing (the body signature still decides); a typed call the Worker signed
+ *          over its body only is refused, since the body is gone.
  * Boundary: test only; real Web Crypto, the memory drivers (one `MemoryCacheDriver` as the store two instances share),
  *           and requests built as the edge Worker forwards them.
  * Runtime: node (vitest)
@@ -31,8 +36,10 @@ import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { EdgeHeader } from "#contracts/enums/edge-header.enum";
+import { signEdgeHeaders } from "#core/functions/sign-edge-headers.function";
 import { signEdgeRequest } from "#core/functions/sign-edge-request.function";
 import type { EdgeNonceStore } from "#contracts/ports/edge-nonce-store.port";
+import { TYPED_EDGE_REQUESTS } from "#server/constants/typed-edge-requests.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import { CacheEdgeNonceStoreDriver } from "#server/drivers/cache-edge-nonce-store.driver";
 import { MemoryEdgeNonceStoreDriver } from "#server/drivers/memory-edge-nonce-store.driver";
@@ -270,5 +277,152 @@ describe("EdgeHeaderGuard", () => {
     const request = await forwarded({ scope: "scope-1" });
     expect(await refuses(guard(), request)).toBe(true);
     expect(VERIFIED_EDGE_SCOPE.has(request)).toBe(false);
+  });
+});
+
+/** What a test varies on a typed call's request. */
+interface TypedForwarded {
+  key?: string;
+  scope?: string | null;
+  requestId?: string;
+  timestamp?: number;
+  host?: string | null;
+  signedHost?: string;
+  method?: string;
+  signedMethod?: string;
+  path?: string;
+  signedPath?: string;
+  /** Sign only the body signature, as a Worker with typed-route signing off does. */
+  bodyOnly?: boolean;
+  /** Leave the request out of `TYPED_EDGE_REQUESTS`, as a raw endpoint's request is. */
+  raw?: boolean;
+}
+
+/**
+ * A typed call's request as `serveTypedCall` hands it to the guards: the headers the edge Worker forwarded (both
+ * signatures, over the same request id and timestamp) and no body, since Encore parsed it. The Worker signed a body
+ * of `{"text":"typed"}`, which the request no longer carries.
+ */
+async function typedForwarded(options: TypedForwarded = {}): Promise<Request> {
+  const path = options.path ?? "/app/notes?draft=1";
+  const method = options.method ?? "POST";
+  const scope = options.scope === undefined ? "scp_01j9z3k4m5n6p7q8r9s0t1v2wa" : options.scope;
+  const host = options.host === undefined ? "app.acme.example" : options.host;
+  const shared = {
+    scope,
+    product: "commerce",
+    surface: "console",
+    realm: "staff",
+    requestId: options.requestId ?? `typed-${(next += 1)}`,
+    timestamp: options.timestamp ?? Math.floor(Date.now() / 1000),
+    method: options.signedMethod ?? method,
+    path: options.signedPath ?? path,
+  };
+  const key = options.key ?? "next";
+  const headers = new Headers({
+    [EdgeHeader.Product]: shared.product,
+    [EdgeHeader.Surface]: shared.surface,
+    [EdgeHeader.Realm]: shared.realm,
+    [EdgeHeader.RequestId]: shared.requestId,
+    [EdgeHeader.Timestamp]: String(shared.timestamp),
+    [EdgeHeader.Signature]: await signEdgeRequest(
+      { ...shared, bodyHash: createHash("sha256").update('{"text":"typed"}').digest("hex") },
+      key,
+    ),
+  });
+  if (scope !== null) headers.set(EdgeHeader.Scope, scope);
+  if (options.bodyOnly !== true) {
+    if (host !== null) headers.set(EdgeHeader.Host, host);
+    headers.set(
+      EdgeHeader.HeaderSignature,
+      await signEdgeHeaders({ ...shared, host: options.signedHost ?? host ?? "" }, key),
+    );
+  }
+  const request = new Request(`http://encore${path}`, { method, headers });
+  if (options.raw !== true) TYPED_EDGE_REQUESTS.add(request);
+  return request;
+}
+
+describe("EdgeHeaderGuard, a typed call's header-only signature (STA-2946)", () => {
+  it("lets through a typed POST signed over its headers, though its body is gone, and records its tenant", async () => {
+    const request = await typedForwarded();
+    await expect(guard().check(request)).resolves.toBeUndefined();
+    expect(VERIFIED_EDGE_SCOPE.get(request)).toBe("scp_01j9z3k4m5n6p7q8r9s0t1v2wa");
+    await expect(guard().check(await typedForwarded({ scope: null }))).resolves.toBeUndefined();
+    await expect(guard().check(await typedForwarded({ key: "previous" }))).resolves.toBeUndefined();
+  });
+
+  it("refuses a forged header signature: an unknown key, or a host, path, method or tenant it does not cover", async () => {
+    expect(await refuses(guard(), await typedForwarded({ key: "retired" }))).toBe(true);
+    expect(await refuses(guard([]), await typedForwarded())).toBe(true);
+    expect(await refuses(guard(), await typedForwarded({ signedHost: "other.acme.example" }))).toBe(
+      true,
+    );
+    expect(await refuses(guard(), await typedForwarded({ signedPath: "/app/notes" }))).toBe(true);
+    expect(await refuses(guard(), await typedForwarded({ signedMethod: "GET" }))).toBe(true);
+    const moved = await typedForwarded();
+    moved.headers.set(EdgeHeader.Scope, "scp_01j9z3k4m5n6p7q8r9s0t1v2zz");
+    expect(await refuses(guard(), moved)).toBe(true);
+    expect(VERIFIED_EDGE_SCOPE.has(moved)).toBe(false);
+    const forged = await typedForwarded();
+    forged.headers.set(EdgeHeader.HeaderSignature, "forged");
+    expect(await refuses(guard(), forged)).toBe(true);
+  });
+
+  it("refuses a header signature without the signed host header", async () => {
+    expect(await refuses(guard(), await typedForwarded({ host: null, signedHost: "" }))).toBe(true);
+  });
+
+  it("refuses a replayed typed request, on one instance and across a shared cache nonce store", async () => {
+    const subject = guard();
+    await subject.check(await typedForwarded({ requestId: "typed-replay" }));
+    const replayed = await typedForwarded({ requestId: "typed-replay" });
+    expect(await refuses(subject, replayed)).toBe(true);
+    expect(VERIFIED_EDGE_SCOPE.has(replayed)).toBe(false);
+    const shared = sharedCache();
+    await guard(undefined, new CacheEdgeNonceStoreDriver(shared)).check(
+      await typedForwarded({ requestId: "typed-captured" }),
+    );
+    expect(
+      await refuses(
+        guard(undefined, new CacheEdgeNonceStoreDriver(shared)),
+        await typedForwarded({ requestId: "typed-captured" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses a stale or future typed request, and accepts one on the window's edge", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-30T09:00:00.000Z"), toFake: ["Date"] });
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      expect(await refuses(guard(), await typedForwarded({ timestamp: now - 60 }))).toBe(false);
+      expect(await refuses(guard(), await typedForwarded({ timestamp: now - 61 }))).toBe(true);
+      expect(await refuses(guard(), await typedForwarded({ timestamp: now + 61 }))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps raw mode on the body signature: a header-only signature counts for nothing there", async () => {
+    // the same headers on a raw endpoint's request, whose body the Worker did not sign as sent
+    const raw = await typedForwarded({ raw: true });
+    const withBody = new Request("https://api.example.test/app/notes?draft=1", {
+      method: "POST",
+      headers: raw.headers,
+      body: '{"text":"swapped"}',
+    });
+    expect(await refuses(guard(), withBody)).toBe(true);
+    // and with the body the Worker signed, the body signature verifies as before
+    const signedBody = new Request("https://api.example.test/app/notes?draft=1", {
+      method: "POST",
+      headers: (await typedForwarded({ raw: true })).headers,
+      body: '{"text":"typed"}',
+    });
+    await expect(guard().check(signedBody)).resolves.toBeUndefined();
+  });
+
+  it("falls back to the body signature for a typed call the Worker signed without typed-route signing", async () => {
+    // the body is gone, so a body signature over a body can never verify on a typed call
+    expect(await refuses(guard(), await typedForwarded({ bodyOnly: true }))).toBe(true);
   });
 });

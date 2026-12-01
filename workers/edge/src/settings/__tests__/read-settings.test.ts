@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `readSettings`: it parses the origin, the host map (lower-cased hosts, a platform host's null
  *          scope) and the token settings; it refuses a missing issuer, an origin with a path, a host entry without a
- *          realm and a header-breaking value.
+ *          realm and a header-breaking value; typed-route signing is off unless `EDGE_SIGN_TYPED_HEADERS` is `true`,
+ *          and any value but `true` or `false` is refused.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0437 (decisions 2 and 6).
@@ -45,7 +46,17 @@ describe("readSettings", () => {
       leewaySeconds: 60,
       csp: {},
       frameAncestorsSeconds: 60,
+      signTypedHeaders: false,
     });
+  });
+
+  it("signs typed routes header-only only when EDGE_SIGN_TYPED_HEADERS is true (STA-2946)", () => {
+    expect(readSettings(env({ EDGE_SIGN_TYPED_HEADERS: "true" })).signTypedHeaders).toBe(true);
+    expect(readSettings(env({ EDGE_SIGN_TYPED_HEADERS: "false" })).signTypedHeaders).toBe(false);
+    expect(readSettings(env({ EDGE_SIGN_TYPED_HEADERS: "" })).signTypedHeaders).toBe(false);
+    expect(() => readSettings(env({ EDGE_SIGN_TYPED_HEADERS: "yes" }))).toThrow(
+      "EDGE_SIGN_TYPED_HEADERS must be true or false",
+    );
   });
 
   it("validates each surface's policy and keeps the baseline for the rest", () => {

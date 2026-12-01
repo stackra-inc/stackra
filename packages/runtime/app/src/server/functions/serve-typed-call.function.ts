@@ -16,8 +16,11 @@
  *           and a missing actor are one generic `request_refused` (401 or 403) that names no check, like the raw
  *           adapter; a rate-limited refusal keeps its envelope (429). Any other error propagates for Encore (500). No
  *           user token is held for forwarding: the credential was verified by the host's handler, not
- *           `CallAuthenticator`, so ADR 0209's forwarding never starts here. A guard that needs the body bytes (the
- *           edge signature over a body) sees none, so it refuses: a typed service serves no edge-signed body. A
+ *           `CallAuthenticator`, so ADR 0209's forwarding never starts here. The request is marked in
+ *           `TYPED_EDGE_REQUESTS` before the guards run, so the edge guard verifies the Worker's header-only signature
+ *           (STA-2946: identity headers, host, request id, timestamp, method, path; replay and age refused as for raw
+ *           mode); without one it falls back to the body signature, which fails for any body, since this request has
+ *           none. A
  *           `stream: true` action has no typed endpoint (gen refuses it), so a stream or `Response` output is a bug.
  *           A typed call cannot carry an API key's scopes or sandbox flag (the adapter passes no credential, origin or
  *           sandbox to the call), so a key is refused with the generic 403, never run as its user with the scopes
@@ -27,7 +30,7 @@
  *           no cache profile and Encore's generated client requires a declared response header on every answer.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0437 (server-check
- *                     order); ADR 0457 (request guards); ADR 0098 (the actor from the credential); ADR 0140.
+ *                     order; STA-2946 note: header-only signing for typed routes); ADR 0457 (request guards); ADR 0098 (the actor from the credential); ADR 0140.
  */
 import { kindOf } from "@stackra/container";
 import { ActorKind, actingScopeId, Enum, mintPublicId } from "@stackra/contracts";
@@ -35,6 +38,7 @@ import type { Actor } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 
 import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
+import { TYPED_EDGE_REQUESTS } from "#server/constants/typed-edge-requests.constant";
 import { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
 import { apiCacheControl } from "#server/functions/api-cache-control.function";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
@@ -116,6 +120,8 @@ function answerOf(refusal: {
  */
 export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCallAnswer> {
   const { request } = options;
+  // Encore parsed the body, so the edge guard may check this request by the header-only signature (STA-2946).
+  TYPED_EDGE_REQUESTS.add(request);
   try {
     await options.guard(request);
   } catch (error) {

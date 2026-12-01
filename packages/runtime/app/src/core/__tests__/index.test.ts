@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: the shared boot (`bootApp`), the `AppWiring` token and
- *          `signEdgeRequest`, `verifyBearerToken`, `jwksKeySource` and the dev sign-in's `DEV_ISSUER`, `createDevIssuerKey`
- *          and `mintDevToken` are exported, nothing else is (no `createApp`, no `Module`, `Service` or `define*`), its types resolve, and
+ *          `signEdgeRequest`, `signEdgeHeaders`, `verifyBearerToken`, `jwksKeySource` and the dev sign-in's
+ *          `DEV_ISSUER`, `createDevIssuerKey` and `mintDevToken` are exported, nothing else is (no `createApp`, no
+ *          `Module`, `Service` or `define*`), its types resolve, and
  *          `RouteSession` adds `session` and `identity` to navigation's `RouteServices`.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
@@ -31,6 +32,7 @@ describe("@stackra/app", () => {
       "createDevIssuerKey",
       "jwksKeySource",
       "mintDevToken",
+      "signEdgeHeaders",
       "signEdgeRequest",
       "verifyBearerToken",
     ]);

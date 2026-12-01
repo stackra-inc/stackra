@@ -39,6 +39,7 @@ function resolver(answer: () => Promise<Response>) {
         csp: {},
         baselineCsp: buildConfig(CspConfig),
         frameAncestorsSeconds: 60,
+        signTypedHeaders: false,
       },
       secret: SECRET,
       fetcher: (async (request: Request) => {

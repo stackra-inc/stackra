@@ -72,7 +72,8 @@ description: "Accepted, amended by 0290, 0297, 0325, 0334 · 2026-10-20 · amend
   the function the service names (`encore.endpoints.actor`). `serveTypedCall` keeps the rest of the
   order: every request guard runs, a call with no actor is 401 unless it lists the anonymous actor,
   and a tenant the edge signed wins over a different one (403). What typed mode gives up: guards see
-  no body, so an edge-signed body is refused; the answer sets only the headers its type declares, so
+  no body, so an edge-signed body is refused unless the Worker also signs the request's headers only
+  (ADR 0437 note of 2026-11-30, STA-2946, `EDGE_SIGN_TYPED_HEADERS`, off by default); the answer sets only the headers its type declares, so
   CORS is Encore's own config; and no user token is forwarded on a second hop. `Cache-Control` is
   declared: each answer type adds `cacheControl: Header<"Cache-Control">`, so every authenticated
   typed answer is `private, no-store` (ADR 0325 rule 22) and an anonymous one `no-store`.

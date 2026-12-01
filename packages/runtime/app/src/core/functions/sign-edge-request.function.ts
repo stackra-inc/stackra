@@ -11,6 +11,7 @@
  *                     a body hash and the request id).
  */
 import type { EdgeSignatureInput } from "#contracts/types/edge-signature-input.type";
+import { hmacBase64Url } from "#core/functions/hmac-base64url.function";
 
 /**
  * The base64url HMAC-SHA256 of `input` under `secret`.
@@ -19,7 +20,6 @@ import type { EdgeSignatureInput } from "#contracts/types/edge-signature-input.t
  * headers.set(EdgeHeader.Signature, await signEdgeRequest(input, secret));
  */
 export async function signEdgeRequest(input: EdgeSignatureInput, secret: string): Promise<string> {
-  const encoder = new TextEncoder();
   const bytes = [
     input.scope ?? "",
     input.product,
@@ -31,16 +31,5 @@ export async function signEdgeRequest(input: EdgeSignatureInput, secret: string)
     input.path,
     input.bodyHash,
   ].join("\n");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(bytes)));
-  return btoa(String.fromCodePoint(...mac))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
+  return hmacBase64Url(bytes, secret);
 }

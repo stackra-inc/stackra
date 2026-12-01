@@ -5,7 +5,10 @@
  *          API's own `EdgeHeaderGuard` (the signing round trip, tenant and platform host, with a body); a tampered
  *          forwarded body fails that guard; a valid JWT bearer token is forwarded untouched; an expired one, one for
  *          another audience, one under an unknown kid and an `alg: none` one are 401 at the edge; an opaque bearer token
- *          passes to the API.
+ *          passes to the API. With typed-route signing on, the forwarded headers carry the lower-cased public host and
+ *          a header-only signature (spoofed ones stripped) that `serveTypedCall` accepts on a body-less typed request,
+ *          while the body signature still passes raw mode; with it off neither header is sent and a typed POST is the
+ *          generic 401 (STA-2946).
  * Boundary: test only; real Web Crypto (an RS256 key pair per run), a recording origin fetch, and the real
  *           `EdgeHeaderGuard` with its memory drivers from `@stackra/app/server`.
  * Runtime: node (vitest)
@@ -15,6 +18,7 @@ import {
   EdgeHeaderGuard,
   MemoryEdgeNonceStoreDriver,
   MemoryEdgeSigningKeysDriver,
+  serveTypedCall,
 } from "@stackra/app/server";
 import { EdgeHeader } from "@stackra/app/contracts";
 import { buildConfig } from "@stackra/config";
@@ -69,6 +73,7 @@ const claims = { iss: ISSUER, aud: AUDIENCE, sub: "u1", exp: SECONDS + 300 };
 /** Deps over a recording origin; `forwarded` holds what reached it. */
 function edge(
   framers: (path: string) => Promise<readonly string[] | undefined> = async () => undefined,
+  signTypedHeaders = false,
 ) {
   const forwarded: Request[] = [];
   let id = 0;
@@ -101,6 +106,7 @@ function edge(
       },
       baselineCsp: buildConfig(CspConfig),
       frameAncestorsSeconds: 60,
+      signTypedHeaders,
     },
     secret: SECRET,
     keys: async (kid) => (kid === "k1" ? publicJwk : null),
@@ -120,6 +126,11 @@ function apiGuard(): EdgeHeaderGuard {
   const keys = new MemoryEdgeSigningKeysDriver();
   keys.secrets = [SECRET];
   return new EdgeHeaderGuard(keys, new MemoryEdgeNonceStoreDriver());
+}
+
+/** The typed action the two typed-route cases run; the guard decides before it would. */
+class NoteCreate {
+  readonly key = "notes.note.create";
 }
 
 describe("handleRequest", () => {
@@ -179,6 +190,61 @@ describe("handleRequest", () => {
     if (out === undefined) throw new Error("nothing forwarded");
     const tampered = new Request(out.url, { method: "POST", headers: out.headers, body: "b" });
     await expect(apiGuard().check(tampered)).rejects.toBeDefined();
+  });
+
+  it("signs typed routes header-only when on, so a typed call passes the API guard without its body (STA-2946)", async () => {
+    const { deps, forwarded } = edge(undefined, true);
+    const inbound = new Request("https://App.Acme.Example/app/notes?draft=1", {
+      method: "POST",
+      body: '{"text":"typed"}',
+      headers: { [EdgeHeader.Host]: "evil.example", [EdgeHeader.HeaderSignature]: "forged" },
+    });
+    await handleRequest(inbound, deps);
+    const [out] = forwarded;
+    if (out === undefined) throw new Error("nothing forwarded");
+    expect(out.headers.get(EdgeHeader.Host)).toBe("app.acme.example");
+    expect(out.headers.get(EdgeHeader.HeaderSignature)).not.toBe("forged");
+    // the request a typed Encore endpoint rebuilds: the same headers, no body
+    const typed = new Request(`http://encore/app/notes?draft=1`, {
+      method: "POST",
+      headers: out.headers,
+    });
+    const guard = apiGuard();
+    const answer = await serveTypedCall({
+      request: typed,
+      actor: undefined,
+      authData: undefined,
+      anonymous: true,
+      action: NoteCreate,
+      guard: (request) => guard.check(request),
+      execute: async () => ({ id: "note_1" }),
+    });
+    expect(answer).toMatchObject({ ok: true, output: { id: "note_1" } });
+    // raw mode is unchanged: the forwarded request, body and all, passes on its body signature
+    await expect(apiGuard().check(out)).resolves.toBeUndefined();
+  });
+
+  it("sends no host or header-only signature with typed-route signing off, so a typed POST is refused", async () => {
+    const { deps, forwarded } = edge();
+    await handleRequest(
+      new Request("https://app.acme.example/app/notes", { method: "POST", body: "{}" }),
+      deps,
+    );
+    const [out] = forwarded;
+    if (out === undefined) throw new Error("nothing forwarded");
+    expect(out.headers.get(EdgeHeader.Host)).toBeNull();
+    expect(out.headers.get(EdgeHeader.HeaderSignature)).toBeNull();
+    const guard = apiGuard();
+    const answer = await serveTypedCall({
+      request: new Request("http://encore/app/notes", { method: "POST", headers: out.headers }),
+      actor: undefined,
+      authData: undefined,
+      anonymous: true,
+      action: NoteCreate,
+      guard: (request) => guard.check(request),
+      execute: async () => ({ id: "note_1" }),
+    });
+    expect(answer).toMatchObject({ ok: false, status: 401 });
   });
 
   it("forwards a valid bearer token untouched", async () => {
