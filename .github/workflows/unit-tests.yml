@@ -1,0 +1,51 @@
+# Stackra file contract:
+# Purpose: the nightly unit tests of main (STA-2951): every member's vitest suite (`turbo run test`, which builds and
+#          gens what each needs first), so a regression that lands on main shows up the next morning instead of when
+#          someone next runs the suite. The Quality Gate runs no tests (owner decision 2026-11-03, STA-2083), so this
+#          is the track that catches one; it is advisory, never a required check, and blocks nothing.
+# Boundary: unit tier only (`<subject>.test.ts`). Integration (`test:int`, Docker) and e2e stay on the testbed. The two
+#           members that use Uniwind Pro are left out, as in the gate; the Mobile apps job in ci.yml tests the app.
+# Secrets: none. No sops scope is decrypted, so turbo uses its local cache only.
+# Owner: release-operations
+name: Unit tests (nightly)
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+# ADR 0019 D2: least privilege; nothing here writes.
+permissions:
+  contents: read
+
+concurrency:
+  group: unit-tests-nightly
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+
+      # ADR 0027 D2: toolchains come from mise.toml, not setup actions.
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          version: 2026.11.4
+          install_args: node pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra/playground'
+
+      # Two members at a time, as the gate's typecheck, whose default of ten ran the hosted runner out of memory.
+      # dependencies-successful runs every suite whose builds passed, so one run names every failing member.
+      - name: Unit tests
+        run: pnpm exec turbo run test --filter='!@figentra/mobile' --filter='!@figentra/playground' --continue=dependencies-successful --concurrency=2

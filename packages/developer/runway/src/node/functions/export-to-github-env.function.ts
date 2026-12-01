@@ -6,6 +6,8 @@
  * Boundary: the only writer of a value outside memory, and only into the runner's own environment file, which GitHub
  *           deletes with the job. The mask lines are runner commands the log never shows. Refuses a value that holds
  *           the delimiter or a name that is not SCREAMING_SNAKE.
+ *           The shared secrets-decrypt action runs this file from source with no install (STA-2954): keep its
+ *           imports to node builtins and runway's own #core / #node files.
  * Runtime: node
  * Governing contract: ADR 0525; ADR 0257 (nobody reads a value).
  */

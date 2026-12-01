@@ -45,7 +45,7 @@ const MANIFEST_FILE = "stackra.manifest.json";
 function requireManifest(pkg, dir) {
   const { stackra } = pkg;
   if (!stackra || (stackra.kind ?? "package") !== "package" || stackra.tier === "config") return;
-  // A data-only package (no `exports`, no `main`, as flow-preset) has no module; gen writes none.
+  // A data-only package (no `exports`, no `main`) has no module; gen writes none.
   if (pkg.exports === undefined && pkg.main === undefined) return;
   if (!existsSync(join(dir, MANIFEST_FILE)))
     throw new Error(
