@@ -1,29 +1,33 @@
 /**
  * Stackra file contract:
- * Purpose: `AgentsCheckCommand`, `stackra agents check` (`agents:check`): fails when the project's generated agent
- *          files drifted, that is when `.mcp.json` is not exactly what `.mcp.yaml` renders to. The drift is a failed
- *          checklist row (the one finding is the `--json` data) and exits 1.
- * Boundary: reads only; `stackra agents sync` repairs drift.
+ * Purpose: `AgentsCheckCommand`, `stackra agents check` (`agents:check`): fails when the files `stackra agents sync`
+ *          writes drifted from `.agents/` (or `.mcp.json` from `.mcp.yaml`), when one was hand-written, or when a
+ *          source is broken. Each is a failed checklist row (the findings are the `--json` data) and exits 1.
+ * Boundary: reads only (`syncAgents` with `check`); `stackra agents sync` repairs drift.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 10 and enforcement: `stackra agents check` fails on drift between `.mcp.yaml`
- *                     and `.mcp.json`); ADR 0506; STA-1966.
+ * Governing contract: ADR 0282 (decision 10 and enforcement: `stackra agents check` fails on drift); ADR 0506;
+ *                     STA-1966; STA-2941.
  */
 import { Command, type CommandIo } from "@stackra/console";
-import { checkMcpConfig } from "@stackra/mcp/node";
+
+import { syncAgents } from "@stackra/agents/node";
 
 import { reportFindings } from "#node/functions/report-findings.function";
 
-/** Fails when `.mcp.json` drifted from `.mcp.yaml`. */
+/** Fails when the generated agent files drifted from `.agents/`. */
 export class AgentsCheckCommand extends Command({
   name: "agents:check",
-  description: "Fail when .mcp.json drifted from .mcp.yaml",
+  description: "Fail when the generated agent files drifted from .agents/ or .mcp.yaml",
   bin: true,
 }) {
-  /** Compares `.mcp.json` with what `.mcp.yaml` renders to, in the working directory. */
-  async handle(io: CommandIo): Promise<number> {
-    const findings = checkMcpConfig(io.cwd)
-      ? []
-      : [{ dir: ".mcp.json", text: "drifted from .mcp.yaml; run `stackra agents sync`" }];
-    return reportFindings(io, findings, ".mcp.json matches .mcp.yaml");
+  /** Compares every generated file with what `.agents/` renders to, in the working directory. */
+  handle(io: CommandIo): number {
+    const result = syncAgents(io.cwd, { check: true });
+    const findings = [
+      ...result.broken.map((text) => ({ dir: "", text: `broken: ${text}` })),
+      ...result.conflict.map((text) => ({ dir: "", text: `conflict: ${text}` })),
+      ...result.drift.map((text) => ({ dir: "", text: `${text}; run \`stackra agents sync\`` })),
+    ];
+    return reportFindings(io, findings, "the agent files match .agents/");
   }
 }

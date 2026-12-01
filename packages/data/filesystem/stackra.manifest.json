@@ -165,6 +165,25 @@
         "class": "FilesystemConfig",
         "from": "@stackra/filesystem"
       }
+    },
+    {
+      "port": "EncoreBucket",
+      "key": "filesystem.EncoreBucket",
+      "candidates": ["provided"],
+      "classes": {
+        "provided": {
+          "class": "ProvidedEncoreBucketDriver",
+          "from": "@stackra/filesystem/node",
+          "deps": [
+            {
+              "class": {
+                "name": "FilesystemConfig",
+                "from": "@stackra/filesystem"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "integrations": [],

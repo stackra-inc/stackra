@@ -33,6 +33,10 @@ the programming model v3.1 shape (ADR 0294, 0305). Entries `.`, `./contracts`, `
 - The key comes from `configKey` only; gen calls the same function. Never add a `key` option.
 - `hydrateEnv(..., { only: "public" })` reads public-prefixed variables only (`PUBLIC_ENV_PREFIXES`).
 - No parameter properties and no `#private` fields: apps typecheck this source under `erasableSyntaxOnly`.
+- `encore` SecretStore (STA-2935): `EncoreSecretStoreDriver` reads the readers the generated
+  `stackra-encore/<member>/secrets.ts` hands `provideEncoreSecrets`, calling one on each `get`; a missing reader, an
+  empty value and a reader that throws all read as missing, and the thrown error is dropped. It imports no
+  `encore.dev`.
 - `memory` SecretStore (STA-1308): `MemorySecretStoreDriver` answers only what a test `set`s and lists nothing.
   `.withSecrets(map)` of `./testing` stays the shortcut; the driver is what `useDrivers("memory")` picks.
 

@@ -10,6 +10,7 @@ import { describe, expect, it } from "@stackra/testing";
 
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
+import { PRODUCER_IR } from "#core/__tests__/fixtures/cross-app-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
 
 describe("encoreSetupImports", () => {
@@ -18,6 +19,49 @@ describe("encoreSetupImports", () => {
       'import "./environment";',
       'import "./database";',
     ]);
+  });
+
+  it("loads the Encore secrets, cache and buckets next, each only when its file is written (STA-2935)", () => {
+    const bucket = {
+      name: "LogosBucket",
+      kind: "bucket",
+      module: "commerce",
+      file: "src/modules/commerce/models/logos.bucket.ts",
+      importPath: "#modules/commerce/models/logos.bucket",
+      options: { visibility: "public" },
+      deps: [],
+      facets: [],
+      methods: [],
+      refusals: [],
+      statics: {},
+      traits: [],
+    } as const;
+    const ir = { ...COMMERCE_IR, packages: ["@stackra/app"] };
+    expect(
+      encoreSetupImports({
+        ...ir,
+        classes: [...ir.classes, bucket],
+        runwayConfig: { production: { cache: { driver: "encore" } } },
+      }),
+    ).toEqual([
+      'import "./environment";',
+      'import "./database";',
+      'import "./cache";',
+      'import "./buckets";',
+    ]);
+    expect(
+      encoreSetupImports({
+        ...ir,
+        runwayConfig: { production: { "config.secrets": { store: "encore" } } },
+      }),
+    ).toEqual(['import "./environment";', 'import "./database";']);
+    expect(
+      encoreSetupImports({
+        ...PRODUCER_IR,
+        runwayConfig: { production: { "config.secrets": { store: "encore" } } },
+      }),
+    ).toContain('import "./secrets";');
+    expect(encoreSetupImports(PRODUCER_IR)).not.toContain('import "./secrets";');
   });
 
   it("loads only what is written", () => {

@@ -146,7 +146,7 @@ describe("WORKLOAD_MIGRATION_PROVIDER", () => {
   it("runs a database's extensions as their own run, whose failure says no migration ran", async () => {
     const extensions: WorkloadMigrationInputs = {
       ...INPUTS,
-      name: "academorix-production-main-db",
+      name: "academy-production-main-db",
       container: "extensions",
       purpose: "extensions",
     };
@@ -155,7 +155,7 @@ describe("WORKLOAD_MIGRATION_PROVIDER", () => {
     const result = await WORKLOAD_MIGRATION_PROVIDER.create?.(extensions);
 
     expect(ecs.sent[0]?.input).toMatchObject({ startedBy: "runway-extensions" });
-    expect(result?.id).toBe("academorix-production-main-db-extensions");
+    expect(result?.id).toBe("academy-production-main-db-extensions");
 
     ecs.states = [{ lastStatus: "STOPPED", containers: [{ name: "extensions", exitCode: 3 }] }];
     const message = await failureOf(WORKLOAD_MIGRATION_PROVIDER.create?.(extensions));

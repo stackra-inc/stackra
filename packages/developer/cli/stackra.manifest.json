@@ -176,6 +176,16 @@
       "entry": "node"
     },
     {
+      "name": "dev:token",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "DevTokenCommand",
+      "file": "src/node/commands/dev-token.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "doc-standard",
       "aliases": [],
       "hidden": false,
@@ -363,6 +373,26 @@
       "bin": true,
       "class": "SmokeCommand",
       "file": "src/node/commands/smoke.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "spec:gate",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "SpecGateCommand",
+      "file": "src/node/commands/spec-gate.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "spec:trace",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "SpecTraceCommand",
+      "file": "src/node/commands/spec-trace.command.ts",
       "entry": "node"
     },
     {

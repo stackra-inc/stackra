@@ -208,6 +208,31 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "catalogue"
+      },
+      {
+        "kind": "database",
+        "subject": "database",
+        "name": "catalogue"
+      },
+      {
+        "kind": "topic",
+        "subject": "catalogue.item.published.v1",
+        "name": "catalogue-event-catalogue-item-published-v1",
+        "class": "CataloguePublished"
+      },
+      {
+        "kind": "cron",
+        "subject": "scheduler-schedules",
+        "name": "scheduler-schedules"
+      }
+    ]
+  },
   "schemas": {
     "catalogue.CatalogueStatus": {
       "type": "string",

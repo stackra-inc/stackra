@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `OBSERVABILITY_SECTION_SCHEMA`, the root runway's `observability` block as a closed object, so a misspelt
- *          key fails `parseRunway` instead of passing silently. Beside logs, heartbeats, objectives, the status page
- *          and uptime, it holds the alerts figentra/infra sets in a product's account (`alerts`) and where each
+ *          key fails `parseRunway` instead of passing silently. Beside logs, heartbeats (with the scheduled CI
+ *          workflows that beat one, STA-2955), objectives, the status page and uptime (a status, keyword or
+ *          install-path check), it holds the alerts figentra/infra sets in a product's account (`alerts`) and where each
  *          severity goes (`notify`).
  * Boundary: internal; validation only, with no defaults. infra-observability stays authoritative and parses the block
  *           with its own `OBSERVABILITY_SCHEMA` and defaults. It depends on @stackra/runway, so this mirrors its keys
@@ -16,6 +17,9 @@ import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 
 /** An https URL. */
 const HTTPS_URL = z.string().regex(/^https:\/\/\S+$/, "Expected an https:// URL");
+
+/** A kebab-case name. */
+const KEBAB = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, "Expected a kebab-case name");
 
 /** A runway environment name. */
 const ENVIRONMENT = z.enum(
@@ -60,6 +64,24 @@ export const OBSERVABILITY_SECTION_SCHEMA = z.strictObject({
       crons: z.boolean().optional(),
       relays: z.boolean().optional(),
       workers: z.boolean().optional(),
+      workflows: z
+        .array(
+          z.strictObject({
+            name: KEBAB,
+            workflow: z
+              .string()
+              .regex(
+                /^[a-z0-9][a-z0-9._-]*\.ya?ml$/,
+                "Expected a workflow file name such as ci.yml",
+              ),
+            periodSeconds: z.int().min(30),
+            graceSeconds: z.int().min(0),
+            secret: z
+              .string()
+              .regex(/^[A-Z][A-Z0-9_]*$/, "Expected a secret name such as HEARTBEAT_URL_CI"),
+          }),
+        )
+        .optional(),
     })
     .optional(),
   slos: z.strictObject({ startAt: z.enum(["first-paying-tenant"]).optional() }).optional(),
@@ -77,11 +99,19 @@ export const OBSERVABILITY_SECTION_SCHEMA = z.strictObject({
   uptime: z
     .array(
       z.strictObject({
-        name: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, "Expected a kebab-case name"),
+        name: KEBAB,
         url: HTTPS_URL,
         environment: ENVIRONMENT.optional(),
         checkFrequencySeconds: z.int().min(30).optional(),
         expectedStatusCodes: z.array(z.int().min(100).max(599)).min(1).optional(),
+        keyword: z.string().min(1).optional(),
+        package: z
+          .string()
+          .regex(
+            /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/,
+            "Expected an npm package name",
+          )
+          .optional(),
       }),
     )
     .optional(),

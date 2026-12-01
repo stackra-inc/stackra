@@ -1,0 +1,8 @@
+[
+  {
+    "member": "services/shop",
+    "code": "encore_name_invalid",
+    "file": "stackra.config.ts",
+    "subject": "encore"
+  }
+]

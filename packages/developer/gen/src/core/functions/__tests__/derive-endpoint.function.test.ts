@@ -72,6 +72,32 @@ describe("deriveEndpoint", () => {
     ).toBe("/app/orders/:orderId/cancel");
   });
 
+  it("roots a derived path at an adopted prefix in place of the area (STA-2933)", () => {
+    expect(
+      deriveEndpoint({
+        key: "order.cancel",
+        kind: "action",
+        inputFields: ["orderId"],
+        area: "app",
+        prefix: "/commerce",
+      })?.path,
+    ).toBe("/commerce/orders/:orderId/cancel");
+    expect(
+      deriveEndpoint({ key: "order.list", kind: "query", inputFields: [], prefix: "/front-desk" })
+        ?.path,
+    ).toBe("/front-desk/orders");
+    // A written route stays as written.
+    expect(
+      deriveEndpoint({
+        key: "order.list",
+        kind: "query",
+        inputFields: [],
+        prefix: "/commerce",
+        endpoint: { method: "GET", path: "/commerce/all-orders" },
+      })?.path,
+    ).toBe("/commerce/all-orders");
+  });
+
   it("honours the override, `endpoint: false` and the actors", () => {
     expect(
       deriveEndpoint({

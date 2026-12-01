@@ -7,11 +7,16 @@
 #          (owner decision 2026-11-03, STA-2064; AGENTS.md, "Tests run on the box"). On a pull request typecheck and
 #          build run for the members the change affects (turbo `--affected` against the base commit).
 #          Branch protection requires the `Quality Gate` job by name; never rename it. `deploy-staging` is a placeholder that deploys nothing.
+#          A nightly scheduled run on main checks the whole tree and, once it passes, beats the `ci-nightly` Better
+#          Stack heartbeat (root runway.yaml observability.heartbeats.workflows, STA-2955), so a main that went red,
+#          or a CI that stopped running, opens an incident after the period and grace (24 h + 3 h).
 # Owner: release-operations
 # Secrets: UNIWIND_AUTH_TOKEN (the Uniwind Pro CI/CD licence token) from the sops scope ci/build, decrypted by the
 #          Mobile apps job as itself (ADR 0525): the gate installs without the two members that use Uniwind Pro, whose
 #          postinstall downloads the licensed build against a monthly quota (ADR 0310 decision 11; no HeroUI Pro, ADR
-#          0469). The gate decrypts ci/build/turbo. No repository secret.
+#          0469). The gate decrypts ci/build/turbo. The nightly `Heartbeat` job decrypts HEARTBEAT_URL_CI_NIGHTLY from
+#          ci/build/heartbeats, and only while the repository variable HEARTBEATS_ENABLED is `true` (STA-1574). No
+#          repository secret.
 name: CI
 
 on:
@@ -22,6 +27,9 @@ on:
     # ready_for_review re-runs the gate when a draft PR is marked ready, so the Tasked rule applies.
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+  # The nightly run on main behind the `ci-nightly` heartbeat (STA-2955); a schedule always runs the default branch.
+  schedule:
+    - cron: "7 1 * * *"
 
 # ADR 0019 D2: least privilege. Nothing in the gate writes to the repository; the gate job holds an OIDC token for the
 # sops decrypt of ci/build/turbo (ADR 0525), and the Mobile apps job one for its licence token from ci/build (ADR 0310).
@@ -374,6 +382,46 @@ jobs:
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with:
           fail-on-severity: high
+
+  # The `ci-nightly` dead man's switch (STA-2955): beats only after a scheduled run on main passed the Quality Gate and
+  # the dependency scan. Not the mobile job, which is not required and can fail on the Uniwind licence quota alone.
+  # The ping URL comes by name from ci/build/heartbeats; nothing beats until the owner's Better Stack step (STA-1574)
+  # sets HEARTBEATS_ENABLED.
+  heartbeat:
+    name: Heartbeat (ci-nightly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [dependency-scan, gate]
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.HEARTBEATS_ENABLED == 'true'
+    permissions:
+      contents: read # checkout (the local secrets-decrypt action)
+      id-token: write # ADR 0525: GitHub OIDC token, exchanged with Google Cloud for ci/build/heartbeats only
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          version: 2026.11.4
+          install_args: node
+
+      - name: Ping URL (sops)
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          scope: ci/build/heartbeats
+          names: HEARTBEAT_URL_CI_NIGHTLY
+
+      - name: Beat
+        env:
+          NAME: HEARTBEAT_URL_CI_NIGHTLY
+        run: |
+          set -euo pipefail
+          [ -n "${!NAME:-}" ] || { echo "::error title=$NAME::missing in the sops scope ci/build/heartbeats"; exit 1; }
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 --output /dev/null "${!NAME}"
 
   # No deploy decision exists yet: how the generated, gitignored Encore app reaches a runtime, the environments and
   # the promotion unit are open owner questions (gap questionnaire DP1-DP7, DP2 first; ADR 0091 leaves deploy open).

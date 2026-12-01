@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `emitEncoreDatabase`, a service's Encore database declaration (`stackra-encore/<member>/database.ts`):
- *          one `SQLDatabase` named after the member (snake case), whose migrations are `./migrations` beside it, the
+ *          one `SQLDatabase` named after the member (snake case) or by the
+ *          name its manifest locks or adopts (STA-2933), whose migrations are `./migrations` beside it, the
  *          compiled `.stackra/migrations` files gen copies there (Encore takes only a local relative path), so Encore
  *          provisions the service's own logical database and applies its migrations. It hands its `connectionString` to `provideDatabaseUrl`, which
  *          `#stackra/boot` reads through `databaseUrl()` without importing this file (STA-1652).
@@ -12,8 +13,10 @@
  * Governing contract: ADR 0238 (decisions 1 to 3: one logical database and role per service, enforced here); ADR 0159
  *                     (the compiled migration stream); ADR 0091 (decision 2: gen emits the whole Encore app); stackra-250.
  */
+import type { StackraManifest } from "@stackra/contracts";
 import { snakeCase } from "@stackra/support";
 
+import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { usesDatabase } from "#core/functions/uses-database.function";
@@ -26,7 +29,10 @@ import type { MemberIR } from "#core/types/member-ir.type";
  * @example
  * emitEncoreDatabase(commerceIr)?.path; // "stackra-encore/commerce/database.ts"
  */
-export function emitEncoreDatabase(ir: MemberIR): GeneratedFile | undefined {
+export function emitEncoreDatabase(
+  ir: MemberIR,
+  manifest?: StackraManifest,
+): GeneratedFile | undefined {
   if (!usesDatabase(ir)) return undefined;
   const header = generatedHeader({
     from: "package.json and the models under src/",
@@ -44,7 +50,7 @@ export function emitEncoreDatabase(ir: MemberIR): GeneratedFile | undefined {
       'import { SQLDatabase } from "encore.dev/storage/sqldb";',
       "",
       "/** The service's own database; Encore applies the `.up.sql` files in order. */",
-      `export const database = new SQLDatabase(${JSON.stringify(snakeCase(ir.member))}, {`,
+      `export const database = new SQLDatabase(${JSON.stringify(manifest === undefined ? snakeCase(ir.member) : encoreNameOf(manifest, "database", "database"))}, {`,
       // Encore takes only a local relative path, so the compiled files are copied beside this one.
       '  migrations: { path: "./migrations" },',
       "});",

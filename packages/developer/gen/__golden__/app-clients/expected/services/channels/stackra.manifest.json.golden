@@ -87,6 +87,26 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "channels"
+      },
+      {
+        "kind": "topic",
+        "subject": "channels.channel.published.v1",
+        "name": "channels-event-channels-channel-published-v1",
+        "class": "ChannelsPublished"
+      },
+      {
+        "kind": "cron",
+        "subject": "scheduler-schedules",
+        "name": "scheduler-schedules"
+      }
+    ]
+  },
   "schemas": {
     "channels.ChannelsStatus": {
       "type": "string",

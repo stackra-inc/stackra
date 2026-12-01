@@ -1,0 +1,9 @@
+import { defineService } from "@stackra/contracts";
+
+// Billing is a second service of the shop's Encore app: it caches on the one cluster the shop declares, and references
+// it instead of declaring it again (STA-2935).
+export default defineService({
+  encore: {
+    cluster: { name: "academorix", declared: "elsewhere" },
+  },
+});
