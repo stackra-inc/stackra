@@ -1,0 +1,14 @@
+[
+  {
+    "member": "services/shop",
+    "code": "identity_changed",
+    "file": "stackra.config.ts",
+    "subject": "database database"
+  },
+  {
+    "member": "services/shop",
+    "code": "identity_changed",
+    "file": "stackra.config.ts",
+    "subject": "topic shop.order.paid.v1"
+  }
+]

@@ -16,6 +16,16 @@ import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
 import { WEB_APP_IR } from "#core/__tests__/fixtures/web-app-ir.fixture";
 
+/** The CronJob ids billing's service gets when `member` runs it, its manifest built for that member. */
+function idsOf(member: string): string[] {
+  const ir = { ...BILLING_IR, member };
+  return [
+    ...(emitEncoreCronJobs(ir, buildManifest(ir).manifest)?.content ?? "").matchAll(
+      /new CronJob\("([^"]+)"/g,
+    ),
+  ].map((match) => match[1] ?? "");
+}
+
 describe("emitEncoreCronJobs", () => {
   it("emits a CronJob per cron action and the stored schedules' tick", () => {
     const file = emitEncoreCronJobs(BILLING_IR, buildManifest(BILLING_IR).manifest);
@@ -25,10 +35,10 @@ describe("emitEncoreCronJobs", () => {
     expect(content).toContain(ENCORE_APP_IMPORT);
     expect(content).toContain(
       [
-        'export const billingBillingInvoiceSendReminders1Job = new CronJob("billing-billing-invoice-send-reminders-1", {',
+        'export const billingInvoiceSendReminders1Job = new CronJob("billing-billing-invoice-send-reminders-1", {',
         '  title: "billing.invoice.send_reminders@1",',
         '  schedule: "0 9 * * *",',
-        "  endpoint: billingBillingInvoiceSendReminders1,",
+        "  endpoint: billingInvoiceSendReminders1,",
         "});",
       ].join("\n"),
     );
@@ -44,13 +54,6 @@ describe("emitEncoreCronJobs", () => {
 
   it("names every CronJob after the member, so two members of one Encore app running one cron action differ (STA-2932)", () => {
     // Two members that host the same package (data-maintenance, say) run the same locked cron keys.
-    const manifest = buildManifest(BILLING_IR).manifest;
-    const idsOf = (member: string): string[] =>
-      [
-        ...(emitEncoreCronJobs({ ...BILLING_IR, member }, manifest)?.content ?? "").matchAll(
-          /new CronJob\("([^"]+)"/g,
-        ),
-      ].map((match) => match[1] ?? "");
     const billing = idsOf("billing");
     const payments = idsOf("payments");
     expect(billing).toContain("billing-billing-invoice-send-reminders-1");
@@ -65,6 +68,22 @@ describe("emitEncoreCronJobs", () => {
     const lines = content.split("\n").filter((line) => line.startsWith("import "));
     expect(lines.slice(0, 2)).toEqual(['import "./environment";', 'import "./database";']);
     expect(lines.indexOf('import "./database";')).toBeLessThan(lines.indexOf(ENCORE_APP_IMPORT));
+  });
+
+  it("names each CronJob as the manifest locks or adopts it, keeping its endpoint (STA-2933)", () => {
+    const ir = {
+      ...BILLING_IR,
+      encore: { crons: { "billing.invoice.send_reminders@1": "finance-reminders" } },
+    };
+    const content = emitEncoreCronJobs(ir, buildManifest(ir).manifest)?.content ?? "";
+    expect(content).toContain(
+      'export const billingInvoiceSendReminders1Job = new CronJob("finance-reminders", {',
+    );
+    expect(content).toContain("  endpoint: billingInvoiceSendReminders1,");
+    // The tick the service does not adopt keeps its derived id, named after the member (STA-2932).
+    expect(content).toContain(
+      'export const schedulerSchedulesJob = new CronJob("billing-scheduler-schedules", {',
+    );
   });
 
   it("writes nothing for a package, an app or a service that schedules nothing", () => {

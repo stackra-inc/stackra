@@ -1,0 +1,67 @@
+---
+title: "0536 — @stackra/agents owns the spec gate, the trace and the agent sync; Figentra Flow keeps the workflow commands"
+description: "Proposed · 2026-11-30"
+---
+
+{/* Stackra file contract: Purpose: ADR 0536 (Proposed 2026-11-30, STA-2941), the decision that `@stackra/agents` holds ADR 0502's spec gate and trace and writes every AI tool's files from `.agents/`, replacing Figentra Flow for those three jobs, while Figentra Flow stays a pinned dev dependency for the development workflow commands until they are ported. Boundary: decision text only; the code is packages/developer/agents and packages/developer/cli. Runtime: docs. Governing contract: ADR template; ADR 0016, 0282, 0502, 0503, 0510. */}
+
+<Note>
+  Proposed on 2026-11-30 (STA-2941, the Stackra production-readiness drive, item CL.3); the CTO
+  accepts it with the STA-2941 spec. Supersedes decision 7 of
+  [0510](/adr/0510-flow-replaces-spec-kit) and decisions 4 and 6 of its amendment of 2026-11-04 (the
+  `@stackra/flow-preset` package and Flow's rendering), and amends
+  [0503](/adr/0503-figentra-flow-runs-the-development-workflow) (the gate rules and the agent sync
+  leave Flow; the workflow commands stay),
+  [0282](/adr/0282-developer-experience-skills-cli-mcp-and-vellum-as-the-sdlc) decisions 9 and 10
+  and [0016](/adr/0016-agents-source-of-truth).
+</Note>
+
+## Context
+
+The repository kept one copy of its agent files per AI tool and depended on Figentra Flow (`@figentra-oss/flow`,
+`.flow/lock.json` and `overrides/`, `packages/developer/flow-preset`) for three jobs: the spec gate of
+[0502](/adr/0502-spec-tiers-and-approval-stops), the trace, and the sync that renders `.claude/` and `.opencode/`. A
+Stackra product cannot ship with its quality gate and its agent files rendered by another product's package. Flow also
+runs the development workflow (`start`, `spec`, `task`, `plan`, `review`, `next`, `gate run`, `land`, `clean`,
+`status`, `linear`), about five thousand lines with tracker, credential and runner adapters, which the `flow-*` skills
+and the guard name.
+
+## Decision
+
+1. **The gate and the trace are Stackra's.** `@stackra/agents` (`packages/developer/agents`) holds the rules of 0502
+   (stage gate, tasks lint, tiers, lanes, foreign status, bug lane, scope and task trees, trace, drift, contract
+   drift), ported from Flow 0.11.0 unchanged in behaviour. `stackra spec gate` and `stackra spec trace` run them, and
+   `pnpm validate` calls them in place of `fflow gate ci` and `fflow trace ci`.
+2. **`.agents/` is the one source.** Agents, rules, skills, hooks, templates, specs, `models.yaml`, `routing.yaml`,
+   `quality-words.yaml`, `constitution.md` and `agents.yaml` (template, tracker key scheme, specs folder and rule set)
+   live there; `.mcp.yaml` stays the MCP source (0282).
+3. **`stackra agents sync` writes every tool's files.** Claude Code and OpenCode agents in each dialect, the skill,
+   hook and template links, the reviewer list, `CLAUDE.md`, `.mcp.json`, and Cursor's and Codex's files where their
+   folders exist. Every generated file names its source; `stackra agents check`, and with it `stackra spec gate ci`,
+   fails on drift. `@stackra/flow-preset`, `.flow/lock.json`, `.flow/overrides/` and Flow's install check leave the
+   repository.
+4. **Flow keeps the workflow commands, pinned.** `@figentra-oss/flow` stays an exact-pinned root dev dependency (the
+   default catalog, 0.11.0) for `fflow start`, `spec`, `task`, `plan`, `review`, `next`, `gate run|dir|stage`, `land`,
+   `clean`, `status`, `doctor`, `linear` and `hooks run`, with a minimal `flow.config.json`: the tracker, credentials,
+   runner, secrets, apps, gate and clean blocks, and `"preset": "./.agents"` so its templates are `.agents/templates/`.
+   It has no projection: `fflow sync`, `init`, `update`, `migrate`, `preset`, `readme`, `check`, `gate ci` and `trace`
+   are not run here, and no skill, rule, agent or guard message names them. `.flow/current.json` (the branch's spec
+   folder) is git-ignored local state.
+5. **Porting the workflow commands is later work.** Each moves into `@stackra/agents` and the `stackra` CLI on its own
+   issue; when the last one lands, the dependency and `flow.config.json` go.
+
+## Consequences
+
+- One package changes the gate rules; approval lines already written stay valid (the parser is the same). A parity run
+  on 34 merged pull requests (68 runs) found the same problems from both tools.
+- Two CLIs remain for a while: `stackra` for the gate, trace and sync, `fflow` for the workflow. The repository test
+  `tools/scripts/__tests__/no-flow-install.test.mjs` keeps the split: it fails when an agent source names a Flow
+  command Stackra replaced or one the pinned Flow lacks, or when the pin or the minimal configuration drifts.
+- Flow's approver and baseline workflows (`fflow-approve.yml`, `fflow-baseline.yml`) leave: the ruleset requires
+  `Quality Gate` only ([0523](/adr/0523-humans-approve-policy-not-instances)).
+- The template repository follows in its own pull request.
+
+## Enforcement
+
+- `stackra spec gate ci` and `stackra spec trace ci` in `pnpm validate` (the required `Quality Gate`).
+- `tools/scripts/__tests__/no-flow-install.test.mjs` in `pnpm validate`.

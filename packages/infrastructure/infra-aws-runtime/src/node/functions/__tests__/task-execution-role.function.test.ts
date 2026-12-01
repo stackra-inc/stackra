@@ -34,7 +34,7 @@ beforeAll(async () => {
     "dev",
     false,
   );
-  const role = taskExecutionRole("academorix-dev-db-setup-execution", { env: "dev" });
+  const role = taskExecutionRole("academy-dev-db-setup-execution", { env: "dev" });
   await new Promise((resolve) => {
     role.arn.apply(resolve);
   });
@@ -50,7 +50,7 @@ beforeAll(async () => {
 describe("taskExecutionRole", () => {
   it("declares a role only ECS tasks may assume, with the given tags", () => {
     const role = registered.find((entry) => entry.type === "aws:iam/role:Role");
-    expect(role?.name).toBe("academorix-dev-db-setup-execution");
+    expect(role?.name).toBe("academy-dev-db-setup-execution");
     expect(JSON.parse(String(role?.inputs.assumeRolePolicy))).toEqual({
       Version: "2012-10-17",
       Statement: [
@@ -68,9 +68,9 @@ describe("taskExecutionRole", () => {
     const attachment = registered.find(
       (entry) => entry.type === "aws:iam/rolePolicyAttachment:RolePolicyAttachment",
     );
-    expect(attachment?.name).toBe("academorix-dev-db-setup-execution");
+    expect(attachment?.name).toBe("academy-dev-db-setup-execution");
     expect(attachment?.inputs).toEqual({
-      role: "academorix-dev-db-setup-execution",
+      role: "academy-dev-db-setup-execution",
       policyArn: "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy",
     });
   });

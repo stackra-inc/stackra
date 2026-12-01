@@ -89,6 +89,7 @@ import { checkCallShape } from "#core/functions/check-call-shape.function";
 import { configKeyOf } from "#core/functions/config-key-of.function";
 import { connectionOf } from "#core/functions/connection-of.function";
 import { deriveEndpoint } from "#core/functions/derive-endpoint.function";
+import { encoreResourcesOf } from "#core/functions/encore-resources-of.function";
 import { driverName } from "#core/functions/driver-name.function";
 import { egressOf } from "#core/functions/egress-of.function";
 import { factoryPairsOf } from "#core/functions/factory-pairs-of.function";
@@ -456,6 +457,10 @@ export function buildManifest(ir: MemberIR): {
       area,
       ...(declared.options["endpoint"] !== undefined
         ? { endpoint: declared.options["endpoint"] }
+        : {}),
+      // A service converted from an existing Encore app keeps its routes under its adopted root (STA-2933).
+      ...(ir.layout === "service" && typeof ir.encore?.paths?.prefix === "string"
+        ? { prefix: ir.encore.paths.prefix }
         : {}),
     });
     // Encore binds each path parameter from the input field of that name, so one with no such field cannot build
@@ -1509,5 +1514,16 @@ export function buildManifest(ir: MemberIR): {
     ...(settings.entries.length > 0 ? { settings: [...settings.entries] } : {}),
     schemas,
   };
-  return { manifest: manifest as unknown as StackraManifest, errors };
+  // A service's Encore resources and their names, locked like any identity (STA-2933), before the schemas.
+  const encore = encoreResourcesOf(ir, manifest as unknown as StackraManifest);
+  errors.push(...encore.errors);
+  if (encore.section === undefined)
+    return { manifest: manifest as unknown as StackraManifest, errors };
+  const { schemas: written, ...head } = manifest;
+  const full: Entry = {
+    ...head,
+    encore: encore.section as unknown as Json,
+    ...(written === undefined ? {} : { schemas: written }),
+  };
+  return { manifest: full as unknown as StackraManifest, errors };
 }

@@ -10,4 +10,11 @@
  */
 
 /** The `Cache` drivers of this package, by name. */
-export const CACHE_DRIVERS = ["memory", "storage", "valkey", "postgres", "workers"] as const;
+export const CACHE_DRIVERS = [
+  "memory",
+  "storage",
+  "valkey",
+  "postgres",
+  "workers",
+  "encore",
+] as const;

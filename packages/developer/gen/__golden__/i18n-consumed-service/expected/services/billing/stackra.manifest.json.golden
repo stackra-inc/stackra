@@ -24,5 +24,19 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "billing"
+      },
+      {
+        "kind": "cron",
+        "subject": "scheduler-schedules",
+        "name": "billing-scheduler-schedules"
+      }
+    ]
+  },
   "schemas": {}
 }

@@ -434,7 +434,7 @@ OpenAPI document and the generated clients type it. Any other output is `action_
 | `.stackra/{tsdown,vitest}.config.ts`, `vitest.setup.ts`                   | package, service                                      | the build, the unit tier on the coverage gate, and the setup with registrations, wiring, factory partners, `@stackra/database/testing` and `@stackra/clients/testing` (when declared) and `await loadMemberSchemas()` (the working directory, the member root vitest runs in)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `vitest.config.ts` (member root)                                          | package, service                                      | the gitignored shim re-exporting `.stackra/vitest.config.ts`, since `vitest run` reads only the root; written only when none exists. An authored one that imports `./.stackra/vitest.config` (`mergeConfig(generated, ...)`) is kept; any other is refused (`shim_authored`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `.stackra/gen/blueprint.ts` | service with own `database/macros/*.macro.ts` | the merged `Blueprint` augmentation: one member per own macro, typed from its `apply` parameters, so `t.<macro>(...)` type-checks in a migration (a package's macros carry their own) |
-| `.stackra/migrations/<seq>_<module>_<NNNN>_<stem>[_<step>].{up,down}.sql` | service                                               | every compiled migration step, the service's own and its declared packages', in apply order: number order per module, a module after the modules it depends on and the owners of the macros its migrations call (ai after tenancy), `Migration({ after })` ids first, packages first on a tie; `-- stackra:transactional=false` opens an online step; `.down.sql` only when the step has an inverse. Leftover `.sql` files are removed (reported by `--check`). Refusals: `migration_after_unknown`, `migration_cycle`, `module_key_collision` (an own module with migrations whose key a declared package's migrations need, so the need would resolve to it; rename the own module), `migration_id_duplicate`, `migration_load_failed`, `migration_compile_failed`, `migration_database_missing`, `migration_import_forbidden` (a migration imports only `@stackra/database` and `#stackra/migrations`, checked before it loads), `append_only_not_revoked` (an own `AppendOnly` model whose table no `t.appendOnly()` revokes `UPDATE` on), `migration_banned` (a statement ADR 0159 bans: a data write, an index built on an existing table without `CONCURRENTLY`, a lock or a table rewrite; the released migrations of `RELEASED_BANNED_MIGRATIONS` and the ones the committed migration lock names are frozen and stay classed `banned`)                                                                                                                             |
+| `.stackra/migrations/<seq>_<module>_<NNNN>_<stem>[_<step>].{up,down}.sql` | service                                               | every compiled migration step, the service's own and its declared packages', in apply order: number order per module, a module after the modules it depends on and the owners of the macros its migrations call (ai after tenancy), `Migration({ after })` ids first, packages first on a tie; `-- stackra:transactional=false` opens an online step; `.down.sql` only when the step has an inverse. Leftover `.sql` files are removed (reported by `--check`). Refusals: `migration_after_unknown`, `migration_cycle`, `module_key_collision` (an own module with migrations whose key a declared package's migrations need, so the need would resolve to it; rename the own module), `migration_id_duplicate`, `migration_load_failed`, `migration_compile_failed`, `migration_database_missing`, `migration_import_forbidden` (a migration imports only `@stackra/database` and `#stackra/migrations`, checked before it loads), `append_only_not_revoked` (an own `AppendOnly` model whose table no `t.appendOnly()` revokes `UPDATE` on), `migration_banned` (a statement ADR 0159 bans: a data write, an index built on an existing table without `CONCURRENTLY`, a lock or a table rewrite; the released migrations of `RELEASED_BANNED_MIGRATIONS` and the ones the committed migration lock names are frozen and stay classed `banned`). An adopted history (STA-2936): the applied raw-SQL files of one service module's `src/modules/<key>/database/applied/` (`<version>_<name>.up.sql`, `.down.sql` beside it) head the stream byte for byte under their own names, never compiled (no column-comment or schema rule; their tables may stay in `public`), and the compiled steps number from the highest adopted version plus one; each is locked as `<key>.applied_<name>` by its bytes, its statements released, and its Encore copy is the file itself. Refusals: `migration_adopted_late`, `migration_adopted_twice`, `migration_adopted_layout`, `migration_adopted_name`, `migration_adopted_version_twice`, `migration_adopted_down_orphan`, `migration_adopted_encoding`                                                                                                                             |
 | `.stackra/migration-safety.json` | service | `stackra.migration-safety/v1`: each compiled migration in apply order with its ADR 0159 class (`additive`, `online`, `contract`, `banned`: the highest of its statements, each top-level statement of a raw string classed alone, `classifyMigrationStatement`), `destructive` (contract or banned), the step files it became and every statement above additive with its reason; `runway evidence` reads it to fill the deploy evidence's `destructive`. Written for every service, with no rows when it has no migration, so a missing file means gen has not run |
 | `.stackra/graph.json`                                                     | every member                                          | the member's part of the system graph: modules, called services, events out and in, tables, packages, ports and driver candidates (ADR 0452)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -601,15 +601,121 @@ amendment of 2026-11-30; STA-2932). Its full run then:
 - refuses the member as `encore_host_dependency_missing` while the app's package.json does not declare one of its
   runtime `dependencies`: Encore bundles the app from its folder and leaves installed packages external, so Node
   resolves them from the app folder at start. The fix names each package with the member's specifier.
-- names every CronJob after the member, for every service: a cron action's is `<member>-<cronJobId(key)>`
-  (`memberCronJobId`), the stored schedules' tick `<member>-scheduler-schedules` (`schedulesCronJobId`). A CronJob id
-  is unique across the app, and two members that host one package (`@stackra/data-maintenance`, say) run the same
-  cron keys. HTTP paths are app-wide too: two members that host a package exposing routes declare the same path, which Encore refuses when it parses the app; gen checks routes per member only, so host such a package in one member. The Encore copy of each migration also lets a role another database of the
+- names every CronJob after the member, for every service: a cron action's derived id is
+  `<member>-<cronJobId(key)>` (`memberCronJobId`), the stored schedules' tick `<member>-scheduler-schedules`
+  (`schedulesCronJobId`); a locked or adopted id (`encore.crons`) still wins. A CronJob id is unique across the app,
+  and two members that host one package (`@stackra/data-maintenance`, say) run the same cron keys. HTTP paths are app-wide too: two members that host a package exposing routes declare the same path, which Encore refuses when it parses the app; gen checks routes per member only, so host such a package in one member. The Encore copy of each migration also lets a role another database of the
   app created at the same moment pass (`unique_violation`), since Encore migrates the app's databases at once.
 - treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed output, since Encore Cloud builds the
   app from git and runs no gen. `stackra gen --check` fails on a missing file there as on a changed one, on a
   leftover file in `stackra-encore/`, and on a drifted tsconfig block; a write run deletes the leftover. When git
   ignores any of these files, gen warns `encore_output_ignored`. The app's hand-written services are never touched.
+
+### Encore names are locked, and an existing app's names can be adopted
+
+Every Encore resource a service's generated app declares is recorded in its manifest under `encore.resources`, one row
+per resource with its kind, subject, name and declaring class: the service (the member key), the database (the
+snake_case member key), each integration event topic (`<member>-event-<wire name>`) and queue topic
+(`<member>-queue-<queue>`), each subscription (`<member>-<wire name>`, `<member>-relay`, `<member>-queue-<queue>`), each
+CronJob (`<member>-<cronJobId of the action key>` and `<member>-scheduler-schedules`, STA-2932), each bucket (`<member>-<module>-<name>`), and,
+for a service on the Encore cache driver and secret store, the cache cluster (`<member>-cache`), its keyspaces
+(`<member>/cache-entries/:key`, `<member>/cache-sets/:key`) and each secret (its `@Secret` name). Each
+name is locked like any identity: `stackra gen --check` fails with `identity_changed` when one changes, since Encore
+would provision a renamed database empty and a renamed topic or subscription without its messages. A resource whose
+subject changed too (a renamed event, action or member) is matched by its class. Keep the old name by adopting it
+(below), or accept a new, empty resource with `@Renamed(<the locked name>)` on the class; a new event version is a new
+topic and passes.
+
+A service converted from an existing Encore app keeps that app's names and routes:
+
+```ts
+export default defineService({
+  area: ApiArea.App,
+  encore: {
+    service: "reports",
+    database: "reports",
+    paths: { prefix: "/reports" }, // derived routes start here instead of /app
+    topics: { "reports.digest.requested.v1": "report-digest-requested" },
+    subscriptions: { "people.attendance.submitted.v1": "reports-attendance" },
+    crons: { "reports.digest.send@1": "reports-digests" },
+    cluster: { name: "academorix", evictionPolicy: "allkeys-lru" }, // the CacheCluster, with the policy it runs with
+    keyspaces: { "cache.entries": "reports/entries/:key" }, // exactly one :key segment
+    buckets: { "reports.exports": "account-exports" },
+    secrets: { REPORTS_API_KEY: "ReportsApiKey" }, // the Encore secret that holds the @Secret value
+  },
+});
+```
+
+Each map is keyed by the subject the manifest records (a wire name, `relay <wire name>`, `queue.<name>`, a locked action
+key, `scheduler-schedules`, a bucket key, `cache.entries` / `cache.sets`, a `@Secret` name). A key that names no
+resource of the service is refused
+(`encore_name_unknown`), a name Encore would refuse or a malformed path root is refused (`encore_name_invalid`), and two
+resources of one kind on one name are refused (`encore_name_collision`). Write `encore` inline: gen reads
+`stackra.config.ts` without running it, so `encore: NAMES` (a shared or imported constant) is refused
+(`encore_name_invalid`) instead of silently falling back to derived names. The same holds for the whole call: a
+`defineService` argument gen cannot read as static data (a shorthand `{ encore }`, a spread such as
+`{ ...BASE, database: "shop" }`, a call, `defineService(CONFIG)`, a call with a type argument) or an adopted name
+written as a reference (`database: shopDb`, which would read back as its own text) is refused on the `defineService`
+subject (`encore_name_invalid`), never read as `{}`. Adopted rows carry `"adopted": true`. The
+`adopted-encore-names` golden fixture converts a hand-written app and checks every name and route is unchanged.
+
+An adopted cache cluster states the eviction policy the existing cluster runs with, because gen declares the cluster
+with it: re-declaring an existing `noeviction` cluster (counters, rate limits, one-time codes) as a cache would let
+Redis evict those keys. `cluster: { name: "academorix" }` with no policy, or a bare `cluster: "academorix"`, is refused
+(`encore_name_invalid`). The policy is locked on the manifest's cluster row next to the name, so a changed policy fails
+`stackra gen --check` with `identity_changed`. Several services of one Encore app share one cluster by declaring it
+once: one service adopts it with its policy (or the app's own code declares it, as `services/lib/cache-cluster.ts`
+does), and every other adopts it as `cluster: { name: "academorix", declared: "elsewhere" }`, which references it with
+`CacheCluster.named("academorix")`. Encore refuses a second `new CacheCluster` of one name ("cache cluster with this
+name already defined"); the `encore-shared-cluster` golden fixture generates two services on one cluster.
+
+A converted app often keeps keyspaces that are not caches (`IntKeyspace` counters, idempotency keys, one-time codes):
+the `Cache` port has no counter, so they stay in the app's own code. List each beside the generated cache, keyed by any
+subject but `cache.entries` / `cache.sets`, with its key pattern and the cluster it lives on:
+
+```ts
+encore: {
+  cluster: { name: "academorix", declared: "elsewhere" }, // the generated cache shares the app's evicting cluster
+  keyspaces: {
+    signup: { name: "tenancy/signup/:bucket/:key/:window", cluster: "academorix", declared: "elsewhere" },
+    codes: { name: "files/upload/:token", cluster: "academorix-strict", declared: "elsewhere" }, // noeviction
+  },
+},
+```
+
+Gen writes no Encore code for them (the app's `new IntKeyspace(...)` stays where it is, on its own cluster), never
+renames them and never refuses them as unknown, with or without the `encore` cache driver. Each is a manifest row with
+`"declared": "elsewhere"` and its `cluster`; its key pattern is locked like any name (a change fails
+`stackra gen --check` with `identity_changed`), while its cluster is recorded, not locked, so a keyspace can move to a
+`noeviction` cluster, starting empty there. One on a generated subject, not `declared: "elsewhere"`, or with a key
+pattern or cluster name Encore refuses is `encore_name_invalid`; two keyspaces with one key pattern on one cluster are
+`encore_name_collision`. A string value still names only the generated keyspaces.
+
+### Encore cache, secrets and buckets
+
+A service's generated Encore app also declares the resources its runtime drivers run on, each only when it is used
+(STA-2935):
+
+| File                               | Written when                                              | Declares                                                                                              | Handed to (driver)                                                   |
+| ---------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `stackra-encore/<member>/cache.ts` | runway sets `config.cache.driver: encore` in an environment | a `CacheCluster` (`allkeys-lru`, or an adopted cluster's own policy; `CacheCluster.named` when declared elsewhere), a `StringKeyspace` for entries and a `StringSetKeyspace` for sets | `provideEncoreCache` (`@stackra/cache/node`, the `encore` `Cache` driver) |
+| `stackra-encore/<member>/secrets.ts` | runway sets `config.secrets.store: encore` in an environment | one top-level `secret("<name>")` per `@Secret` name of the manifest's `env` section            | `provideEncoreSecrets` (`@stackra/config`, the `encore` `SecretStore` driver) |
+| `stackra-encore/<member>/buckets.ts` | the service has a `.bucket.ts` class                     | one `Bucket` per class, public for `BucketVisibility.Public`, never versioned                         | `provideEncoreBuckets` (`@stackra/filesystem/node`, the `provided` `EncoreBucket` driver behind the `encore_bucket` disk; `filesystem.encore.bucket` picks the bucket) |
+
+```yaml
+# services/reports/runway.yaml
+environments:
+  production:
+    config:
+      cache: { driver: encore }
+      config.secrets: { store: encore }
+      filesystem: { disk: encore_bucket, encore: { bucket: reports.exports } }
+```
+
+Secrets are declared only for the `encore` store because Encore refuses to deploy while a declared secret is unset: set
+each value with `encore secret set` (or let runway sync it) before the first deploy. Every Encore call in these files is
+a method call on the resource itself, the only usage Encore's parser accepts. The `encore-resources` golden fixture
+covers all three, with adopted names.
 
 A service's full run also refuses `queue_unprovisioned` when an environment under `environments` in its `runway.yaml`
 has no `queues.<name>` entry for a queue its job actions run on (`default` aside, the shared pool), so a job never runs

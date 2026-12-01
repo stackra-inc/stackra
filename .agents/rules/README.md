@@ -1,8 +1,8 @@
 # `.agents/rules/`
 
-Canonical repository rules, written once with assistant-neutral frontmatter. Figentra Flow
-(`pnpm spec:sync`, `fflow sync`) lists them in the "Rules index" of the root `AGENTS.md` (path, description,
-when it applies). Edit the source here and re-run the sync; `fflow gate ci` (in `pnpm validate`) fails on drift.
+Canonical repository rules, written once with assistant-neutral frontmatter. `stackra agents sync`
+(`pnpm agents:sync`, ADR 0536) lists them in the "Rules index" of the root `AGENTS.md` (path, description,
+when it applies). Edit the source here and re-run the sync; `stackra spec gate ci` (in `pnpm validate`) fails on drift.
 
 ## Frontmatter
 

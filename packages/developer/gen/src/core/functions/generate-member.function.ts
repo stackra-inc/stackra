@@ -5,7 +5,7 @@
  *          file and one entity file per module, the wiring, the member module when none is authored, the
  *          registrations, a service's boot and inbound webhook route, the cross-app inbox (`#stackra/inbox` and its
  *          Encore `api.raw` adapter, for a listener of a contract-only producer's event) and relay configuration
- *          (`#stackra/events-relay`, for a runway `events` block; STA-1910), a service's Encore service declaration and its `api()` endpoints per action and query (STA-2063), its Encore CronJobs, its Encore database (stackra-250), its HTTP adapter
+ *          (`#stackra/events-relay`, for a runway `events` block; STA-1910), a service's Encore service declaration and its `api()` endpoints per action and query (STA-2063), its Encore CronJobs, its Encore database (stackra-250), its Encore secrets, cache and buckets (STA-2935), its HTTP adapter
  *          (CORS preflights and headers, STA-1385), broker-delivered
  *          queue topics, integration event topics and (for a relay service) the subscriptions to every product topic, the public id prefixes, an app's route tables and blocks, its client tool table (`#stackra/client-tools`, ADR 0490), the public SDKs (TypeScript, Python and PHP) of the actions marked public, one generated client per consumed
  *          service (injected, listened to, or imported by any file, so an app's routes count), `#stackra/settings`
@@ -30,7 +30,8 @@
  *           (`checkSemanticSearch`, STA-1251), a facet that differs from its table's latest `t.searchable` literals
  *           (`checkSearchableDrift`, `searchable_columns_drift`, data-layer gap se10), an encryption mismatch or a write past the unit of work on an encrypted
  *           model (`checkEncryptedFields`, stackra-262), a service model neither owned nor global (`checkModelScope`,
- *           `model_tenancy_missing`, stackra-258, packages too) or a site-cached query that reads its caller
+ *           `model_tenancy_missing`, stackra-258, packages too) or a service that owns tenant rows with no CallIsolation driver to
+ *           bind (`checkCallIsolation`, `call_isolation_missing`, STA-2807, staged) or a site-cached query that reads its caller
  *           (`checkQueryCache`, `site_cache_reads_caller`, ADR 0305 rule 31) or a slot fill that breaks its slot's contract (`checkSlotFills`,
  *           ADR 0438) or two shell dependencies on one surface with different lines (`checkSurfaces`,
  *           `surface_targets_conflict`, ADR 0436) or a resource table recorded this run that sorts or filters on an unindexed path
@@ -61,6 +62,7 @@ import { checkConventions } from "#core/functions/check-conventions.function";
 import { checkEndpoints } from "#core/functions/check-endpoints.function";
 import { checkBlindIndexes } from "#core/functions/check-blind-indexes.function";
 import { checkEncryptedFields } from "#core/functions/check-encrypted-fields.function";
+import { checkCallIsolation } from "#core/functions/check-call-isolation.function";
 import { checkModelScope } from "#core/functions/check-model-scope.function";
 import { checkApproval } from "#core/functions/check-approval.function";
 import { checkQueryCache } from "#core/functions/check-query-cache.function";
@@ -84,6 +86,8 @@ import { emitIsolationTest } from "#core/functions/emit-isolation-test.function"
 import { emitClients } from "#core/functions/emit-clients.function";
 import { emitClientTools } from "#core/functions/emit-client-tools.function";
 import { emitEncoreApi } from "#core/functions/emit-encore-api.function";
+import { emitEncoreBuckets } from "#core/functions/emit-encore-buckets.function";
+import { emitEncoreCache } from "#core/functions/emit-encore-cache.function";
 import { emitEncoreCronJobs } from "#core/functions/emit-encore-cron-jobs.function";
 import { emitEncoreDatabase } from "#core/functions/emit-encore-database.function";
 import { emitEncoreEnvironment } from "#core/functions/emit-encore-environment.function";
@@ -94,6 +98,7 @@ import { emitEncoreInbox } from "#core/functions/emit-encore-inbox.function";
 import { emitEventsRelay } from "#core/functions/emit-events-relay.function";
 import { emitInbox } from "#core/functions/emit-inbox.function";
 import { emitEncoreQueues } from "#core/functions/emit-encore-queues.function";
+import { emitEncoreSecrets } from "#core/functions/emit-encore-secrets.function";
 import { emitEncoreService } from "#core/functions/emit-encore-service.function";
 import { emitQueues } from "#core/functions/emit-queues.function";
 import { emitEntities } from "#core/functions/emit-entities.function";
@@ -215,6 +220,8 @@ export function generateMember(
     ...checkEncryptedFields(ir),
     ...checkBlindIndexes(ir),
     ...checkModelScope(ir),
+    // A service that owns tenant rows needs a CallIsolation driver to bind (STA-2807; staged).
+    ...checkCallIsolation(ir),
     ...checkApproval(ir),
     ...checkQueryCache(ir),
     ...checkShownOnce(ir),
@@ -319,11 +326,14 @@ export function generateMember(
   ];
   for (const [path, content] of optional) if (content !== undefined) files.push({ path, content });
   for (const encore of [
-    emitEncoreService(ir),
+    emitEncoreService(ir, manifest),
     emitEncoreApi(ir, manifest),
     emitEncoreCronJobs(ir, manifest),
     emitEncoreEnvironment(ir),
-    emitEncoreDatabase(ir),
+    emitEncoreDatabase(ir, manifest),
+    emitEncoreSecrets(ir, manifest),
+    emitEncoreCache(ir, manifest),
+    emitEncoreBuckets(ir, manifest),
     emitEncoreQueues(ir, manifest),
     emitEncoreHttp(ir),
     emitEncoreInbox(ir),

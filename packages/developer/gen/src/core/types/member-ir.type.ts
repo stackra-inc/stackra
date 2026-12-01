@@ -8,9 +8,9 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 10, 20 and 25); ADR 0295 (decisions 1 and 7); ADR 0305 (rules 15 and 16); ADR 0260
  *                     (decision 3: clients from the producer's manifest); STA-1298 (package catalogues, key references);
- *                     ADR 0438 (shell slots and fills, stackra-03); ADR 0490 (anchors, STA-1631).
+ *                     ADR 0438 (shell slots and fills, stackra-03); ADR 0490 (anchors, STA-1631); STA-2933 (adopted Encore names).
  */
-import type { Json, StackraManifest } from "@stackra/contracts";
+import type { EncoreNames, Json, StackraManifest } from "@stackra/contracts";
 
 import type { AnchorIR } from "#core/types/anchor-ir.type";
 import type { ClassRef } from "#core/types/class-ref.type";
@@ -44,6 +44,26 @@ export interface MemberIR {
 
   /** The `targets` of `defineApp`. */
   readonly targets?: readonly string[];
+
+  /**
+   * The Encore names a service adopts from an existing Encore app (`defineService({ encore })`), as static data;
+   * absent when it writes none. `encoreResourcesOf` checks and records them (STA-2933).
+   */
+  readonly encore?: EncoreNames;
+
+  /**
+   * The source text of a `defineService({ encore })` value that is not written inline as an object (a reference such
+   * as `NAMES`, which gen cannot read without running the config); `encoreResourcesOf` refuses it, so the service
+   * never falls back to derived names silently (STA-2933).
+   */
+  readonly encoreNotInline?: string;
+
+  /**
+   * Why a service's `defineService` argument is not static data gen can read (a shorthand `{ encore }`, a spread, a
+   * call, a reference, or no `export default defineService(` call found). Gen cannot see whether it adopts Encore
+   * names, so `encoreResourcesOf` refuses it rather than derive fresh ones (STA-2933).
+   */
+  readonly serviceDefinitionNotStatic?: string;
 
   /**
    * An app's `defineApp` argument as static data (a reference such as `Target.Ios` is its source text) and the

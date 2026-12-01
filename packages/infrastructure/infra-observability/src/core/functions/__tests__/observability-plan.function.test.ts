@@ -86,6 +86,7 @@ describe("observabilityPlan", () => {
       environments: ["staging", "production"],
       telemetry: { hotDays: 30, coldMonths: 13 },
       heartbeats: [...beats("staging"), ...beats("production")],
+      workflowHeartbeats: [],
       sentry: {
         org: "acme",
         projects: [
@@ -139,6 +140,8 @@ describe("observabilityPlan", () => {
         url: "https://npm.acme.example/-/ping",
         checkFrequencySeconds: 60,
         expectedStatusCodes: null,
+        keyword: null,
+        package: null,
       },
       {
         environment: "production",
@@ -146,6 +149,8 @@ describe("observabilityPlan", () => {
         url: "https://cache.acme.example/status",
         checkFrequencySeconds: 180,
         expectedStatusCodes: [401],
+        keyword: null,
+        package: null,
       },
     ]);
   });
@@ -177,6 +182,142 @@ describe("observabilityPlan", () => {
         observability: { uptime: [{ name: "registry", url: "http://npm.acme.example/" }] },
       }),
     ).toThrow(/observability\.uptime\.0\.url/);
+  });
+
+  it("plans a keyword check and an install-path check, and refuses a target with two checks", () => {
+    const plan = observabilityPlan(
+      rootRunway({
+        providers: { betterstack: {} },
+        environments: { production: {} },
+        observability: {
+          uptime: [
+            { name: "docs-llms", url: "https://docs.acme.example/llms.txt", keyword: "# Acme" },
+            {
+              name: "install",
+              url: "https://npm.acme.example/",
+              checkFrequencySeconds: 300,
+              package: "@acme/cli",
+            },
+          ],
+        },
+      }),
+      { apps: {}, services: [] },
+    );
+    expect(plan.uptime.map(({ name, keyword, package: pkg }) => ({ name, keyword, pkg }))).toEqual([
+      { name: "docs-llms", keyword: "# Acme", pkg: null },
+      { name: "install", keyword: null, pkg: "@acme/cli" },
+    ]);
+
+    expect(
+      issuesOf(() =>
+        observabilityPlan(
+          rootRunway({
+            providers: { betterstack: {} },
+            environments: { production: {} },
+            observability: {
+              uptime: [
+                {
+                  name: "registry",
+                  url: "https://npm.acme.example/",
+                  expectedStatusCodes: [401],
+                  package: "@acme/cli",
+                },
+              ],
+            },
+          }),
+          { apps: {}, services: [] },
+        ),
+      ).map((issue) => issue.path),
+    ).toEqual(["root.observability.uptime.0.package"]);
+
+    expect(() =>
+      rootRunway({
+        providers: { betterstack: {} },
+        environments: { production: {} },
+        observability: {
+          uptime: [{ name: "install", url: "https://npm.acme.example/", package: "Not A Package" }],
+        },
+      }),
+    ).toThrow(/observability\.uptime\.0\.package/);
+  });
+
+  it("plans one heartbeat per scheduled CI workflow, its ping URL a listed CI secret", () => {
+    const nightly = {
+      name: "ci-nightly",
+      workflow: "ci.yml",
+      periodSeconds: 86_400,
+      graceSeconds: 10_800,
+      secret: "HEARTBEAT_URL_CI_NIGHTLY",
+    };
+    const plan = observabilityPlan(
+      rootRunway({
+        providers: { betterstack: {} },
+        environments: { production: {} },
+        secrets: { ci: ["HEARTBEAT_URL_CI_NIGHTLY"] },
+        observability: { heartbeats: { workflows: [nightly] } },
+      }),
+      { apps: {}, services: [] },
+    );
+    expect(plan.workflowHeartbeats).toEqual([nightly]);
+    // A workflow heartbeat is not a job heartbeat: it is never per environment.
+    expect(plan.heartbeats).toEqual([]);
+  });
+
+  it("refuses a CI heartbeat named twice, sharing a secret, or whose secret secrets.ci does not list", () => {
+    const beat = {
+      name: "ci-nightly",
+      workflow: "ci.yml",
+      periodSeconds: 86_400,
+      graceSeconds: 10_800,
+      secret: "HEARTBEAT_URL_CI_NIGHTLY",
+    };
+    expect(
+      issuesOf(() =>
+        observabilityPlan(
+          rootRunway({
+            providers: { betterstack: {} },
+            environments: { production: {} },
+            secrets: { ci: ["HEARTBEAT_URL_CI_NIGHTLY"] },
+            observability: {
+              heartbeats: {
+                workflows: [
+                  beat,
+                  { ...beat, workflow: "heartbeats.yml" },
+                  { ...beat, name: "latest-installable", secret: "HEARTBEAT_URL_UNLISTED" },
+                ],
+              },
+            },
+          }),
+          { apps: {}, services: [] },
+        ),
+      ),
+    ).toEqual([
+      {
+        path: "root.observability.heartbeats.workflows.1.name",
+        message: "ci-nightly is listed twice",
+      },
+      {
+        path: "root.observability.heartbeats.workflows.1.secret",
+        message: "HEARTBEAT_URL_CI_NIGHTLY already holds another ping URL",
+      },
+      {
+        path: "root.observability.heartbeats.workflows.2.secret",
+        message: "HEARTBEAT_URL_UNLISTED is not listed in the root secrets.ci",
+      },
+    ]);
+
+    // A URL is never a secret name, and a period under Better Stack's 30 seconds is refused by the parse.
+    expect(() =>
+      rootRunway({
+        providers: { betterstack: {} },
+        environments: { production: {} },
+        observability: {
+          heartbeats: {
+            workflows: [{ ...beat, secret: "https://uptime.betterstack.com/api/v1/heartbeat/x" }],
+          },
+        },
+      }),
+    ).toThrow(/observability\.heartbeats\.workflows\.0\.secret/);
   });
 
   it("plans the status page the runway declares, for monitored environments only", () => {

@@ -1,0 +1,14 @@
+# The repository's agent configuration, read by @stackra/agents (`stackra spec gate`, `stackra spec trace`,
+# `stackra agents sync`; ADR 0502, STA-2941). The tracker's keys name branches (`figentra/sta-<n>-<slug>`), spec folders
+# (`.agents/specs/sta-<n>-<slug>/`) and `Refs:` trailers; `specs.rules` picks the rule set the specs are held to;
+# `template` is the repository template the layout check holds the root to (ADR 0528).
+# Owner: release-operations · Secrets: forbidden
+template: stackra
+tracker:
+  kind: linear
+  team: STA
+  branchPrefix: figentra
+  otherBranchPrefixes: [delegate]
+specs:
+  dir: .agents/specs
+  rules: stackra

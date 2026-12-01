@@ -16,7 +16,7 @@
     "**/encore.gen/**",
     // a package's committed entity list, written by `stackra gen` and checked byte-for-byte by `gen --check` (STA-1874)
     "packages/*/*/src/node/entities.gen.ts",
-    // the reviewer list `fflow sync` writes from .agents/agents (projection: true), byte-pinned by `fflow check`
+    // the reviewer list `stackra agents sync` writes from .agents/agents; `stackra agents check` pins its bytes
     ".agents/hooks/_reviewer-agents.mjs",
     "**/dist/**",
     // Expo: generated native projects and the CLI cache
@@ -36,14 +36,11 @@
     // fenced upstream Encore skills, read only by compiler-engineer (ADR 0258)
     ".agents/reference/**",
     ".claude/skills/**",
-    // a copy of .agents/hooks linked by `fflow sync`; the source is linted (rule-gap N-1)
+    // a copy of .agents/hooks linked by `stackra agents sync`; the source is linted (rule-gap N-1)
     ".claude/hooks/**",
-    // the guard bundle and its OpenCode plugin, rendered by `fflow sync`; .flow/lock.json pins their bytes
+    // the guard bundle and its OpenCode plugin, a build of Figentra Flow's guard kept byte for byte (STA-2941)
     ".agents/hooks/fflow-guard.mjs",
     ".opencode/plugins/fflow-guard.mjs",
-    // @stackra/flow-preset's content, kept byte for byte as moved from figentra/flow (STA-2097); its guard tables
-    // are single-entry rule files, like .agents/hooks, that the member rules would split file by file
-    "packages/developer/flow-preset/preset/**",
     // private owner-only notes submodule (STA-178); never part of this repo's checks
     ".notes/**",
   ],
