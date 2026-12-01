@@ -2,16 +2,17 @@
  * Stackra file contract:
  * Purpose: `readMemberFacts`, the facts discovery needs before it reads a class: the member key from the folder name,
  *          the package name, version and dependencies (and the runtime ones alone, STA-1309) from package.json, the layout from the `define*` call of
- *          `stackra.config.ts` (or the folder the member sits in), and an app's `area` and `targets`, and a service's adopted Encore names
- *          (`encore`, STA-2933), or the source text of an `encore` value that is not an inline object (`encoreNotInline`),
- *          or why a service's `define*` call cannot be read as static data at all (`serviceDefinitionNotStatic`): both
- *          refused by `encoreResourcesOf`, never dropped.
+ *          `stackra.config.ts` (or the folder the member sits in: a deployed integration under
+ *          `packages/integrations/<platform>` is an app, STA-2936), and an app's `area` and `targets`, and a service's
+ *          adopted Encore names (`encore`, STA-2933), or the source text of an `encore` value that is not an inline object
+ *          (`encoreNotInline`), or why a service's `define*` call cannot be read as static data at all
+ *          (`serviceDefinitionNotStatic`): both refused by `encoreResourcesOf`, never dropped.
  * Boundary: reads two files; never runs `stackra.config.ts`. The `define*` call holds static data, so its call name and
  *           the enum cases of its top-level `area` and `targets` come from `defineCall`, the one reader of that call
  *           (`readAppDefinition` reads the rest). An argument that is not static data yields no `area` or `targets`.
  * Runtime: node
  * Governing contract: ADR 0294 (decision 20, 2026-10-23 item 14: the member key is the folder name); ADR 0295
- *                     (decision 1: one static `define*` call).
+ *                     (decision 1: one static `define*` call); STA-2936 (deployed integrations).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
@@ -77,8 +78,12 @@ export function readMemberFacts(root: string): MemberFacts {
       ? (call.argument as Record<string, unknown>)
       : {};
   const segments = absolute.split(sep);
+  // A deployed platform integration (`packages/integrations/<platform>`) is an app by the tier test, grouped under
+  // packages by the owner's exception (STA-2936), so with no `define*` call it is read as one, never as a library.
+  const integration = segments.at(-3) === "packages" && segments.at(-2) === "integrations";
   const layout: MemberIR["layout"] =
     (call === undefined ? undefined : LAYOUTS[call.name]) ??
+    (integration ? "app" : undefined) ??
     (segments.includes("services")
       ? "service"
       : segments.includes("apps")

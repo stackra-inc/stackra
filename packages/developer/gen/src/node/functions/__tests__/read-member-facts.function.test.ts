@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `readMemberFacts`: the member key from the folder, package facts, the layout from the
- *          `define*` call, an app's area and target codes, and a missing package.json refused.
+ *          `define*` call, an app's area and target codes, a missing package.json refused, and a deployed integration
+ *          (`packages/integrations/<platform>`) read as an app with no `define*` call (STA-2936).
  * Boundary: test only; writes small fixtures under `.cache/`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (2026-10-23 item 14); ADR 0295 (decision 1).
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (2026-10-23 item 14); ADR 0295 (decision 1); STA-2936.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -56,6 +57,22 @@ describe("readMemberFacts", () => {
     });
     expect(readMemberFacts(root).layout).toBe("service");
     expect(() => readMemberFacts(`${root}/src`)).toThrow(/no package.json/);
+  });
+
+  it("reads a deployed integration as an app, never as a library, unless its define call says otherwise (STA-2936)", () => {
+    // No define call: the folder decides.
+    const bare = { "stackra.config.ts": "export default {};\n" };
+    expect(readMemberFacts(writeFixtureMember("packages/integrations/shopify", bare)).layout).toBe(
+      "app",
+    );
+    const service = writeFixtureMember("packages/integrations/wordpress", {
+      "stackra.config.ts":
+        'import { defineService } from "@stackra/contracts";\nexport default defineService({});\n',
+    });
+    expect(readMemberFacts(service).layout).toBe("service");
+    expect(readMemberFacts(writeFixtureMember("packages/data/search", bare)).layout).toBe(
+      "package",
+    );
   });
 
   it("reads a service's adopted Encore names as static data (STA-2933)", () => {

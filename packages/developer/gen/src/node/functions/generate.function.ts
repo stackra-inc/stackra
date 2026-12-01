@@ -65,7 +65,7 @@ import { emitIntTierConfig } from "#core/functions/emit-int-tier-config.function
 import { emitMigrationsCheck } from "#core/functions/emit-migrations-check.function";
 import { checkSubscriptions } from "#core/functions/check-subscriptions.function";
 import { emitMigrationSafety } from "#core/functions/emit-migration-safety.function";
-import { encoreMigrationSql } from "#core/functions/encore-migration-sql.function";
+import { encoreMigrationFiles } from "#core/functions/encore-migration-files.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { formatJson } from "#core/functions/format-json.function";
 import { generateMember } from "#core/functions/generate-member.function";
@@ -341,20 +341,18 @@ export async function generate(
       ];
   // Encore reads migrations only from a local folder, so a
   // service's compiled files are copied under its Encore service too. Encore runs each file in one transaction, so
-  // an online step's copy builds in its plain form (ADR 0159, amendment of 2026-11-10).
+  // an online step's copy builds in its plain form (ADR 0159, amendment of 2026-11-10). An adopted history's file is
+  // copied as it is: Encore already applied it byte for byte (STA-2936).
   const encoreFiles =
     encore.files.length === 0
       ? []
       : [
           ...encore.files,
-          ...migrations.files.map((file) => ({
-            ...file,
-            path: file.path.replace(
-              `${MIGRATIONS_DIR}/`,
-              `${encoreServiceFolder(ir.member)}/migrations/`,
-            ),
-            content: encoreMigrationSql(file.content),
-          })),
+          ...encoreMigrationFiles(
+            migrations.files,
+            encoreServiceFolder(ir.member),
+            migrations.adopted ?? [],
+          ),
         ];
   const errors = [...hatchErrors(root), ...encore.errors, ...migrations.errors, ...queues];
   // A service's manifest takes this run's migration lock, in apply order; with no migration it has no section.

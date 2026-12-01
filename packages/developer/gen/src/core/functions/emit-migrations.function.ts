@@ -4,13 +4,15 @@
  *          compiled step, in the order `orderMigrations` gives, with its `.down.sql` inverse when the step has one. A
  *          migration of several steps numbers them `_1`, `_2`, … (`migrationStepNames`) so the runner reverts them as
  *          one batch. A step the
- *          runner must not wrap in a transaction opens with `-- stackra:transactional=false`.
+ *          runner must not wrap in a transaction opens with `-- stackra:transactional=false`. An adopted unit (one file
+ *          of an applied raw-SQL history, STA-2936) is written byte for byte under its own name, with its `.down.sql`
+ *          when it has one, and gets no header: a database already recorded it as it is.
  * Boundary: pure: ordered units in, files out. The sequence is global and dense from 0001, so the file names change
  *           when a migration is inserted before others; that only happens before the migration is applied anywhere
  *           (ADR 0159: an applied migration is frozen). `readMigrationFiles` (@stackra/database/node) reads this layout.
  * Runtime: isomorphic
  * Governing contract: ADR 0159 (decision 2 as amended 2026-10-24: the `N_name.up.sql` numbering and the
- *                     non-transactional header).
+ *                     non-transactional header; amendment of 2026-11-30: an adopted history); STA-2936.
  */
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
@@ -36,6 +38,13 @@ export function emitMigrations(ordered: readonly MigrationUnit[]): GeneratedFile
   const files: GeneratedFile[] = [];
   const names = migrationStepNames(ordered);
   for (const [position, unit] of ordered.entries()) {
+    if (unit.adopted !== undefined) {
+      const { name, up, down } = unit.adopted;
+      files.push({ path: `${MIGRATIONS_DIR}/${name}.up.sql`, content: up });
+      if (down !== undefined)
+        files.push({ path: `${MIGRATIONS_DIR}/${name}.down.sql`, content: down });
+      continue;
+    }
     for (const [index, step] of unit.steps.entries()) {
       const name = names[position]?.[index] ?? "";
       const notice = `-- ${GENERATED_NOTICE}; from ${unit.id} (${unit.file})\n`;

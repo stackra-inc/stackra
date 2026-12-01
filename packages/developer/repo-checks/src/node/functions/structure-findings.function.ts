@@ -14,7 +14,8 @@
  * Governing contract: ADR 0022; ADR 0025; ADR 0090; ADR 0124; ADR 0177; ADR 0195; ADR 0233; ADR 0296; STA-461;
  *                     ADR 0024 (decision 2: the brand NOTICE); ADR 0453 (decision 11, amendment of 2026-10-27); ADR 0478;
  *                     ADR 0160 (decision 1: the `raw-sql` reason, stackra-288); ADR 0135 (public id prefixes);
- *                     ADR 0239 (decision 1: row-security tests run on Postgres).
+ *                     ADR 0239 (decision 1: row-security tests run on Postgres); STA-2936 (product folders and deployed
+ *                     integrations place their runway files).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -56,6 +57,7 @@ import { isRunwayFile } from "#node/functions/is-runway-file.function";
 import { anonymousSurfacesOf } from "#node/functions/anonymous-surfaces-of.function";
 import { listMembers } from "#node/functions/list-members.function";
 import { readJsonc } from "#node/functions/read-jsonc.function";
+import { serviceKeysOf } from "#node/functions/service-keys-of.function";
 import { tierFor } from "#node/functions/tier-for.function";
 import type { PackageManifest } from "#node/types/package-manifest.type";
 import type { RawFinding } from "#node/types/raw-finding.type";
@@ -216,10 +218,9 @@ export async function structureFindings(
             return manifest === undefined ? undefined : (JSON.parse(manifest) as unknown);
           },
           runway,
-          services: members
-            .map(({ dir }) => dir)
-            .filter((dir) => /^services\/[^/]+$/.test(dir))
-            .map((dir) => dir.slice("services/".length)),
+          // A service member may sit in a product folder (`services/<product>/<name>`, STA-2936).
+          services: serviceKeysOf(members.map(({ dir }) => dir)),
+          members: members.map(({ dir }) => dir),
           runtimeOnly: runway.runtimeOnlyFieldsOf?.(root) ?? [],
         }),
       );

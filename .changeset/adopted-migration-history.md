@@ -1,0 +1,8 @@
+---
+"@stackra/gen": minor
+"@stackra/repo-checks": minor
+---
+
+An existing Encore app keeps its applied migration history (ADR 0159 amendment of 2026-11-30, STA-2936). A service module may hold the raw-SQL files its databases already applied, unchanged, in `src/modules/<key>/database/applied/` (`<version>_<name>.up.sql`, with a `.down.sql` beside it when there is one). `stackra gen` writes them byte for byte under their own names at the head of `.stackra/migrations` and the Encore copy, never compiles them (so the column-comment and schema rules do not apply, and their tables may stay in `public`), and numbers every compiled step after the highest adopted version, so a database that recorded versions 1 to N applies only N+1 onwards. Each file is locked in the manifest's `migrations` section as `<key>.applied_<name>` by its bytes. New refusals: `migration_adopted_late` (a file added after a compiled migration or a later version was locked), `migration_adopted_twice`, `migration_adopted_layout`, `migration_adopted_name`, `migration_adopted_version_twice`, `migration_adopted_down_orphan` and `migration_adopted_encoding`. `MigrationUnit` gains the optional `adopted` field and `compileMigrations` returns the `adopted` paths.
+
+The validator accepts a product's layout: a service inside a product folder (`services/<product>/<name>`, its runway file read as a service's and its key its own folder in the root runway's placement) and a deployed platform integration under `packages/integrations/<platform>`, which is `tier:app`, whose runway file is read as an app's, and which gen reads as an app when it has no `define*` call. `runwayKindOf` takes the member folders as an optional second argument and `checkRunwayFiles` takes `members`.
