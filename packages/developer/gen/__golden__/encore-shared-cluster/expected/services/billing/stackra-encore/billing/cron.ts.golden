@@ -22,7 +22,7 @@ export const schedulerSchedules = api({ expose: false }, async (): Promise<void>
   });
 });
 
-export const schedulerSchedulesJob = new CronJob("scheduler-schedules", {
+export const schedulerSchedulesJob = new CronJob("billing-scheduler-schedules", {
   title: "Stored per-scope schedules",
   schedule: "* * * * *",
   endpoint: schedulerSchedules,

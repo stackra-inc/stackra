@@ -32,11 +32,16 @@ describe("defaultEncoreName", () => {
     );
   });
 
-  it("derives a CronJob id from the locked key, a bucket, the cache cluster and a keyspace under the member, a secret as named", () => {
+  it("derives a CronJob id from the member and the locked key (STA-2932), a bucket, the cache cluster and a keyspace under the member, a secret as named", () => {
     expect(defaultEncoreName("cron", "billing", "billing.invoice.send_reminders@1")).toBe(
-      "billing-invoice-send-reminders-1",
+      "billing-billing-invoice-send-reminders-1",
     );
-    expect(defaultEncoreName("cron", "billing", "scheduler-schedules")).toBe("scheduler-schedules");
+    expect(defaultEncoreName("cron", "loyalty_kit", "data_maintenance.outbox.prune@1")).toBe(
+      "loyalty-kit-data-maintenance-outbox-prune-1",
+    );
+    expect(defaultEncoreName("cron", "billing", "scheduler-schedules")).toBe(
+      "billing-scheduler-schedules",
+    );
     expect(defaultEncoreName("bucket", "shop", "catalogue.product_images")).toBe(
       "shop-catalogue-product-images",
     );

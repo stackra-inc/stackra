@@ -103,7 +103,7 @@
       {
         "kind": "cron",
         "subject": "scheduler-schedules",
-        "name": "scheduler-schedules"
+        "name": "catalogue-scheduler-schedules"
       }
     ]
   },

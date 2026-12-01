@@ -583,13 +583,41 @@ Encore app root is the member, the generated services stay in `.stackra/encore/<
 `encore_app_missing` rather than invent one. Any run refuses an `encore.app` at the repository root
 (`encore_app_stray`, ADR 0029): gen writes the only one (STA-1322).
 
+### A member of an existing Encore app
+
+A service whose folder sits inside an existing Encore app, an `encore.app` in a folder between the member and the
+repository root (for example `services/encore.app` with members under `services/`), is a service of that app (ADR 0091,
+amendment of 2026-11-30; STA-2932). Its full run then:
+
+- writes no `encore.app` and needs no `providers.encore.app`: the app's own file is the only one. A member-root
+  `encore.app` an earlier run wrote is deleted (`--check` reports it); an authored one is refused as
+  `encore_app_nested`.
+- writes the app's `tsconfig.json` block of `compilerOptions.paths` between two `// stackra gen:` comment lines: every
+  Stackra service member's package.json `imports`, the targets relative to the app. Encore's parser resolves `#`
+  imports only through the app's root tsconfig `paths`. The rest of the file, comments included, stays the host's. An
+  app without a tsconfig.json, without `compilerOptions`, or with a `baseUrl` other than `.` is refused as
+  `encore_host_tsconfig`. Where two members have a file at the same `#` path, the parser reads the first member's; at
+  run time each member's own `imports` apply.
+- refuses the member as `encore_host_dependency_missing` while the app's package.json does not declare one of its
+  runtime `dependencies`: Encore bundles the app from its folder and leaves installed packages external, so Node
+  resolves them from the app folder at start. The fix names each package with the member's specifier.
+- names every CronJob after the member, for every service: a cron action's derived id is
+  `<member>-<cronJobId(key)>` (`memberCronJobId`), the stored schedules' tick `<member>-scheduler-schedules`
+  (`schedulesCronJobId`); a locked or adopted id (`encore.crons`) still wins. A CronJob id is unique across the app,
+  and two members that host one package (`@stackra/data-maintenance`, say) run the same cron keys. HTTP paths are app-wide too: two members that host a package exposing routes declare the same path, which Encore refuses when it parses the app; gen checks routes per member only, so host such a package in one member. The Encore copy of each migration also lets a role another database of the
+  app created at the same moment pass (`unique_violation`), since Encore migrates the app's databases at once.
+- treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed output, since Encore Cloud builds the
+  app from git and runs no gen. `stackra gen --check` fails on a missing file there as on a changed one, on a
+  leftover file in `stackra-encore/`, and on a drifted tsconfig block; a write run deletes the leftover. When git
+  ignores any of these files, gen warns `encore_output_ignored`. The app's hand-written services are never touched.
+
 ### Encore names are locked, and an existing app's names can be adopted
 
 Every Encore resource a service's generated app declares is recorded in its manifest under `encore.resources`, one row
 per resource with its kind, subject, name and declaring class: the service (the member key), the database (the
 snake_case member key), each integration event topic (`<member>-event-<wire name>`) and queue topic
 (`<member>-queue-<queue>`), each subscription (`<member>-<wire name>`, `<member>-relay`, `<member>-queue-<queue>`), each
-CronJob (`cronJobId` of the action key, and `scheduler-schedules`), each bucket (`<member>-<module>-<name>`), and,
+CronJob (`<member>-<cronJobId of the action key>` and `<member>-scheduler-schedules`, STA-2932), each bucket (`<member>-<module>-<name>`), and,
 for a service on the Encore cache driver and secret store, the cache cluster (`<member>-cache`), its keyspaces
 (`<member>/cache-entries/:key`, `<member>/cache-sets/:key`) and each secret (its `@Secret` name). Each
 name is locked like any identity: `stackra gen --check` fails with `identity_changed` when one changes, since Encore
@@ -696,7 +724,7 @@ deployed, so nothing is refused (STA-1727).
 
 For a service, gen writes the first parts of the Encore app (ADR 0148): `.stackra/encore/<member>/cron.ts` holds one
 `CronJob` per action whose `job` has a `cron` (its endpoint calls `SchedulerService.fire(<locked key>)`; ids by
-`cronJobId`, which `encoreCronJobs()` also calls) and the stored schedules' minute tick; `.stackra/encore/<member>/queues.ts`
+`memberCronJobId`, which `encoreCronJobs(member)` also calls) and the stored schedules' minute tick; `.stackra/encore/<member>/queues.ts`
 holds one Pub/Sub `Topic` and `Subscription` per queue its job actions name, registered as `queue.<name>` for a
 broker-delivered queue driver, each delivery run through `QueueWorkerService.process`. Both reach the member through the
 server app's `handlers`.

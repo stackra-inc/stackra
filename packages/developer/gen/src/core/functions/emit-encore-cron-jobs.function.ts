@@ -4,7 +4,10 @@
  *          `encoreCronJobs()` of @stackra/scheduler gives at run time, written statically as Encore requires: one
  *          CronJob per action whose `job` has a `cron` (its own schedule, its endpoint calling `SchedulerService.fire`
  *          with the locked key) and one every minute that ticks the stored per-scope schedules
- *          (`tick(undefined, { crons: false })`).
+ *          (`tick(undefined, { crons: false })`). Every derived id is named after the member
+ *          (`defaultEncoreName`: `memberCronJobId`, `schedulesCronJobId`): a CronJob id is unique across an Encore
+ *          app that may hold several members, and two members that host one package run the same cron keys
+ *          (STA-2932).
  * Boundary: pure; reads the manifest's actions, the hosted packages' included (`cronJobsOf`); each CronJob id is
  *           `encoreNameOf`'s, so an id the manifest locks or adopts is the one Encore gets (STA-2933). Written only for a service that has a
  *           cron action or runs `@stackra/scheduler`. Each endpoint is internal (`expose: false`) and reaches the
@@ -41,7 +44,8 @@ export function emitEncoreCronJobs(
   const rows = cronJobsOf(ir, manifest);
   if (rows.length === 0) return undefined;
 
-  // The endpoint is named from the derived id, so adopting a CronJob id (STA-2933) never renames the endpoint.
+  // The endpoint is named from the action key's `cronJobId`, so neither adopting a CronJob id (STA-2933) nor naming it
+  // after the member (STA-2932) renames the endpoint; an endpoint name is unique within its service only.
   const jobs = rows.map((row) => ({
     id: encoreNameOf(manifest, "cron", row.subject),
     endpoint: camelCase(cronJobId(row.subject).replaceAll("-", "_")),

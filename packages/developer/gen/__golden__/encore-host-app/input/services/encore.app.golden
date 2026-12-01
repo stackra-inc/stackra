@@ -1,0 +1,6 @@
+{
+  "$schema": "https://encore.dev/schemas/appfile.schema.json",
+  "id": "golden-host",
+  "lang": "typescript",
+  "global_cors": { "allow_headers": ["X-Request-Id"] }
+}

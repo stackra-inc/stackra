@@ -103,10 +103,10 @@ describe("encoreResourcesOf", () => {
       {
         kind: "cron",
         subject: "billing.invoice.send_reminders@1",
-        name: "billing-invoice-send-reminders-1",
+        name: "billing-billing-invoice-send-reminders-1",
         class: "SendRemindersAction",
       },
-      { kind: "cron", subject: "scheduler-schedules", name: "scheduler-schedules" },
+      { kind: "cron", subject: "scheduler-schedules", name: "billing-scheduler-schedules" },
       {
         kind: "bucket",
         subject: "billing.statement_files",
@@ -139,7 +139,7 @@ describe("encoreResourcesOf", () => {
       ["topic", "queue.default", "finance-jobs", true],
       ["subscription", "queue.default", "finance-jobs-worker", true],
       ["cron", "billing.invoice.send_reminders@1", "finance-reminders", true],
-      ["cron", "scheduler-schedules", "scheduler-schedules", false],
+      ["cron", "scheduler-schedules", "billing-scheduler-schedules", false],
     ]);
   });
 
@@ -207,7 +207,7 @@ describe("encoreResourcesOf", () => {
   it("refuses two resources of one kind on one name", () => {
     const { errors } = resourcesOf({
       ...BILLING_IR,
-      encore: { crons: { "billing.invoice.send_reminders@1": "scheduler-schedules" } },
+      encore: { crons: { "billing.invoice.send_reminders@1": "billing-scheduler-schedules" } },
     });
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
       ["encore_name_collision", "cron scheduler-schedules"],

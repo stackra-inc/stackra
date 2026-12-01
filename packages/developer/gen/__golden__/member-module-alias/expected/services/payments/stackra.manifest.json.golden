@@ -39,7 +39,7 @@
       {
         "kind": "cron",
         "subject": "scheduler-schedules",
-        "name": "scheduler-schedules"
+        "name": "payments-scheduler-schedules"
       }
     ]
   },

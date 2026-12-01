@@ -16,6 +16,16 @@ import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
 import { WEB_APP_IR } from "#core/__tests__/fixtures/web-app-ir.fixture";
 
+/** The CronJob ids billing's service gets when `member` runs it, its manifest built for that member. */
+function idsOf(member: string): string[] {
+  const ir = { ...BILLING_IR, member };
+  return [
+    ...(emitEncoreCronJobs(ir, buildManifest(ir).manifest)?.content ?? "").matchAll(
+      /new CronJob\("([^"]+)"/g,
+    ),
+  ].map((match) => match[1] ?? "");
+}
+
 describe("emitEncoreCronJobs", () => {
   it("emits a CronJob per cron action and the stored schedules' tick", () => {
     const file = emitEncoreCronJobs(BILLING_IR, buildManifest(BILLING_IR).manifest);
@@ -25,7 +35,7 @@ describe("emitEncoreCronJobs", () => {
     expect(content).toContain(ENCORE_APP_IMPORT);
     expect(content).toContain(
       [
-        'export const billingInvoiceSendReminders1Job = new CronJob("billing-invoice-send-reminders-1", {',
+        'export const billingInvoiceSendReminders1Job = new CronJob("billing-billing-invoice-send-reminders-1", {',
         '  title: "billing.invoice.send_reminders@1",',
         '  schedule: "0 9 * * *",',
         "  endpoint: billingInvoiceSendReminders1,",
@@ -35,11 +45,21 @@ describe("emitEncoreCronJobs", () => {
     expect(content).toContain(
       '    await container.get(SchedulerService).fire("billing.invoice.send_reminders@1");',
     );
-    expect(content).toContain('new CronJob("scheduler-schedules", {');
+    expect(content).toContain('new CronJob("billing-scheduler-schedules", {');
     expect(content).toContain(
       "    await container.get(SchedulerService).tick(undefined, { crons: false });",
     );
     expect(content).toContain("api({ expose: false }");
+  });
+
+  it("names every CronJob after the member, so two members of one Encore app running one cron action differ (STA-2932)", () => {
+    // Two members that host the same package (data-maintenance, say) run the same locked cron keys.
+    const billing = idsOf("billing");
+    const payments = idsOf("payments");
+    expect(billing).toContain("billing-billing-invoice-send-reminders-1");
+    expect(payments).toContain("payments-billing-invoice-send-reminders-1");
+    expect(billing.length).toBeGreaterThan(1);
+    expect(billing.filter((id) => payments.includes(id))).toEqual([]);
   });
 
   it("loads the running environment, then the Encore database, ahead of the server app (STA-2844)", () => {
@@ -60,6 +80,10 @@ describe("emitEncoreCronJobs", () => {
       'export const billingInvoiceSendReminders1Job = new CronJob("finance-reminders", {',
     );
     expect(content).toContain("  endpoint: billingInvoiceSendReminders1,");
+    // The tick the service does not adopt keeps its derived id, named after the member (STA-2932).
+    expect(content).toContain(
+      'export const schedulerSchedulesJob = new CronJob("billing-scheduler-schedules", {',
+    );
   });
 
   it("writes nothing for a package, an app or a service that schedules nothing", () => {

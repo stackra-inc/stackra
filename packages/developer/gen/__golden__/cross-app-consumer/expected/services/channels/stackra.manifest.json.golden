@@ -166,7 +166,7 @@
       {
         "kind": "cron",
         "subject": "scheduler-schedules",
-        "name": "scheduler-schedules"
+        "name": "channels-scheduler-schedules"
       }
     ]
   },

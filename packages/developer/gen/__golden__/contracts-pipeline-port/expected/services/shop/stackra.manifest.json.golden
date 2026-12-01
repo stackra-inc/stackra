@@ -326,7 +326,7 @@
       {
         "kind": "cron",
         "subject": "scheduler-schedules",
-        "name": "scheduler-schedules"
+        "name": "shop-scheduler-schedules"
       }
     ]
   },
