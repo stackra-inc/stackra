@@ -5,7 +5,7 @@
  *          package whose driver gen binds without injection.
  * Boundary: test only; runs the functions on the commerce IR fixture with every option set.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-2584, STA-2807.
+ * Governing contract: ADR 0022 (test placement); STA-2584, STA-2807, STA-2810, STA-2956.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -31,27 +31,37 @@ const EVERYTHING: MemberIR = {
     "@stackra/database",
     "@stackra/tenancy",
   ],
-  classes: COMMERCE_IR.classes.map((declared) =>
-    declared.kind === "model"
-      ? {
-          ...declared,
-          traits: [...declared.traits, { name: "BelongsToTenant", args: [] }],
-        }
-      : declared.kind === "action"
+  classes: COMMERCE_IR.classes
+    .map((declared) =>
+      declared.kind === "model"
         ? {
             ...declared,
-            options: {
-              ...declared.options,
-              meter: {},
-              offline: { cap: { count: 1 } },
-              accepts: {},
-              stepUp: "aal2",
-            },
+            traits: [...declared.traits, { name: "BelongsToTenant", args: [] }],
           }
-        : declared.kind === "query"
-          ? { ...declared, options: { ...declared.options, reads: "replica" } }
-          : declared,
-  ),
+        : declared.kind === "action"
+          ? {
+              ...declared,
+              options: {
+                ...declared.options,
+                meter: {},
+                offline: { cap: { count: 1 } },
+                accepts: {},
+                stepUp: "aal2",
+              },
+            }
+          : declared.kind === "query"
+            ? { ...declared, options: { ...declared.options, reads: "replica" } }
+            : declared,
+    )
+    .flatMap((declared) =>
+      // A declared workflow, so the pipeline reaches the workflow runner too (STA-2956).
+      declared.kind === "action"
+        ? [
+            declared,
+            { ...declared, name: "RestockWorkflow", kind: "workflow" as const, options: {} },
+          ]
+        : [declared],
+    ),
   // A placement map that is not the empty memory one, so the region guard is reached too (STA-2807).
   dependencies: [
     {
@@ -84,7 +94,7 @@ describe("GEN_REACHED_PORTS", () => {
     ].map((entry) => entry.port.name);
     expect(reached.length).toBeGreaterThan(5);
     expect(reached).toEqual(
-      expect.arrayContaining(["UnitOfWork", "CallIsolation", "TenancyCheck"]),
+      expect.arrayContaining(["UnitOfWork", "CallIsolation", "TenancyCheck", "WorkflowRunner"]),
     );
     for (const name of [...reached, ...system]) expect(GEN_REACHED_PORTS).toContain(name);
   });

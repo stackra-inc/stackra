@@ -2,7 +2,10 @@
  * Stackra file contract:
  * Purpose: `readMemberFacts`, the facts discovery needs before it reads a class: the member key from the folder name,
  *          the package name, version and dependencies (and the runtime ones alone, STA-1309) from package.json, the layout from the `define*` call of
- *          `stackra.config.ts` (or the folder the member sits in), and an app's `area` and `targets`.
+ *          `stackra.config.ts` (or the folder the member sits in), and an app's `area` and `targets`, and a service's adopted Encore names
+ *          (`encore`, STA-2933), or the source text of an `encore` value that is not an inline object (`encoreNotInline`),
+ *          or why a service's `define*` call cannot be read as static data at all (`serviceDefinitionNotStatic`): both
+ *          refused by `encoreResourcesOf`, never dropped.
  * Boundary: reads two files; never runs `stackra.config.ts`. The `define*` call holds static data, so its call name and
  *           the enum cases of its top-level `area` and `targets` come from `defineCall`, the one reader of that call
  *           (`readAppDefinition` reads the rest). An argument that is not static data yields no `area` or `targets`.
@@ -18,6 +21,7 @@ import { ApiArea, Target } from "@stackra/contracts";
 import { defineCall } from "#core/functions/define-call.function";
 import { folderKey } from "#core/functions/folder-key.function";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { StaticReference } from "#core/types/static-reference.type";
 import type { MemberFacts } from "#node/types/member-facts.type";
 
 /** The layout each `define*` call declares. */
@@ -32,6 +36,18 @@ const LAYOUTS: Readonly<Record<string, MemberIR["layout"]>> = {
 function codeOf(enumeration: Readonly<Record<string, unknown>>, name: string): string {
   const code = enumeration[name];
   return typeof code === "string" ? code : name;
+}
+
+/**
+ * Why an `encore` value inside an inline object is not a literal: a name written as a reference (`database: shopDb`)
+ * reads back as the reference's own text, which gen would adopt in place of the value the config means. The whole
+ * `encore` written as a reference is `encoreNotInline` instead.
+ */
+function encoreReferenceOf(references: readonly StaticReference[]): string | undefined {
+  const found = references.find((row) => row.path[0] === "encore" && row.path.length > 1);
+  return found === undefined
+    ? undefined
+    : `\`${found.path.join(".")}\` is the reference \`${found.source}\`, not a quoted name`;
 }
 
 /**
@@ -83,6 +99,36 @@ export function readMemberFacts(root: string): MemberFacts {
       })
     : undefined;
 
+  // A service whose `defineService` argument gen cannot read as static data (a shorthand `{ encore }`, a spread, a call,
+  // a reference such as `defineService(CONFIG)`, or no `export default defineService(` call it can find) may hold
+  // adopted Encore names it cannot see: carried as the reason so `encoreResourcesOf` refuses it. Reading it as `{}`
+  // would derive fresh names and, on a first conversion, provision empty resources (STA-2933).
+  const serviceDefinitionNotStatic =
+    layout !== "service" || !existsSync(configPath)
+      ? undefined
+      : call === undefined
+        ? "no `export default defineService({ ... })` call was found"
+        : call.argument instanceof Error
+          ? call.argument.message
+          : typeof call.argument !== "object" ||
+              call.argument === null ||
+              Array.isArray(call.argument)
+            ? `it is \`${typeof call.argument === "string" ? call.argument : JSON.stringify(call.argument)}\`, not an inline object`
+            : encoreReferenceOf(call.references);
+
+  // A service's adopted Encore names are static data; `encoreResourcesOf` checks each one (STA-2933). A value that is
+  // not an inline object (`staticLiteral` keeps a reference such as `NAMES` as its source text) is carried as text so
+  // it is refused, never dropped: dropping it would derive fresh names and provision empty resources.
+  const rawEncore = layout === "service" ? argument["encore"] : undefined;
+  const inline = typeof rawEncore === "object" && rawEncore !== null && !Array.isArray(rawEncore);
+  const encore = inline ? (rawEncore as MemberIR["encore"]) : undefined;
+  const encoreNotInline =
+    rawEncore === undefined || inline
+      ? undefined
+      : typeof rawEncore === "string"
+        ? rawEncore
+        : JSON.stringify(rawEncore);
+
   const specifier = Object.entries({
     ...manifest.dependencies,
     ...manifest.devDependencies,
@@ -98,6 +144,9 @@ export function readMemberFacts(root: string): MemberFacts {
     ...(layout === "app" ? { kind: "app" as const } : {}),
     ...(area !== undefined ? { area: codeOf(ApiArea, area) } : {}),
     ...(targets !== undefined ? { targets } : {}),
+    ...(encore !== undefined ? { encore } : {}),
+    ...(encoreNotInline !== undefined ? { encoreNotInline } : {}),
+    ...(serviceDefinitionNotStatic !== undefined ? { serviceDefinitionNotStatic } : {}),
     dependencies: [
       ...Object.keys(manifest.dependencies ?? {}),
       ...Object.keys(manifest.devDependencies ?? {}),

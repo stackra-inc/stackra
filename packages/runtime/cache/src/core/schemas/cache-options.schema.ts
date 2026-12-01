@@ -90,6 +90,17 @@ export class CacheOptions extends Schema {
     binding: string;
   } = { binding: "CACHE" };
 
+  /** The `encore` driver's keyspaces. */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(CACHE_CONFIG_SCHEMA.shape.encore)
+  encore: {
+    /**
+     * The member whose provided Encore keyspaces the driver runs on (`shop`); empty runs on the only member that
+     * provided them, as in a one-member app. Set it when several members run in one process (STA-2949).
+     */
+    member: string;
+  } = { member: "" };
+
   /** How `CacheHealthIndicatorDriver` probes the cache for `/readyz`. */
   // reason: a nested option a host override replaces whole; the shipped config schema holds its rules
   @Field(CACHE_CONFIG_SCHEMA.shape.health)

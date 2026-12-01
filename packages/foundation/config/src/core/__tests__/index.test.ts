@@ -38,6 +38,7 @@ describe("@stackra/config", () => {
       "Config",
       "ConfigInvalidError",
       "ENVIRONMENT_VARIABLE",
+      "EncoreSecretStoreDriver",
       "EphemeralSignerDriver",
       "KmsSignerDriver",
       "MemorySecretStoreDriver",
@@ -55,6 +56,7 @@ describe("@stackra/config", () => {
       "env",
       "hydrateEnv",
       "isDeployedEnvironment",
+      "provideEncoreSecrets",
       "readEnvironment",
     ]);
     expect("MigrationRunner" in config).toBe(false);

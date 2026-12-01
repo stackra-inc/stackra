@@ -87,7 +87,9 @@ after a rotation). No driver lists, logs or reports a value.
 | `AwsSecretsManagerSecretStoreDriver` | `./node` | `AwsSecretsManagerConfig`: region and secret ids; the runtime's AWS role signs the reads                                                                         |
 
 `SecretsConfig.store` (key `config.secrets`) picks the driver: `memory` unless config says otherwise, so a member
-boots with no secrets config; a deployment that reads AWS sets `store: aws_secrets_manager` in its runway values.
+boots with no secrets config; a deployment that reads AWS sets `store: aws_secrets_manager` in its runway values, and a service on Encore sets
+`config.secrets: { store: encore }`, so gen declares an Encore `secret()` per `@Secret` name and the `encore` store
+reads them (STA-2935).
 
 A JSON-object secret in AWS gives one secret per string member. `@aws-sdk/client-secrets-manager` is an optional peer.
 

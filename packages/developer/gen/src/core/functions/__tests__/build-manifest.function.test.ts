@@ -1635,3 +1635,32 @@ describe("buildManifest's package webhook events", () => {
     );
   });
 });
+
+describe("buildManifest's encore section (STA-2933)", () => {
+  it("records a service's Encore resources before the schemas, and none for a package", () => {
+    const manifest = buildManifest(COMMERCE_IR).manifest;
+    expect(manifest.encore?.resources.map((row) => `${row.kind} ${row.name}`)).toEqual([
+      "service commerce",
+      "database commerce",
+      "topic commerce-event-orders-order-paid-v1",
+    ]);
+    const keys = Object.keys(manifest);
+    expect(keys.indexOf("encore")).toBe(keys.indexOf("schemas") - 1);
+    expect(buildManifest({ ...COMMERCE_IR, layout: "package" }).manifest.encore).toBeUndefined();
+  });
+
+  it("roots derived routes at the adopted prefix and joins the adopted names' refusals", () => {
+    const adopted = buildManifest({
+      ...COMMERCE_IR,
+      encore: { paths: { prefix: "/commerce" }, topics: { "orders.order.payd.v1": "order-paid" } },
+    });
+    expect(adopted.manifest.encore?.paths).toEqual({ prefix: "/commerce" });
+    const paths = (adopted.manifest.actions ?? []).flatMap((entry) => {
+      const endpoint = entry["endpoint"] as { readonly path?: string } | undefined;
+      return endpoint?.path === undefined ? [] : [endpoint.path];
+    });
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) expect(path.startsWith("/commerce/")).toBe(true);
+    expect(adopted.errors.map((error) => error.code)).toEqual(["encore_name_unknown"]);
+  });
+});

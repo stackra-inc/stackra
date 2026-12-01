@@ -5,7 +5,7 @@
  *          file and one entity file per module, the wiring, the member module when none is authored, the
  *          registrations, a service's boot and inbound webhook route, the cross-app inbox (`#stackra/inbox` and its
  *          Encore `api.raw` adapter, for a listener of a contract-only producer's event) and relay configuration
- *          (`#stackra/events-relay`, for a runway `events` block; STA-1910), a service's Encore service declaration and its `api()` endpoints per action and query (STA-2063), its Encore CronJobs, its Encore database (stackra-250), its HTTP adapter
+ *          (`#stackra/events-relay`, for a runway `events` block; STA-1910), a service's Encore service declaration and its `api()` endpoints per action and query (STA-2063), its Encore CronJobs, its Encore database (stackra-250), its Encore secrets, cache and buckets (STA-2935), its HTTP adapter
  *          (CORS preflights and headers, STA-1385), broker-delivered
  *          queue topics, integration event topics and (for a relay service) the subscriptions to every product topic, the public id prefixes, an app's route tables and blocks, its client tool table (`#stackra/client-tools`, ADR 0490), the public SDKs (TypeScript, Python and PHP) of the actions marked public, one generated client per consumed
  *          service (injected, listened to, or imported by any file, so an app's routes count), `#stackra/settings`
@@ -86,6 +86,8 @@ import { emitIsolationTest } from "#core/functions/emit-isolation-test.function"
 import { emitClients } from "#core/functions/emit-clients.function";
 import { emitClientTools } from "#core/functions/emit-client-tools.function";
 import { emitEncoreApi } from "#core/functions/emit-encore-api.function";
+import { emitEncoreBuckets } from "#core/functions/emit-encore-buckets.function";
+import { emitEncoreCache } from "#core/functions/emit-encore-cache.function";
 import { emitEncoreCronJobs } from "#core/functions/emit-encore-cron-jobs.function";
 import { emitEncoreDatabase } from "#core/functions/emit-encore-database.function";
 import { emitEncoreEnvironment } from "#core/functions/emit-encore-environment.function";
@@ -96,6 +98,7 @@ import { emitEncoreInbox } from "#core/functions/emit-encore-inbox.function";
 import { emitEventsRelay } from "#core/functions/emit-events-relay.function";
 import { emitInbox } from "#core/functions/emit-inbox.function";
 import { emitEncoreQueues } from "#core/functions/emit-encore-queues.function";
+import { emitEncoreSecrets } from "#core/functions/emit-encore-secrets.function";
 import { emitEncoreService } from "#core/functions/emit-encore-service.function";
 import { emitQueues } from "#core/functions/emit-queues.function";
 import { emitEntities } from "#core/functions/emit-entities.function";
@@ -323,11 +326,14 @@ export function generateMember(
   ];
   for (const [path, content] of optional) if (content !== undefined) files.push({ path, content });
   for (const encore of [
-    emitEncoreService(ir),
+    emitEncoreService(ir, manifest),
     emitEncoreApi(ir, manifest),
     emitEncoreCronJobs(ir, manifest),
     emitEncoreEnvironment(ir),
-    emitEncoreDatabase(ir),
+    emitEncoreDatabase(ir, manifest),
+    emitEncoreSecrets(ir, manifest),
+    emitEncoreCache(ir, manifest),
+    emitEncoreBuckets(ir, manifest),
     emitEncoreQueues(ir, manifest),
     emitEncoreHttp(ir),
     emitEncoreInbox(ir),

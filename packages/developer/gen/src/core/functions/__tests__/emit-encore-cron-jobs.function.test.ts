@@ -50,6 +50,18 @@ describe("emitEncoreCronJobs", () => {
     expect(lines.indexOf('import "./database";')).toBeLessThan(lines.indexOf(ENCORE_APP_IMPORT));
   });
 
+  it("names each CronJob as the manifest locks or adopts it, keeping its endpoint (STA-2933)", () => {
+    const ir = {
+      ...BILLING_IR,
+      encore: { crons: { "billing.invoice.send_reminders@1": "finance-reminders" } },
+    };
+    const content = emitEncoreCronJobs(ir, buildManifest(ir).manifest)?.content ?? "";
+    expect(content).toContain(
+      'export const billingInvoiceSendReminders1Job = new CronJob("finance-reminders", {',
+    );
+    expect(content).toContain("  endpoint: billingInvoiceSendReminders1,");
+  });
+
   it("writes nothing for a package, an app or a service that schedules nothing", () => {
     expect(
       emitEncoreCronJobs(LOYALTY_KIT_IR, buildManifest(LOYALTY_KIT_IR).manifest),

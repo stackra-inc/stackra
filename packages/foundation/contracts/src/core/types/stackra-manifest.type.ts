@@ -9,6 +9,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 10, 20 and 22: the committed manifest locks identities), ADR 0295.
  */
+import type { EncoreResource } from "#core/types/encore-resource.type";
 import type { Json } from "#core/types/json.type";
 
 /** A member's `stackra.manifest.json`, written by `stackra gen` and committed at the member root. */
@@ -152,6 +153,14 @@ export type StackraManifest = {
     readonly subscribers: Readonly<
       Record<string, readonly { readonly member: string; readonly events: readonly string[] }[]>
     >;
+  };
+  /**
+   * A service's Encore resources with their locked names (STA-2933): the service, its database, topics,
+   * subscriptions, CronJobs, cache cluster and keyspaces, buckets and secrets, and the root of its derived paths when it adopts one.
+   */
+  readonly encore?: {
+    readonly paths?: { readonly prefix: string };
+    readonly resources: readonly EncoreResource[];
   };
   /** JSON Schemas of the member's shapes, by module-qualified name. */
   readonly schemas?: Json;

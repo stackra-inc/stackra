@@ -21,6 +21,7 @@ Pulumi program for the core stack.
 | `./node` | `observabilityStack(plan)`                                       | inside the Pulumi program: every resource of the plan, and its outputs                                   |
 | `./node` | `logPipeline`, `sentryProjects`, `heartbeatMonitors`             | the parts, for a stack that composes its own                                                             |
 | `./node` | `uptimeMonitors`, `statusPage`                                   | the uptime monitors of public URLs and the status page, for a stack that composes its own                |
+| `./node` | `workflowHeartbeats`                                             | the heartbeats scheduled CI workflows beat, with their ping URLs as secrets, for a stack of its own      |
 
 `heartbeatMonitors`, `uptimeMonitors`, `logPipeline`, `statusPage` and `observabilityStack` declare their return types, so the
 declarations name the Better Stack classes through `pulumi-better-uptime` and `pulumi-logtail`, not their `bin/` files
@@ -34,6 +35,7 @@ declarations name the Better Stack classes through `pulumi-better-uptime` and `p
 | Deployed environments (alerts, heartbeats) | root `environments`, without `dev` and `preview`                            |
 | Log retention                              | root `observability.logs.{hotDays,coldMonths,coldStore}` (30, 13, `s3`)     |
 | Which jobs send heartbeats                 | root `observability.heartbeats.{crons,relays,workers}` (all on)             |
+| Scheduled CI workflows that beat one       | root `observability.heartbeats.workflows` (none)                            |
 | When objectives start                      | root `observability.slos.startAt` (`first-paying-tenant`)                   |
 | Public URLs probed from outside            | root `observability.uptime` (none)                                          |
 | The OTLP destination                       | root `providers.betterstack` (named: a Better Stack source is declared)     |
@@ -73,7 +75,8 @@ export const observability = observabilityStack(plan).outputs;
 | `logPipeline`       | a Better Stack source (`open_telemetry`, logs searchable `hotDays`) and, with `coldMonths` above 0, a private S3 archive the source writes and keeps, expiring after the full calendar months |
 | `sentryProjects`    | a team named after the project, a project and DSN key per app, and per deployed environment an alert that mails the issue's owners when an issue is first seen or regresses                   |
 | `heartbeatMonitors` | a Better Stack heartbeat per deployed environment and job: period from the job, grace a fifth of it, a miss mails and pushes whoever is on call                                               |
-| `uptimeMonitors`    | a Better Stack uptime monitor per `observability.uptime` entry: the URL every `checkFrequencySeconds`, up on 2xx or on `expectedStatusCodes`, a miss mails and pushes whoever is on call      |
+| `uptimeMonitors`    | a Better Stack uptime monitor per `observability.uptime` entry: the URL every `checkFrequencySeconds`, up on 2xx, on `expectedStatusCodes`, on a body holding `keyword`, or (with `package`) when a Playwright scenario installs the package's `latest` from the registry; a miss mails and pushes whoever is on call |
+| `workflowHeartbeats` | a Better Stack heartbeat per `observability.heartbeats.workflows` entry (period and grace from the runway, never on the status page); its ping URL a secret output named after the CI secret that will hold it |
 
 The archive user may only list, read, write and delete in its bucket: Better Stack writes a custom bucket with an
 access key only, so its secret stays in the encrypted Pulumi state and in Better Stack.
@@ -83,7 +86,10 @@ access key only, so its secret stays in the encrypted Pulumi state and in Better
 `observability.uptime` lists the public URLs Better Stack probes from outside, the guard for a host that is down while
 nothing inside it can report. Each entry is a kebab-case `name` (unique), an `https://` `url`, the `environment` it
 belongs to (default `production`, a monitored one), `checkFrequencySeconds` (at least 30, default 60) and
-`expectedStatusCodes` (default: any 2xx; a token-guarded route that answers 401 when healthy names `[401]`).
+`expectedStatusCodes` (default: any 2xx; a token-guarded route that answers 401 when healthy names `[401]`). Instead of
+status codes, an entry may name a `keyword` the body must hold, or a `package` (an npm name): the monitor then runs a
+Playwright scenario that takes the path `npm install <package>` takes on the registry at `url` (the `latest` dist-tag,
+that version's manifest, its tarball) and fails naming the first step that does not answer. One check per entry.
 
 ```yaml
 observability:
@@ -94,6 +100,32 @@ observability:
     - name: turbo-cache
       url: https://turbo.stackra.figentra.com/v8/artifacts/status
       expectedStatusCodes: [401]
+    - name: docs-llms
+      url: https://docs.stackra.figentra.com/llms.txt
+      keyword: "# Stackra"
+    - name: registry-install-cli
+      url: https://npm.stackra.figentra.com/
+      checkFrequencySeconds: 300
+      package: "@stackra/cli"
+```
+
+## CI heartbeats
+
+`observability.heartbeats.workflows` lists the scheduled CI workflows that beat a Better Stack heartbeat after they
+pass, a dead man's switch for CI itself (STA-2955). Each entry is a kebab-case `name` (unique), the `workflow` file,
+`periodSeconds` (at least 30), `graceSeconds`, and `secret`: the name of the CI secret that holds the ping URL, which
+the root `secrets.ci` must list and no other entry may share. The URL is never in the runway or the workflow; the stack
+exports it as the secret output `workflowHeartbeats.<secret>` for the owner to store under that name.
+
+```yaml
+observability:
+  heartbeats:
+    workflows:
+      - name: ci-nightly
+        workflow: ci.yml
+        periodSeconds: 86400
+        graceSeconds: 10800
+        secret: HEARTBEAT_URL_CI_NIGHTLY
 ```
 
 ## Status page
@@ -125,6 +157,7 @@ into the stack config the deploy reads:
 | `betterstack.source`                        | `ref:betterstack.source`                                 |
 | `sentry.dsn.<member>`                       | `ref:sentry.dsn.<member>` (an app's `VITE_SENTRY_DSN`)   |
 | `heartbeats.<env>.<service>.<job>` (secret) | the URL the job beats, a runtime secret in sops          |
+| `workflowHeartbeats.<secret>` (secret)      | the URL a CI workflow beats, the CI secret `<secret>`    |
 | `slis`                                      | the indicators, for dashboards and the objectives later  |
 
 ## Indicators

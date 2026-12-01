@@ -19,12 +19,15 @@
  *           Only the member's own entries are locked here (an entry with `from`, or a generated one under `.stackra/`,
  *           belongs to its package's lock or to its source class). A class is judged once across rows.
  *           A class that disappeared is not a changed identity; the backward-compatibility test reports the removal.
+ *           A service's Encore resource names are locked last (`checkEncoreNameLock`, STA-2933).
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decisions 5, 20 and 22: the manifest lock and `@Renamed`); ADR 0305 (rule 5: the event version bump).
+ * Governing contract: ADR 0294 (decisions 5, 20 and 22: the manifest lock and `@Renamed`); ADR 0305 (rule 5: the event version bump); STA-2933 (Encore
+ *                     names).
  */
 import { ApiArea, Enum, type StackraManifest } from "@stackra/contracts";
 
 import { GENERATED_QUERY_SCHEMAS } from "#core/constants/generated-query-schemas.constant";
+import { checkEncoreNameLock } from "#core/functions/check-encore-name-lock.function";
 import { isEventBump } from "#core/functions/is-event-bump.function";
 import type { GenError } from "#core/types/gen-error.type";
 
@@ -311,5 +314,7 @@ export function checkIdentityLock(
         fix: `add @Renamed(${JSON.stringify(key)}) to ${String(gainedGroup["class"])}, or restore the class name`,
       });
     }
+  // A service's Encore names: a renamed database comes up empty, a renamed topic loses its messages (STA-2933).
+  errors.push(...checkEncoreNameLock(previous, next, renames));
   return errors;
 }

@@ -1,0 +1,12 @@
+# The shop runs the Encore cache driver, the Encore secret store and the encore_bucket disk in production (STA-2935).
+environments:
+  production:
+    config:
+      cache:
+        driver: encore
+      config.secrets:
+        store: encore
+      filesystem:
+        disk: encore_bucket
+        encore:
+          bucket: shop.invoices

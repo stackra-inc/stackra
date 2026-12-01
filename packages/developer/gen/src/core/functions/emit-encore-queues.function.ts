@@ -6,7 +6,7 @@
  *          delivered job through `QueueWorkerService.process` in the server app.
  * Boundary: pure; reads the manifest's job actions, the hosted packages' included; a job without a queue runs on
  *           `default`, the queue package's default. Written only for a service with a job action. Topic and
- *           subscription names carry the member key, so two services' `default` queues never share a topic. Delivery
+ *           subscription names carry the member key (or are the ones the manifest locks or adopts, STA-2933), so two services' `default` queues never share a topic. Delivery
  *           is at least once: the worker's Idempotency-Key per job makes a repeat replay. The message body is the
  *           queued job as JSON; its `runAt` is read back into a date. Which driver publishes is runtime
  *           configuration; the topics cost nothing while no driver uses them.
@@ -15,10 +15,11 @@
  *                     encore-pubsub); ADR 0136 (decision 3: jobs derive their Idempotency-Keys); ADR 0091 and 0124.
  */
 import type { StackraManifest } from "@stackra/contracts";
-import { camelCase, kebabCase } from "@stackra/support";
+import { camelCase } from "@stackra/support";
 
 import { BROKER_MESSAGE_IMPORT } from "#core/constants/broker-message-import.constant";
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
+import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
@@ -41,8 +42,12 @@ export function emitEncoreQueues(
   if (queues.length === 0) return undefined;
 
   const rows = queues.map((queue) => {
-    const name = `${kebabCase(ir.member)}-queue-${kebabCase(queue)}`;
-    return { queue, name, topic: camelCase(`queue_${queue.replaceAll(/[^A-Za-z0-9]+/g, "_")}`) };
+    return {
+      queue,
+      name: encoreNameOf(manifest, "topic", `queue.${queue}`),
+      subscription: encoreNameOf(manifest, "subscription", `queue.${queue}`),
+      topic: camelCase(`queue_${queue.replaceAll(/[^A-Za-z0-9]+/g, "_")}`),
+    };
   });
   const header = generatedHeader({
     from: "stackra.manifest.json (the job actions and their queues)",
@@ -71,14 +76,14 @@ export function emitEncoreQueues(
       "  return { ...job, runAt: new Date(job.runAt) };",
       "}",
       "",
-      ...rows.flatMap(({ queue, name, topic }) => [
+      ...rows.flatMap(({ queue, name, subscription, topic }) => [
         `/** The jobs of the \`${queue}\` queue. */`,
         `export const ${topic} = new Topic<BrokerMessage>(${JSON.stringify(name)}, {`,
         '  deliveryGuarantee: "at-least-once",',
         "});",
         "",
         `/** Runs each delivered job of \`${queue}\` through the worker. */`,
-        `export const ${topic}Subscription = new Subscription(${topic}, ${JSON.stringify(name)}, {`,
+        `export const ${topic}Subscription = new Subscription(${topic}, ${JSON.stringify(subscription)}, {`,
         "  handler: (message) =>",
         "    app.handlers.run(async (container) => {",
         "      await container.get(QueueWorkerService).process(jobOf(message));",
