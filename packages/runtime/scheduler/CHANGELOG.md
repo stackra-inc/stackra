@@ -1,5 +1,33 @@
 # @stackra/scheduler
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [b30777a]
+- Updated dependencies [1b022c7]
+- Updated dependencies [781b4c5]
+- Updated dependencies [512397e]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [8ca387c]
+- Updated dependencies [9636a29]
+  - @stackra/database@0.34.0
+  - @stackra/gen@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/locking@0.34.0
+  - @stackra/queue@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/testing@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes
