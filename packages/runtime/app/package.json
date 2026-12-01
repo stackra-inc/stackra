@@ -158,9 +158,17 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@stackra/console": "workspace:*",
     "@stackra/database": "workspace:*",
+    "@stackra/entitlements": "workspace:*",
+    "@stackra/events": "workspace:*",
+    "@stackra/gen": "workspace:*",
     "@stackra/iam": "workspace:*",
+    "@stackra/model": "workspace:*",
+    "@stackra/queue": "workspace:*",
+    "@stackra/scheduler": "workspace:*",
     "@stackra/scope": "workspace:*",
+    "@stackra/storage": "workspace:*",
     "@stackra/tenancy": "workspace:*",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",

@@ -14,7 +14,7 @@ permissions:
     effect: deny
 ---
 
-<!-- generated from .agents/agents/frontend-builder.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/frontend-builder.md by stackra agents sync — edit the source, not this file -->
 
 # frontend-builder
 

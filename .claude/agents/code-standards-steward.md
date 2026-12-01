@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 model: haiku
 ---
 
-<!-- generated from .agents/agents/code-standards-steward.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/code-standards-steward.md by stackra agents sync — edit the source, not this file -->
 
 # code-standards-steward
 

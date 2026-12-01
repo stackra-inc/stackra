@@ -113,6 +113,7 @@ resource.
 - **EC-03**: a manifest without an `encore` section (a package's, or one written before this change) locks nothing.
 - **EC-04**: a written `endpoint` override is kept as written; it may sit under the adopted root or its area.
 - **EC-05**: `encore` written as a reference (`encore: NAMES`) rather than inline is refused (`encore_name_invalid`); without it, a first conversion has no locked section to catch the derived names.
+- **EC-06**: a `defineService` argument that is not static data (a shorthand `{ encore }`, a spread, a call, `defineService(CONFIG)`, no `export default defineService(` call gen can find) or an adopted name written as a reference (`database: shopDb`) is refused on the `defineService` subject (`encore_name_invalid`); reading it as `{}` would derive fresh names on a first conversion.
 
 ## Requirements
 

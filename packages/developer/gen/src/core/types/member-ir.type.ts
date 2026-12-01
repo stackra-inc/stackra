@@ -59,6 +59,13 @@ export interface MemberIR {
   readonly encoreNotInline?: string;
 
   /**
+   * Why a service's `defineService` argument is not static data gen can read (a shorthand `{ encore }`, a spread, a
+   * call, a reference, or no `export default defineService(` call found). Gen cannot see whether it adopts Encore
+   * names, so `encoreResourcesOf` refuses it rather than derive fresh ones (STA-2933).
+   */
+  readonly serviceDefinitionNotStatic?: string;
+
+  /**
    * An app's `defineApp` argument as static data (a reference such as `Target.Ios` is its source text) and the
    * PascalCase alternate icon sets under `assets/app-icons/`. Absent for a member that calls no `defineApp` and in an
    * IR built by hand.

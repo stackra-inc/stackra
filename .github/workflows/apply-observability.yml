@@ -1,8 +1,8 @@
 # Stackra file contract:
 # Purpose: apply core's telemetry stack (STA-1573) with Pulumi from CI only: build @stackra/infra-observability,
 #          then `pulumi preview` or `pulumi up` of packages/infrastructure/infra-observability/pulumi, which reads the
-#          root runway.yaml and declares the Better Stack uptime monitors of the registry, static and turbo-cache
-#          Workers, the OTLP source and the status page. Runs on main pushes that touch the package, runway.yaml or this
+#          root runway.yaml and declares the Better Stack uptime monitors of the registry, docs, static and
+#          turbo-cache Workers, the CI heartbeats (STA-2955), the OTLP source and the status page. Runs on main pushes that touch the package, runway.yaml or this
 #          file (`up`), and by hand (a preview unless `apply` is ticked).
 # Boundary: switched off until the owner's accounts exist (STA-1574 Better Stack, STA-28 Sentry): while the repository
 #           variable OBSERVABILITY_ENABLED is not `true` the job builds, prints a notice and applies nothing, so

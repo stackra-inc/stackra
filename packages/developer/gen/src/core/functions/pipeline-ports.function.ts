@@ -10,14 +10,27 @@
  *          - `DeviceSequenceStore` for an `offline` action, and `OfflineCapStore` when it has a `cap`;
  *          - `ReviewItemSink` for an action that `accepts` offline documents;
  *          - `StepUpCheck` for an action that declares `stepUp`;
- *          - `WorkflowRunner` when the service declares a workflow (`ctx.run` and `ctx.signal` start and wake it).
+ *          - `WorkflowRunner` when the service declares a workflow (`ctx.run` and `ctx.signal` start and wake it);
+ *          - `UnitOfWork` when the service declares `@stackra/database` and has an own or hosted action, so the
+ *            action's writes commit in one transaction (the database's `DatabaseUnitOfWorkDriver`);
+ *          - `CallIsolation` when the service owns tenant rows (`ownsScopedRows`) or declares `@stackra/tenancy`, so
+ *            every call runs in the caller's isolation transaction with `app.tenant_id` set (tenancy's
+ *            `CallIsolationDriver`): without it the forced row-level policy refuses every write and hides every row;
+ *          - `TenancyCheck` (tenancy's `RegionGuardDriver`) only where `CallIsolation` is reached and a placement map
+ *            other than the empty `memory` one is declared (an own `TenantPlacement` driver, or a hosted package's
+ *            non-`memory` candidate): the guard fails closed on a tenant with no placement, so binding it over the
+ *            empty map would refuse every tenant call. It is off until a real placement map exists.
  * Boundary: pure; reads the IR only. A service only, like `replicaReadsPorts`: a package's own wiring is registered by
  *           its tests. A port no declared package ships a table for stays unbound, and the pipeline names the package
  *           to install. Before STA-2573 these ports were bound only where a constructor injected them, so a service
- *           that only published through `ctx.publish` threw "EventOutbox is not bound".
+ *           that only published through `ctx.publish` threw "EventOutbox is not bound". Before STA-2807 a service
+ *           that owns tenant rows reached no `CallIsolation`, so the pipeline ran `handle` outside the tenant
+ *           transaction; `checkCallIsolation` reports such a service when no declared package ships the driver.
  * Runtime: isomorphic
- * Governing contract: ADR 0263 (gen writes the wiring); ADR 0138 (as amended: the pipeline's steps); STA-2573.
+ * Governing contract: ADR 0263 (gen writes the wiring); ADR 0138 (as amended: the pipeline's steps); ADR 0239
+ *                     (decision 1); ADR 0495 (decisions 1 to 3); ADR 0353 (decision 1); STA-2573, STA-2807.
  */
+import { ownsScopedRows } from "#core/functions/owns-scoped-rows.function";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { TokenRef } from "#core/types/token-ref.type";
 
@@ -37,6 +50,7 @@ const EVENT_OUTBOX: TokenRef = {
  * @param ir - the member read by discovery.
  * @example
  * pipelinePorts(notifyIr).map((port) => port.class.name); // ["EventOutbox", "IdempotencyStore"]
+ * pipelinePorts(notesIr).map((port) => port.class.name); // ["IdempotencyStore", "UnitOfWork", "CallIsolation"]
  */
 export function pipelinePorts(ir: MemberIR): TokenRef[] {
   if (ir.layout !== "service") return [];
@@ -63,6 +77,30 @@ export function pipelinePorts(ir: MemberIR): TokenRef[] {
     (declared) =>
       (declared.options["offline"] as { readonly cap?: unknown } | undefined)?.cap !== undefined,
   );
+  const declares = (name: string): boolean =>
+    (ir.packages ?? []).includes(name) ||
+    ir.dependencies.some((dependency) => dependency.package === name);
+  const acts =
+    actions.length > 0 ||
+    hosted.some((manifest) => (manifest.actions ?? []).some((action) => action.kind === "action"));
+  const isolated = ownsScopedRows(ir) || declares("@stackra/tenancy");
+  // The region guard fails closed on an unplaced tenant, so it is bound only over a placement map that is not empty.
+  const placed =
+    ir.classes.some(
+      (declared) =>
+        declared.kind === "driver" &&
+        declared.abstract !== true &&
+        declared.partner?.name === "TenantPlacement",
+    ) ||
+    hosted.some((manifest) =>
+      (manifest.drivers ?? []).some(
+        (driver) =>
+          driver.port === "TenantPlacement" &&
+          Object.keys((driver["classes"] ?? {}) as Record<string, unknown>).some(
+            (name) => name !== "memory",
+          ),
+      ),
+    );
   return [
     ...(publishes ? [EVENT_OUTBOX] : []),
     ...(keyed ? [actionsPort("IdempotencyStore")] : []),
@@ -73,5 +111,8 @@ export function pipelinePorts(ir: MemberIR): TokenRef[] {
     ...(ir.classes.some((declared) => declared.kind === "workflow")
       ? [actionsPort("WorkflowRunner")]
       : []),
+    ...(acts && declares("@stackra/database") ? [actionsPort("UnitOfWork")] : []),
+    ...(isolated ? [actionsPort("CallIsolation")] : []),
+    ...(isolated && placed ? [actionsPort("TenancyCheck")] : []),
   ];
 }

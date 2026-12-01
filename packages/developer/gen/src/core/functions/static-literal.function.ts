@@ -2,12 +2,15 @@
  * Stackra file contract:
  * Purpose: `staticLiteral`, the value of the static literal that opens `text`: the argument of a `define*` call, read
  *          without running `stackra.config.ts`. Objects, arrays, strings, numbers, `true`, `false` and `null` become
- *          their JSON value; a reference (`Target.Ios`, `MobileEnvConfig`) becomes its source text.
+ *          their JSON value; a reference (`Target.Ios`, `MobileEnvConfig`) becomes its source text, and is also listed
+ *          in `references` with its path, so a caller that needs a literal (an adopted Encore name) can tell the two
+ *          apart.
  * Boundary: pure. Comments and trailing commas are allowed. A spread, a call, a shorthand property, a computed key or
  *           a template with `${` is not static data and throws, so the caller refuses it.
  * Runtime: isomorphic
  * Governing contract: ADR 0295 (decision 1: the argument is static data gen reads without running it).
  */
+import type { StaticReference } from "#core/types/static-reference.type";
 
 /** A reference: an identifier with its dotted members. */
 const REFERENCE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/;
@@ -24,8 +27,13 @@ const NUMBER = /^-?(?:\d[\d_]*)(?:\.\d+)?(?:e[+-]?\d+)?/i;
  * staticLiteral('{ ios: { bundleId: "com.acme.app" }, targets: [Target.Ios], }').value;
  * // { ios: { bundleId: "com.acme.app" }, targets: ["Target.Ios"] }
  */
-export function staticLiteral(text: string): { readonly value: unknown; readonly end: number } {
+export function staticLiteral(text: string): {
+  readonly value: unknown;
+  readonly end: number;
+  readonly references: readonly StaticReference[];
+} {
   let at = 0;
+  const references: StaticReference[] = [];
   const skip = (): void => {
     for (;;) {
       const rest = text.slice(at);
@@ -53,7 +61,7 @@ export function staticLiteral(text: string): { readonly value: unknown; readonly
     at++;
     return out;
   };
-  const value = (): unknown => {
+  const value = (path: readonly (string | number)[]): unknown => {
     skip();
     const head = text[at];
     if (head === "{") {
@@ -74,7 +82,7 @@ export function staticLiteral(text: string): { readonly value: unknown; readonly
         skip();
         if (text[at] !== ":") fail(`a shorthand or method property \`${key}\``);
         at++;
-        object[key] = value();
+        object[key] = value([...path, key]);
         skip();
         if (text[at] === ",") at++;
         else if (text[at] !== "}") fail("a missing comma");
@@ -89,7 +97,7 @@ export function staticLiteral(text: string): { readonly value: unknown; readonly
         skip();
         if (text[at] === "]") break;
         if (text.startsWith("...", at)) fail("a spread");
-        array.push(value());
+        array.push(value([...path, array.length]));
         skip();
         if (text[at] === ",") at++;
         else if (text[at] !== "]") fail("a missing comma");
@@ -108,14 +116,12 @@ export function staticLiteral(text: string): { readonly value: unknown; readonly
     at += reference.length;
     skip();
     if (text[at] === "(") fail(`a call of ${reference}`);
-    return reference === "true"
-      ? true
-      : reference === "false"
-        ? false
-        : reference === "null"
-          ? null
-          : reference;
+    if (reference === "true") return true;
+    if (reference === "false") return false;
+    if (reference === "null") return null;
+    references.push({ path, source: reference });
+    return reference;
   };
-  const result = value();
-  return { value: result, end: at };
+  const result = value([]);
+  return { value: result, end: at, references };
 }

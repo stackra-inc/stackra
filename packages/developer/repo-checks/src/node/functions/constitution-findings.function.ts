@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `constitutionFindings(context)`: one `constitution` finding when `.flow/constitution.md` is missing or
+ * Purpose: `constitutionFindings(context)`: one `constitution` finding when `.agents/constitution.md` is missing or
  *          differs from what the docs laws render to; none for a repository without laws.
  * Boundary: reads the laws and the rendered file; writes nothing (`stackra constitution` writes it).
  * Runtime: node
@@ -19,7 +19,7 @@ import type { RepoContext } from "#node/types/repo-context.type";
  *
  * @param context - the root.
  * @example
- * constitutionFindings(readRepoContext(root)); // [] when .flow/constitution.md is current
+ * constitutionFindings(readRepoContext(root)); // [] when .agents/constitution.md is current
  */
 export function constitutionFindings(context: RepoContext): RawFinding[] {
   const expected = expectedConstitution(context.root);
