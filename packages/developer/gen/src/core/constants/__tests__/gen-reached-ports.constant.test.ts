@@ -26,6 +26,8 @@ const EVERYTHING: MemberIR = {
     "@stackra/identity",
     "@stackra/app",
     "@stackra/actions",
+    "@stackra/iam",
+    "@stackra/scope",
     "@stackra/database",
     "@stackra/tenancy",
   ],
