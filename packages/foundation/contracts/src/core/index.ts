@@ -77,6 +77,8 @@ export type { DataKey } from "#core/types/data-key.type";
 export type { Email } from "#core/types/email.type";
 export type { GeoLine } from "#core/types/geo-line.type";
 export type { GeoPoint } from "#core/types/geo-point.type";
+export type { EncoreNames } from "#core/types/encore-names.type";
+export type { EncoreResource } from "#core/types/encore-resource.type";
 export type { GeoPolygon } from "#core/types/geo-polygon.type";
 export type { HealthReport } from "#core/types/health-report.type";
 export type { Json } from "#core/types/json.type";

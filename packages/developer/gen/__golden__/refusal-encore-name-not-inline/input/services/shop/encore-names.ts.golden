@@ -1,0 +1,1 @@
+export const NAMES = { service: "orders", database: "orders" } as const;

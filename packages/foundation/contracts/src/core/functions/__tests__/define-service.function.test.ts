@@ -1,10 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: unit and type tests of `defineService`: it returns its argument unchanged, takes the template's service
- *          definitions, and refuses an option a service does not have or a runner outside `MigrationRunner`.
+ *          definitions and adopted Encore names, and refuses an option a service does not have or a runner outside `MigrationRunner`.
  * Boundary: test only; imports the subject through its `#core` alias and the runner through @stackra/testing.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0295 (decision 1).
+ * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0295 (decision 1); STA-2933.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -22,6 +22,26 @@ describe("defineService", () => {
       migrations: { runner: MigrationRunner.Auto },
     };
     expect(defineService(definition)).toBe(definition);
+  });
+
+  it("takes the Encore names a service adopts from an existing Encore app (STA-2933)", () => {
+    const definition = defineService({
+      area: ApiArea.App,
+      encore: {
+        service: "reports",
+        database: "reports",
+        paths: { prefix: "/reports" },
+        topics: { "reports.digest.requested.v1": "report-digest-requested" },
+        subscriptions: { "people.attendance.submitted.v1": "reports-attendance" },
+        crons: { "reports.digest.send@1": "reports-digests" },
+        keyspaces: { "reports.digest": "digest/:tenantId" },
+        buckets: { "reports.exports": "account-exports" },
+      },
+    });
+    expect(definition.encore?.database).toBe("reports");
+    // @ts-expect-error -- a topic name is a string, not a list
+    const wrong = defineService({ area: ApiArea.App, encore: { topics: { x: ["y"] } } });
+    expect(wrong.area).toBe("app");
   });
 
   it("refuses an app option and an unknown runner", () => {

@@ -583,6 +583,47 @@ Encore app root is the member, the generated services stay in `.stackra/encore/<
 `encore_app_missing` rather than invent one. Any run refuses an `encore.app` at the repository root
 (`encore_app_stray`, ADR 0029): gen writes the only one (STA-1322).
 
+### Encore names are locked, and an existing app's names can be adopted
+
+Every Encore resource a service's generated app declares is recorded in its manifest under `encore.resources`, one row
+per resource with its kind, subject, name and declaring class: the service (the member key), the database (the
+snake_case member key), each integration event topic (`<member>-event-<wire name>`) and queue topic
+(`<member>-queue-<queue>`), each subscription (`<member>-<wire name>`, `<member>-relay`, `<member>-queue-<queue>`), each
+CronJob (`cronJobId` of the action key, and `scheduler-schedules`) and each bucket (`<member>-<module>-<name>`). Each
+name is locked like any identity: `stackra gen --check` fails with `identity_changed` when one changes, since Encore
+would provision a renamed database empty and a renamed topic or subscription without its messages. A resource whose
+subject changed too (a renamed event, action or member) is matched by its class. Keep the old name by adopting it
+(below), or accept a new, empty resource with `@Renamed(<the locked name>)` on the class; a new event version is a new
+topic and passes.
+
+A service converted from an existing Encore app keeps that app's names and routes:
+
+```ts
+export default defineService({
+  area: ApiArea.App,
+  encore: {
+    service: "reports",
+    database: "reports",
+    paths: { prefix: "/reports" }, // derived routes start here instead of /app
+    topics: { "reports.digest.requested.v1": "report-digest-requested" },
+    subscriptions: { "people.attendance.submitted.v1": "reports-attendance" },
+    crons: { "reports.digest.send@1": "reports-digests" },
+  },
+});
+```
+
+Each map is keyed by the subject the manifest records (a wire name, `relay <wire name>`, `queue.<name>`, a locked action
+key, `scheduler-schedules`, a bucket key). A key that names no resource of the service is refused
+(`encore_name_unknown`), a name Encore would refuse or a malformed path root is refused (`encore_name_invalid`), and two
+resources of one kind on one name are refused (`encore_name_collision`). Write `encore` inline: gen reads
+`stackra.config.ts` without running it, so `encore: NAMES` (a shared or imported constant) is refused
+(`encore_name_invalid`) instead of silently falling back to derived names. The same holds for the whole call: a
+`defineService` argument gen cannot read as static data (a shorthand `{ encore }`, a spread such as
+`{ ...BASE, database: "shop" }`, a call, `defineService(CONFIG)`, a call with a type argument) or an adopted name
+written as a reference (`database: shopDb`, which would read back as its own text) is refused on the `defineService`
+subject (`encore_name_invalid`), never read as `{}`. Adopted rows carry `"adopted": true`. The
+`adopted-encore-names` golden fixture converts a hand-written app and checks every name and route is unchanged.
+
 A service's full run also refuses `queue_unprovisioned` when an environment under `environments` in its `runway.yaml`
 has no `queues.<name>` entry for a queue its job actions run on (`default` aside, the shared pool), so a job never runs
 on a queue without its visibility timeout and dead-letter queue. A member with no runway file or no environment is not

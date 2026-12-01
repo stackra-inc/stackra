@@ -314,6 +314,37 @@
       "model": "Order"
     }
   ],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "shop"
+      },
+      {
+        "kind": "database",
+        "subject": "database",
+        "name": "shop"
+      },
+      {
+        "kind": "topic",
+        "subject": "shop.order.paid.v1",
+        "name": "shop-event-shop-order-paid-v1",
+        "class": "OrderPaid"
+      },
+      {
+        "kind": "subscription",
+        "subject": "shop.order.paid.v1",
+        "name": "shop-shop-order-paid-v1",
+        "class": "ShipOnOrderPaidListener"
+      },
+      {
+        "kind": "cron",
+        "subject": "scheduler-schedules",
+        "name": "scheduler-schedules"
+      }
+    ]
+  },
   "schemas": {
     "shop.OrderStatus": {
       "type": "string",

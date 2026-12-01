@@ -1,0 +1,287 @@
+/**
+ * Stackra file contract:
+ * Purpose: `encoreResourcesOf`, a service manifest's `encore` section: every Encore resource gen writes for the
+ *          service (the service, its database, each integration and queue topic, each relay, typed and queue
+ *          subscription, each CronJob and each bucket) with its subject, its declaring class and its name, and the
+ *          adopted root of its derived paths. A name is the one `defineService({ encore })` adopts for that subject,
+ *          else the derived one (`defaultEncoreName`). The section is what `checkIdentityLock` locks and what the
+ *          Encore emitters name each resource from (`encoreNameOf`).
+ * Boundary: pure; reads the IR's adopted names, classes, publishers and services and the manifest this run built.
+ *           Refuses an adopted name for a subject the service has no resource of (`encore_name_unknown`, so a typo
+ *           never silently provisions a new, empty resource), a name Encore would refuse or a malformed path root
+ *           (`encore_name_invalid`, also an `encore` value not written inline, such as a reference to a shared constant), and two resources of one kind on one name (`encore_name_collision`; for
+ *           subscriptions, two on one topic). Keyspaces are recorded once a keyspace declaration exists (STA-2935); an
+ *           adopted keyspace before then is refused as unknown. Nothing for a member that is not a service.
+ * Runtime: isomorphic
+ * Governing contract: ADR 0294 (decisions 20 and 22: locked identities, `@Renamed` and refusals with a fix); ADR 0091
+ *                     (the generated Encore app); ADR 0238 (decision 1: one database per service); STA-2933.
+ */
+import type { EncoreNames, EncoreResource, StackraManifest } from "@stackra/contracts";
+import { snakeCase } from "@stackra/support";
+
+import { DEFAULT_QUEUE } from "#core/constants/default-queue.constant";
+import { ENCORE_NAME_RULES } from "#core/constants/encore-name-rules.constant";
+import { ENCORE_PATH_PREFIX } from "#core/constants/encore-path-prefix.constant";
+import { cronJobsOf } from "#core/functions/cron-jobs-of.function";
+import { defaultEncoreName } from "#core/functions/default-encore-name.function";
+import { encoreSubscriptionsOf } from "#core/functions/encore-subscriptions-of.function";
+import { integrationWireNames } from "#core/functions/integration-wire-names.function";
+import { jobQueues } from "#core/functions/job-queues.function";
+import { usesDatabase } from "#core/functions/uses-database.function";
+import type { GenError } from "#core/types/gen-error.type";
+import type { MemberIR } from "#core/types/member-ir.type";
+
+/** A resource before its name is chosen. */
+interface Subject {
+  readonly kind: string;
+  readonly subject: string;
+  readonly class?: string;
+  /** The topic subject a subscription is on: two subscriptions collide only on one topic. */
+  readonly topic?: string;
+}
+
+/** The kinds in the order the section lists them, with the `defineService({ encore })` map each adopts from. */
+const KINDS: readonly { readonly kind: string; readonly map?: keyof EncoreNames }[] = [
+  { kind: "service" },
+  { kind: "database" },
+  { kind: "topic", map: "topics" },
+  { kind: "subscription", map: "subscriptions" },
+  { kind: "cron", map: "crons" },
+  { kind: "keyspace", map: "keyspaces" },
+  { kind: "bucket", map: "buckets" },
+];
+
+/** The refusals' file: the adopted names are written in `stackra.config.ts`. */
+const CONFIG = "stackra.config.ts";
+
+/** One refusal about an adopted name. */
+function refusal(code: string, subject: string, message: string, fix: string): GenError {
+  return { code, file: CONFIG, line: 0, column: 0, subject, message, fix };
+}
+
+/** The first job action class of each queue, by queue name. */
+function queueClasses(manifest: StackraManifest): Map<string, string> {
+  const classes = new Map<string, string>();
+  for (const entry of (manifest.actions ?? []) as readonly Readonly<Record<string, unknown>>[]) {
+    const job = entry["job"] as { readonly queue?: unknown } | undefined;
+    if (entry["kind"] !== "action" || job === undefined) continue;
+    const queue = typeof job.queue === "string" ? job.queue : DEFAULT_QUEUE;
+    if (!classes.has(queue)) classes.set(queue, String(entry["class"]));
+  }
+  return classes;
+}
+
+/** The bucket key of a bucket class: its module and its file stem in snake_case (`catalogue.product_images`). */
+function bucketKey(module: string, file: string): string {
+  const stem = (file.split("/").pop() ?? file).replace(/\.bucket\.ts$/, "");
+  return `${module}.${snakeCase(stem)}`;
+}
+
+/** Every resource subject of the service, in section order within each kind. */
+function subjectsOf(ir: MemberIR, manifest: StackraManifest): Subject[] {
+  const root = ir.rootModule?.name;
+  const owner = root === undefined ? {} : { class: root };
+  const subjects: Subject[] = [{ kind: "service", subject: "service", ...owner }];
+  if (usesDatabase(ir)) subjects.push({ kind: "database", subject: "database", ...owner });
+  for (const wire of integrationWireNames(manifest)) {
+    const event = (manifest.events ?? []).find((candidate) => candidate.name === wire);
+    subjects.push({
+      kind: "topic",
+      subject: wire,
+      ...(event === undefined ? {} : { class: event.class }),
+    });
+  }
+  const queues = queueClasses(manifest);
+  for (const queue of jobQueues(manifest)) {
+    const cls = queues.get(queue);
+    subjects.push({
+      kind: "topic",
+      subject: `queue.${queue}`,
+      ...(cls === undefined ? {} : { class: cls }),
+    });
+  }
+  const plan = encoreSubscriptionsOf(ir, manifest);
+  for (const wire of plan.relay?.sources.flatMap((source) => source.wires) ?? [])
+    subjects.push({
+      kind: "subscription",
+      subject: `relay ${wire}`,
+      class: plan.relay?.class ?? "",
+      topic: wire,
+    });
+  for (const wire of plan.typed.flatMap((source) => source.wires)) {
+    const cls = plan.listeners[wire];
+    subjects.push({
+      kind: "subscription",
+      subject: wire,
+      ...(cls === undefined ? {} : { class: cls }),
+      topic: wire,
+    });
+  }
+  for (const queue of jobQueues(manifest)) {
+    const cls = queues.get(queue);
+    subjects.push({
+      kind: "subscription",
+      subject: `queue.${queue}`,
+      ...(cls === undefined ? {} : { class: cls }),
+      topic: `queue.${queue}`,
+    });
+  }
+  for (const row of cronJobsOf(ir, manifest))
+    subjects.push({
+      kind: "cron",
+      subject: row.subject,
+      ...(row.class === undefined ? {} : { class: row.class }),
+    });
+  for (const declared of ir.classes)
+    if (declared.kind === "bucket" && declared.abstract !== true)
+      subjects.push({
+        kind: "bucket",
+        subject: bucketKey(declared.module, declared.file),
+        class: declared.name,
+      });
+  return subjects;
+}
+
+/** Whether a value is a plain object: a map of subjects to names. */
+function isMap(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The adopted name of one subject, when `defineService({ encore })` writes one. */
+function adoptedOf(names: EncoreNames, kind: string, subject: string): unknown {
+  if (kind === "service") return names.service;
+  if (kind === "database") return names.database;
+  const map = KINDS.find((row) => row.kind === kind)?.map;
+  const entries: unknown = map === undefined ? undefined : names[map];
+  return isMap(entries) && Object.hasOwn(entries, subject) ? entries[subject] : undefined;
+}
+
+/**
+ * The `encore` section of a service manifest and its refusals.
+ *
+ * @param ir - the member read by discovery (its `encore` adopted names included).
+ * @param manifest - the manifest this run built, without the section.
+ * @returns the section, or undefined for a member that is not a service.
+ * @example
+ * encoreResourcesOf(commerceIr, manifest).section?.resources[1]; // { kind: "database", subject: "database", name: "commerce", class: "CommerceModule" }
+ */
+export function encoreResourcesOf(
+  ir: MemberIR,
+  manifest: StackraManifest,
+): { readonly section?: NonNullable<StackraManifest["encore"]>; readonly errors: GenError[] } {
+  if (ir.layout !== "service") return { errors: [] };
+  const names: EncoreNames = ir.encore ?? {};
+  const errors: GenError[] = [];
+  const subjects = subjectsOf(ir, manifest);
+
+  // A `defineService` argument gen cannot read may hold adopted names it cannot see: refused, never read as `{}`.
+  if (ir.serviceDefinitionNotStatic !== undefined)
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        "defineService",
+        `the defineService argument must be static data: ${ir.serviceDefinitionNotStatic}`,
+        "pass one inline object of literals and enum cases to `export default defineService({ ... })`: no shorthand, spread, call, computed key or reference; gen reads the config without running it",
+      ),
+    );
+
+  // An `encore` value gen cannot read (a reference to a shared constant) would silently fall back to derived names.
+  if (ir.encoreNotInline !== undefined)
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        "encore",
+        `\`encore\` must be written inline as static data, but it is \`${ir.encoreNotInline}\``,
+        "write the adopted names inline in `defineService({ encore: { ... } })`; gen reads the config without running it",
+      ),
+    );
+
+  // An adopted name for a subject the service has no resource of is a typo or a stale row: refused, never ignored.
+  for (const { kind, map } of KINDS) {
+    if (map === undefined || names[map] === undefined) continue;
+    if (!isMap(names[map])) {
+      errors.push(
+        refusal(
+          "encore_name_invalid",
+          `encore.${map}`,
+          `\`encore.${map}\` is not a map of subjects to names`,
+          `write \`${map}: { "<subject>": "<name>" }\``,
+        ),
+      );
+      continue;
+    }
+    const known = new Set(subjects.filter((row) => row.kind === kind).map((row) => row.subject));
+    for (const subject of Object.keys(names[map]))
+      if (!known.has(subject))
+        errors.push(
+          refusal(
+            "encore_name_unknown",
+            `encore.${map}.${subject}`,
+            `\`encore.${map}\` names \`${subject}\`, but the service has no ${kind} of that subject`,
+            `key it by a subject the service has (${[...known].map((value) => `\`${value}\``).join(", ") || "none yet"}), or remove the row`,
+          ),
+        );
+  }
+
+  const resources: EncoreResource[] = [];
+  for (const row of subjects) {
+    const adopted = adoptedOf(names, row.kind, row.subject);
+    const rule = ENCORE_NAME_RULES[row.kind];
+    if (adopted !== undefined && (typeof adopted !== "string" || !(rule?.test(adopted) ?? false)))
+      errors.push(
+        refusal(
+          "encore_name_invalid",
+          `${row.kind} ${row.subject}`,
+          `the adopted ${row.kind} name ${JSON.stringify(adopted)} is not one Encore accepts`,
+          `write the name exactly as the existing Encore app declares it, matching ${String(rule)}`,
+        ),
+      );
+    const name =
+      typeof adopted === "string" ? adopted : defaultEncoreName(row.kind, ir.member, row.subject);
+    resources.push({
+      kind: row.kind,
+      subject: row.subject,
+      name,
+      ...(row.class === undefined ? {} : { class: row.class }),
+      ...(typeof adopted === "string" ? { adopted: true as const } : {}),
+    });
+  }
+
+  // Two resources of one kind on one name would be one Encore resource; subscriptions only clash on one topic.
+  const owners = new Map<string, string>();
+  for (const [index, resource] of resources.entries()) {
+    const topic = subjects[index]?.topic;
+    const slot = `${resource.kind} ${topic === undefined ? "" : `${topic} `}${resource.name}`;
+    const holder = owners.get(slot);
+    if (holder === undefined) {
+      owners.set(slot, resource.subject);
+      continue;
+    }
+    errors.push(
+      refusal(
+        "encore_name_collision",
+        `${resource.kind} ${resource.subject}`,
+        `the ${resource.kind} of \`${resource.subject}\` and of \`${holder}\` are both named \`${resource.name}\``,
+        "adopt a distinct name for one of them in `defineService({ encore })`",
+      ),
+    );
+  }
+
+  const prefix = names.paths?.prefix;
+  if (prefix !== undefined && (typeof prefix !== "string" || !ENCORE_PATH_PREFIX.test(prefix)))
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        "encore.paths.prefix",
+        `the adopted path root ${JSON.stringify(prefix)} is not a path`,
+        'write lowercase kebab segments, each after a `/`, with no trailing `/` (`"/commerce"`)',
+      ),
+    );
+  return {
+    section: {
+      ...(typeof prefix === "string" ? { paths: { prefix } } : {}),
+      resources,
+    },
+    errors,
+  };
+}
