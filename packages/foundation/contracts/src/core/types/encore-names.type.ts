@@ -2,15 +2,17 @@
  * Stackra file contract:
  * Purpose: `EncoreNames`, the `encore` section of `defineService`: the names an existing Encore app already uses, so a
  *          service converted to Stackra keeps them (its service, its database, each topic, subscription, CronJob,
- *          cache keyspace and bucket) instead of the derived ones, and the root of its derived endpoint paths.
+ *          its cache cluster and keyspaces, each bucket and each secret) instead of the derived ones, and the root of
+ *          its derived endpoint paths.
  * Boundary: a type only; static data. Each map is keyed by the resource subject gen records in the manifest's
  *           `encore.resources` (an event wire name, `queue.<name>`, a locked action key, ...); gen refuses a key that
  *           names no resource of the service (`encore_name_unknown`) and a name Encore would refuse
  *           (`encore_name_invalid`). Once written, a name is locked in the manifest like any identity.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: locked identities and `@Renamed`); ADR 0091 (the generated Encore
- *                     app); STA-2933.
+ *                     app); STA-2933; STA-2935 (the cache cluster and keyspaces, buckets and secrets).
  */
+import type { EncoreCluster } from "#core/types/encore-cluster.type";
 
 /** The Encore names a service adopts from an existing Encore app. */
 export type EncoreNames = {
@@ -32,8 +34,22 @@ export type EncoreNames = {
   readonly subscriptions?: Readonly<Record<string, string>>;
   /** CronJob ids by subject: a cron action's locked key (`billing.invoice.send_reminders@1`) or `scheduler-schedules`. */
   readonly crons?: Readonly<Record<string, string>>;
-  /** Cache keyspace key patterns by subject. */
+  /**
+   * The `CacheCluster` of the `encore` cache driver (runway `config.cache.driver: encore`): an existing cluster's name
+   * with its eviction policy, or with `declared: "elsewhere"` when the app declares it once for several services;
+   * `<member>-cache` with `allkeys-lru` when absent.
+   */
+  readonly cluster?: EncoreCluster;
+  /**
+   * Cache keyspace key patterns by subject: `cache.entries` (a `StringKeyspace`) and `cache.sets` (a
+   * `StringSetKeyspace`), each with exactly one `:key` segment (`"academorix/entries/:key"`).
+   */
   readonly keyspaces?: Readonly<Record<string, string>>;
   /** Bucket names by subject: a bucket's key (`catalogue.product_images`). */
   readonly buckets?: Readonly<Record<string, string>>;
+  /**
+   * Encore secret names by subject, a `@Secret` name (`STRIPE_SECRET_KEY`): the Encore secret that holds its value
+   * (`"StripeSecretKey"`), so the values an existing app already set are read without setting them again.
+   */
+  readonly secrets?: Readonly<Record<string, string>>;
 };

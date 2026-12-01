@@ -29,9 +29,39 @@ import { LocalCacheLockDriver } from "#core/drivers/local-cache-lock.driver";
 import { MemoryCacheDriver } from "#core/drivers/memory-cache.driver";
 import { NoneCacheMetricsDriver } from "#core/drivers/none-cache-metrics.driver";
 import { StorageCacheDriver } from "#core/drivers/storage-cache.driver";
+import { EncoreCacheDriver } from "#node/drivers/encore-cache.driver";
 import { PostgresCacheDriver } from "#node/drivers/postgres-cache.driver";
 import { ValkeyCacheDriver } from "#node/drivers/valkey-cache.driver";
+import { provideEncoreCache } from "#node/functions/provide-encore-cache.function";
 import { WorkersCacheDriver } from "#worker/drivers/workers-cache.driver";
+
+/** The Encore keyspaces the `encore` driver runs on, as plain maps (no cluster runs). */
+const encoreEntries = new Map<string, string>();
+const encoreSets = new Map<string, Set<string>>();
+provideEncoreCache({
+  get: async (key) => encoreEntries.get(key),
+  set: async (key, text) => {
+    encoreEntries.set(key, text);
+  },
+  setIfNotExists: async (key, text) => {
+    if (encoreEntries.has(key)) return false;
+    encoreEntries.set(key, text);
+    return true;
+  },
+  delete: async (key) => {
+    encoreEntries.delete(key);
+  },
+  setAdd: async (set, member) => {
+    encoreSets.set(set, (encoreSets.get(set) ?? new Set()).add(member));
+  },
+  setItems: async (set) => [...(encoreSets.get(set) ?? [])],
+  setRemove: async (set, members) => {
+    for (const member of members) encoreSets.get(set)?.delete(member);
+  },
+  setDelete: async (set) => {
+    encoreSets.delete(set);
+  },
+});
 
 /** The in-memory Valkey server and Workers KV namespace the mocked clients use. */
 const stores = vi.hoisted(() => {
@@ -179,6 +209,14 @@ const DRIVERS: Readonly<Record<string, (namespace: CacheNamespace, clock: Clock)
       new LocalCacheLockDriver(),
       new NoneCacheMetricsDriver(),
     ),
+  encore: (namespace, clock) =>
+    new EncoreCacheDriver(
+      buildConfig(CacheConfig, { values: { driver: "encore" } }),
+      namespace,
+      clock,
+      new LocalCacheLockDriver(),
+      new NoneCacheMetricsDriver(),
+    ),
   workers: (namespace, clock) =>
     new WorkersCacheDriver(
       buildConfig(CacheConfig, { values: { driver: "workers" } }),
@@ -195,6 +233,8 @@ describe.each(Object.keys(DRIVERS))("the %s driver keeps two namespaces apart", 
     stores.valkey.clear();
     stores.valkeySets.clear();
     stores.kv.clear();
+    encoreEntries.clear();
+    encoreSets.clear();
     const namespace = new SettableCacheNamespace();
     namespace.name = "scp_a";
     const make = DRIVERS[name];

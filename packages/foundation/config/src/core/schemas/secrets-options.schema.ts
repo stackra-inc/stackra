@@ -25,7 +25,8 @@ import { SECRETS_CONFIG_SCHEMA } from "#core/constants/secrets-config-schema.con
 export class SecretsOptions extends Schema {
   /**
    * Which `SecretStore` driver runs: `memory` (values set in process, dev and tests; nothing selected one before, so
-   * this keeps today's boots) or `aws_secrets_manager` (`AwsSecretsManagerConfig`), which a deployment selects.
+   * this keeps today's boots) `aws_secrets_manager` (`AwsSecretsManagerConfig`), which a deployment selects, or `encore` (the Encore secrets
+   * the generated app declares for each `@Secret`, STA-2935), which a service on Encore selects.
    */
   store: DriverName<SecretStore> = "memory";
 }

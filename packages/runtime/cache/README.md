@@ -3,7 +3,7 @@
 Stackra cache: the `Cache` port for a cached value inside a service, driver or listener, `CacheKey.of` to build its
 keys and tags, the `CacheNamespace` port that keeps namespaces apart, the `CacheLock` port that shares a fill across
 instances, the `CacheMetrics` port that counts hits, misses, loads and evictions, the `CacheConfig` configuration, and
-the memory, storage, Valkey, Postgres and Workers KV drivers.
+the memory, storage, Valkey, Postgres, Workers KV and Encore drivers.
 
 **Tier:** `tier:lib` (`packages/runtime/cache`). Entries `.`, `./contracts`, `./node` and `./worker`. Depends on
 `@stackra/contracts`, `@stackra/container`, `@stackra/validation`, `@stackra/config`, `@stackra/storage`, zod and
@@ -34,6 +34,8 @@ the memory, storage, Valkey, Postgres and Workers KV drivers.
 | `CacheSql`                                               | `./contracts` | the port the `postgres` driver runs its statements on (@stackra/database binds it) |
 | `postgresCacheTables`                                    | `./node`      | the statements that create its two unlogged tables, for the migration              |
 | `WorkersCacheDriver`                                     | `./worker`    | the `workers` driver of `Cache`, for a web member on Cloudflare Workers            |
+| `EncoreCacheDriver`                                      | `./node`      | the `encore` driver of `Cache`, for a service on Encore (STA-2935)                 |
+| `provideEncoreCache`, `EncoreCacheOperations`            | `./node`      | what the generated `stackra-encore/<member>/cache.ts` hands the `encore` driver    |
 
 `Cache` is exported from `./contracts` only (one symbol, one entry; ADR 0294 decision 15).
 
@@ -181,6 +183,7 @@ load per key at a time in its process; `lock: true` shares one across instances 
 | `valkey`   | `./node`   | a Valkey (Redis protocol) server shared by instances | secret `CACHE_VALKEY_URL`; `valkey.keyPrefix`                       |
 | `postgres` | `./node`   | two unlogged tables in the service's own Postgres    | `postgres.schema` (default `cache`), `postgres.sweep` (default 100) |
 | `workers`  | `./worker` | the Workers KV namespace bound by name               | `workers.binding` (default `CACHE`)                                 |
+| `encore`   | `./node`   | the Encore cache cluster the generated app declares  | none; gen declares the cluster and keyspaces when runway selects it |
 
 Every driver also reads `jitter`, `fill.wait` and `fill.poll`, and takes the `CacheLock` (`cache.lock`) and
 `CacheMetrics` (`cache.metrics`) drivers.
@@ -208,6 +211,13 @@ Every driver also reads `jitter`, `fill.wait` and `fill.poll`, and takes the `Ca
 - `memory`, `storage`, `postgres` and `workers` list the keys under a prefix for `forget`, so they write no index; a tag's members
   are an in-memory set (`memory`) or one empty marker key per member under `#` that expires with its entry (`storage`,
   `workers`).
+- `encore`: runway `config.cache.driver: encore` makes gen declare a `CacheCluster` and two keyspaces in
+  `stackra-encore/<member>/cache.ts` (names adoptable, `defineService({ encore: { cluster, keyspaces } })`; an adopted cluster states its eviction policy,
+  or is declared elsewhere in the app and shared); the driver
+  runs on them and refuses to start without them. `add` is Encore's `setIfNotExists`. A set is a member set whose
+  members carry their instant (`<instant>:<key>`); an add drops dead members and keeps the set for its longest live
+  member (an add reads the set again after its write and extends it while a concurrent add left it shorter than a live
+  member), so `forget` and `forgetTag` read one set and never scan.
 - `workers`: the KV namespace is found through `cloudflare:workers` by `workers.binding` when the driver is built, and a
   missing binding fails the boot. KV keeps a key at least 60 seconds, so a shorter lifetime ends on the clock instead.
   KV is eventually consistent: a write, a `forget` or a `forgetTag` reaches other locations within about a minute.

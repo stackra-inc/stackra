@@ -3,12 +3,15 @@
  * Purpose: unit tests of `encoreResourcesOf`: a service records each Encore resource gen writes for it (service,
  *          database, event and queue topics, queue and listener subscriptions, CronJobs, buckets) with its derived
  *          name and class; a name adopted in `defineService({ encore })` replaces the derived one and is marked
- *          `adopted`; an adopted name for an unknown subject, a name Encore refuses, a malformed path root or map, an
+ *          `adopted`; the `encore` cache driver's cluster and keyspaces and each secret read from the `encore` store
+ *          are resources too (STA-2935), adopted the same way; an adopted cluster without the `encore` cache driver,
+ *          a keyspace pattern without exactly one `:key`, an adopted name for an unknown subject, a name Encore refuses, a malformed path root or map, an
  *          `encore` value not written inline and two resources on one name are refused; a package or an app gets no section.
  * Boundary: test only; runs on the IR fixtures and the manifests built from them.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); STA-2933.
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); STA-2933; STA-2935.
  */
+import type { EncoreNames } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { buildManifest } from "#core/functions/build-manifest.function";
@@ -16,6 +19,7 @@ import { encoreResourcesOf } from "#core/functions/encore-resources-of.function"
 import type { DeclaredClass } from "#core/types/declared-class.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
+import { PRODUCER_IR } from "#core/__tests__/fixtures/cross-app-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
 import { WEB_APP_IR } from "#core/__tests__/fixtures/web-app-ir.fixture";
 
@@ -180,6 +184,126 @@ describe("encoreResourcesOf", () => {
     });
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
       ["encore_name_collision", "cron scheduler-schedules"],
+    ]);
+  });
+
+  it("records the encore cache driver's cluster and keyspaces and the encore store's secrets, adopted or derived", () => {
+    const { section, errors } = resourcesOf({
+      ...PRODUCER_IR,
+      runwayConfig: {
+        production: { cache: { driver: "encore" }, "config.secrets": { store: "encore" } },
+      },
+      encore: {
+        cluster: { name: "academorix-strict", evictionPolicy: "noeviction" },
+        keyspaces: { "cache.sets": "pay/sets/:key" },
+        secrets: { PAY_EVENTS_SIGNING_KEY: "PayEventsSigningKey" },
+      },
+    });
+    expect(errors).toEqual([]);
+    expect(
+      section?.resources
+        .filter((row) => ["cluster", "keyspace", "secret"].includes(row.kind))
+        .map((row) => [row.kind, row.subject, row.name, row.adopted ?? false]),
+    ).toEqual([
+      ["cluster", "cache", "academorix-strict", true],
+      ["keyspace", "cache.entries", "pay/cache-entries/:key", false],
+      ["keyspace", "cache.sets", "pay/sets/:key", true],
+      ["secret", "PAY_EVENTS_SIGNING_KEY", "PayEventsSigningKey", true],
+      ["secret", "STACKRA_EVENTS_SIGNING_KEY", "STACKRA_EVENTS_SIGNING_KEY", false],
+    ]);
+    // The adopted policy is locked on the row beside the name.
+    expect(section?.resources.find((row) => row.kind === "cluster")?.evictionPolicy).toBe(
+      "noeviction",
+    );
+  });
+
+  it("locks allkeys-lru on a derived cluster and records a cluster the app declares elsewhere", () => {
+    const encoreCache = { production: { cache: { driver: "encore" } } };
+    const derived = resourcesOf({ ...PRODUCER_IR, runwayConfig: encoreCache });
+    expect(derived.section?.resources.find((row) => row.kind === "cluster")).toEqual({
+      kind: "cluster",
+      subject: "cache",
+      name: "pay-cache",
+      evictionPolicy: "allkeys-lru",
+    });
+    const shared = resourcesOf({
+      ...PRODUCER_IR,
+      runwayConfig: encoreCache,
+      encore: { cluster: { name: "academorix", declared: "elsewhere" } },
+    });
+    expect(shared.errors).toEqual([]);
+    expect(shared.section?.resources.find((row) => row.kind === "cluster")).toEqual({
+      kind: "cluster",
+      subject: "cache",
+      name: "academorix",
+      adopted: true,
+      declared: "elsewhere",
+    });
+  });
+
+  it("refuses an adopted cluster that states no eviction policy, a policy Redis lacks, or a bare name", () => {
+    const encoreCache = { production: { cache: { driver: "encore" } } };
+    const refused = (cluster: unknown) =>
+      resourcesOf({
+        ...PRODUCER_IR,
+        runwayConfig: encoreCache,
+        encore: { cluster } as unknown as EncoreNames,
+      }).errors.map((error) => [error.code, error.subject]);
+    expect(refused({ name: "academorix" })).toEqual([
+      ["encore_name_invalid", "encore.cluster.evictionPolicy"],
+    ]);
+    expect(refused({ name: "academorix", evictionPolicy: "evict-all" })).toEqual([
+      ["encore_name_invalid", "encore.cluster.evictionPolicy"],
+    ]);
+    expect(
+      refused({ name: "academorix", declared: "elsewhere", evictionPolicy: "noeviction" }),
+    ).toEqual([["encore_name_invalid", "encore.cluster.evictionPolicy"]]);
+    expect(refused({ name: "academorix", declared: "here" })).toEqual([
+      ["encore_name_invalid", "encore.cluster.declared"],
+    ]);
+    expect(refused("academorix")).toEqual([["encore_name_invalid", "encore.cluster"]]);
+    const [missing] = resourcesOf({
+      ...PRODUCER_IR,
+      runwayConfig: encoreCache,
+      encore: { cluster: { name: "academorix" } } as unknown as EncoreNames,
+    }).errors;
+    expect(missing?.message).toContain("would re-declare it as `allkeys-lru`");
+    expect(missing?.fix).toContain('declared: "elsewhere"');
+  });
+
+  it("has no cluster, keyspace or secret without the encore cache driver and store, and refuses adopting one", () => {
+    const { section, errors } = resourcesOf({
+      ...PRODUCER_IR,
+      encore: {
+        cluster: { name: "academorix", evictionPolicy: "allkeys-lru" },
+        secrets: { PAY_EVENTS_SIGNING_KEY: "PayEventsSigningKey" },
+      },
+    });
+    expect(
+      section?.resources.some((row) => ["cluster", "keyspace", "secret"].includes(row.kind)),
+    ).toBe(false);
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["encore_name_unknown", "encore.cluster"],
+      ["encore_name_unknown", "encore.secrets.PAY_EVENTS_SIGNING_KEY"],
+    ]);
+    expect(errors[0]?.fix).toContain("config.cache.driver: encore");
+  });
+
+  it("refuses a keyspace pattern without exactly one :key, and a secret name Encore refuses", () => {
+    const { errors } = resourcesOf({
+      ...PRODUCER_IR,
+      runwayConfig: {
+        production: { cache: { driver: "encore" }, "config.secrets": { store: "encore" } },
+      },
+      encore: {
+        keyspaces: { "cache.entries": "pay/:id", "cache.sets": "pay/:key/:key" },
+        secrets: { PAY_EVENTS_SIGNING_KEY: "pay-signing-key" },
+      },
+    });
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["encore_name_invalid", "keyspace cache.entries"],
+      ["encore_name_invalid", "keyspace cache.sets"],
+      ["encore_name_invalid", "secret PAY_EVENTS_SIGNING_KEY"],
     ]);
   });
 

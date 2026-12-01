@@ -53,6 +53,14 @@ export class FilesystemOptions extends Schema {
     projectId: string | null;
   } = { bucket: "", projectId: null };
 
+  /** The Encore bucket of the `encore_bucket` disk, one the generated Encore app declares (STA-2935). */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(FILESYSTEM_CONFIG_SCHEMA.shape.encore)
+  encore: {
+    /** The key of its `.bucket.ts` class (`catalogue.product_images`); empty for the only bucket declared. */
+    bucket: string;
+  } = { bucket: "" };
+
   /** How `FilesystemHealthIndicatorDriver` probes the disk for `/readyz`. */
   // reason: a nested option a host override replaces whole; the shipped config schema holds its rules
   @Field(FILESYSTEM_CONFIG_SCHEMA.shape.health)

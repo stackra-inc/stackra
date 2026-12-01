@@ -16,7 +16,9 @@ describe("@stackra/filesystem/node", () => {
       "EncoreBucketFileSystemDriver",
       "GcsFileSystemDriver",
       "LocalFileSystemDriver",
+      "ProvidedEncoreBucketDriver",
       "S3FileSystemDriver",
+      "provideEncoreBuckets",
     ]);
   });
 });

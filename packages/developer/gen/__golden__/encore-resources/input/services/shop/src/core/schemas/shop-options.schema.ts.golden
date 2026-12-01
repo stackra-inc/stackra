@@ -1,0 +1,15 @@
+import { Secret } from "@stackra/config";
+import type { DriverName } from "@stackra/container";
+import { Schema } from "@stackra/validation";
+
+import type { PaymentGateway } from "#contracts/ports/payment-gateway.port";
+
+export class ShopOptions extends Schema {
+  gateway: DriverName<PaymentGateway> = "stripe";
+
+  @Secret("STRIPE_SECRET_KEY")
+  stripeSecretKey = "";
+
+  @Secret("SHIPPING_API_KEY")
+  shippingApiKey = "";
+}

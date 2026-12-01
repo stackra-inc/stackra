@@ -53,10 +53,10 @@ describe("CacheOptions", () => {
   });
 
   it("takes exactly the shipped driver names", () => {
-    expect(CACHE_DRIVERS).toEqual(["memory", "storage", "valkey", "postgres", "workers"]);
+    expect(CACHE_DRIVERS).toEqual(["memory", "storage", "valkey", "postgres", "workers", "encore"]);
     for (const driver of CACHE_DRIVERS)
       expect(CACHE_CONFIG_SCHEMA.safeParse({ driver }).success).toBe(true);
-    expect(CACHE_CONFIG_SCHEMA.safeParse({ driver: "encore" }).success).toBe(false);
+    expect(CACHE_CONFIG_SCHEMA.safeParse({ driver: "redis" }).success).toBe(false);
   });
 
   it("takes exactly the namespace driver names, shared by default", () => {
