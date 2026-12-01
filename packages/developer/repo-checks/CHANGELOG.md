@@ -1,5 +1,67 @@
 # @stackra/repo-checks
 
+## 0.34.0
+
+### Minor Changes
+
+- fc459f7: Standard change (ADR 0294, amendment of 2026-11-30): an app's `src/` gains two groups, `functions/` for `.function.ts`
+  files (plain functions) and `constants/` for `.constant.ts` files (fixed values). They mirror the module groups of the
+  same names. `APP_GROUPS` lists both, so `groupsFor("function")` and `groupsFor("constant")` now name them as app homes
+  as well as module homes, and the generated structure page (`stackra structure`) shows the two rows. The preset's
+  `workspace-layout` rule lists them with the other app groups. `helpers/` and `utils/` stay banned. Apps that kept pure
+  helpers in `lib/` or `utils/` can move them into `functions/` and `constants/`.
+- 5d0e7b5: One reader decides the environment a process runs as, and only the runtime sets it (STA-2844, ADR 0296 as amended on
+  2026-11-26). `@stackra/config` adds `readEnvironment(raw, platform?)`, the closed list `StackraEnvironment` (`dev`,
+  `test`, `preview`, `staging`, `production`), `isDeployedEnvironment`, `PlatformEnvironment`, `ENVIRONMENT_VARIABLE` and
+  `SAFETY_CRITICAL_VARIABLES`. A configuration field mapped to `STACKRA_ENVIRONMENT` is now runtime-only: a runway
+  `config` value or a test's `values` for it fails boot with `ConfigInvalidError`, and a `STACKRA_ENVIRONMENT` outside the
+  list (`prod`, a typo) fails boot instead of reading as some environment. `@stackra/app/server` adds
+  `providePlatformEnvironment`, and the server `createApp` builds the configuration with the reader's answer: a deployed
+  Encore service with no variable runs as its deployed environment instead of `dev`, `dev` or `test` declared on a
+  deployment fails boot, and so does a self-hosted image that reports no environment. `@stackra/gen` writes
+  `stackra-encore/<member>/environment.ts` for every service that runs `@stackra/app`, imported first by each generated
+  Encore file. `runway validate` and `stackra validate --repository` refuse a runway `config` block that sets such a field
+  (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, `runtimeOnlyFieldsOf`).
+  
+  Upgrading: remove any `environment` value from a runway `config` block or a test's `values` for a configuration mapped to
+  `STACKRA_ENVIRONMENT` (`outbox.relay_inbox`, `market_packs`), and set the variable on the runtime instead, or leave it
+  unset on Encore Cloud. Regenerate with `stackra gen` so each service gets its `environment.ts`.
+  
+  Preview needs to be named. A deployed app with `STACKRA_ENVIRONMENT` unset, on a platform that reports its environment, boots as the environment the platform reports. So a preview deployment boots as `preview` only when the platform reports preview or `STACKRA_ENVIRONMENT=preview` is set; otherwise it boots as whatever the platform says.
+- 8ca387c: A deployed app no longer keeps Idempotency-Keys or rate-limit buckets in process memory (STA-2798). `StoresConfig`
+  gains the field `environment`, mapped to `STACKRA_ENVIRONMENT` and typed as `@stackra/config`'s closed
+  `StackraEnvironment` (the one environment reader of STA-2844; unset reads as `dev`, a misspelt name fails boot). Where
+  `isDeployedEnvironment` says the app is deployed (`preview`, `staging`, `production`), a `memory` idempotency or
+  rate-limit store fails boot with `ConfigInvalidError` naming the field: the memory store forgets every key on a restart,
+  so a retried write ran twice, and kept one set of buckets per instance. `dev` and `test` keep the memory default. The
+  environment is runtime-only: a runway `config` block or a test's `values` that sets `actions.stores.environment` fails
+  boot and `runway validate`, so runway cannot make a deployment read as `dev`.
+  
+  Before you deploy, set both stores in runway, for example in the root's `defaults.service.config` of each deployed
+  environment:
+  
+  ```yaml
+  config:
+    actions.stores: { idempotency: postgres, rateLimit: postgres }
+  ```
+  
+  `runway validate` and `stackra validate --repository` report the same thing first: the new `checkActionStores(root,
+  service, manifest)` of `@stackra/runway` names each deployed environment of a service, whose committed manifest binds
+  `actions.IdempotencyStore` or `actions.RateLimitStore`, that does not select `postgres` or `valkey`.
+- 6680f11: The testbed box agent takes a project's pnpm install flags from `TESTBED_DEFAULTS.installArgs` (core and stackra leave
+  out `@figentra/mobile` and `@figentra/playground`, the two Uniwind Pro members) and no longer reads a
+  `.testbed/install-args` file from the workspace. The layout check's `neutral` and `stackra` templates no longer allow a
+  root `STATE.md` or `.testbed`; a repository that still keeps one declares it in its package.json `stackra.layout.allow`
+  (STA-2940).
+- e04a628: `stackra check` gains the `approval-concurrency` rule: a workflow with a job in the `production` environment (the
+  owner's approval, ADR 0468) must not hold a workflow-level concurrency group that does not cancel, because a run
+  waiting for the approval holds that group and every later run queues behind it until GitHub cancels it. The approval
+  job holds its own group with `cancel-in-progress: true`, and each job that needs it holds its own group with
+  `cancel-in-progress: false` (STA-2953).
+  
+  Compatibility: a repository whose deploy workflow puts a `production` approval job under a workflow-level
+  non-cancelling group now gets a finding; move the group onto the jobs as the message says.
+
 ## 0.33.1
 
 ### Patch Changes
