@@ -7683,15 +7683,39 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@stackra/console':
+        specifier: workspace:*
+        version: link:../../developer/console
       '@stackra/database':
         specifier: workspace:*
         version: link:../../data/database
+      '@stackra/entitlements':
+        specifier: workspace:*
+        version: link:../../security/entitlements
+      '@stackra/events':
+        specifier: workspace:*
+        version: link:../../foundation/events
+      '@stackra/gen':
+        specifier: workspace:*
+        version: link:../../developer/gen
       '@stackra/iam':
         specifier: workspace:*
         version: link:../../security/iam
+      '@stackra/model':
+        specifier: workspace:*
+        version: link:../../data/model
+      '@stackra/queue':
+        specifier: workspace:*
+        version: link:../queue
+      '@stackra/scheduler':
+        specifier: workspace:*
+        version: link:../scheduler
       '@stackra/scope':
         specifier: workspace:*
         version: link:../../security/scope
+      '@stackra/storage':
+        specifier: workspace:*
+        version: link:../../data/storage
       '@stackra/tenancy':
         specifier: workspace:*
         version: link:../../security/tenancy
