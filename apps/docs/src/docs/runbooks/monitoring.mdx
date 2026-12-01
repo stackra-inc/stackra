@@ -1,26 +1,34 @@
 ---
 title: "Monitoring our Workers and the registry"
-description: "How npm.stackra.figentra.com, static.stackra.figentra.com and turbo.stackra.figentra.com are watched: Workers Logs, Better Stack uptime monitors and the status page, what the owner sets up first, and how the stack is applied from CI."
+description: "How the registry, docs, static and turbo cache Workers and CI itself are watched: Workers Logs, Better Stack uptime monitors, CI heartbeats and the status page at status.stackra.figentra.com, what the owner sets up first, and how the stack is applied from CI."
 icon: "activity"
 ---
 
 <Note>
-  Status: written, not applied (STA-1573). Workers Logs switch on with the next deploy of each
-  Worker. The uptime monitors, the OTLP source and the status page are declared in
-  `@stackra/infra-observability` and applied by `apply-observability.yml`, which applies nothing
-  until the owner finishes the steps below (STA-1574 for Better Stack, STA-28 for Sentry).
+  Status: declared, not applied (STA-1573, STA-2955). Workers Logs switch on with the next deploy of
+  each Worker. The uptime monitors, the CI heartbeats, the OTLP source and the status page are
+  declared in `@stackra/infra-observability` and applied by `apply-observability.yml`, which applies
+  nothing until the owner finishes the steps below (STA-1574 for Better Stack, STA-28 for Sentry).
+  The heartbeat workflows check on schedule but beat nothing until `HEARTBEATS_ENABLED` is `true`.
 </Note>
 
-Every buyer installs from the registry Worker, so an outage there stops every install. Two layers watch it and the
-other Workers: logs from inside, uptime monitors from outside.
+Every buyer installs from the registry Worker, so an outage there stops every install. Three layers watch it, the
+other Workers and CI: logs from inside, uptime monitors from outside, and heartbeats that CI beats only when it works.
 
 ## What watches what
 
-| Host                          | Workers Logs (sampling) | Uptime monitor (Better Stack)                                                    |
-| ----------------------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| `npm.stackra.figentra.com`    | on, every request (1.0) | `GET /-/ping` every 30 seconds, up on 2xx                                        |
-| `static.stackra.figentra.com` | on, one in ten (0.1)    | `GET /` every 60 seconds, up on 2xx                                              |
-| `turbo.stackra.figentra.com`  | on, one in ten (0.1)    | `GET /v8/artifacts/status` every 60 seconds, up on 401 (the route needs a token) |
+| Host                          | Workers Logs (sampling) | Uptime monitors (Better Stack)                                                                                                                                           |
+| ----------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm.stackra.figentra.com`    | on, every request (1.0) | `GET /-/ping` every 30 seconds; `GET /-/npm/v1/keys` every 5 minutes; the `@stackra/cli` install path (the `latest` dist-tag, its manifest, its tarball) every 5 minutes |
+| `docs.stackra.figentra.com`   | the docs Worker's       | `GET /` and `GET /llms.txt` (must hold `# Stackra`) every 60 seconds                                                                                                     |
+| `static.stackra.figentra.com` | on, one in ten (0.1)    | `GET /` and `GET /schemas/index.json` (must hold `"schemas"`) every 60 seconds; `GET /-/version` (must hold `"version"`) every 5 minutes                                 |
+| `turbo.stackra.figentra.com`  | on, one in ten (0.1)    | `GET /v8/artifacts/status` every 60 seconds, up on 401 (the route needs a token)                                                                                         |
+
+| CI heartbeat (Better Stack) | Beaten by                                                                                                    | Period, grace     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------- |
+| `secrets-decrypt`           | `heartbeats.yml`, daily: decrypts `ci/build/turbo` as the Quality Gate does and checks every value is there  | 24 hours, 2 hours |
+| `ci-nightly`                | `ci.yml`, nightly on `main`: the Quality Gate and the dependency scan passed                                 | 24 hours, 3 hours |
+| `latest-installable`        | `heartbeats.yml`, every 6 hours: `npm view` and `npm pack` of the `latest` `@stackra/cli` and `@stackra/app` | 6 hours, 1 hour   |
 
 - **Workers Logs** are the `observability` block of each `workers/*/wrangler.jsonc`. Read them in the Cloudflare
   dashboard (Workers, the Worker, Logs). Lines above the plan's included volume are billed, so lower
@@ -29,8 +37,16 @@ other Workers: logs from inside, uptime monitors from outside.
   environment, `checkFrequencySeconds` (at least 30, default 60) and `expectedStatusCodes` (default: any 2xx). A miss
   opens a Better Stack incident that mails and pushes whoever is on call. To watch another host, add an entry; no code
   changes.
-- **The status page** is `observability.statusPage`, one section per environment, listing each uptime monitor (and
-  each heartbeat) by name. It stays `published: false` until the owner picks its host.
+  A monitor checks one of: the status codes, a `keyword` the body must hold, or a `package` whose `latest` must
+  install from the registry at the URL (a Playwright scenario Better Stack runs).
+- **CI heartbeats** are `observability.heartbeats.workflows`: a name, the workflow file, the period and grace, and
+  `secret`, the name of the CI secret that holds the ping URL (never the URL). The apply exports each ping URL as the
+  secret stack output `observability.workflowHeartbeats.<secret name>`; it goes into the sops scope
+  `ci/build/heartbeats` under that name. A workflow beats only after it passed, so a secrets scope answering 403, a red
+  `main` or a `latest` that no longer installs opens an incident once the period and grace pass without a beat.
+- **The status page** is `observability.statusPage` on `status.stackra.figentra.com`, one section per environment,
+  listing each uptime monitor (and each job heartbeat) by name; the CI heartbeats are never on it. It stays
+  `published: false` until the owner publishes it.
 
 ## What the owner sets up first
 
@@ -60,9 +76,18 @@ other Workers: logs from inside, uptime monitors from outside.
     `secrets-decrypt` action, ADR 0525), then the repository
     variable `OBSERVABILITY_ENABLED` to `true`.
   </Step>
+  <Step title="CI heartbeats">
+    After the first `pulumi up`, read each ping URL from the stack output
+    `observability.workflowHeartbeats` (`pulumi stack output --show-secrets`) and store it under its
+    name in the sops scope `ci/build/heartbeats` (`pnpm secrets:put HEARTBEAT_URL_CI_NIGHTLY --scope
+    ci/build/heartbeats`, and the same for `HEARTBEAT_URL_SECRETS_DECRYPT` and
+    `HEARTBEAT_URL_LATEST_INSTALLABLE`). In `figentra/infra` `estate/secret-callers.mjs`, grant
+    `heartbeats.yml` the scopes `ci/build/turbo` and `ci/build/heartbeats`, and `ci.yml` the scope
+    `ci/build/heartbeats`. Then set the repository variable `HEARTBEATS_ENABLED` to `true`.
+  </Step>
   <Step title="Status page host">
-    Choose the subdomain or custom domain, set `customDomain` and `published: true` under
-    `observability.statusPage`, and point the DNS record at Better Stack.
+    Point the `status.stackra.figentra.com` CNAME at Better Stack (the host is already
+    `customDomain` under `observability.statusPage`), then set `published: true`.
   </Step>
 </Steps>
 
@@ -85,5 +110,12 @@ Agents never run `pulumi up`; the owner's approval of the environment is the yes
 2. A registry outage: check the last `deploy-registry.yml` run and `GET /-/npm/v1/keys`; roll back by redeploying the
    last good commit ([Deploys](/runbooks/deploys)).
 3. The turbo cache answering 503 means a setting or `TURBO_CACHE_TOKEN` is missing; rerun `deploy-turbo-cache.yml`.
+4. `registry-install-cli` or `latest-installable`: the `latest` dist-tag points at a version whose manifest or tarball
+   does not answer. Check the last `release.yml` run; move `latest` back to the last complete release
+   ([Release](/runbooks/release)).
+5. `secrets-decrypt` missed: rerun `heartbeats.yml` by hand (check `secrets-decrypt`) and read the decrypt step; a 403
+   is the Workload Identity grant or the bucket, an empty value is the scope ([Secrets](/runbooks/secrets)).
+6. `ci-nightly` missed: open the last scheduled `ci.yml` run on `main`; a red Quality Gate on `main` is fixed before
+   anything else merges.
 
 See also [Runway](/runbooks/runway), [Deploys](/runbooks/deploys) and [Secrets](/runbooks/secrets).

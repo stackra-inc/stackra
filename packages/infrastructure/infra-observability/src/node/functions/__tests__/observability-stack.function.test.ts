@@ -42,6 +42,15 @@ const PLAN: ObservabilityPlan = {
       graceSeconds: 12,
     },
   ],
+  workflowHeartbeats: [
+    {
+      name: "ci-nightly",
+      workflow: "ci.yml",
+      periodSeconds: 86_400,
+      graceSeconds: 10_800,
+      secret: "HEARTBEAT_URL_CI_NIGHTLY",
+    },
+  ],
   sentry: { org: "acme", projects: [{ member: "web", slug: "acme-web" }] },
   slis: [
     {
@@ -59,6 +68,8 @@ const PLAN: ObservabilityPlan = {
       url: "https://npm.acme.example/-/ping",
       checkFrequencySeconds: 60,
       expectedStatusCodes: null,
+      keyword: null,
+      package: null,
     },
   ],
   statusPage: null,
@@ -83,6 +94,9 @@ describe("observabilityStack", () => {
     expect(await valueOf(outputs.heartbeats["production"]?.["commerce"]?.["outbox"])).toBe(
       "https://uptime.betterstack.test/heartbeat-production.commerce.outbox",
     );
+    expect(await valueOf(outputs.workflowHeartbeats["HEARTBEAT_URL_CI_NIGHTLY"])).toBe(
+      "https://uptime.betterstack.test/heartbeat-ci.ci-nightly",
+    );
     expect(outputs.slis).toBe(PLAN.slis);
     expect(new Set(declared.map((resource) => resource.type.split(":")[0]))).toEqual(
       new Set(["aws", "logtail", "sentry", "better-uptime"]),
@@ -95,13 +109,14 @@ describe("observabilityStack", () => {
       telemetry: null,
       sentry: null,
       heartbeats: [],
+      workflowHeartbeats: [],
       uptime: [],
     });
     await settled(stack);
 
     expect(stack.logs).toBeUndefined();
     expect(stack.sentry).toBeUndefined();
-    expect(stack.outputs).toEqual({ heartbeats: {}, slis: PLAN.slis });
+    expect(stack.outputs).toEqual({ heartbeats: {}, workflowHeartbeats: {}, slis: PLAN.slis });
     expect(declared).toEqual([]);
   });
 

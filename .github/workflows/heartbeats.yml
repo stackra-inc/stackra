@@ -1,0 +1,154 @@
+# Stackra file contract:
+# Purpose: two of the CI heartbeats root runway.yaml declares under observability.heartbeats.workflows (STA-2955):
+#          `secrets-decrypt` (daily) decrypts the ci/build/turbo scope the Quality Gate needs and checks each value is
+#          there, so a secrets path answering 403 (30 Nov) is seen the same day; `latest-installable` (every 6 hours)
+#          resolves the `latest` dist-tag of @stackra/cli and @stackra/app on the Stackra registry and packs that
+#          version, the path a buyer's `npm install` takes. Each job beats its Better Stack heartbeat only after it
+#          passed, so a red or missing run opens an incident once the heartbeat's period and grace pass.
+# Boundary: the beat is switched off until the owner's Better Stack account exists (STA-1574): while the repository
+#           variable HEARTBEATS_ENABLED is not `true`, `latest-installable` still checks and nothing beats, and the
+#           scheduled `secrets-decrypt` does not run (its caller principal needs figentra/infra's grant first); a manual
+#           run always checks. The ping URLs are never in this file: they come by name from the sops scope
+#           ci/build/heartbeats.
+# Runtime: GitHub Actions
+# Governing contract: ADR 0184 (decision 4), ADR 0185 (decision 1), ADR 0525, ADR 0019, ADR 0453.
+# Owner: release-operations
+# Secrets: none in the repository. ci/build/turbo (TURBO_API, TURBO_TOKEN, TURBO_TEAM, TURBO_REMOTE_CACHE_SIGNATURE_KEY)
+#          and ci/build/heartbeats (HEARTBEAT_URL_SECRETS_DECRYPT, HEARTBEAT_URL_LATEST_INSTALLABLE), each decrypted
+#          by the job as itself (ADR 0525); figentra/infra grants this workflow's principal both scopes
+#          (estate/secret-callers.mjs). The registry is read anonymously.
+name: Heartbeats
+
+on:
+  schedule:
+    # secrets-decrypt: daily (heartbeat period 24 h, grace 2 h).
+    - cron: "23 4 * * *"
+    # latest-installable: every 6 hours (heartbeat period 6 h, grace 1 h).
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check to run (a manual run beats only while HEARTBEATS_ENABLED is true)
+        type: choice
+        options: [secrets-decrypt, latest-installable]
+        default: latest-installable
+
+# ADR 0019 D2: nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: heartbeats-${{ github.event.schedule || inputs.check }}
+  cancel-in-progress: false
+
+jobs:
+  secrets-decrypt:
+    name: Secrets decrypt (ci/build/turbo)
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '23 4 * * *' && vars.HEARTBEATS_ENABLED == 'true') ||
+      (github.event_name == 'workflow_dispatch' && inputs.check == 'secrets-decrypt')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout (the local secrets-decrypt action)
+      id-token: write # GitHub OIDC token, exchanged with Google Cloud for ci/build/turbo and ci/build/heartbeats
+    steps:
+      # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          # Pinned: the action otherwise fetches its cached mise, whose release asset GitHub answered 504 for.
+          version: 2026.11.4
+          install_args: node
+
+      # The whole scope, exactly as the Quality Gate decrypts it.
+      - name: Turborepo remote cache (sops)
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          scope: ci/build/turbo
+
+      - name: Every value is there
+        run: |
+          set -euo pipefail
+          for name in TURBO_API TURBO_TOKEN TURBO_TEAM TURBO_REMOTE_CACHE_SIGNATURE_KEY; do
+            [ -n "${!name:-}" ] || { echo "::error title=$name::missing in the sops scope ci/build/turbo"; exit 1; }
+          done
+
+      - name: Ping URL (sops)
+        if: vars.HEARTBEATS_ENABLED == 'true'
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          scope: ci/build/heartbeats
+          names: HEARTBEAT_URL_SECRETS_DECRYPT
+
+      - name: Beat
+        if: vars.HEARTBEATS_ENABLED == 'true'
+        env:
+          NAME: HEARTBEAT_URL_SECRETS_DECRYPT
+        run: |
+          set -euo pipefail
+          [ -n "${!NAME:-}" ] || { echo "::error title=$NAME::missing in the sops scope ci/build/heartbeats"; exit 1; }
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 --output /dev/null "${!NAME}"
+
+  latest-installable:
+    name: Latest is installable
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '41 */6 * * *') ||
+      (github.event_name == 'workflow_dispatch' && inputs.check == 'latest-installable')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout (the local secrets-decrypt action)
+      id-token: write # GitHub OIDC token, exchanged with Google Cloud for ci/build/heartbeats
+    env:
+      REGISTRY: https://npm.stackra.figentra.com/
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          version: 2026.11.4
+          install_args: node
+
+      # Anonymous, as a buyer's first install: the dist-tag, that version's manifest and its tarball, unpacked far
+      # enough to read the package.json it carries.
+      - name: npm view and pack
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/latest"
+          mkdir -p "$dir"
+          for name in @stackra/cli @stackra/app; do
+            latest="$(npm view --registry "$REGISTRY" "$name" dist-tags.latest)"
+            [ -n "$latest" ] || { echo "::error title=$name::no latest dist-tag on $REGISTRY"; exit 1; }
+            file="$(npm pack --registry "$REGISTRY" --pack-destination "$dir" --silent "$name@$latest" | tail -n 1)"
+            packed="$(tar -xOzf "$dir/$file" package/package.json | jq -r '.name + "@" + .version')"
+            [ "$packed" = "$name@$latest" ] || {
+              echo "::error title=$name::latest is $latest but its tarball holds $packed"; exit 1; }
+            echo "$name@$latest installs"
+          done
+
+      - name: Ping URL (sops)
+        if: vars.HEARTBEATS_ENABLED == 'true'
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          scope: ci/build/heartbeats
+          names: HEARTBEAT_URL_LATEST_INSTALLABLE
+
+      - name: Beat
+        if: vars.HEARTBEATS_ENABLED == 'true'
+        env:
+          NAME: HEARTBEAT_URL_LATEST_INSTALLABLE
+        run: |
+          set -euo pipefail
+          [ -n "${!NAME:-}" ] || { echo "::error title=$NAME::missing in the sops scope ci/build/heartbeats"; exit 1; }
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 15 --output /dev/null "${!NAME}"
