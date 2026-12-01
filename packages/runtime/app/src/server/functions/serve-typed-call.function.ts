@@ -4,7 +4,9 @@
  *          its call through, in a fixed order: run every request guard on the request Encore received (method, URL and
  *          headers; its body was parsed by Encore), take the actor the host app's own auth handler verified (mapped
  *          from its auth data by the generated adapter), refuse a call with none unless it lists the anonymous actor
- *          (then a new anonymous visitor, in the tenant the edge signed when it did), refuse an API key (an `api_client`
+ *          (then a new anonymous visitor, in the tenant the edge signed when it did; but a call that presented a
+ *          credential, an `Authorization` or `Stackra-On-Behalf-Of` header or any auth data, with no signed-in actor
+ *          is the generic 401 as in the raw mode, never anonymous: STA-2947), refuse an API key (an `api_client`
  *          actor, or auth data holding a field of `TYPED_KEY_FIELDS` or the host's `keyFields`), refuse an actor whose tenant
  *          differs from the one the edge signed, run the call, and answer its output as JSON data with the
  *          `Cache-Control` value the generated adapter sends as its `Header<"Cache-Control">` field, or a refusal as
@@ -42,6 +44,9 @@ import type { TypedCallOptions } from "#server/types/typed-call-options.type";
 /** The `Cache-Control` of a verified actor's answer, whatever the request carried (ADR 0325 rule 22). */
 const PRIVATE_NO_STORE = "private, no-store";
 
+/** The forwarded user token's header, which the raw mode verifies beside a service bearer (ADR 0209 amendment). */
+const ON_BEHALF_OF_HEADER = "stackra-on-behalf-of";
+
 /** The `Cache-Control` of an anonymous answer no rule makes private: a typed endpoint states no cache profile. */
 const NO_STORE = "no-store";
 
@@ -66,6 +71,18 @@ function carriesKey(authData: unknown, keyFields: readonly string[]): boolean {
   return [...TYPED_KEY_FIELDS, ...keyFields].some(
     (field) =>
       Object.hasOwn(fields, field) && fields[field] !== undefined && fields[field] !== null,
+  );
+}
+
+/**
+ * Whether the call presented a credential: a header the raw mode verifies (`Authorization`, `Stackra-On-Behalf-Of`),
+ * or any auth data at all, which the host's auth handler returns only for a credential it accepted.
+ */
+function presentsCredential(request: Request, authData: unknown): boolean {
+  return (
+    request.headers.has("authorization") ||
+    request.headers.has(ON_BEHALF_OF_HEADER) ||
+    (authData !== undefined && authData !== null)
   );
 }
 
@@ -126,6 +143,11 @@ export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCa
     if (signedScope !== undefined && tokenScope !== undefined && tokenScope !== signedScope)
       return refused(403);
     actor = verified;
+  } else if (!ignored && presentsCredential(request, options.authData)) {
+    // As the raw mode (STA-2947): a presented credential is verified or refused, never downgraded to anonymous. Encore
+    // runs an `auth: false` endpoint without auth data when the host's handler rejects the credential as
+    // `Unauthenticated` (or returns none), and auth data that maps to no signed-in actor verified nobody.
+    return refused(401);
   } else if (options.anonymous) {
     // A visitor's tenant is the host's, and only when the edge signed it (ADR 0437); unsigned, there is none.
     actor = {
