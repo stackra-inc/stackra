@@ -11,9 +11,13 @@
  * Governing contract: ADR 0182 (test tiers and coverage); ADR 0022 (test placement); ADR 0478 (decision 5).
  */
 import { withCoverage } from "@stackra/vitest-config/coverage";
+import { loadGeneratedConfig } from "@stackra/vitest-config/generated";
 import { defineConfig, mergeConfig } from "vitest/config";
 
-import generated from "./.stackra/vitest.config";
+// gen's config; before `stackra gen` has run, the decorators preset stands in with a warning (STA-2939).
+const generated = await loadGeneratedConfig(
+  new URL("./.stackra/vitest.config.ts", import.meta.url),
+);
 
 export default mergeConfig(
   generated,

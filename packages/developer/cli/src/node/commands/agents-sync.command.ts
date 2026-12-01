@@ -1,27 +1,49 @@
 /**
  * Stackra file contract:
- * Purpose: `AgentsSyncCommand`, `stackra agents sync`: writes the project's generated agent files. Of the project
- *          files of ADR 0282 decision 9, `AGENTS.md`, `CLAUDE.md` and `.mcp.yaml` are authored, so the one written
- *          file is `.mcp.json`, rendered from `.mcp.yaml`. The `--json` data is the file and whether it changed.
- * Boundary: writes `.mcp.json` only, and only when it changed; never a user-level file (that is `agents setup`).
+ * Purpose: `AgentsSyncCommand`, `stackra agents sync`: writes every AI tool's files from the one source, `.agents/`
+ *          (`syncAgents` of @stackra/agents): `.claude/` and `.opencode/` agents and links, the reviewer list, `CLAUDE.md`,
+ *          `.mcp.json` from `.mcp.yaml`, and Cursor and Codex files where their folders exist. A project with no
+ *          `.agents/` gets `.mcp.json` only. A conflict (a hand-written file where a generated one belongs) or a broken
+ *          source fails with 1; the `--json` data is what was written, linked and pruned.
+ * Boundary: writes only generated files and links, never a user-level file (that is `agents setup`).
  * Runtime: node
- * Governing contract: ADR 0282 (decisions 9 and 10: sync writes only the project files and `.mcp.json`); ADR 0506;
- *                     STA-1966.
+ * Governing contract: ADR 0282 (decisions 9 and 10, as amended by STA-2941: sync writes every tool's project files
+ *                     from `.agents/`); ADR 0506; STA-1966; STA-2941.
  */
 import { Command, type CommandIo } from "@stackra/console";
-import { syncMcpConfig } from "@stackra/mcp/node";
+
+import { syncAgents } from "@stackra/agents/node";
+
+import { reportFindings } from "#node/functions/report-findings.function";
 
 /** Writes the project's generated agent files. */
 export class AgentsSyncCommand extends Command({
   name: "agents:sync",
-  description: "Write the project's generated agent files (.mcp.json)",
+  description: "Write every AI tool's files from .agents/ (and .mcp.json from .mcp.yaml)",
   bin: true,
 }) {
-  /** Renders `.mcp.json`; returns the file and whether it changed. */
-  handle(io: CommandIo): { readonly file: string; readonly changed: boolean } {
-    const { file, changed } = syncMcpConfig(io.cwd);
-    if (changed) io.output.success(`wrote ${file}`);
-    else io.output.info(`${file} is up to date`);
-    return { file, changed };
+  /** Projects `.agents/`; returns the exit code. */
+  handle(io: CommandIo): number {
+    const result = syncAgents(io.cwd);
+    const changed = [...result.written, ...result.linked, ...result.pruned];
+    if (!io.json) for (const file of changed) io.output.info(file);
+    const findings = [
+      ...result.broken.map((text) => ({ dir: "", text: `broken: ${text}` })),
+      ...result.conflict.map((text) => ({ dir: "", text: `conflict: ${text}` })),
+    ];
+    if (io.json) {
+      io.output.json({
+        written: result.written,
+        linked: result.linked,
+        pruned: result.pruned,
+        findings,
+      });
+      return findings.length > 0 ? 1 : 0;
+    }
+    return reportFindings(
+      io,
+      findings,
+      changed.length > 0 ? `wrote ${changed.length} file(s)` : "the agent files are up to date",
+    );
   }
 }

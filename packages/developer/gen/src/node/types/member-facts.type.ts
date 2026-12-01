@@ -43,6 +43,9 @@ export interface MemberFacts {
   /** The source text of a service's `encore` value that is not an inline object, refused downstream (STA-2933). */
   readonly encoreNotInline?: string;
 
+  /** Why a service's `defineService` argument is not static data gen can read, refused downstream (STA-2933). */
+  readonly serviceDefinitionNotStatic?: string;
+
   /** The dependency package names, in package.json order (dependencies, then devDependencies). */
   readonly dependencies: readonly string[];
 

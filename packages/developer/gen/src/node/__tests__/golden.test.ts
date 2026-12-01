@@ -112,6 +112,9 @@ const FIXTURES: readonly GoldenFixture[] = [
     base: "encore-resources",
     members: ["services/shop", "services/billing"],
   },
+  // `defineService({ encore })` as a shorthand: the argument is not static data, so `encore_name_invalid` on the whole
+  // call, never read as `{}` with derived names; nothing written (STA-2933).
+  { name: "refusal-encore-argument-not-static", base: "service", members: ["services/shop"] },
   // A second action on the derived route's shape: `endpoint_collision` for both, nothing written (STA-340).
   { name: "refusal-endpoint-collision", base: "service", members: ["services/shop"] },
   { name: "refusal-docs-misplaced", base: "docs", members: ["apps/handbook"] },

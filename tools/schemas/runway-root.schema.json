@@ -1274,6 +1274,37 @@
             },
             "workers": {
               "type": "boolean"
+            },
+            "workflows": {
+              "type": "array",
+              "description": "Scheduled CI workflows that beat a Better Stack heartbeat after they pass (STA-2955). `secret` names the CI secret holding the ping URL, never the URL.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "workflow": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]*\\.ya?ml$"
+                  },
+                  "periodSeconds": {
+                    "type": "integer",
+                    "minimum": 30
+                  },
+                  "graceSeconds": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "secret": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]*$"
+                  }
+                },
+                "required": ["name", "workflow", "periodSeconds", "graceSeconds", "secret"]
+              }
             }
           }
         },
@@ -1359,6 +1390,16 @@
                   "minimum": 100,
                   "maximum": 599
                 }
+              },
+              "keyword": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Text the body must contain (a keyword monitor)."
+              },
+              "package": {
+                "type": "string",
+                "pattern": "^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$",
+                "description": "An npm package on the registry at `url`: the monitor installs its `latest` (dist-tag, version, tarball)."
               }
             },
             "required": ["name", "url"]

@@ -13,3 +13,4 @@ export { observabilityStack } from "#node/functions/observability-stack.function
 export { sentryProjects } from "#node/functions/sentry-projects.function";
 export { statusPage } from "#node/functions/status-page.function";
 export { uptimeMonitors } from "#node/functions/uptime-monitors.function";
+export { workflowHeartbeats } from "#node/functions/workflow-heartbeats.function";

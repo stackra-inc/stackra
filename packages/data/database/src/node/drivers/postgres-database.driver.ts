@@ -14,7 +14,11 @@
  *           inference is off; the global entity manager is never used for work (each call gets the context's or a
  *           fork). `connect` makes it `Database.current()` until `close` and registers the detached-run wrapper; a detached
  *           call's work runs on a fresh fork as the transaction context, outside the call's committed transaction, with
- *           this instance's own step store (`runDetached`, `detached`). Reads stay on the primary
+ *           this instance's own step store (`runDetached`, `detached`). An instance built with no MikroORM (as the
+ *           container builds the `Database` port's driver from the generated wiring) stands for the database the boot
+ *           connected (`Database.current()`): every call, the detached runs and `close` go to that one, and a call
+ *           before the boot connected throws, so the container's `Database` is never a second, unconnected driver
+ *           (STA-2868). Reads stay on the primary
  *           unless `onReplica` asks (MikroORM's replica preference is off), because the scope settings live in the
  *           primary's transaction.
  * Runtime: node
@@ -22,7 +26,7 @@
  *                     STA-335 entity-schema spike; ADR 0057 (decision 6: read replica); ADR 0473 (decision 2: the pool,
  *                     and the 2026-11-26 note: the gate, STA-1716);
  *                     data-layer gap mo6 (stackra-279: transaction options); gaps sc7 and sc8 (stackra-282: query
- *                     telemetry and the N+1 guard).
+ *                     telemetry and the N+1 guard); STA-2868 (the container instance delegates).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -63,18 +67,19 @@ import type { TransactionOptions } from "#core/types/transaction-options.type";
  * await database.close();
  */
 export class PostgresDatabaseDriver extends Driver(Database) {
-  /** The MikroORM instance. */
-  readonly orm: MikroORM;
+  /** The MikroORM instance this driver connected; `undefined` in the container's instance, which delegates. */
+  private readonly connection: MikroORM | undefined;
 
   /** The step of each detached call running in this database (`runDetached`). */
   private readonly detachedSteps = new AsyncLocalStorage<DetachedStep>();
 
   /**
-   * @param orm - a connected MikroORM instance; use `connect` instead.
+   * @param orm - a connected MikroORM instance; use `connect` instead. The container passes none, so its instance
+   *              stands for the database the boot connects.
    */
-  constructor(orm: MikroORM) {
+  constructor(orm?: MikroORM) {
     super();
-    this.orm = orm;
+    this.connection = orm;
   }
 
   /**
@@ -121,8 +126,21 @@ export class PostgresDatabaseDriver extends Driver(Database) {
     return driver;
   }
 
-  /** Implements `Database.detached`, documented there: this instance's own store, never another database's. */
+  /**
+   * The MikroORM instance: this driver's own, or the connected database's for the container's instance.
+   *
+   * @throws Error when this instance delegates and no Postgres database is connected yet.
+   */
+  get orm(): MikroORM {
+    return this.connected().connection as MikroORM;
+  }
+
+  /**
+   * Implements `Database.detached`, documented there: this instance's own store, never another database's; the
+   * container's instance answers the connected database's (none before the boot connected one).
+   */
   override detached(): DetachedStep | undefined {
+    if (this.connection === undefined) return ACTIVE_DATABASE.current?.detached();
     return this.detachedSteps.getStore();
   }
 
@@ -131,6 +149,7 @@ export class PostgresDatabaseDriver extends Driver(Database) {
    * neither it nor a step it opens joins the call's committed transaction, which MikroORM keeps in the context.
    */
   override runDetached<T>(step: DetachedStep, work: () => Promise<T>): Promise<T> {
+    if (this.connection === undefined) return this.connected().runDetached(step, work);
     return this.detachedSteps.run(step, () => TransactionContext.create(this.orm.em.fork(), work));
   }
 
@@ -183,10 +202,26 @@ export class PostgresDatabaseDriver extends Driver(Database) {
     );
   }
 
-  /** Implements `Database.close`, documented there. */
+  /** Implements `Database.close`, documented there; the container's instance closes the connected database. */
   async close(): Promise<void> {
+    if (this.connection === undefined) return this.connected().close();
     if (ACTIVE_DATABASE.current === this) ACTIVE_DATABASE.current = undefined;
     CONNECTION_GATES.delete(this.orm.em.getDriver());
     await this.orm.close(true);
+  }
+
+  /**
+   * The driver that holds the connection: this one, or for the container's instance the connected Postgres database.
+   *
+   * @throws Error when this instance delegates and no Postgres database is connected.
+   */
+  private connected(): PostgresDatabaseDriver {
+    if (this.connection !== undefined) return this;
+    const current = ACTIVE_DATABASE.current;
+    if (current instanceof PostgresDatabaseDriver && current.connection !== undefined)
+      return current;
+    throw new Error(
+      "The Postgres database is not connected: the app's boot (PostgresDatabaseDriver.connect) connects it before a call reaches the container's Database",
+    );
   }
 }

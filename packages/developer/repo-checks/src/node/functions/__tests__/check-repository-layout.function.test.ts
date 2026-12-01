@@ -14,7 +14,7 @@ import type { LayoutInput } from "#node/types/layout-input.type";
 
 /** A stackra-preset repository with one services/ member and nothing extra. */
 const BASE: LayoutInput = {
-  entries: ["AGENTS.md", "README.md", "docs", "flow.config.json", "package.json", "services"],
+  entries: [".agents", "AGENTS.md", "README.md", "docs", "package.json", "services"],
   paths: ["services/example/package.json"],
   preset: "stackra",
   members: ["services"],
@@ -51,11 +51,35 @@ describe("checkRepositoryLayout", () => {
     expect(checkRepositoryLayout({ ...BASE, entries, allow })).toHaveLength(1);
   });
 
+  /**
+   * The dated STATE.md snapshot and the .testbed folder are no template entries any more (STA-2940): a repository
+   * that keeps one declares it.
+   */
+  it("refuses a root STATE.md and .testbed unless the repository declares them", () => {
+    for (const preset of ["stackra", "neutral"]) {
+      const entries = [...BASE.entries, "STATE.md", ".testbed"];
+      const findings = checkRepositoryLayout({ ...BASE, preset, entries });
+      expect(findings).toHaveLength(2);
+      expect(findings.join("\n")).toMatch(/STATE\.md/);
+      expect(findings.join("\n")).toMatch(/\.testbed/);
+      const allow = { "STATE.md": "kept for a reason", ".testbed": "kept for a reason" };
+      expect(checkRepositoryLayout({ ...BASE, preset, entries, allow })).toEqual([]);
+    }
+  });
+
   /** tools/ is allowed only with its README. */
   it("needs tools/README.md", () => {
     const entries = [...BASE.entries, "tools"];
     expect(checkRepositoryLayout({ ...BASE, entries })).toHaveLength(1);
     expect(checkRepositoryLayout({ ...BASE, entries, toolsReadme: true })).toEqual([]);
+  });
+
+  /** The agent folder holds the configuration, so it is required (STA-2941). */
+  it("reports a missing .agents/", () => {
+    const entries = BASE.entries.filter((name) => name !== ".agents");
+    expect(checkRepositoryLayout({ ...BASE, entries })).toEqual([
+      ".agents: missing; the stackra template has it (ADR 0526)",
+    ]);
   });
 
   /** The required entries and the preset come from the template. */

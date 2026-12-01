@@ -13,7 +13,8 @@
  *           files (when the clients target itself is clean) and the manifest (when the manifest pass is clean). The
  *           committed `stackra.manifest.json` is read first, so its identities stay locked. An authored root
  *           `vitest.config.ts` (no generated notice) is never overwritten: one that imports `./.stackra/vitest.config`
- *           is kept and the shim skipped; any other is refused as `shim_authored` (STA-1296, STA-1297), and the root
+ *           is kept and the shim skipped (for Vitest, `loadGeneratedConfig` from `@stackra/vitest-config/generated`,
+ *           which loads before gen has run, STA-2939); any other is refused as `shim_authored` (STA-1296, STA-1297), and the root
  *           `tsdown.config.ts` the same way when gen writes a tsdown config (STA-1306). A root `*.extend.ts` hatch
  *           outside the closed set (vite, expo, metro, desktop, pwa) or without
  *           a `Reason:` header is refused as `tool_reason_missing` (STA-1306); whether a hatch changes an owned key is
@@ -394,7 +395,9 @@ export async function generate(
           "shim_authored",
           config,
           `an authored ${config} sits at the member root and does not import ./.stackra/${tool}.config, so the generated config never loads`,
-          `import the generated config and merge it: \`import generated from "./.stackra/${tool}.config"\` and extend it, or delete the file so gen writes the shim`,
+          tool === "vitest"
+            ? 'merge the generated config, loaded so the file still loads before gen has run: `const generated = await loadGeneratedConfig(new URL("./.stackra/vitest.config.ts", import.meta.url))` from `@stackra/vitest-config/generated`, or delete the file so gen writes the shim'
+            : `import the generated config and merge it: \`import generated from "./.stackra/${tool}.config"\` and extend it, or delete the file so gen writes the shim`,
         ),
       );
     // An authored root config that loads the generated one is kept, and the shim is not written over it; an authored

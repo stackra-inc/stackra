@@ -21,7 +21,7 @@ const EXECUTION_POLICY = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExec
  *
  * @param tags - the tags the role carries.
  * @example
- * const role = taskExecutionRole("academorix-dev-workloads-execution", { env: "dev" });
+ * const role = taskExecutionRole("academy-dev-workloads-execution", { env: "dev" });
  */
 export function taskExecutionRole(
   name: string,

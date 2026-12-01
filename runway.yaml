@@ -36,8 +36,13 @@ providers:
         branches: [main]
         tags: ["schemas@*"]
         reviewers: [stackra-usr]
+      # deploy-docs.yml's deploy job runs here after the `production` approval job, as `static`'s does. Declared
+      # reviewed so `stackra deploy` accepts that job's OIDC token as approved (proveGithubJob; the 26 Nov run was
+      # refused with "docs is neither production nor a reviewed one", STA-2953). The human gate is that approval job;
+      # the GitHub `docs` environment, like `static`, has no required reviewer of its own.
       docs:
         branches: [main]
+        reviewers: [stackra-usr]
       # The one owner approval per package release (ADR 0468 decision 3): only the version PR's squash merge runs here.
       release:
         branches: [main]
@@ -81,25 +86,71 @@ observability:
   # Core has no AWS account, so its logs keep no S3 cold archive; Workers Logs stay in Cloudflare.
   logs:
     coldMonths: 0
-  # Probed from outside by Better Stack; a miss pages whoever is on call. Paths are each Worker's health route.
+  # Probed from outside by Better Stack; a miss pages whoever is on call (STA-1573, STA-2955). Paths are each Worker's
+  # health route or the file a buyer's install or an agent reads first. The default interval is 60 seconds.
   uptime:
     # GET /-/ping, npm's health check (workers/registry/src/npm/handle-ping.ts).
     - name: registry
       url: https://npm.stackra.figentra.com/-/ping
       checkFrequencySeconds: 30
+    # The signing keys npm verifies a signed install against (workers/registry/src/npm/handle-keys.ts).
+    - name: registry-keys
+      url: https://npm.stackra.figentra.com/-/npm/v1/keys
+      checkFrequencySeconds: 300
+    # The path `npm install @stackra/cli` takes, anonymously: the latest dist-tag, its manifest, then its tarball.
+    - name: registry-install-cli
+      url: https://npm.stackra.figentra.com/
+      checkFrequencySeconds: 300
+      package: "@stackra/cli"
+    # The docs Worker: the home page and the index agents read first.
+    - name: docs
+      url: https://docs.stackra.figentra.com/
+    - name: docs-llms
+      url: https://docs.stackra.figentra.com/llms.txt
+      keyword: "# Stackra"
     - name: static
       url: https://static.stackra.figentra.com/
+    - name: static-schemas
+      url: https://static.stackra.figentra.com/schemas/index.json
+      keyword: '"schemas"'
+    - name: static-version
+      url: https://static.stackra.figentra.com/-/version
+      checkFrequencySeconds: 300
+      keyword: '"version"'
     # Every cache route needs the CI token; an unauthenticated status call answers 401 when the Worker is up and 503
     # when its settings are missing (workers/turbo-cache/src/cache/handle-request.ts).
     - name: turbo-cache
       url: https://turbo.stackra.figentra.com/v8/artifacts/status
       expectedStatusCodes: [401]
-  # Unpublished until the owner picks the host (STA-1574); publishing is flipping `published` and adding customDomain.
+  # Dead man's switches for CI itself (STA-2955): each scheduled workflow beats its heartbeat after it passes, so a
+  # secrets scope answering 403, a red nightly run or a `latest` that no longer installs pages whoever is on call once
+  # the period and grace pass without a beat. `secret` names the CI secret (ci-build `/ci/heartbeats`) holding the
+  # ping URL the apply exports; the workflows read it by name and beat only while HEARTBEATS_ENABLED is `true`.
+  heartbeats:
+    workflows:
+      - name: secrets-decrypt
+        workflow: heartbeats.yml
+        periodSeconds: 86400
+        graceSeconds: 7200
+        secret: HEARTBEAT_URL_SECRETS_DECRYPT
+      - name: ci-nightly
+        workflow: ci.yml
+        periodSeconds: 86400
+        graceSeconds: 10800
+        secret: HEARTBEAT_URL_CI_NIGHTLY
+      - name: latest-installable
+        workflow: heartbeats.yml
+        periodSeconds: 21600
+        graceSeconds: 3600
+        secret: HEARTBEAT_URL_LATEST_INSTALLABLE
+  # Unpublished until the owner's Better Stack step (STA-1574); publishing is flipping `published` once the owner has
+  # pointed the status.stackra.figentra.com CNAME at Better Stack.
   statusPage:
     subdomain: stackra
     companyName: Stackra
     companyUrl: https://docs.stackra.figentra.com
     timezone: Asia/Dubai
+    customDomain: status.stackra.figentra.com
     published: false
     environments: [production]
 
@@ -231,8 +282,9 @@ secrets:
   sync: on-deploy
   ci:
     # Core's own deploy token (ADR 0519 decision 8): an account token scoped to Editor on the `stackra-static`,
-    # `stackra-registry` and `stackra-turbo-cache` Workers, plus Workers Routes Write on figentra.com. The name stays;
-    # the owner replaces the broad token's value in `/ci` with it (STA-1991). A first deploy of a new Worker is the owner's.
+    # `stackra-registry`, `stackra-turbo-cache` and `stackra-docs` Workers, plus Workers Routes Write on figentra.com.
+    # The name stays; the owner replaces the broad token's value in `/ci` with it (STA-1991). A first deploy of a new
+    # Worker is the owner's.
     - CLOUDFLARE_API_TOKEN
     - CLOUDFLARE_API_TOKEN_READ
     - UNIWIND_AUTH_TOKEN
@@ -260,6 +312,11 @@ secrets:
     - BETTERSTACK_UPTIME_API_TOKEN
     - BETTERSTACK_TELEMETRY_API_TOKEN
     - PULUMI_CONFIG_PASSPHRASE
+    # The Better Stack ping URLs of the CI heartbeats (ci-build `/ci/heartbeats`), exported by apply-observability.yml
+    # as `observability.workflowHeartbeats.<name>`; heartbeats.yml and ci.yml read them by name (STA-2955).
+    - HEARTBEAT_URL_SECRETS_DECRYPT
+    - HEARTBEAT_URL_CI_NIGHTLY
+    - HEARTBEAT_URL_LATEST_INSTALLABLE
     # Worker secret bindings the deploy job reads from a CI project and writes with wrangler; gen gives a worker no
     # manifest `env` rows (catalog P19, P20, Q18). env-sync's names sit on its member entry above. The edge signing
     # secret's home is ci-deploy `/ci` for dev/staging and ci-production `/ci` for production.

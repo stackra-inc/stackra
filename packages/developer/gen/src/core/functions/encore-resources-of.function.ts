@@ -248,6 +248,17 @@ export function encoreResourcesOf(
   const errors: GenError[] = [];
   const subjects = subjectsOf(ir, manifest);
 
+  // A `defineService` argument gen cannot read may hold adopted names it cannot see: refused, never read as `{}`.
+  if (ir.serviceDefinitionNotStatic !== undefined)
+    errors.push(
+      refusal(
+        "encore_name_invalid",
+        "defineService",
+        `the defineService argument must be static data: ${ir.serviceDefinitionNotStatic}`,
+        "pass one inline object of literals and enum cases to `export default defineService({ ... })`: no shorthand, spread, call, computed key or reference; gen reads the config without running it",
+      ),
+    );
+
   // An `encore` value gen cannot read (a reference to a shared constant) would silently fall back to derived names.
   if (ir.encoreNotInline !== undefined)
     errors.push(

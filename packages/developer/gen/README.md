@@ -624,7 +624,11 @@ resource of the service is refused
 (`encore_name_unknown`), a name Encore would refuse or a malformed path root is refused (`encore_name_invalid`), and two
 resources of one kind on one name are refused (`encore_name_collision`). Write `encore` inline: gen reads
 `stackra.config.ts` without running it, so `encore: NAMES` (a shared or imported constant) is refused
-(`encore_name_invalid`) instead of silently falling back to derived names. Adopted rows carry `"adopted": true`. The
+(`encore_name_invalid`) instead of silently falling back to derived names. The same holds for the whole call: a
+`defineService` argument gen cannot read as static data (a shorthand `{ encore }`, a spread such as
+`{ ...BASE, database: "shop" }`, a call, `defineService(CONFIG)`, a call with a type argument) or an adopted name
+written as a reference (`database: shopDb`, which would read back as its own text) is refused on the `defineService`
+subject (`encore_name_invalid`), never read as `{}`. Adopted rows carry `"adopted": true`. The
 `adopted-encore-names` golden fixture converts a hand-written app and checks every name and route is unchanged.
 
 An adopted cache cluster states the eviction policy the existing cluster runs with, because gen declares the cluster

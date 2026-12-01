@@ -5,7 +5,7 @@
  *          package whose driver gen binds without injection.
  * Boundary: test only; runs the functions on the commerce IR fixture with every option set.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-2584.
+ * Governing contract: ADR 0022 (test placement); STA-2584, STA-2807, STA-2810, STA-2956.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -26,23 +26,61 @@ const EVERYTHING: MemberIR = {
     "@stackra/identity",
     "@stackra/app",
     "@stackra/actions",
+    "@stackra/iam",
+    "@stackra/scope",
+    "@stackra/database",
+    "@stackra/tenancy",
   ],
-  classes: COMMERCE_IR.classes.map((declared) =>
-    declared.kind === "action"
-      ? {
-          ...declared,
-          options: {
-            ...declared.options,
-            meter: {},
-            offline: { cap: { count: 1 } },
-            accepts: {},
-            stepUp: "aal2",
+  classes: COMMERCE_IR.classes
+    .map((declared) =>
+      declared.kind === "model"
+        ? {
+            ...declared,
+            traits: [...declared.traits, { name: "BelongsToTenant", args: [] }],
+          }
+        : declared.kind === "action"
+          ? {
+              ...declared,
+              options: {
+                ...declared.options,
+                meter: {},
+                offline: { cap: { count: 1 } },
+                accepts: {},
+                stepUp: "aal2",
+              },
+            }
+          : declared.kind === "query"
+            ? { ...declared, options: { ...declared.options, reads: "replica" } }
+            : declared,
+    )
+    .flatMap((declared) =>
+      // A declared workflow, so the pipeline reaches the workflow runner too (STA-2956).
+      declared.kind === "action"
+        ? [
+            declared,
+            { ...declared, name: "RestockWorkflow", kind: "workflow" as const, options: {} },
+          ]
+        : [declared],
+    ),
+  // A placement map that is not the empty memory one, so the region guard is reached too (STA-2807).
+  dependencies: [
+    {
+      package: "@acme/registry",
+      manifest: {
+        member: "registry",
+        package: "@acme/registry",
+        version: "0.1.0",
+        drivers: [
+          {
+            port: "TenantPlacement",
+            key: "tenancy.TenantPlacement",
+            candidates: ["registry"],
+            classes: { registry: { class: "RegistryPlacementDriver", from: "@acme/registry" } },
           },
-        }
-      : declared.kind === "query"
-        ? { ...declared, options: { ...declared.options, reads: "replica" } }
-        : declared,
-  ),
+        ],
+      } as unknown as MemberIR["dependencies"][number]["manifest"],
+    },
+  ],
 };
 
 describe("GEN_REACHED_PORTS", () => {
@@ -55,6 +93,9 @@ describe("GEN_REACHED_PORTS", () => {
       ...systemDriverDefaults({ ...EVERYTHING, layout: "app", targets: ["web", "ios"] }),
     ].map((entry) => entry.port.name);
     expect(reached.length).toBeGreaterThan(5);
+    expect(reached).toEqual(
+      expect.arrayContaining(["UnitOfWork", "CallIsolation", "TenancyCheck", "WorkflowRunner"]),
+    );
     for (const name of [...reached, ...system]) expect(GEN_REACHED_PORTS).toContain(name);
   });
 
