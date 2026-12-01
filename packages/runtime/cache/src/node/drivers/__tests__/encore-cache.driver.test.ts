@@ -6,11 +6,13 @@
  *          set under every key that covers it (members carry their instant, dead ones are dropped, the set lives for
  *          its longest member, even when a concurrent add with a shorter entry writes last), `forget` and `forgetTag` drop
  *          only the covered or tagged entries, and `add` is
- *          Encore's `setIfNotExists`; `provideEncoreCache` refuses a call set missing a function.
+ *          Encore's `setIfNotExists`; `provideEncoreCache` refuses a call set missing a function and an empty member
+ *          key, and keeps one slot per member: two members in one process each run on their own keyspaces, chosen by
+ *          config `cache.encore.member`, and several members with none chosen are refused (STA-2949).
  * Boundary: test only; the calls run on an in-memory stand-in for Encore's keyspaces, so no cluster runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0150 (decisions 1, 2
- *                     and 4); STA-2935.
+ *                     and 4); STA-2935; STA-2949.
  */
 import { buildConfig } from "@stackra/config";
 import { Clock, Duration } from "@stackra/contracts";
@@ -112,7 +114,7 @@ function gate(): { readonly passed: Promise<void>; readonly open: () => void } {
 function setup(): { cache: EncoreCacheDriver; clock: ManualClock; keyspaces: Keyspaces } {
   const clock = new ManualClock();
   const keyspaces = new Keyspaces(clock);
-  provideEncoreCache(keyspaces.operations);
+  provideEncoreCache("shop", keyspaces.operations);
   const config = buildConfig(CacheConfig, { values: { driver: "encore" } });
   const cache = new EncoreCacheDriver(
     config,
@@ -128,7 +130,7 @@ const TEN_MINUTES = Duration.minutes(10);
 
 describe(EncoreCacheDriver, () => {
   afterEach(() => {
-    delete ENCORE_CACHE.operations;
+    ENCORE_CACHE.members.clear();
   });
 
   it("is a driver of the Cache port", () => {
@@ -186,7 +188,7 @@ describe(EncoreCacheDriver, () => {
     const { passed: readsDone, open: bothRead } = gate();
     const { passed: longDone, open: longWritten } = gate();
     const { setItems, setAdd } = keyspaces.operations;
-    provideEncoreCache({
+    provideEncoreCache("shop", {
       ...keyspaces.operations,
       setItems: async (set) => {
         if (set === tagSet && reads < 2) {
@@ -273,10 +275,70 @@ describe(provideEncoreCache, () => {
   it("refuses a call set missing a function", () => {
     const { operations } = new Keyspaces();
     expect(() =>
-      provideEncoreCache({
+      provideEncoreCache("shop", {
         ...operations,
         setItems: undefined,
       } as unknown as EncoreCacheOperations),
     ).toThrow(/setItems/);
+  });
+
+  it("refuses an empty member key", () => {
+    expect(() => provideEncoreCache("", new Keyspaces().operations)).toThrow(/member key/);
+  });
+});
+
+/** A driver whose config names `member` (empty: none named). */
+function driverOf(member: string): EncoreCacheDriver {
+  return new EncoreCacheDriver(
+    buildConfig(CacheConfig, { values: { driver: "encore", encore: { member } } }),
+    new SharedCacheNamespaceDriver(),
+    new ManualClock(),
+    new LocalCacheLockDriver(),
+    new NoneCacheMetricsDriver(),
+  );
+}
+
+describe("one Encore cache slot per member (STA-2949)", () => {
+  afterEach(() => {
+    ENCORE_CACHE.members.clear();
+  });
+
+  it("keeps each member on its own keyspaces when two members provide calls in one process", async () => {
+    const shop = new Keyspaces();
+    const billing = new Keyspaces();
+    provideEncoreCache("shop", shop.operations);
+    provideEncoreCache("billing", billing.operations);
+    await driverOf("shop").put(CacheKey.of(Product, "prd_1"), "shop value", TEN_MINUTES);
+    await driverOf("billing").put(CacheKey.of(Product, "prd_1"), "billing value", TEN_MINUTES);
+    expect([...shop.values.values()].join()).toContain("shop value");
+    expect([...shop.values.values()].join()).not.toContain("billing value");
+    expect([...billing.values.values()].join()).toContain("billing value");
+    expect([...billing.values.values()].join()).not.toContain("shop value");
+  });
+
+  it("keeps the first member's slot when a later member provides its calls", async () => {
+    const shop = new Keyspaces();
+    provideEncoreCache("shop", shop.operations);
+    provideEncoreCache("billing", new Keyspaces().operations);
+    await driverOf("shop").put(CacheKey.of(Product, "prd_1"), "kept", TEN_MINUTES);
+    expect(shop.values.size).toBe(1);
+  });
+
+  it("refuses to choose when several members provided calls and config names none", () => {
+    provideEncoreCache("shop", new Keyspaces().operations);
+    provideEncoreCache("billing", new Keyspaces().operations);
+    expect(() => driverOf("")).toThrow(/cache\.encore\.member/);
+  });
+
+  it("refuses a named member that provided no calls", () => {
+    provideEncoreCache("shop", new Keyspaces().operations);
+    expect(() => driverOf("billing")).toThrow(/`billing`/);
+  });
+
+  it("runs on the only member's calls when config names none, as a one-member app does", async () => {
+    const shop = new Keyspaces();
+    provideEncoreCache("shop", shop.operations);
+    await driverOf("").put(CacheKey.of(Product, "prd_1"), "only", TEN_MINUTES);
+    expect(shop.values.size).toBe(1);
   });
 });

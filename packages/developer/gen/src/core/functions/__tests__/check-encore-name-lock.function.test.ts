@@ -6,7 +6,10 @@
  *          changed too (a renamed event) is paired by its class; an event version bump and a removal pass.
  * Boundary: test only; hand-built manifests.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); ADR 0305 (rule 5); STA-2933.
+ *          A keyspace the app declares itself (STA-2949) locks its pattern, with a fix that adopts it declared
+ *          elsewhere, and may move to another cluster.
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); ADR 0305 (rule 5); STA-2933;
+ *                     STA-2949.
  */
 import type { EncoreResource, StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -126,6 +129,35 @@ describe("checkEncoreNameLock", () => {
     expect(
       checkEncoreNameLock(shop([...LOCKED, strict]), shop([...LOCKED, shared]), new Map()),
     ).toEqual([]);
+  });
+
+  it("locks the pattern of a keyspace the app declares itself, and lets it move cluster (STA-2949)", () => {
+    const app: EncoreResource = {
+      kind: "keyspace",
+      subject: "signup",
+      name: "tenancy/signup/:bucket/:key/:window",
+      adopted: true,
+      declared: "elsewhere",
+      cluster: "academorix",
+    };
+    const locked = [...LOCKED, app];
+    const renamed = checkEncoreNameLock(
+      shop(locked),
+      shop([...LOCKED, { ...app, name: "tenancy/sign-up/:bucket/:key/:window" }]),
+      new Map(),
+    );
+    expect(renamed.map((error) => [error.code, error.subject])).toEqual([
+      ["identity_changed", "keyspace signup"],
+    ]);
+    expect(renamed[0]?.fix).toBe(
+      'keep it with `encore: { keyspaces: { "signup": { name: "tenancy/signup/:bucket/:key/:window", cluster: "academorix", declared: "elsewhere" } } }` in defineService',
+    );
+    const moved = checkEncoreNameLock(
+      shop(locked),
+      shop([...LOCKED, { ...app, cluster: "academorix-strict" }]),
+      new Map(),
+    );
+    expect(moved).toEqual([]);
   });
 
   it("fails a changed database name, with a fix that adopts the locked one", () => {

@@ -10,8 +10,10 @@
  *           (`encore_name_invalid`). Once written, a name is locked in the manifest like any identity.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: locked identities and `@Renamed`); ADR 0091 (the generated Encore
- *                     app); STA-2933; STA-2935 (the cache cluster and keyspaces, buckets and secrets).
+ *                     app); STA-2933; STA-2935 (the cache cluster and keyspaces, buckets and secrets); STA-2949 (the app's
+ *                     own keyspaces).
  */
+import type { EncoreAppKeyspace } from "#core/types/encore-app-keyspace.type";
 import type { EncoreCluster } from "#core/types/encore-cluster.type";
 
 /** The Encore names a service adopts from an existing Encore app. */
@@ -42,9 +44,11 @@ export type EncoreNames = {
   readonly cluster?: EncoreCluster;
   /**
    * Cache keyspace key patterns by subject: `cache.entries` (a `StringKeyspace`) and `cache.sets` (a
-   * `StringSetKeyspace`), each with exactly one `:key` segment (`"academorix/entries/:key"`).
+   * `StringSetKeyspace`), each with exactly one `:key` segment (`"academorix/entries/:key"`); and, under any other
+   * subject, a keyspace the app declares itself (`{ name, cluster, declared: "elsewhere" }`), kept beside the
+   * generated cache on the cluster it names and locked, never declared by gen (STA-2949).
    */
-  readonly keyspaces?: Readonly<Record<string, string>>;
+  readonly keyspaces?: Readonly<Record<string, string | EncoreAppKeyspace>>;
   /** Bucket names by subject: a bucket's key (`catalogue.product_images`). */
   readonly buckets?: Readonly<Record<string, string>>;
   /**

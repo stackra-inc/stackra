@@ -214,7 +214,10 @@ Every driver also reads `jitter`, `fill.wait` and `fill.poll`, and takes the `Ca
 - `encore`: runway `config.cache.driver: encore` makes gen declare a `CacheCluster` and two keyspaces in
   `stackra-encore/<member>/cache.ts` (names adoptable, `defineService({ encore: { cluster, keyspaces } })`; an adopted cluster states its eviction policy,
   or is declared elsewhere in the app and shared); the driver
-  runs on them and refuses to start without them. `add` is Encore's `setIfNotExists`. A set is a member set whose
+  runs on them and refuses to start without them. The generated file hands its calls under the member key, one slot
+  per member, so two members in one process never share keyspaces: `cache.encore.member` names the member a driver
+  runs on, and when it is empty the only member that provided calls is used (several and none named is refused).
+  `add` is Encore's `setIfNotExists`. A set is a member set whose
   members carry their instant (`<instant>:<key>`); an add drops dead members and keeps the set for its longest live
   member (an add reads the set again after its write and extends it while a concurrent add left it shorter than a live
   member), so `forget` and `forgetTag` read one set and never scan.

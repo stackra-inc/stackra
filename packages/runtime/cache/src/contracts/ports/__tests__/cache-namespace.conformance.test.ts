@@ -38,7 +38,7 @@ import { WorkersCacheDriver } from "#worker/drivers/workers-cache.driver";
 /** The Encore keyspaces the `encore` driver runs on, as plain maps (no cluster runs). */
 const encoreEntries = new Map<string, string>();
 const encoreSets = new Map<string, Set<string>>();
-provideEncoreCache({
+provideEncoreCache("conformance", {
   get: async (key) => encoreEntries.get(key),
   set: async (key, text) => {
     encoreEntries.set(key, text);

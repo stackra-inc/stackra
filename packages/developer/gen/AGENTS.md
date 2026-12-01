@@ -196,7 +196,9 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
 - Encore cache, secrets and buckets (STA-2935): `emitEncoreCache` (`cache.ts`: one `CacheCluster` and the
   `cache.entries` / `cache.sets` keyspaces, handed to `provideEncoreCache`; the cluster takes the policy its manifest
   row locks, never an assumed one for an adopted cluster, and a cluster adopted `declared: "elsewhere"` is referenced
-  with `CacheCluster.named`, never declared twice in one app) is written only when runway selects
+  with `CacheCluster.named`, never declared twice in one app; the calls go under the member key, one slot per member;
+  a keyspace the app declares itself, `keyspaces: { "<subject>": { name, cluster, declared: "elsewhere" } }`, is a
+  locked manifest row only and is never written here, STA-2949) is written only when runway selects
   `config.cache.driver: encore` (`usesEncoreCache`); `emitEncoreSecrets` (`secrets.ts`: one top-level `secret()` per
   `encoreSecretNames`, handed to `provideEncoreSecrets`) only when runway selects `config.secrets.store: encore`, because
   Encore refuses to deploy while a declared secret is unset; `emitEncoreBuckets` (`buckets.ts`: one `Bucket` per

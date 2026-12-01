@@ -5,9 +5,10 @@
  * Boundary: a type only. `kind` is `service`, `database`, `topic`, `subscription`, `cron`, `cluster`, `keyspace`,
  *           `bucket` or `secret`;
  *           `adopted` marks a name written in `defineService({ encore })` rather than derived; a `cluster` row also locks
- *           its `evictionPolicy`, or records that the app declares it elsewhere (`declared`).
+ *           its `evictionPolicy`, or records that the app declares it elsewhere (`declared`); a `keyspace` row the app
+ *           declares elsewhere also records its `cluster`.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decisions 20 and 22); STA-2933; STA-2935.
+ * Governing contract: ADR 0294 (decisions 20 and 22); STA-2933; STA-2935; STA-2949.
  */
 
 /** One locked Encore resource of a service. */
@@ -30,6 +31,11 @@ export type EncoreResource = {
    * reconfigure the existing cluster. Absent on a cluster declared elsewhere.
    */
   readonly evictionPolicy?: string;
-  /** A `cluster` row the app declares elsewhere: the service references it (`CacheCluster.named`), never declares it. */
+  /**
+   * A `cluster` or `keyspace` row the app declares elsewhere: a cluster the service references
+   * (`CacheCluster.named`), a keyspace the app's own code declares (STA-2949); gen declares neither.
+   */
   readonly declared?: "elsewhere";
+  /** A `keyspace` row declared elsewhere: the `CacheCluster` it lives on. */
+  readonly cluster?: string;
 };

@@ -25,7 +25,7 @@ const entries = new StringKeyspace<string>(cacheCluster, { keyPattern: "billing/
 const sets = new StringSetKeyspace<string>(cacheCluster, { keyPattern: "billing/cache-sets/:key" });
 
 // The `encore` cache driver of @stackra/cache runs on these calls; every generated Encore file imports this one first.
-provideEncoreCache({
+provideEncoreCache("billing", {
   get: (key) => entries.get(key),
   set: (key, text, milliseconds) => entries.set(key, text, { expiry: expireIn(milliseconds) }),
   setIfNotExists: async (key, text, milliseconds) => {

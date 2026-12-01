@@ -9,7 +9,10 @@
  *          `encore` value not written inline and two resources on one name are refused; a package or an app gets no section.
  * Boundary: test only; runs on the IR fixtures and the manifests built from them.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); STA-2933; STA-2935.
+ *          Keyspaces the app declares itself (STA-2949) are locked rows with their cluster beside the generated ones,
+ *          never refused as unknown; one on a generated subject, not declared elsewhere, with a bad pattern or cluster,
+ *          or sharing a pattern with another keyspace on its cluster is refused.
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 20 and 22); STA-2933; STA-2935; STA-2949.
  */
 import type { EncoreNames } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -42,6 +45,30 @@ const STATEMENTS: DeclaredClass = {
 /** The section and refusals of `ir`, over the manifest built from it. */
 function resourcesOf(ir: MemberIR): ReturnType<typeof encoreResourcesOf> {
   return encoreResourcesOf(ir, buildManifest(ir).manifest);
+}
+
+/** The refusals of an `encore` cache service listing `keyspaces`, as code and subject (STA-2949). */
+function appKeyspaceRefusals(keyspaces: unknown): string[][] {
+  return resourcesOf({
+    ...PRODUCER_IR,
+    runwayConfig: { production: { cache: { driver: "encore" } } },
+    encore: { keyspaces } as unknown as EncoreNames,
+  }).errors.map((error) => [error.code, error.subject]);
+}
+
+/** The refusals of a generated cache beside an app keyspace on `cluster` with the entries' pattern (STA-2949). */
+function keyspaceCollisions(cluster: string): string[][] {
+  return resourcesOf({
+    ...PRODUCER_IR,
+    runwayConfig: { production: { cache: { driver: "encore" } } },
+    encore: {
+      cluster: { name: "academorix", declared: "elsewhere" },
+      keyspaces: {
+        "cache.entries": "pay/entries/:key",
+        mirror: { name: "pay/entries/:key", cluster, declared: "elsewhere" },
+      },
+    },
+  }).errors.map((error) => [error.code, error.subject]);
 }
 
 describe("encoreResourcesOf", () => {
@@ -256,7 +283,11 @@ describe("encoreResourcesOf", () => {
       ["encore_name_invalid", "encore.cluster.evictionPolicy"],
     ]);
     expect(
-      refused({ name: "academorix", declared: "elsewhere", evictionPolicy: "noeviction" }),
+      refused({
+        name: "academorix",
+        declared: "elsewhere",
+        evictionPolicy: "noeviction",
+      }),
     ).toEqual([["encore_name_invalid", "encore.cluster.evictionPolicy"]]);
     expect(refused({ name: "academorix", declared: "here" })).toEqual([
       ["encore_name_invalid", "encore.cluster.declared"],
@@ -305,6 +336,111 @@ describe("encoreResourcesOf", () => {
       ["encore_name_invalid", "keyspace cache.sets"],
       ["encore_name_invalid", "secret PAY_EVENTS_SIGNING_KEY"],
     ]);
+  });
+
+  it("keeps the app's own keyspaces beside the generated cache, each on the cluster it names (STA-2949)", () => {
+    const { section, errors } = resourcesOf({
+      ...PRODUCER_IR,
+      runwayConfig: { production: { cache: { driver: "encore" } } },
+      encore: {
+        cluster: { name: "academorix", declared: "elsewhere" },
+        keyspaces: {
+          "cache.entries": "pay/entries/:key",
+          signup: {
+            name: "tenancy/signup/:bucket/:key/:window",
+            cluster: "academorix-strict",
+            declared: "elsewhere",
+          },
+          idempotency: {
+            name: "pay/idem/:tenant/:op/:key",
+            cluster: "academorix",
+            declared: "elsewhere",
+          },
+        },
+      },
+    });
+    expect(errors).toEqual([]);
+    expect(section?.resources.filter((row) => row.kind === "keyspace")).toEqual([
+      { kind: "keyspace", subject: "cache.entries", name: "pay/entries/:key", adopted: true },
+      { kind: "keyspace", subject: "cache.sets", name: "pay/cache-sets/:key" },
+      {
+        kind: "keyspace",
+        subject: "idempotency",
+        name: "pay/idem/:tenant/:op/:key",
+        adopted: true,
+        declared: "elsewhere",
+        cluster: "academorix",
+      },
+      {
+        kind: "keyspace",
+        subject: "signup",
+        name: "tenancy/signup/:bucket/:key/:window",
+        adopted: true,
+        declared: "elsewhere",
+        cluster: "academorix-strict",
+      },
+    ]);
+    // The cluster stays the one the app declares: referenced, never re-declared or renamed.
+    expect(section?.resources.find((row) => row.kind === "cluster")).toEqual({
+      kind: "cluster",
+      subject: "cache",
+      name: "academorix",
+      adopted: true,
+      declared: "elsewhere",
+    });
+  });
+
+  it("records the app's own keyspaces for a service that runs no encore cache driver (STA-2949)", () => {
+    const { section, errors } = resourcesOf({
+      ...PRODUCER_IR,
+      encore: {
+        keyspaces: {
+          codes: {
+            name: "files/upload/:token",
+            cluster: "academorix-strict",
+            declared: "elsewhere",
+          },
+        },
+      },
+    });
+    expect(errors).toEqual([]);
+    expect(section?.resources.filter((row) => ["cluster", "keyspace"].includes(row.kind))).toEqual([
+      {
+        kind: "keyspace",
+        subject: "codes",
+        name: "files/upload/:token",
+        adopted: true,
+        declared: "elsewhere",
+        cluster: "academorix-strict",
+      },
+    ]);
+  });
+
+  it("refuses an app keyspace on a generated subject, not declared elsewhere, or with a bad pattern or cluster (STA-2949)", () => {
+    const good = { name: "pay/idem/:op/:key", cluster: "academorix", declared: "elsewhere" };
+    expect(appKeyspaceRefusals({ "cache.sets": good })).toEqual([
+      ["encore_name_invalid", "encore.keyspaces.cache.sets"],
+    ]);
+    expect(appKeyspaceRefusals({ idem: { ...good, declared: "here" } })).toEqual([
+      ["encore_name_invalid", "encore.keyspaces.idem.declared"],
+    ]);
+    expect(appKeyspaceRefusals({ idem: { ...good, name: "pay/idem" } })).toEqual([
+      ["encore_name_invalid", "encore.keyspaces.idem.name"],
+    ]);
+    expect(appKeyspaceRefusals({ idem: { ...good, cluster: "Academorix" } })).toEqual([
+      ["encore_name_invalid", "encore.keyspaces.idem.cluster"],
+    ]);
+    // A string keeps naming only the generated keyspaces: any other subject is still unknown.
+    expect(appKeyspaceRefusals({ idem: "pay/idem/:key" })).toEqual([
+      ["encore_name_unknown", "encore.keyspaces.idem"],
+    ]);
+  });
+
+  it("refuses two keyspaces with one pattern on one cluster, and passes it on two clusters (STA-2949)", () => {
+    expect(keyspaceCollisions("academorix")).toEqual([
+      ["encore_name_collision", "keyspace mirror"],
+    ]);
+    expect(keyspaceCollisions("academorix-strict")).toEqual([]);
   });
 
   it("writes no section for a package or an app", () => {
