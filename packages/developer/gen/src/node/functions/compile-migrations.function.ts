@@ -18,6 +18,11 @@
  *          It also returns the ADR 0159 class of every migration (`classifyMigrations`, STA-2866): a banned statement
  *          is refused (`migration_banned`) unless its migration is released, in `RELEASED_BANNED_MIGRATIONS` or named
  *          by the committed lock, since a database may already have applied it.
+ *          A module's adopted history (`readAdoptedMigrations`, STA-2936: the applied raw-SQL files of
+ *          `src/modules/<key>/database/applied/`) heads the stream before every compiled migration, byte for byte and
+ *          never compiled, so the compiled ones number after its highest version; it is locked like the rest, and its
+ *          statements are released (a database already ran them). It returns the paths of those files (`adopted`), which
+ *          `generate` copies to Encore unchanged.
  * Boundary: imports the migration and macro files (Node 24 strips their types; `loadSourceModule` strips those of a
  *           package installed from the registry into `.stackra/cache`) and the member's `@stackra/database`, resolved
  *           from the member root so the migration classes and the compiler share one kind registry. Writes nothing
@@ -31,7 +36,8 @@
  * Runtime: node
  * Governing contract: ADR 0159 (decisions 1 to 3, as amended 2026-10-23 and 2026-10-24); ADR 0294 (decision 20: a
  *                     Postgres schema per module); ADR 0220 and data-layer gap db5 (the append-only revoke, stackra-256);
- *                     STA-2160 (frozen migrations: locked in the manifest).
+ *                     STA-2160 (frozen migrations: locked in the manifest); ADR 0159 amendment of 2026-11-30 and
+ *                     STA-2936 (an adopted history).
  */
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -63,6 +69,7 @@ import type { OwnMacro } from "#core/types/own-macro.type";
 import { dependencyPath } from "#node/functions/dependency-path.function";
 import { loadSourceModule } from "#node/functions/load-source-module.function";
 import { migrationSha256 } from "#node/functions/migration-sha256.function";
+import { readAdoptedMigrations } from "#node/functions/read-adopted-migrations.function";
 
 /** The part of `@stackra/database` the target calls. */
 interface DatabaseEntry {
@@ -91,6 +98,8 @@ interface CompiledMigrations {
   readonly lock?: readonly LockedMigration[];
   /** The ADR 0159 class of every migration (STA-2866); absent when the run is refused. */
   readonly safety?: MigrationSafety;
+  /** The paths of the adopted history's files in `files`, which are written as they are (STA-2936). */
+  readonly adopted?: readonly string[];
 }
 
 /** The specifiers a migration may import: the frozen-snapshot rule of ADR 0159 (0305 note). */
@@ -183,6 +192,10 @@ export async function compileMigrations(
 ): Promise<CompiledMigrations> {
   const locked = options.locked ?? [];
   const lockedIds = new Set(locked.map((entry) => entry.id));
+  // The applied history a module adopts heads the stream as it is (STA-2936).
+  const adopted = readAdoptedMigrations(root, ir);
+  if (adopted.errors.length > 0) return { files: [], errors: adopted.errors };
+  const adoptedIds = new Set(adopted.units.map((unit) => unit.id));
   const found: FoundMigration[] = [];
   const macroFiles: { readonly path: string; readonly owner: string }[] = [];
   const ownMacros: OwnMacro[] = [];
@@ -304,7 +317,7 @@ export async function compileMigrations(
   const blueprint = ir.layout === "service" ? emitBlueprintMacros(ownMacros) : [];
   // No migration left: a lock that still names one is refused, since a database may have applied it. Otherwise an
   // empty classification, so runway can tell "nothing to ship" from "gen has not run" (STA-2866).
-  if (found.length === 0) {
+  if (found.length === 0 && adopted.units.length === 0) {
     const missing = checkMigrationLock(locked, []);
     return missing.length > 0
       ? { files: [], errors: missing }
@@ -490,28 +503,48 @@ export async function compileMigrations(
   errors.push(
     ...checkMigrationLock(
       locked.filter((entry) => !failed.has(entry.id)),
-      units,
+      [...adopted.units, ...units],
     ),
   );
   if (errors.length > 0) return { files: [], errors, warnings };
-  const { ordered, errors: orderErrors } = orderMigrations(
-    units,
-    locked.map((entry) => entry.id),
+  // An `after` id of the adopted history is met by its place at the head of the stream.
+  const { ordered: compiledOrder, errors: orderErrors } = orderMigrations(
+    units.map((unit) =>
+      unit.after.some((id) => adoptedIds.has(id))
+        ? { ...unit, after: unit.after.filter((id) => !adoptedIds.has(id)) }
+        : unit,
+    ),
+    locked.map((entry) => entry.id).filter((id) => !adoptedIds.has(id)),
   );
   if (orderErrors.length > 0) return { files: [], errors: orderErrors, warnings };
+  const ordered = [...adopted.units, ...compiledOrder];
   // Each statement's ADR 0159 class; a banned one is refused unless its migration is released: frozen in
   // `RELEASED_BANNED_MIGRATIONS` or named by the committed lock (STA-2866).
   const { safety, errors: safetyErrors } = classifyMigrations(
     ordered,
-    new Set([...RELEASED_BANNED_MIGRATIONS, ...lockedIds]),
+    new Set([...RELEASED_BANNED_MIGRATIONS, ...lockedIds, ...adoptedIds]),
   );
+  const files = emitMigrations(ordered);
   return safetyErrors.length > 0
     ? { files: [], errors: safetyErrors, warnings }
     : {
-        files: [...emitMigrations(ordered), ...blueprint],
+        files: [...files, ...blueprint],
         errors: [],
         warnings,
         lock: ordered.map((unit) => ({ id: unit.id, sha256: unit.sha256 ?? "" })),
         safety,
+        ...(adopted.units.length > 0
+          ? {
+              adopted: files
+                .filter((file) =>
+                  adopted.units.some((unit) =>
+                    [`${unit.adopted?.name}.up.sql`, `${unit.adopted?.name}.down.sql`].some(
+                      (name) => file.path.endsWith(`/${name}`),
+                    ),
+                  ),
+                )
+                .map((file) => file.path),
+            }
+          : {}),
       };
 }

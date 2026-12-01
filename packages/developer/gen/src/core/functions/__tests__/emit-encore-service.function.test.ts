@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from "@stackra/testing";
 
+import { buildManifest } from "#core/functions/build-manifest.function";
 import { emitEncoreService } from "#core/functions/emit-encore-service.function";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 
@@ -17,6 +18,13 @@ describe(emitEncoreService, () => {
     expect(file?.path).toBe("stackra-encore/commerce/encore.service.ts");
     expect(file?.content).toContain('import { Service } from "encore.dev/service";');
     expect(file?.content).toContain('export default new Service("commerce");');
+  });
+
+  it("names the service as the manifest locks or adopts it (STA-2933)", () => {
+    const ir = { ...COMMERCE_IR, encore: { service: "orders" } };
+    expect(emitEncoreService(ir, buildManifest(ir).manifest)?.content).toContain(
+      'export default new Service("orders");',
+    );
   });
 
   it("writes none for a package or an app", () => {

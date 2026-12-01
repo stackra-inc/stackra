@@ -30,7 +30,7 @@ A new machine needs only this repository, a few logins and the commands below. N
 | a `figentra/secrets` clone with an `agents` folder        | clone it to `~/.stackra/secrets`                        |
 | `aws sts get-caller-identity --profile bedrock` works     | `aws sso login --profile bedrock`                       |
 | `claude` and `opencode` on `PATH`                         | install them (step 4)                                   |
-| `pnpm exec fflow check` clean                             | `pnpm spec:sync`                                        |
+| `pnpm agents:check` clean                                 | `pnpm agents:sync`                                      |
 | `.mcp.json` present (warning only)                        | step 6                                                  |
 
 Doctor prints a ✔ / ✖ / ! line per check with the fix beneath each failure, and exits 1 if any required check fails. It runs only non-secret status commands and never prints a value.

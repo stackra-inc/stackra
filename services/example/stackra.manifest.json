@@ -38,5 +38,15 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "example",
+        "class": "ExampleModule"
+      }
+    ]
+  },
   "schemas": {}
 }

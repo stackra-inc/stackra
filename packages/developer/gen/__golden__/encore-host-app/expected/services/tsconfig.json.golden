@@ -1,0 +1,48 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "paths": {
+      // stackra gen: the `#` imports of this Encore app's Stackra members (Encore's parser reads only these paths); do not edit to the end line
+      "#config/*": [
+        "./shop/src/config/*.ts",
+        "./shop/src/config/*.tsx"
+      ],
+      "#contracts/*": [
+        "./shop/src/contracts/*.ts",
+        "./shop/src/contracts/*.tsx"
+      ],
+      "#core/*": [
+        "./shop/src/core/*.ts",
+        "./shop/src/core/*.tsx"
+      ],
+      "#modules/*": [
+        "./shop/src/modules/*.ts",
+        "./shop/src/modules/*.tsx"
+      ],
+      "#native/*": [
+        "./shop/src/native/*.ts",
+        "./shop/src/native/*.tsx"
+      ],
+      "#node/*": [
+        "./shop/src/node/*.ts",
+        "./shop/src/node/*.tsx"
+      ],
+      "#react/*": [
+        "./shop/src/react/*.ts",
+        "./shop/src/react/*.tsx"
+      ],
+      "#testing/*": [
+        "./shop/src/testing/*.ts",
+        "./shop/src/testing/*.tsx"
+      ],
+      // stackra gen: end of the Stackra members' `#` imports
+      // The existing app keeps its own aliases; gen adds its block above them.
+      "~encore/*": ["./encore.gen/*"]
+    }
+  },
+  "exclude": ["node_modules", "encore.gen/internal", ".encore"]
+}

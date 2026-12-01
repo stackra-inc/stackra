@@ -1,0 +1,6 @@
+import { defineService } from "@stackra/contracts";
+
+import { NAMES } from "./encore-names";
+
+// The adopted names live in a shared constant gen cannot read without running the config: refused, never dropped.
+export default defineService({ encore: NAMES });

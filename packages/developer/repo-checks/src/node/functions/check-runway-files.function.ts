@@ -10,7 +10,8 @@
  * Boundary: pure apart from `read` and `readManifest`; `runway` is the built `@stackra/runway` entry (or a fake).
  *           Errors other than `RunwayInvalidError` propagate.
  * Runtime: node
- * Governing contract: ADR 0296 (and its amendment of 2026-11-26, STA-2844); STA-2798.
+ *          A service member inside a product folder and a deployed integration are placed by `members` (STA-2936).
+ * Governing contract: ADR 0296 (and its amendment of 2026-11-26, STA-2844); STA-2798; STA-2936.
  */
 import { parseDocument } from "yaml";
 
@@ -22,8 +23,9 @@ import type { RuntimeOnlyFieldShape } from "#node/types/runtime-only-field-shape
  * The runway-file findings.
  *
  * @param input - the runway `files`, `read` for their text, the `runway` API, the service member keys `services` and
- *                `readManifest` for a member's parsed `stackra.manifest.json` (`undefined` when it has none), and the
- *                repository's runtime-only fields `runtimeOnly` (none when omitted).
+ *                `readManifest` for a member's parsed `stackra.manifest.json` (`undefined` when it has none), the
+ *                repository's runtime-only fields `runtimeOnly` (none when omitted), and the member folders `members`
+ *                that place a nested runway file (`runwayKindOf`; none when omitted).
  * @example
  * checkRunwayFiles({ files: ["runway.yaml"], read, runway, services: ["notes"] });
  */
@@ -34,13 +36,14 @@ export function checkRunwayFiles(input: {
   readonly services: readonly string[];
   readonly readManifest?: (path: string) => unknown;
   readonly runtimeOnly?: readonly RuntimeOnlyFieldShape[];
+  readonly members?: readonly string[];
 }): string[] {
-  const { files, read, runway, services, readManifest, runtimeOnly = [] } = input;
+  const { files, read, runway, services, readManifest, runtimeOnly = [], members = [] } = input;
   const out: string[] = [];
   let root: unknown;
   const parsedServices: [file: string, runway: unknown][] = [];
   for (const file of files) {
-    const kind = runwayKindOf(file);
+    const kind = runwayKindOf(file, members);
     if (!kind) {
       out.push(
         `${file}: no runway kind applies here; a runway file sits at the repository root or at a member root (ADR 0296)`,

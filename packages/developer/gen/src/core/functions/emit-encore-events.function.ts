@@ -10,7 +10,9 @@
  *          typed listeners; a local listener of the service's own integration event gets one on its own topic too
  *          (STA-1302), so the broker driver still delivers it once, after commit.
  * Boundary: pure; reads the manifest's integration events (hosted packages' included, as the outbox publishes them)
- *           and `ir.publishers`. A producer read from a contract package gets no subscription: its events reach the
+ *           and `ir.publishers`; which subscriptions a service holds is `encoreSubscriptionsOf`'s, and every topic and
+ *           subscription is named by `encoreNameOf`, so a name the manifest locks or adopts is the one Encore gets
+ *           (STA-2933). A producer read from a contract package gets no subscription: its events reach the
  *           service through the generated inbox (`emitInbox`, ADR 0511 decisions 14 and 18). No producer is edited to add a subscriber: the relay service imports each producer's
  *           generated topic, so a new publishing service is heard on the relay's next gen run. A wire name two
  *           publishers share is subscribed once (the first, by service key). Delivery is at least once; the inbox
@@ -24,29 +26,19 @@
  *                     are drivers); ADR 0078 (decisions 2 to 4: inbox deduplication).
  */
 import type { StackraManifest } from "@stackra/contracts";
-import { camelCase, kebabCase } from "@stackra/support";
+import { camelCase } from "@stackra/support";
 
 import { BROKER_MESSAGE_IMPORT } from "#core/constants/broker-message-import.constant";
-import { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
+import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
+import { encoreSubscriptionsOf } from "#core/functions/encore-subscriptions-of.function";
 import { generatedHeader } from "#core/functions/generated-header.function";
-import { serviceManifest } from "#core/functions/service-manifest.function";
+import { integrationWireNames } from "#core/functions/integration-wire-names.function";
+import type { EncoreTopicSource } from "#core/types/encore-topic-source.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
-
-/** The integration event wire names a manifest publishes, sorted. */
-function wireNames(manifest: StackraManifest): string[] {
-  return [
-    ...new Set(
-      (manifest.events ?? [])
-        .filter((event) => event.kind === "integration" && typeof event["name"] === "string")
-        .map((event) => String(event["name"])),
-    ),
-    // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
-  ].sort();
-}
 
 /** The snake_case stem of a wire name: `orders.order.paid.v1` → `orders_order_paid_v1`. */
 function stem(wire: string): string {
@@ -90,7 +82,7 @@ function inboxPreamble(ir: MemberIR, imports: readonly string[]): string[] {
 export function emitEncoreEvents(ir: MemberIR, manifest: StackraManifest): GeneratedFile[] {
   if (ir.layout !== "service") return [];
   const files: GeneratedFile[] = [];
-  const own = wireNames(manifest);
+  const own = integrationWireNames(manifest);
   if (own.length > 0) {
     const header = generatedHeader({
       from: "stackra.manifest.json (the integration events)",
@@ -111,7 +103,7 @@ export function emitEncoreEvents(ir: MemberIR, manifest: StackraManifest): Gener
         "",
         ...own.flatMap((wire) => [
           `/** The \`${wire}\` integration event. */`,
-          `export const ${topicConst(wire)} = new Topic<BrokerMessage>(${JSON.stringify(`${kebabCase(ir.member)}-event-${kebabCase(stem(wire))}`)}, {`,
+          `export const ${topicConst(wire)} = new Topic<BrokerMessage>(${JSON.stringify(encoreNameOf(manifest, "topic", wire))}, {`,
           '  deliveryGuarantee: "at-least-once",',
           "});",
           "",
@@ -128,39 +120,26 @@ export function emitEncoreEvents(ir: MemberIR, manifest: StackraManifest): Gener
     });
   }
 
-  const relaySubscribed = emitRelay(ir, own, files);
-  emitSubscriptions(ir, manifest, relaySubscribed, files);
+  const plan = encoreSubscriptionsOf(ir, manifest);
+  if (plan.relay !== undefined) files.push(relayFile(ir, manifest, plan.relay.sources));
+  if (plan.typed.length > 0) files.push(subscriptionsFile(ir, manifest, plan.typed));
   return files;
 }
 
-/** Writes `relay.ts` for a service with a relay listener; returns the wire names it subscribes to. */
-function emitRelay(ir: MemberIR, own: readonly string[], files: GeneratedFile[]): Set<string> {
-  const seen = new Set<string>();
-  if (
-    !ir.classes.some((declared) => declared.kind === "listener" && declared.handle?.relay === true)
-  )
-    return seen;
-  // Own topics from `./events`, each sibling's from its generated events file; first publisher of a wire name wins.
-  const sources = [
-    ...(own.length > 0 ? [{ from: "./events", wires: own }] : []),
-    ...(ir.publishers ?? [])
-      .filter((publisher) => publisher.member !== ir.member)
-      .map((publisher) => ({
-        from: `../../../${publisher.folder}/${encoreServiceFolder(publisher.member)}/events`,
-        wires: wireNames(publisher.manifest),
-      })),
-  ];
-  const imports: string[] = [];
-  const subscribed: string[] = [];
-  for (const { from, wires } of sources) {
-    const fresh = wires.filter((wire) => !seen.has(wire));
-    if (fresh.length === 0) continue;
-    for (const wire of fresh) seen.add(wire);
-    imports.push(`import { ${fresh.map(topicConst).join(", ")} } from ${JSON.stringify(from)};`);
-    subscribed.push(...fresh);
-  }
-  if (subscribed.length === 0) return seen;
-  const subscription = `${kebabCase(ir.member)}-relay`;
+/** The import line of each topic source. */
+function importsOf(sources: readonly EncoreTopicSource[]): string[] {
+  return sources.map(
+    ({ from, wires }) =>
+      `import { ${wires.map(topicConst).join(", ")} } from ${JSON.stringify(from)};`,
+  );
+}
+
+/** `relay.ts`: one subscription per integration topic of the product, into the inbox. */
+function relayFile(
+  ir: MemberIR,
+  manifest: StackraManifest,
+  sources: readonly EncoreTopicSource[],
+): GeneratedFile {
   const header = generatedHeader({
     from: "stackra.manifest.json of this service and of every publishing service beside it",
     purpose: `the relay subscriptions of ${ir.package}: every integration topic of the product, into its inbox.`,
@@ -169,77 +148,35 @@ function emitRelay(ir: MemberIR, own: readonly string[], files: GeneratedFile[])
       "the envelope to the relays (and to any typed listener of it); a new publisher is heard on the next gen run.",
     runtime: "node",
   });
-  files.push({
+  return {
     path: `${encoreServiceFolder(ir.member)}/relay.ts`,
     content: [
       header,
-      ...inboxPreamble(ir, imports),
-      ...subscribed.flatMap((wire) => [
-        `/** Relays \`${wire}\`. */`,
-        `export const ${topicConst(wire)}Relay = new Subscription(${topicConst(wire)}, ${JSON.stringify(subscription)}, {`,
-        "  handler: receive,",
-        "});",
-        "",
-      ]),
+      ...inboxPreamble(ir, importsOf(sources)),
+      ...sources
+        .flatMap((source) => source.wires)
+        .flatMap((wire) => [
+          `/** Relays \`${wire}\`. */`,
+          `export const ${topicConst(wire)}Relay = new Subscription(${topicConst(wire)}, ${JSON.stringify(encoreNameOf(manifest, "subscription", `relay ${wire}`))}, {`,
+          "  handler: receive,",
+          "});",
+          "",
+        ]),
     ].join("\n"),
-  });
-  return seen;
+  };
 }
 
 /**
- * Writes `subscriptions.ts` for a service whose listeners take a `#stackra/clients/<service>` event, or one of its own
- * integration events: one `Subscription` per consumed wire name on the producer's generated topic (its own from
+ * `subscriptions.ts`: one `Subscription` per consumed wire name on the producer's generated topic (its own from
  * `./events`, STA-1302), into the inbox, which runs the typed listeners. With the broker `EventPublisher` driver the
  * outbox publishes only to the topic, so without the own-topic subscription a local listener would never run; the
- * inbox claims the event id, so it still runs once, after commit. A wire name the relay already hears, or one the
- * producer's manifest does not publish (a `client_event_unknown` refusal of the clients target), is left out.
+ * inbox claims the event id, so it still runs once, after commit.
  */
-function emitSubscriptions(
+function subscriptionsFile(
   ir: MemberIR,
   manifest: StackraManifest,
-  skip: ReadonlySet<string>,
-  files: GeneratedFile[],
-): void {
-  const byService = new Map<string, Set<string>>();
-  for (const declared of ir.classes) {
-    const event = declared.kind === "listener" ? declared.handle?.event : undefined;
-    if (event === undefined) continue;
-    // An own event (its own module, a hosted package's, or its own client path) is on its own topic.
-    const service = event.from.startsWith(CLIENTS_SPECIFIER)
-      ? event.from.slice(CLIENTS_SPECIFIER.length)
-      : ir.member;
-    // A contract-only producer lives in another app: its events come through the inbox, never a topic (ADR 0511 d14).
-    if (ir.services?.find((candidate) => candidate.member === service)?.package !== undefined)
-      continue;
-    const events = service === ir.member ? manifest.events : serviceManifest(ir, service)?.events;
-    const entry = (events ?? []).find(
-      (candidate) => candidate.kind === "integration" && candidate["class"] === event.name,
-    );
-    const wire = entry?.["name"];
-    if (typeof wire !== "string" || skip.has(wire)) continue;
-    byService.set(service, (byService.get(service) ?? new Set()).add(wire));
-  }
-  if (byService.size === 0) return;
-  // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
-  const services = [...byService].sort(([left], [right]) => (left < right ? -1 : 1));
-  // First consuming import of a wire name wins, as in the relay.
-  const seen = new Set<string>();
-  const imports: string[] = [];
-  const subscribed: string[] = [];
-  for (const [service, wires] of services) {
-    // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
-    const fresh = [...wires].filter((wire) => !seen.has(wire)).sort();
-    if (fresh.length === 0) continue;
-    for (const wire of fresh) seen.add(wire);
-    const folder =
-      ir.services?.find((candidate) => candidate.member === service)?.folder ?? service;
-    const from =
-      service === ir.member
-        ? "./events"
-        : `../../../${folder}/${encoreServiceFolder(service)}/events`;
-    imports.push(`import { ${fresh.map(topicConst).join(", ")} } from ${JSON.stringify(from)};`);
-    subscribed.push(...fresh);
-  }
+  sources: readonly EncoreTopicSource[],
+): GeneratedFile {
   const header = generatedHeader({
     from: "the listeners of integration events (own and #stackra/clients/<service>) and the stackra.manifest.json files",
     purpose: `the typed event subscriptions of ${ir.package}: one per consumed integration event, into its inbox.`,
@@ -248,18 +185,20 @@ function emitSubscriptions(
       "typed listeners of it; the producer is never edited, and a new consumed event is subscribed on the next gen run.",
     runtime: "node",
   });
-  files.push({
+  return {
     path: `${encoreServiceFolder(ir.member)}/subscriptions.ts`,
     content: [
       header,
-      ...inboxPreamble(ir, imports),
-      ...subscribed.flatMap((wire) => [
-        `/** Delivers \`${wire}\` to this service's typed listeners. */`,
-        `export const ${topicConst(wire)}Subscription = new Subscription(${topicConst(wire)}, ${JSON.stringify(`${kebabCase(ir.member)}-${kebabCase(stem(wire))}`)}, {`,
-        "  handler: receive,",
-        "});",
-        "",
-      ]),
+      ...inboxPreamble(ir, importsOf(sources)),
+      ...sources
+        .flatMap((source) => source.wires)
+        .flatMap((wire) => [
+          `/** Delivers \`${wire}\` to this service's typed listeners. */`,
+          `export const ${topicConst(wire)}Subscription = new Subscription(${topicConst(wire)}, ${JSON.stringify(encoreNameOf(manifest, "subscription", wire))}, {`,
+          "  handler: receive,",
+          "});",
+          "",
+        ]),
     ].join("\n"),
-  });
+  };
 }

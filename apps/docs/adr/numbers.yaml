@@ -1630,3 +1630,8 @@
   status: accepted
   owner: claude
   issue: STA-2115
+"0536":
+  slug: stackra-agents-owns-the-spec-gate-and-agent-sync
+  status: proposed
+  owner: claude
+  issue: STA-2941

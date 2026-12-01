@@ -5,7 +5,7 @@ tools: Bash
 model: sonnet
 ---
 
-<!-- generated from .agents/agents/secret-manager.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/secret-manager.md by stackra agents sync — edit the source, not this file -->
 
 # secret-manager
 

@@ -325,6 +325,29 @@ function withSettings(
   };
 }
 
+/** A shop manifest whose locked database is named `name`. */
+const database = (name: string): StackraManifest => ({
+  member: "shop",
+  package: "@acme/shop",
+  version: "1.0.0",
+  encore: { resources: [{ kind: "database", subject: "database", name, class: "ShopModule" }] },
+});
+
+describe("checkIdentityLock Encore names (STA-2933)", () => {
+  it("locks a service's Encore names, with @Renamed of the locked name as the way out", () => {
+    expect(
+      checkIdentityLock(database("orders"), database("shop"), new Map()).map((error) => [
+        error.code,
+        error.subject,
+      ]),
+    ).toEqual([["identity_changed", "database database"]]);
+    expect(
+      checkIdentityLock(database("orders"), database("shop"), new Map([["ShopModule", "orders"]])),
+    ).toEqual([]);
+    expect(checkIdentityLock(database("orders"), database("orders"), new Map())).toEqual([]);
+  });
+});
+
 describe("checkIdentityLock settings (STA-2056)", () => {
   it("refuses a renamed class's new group key, unless @Renamed names the old key", () => {
     const previous = withSettings("orders", [{ path: "note" }]);

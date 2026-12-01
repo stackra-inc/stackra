@@ -1,8 +1,0 @@
-// Turborepo package configuration: extends the root turbo.jsonc and declares this member's tags
-// (tier, category, runtimes; pnpm validate checks them). The package ships data and has no tasks.
-// Owner: release-operations · Secrets: forbidden
-{
-  "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"],
-  "tags": ["tier:lib", "category:developer", "runtime:node"],
-}

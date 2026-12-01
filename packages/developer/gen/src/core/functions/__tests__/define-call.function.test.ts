@@ -22,6 +22,7 @@ describe("defineCall", () => {
       name: "defineApp",
       line: 3,
       argument: { targets: ["Target.Ios"], name: "Acme" },
+      references: [{ path: ["targets", 0], source: "Target.Ios" }],
     });
   });
 

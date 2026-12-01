@@ -88,8 +88,8 @@ import { blockKey } from "#core/functions/block-key.function";
 import { checkCallShape } from "#core/functions/check-call-shape.function";
 import { configKeyOf } from "#core/functions/config-key-of.function";
 import { connectionOf } from "#core/functions/connection-of.function";
-import { cronJobId } from "#core/functions/cron-job-id.function";
 import { deriveEndpoint } from "#core/functions/derive-endpoint.function";
+import { encoreResourcesOf } from "#core/functions/encore-resources-of.function";
 import { driverName } from "#core/functions/driver-name.function";
 import { egressOf } from "#core/functions/egress-of.function";
 import { factoryPairsOf } from "#core/functions/factory-pairs-of.function";
@@ -99,6 +99,7 @@ import { eventName } from "#core/functions/event-name.function";
 import { hostedWebhookEvents } from "#core/functions/hosted-webhook-events.function";
 import { integrationKey } from "#core/functions/integration-key.function";
 import { jsonSchemaOf } from "#core/functions/json-schema-of.function";
+import { memberCronJobId } from "#core/functions/member-cron-job-id.function";
 import { modelEntityFacts } from "#core/functions/model-entity-facts.function";
 import { modelKey } from "#core/functions/model-key.function";
 import { permissionKey } from "#core/functions/permission-key.function";
@@ -114,6 +115,7 @@ import { moduleDependsOn } from "#core/functions/module-depends-on.function";
 import { seedersOf } from "#core/functions/seeders-of.function";
 import { rootModuleOf } from "#core/functions/root-module-of.function";
 import { routeKey } from "#core/functions/route-key.function";
+import { schedulesCronJobId } from "#core/functions/schedules-cron-job-id.function";
 import { sequenceKey } from "#core/functions/sequence-key.function";
 import { settingsOf } from "#core/functions/settings-of.function";
 import { slotOf } from "#core/functions/slot-of.function";
@@ -456,6 +458,10 @@ export function buildManifest(ir: MemberIR): {
       ...(declared.options["endpoint"] !== undefined
         ? { endpoint: declared.options["endpoint"] }
         : {}),
+      // A service converted from an existing Encore app keeps its routes under its adopted root (STA-2933).
+      ...(ir.layout === "service" && typeof ir.encore?.paths?.prefix === "string"
+        ? { prefix: ir.encore.paths.prefix }
+        : {}),
     });
     // Encore binds each path parameter from the input field of that name, so one with no such field cannot build
     // (STA-2063). A shape built on a package's or another service's shape is not read whole here, so it is not checked.
@@ -727,12 +733,15 @@ export function buildManifest(ir: MemberIR): {
       }
     }
 
-  // Cron actions: each locked key is its own Encore CronJob id (ADR 0148 decision 6).
-  const cronIds = new Map<string, string>([["scheduler-schedules", "the stored schedules' tick"]]);
+  // Cron actions: each locked key is its own Encore CronJob id, named after the member (ADR 0148 decision 6; ADR 0091
+  // amendment of 2026-11-30, rule 6), as the emitter writes it.
+  const cronIds = new Map<string, string>([
+    [schedulesCronJobId(ir.member), "the stored schedules' tick"],
+  ]);
   for (const entry of actions) {
     const job = entry["job"] as { readonly cron?: unknown } | undefined;
     if (job?.cron === undefined || typeof entry["key"] !== "string") continue;
-    const id = cronJobId(entry["key"]);
+    const id = memberCronJobId(ir.member, entry["key"]);
     const holder = cronIds.get(id);
     const owner = byName.get(String(entry["class"]));
     if (holder !== undefined && owner !== undefined)
@@ -1505,5 +1514,16 @@ export function buildManifest(ir: MemberIR): {
     ...(settings.entries.length > 0 ? { settings: [...settings.entries] } : {}),
     schemas,
   };
-  return { manifest: manifest as unknown as StackraManifest, errors };
+  // A service's Encore resources and their names, locked like any identity (STA-2933), before the schemas.
+  const encore = encoreResourcesOf(ir, manifest as unknown as StackraManifest);
+  errors.push(...encore.errors);
+  if (encore.section === undefined)
+    return { manifest: manifest as unknown as StackraManifest, errors };
+  const { schemas: written, ...head } = manifest;
+  const full: Entry = {
+    ...head,
+    encore: encore.section as unknown as Json,
+    ...(written === undefined ? {} : { schemas: written }),
+  };
+  return { manifest: full as unknown as StackraManifest, errors };
 }

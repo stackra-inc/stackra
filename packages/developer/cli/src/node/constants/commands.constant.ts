@@ -5,7 +5,7 @@
  *          check command and its aliases (validate, verify, code:check, code:fix), the product deploy, mobile onboard and
  *          preview serve commands (ADR 0482, STA-1676), the db commands, the seed-pack
  *          command, the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
- *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands,
+ *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, STA-2941),
  *          the registry item commands (add, publish; ADR 0453), and the repository commands moved from
  *          `tools/scripts` (doctor, eas-preflight, structure, architecture-map, the single checks `pnpm validate` runs
  *          and `validate --repository`).
@@ -51,6 +51,7 @@ import { CyclesCommand } from "#node/commands/cycles.command";
 import { DbMigrateCommand } from "#node/commands/db-migrate.command";
 import { DbRollbackCommand } from "#node/commands/db-rollback.command";
 import { DevSecretsInitCommand } from "#node/commands/dev-secrets-init.command";
+import { DevTokenCommand } from "#node/commands/dev-token.command";
 import { DocStandardCommand } from "#node/commands/doc-standard.command";
 import { DoctorCommand } from "#node/commands/doctor.command";
 import { DuplicateExportsCommand } from "#node/commands/duplicate-exports.command";
@@ -68,6 +69,8 @@ import { SettingsApplyCommand } from "#node/commands/settings-apply.command";
 import { SettingsDiffCommand } from "#node/commands/settings-diff.command";
 import { SkillLicencesCommand } from "#node/commands/skill-licences.command";
 import { SmokeCommand } from "#node/commands/smoke.command";
+import { SpecGateCommand } from "#node/commands/spec-gate.command";
+import { SpecTraceCommand } from "#node/commands/spec-trace.command";
 import { StructureCommand } from "#node/commands/structure.command";
 import { checkCommand } from "#node/functions/check-command.function";
 import { toolCommand } from "#node/functions/tool-command.function";
@@ -107,6 +110,7 @@ export const COMMANDS: CliCommands = [
   DbMigrateCommand,
   DbRollbackCommand,
   DevSecretsInitCommand,
+  DevTokenCommand,
   DB_SEED_COMMAND,
   DB_DIFF_COMMAND,
   SEED_PACK_COMMAND,
@@ -130,6 +134,8 @@ export const COMMANDS: CliCommands = [
   MCP_EXEC_COMMAND,
   AgentsSyncCommand,
   AgentsCheckCommand,
+  SpecGateCommand,
+  SpecTraceCommand,
   AddCommand,
   PublishCommand,
   DoctorCommand,

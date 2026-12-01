@@ -15,12 +15,14 @@ import * as node from "#node/index";
 vi.mock("iovalkey", () => ({ default: class {} }));
 
 describe("@stackra/cache/node", () => {
-  it("exports exactly the server drivers and the Postgres tables' statements", () => {
+  it("exports exactly the server drivers, the Encore cache hook and the Postgres tables' statements", () => {
     expect(Object.keys(node).sort()).toEqual([
       "CacheClearCommand",
+      "EncoreCacheDriver",
       "PostgresCacheDriver",
       "ValkeyCacheDriver",
       "postgresCacheTables",
+      "provideEncoreCache",
     ]);
   });
 });

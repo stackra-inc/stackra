@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `staticLiteral`: objects, arrays, strings, numbers and references read as data, comments and
- *          trailing commas skipped, the end offset after the literal, and a spread, call or shorthand refused.
+ *          trailing commas skipped, the end offset after the literal, each reference listed with its path, and a spread,
+ *          call or shorthand refused.
  * Boundary: test only; pure input and output.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 1).
@@ -29,6 +30,21 @@ describe("staticLiteral", () => {
       expo: { orientation: "default", splash: { width: 96, ratio: -1.5 }, extra: null },
     });
     expect(text.slice(end)).toBe(");");
+  });
+
+  it("lists each reference with its path, apart from a quoted string of the same text", () => {
+    const { value, references } = staticLiteral(
+      '{ encore: { database: shop_db, service: "shop_db" }, targets: [Target.Ios], on: true }',
+    );
+    expect(value).toEqual({
+      encore: { database: "shop_db", service: "shop_db" },
+      targets: ["Target.Ios"],
+      on: true,
+    });
+    expect(references).toEqual([
+      { path: ["encore", "database"], source: "shop_db" },
+      { path: ["targets", 0], source: "Target.Ios" },
+    ]);
   });
 
   it("refuses what is not static data", () => {

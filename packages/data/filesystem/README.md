@@ -25,6 +25,8 @@ main-process driver, the Expo phone driver, and `FilesystemConfig`, which picks 
 | `./node`      | `S3FileSystemDriver`                    | `disk: s3`: AWS S3, Cloudflare R2 or MinIO; presigned temporary URLs                                       |
 | `./node`      | `GcsFileSystemDriver`                   | `disk: gcs`: Google Cloud Storage (in-country GCP, ADR 0354); V4 signed URLs                               |
 | `./node`      | `EncoreBucketFileSystemDriver`          | `disk: encore_bucket`: the bucket the generated Encore app binds                                           |
+| `./node`      | `ProvidedEncoreBucketDriver`            | the `EncoreBucket` driver: the generated app's bucket named by `encore.bucket` (STA-2935)                  |
+| `./node`      | `provideEncoreBuckets`                  | what the generated `stackra-encore/<member>/buckets.ts` calls with its buckets, by bucket key              |
 | `./desktop`   | `ElectronFileSystemDriver`              | `disk: electron`: the desktop app's files under `userData/<root>`                                          |
 | `./native`    | `ExpoFileSystemDriver`                  | `disk: expo`: the phone app's files under `<documents>/<root>`, written through a cache file               |
 

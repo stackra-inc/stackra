@@ -24,5 +24,24 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "payments"
+      },
+      {
+        "kind": "database",
+        "subject": "database",
+        "name": "payments"
+      },
+      {
+        "kind": "cron",
+        "subject": "scheduler-schedules",
+        "name": "payments-scheduler-schedules"
+      }
+    ]
+  },
   "schemas": {}
 }

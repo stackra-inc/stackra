@@ -3,14 +3,19 @@
  * Purpose: `encoreApp`, the Encore app file step of a gen run: for a service, `encore.app` at the member root with the id
  *          the root runway names at `providers.encore.app`; for every member, the refusal of a stray `encore.app` at
  *          the repository root (`encore_app_stray`); the member's own is generated and gitignored. A service whose root runway names no app id is
- *          refused as `encore_app_missing`, never given a default id.
+ *          refused as `encore_app_missing`, never given a default id. A member inside an existing Encore app (an
+ *          `encore.app` in a folder between the member and the repository root, the nearest one) is that app's
+ *          service instead: it gets no `encore.app` and needs no runway id, and its file is the app's tsconfig.json
+ *          with every Stackra member's `#` imports (`encoreHostPaths`); `host` names the app folder. Such a member's
+ *          runtime dependencies must be declared by the app's package.json too (`encore_host_dependency_missing`).
  * Boundary: reads only; `generate` writes the file (when its content changes) or reports the refusals. The repository
  *           root is the nearest folder above the member that holds `pnpm-workspace.yaml`, as `@stackra/runway` finds
  *           it. The root runway is read by a small block-YAML lookup, not by `readRunway`, since gen does not depend on
  *           `@stackra/runway`; the root runway is block style (`checkYamlFlowMaps`), which the lookup relies on.
  * Runtime: node
- * Governing contract: ADR 0091 (decision 2 as amended 2026-11-09: encore.app is generated at the member root); ADR 0029 (one Encore app,
- *                     never outside the generated app); ADR 0296 (decision 2: one root runway); STA-1322.
+ * Governing contract: ADR 0091 (decision 2 as amended 2026-11-09: encore.app is generated at the member root; amendment of
+ *                     2026-11-30: a member of an existing Encore app); ADR 0029 (one Encore app, never outside the
+ *                     generated app); ADR 0296 (decision 2: one root runway); STA-1322; STA-2932.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -18,6 +23,8 @@ import { dirname, join, relative } from "node:path";
 import { emitEncoreApp } from "#core/functions/emit-encore-app.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
+import { encoreHostDependencies } from "#node/functions/encore-host-dependencies.function";
+import { encoreHostPaths } from "#node/functions/encore-host-paths.function";
 
 /** The Encore app file name, and the runway key that holds its id. */
 const ENCORE_APP = "encore.app";
@@ -75,6 +82,16 @@ function yamlScalar(source: string, path: readonly string[]): string | undefined
   return undefined;
 }
 
+/** The nearest folder above `root` and below `repository` that holds an `encore.app`: the existing app, or undefined. */
+function hostOf(root: string, repository: string | undefined): string | undefined {
+  if (repository === undefined || repository === root) return undefined;
+  for (let directory = dirname(root); directory !== repository; directory = dirname(directory)) {
+    if (existsSync(join(directory, ENCORE_APP))) return directory;
+    if (dirname(directory) === directory) return undefined;
+  }
+  return undefined;
+}
+
 /**
  * The Encore app file of the member at `root` and the refusals around it.
  *
@@ -82,12 +99,14 @@ function yamlScalar(source: string, path: readonly string[]): string | undefined
  * @param service - whether the member is a service in a full run, the only case that writes the app file.
  * @example
  * encoreApp("services/sales", true).files[0]?.path; // "encore.app"
+ * encoreApp("services/academy/sales", true).host; // "/repo/services", when services/encore.app exists
  */
 export function encoreApp(
   root: string,
   service: boolean,
-): { readonly errors: GenError[]; readonly files: GeneratedFile[] } {
+): { readonly errors: GenError[]; readonly files: GeneratedFile[]; readonly host?: string } {
   const repository = repositoryRootOf(root);
+  const host = hostOf(root, repository);
   const errors = (repository === undefined || repository === root ? [] : [repository])
     .map((folder) => join(folder, ENCORE_APP))
     .filter((file) => existsSync(file))
@@ -99,6 +118,15 @@ export function encoreApp(
         `delete ${relative(root, file)} and set the app id at \`${APP_KEY.join(".")}\` in the root runway.yaml`,
       ),
     );
+  if (host !== undefined) {
+    if (!service) return { errors, files: [], host };
+    const paths = encoreHostPaths(root, host);
+    return {
+      errors: [...errors, ...paths.errors, ...encoreHostDependencies(root, host)],
+      files: paths.files,
+      host,
+    };
+  }
   if (!service) return { errors, files: [] };
   const runway = repository === undefined ? undefined : join(repository, "runway.yaml");
   const id =

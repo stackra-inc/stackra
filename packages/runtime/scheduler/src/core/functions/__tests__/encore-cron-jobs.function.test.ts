@@ -51,4 +51,22 @@ describe("encoreCronJobs", () => {
     });
     for (const job of jobs) expect(job.name).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   });
+
+  it("names each cron action's CronJob after the member, as gen emits it, and fires the same key (STA-2932)", () => {
+    const billing = encoreCronJobs("billing").find(
+      (job) => job.key === "encore_test.entry.nightly_purge@1",
+    );
+    const shop = encoreCronJobs("shop").find(
+      (job) => job.key === "encore_test.entry.nightly_purge@1",
+    );
+    expect(billing?.name).toBe("billing-encore-test-entry-nightly-purge-1");
+    expect(shop?.name).toBe("shop-encore-test-entry-nightly-purge-1");
+  });
+
+  it("names the minute tick after the member, as gen emits it, so services of one Encore app differ (STA-2932)", () => {
+    expect(encoreCronJobs("encore_test").at(-1)?.name).toBe("encore-test-scheduler-schedules");
+    expect(encoreCronJobs("billing").at(-1)?.name).not.toBe(
+      encoreCronJobs("encore_test").at(-1)?.name,
+    );
+  });
 });

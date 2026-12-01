@@ -184,9 +184,9 @@
   "explorer.fileNesting.expand": false,
   "explorer.fileNesting.patterns": {
     "package.json": "pnpm-workspace.yaml, pnpm-lock.yaml, .pnpmfile.mjs, turbo.jsonc, knip.jsonc, .npmrc, mise.toml, .node-version, runway.yaml",
-    ".oxlintrc.jsonc": ".oxfmtrc.jsonc, .editorconfig, .markdownlint.yaml, .gitattributes, .gitignore, .gitmodules, .gitleaks.toml, osv-scanner.toml",
+    ".oxlintrc.jsonc": ".oxfmtrc.jsonc, .editorconfig, .markdownlint.yaml, .gitattributes, .gitignore, .gitmodules, .gitleaks.toml, .gitleaksignore, osv-scanner.toml",
     "lefthook.yml": ".commitlintrc.yaml, cspell.config.yaml",
-    "AGENTS.md": "CLAUDE.md, .mcp.yaml, .mcp.json, opencode.jsonc",
+    "AGENTS.md": "CLAUDE.md, .mcp.yaml, .mcp.json, opencode.jsonc, llms.txt",
     "README.md": "CONTRIBUTING.md, SECURITY.md, LICENSE, NOTICE, TRADEMARKS.md"
   },
 

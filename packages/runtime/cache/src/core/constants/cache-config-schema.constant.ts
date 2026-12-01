@@ -3,7 +3,7 @@
  * Purpose: `CACHE_CONFIG_SCHEMA`, the zod schema this package ships for `CacheConfig` (exported as `CacheConfig$`):
  *          the driver, the namespace, lock and metrics drivers, the memory driver's entry bound, the lifetime jitter,
  *          the cross-instance fill wait, the Valkey server and key prefix, the Postgres tables' schema and sweep size,
- *          and the Workers KV binding.
+ *          the Workers KV binding, and the member whose Encore keyspaces the `encore` driver runs on.
  *          The `health` field tunes `CacheHealthIndicatorDriver` for `/readyz`.
  * Boundary: the stand-in for what gen writes for this package. Every field and every nested field has a default, so
  *           `.parse({})` gives the full defaults and a host's generated `CacheConfig$` extends it. The defaults equal
@@ -60,5 +60,6 @@ export const CACHE_CONFIG_SCHEMA = z.object({
   workers: z
     .object({ binding: z.string().min(1).default("CACHE") })
     .default(() => ({ binding: "CACHE" })),
+  encore: z.object({ member: z.string().default("") }).default(() => ({ member: "" })),
   health: HEALTH_CHECK_SCHEMA,
 });

@@ -145,5 +145,30 @@
   "passes": [],
   "entitlements": [],
   "roles": [],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "channels"
+      },
+      {
+        "kind": "database",
+        "subject": "database",
+        "name": "channels"
+      },
+      {
+        "kind": "subscription",
+        "subject": "catalogue.item.published.v1",
+        "name": "channels-catalogue-item-published-v1",
+        "class": "ListOnCataloguePublishedListener"
+      },
+      {
+        "kind": "cron",
+        "subject": "scheduler-schedules",
+        "name": "channels-scheduler-schedules"
+      }
+    ]
+  },
   "schemas": {}
 }

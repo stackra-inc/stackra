@@ -20,8 +20,9 @@
  *          and announces it in `WorkflowRunStarted` and `WorkflowRunEnded`; `cancel` ends a waiting run `cancelled`
  *          (never advanced again, announced) and refuses an ended or unknown one.
  * Boundary: test only; the memory journal and lock driver, a settable clock, a map resolver, recording stand-ins for
- *           the outbox, the bus and the context storage. `backoffDelay` is mocked to zero, and the retry
- *           test runs its wait on fake timers, so a retry does not wait.
+ *           the outbox, the bus and the context storage. `backoffDelay` is the real curve, so a retry over
+ *           `retryInlineMax` parks whether or not a setup file loaded @stackra/contracts first (a module mock of
+ *           it held only without one: STA-2951); the inline retry test runs its wait on fake timers.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0102 (decisions 1, 2 and 7); ADR 0151 (decision 6: conformance);
  *                     ADR 0152 (0294 note).
@@ -69,11 +70,6 @@ import type { StepContext } from "#core/types/step-context.type";
 import type { SignalClaim } from "#core/types/signal-claim.type";
 import type { StepRetryValues } from "#core/types/step-retry-values.type";
 import type { WorkflowRun } from "#core/types/workflow-run.type";
-
-vi.mock("@stackra/contracts", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  backoffDelay: () => 0,
-}));
 
 const NOON = new Date(Date.UTC(2026, 9, 25, 12));
 
@@ -438,8 +434,7 @@ describe(NativeWorkflowRunnerDriver, () => {
       retryInlineMax: "1m",
     } as WorkflowConfig);
 
-    // The back-off wait is a real timer; the `backoffDelay` mock misses once a setup file has loaded
-    // @stackra/contracts, so the wait runs on fake timers.
+    // The back-off wait is a real timer on the real curve, so the wait runs on fake timers.
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     try {
       const state = { settled: false };
