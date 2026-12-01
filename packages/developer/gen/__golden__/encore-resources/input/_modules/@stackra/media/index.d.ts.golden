@@ -1,0 +1,10 @@
+export declare const BucketVisibility: { readonly Public: "public"; readonly Private: "private" };
+export type BucketVisibility = (typeof BucketVisibility)[keyof typeof BucketVisibility];
+export declare const MediaType: { readonly Png: "image/png"; readonly Pdf: "application/pdf" };
+export type MediaType = (typeof MediaType)[keyof typeof MediaType];
+export declare abstract class BucketBase { protected readonly "~kind": "bucket"; }
+export declare function Bucket(options: {
+  readonly visibility: BucketVisibility;
+  readonly maxBytes: number;
+  readonly accept: readonly MediaType[];
+}): abstract new () => BucketBase;

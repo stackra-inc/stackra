@@ -146,10 +146,41 @@ describe("testbed-agent excludes", () => {
   it("leaves out the contract's rsync excludes, and keeps the repository's own folders", () => {
     const excludes = /^EXCLUDES='([^']*)'/m.exec(readFileSync(AGENT, "utf8"))?.[1]?.split(" ");
     expect(excludes).toEqual([...TESTBED_DEFAULTS.rsyncExcludes]);
+    // the workstation's dev values and dev sign-in key never reach the box (STA-2679, STA-2795)
+    expect(excludes).toEqual(
+      expect.arrayContaining([".stackra/dev-secrets.json", ".stackra/dev-issuer.json"]),
+    );
     // `pnpm validate` reads .agents (specs, hooks, rules, skills); a job without it fails.
     for (const kept of [".agents", ".github", ".flow"]) {
       expect(TESTBED_DEFAULTS.rsyncExcludes).not.toContain(kept);
     }
+  });
+});
+
+describe("testbed-agent install flags", () => {
+  it("holds the contract's per-project install flags, word for word", () => {
+    const body =
+      /^install_args\(\) \{\n([\s\S]*?)\n\}/m.exec(readFileSync(AGENT, "utf8"))?.[1] ?? "";
+    const fromAgent: Record<string, string[]> = {};
+    for (const [, names, words] of body.matchAll(/^\s+([\w| -]+)\) say '([^']*)' ;;$/gm)) {
+      for (const name of (names ?? "").split("|"))
+        fromAgent[name.trim()] = (words ?? "").split(" ");
+    }
+    const fromDefaults = Object.fromEntries(
+      Object.entries(TESTBED_DEFAULTS.installArgs).map(([name, args]) => [name, [...args]]),
+    );
+    expect(fromAgent).toEqual(fromDefaults);
+    expect(Object.keys(fromAgent)).toContain("core");
+  });
+
+  it("installs a project the contract does not name with every member", () => {
+    agent(["job", "prepare", "j9", "other"]);
+    writeFileSync(dir("data/jobs/j9/other/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    const run = agent(["job", "run", "j9", "light", "me", "other", "--", "echo hi"]);
+
+    expect(run.code).toBe(0);
+    expect(logged()).toContain("--package-import-method clone-or-copy; }");
+    expect(logged()).not.toContain("--filter=");
   });
 });
 
@@ -334,8 +365,11 @@ exit 0`,
     expect(logged()).toMatch(/-v \S+\/data\/pnpm-cache:\/pnpm-cache /);
     expect(logged()).toContain("-e PNPM_CONFIG_CACHE_DIR=/pnpm-cache");
     expect(logged()).toContain("pnpm install --prefer-offline --frozen-lockfile");
-    // A repository narrows the install from its own .testbed/install-args, read inside the container.
-    expect(logged()).toContain("$(cat .testbed/install-args 2>/dev/null)");
+    // Core's install leaves out the Uniwind Pro members by the agent's own flags; no workspace file is read.
+    expect(logged()).toContain(
+      `--package-import-method clone-or-copy ${TESTBED_DEFAULTS.installArgs["core"]?.join(" ")};`,
+    );
+    expect(logged()).not.toContain(".testbed/install-args");
     // Writable, so a package the store lacks can be added during the install, with integrity checks forced on.
     expect(logged()).toMatch(/-v \S+\/pnpm-store:\/pnpm-store /);
     expect(logged()).toContain("-e PNPM_CONFIG_VERIFY_STORE_INTEGRITY=true");

@@ -3,7 +3,8 @@
  * Purpose: `observabilityPlan(root, members)`, the telemetry plan from the root runway (`project`, the environments,
  *          `providers.sentry`, `providers.betterstack` and the `observability` section) and the members (each app's
  *          `telemetry.sentryProject`, the service keys and the jobs that send heartbeats): the OTLP destination and its
- *          log retention, one heartbeat per deployed environment and job, one Sentry project per app that names one,
+ *          log retention, one heartbeat per deployed environment and job, one heartbeat per scheduled CI workflow the
+ *          runway lists (its ping URL a CI secret named in `secrets.ci`), one Sentry project per app that names one,
  *          availability and latency indicators for every service, one uptime monitor per public URL the runway lists,
  *          the public status page when the runway declares one, and the alerts and notification routes with their
  *          defaults applied.
@@ -59,8 +60,10 @@ const SWITCH = {
  * @throws ObservabilityConfigInvalidError naming every invalid path, prefixed `root.`, `apps.` or `heartbeats.`: a
  *         misspelt or out-of-range `observability` key, retention or heartbeats without `providers.betterstack`, a
  *         Sentry project without `providers.sentry.org` or claimed by two apps, or a heartbeat job of an unknown
- *         service, with a bad name, a period under 30 seconds, or listed twice, or an uptime entry named twice or of an
- *         environment that is not monitored.
+ *         service, with a bad name, a period under 30 seconds, or listed twice, an uptime entry named twice, of an
+ *         environment that is not monitored, or with more than one of status codes, keyword and package, or a
+ *         workflow heartbeat named
+ *         twice, sharing a secret with another, or whose secret the root `secrets.ci` does not list.
  * @example
  * const plan = observabilityPlan(readRunway("runway.yaml", "root"), {
  *   apps: { web: readRunway("apps/web/runway.yaml", "app") },
@@ -165,6 +168,36 @@ export function observabilityPlan(
         path: `${at}.environment`,
         message: `${target.environment} is not a monitored environment of this runway`,
       });
+    const checks = (["expectedStatusCodes", "keyword", "package"] as const).filter(
+      (key) => target[key] !== undefined,
+    );
+    if (checks.length > 1)
+      issues.push({
+        path: `${at}.${checks[1]}`,
+        message: `A monitor checks one of status codes, a keyword or a package, not ${checks.join(" and ")}: keep one`,
+      });
+  });
+
+  // The ping URL reaches the workflow only through the secrets path, by a name the runway declares (ADR 0173).
+  const ciSecrets = new Set(root.secrets?.ci ?? []);
+  const workflowNames = new Set<string>();
+  const workflowSecrets = new Set<string>();
+  policy.heartbeats.workflows.forEach((beat, index) => {
+    const at = `root.observability.heartbeats.workflows.${index}`;
+    if (workflowNames.has(beat.name))
+      issues.push({ path: `${at}.name`, message: `${beat.name} is listed twice` });
+    workflowNames.add(beat.name);
+    if (workflowSecrets.has(beat.secret))
+      issues.push({
+        path: `${at}.secret`,
+        message: `${beat.secret} already holds another ping URL`,
+      });
+    workflowSecrets.add(beat.secret);
+    if (!ciSecrets.has(beat.secret))
+      issues.push({
+        path: `${at}.secret`,
+        message: `${beat.secret} is not listed in the root secrets.ci`,
+      });
   });
 
   if (issues.length > 0) throw new ObservabilityConfigInvalidError("the telemetry runways", issues);
@@ -195,6 +228,13 @@ export function observabilityPlan(
         graceSeconds: Math.ceil(job.periodSeconds / 5),
       })),
     ),
+    workflowHeartbeats: policy.heartbeats.workflows.map((beat) => ({
+      name: beat.name,
+      workflow: beat.workflow,
+      periodSeconds: beat.periodSeconds,
+      graceSeconds: beat.graceSeconds,
+      secret: beat.secret,
+    })),
     sentry: projects.length === 0 ? null : { org: String(org), projects },
     slis,
     slos: { startAt: policy.slos.startAt },
@@ -204,6 +244,8 @@ export function observabilityPlan(
       url: target.url,
       checkFrequencySeconds: target.checkFrequencySeconds,
       expectedStatusCodes: target.expectedStatusCodes ?? null,
+      keyword: target.keyword ?? null,
+      package: target.package ?? null,
     })),
     statusPage:
       page === undefined

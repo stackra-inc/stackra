@@ -21,6 +21,7 @@ describe("FILESYSTEM_CONFIG_SCHEMA", () => {
       url: null,
       s3: DEFAULT_S3,
       gcs: { bucket: "", projectId: null },
+      encore: { bucket: "" },
       health: { timeout: "PT2S", critical: true, path: ".health" },
     });
   });
@@ -31,6 +32,17 @@ describe("FILESYSTEM_CONFIG_SCHEMA", () => {
       ...DEFAULT_S3,
       bucket: "acme-files",
     });
+  });
+
+  it("takes an empty or a bucket key for the Encore bucket, and nothing else", () => {
+    expect(
+      FILESYSTEM_CONFIG_SCHEMA.parse({ encore: { bucket: "catalogue.product_images" } }).encore,
+    ).toEqual({
+      bucket: "catalogue.product_images",
+    });
+    expect(FILESYSTEM_CONFIG_SCHEMA.safeParse({ encore: { bucket: "care-files" } }).success).toBe(
+      false,
+    );
   });
 
   it("takes the runway values of the template", () => {

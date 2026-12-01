@@ -30,6 +30,7 @@ import { isRepoOwnedYaml } from "#node/functions/is-repo-owned-yaml.function";
 import { isRunwayFile } from "#node/functions/is-runway-file.function";
 import { isV2Service } from "#node/functions/is-v2-service.function";
 import { runwayKindOf } from "#node/functions/runway-kind-of.function";
+import { serviceKeysOf } from "#node/functions/service-keys-of.function";
 import { tierFor } from "#node/functions/tier-for.function";
 import type { PackageManifest } from "#node/types/package-manifest.type";
 
@@ -161,6 +162,47 @@ test("tiers follow the directory", () => {
   assert.equal(tierFor("packages/data/search"), "tier:lib");
   assert.equal(tierFor("packages/design-system/ui"), "tier:lib");
   assert.equal(tierFor(""), null);
+});
+
+test("a deployed integration under packages/integrations is an app, by the owner's exception (STA-2936)", () => {
+  assert.equal(tierFor("packages/integrations/shopify"), "tier:app");
+  assert.equal(tierFor("packages/integrations/shopify/src"), "tier:lib");
+  const integration = {
+    dir: "packages/integrations/shopify",
+    pkg: { name: "@academorix/shopify", dependencies: { a: "catalog:" } },
+    turbo: { extends: ["//"], tags: ["tier:app"] },
+    tsconfig: { extends: "@stackra/typescript-config/app" },
+    stackra: false,
+  };
+  assert.deepEqual(checkMember(integration), []);
+  const files = ["README.md", "AGENTS.md", "CHANGELOG.md"];
+  assert.deepEqual(
+    checkMemberFiles({
+      dir: integration.dir,
+      pkg: { name: "@academorix/shopify", description: "Shopify app." },
+      files,
+      agents: "# Shopify\n\n## PII\n\nNone.\n",
+      stackra: false,
+    }),
+    [],
+  );
+});
+
+test("a service inside a product folder keeps its product's name and its own key (STA-2936)", () => {
+  assert.deepEqual(
+    checkMember({
+      dir: "services/academy/people",
+      pkg: { name: "@academorix/people", dependencies: { a: "catalog:" } },
+      turbo: { extends: ["//"], tags: ["tier:service"] },
+      tsconfig: { extends: "@stackra/typescript-config/service" },
+      stackra: false,
+    }),
+    [],
+  );
+  assert.deepEqual(
+    serviceKeysOf(["apps/console", "services/health", "services/academy/people", "services/a/b/c"]),
+    ["health", "people"],
+  );
 });
 
 const filesOk = {
@@ -495,6 +537,16 @@ test("runwayKindOf: root, app and Worker members, service members and the scaffo
     "runway.yml",
   ])
     assert.equal(runwayKindOf(p), undefined, p);
+  // STA-2936: a service in a product folder and a deployed integration, only at a member's root.
+  const members = ["services/academy/people", "packages/integrations/shopify"];
+  assert.equal(runwayKindOf("services/academy/people/runway.yaml", members), "service");
+  assert.equal(runwayKindOf("packages/integrations/shopify/runway.yaml", members), "app");
+  assert.equal(runwayKindOf("services/academy/people/runway.yaml"), undefined);
+  assert.equal(runwayKindOf("services/commerce/src/runway.yaml", ["services/commerce"]), undefined);
+  assert.equal(
+    runwayKindOf("packages/data/search/runway.yaml", ["packages/data/search"]),
+    undefined,
+  );
   assert.equal(isRunwayFile("services/commerce/runway.yaml"), true);
   assert.equal(isRunwayFile("apps/docs/runway.yml"), true);
   assert.equal(isRunwayFile(".agents/skills/x/runway.yaml"), false);
@@ -564,6 +616,36 @@ test("checkRunwayFiles: each file is parsed for its kind; the root reaches check
     ["parseRunway", "service", "services/commerce/runway.yaml"],
     ["checkRequires", "acme", { version: 3, environments: {} }],
   ]);
+});
+
+test("checkRunwayFiles: a product-folder service and a deployed integration are placed by the member folders (STA-2936)", () => {
+  const files: Record<string, string> = {
+    "services/academy/people/runway.yaml": "version: 3\nenvironments: {}\n",
+    "packages/integrations/shopify/runway.yaml": "version: 3\nenvironments: {}\n",
+  };
+  const { calls, runway } = stubRunway();
+  const out = checkRunwayFiles({
+    files: Object.keys(files),
+    read: (p) => files[p] ?? "",
+    runway,
+    services: ["people"],
+    members: ["services/academy/people", "packages/integrations/shopify"],
+  });
+  assert.deepEqual(out, []);
+  assert.deepEqual(calls.slice(0, 2), [
+    ["parseRunway", "service", "services/academy/people/runway.yaml"],
+    ["parseRunway", "app", "packages/integrations/shopify/runway.yaml"],
+  ]);
+  const { runway: unplaced } = stubRunway();
+  assert.equal(
+    checkRunwayFiles({
+      files: Object.keys(files),
+      read: (p) => files[p] ?? "",
+      runway: unplaced,
+      services: [],
+    }).length,
+    2,
+  );
 });
 
 test("checkRunwayFiles: an unserved requirement names the service file and its requires path", () => {

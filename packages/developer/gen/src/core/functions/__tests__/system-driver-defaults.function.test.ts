@@ -5,7 +5,9 @@
  *          and a service take `memory`; the phone ports take `expo` with their config classes; a mixed app's native
  *          rows are the native drivers; a package and a host that does not declare the port's package take none; and
  *          `emitWiring` lists the port's table with that `default` and its config row although no constructor injects
- *          it, and a `nativeWiring` for a mixed app.
+ *          it, and a `nativeWiring` for a mixed app; a service that declares iam and scope binds `AccessControl` to `iam`
+ *          over the `store` source, and one that declares neither, or only one of them, binds and writes
+ *          none (STA-2810).
  * Boundary: test only; asserts on the returned rows and the generated source text.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0263; ADR 0266; STA-1535; STA-1536.
@@ -42,6 +44,10 @@ const APP_PERMISSIONS: DeclaredClass = {
 /** The pairs of port and driver name of `ir`. */
 const pairs = (ir: MemberIR): string[][] =>
   systemDriverDefaults(ir).map(({ port, driver }) => [port.name, driver]);
+
+/** The port names a service that declares `packages` binds. */
+const names = (packages: string[]): string[] =>
+  systemDriverDefaults({ ...COMMERCE_IR, packages }).map(({ port }) => port.name);
 
 describe("systemDriverDefaults", () => {
   it("gives an Expo-only app the native drivers and memory permissions without its own driver", () => {
@@ -177,6 +183,51 @@ describe("systemDriverDefaults", () => {
     expect(app).not.toContainEqual(tokens);
   });
 
+  it("binds IAM's AccessControl over the store source in a service that declares iam and scope, and nowhere else", () => {
+    const all = ["@stackra/iam", "@stackra/scope", "@stackra/database"];
+    const access = ["AccessControl", "iam"];
+    const source = ["PolicySource", "store"];
+    const store = ["PolicySnapshotStore", "postgres"];
+    const tree = ["ScopeTree", "postgres"];
+    const rows = systemDriverDefaults({ ...COMMERCE_IR, packages: all });
+    expect(rows.map(({ port, driver }) => [port.name, driver])).toEqual(
+      expect.arrayContaining([access, source, store, tree]),
+    );
+    // the pipeline's port is the actions contract's, so the iam table keyed `actions.AccessControl` is linked
+    expect(rows.find(({ port }) => port.name === "AccessControl")?.port.from).toBe(
+      "@stackra/actions/contracts",
+    );
+    // never the memory source, which holds nothing until loaded and is for tests and local runs only
+    expect(rows.map(({ driver }) => driver)).not.toContain("memory");
+    // without the scope package the driver's ScopeTree could not be imported: no access row
+    const noScope = pairs({ ...COMMERCE_IR, packages: ["@stackra/iam", "@stackra/database"] });
+    expect(noScope).not.toContainEqual(access);
+    expect(noScope).not.toContainEqual(source);
+    expect(noScope).not.toContainEqual(tree);
+    // without the database the Postgres rows stay out
+    const noDatabase = pairs({ ...COMMERCE_IR, packages: ["@stackra/iam", "@stackra/scope"] });
+    expect(noDatabase).toEqual(expect.arrayContaining([access, source]));
+    expect(noDatabase).not.toContainEqual(store);
+    expect(noDatabase).not.toContainEqual(tree);
+    // an app or a package binds none of them
+    const app = pairs({ ...WEB_APP_IR, targets: ["web"], packages: all });
+    for (const row of [access, source, store, tree]) expect(app).not.toContainEqual(row);
+    expect(systemDriverDefaults({ ...LOYALTY_KIT_IR, packages: all })).toEqual([]);
+  });
+
+  it("binds no access row in a service that declares neither iam nor scope, or only one of them", () => {
+    const ports = ["AccessControl", "PolicySource", "PolicySnapshotStore", "ScopeTree"];
+    // neither: nothing changes for it, with or without the database
+    for (const packages of [[], ["@stackra/database"]])
+      for (const port of ports) expect(names(packages)).not.toContain(port);
+    // iam only: no decision point, no source and no tree, since the driver cannot read a node without scope
+    for (const port of ports) expect(names(["@stackra/iam"])).not.toContain(port);
+    // scope only: no decision point, no source and no snapshots; the tree only once the database is declared
+    for (const port of ports) expect(names(["@stackra/scope"])).not.toContain(port);
+    for (const port of ["AccessControl", "PolicySource", "PolicySnapshotStore"])
+      expect(names(["@stackra/scope", "@stackra/database"])).not.toContain(port);
+  });
+
   it("gives a package, and a host without the port's package, none", () => {
     expect(systemDriverDefaults({ ...LOYALTY_KIT_IR, packages: DECLARED })).toEqual([]);
     expect(pairs({ ...WEB_APP_IR, targets: ["ios"], packages: ["@stackra/platform"] })).toEqual([
@@ -261,5 +312,143 @@ describe("emitWiring with a follow-the-system port", () => {
       "    return picked === undefined ? table : { ...table, default: picked };",
     ])
       expect(content).toContain(line);
+  });
+});
+
+/** A declared package's manifest with `drivers` and `services`. */
+const dependency = (
+  pkg: string,
+  member: string,
+  rest: Partial<MemberIR["dependencies"][number]["manifest"]>,
+): MemberIR["dependencies"][number] => ({
+  package: pkg,
+  manifest: { member, package: pkg, version: "0.1.0", ...rest },
+});
+
+describe("emitWiring with IAM's access control (STA-2810)", () => {
+  const iam = dependency("@stackra/iam", "iam", {
+    services: [
+      {
+        class: "PolicyDecisionPointService",
+        from: "@stackra/iam",
+        deps: [
+          { class: { name: "PolicySource", from: "@stackra/iam/contracts" } },
+          { class: { name: "DimensionValues", from: "@stackra/iam/contracts" } },
+        ],
+      },
+    ],
+    drivers: [
+      {
+        port: "AccessControl",
+        key: "actions.AccessControl",
+        candidates: ["iam"],
+        classes: {
+          iam: {
+            class: "IamAccessControlDriver",
+            from: "@stackra/iam",
+            deps: [
+              { class: { name: "PolicyDecisionPointService", from: "@stackra/iam" } },
+              { class: { name: "ScopeTree", from: "@stackra/scope/contracts" } },
+            ],
+          },
+        },
+      },
+      {
+        port: "PolicySource",
+        key: "iam.PolicySource",
+        candidates: ["memory", "store"],
+        classes: {
+          memory: { class: "MemoryPolicySourceDriver", from: "@stackra/iam" },
+          store: {
+            class: "StorePolicySourceDriver",
+            from: "@stackra/iam",
+            deps: [{ class: { name: "PolicySnapshotStore", from: "@stackra/iam/contracts" } }],
+          },
+        },
+      },
+      {
+        port: "PolicySnapshotStore",
+        key: "iam.PolicySnapshotStore",
+        candidates: ["memory", "postgres"],
+        classes: {
+          memory: { class: "MemoryPolicySnapshotStoreDriver", from: "@stackra/iam" },
+          postgres: { class: "PostgresPolicySnapshotStoreDriver", from: "@stackra/iam/node" },
+        },
+      },
+      {
+        port: "DimensionValues",
+        key: "iam.DimensionValues",
+        candidates: ["memory"],
+        classes: { memory: { class: "MemoryDimensionValuesDriver", from: "@stackra/iam" } },
+      },
+    ],
+  } as Partial<MemberIR["dependencies"][number]["manifest"]>);
+  const scope = dependency("@stackra/scope", "scope", {
+    drivers: [
+      {
+        port: "ScopeTree",
+        key: "scope.ScopeTree",
+        candidates: ["memory", "postgres"],
+        classes: {
+          memory: { class: "MemoryScopeTreeDriver", from: "@stackra/scope" },
+          postgres: { class: "PostgresScopeTreeDriver", from: "@stackra/scope/node" },
+        },
+      },
+    ],
+  });
+  const database = dependency("@stackra/database", "database", {});
+
+  it("binds AccessControl to iam with the decision point, the store source, Postgres snapshots and the scope tree", () => {
+    const content = emitWiring({
+      ...COMMERCE_IR,
+      dependencies: [...COMMERCE_IR.dependencies, iam, scope, database],
+    });
+    for (const line of [
+      '      key: "actions.AccessControl",',
+      '        "iam": () => import("@stackra/iam").then((m) => m.IamAccessControlDriver),',
+      '      key: "iam.PolicySource",',
+      '      default: "store",',
+      '      key: "iam.PolicySnapshotStore",',
+      '      default: "postgres",',
+      '      key: "scope.ScopeTree",',
+      '      key: "iam.DimensionValues",',
+    ])
+      expect(content).toContain(line);
+    expect(content).toMatch(/kind: "service", provide: PolicyDecisionPointService, deps: \[/);
+    // the store source is the default, never the memory one
+    expect(content).not.toMatch(/key: "iam\.PolicySource",\n {6}default: "memory"/);
+  });
+
+  it("writes no access table in a service that declares neither iam nor scope", () => {
+    const content = emitWiring({
+      ...COMMERCE_IR,
+      dependencies: [...COMMERCE_IR.dependencies, database],
+    });
+    for (const key of [
+      "actions.AccessControl",
+      "iam.PolicySource",
+      "iam.PolicySnapshotStore",
+      "scope.ScopeTree",
+    ])
+      expect(content).not.toContain(`key: "${key}"`);
+    expect(content).not.toContain("IamAccessControlDriver");
+  });
+
+  it("leaves AccessControl unbound in a service that declares @stackra/iam without @stackra/scope", () => {
+    const content = emitWiring({
+      ...COMMERCE_IR,
+      dependencies: [...COMMERCE_IR.dependencies, iam, database],
+    });
+    expect(content).not.toContain('key: "actions.AccessControl"');
+    expect(content).not.toContain("IamAccessControlDriver");
+    expect(content).not.toMatch(/key: "iam\.PolicySource",\n {6}default: "store"/);
+  });
+
+  it("leaves AccessControl unbound in a service that does not declare @stackra/iam", () => {
+    const content = emitWiring({
+      ...COMMERCE_IR,
+      dependencies: [...COMMERCE_IR.dependencies, scope, database],
+    });
+    expect(content).not.toContain('key: "actions.AccessControl"');
   });
 });

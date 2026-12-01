@@ -6,13 +6,14 @@
  *          name the repository bans in package.json `stackra.layout.banned`.
  * Boundary: pure; `layoutFindings` reads the repository.
  * Runtime: node
- * Governing contract: ADR 0526 (decisions 1 to 5); ADR 0528 (decision 2); ADR 0529 (decision 5).
+ * Governing contract: ADR 0526 (decisions 1 to 5); ADR 0528 (decision 2); ADR 0529 (decision 5); STA-2941.
  */
 import { LAYOUT_TEMPLATES } from "#node/constants/layout-templates.constant";
 import type { LayoutInput } from "#node/types/layout-input.type";
 
 /** Entries every template requires (ADR 0526 d2, ADR 0528). */
-const REQUIRED = ["AGENTS.md", "README.md", "docs", "flow.config.json"];
+// `.agents/` holds the agent configuration (`agents.yaml`, STA-2941); Figentra Flow kept it in flow.config.json.
+const REQUIRED = [".agents", "AGENTS.md", "README.md", "docs"];
 
 /** Script folders a declaration cannot allow: scripts go into a CLI or under `tools/` (ADR 0526 d5). */
 const SCRIPT_FOLDERS = new Set(["scripts", "bin"]);
@@ -32,7 +33,8 @@ const HISTORY = /(^|\/)adr\//;
  */
 export function checkRepositoryLayout(input: LayoutInput): string[] {
   const template = LAYOUT_TEMPLATES[input.preset];
-  if (!template) return [`flow.config.json: preset "${input.preset}" has no template (ADR 0528)`];
+  if (!template)
+    return [`.agents/agents.yaml: template "${input.preset}" has no layout (ADR 0528)`];
   const out: string[] = [];
   for (const name of REQUIRED)
     if (!input.entries.includes(name))

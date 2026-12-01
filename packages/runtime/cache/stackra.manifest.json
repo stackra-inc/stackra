@@ -93,7 +93,7 @@
     {
       "port": "Cache",
       "key": "cache.Cache",
-      "candidates": ["memory", "storage", "postgres", "valkey", "workers"],
+      "candidates": ["memory", "storage", "encore", "postgres", "valkey", "workers"],
       "classes": {
         "memory": {
           "class": "MemoryCacheDriver",
@@ -145,6 +145,42 @@
               "class": {
                 "name": "Clock",
                 "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheMetrics",
+                "from": "@stackra/cache/contracts"
+              }
+            }
+          ]
+        },
+        "encore": {
+          "class": "EncoreCacheDriver",
+          "from": "@stackra/cache/node",
+          "deps": [
+            {
+              "class": {
+                "name": "CacheConfig",
+                "from": "@stackra/cache"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheNamespace",
+                "from": "@stackra/cache/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "CacheLock",
+                "from": "@stackra/cache/contracts"
               }
             },
             {

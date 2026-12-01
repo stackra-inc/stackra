@@ -15,6 +15,8 @@
  *          `HasEncryptedFields`; stackra-262) and the outbox writer among its subscribers, then the outbox writer as the
  *          native-write watcher (`connectNativeWriteWatcher`, so a native `CrudService` write reaches the change log;
  *          STA-2047),
+ *          under `stackra dev` the seeded dev user's owner-at-root snapshot (`seedDevOwner` for `devSignInUser`, when
+ *          the service runs `@stackra/iam` and `@stackra/app`; STA-2810),
  *          `segments.connect(container)`, `AutomationService#connect` (so a published automation's principal is checked
  *          against its scope, ADR 0495, when the service runs `@stackra/workflow`), `QueueWorkerService#connect` (so a
  *          job a generated Encore subscription delivers, or `queue:work` reserves, runs through the pipeline, when the
@@ -134,6 +136,9 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
   const policies = ((built?.["policies"] ?? []) as readonly unknown[]).length > 0;
   // A slot builds each registered extension from the booted container, so the slots need it connected (ADR 0305).
   const extensions = ir.classes.some((declared) => declared.kind === "extension");
+  // Under `stackra dev` the workspace's seeded dev user holds owner at the root, in the service's own snapshot store, so
+  // its dev token reaches the actions the bound AccessControl decides; nowhere else is there a dev user (STA-2810).
+  const devRole = database && uses("@stackra/iam") && uses("@stackra/app");
   if (
     !database &&
     !outbox &&
@@ -150,10 +155,12 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
 
   const imports = ['import type { Container } from "@stackra/container";'];
   const steps: string[] = [];
-  if (policies) {
-    imports.push('import { connectPolicies } from "@stackra/iam";');
-    steps.push("  connectPolicies(container);");
-  }
+  if (policies || devRole)
+    imports.push(
+      `import { ${[...(policies ? ["connectPolicies"] : []), ...(devRole ? ["seedDevOwner"] : [])].join(", ")} } from "@stackra/iam";`,
+    );
+  if (devRole) imports.push('import { devSignInUser } from "@stackra/app/server";');
+  if (policies) steps.push("  connectPolicies(container);");
   if (extensions) {
     imports.push('import { connectExtensions } from "@stackra/actions";');
     steps.push("  connectExtensions(container);");
@@ -192,6 +199,13 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     // A native CrudService write (increment, soft delete, restore, repath, purge) fires no ORM event, so the writer
     // hears of it through the watcher, or search, segments and change consumers keep stale rows (STA-2047).
     if (outbox) steps.push("  connectNativeWriteWatcher(container.get(OutboxWriterService));");
+    if (devRole)
+      steps.push(
+        "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
+        "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
+        "  const devUser = devSignInUser(container);",
+        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
+      );
   }
   // The cross-app relay (STA-1910): a producer with a runway `events` block delivers; a consumer of a contract-only
   // producer's events has the inbox route, whose refusals log through the container.

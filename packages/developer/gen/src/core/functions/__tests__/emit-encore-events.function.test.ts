@@ -191,6 +191,31 @@ describe("emitEncoreEvents", () => {
     ).toEqual(["stackra-encore/commerce/events.ts", "stackra-encore/commerce/relay.ts"]);
   });
 
+  it("names each topic and subscription as the manifest locks or adopts it (STA-2933)", () => {
+    const own: MemberIR = {
+      ...COMMERCE_IR,
+      encore: { topics: { "orders.order.paid.v1": "order-paid" } },
+    };
+    expect(emitEncoreEvents(own, buildManifest(own).manifest)[0]?.content).toContain(
+      'export const eventOrdersOrderPaidV1 = new Topic<BrokerMessage>("order-paid", {',
+    );
+    const typed: MemberIR = {
+      ...SHIPPING_IR,
+      encore: { subscriptions: { "orders.order.paid.v1": "ship-on-order-paid" } },
+    };
+    expect(emitEncoreEvents(typed, buildManifest(typed).manifest)[0]?.content).toContain(
+      'new Subscription(eventOrdersOrderPaidV1, "ship-on-order-paid", {',
+    );
+    const relay: MemberIR = {
+      ...WEBHOOKS_IR,
+      encore: { subscriptions: { "relay orders.order.paid.v1": "webhooks-orders" } },
+    };
+    const content = emitEncoreEvents(relay, buildManifest(relay).manifest)[0]?.content ?? "";
+    expect(content).toContain('new Subscription(eventOrdersOrderPaidV1, "webhooks-orders", {');
+    // Every other relay subscription keeps its derived name.
+    expect(content).toContain('"webhooks-relay"');
+  });
+
   it("leaves a consumed event to the relay when the service relays", () => {
     const ir: MemberIR = { ...WEBHOOKS_IR, classes: [RELAY, TYPED], services: COMMERCE_SERVICE };
     const files = emitEncoreEvents(ir, buildManifest(ir).manifest);

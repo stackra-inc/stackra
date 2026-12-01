@@ -1,0 +1,7 @@
+import { Bucket, BucketVisibility, MediaType } from "@stackra/media";
+
+export class ProductImagesBucket extends Bucket({
+  visibility: BucketVisibility.Public,
+  maxBytes: 5_000_000,
+  accept: [MediaType.Png],
+}) {}

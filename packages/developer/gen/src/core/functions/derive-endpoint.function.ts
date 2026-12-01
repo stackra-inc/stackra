@@ -5,10 +5,12 @@
  * Boundary: pure. No route when `endpoint: false`, or when the actors include no user, agent, anonymous or API-key
  *           caller.
  *           Every derived path starts with its area, `/<area>`, and `/app` when no area is written (ADR 0082, ADR 0237
- *           decision 1). An override is returned as written; `checkEndpoints` refuses one outside its area.
+ *           decision 1), or with the service's adopted path root in its place (`prefix`, STA-2933). An override is
+ *           returned as written; `checkEndpoints` refuses one outside its area or that root.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 21: endpoints follow a convention); ADR 0305 (rule 28); ADR 0082
- *                     (decision 3: four areas); ADR 0237 (decision 1: the edge routes by area).
+ *                     (decision 3: four areas); ADR 0237 (decision 1: the edge routes by area); STA-2933 (the adopted
+ *                     path root).
  */
 import { camelCase, kebabCase, snakeCase } from "@stackra/support";
 
@@ -31,7 +33,7 @@ function route(method: string, path: string): Endpoint {
  * The route of an action or query.
  *
  * @param request - the written key (`order.cancel`), whether it is an action or a query, the input's field names, the
- *                  actors and area options, and the `endpoint` option as written.
+ *                  actors and area options, the `endpoint` option as written and the service's adopted path root.
  * @returns the route, or undefined when the declaration has no public endpoint.
  * @example
  * deriveEndpoint({ key: "order.cancel", kind: "action", inputFields: ["orderId"] });
@@ -46,6 +48,7 @@ export function deriveEndpoint(request: {
   readonly actors?: readonly string[];
   readonly area?: string;
   readonly endpoint?: unknown;
+  readonly prefix?: string;
 }): Endpoint | undefined {
   const { endpoint } = request;
   if (endpoint === false) return undefined;
@@ -59,7 +62,9 @@ export function deriveEndpoint(request: {
   const segments = request.key.split(".");
   const verb = segments.pop() ?? "";
   const model = snakeCase(segments.join("_"));
-  const resource = `/${request.area ?? DEFAULT_AREA}/${kebabCase(plural(model))}`;
+  // An adopted path root (STA-2933) stands in for `/<area>`, so a converted service keeps its existing routes.
+  const root = request.prefix ?? `/${request.area ?? DEFAULT_AREA}`;
+  const resource = `${root}/${kebabCase(plural(model))}`;
   const id = `${camelCase(model)}Id`;
   if (request.kind === "query") {
     if (verb === "list") return route("GET", resource);

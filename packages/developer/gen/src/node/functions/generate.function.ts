@@ -13,7 +13,8 @@
  *           files (when the clients target itself is clean) and the manifest (when the manifest pass is clean). The
  *           committed `stackra.manifest.json` is read first, so its identities stay locked. An authored root
  *           `vitest.config.ts` (no generated notice) is never overwritten: one that imports `./.stackra/vitest.config`
- *           is kept and the shim skipped; any other is refused as `shim_authored` (STA-1296, STA-1297), and the root
+ *           is kept and the shim skipped (for Vitest, `loadGeneratedConfig` from `@stackra/vitest-config/generated`,
+ *           which loads before gen has run, STA-2939); any other is refused as `shim_authored` (STA-1296, STA-1297), and the root
  *           `tsdown.config.ts` the same way when gen writes a tsdown config (STA-1306). A root `*.extend.ts` hatch
  *           outside the closed set (vite, expo, metro, desktop, pwa) or without
  *           a `Reason:` header is refused as `tool_reason_missing` (STA-1306); whether a hatch changes an owned key is
@@ -23,6 +24,12 @@
  *           `.stackra/site/`, and its manifest pass writes nothing. A service's full run also writes
  *           `encore.app` at the member root from the root runway's `providers.encore.app` (`encore_app_missing` without
  *           it), and any run refuses an `encore.app` at the repository root (`encore_app_stray`, STA-1322).
+ *           A service inside an existing Encore app (an `encore.app` between it and the repository root, STA-2932) is
+ *           that app's service: it gets no `encore.app` (a leftover one of gen's is deleted, any other is refused as
+ *           `encore_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
+ *           imports, its `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` files are committed, so `--check`
+ *           fails on a missing one as on a changed one, and a file left in `stackra-encore/` that this run did not
+ *           produce is deleted (reported by `--check`); git ignoring one of them is the warning `encore_output_ignored`.
  *           A service's full run also refuses a job queue its `runway.yaml` leaves out of an environment
  *           (`queue_unprovisioned`, STA-1727).
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
@@ -45,7 +52,8 @@
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10 and 22: the committed manifest and `stackra gen --check`); ADR 0295
  *                     (decision 5: generated files are overwritten); ADR 0261; ADR 0260 (a cycle between services is
- *                     allowed at the manifest level); ADR 0091 (decision 2) and ADR 0029 (the Encore app file); ADR 0159
+ *                     allowed at the manifest level); ADR 0091 (decision 2, and the amendment of 2026-11-30: a member of
+ *                     an existing Encore app) and ADR 0029 (the Encore app file); ADR 0159
  *                     (the compiled migrations, and the 2026-10-23 note: the SHA-256 lock); ADR 0514 (amendment of
  *                     2026-11-09: the docs member); STA-2160 (frozen migrations).
  */
@@ -55,6 +63,8 @@ import { dirname, join } from "node:path";
 import type { StackraManifest } from "@stackra/contracts";
 
 import { DOCS_CONFIG_FILE } from "#core/constants/docs-config-file.constant";
+import { ENCORE_HOST_COMMITTED } from "#core/constants/encore-host-committed.constant";
+import { ENCORE_SERVICES_DIR } from "#core/constants/encore-services-dir.constant";
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
 import { PACKAGE_ENTITIES_FILE } from "#core/constants/package-entities-file.constant";
@@ -64,7 +74,7 @@ import { emitIntTierConfig } from "#core/functions/emit-int-tier-config.function
 import { emitMigrationsCheck } from "#core/functions/emit-migrations-check.function";
 import { checkSubscriptions } from "#core/functions/check-subscriptions.function";
 import { emitMigrationSafety } from "#core/functions/emit-migration-safety.function";
-import { encoreMigrationSql } from "#core/functions/encore-migration-sql.function";
+import { encoreMigrationFiles } from "#core/functions/encore-migration-files.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
 import { formatJson } from "#core/functions/format-json.function";
 import { generateMember } from "#core/functions/generate-member.function";
@@ -74,6 +84,8 @@ import type { GeneratedFile } from "#core/types/generated-file.type";
 import { compileMigrations } from "#node/functions/compile-migrations.function";
 import { discoverMember } from "#node/functions/discover-member.function";
 import { encoreApp } from "#node/functions/encore-app.function";
+import { encoreOutputIgnored } from "#node/functions/encore-output-ignored.function";
+import { filesUnder } from "#node/functions/files-under.function";
 import { generateDocsSite } from "#node/functions/generate-docs-site.function";
 import { hasE2ePages } from "#node/functions/has-e2e-pages.function";
 import { isDocsMember } from "#node/functions/is-docs-member.function";
@@ -149,17 +161,30 @@ function hatchErrors(root: string): GenError[] {
 /** The files a member commits (ADR 0294 R10, a package's entity list since STA-1874); the rest is gitignored output. */
 const COMMITTED = new Set([MANIFEST_FILE, "openapi.json", PACKAGE_ENTITIES_FILE]);
 
+/** Whether `path` is committed: always for the contract files, and for a member of an existing Encore app its output. */
+const committedIn =
+  (host: boolean) =>
+  (path: string): boolean =>
+    COMMITTED.has(path) ||
+    (host &&
+      (path.startsWith("../") || ENCORE_HOST_COMMITTED.some((prefix) => path.startsWith(prefix))));
+
 /**
  * The paths of `files` that differ from disk under `root`, written unless `check`. A check passes a missing file that
  * is not committed: a clean clone has no gitignored output until gen runs (STA-1742).
  */
-function write(root: string, files: readonly GeneratedFile[], check: boolean): string[] {
+function write(
+  root: string,
+  files: readonly GeneratedFile[],
+  check: boolean,
+  committed: (path: string) => boolean = (path) => COMMITTED.has(path),
+): string[] {
   const changed: string[] = [];
   for (const file of files) {
     const path = join(root, file.path);
     const current = existsSync(path) ? readFileSync(path, "utf8") : undefined;
     if (current === file.content) continue;
-    if (check && current === undefined && !COMMITTED.has(file.path)) continue;
+    if (check && current === undefined && !committed(file.path)) continue;
     changed.push(file.path);
     if (check) continue;
     mkdirSync(dirname(path), { recursive: true });
@@ -191,6 +216,30 @@ function staleMigrations(
     .filter((path) => !kept.has(path));
   if (compiled && !kept.has(BLUEPRINT_FILE) && existsSync(join(root, BLUEPRINT_FILE)))
     stale.push(BLUEPRINT_FILE);
+  if (!check) for (const path of stale) rmSync(join(root, path));
+  return stale;
+}
+
+/** Whether `content` is an `encore.app` as `emitEncoreApp` writes it: an id and the language, nothing else. */
+function isGeneratedApp(content: string): boolean {
+  try {
+    const parsed = JSON.parse(content) as Record<string, unknown>;
+    const keys = Object.keys(parsed);
+    return keys.length === 2 && keys.includes("id") && parsed["lang"] === "typescript";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The generated files a member of an existing Encore app no longer has, deleted unless `check`: a file in
+ * `stackra-encore/` this run did not produce, and the member-root `encore.app` an earlier run wrote (the app's own
+ * `encore.app` is the only one now).
+ */
+function staleEncore(root: string, files: readonly GeneratedFile[], check: boolean): string[] {
+  const kept = new Set(files.map((file) => file.path));
+  const stale = filesUnder(join(root, ENCORE_SERVICES_DIR), root).filter((path) => !kept.has(path));
+  if (existsSync(join(root, "encore.app"))) stale.push("encore.app");
   if (!check) for (const path of stale) rmSync(join(root, path));
   return stale;
 }
@@ -297,10 +346,25 @@ export async function generate(
   // The Encore app file of a service, from the root runway's `providers.encore.app`; a stray encore.app at the repository root
   // is refused (STA-1322).
   // A v2 service (authored src/main.ts, STA-344) is not an Encore app yet, so it gets no encore.app.
-  const encore = encoreApp(
-    root,
-    ir.layout === "service" && ir.authoredMain !== true && options.pass === undefined,
-  );
+  // Inside an existing Encore app (STA-2932) the member is that app's service: no encore.app of its own, the app's
+  // tsconfig.json `paths` block instead, and its Encore output committed.
+  const encoreService =
+    ir.layout === "service" && ir.authoredMain !== true && options.pass === undefined;
+  const encore = encoreApp(root, encoreService);
+  const host = encore.host !== undefined && encoreService;
+  const nested =
+    host &&
+    existsSync(join(root, "encore.app")) &&
+    !isGeneratedApp(readFileSync(join(root, "encore.app"), "utf8"))
+      ? [
+          refusal(
+            "encore_app_nested",
+            "encore.app",
+            "an authored encore.app sits at the member root inside an existing Encore app, so Encore would see two apps",
+            "move its settings into the app's own encore.app and delete this one",
+          ),
+        ]
+      : [];
   // The compiled migrations of a service, its declared packages' included (ADR 0159, stackra-248). A package with
   // migrations of its own gets them too, with what they build on, beside the generated check that applies, reverts and
   // re-applies them (STA-1689); not in `.stackra/migrations`, so its tests' memory database still builds from entities.
@@ -340,22 +404,25 @@ export async function generate(
       ];
   // Encore reads migrations only from a local folder, so a
   // service's compiled files are copied under its Encore service too. Encore runs each file in one transaction, so
-  // an online step's copy builds in its plain form (ADR 0159, amendment of 2026-11-10).
-  const encoreFiles =
-    encore.files.length === 0
-      ? []
-      : [
-          ...encore.files,
-          ...migrations.files.map((file) => ({
-            ...file,
-            path: file.path.replace(
-              `${MIGRATIONS_DIR}/`,
-              `${encoreServiceFolder(ir.member)}/migrations/`,
-            ),
-            content: encoreMigrationSql(file.content),
-          })),
-        ];
-  const errors = [...hatchErrors(root), ...encore.errors, ...migrations.errors, ...queues];
+  // an online step's copy builds in its plain form (ADR 0159, amendment of 2026-11-10). An adopted history's file is
+  // copied as it is: Encore already applied it byte for byte (STA-2936).
+  const encoreFiles = !encoreService
+    ? []
+    : [
+        ...encore.files,
+        ...encoreMigrationFiles(
+          migrations.files,
+          encoreServiceFolder(ir.member),
+          migrations.adopted ?? [],
+        ),
+      ];
+  const errors = [
+    ...hatchErrors(root),
+    ...encore.errors,
+    ...nested,
+    ...migrations.errors,
+    ...queues,
+  ];
   // A service's manifest takes this run's migration lock, in apply order; with no migration it has no section.
   const manifestFiles =
     ir.layout !== "service" || migrations.lock === undefined
@@ -394,7 +461,9 @@ export async function generate(
           "shim_authored",
           config,
           `an authored ${config} sits at the member root and does not import ./.stackra/${tool}.config, so the generated config never loads`,
-          `import the generated config and merge it: \`import generated from "./.stackra/${tool}.config"\` and extend it, or delete the file so gen writes the shim`,
+          tool === "vitest"
+            ? 'merge the generated config, loaded so the file still loads before gen has run: `const generated = await loadGeneratedConfig(new URL("./.stackra/vitest.config.ts", import.meta.url))` from `@stackra/vitest-config/generated`, or delete the file so gen writes the shim'
+            : `import the generated config and merge it: \`import generated from "./.stackra/${tool}.config"\` and extend it, or delete the file so gen writes the shim`,
         ),
       );
     // An authored root config that loads the generated one is kept, and the shim is not written over it; an authored
@@ -449,6 +518,12 @@ export async function generate(
   const reported = [
     ...compiledWarnings,
     ...(options.pass === undefined ? checkSubscriptions(ir) : []),
+    ...(host
+      ? encoreOutputIgnored(
+          root,
+          result.files.map((file) => file.path),
+        )
+      : []),
   ];
   return {
     errors: [],
@@ -457,7 +532,8 @@ export async function generate(
     changed: [
       ...new Set([
         ...partial,
-        ...write(root, result.files, check),
+        ...write(root, result.files, check, committedIn(host)),
+        ...(host ? staleEncore(root, result.files, check) : []),
         ...staleMigrations(
           root,
           result.files,

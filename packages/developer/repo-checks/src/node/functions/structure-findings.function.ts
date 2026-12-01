@@ -3,7 +3,7 @@
  * Purpose: `structureFindings(context, options)`, the `structure` phase of `stackra check` (what `pnpm validate` ran
  *          as validate-repository.mjs, minus the config and catalogue checks): test placement and forbidden files,
  *          the runway schemas and files, member imports, raw SQL reasons, the Expo form factor and window sizing, the
- *          native module packages (ADR 0478), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
+ *          native module packages (ADR 0478), the approval workflows' concurrency groups (STA-2953), row-security tests in the integration tier (ADR 0239), the brand NOTICE, public id prefixes across apps and services, and
  *          per member its manifest, required files and service shape, a notice listing every anonymous-callable call
  *          not in REVIEWED_ANONYMOUS_SURFACES (STA-2025), and in the Stackra repository its npm and
  *          `stackra` metadata.
@@ -14,7 +14,8 @@
  * Governing contract: ADR 0022; ADR 0025; ADR 0090; ADR 0124; ADR 0177; ADR 0195; ADR 0233; ADR 0296; STA-461;
  *                     ADR 0024 (decision 2: the brand NOTICE); ADR 0453 (decision 11, amendment of 2026-10-27); ADR 0478;
  *                     ADR 0160 (decision 1: the `raw-sql` reason, stackra-288); ADR 0135 (public id prefixes);
- *                     ADR 0239 (decision 1: row-security tests run on Postgres).
+ *                     ADR 0239 (decision 1: row-security tests run on Postgres); STA-2936 (product folders and deployed
+ *                     integrations place their runway files).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -45,6 +46,7 @@ import { checkTestPlacement } from "#node/functions/check-test-placement.functio
 import { checkWranglerOperationalKeys } from "#node/functions/check-wrangler-operational-keys.function";
 import { checkWindowSizing } from "#node/functions/check-window-sizing.function";
 import { checkWorkflowTriggers } from "#node/functions/check-workflow-triggers.function";
+import { checkApprovalConcurrency } from "#node/functions/check-approval-concurrency.function";
 import { checkMiseActionVersion } from "#node/functions/check-mise-action-version.function";
 import { fillTemplateTokens } from "#node/functions/fill-template-tokens.function";
 import { isExpoAppConfig } from "#node/functions/is-expo-app-config.function";
@@ -55,6 +57,7 @@ import { isRunwayFile } from "#node/functions/is-runway-file.function";
 import { anonymousSurfacesOf } from "#node/functions/anonymous-surfaces-of.function";
 import { listMembers } from "#node/functions/list-members.function";
 import { readJsonc } from "#node/functions/read-jsonc.function";
+import { serviceKeysOf } from "#node/functions/service-keys-of.function";
 import { tierFor } from "#node/functions/tier-for.function";
 import type { PackageManifest } from "#node/types/package-manifest.type";
 import type { RawFinding } from "#node/types/raw-finding.type";
@@ -176,6 +179,15 @@ export async function structureFindings(
     ),
   );
   report(
+    "approval-concurrency",
+    "",
+    checkApprovalConcurrency(
+      files
+        .filter((p) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(p))
+        .map((p): [string, string] => [p, text(p)]),
+    ),
+  );
+  report(
     "mise-action-version",
     "",
     checkMiseActionVersion(
@@ -206,10 +218,9 @@ export async function structureFindings(
             return manifest === undefined ? undefined : (JSON.parse(manifest) as unknown);
           },
           runway,
-          services: members
-            .map(({ dir }) => dir)
-            .filter((dir) => /^services\/[^/]+$/.test(dir))
-            .map((dir) => dir.slice("services/".length)),
+          // A service member may sit in a product folder (`services/<product>/<name>`, STA-2936).
+          services: serviceKeysOf(members.map(({ dir }) => dir)),
+          members: members.map(({ dir }) => dir),
           runtimeOnly: runway.runtimeOnlyFieldsOf?.(root) ?? [],
         }),
       );

@@ -3,7 +3,8 @@
  * Purpose: unit tests of `encoreApp`: a service gets `.stackra/encore/encore.app` with the root runway's
  *          `providers.encore.app` (quoted or not, past sibling providers and comments); a root runway without the key
  *          is `encore_app_missing`; a package gets no app file; an `encore.app` at the member or repository root is
- *          `encore_app_stray` for any member.
+ *          `encore_app_stray` for any member; a member below an `encore.app` between it and the repository root is
+ *          that app's service (`host`): no app file, no runway id, the app's tsconfig.json instead (STA-2932).
  * Boundary: test only; writes small repository trees under `<gen>/.cache/encore-app/` (gitignored).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (decision 2); ADR 0029; STA-1322.
@@ -98,5 +99,35 @@ describe("encoreApp", () => {
       expect(encoreApp(root, service).errors.map((error) => [error.code, error.file])).toEqual([
         ["encore_app_stray", "../../encore.app"],
       ]);
+  });
+
+  it("makes a member inside an existing Encore app its service: no encore.app, no runway id, the app's tsconfig", () => {
+    // services/encore.app is the existing app; the root runway names no app id, and none is needed.
+    const root = repository({
+      "services/encore.app": '{ "id": "academorix-xt52", "lang": "typescript" }\n',
+      "services/tsconfig.json": '{\n  "compilerOptions": {}\n}\n',
+      "services/sales/stackra.config.ts":
+        'import { defineService } from "@stackra/contracts";\n\nexport default defineService({});\n',
+      "services/sales/package.json": JSON.stringify({
+        name: "@acme/sales",
+        imports: { "#node/*": "./src/node/*.ts" },
+      }),
+    });
+    const { errors, files, host } = encoreApp(root, true);
+    expect(errors).toEqual([]);
+    expect(host).toBe(join(root, ".."));
+    expect(files.map((file) => file.path)).toEqual(["../tsconfig.json"]);
+    expect(files[0]?.content).toContain('"./sales/src/node/*.ts"');
+    // A package in the app is inside it too, but writes nothing.
+    expect(encoreApp(root, false)).toEqual({ errors: [], files: [], host: join(root, "..") });
+  });
+
+  it("still refuses an encore.app at the repository root for a member inside an existing app", () => {
+    const root = repository({
+      "encore.app": "{}\n",
+      "services/encore.app": "{}\n",
+      "services/tsconfig.json": '{\n  "compilerOptions": {}\n}\n',
+    });
+    expect(encoreApp(root, false).errors.map((error) => error.code)).toEqual(["encore_app_stray"]);
   });
 });

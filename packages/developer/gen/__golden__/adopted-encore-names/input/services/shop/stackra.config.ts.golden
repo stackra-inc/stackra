@@ -1,0 +1,13 @@
+import { defineService } from "@stackra/contracts";
+
+// The names the existing Encore app already uses (see ../../../legacy-encore.ts.golden): the converted service keeps them.
+export default defineService({
+  encore: {
+    service: "orders",
+    database: "orders",
+    paths: { prefix: "/shop" },
+    topics: { "shop.order.paid.v1": "order-paid" },
+    subscriptions: { "shop.order.paid.v1": "ship-on-order-paid" },
+    crons: { "scheduler-schedules": "orders-schedules" },
+  },
+});

@@ -89,9 +89,12 @@ one runs at both instants. No run from before the schedule was made is pushed.
 
 ## Encore CronJob in SaaS
 
-`encoreCronJobs()` lists the CronJobs gen emits for a SaaS service: one per registered action whose `job` option has
-a `cron` (its kebab id, its schedule, an endpoint that calls `SchedulerService.fire(key)`), and `scheduler-schedules`
-every minute, whose endpoint calls `tick(undefined, { crons: false })` for the stored per-scope schedules. Encore runs
+`encoreCronJobs(member)` lists the CronJobs gen emits for a SaaS service: one per registered action whose `job` option
+has a `cron` (its kebab id, its schedule, an endpoint that calls `SchedulerService.fire(key)`), and
+`<member>-scheduler-schedules` (`schedulesCronJobId` of `@stackra/gen`) every minute, whose endpoint calls
+`tick(undefined, { crons: false })` for the stored per-scope schedules. The tick is named after the member because a
+CronJob id is unique across an Encore app, which may hold several services (STA-2932); without `member` it keeps the
+old id, `scheduler-schedules`. Encore runs
 one invocation of a CronJob at a time, so `fire` takes no lock. `fire` pushes the cron's current slot (its last due
 time at or before now, in UTC) once per scope: it records the fire as a tick would, so an Encore retry in the same
 slot, or a tick of that slot, pushes nothing again. On-prem, `run` stays the timer.

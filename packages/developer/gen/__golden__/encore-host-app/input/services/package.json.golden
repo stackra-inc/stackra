@@ -1,0 +1,29 @@
+{
+  "name": "@golden/services",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@stackra/actions": "workspace:*",
+    "@stackra/app": "workspace:*",
+    "@stackra/clients": "workspace:*",
+    "@stackra/config": "workspace:*",
+    "@stackra/container": "workspace:*",
+    "@stackra/contracts": "workspace:*",
+    "@stackra/database": "workspace:*",
+    "@stackra/errors": "workspace:*",
+    "@stackra/events": "workspace:*",
+    "@stackra/locking": "workspace:*",
+    "@stackra/model": "workspace:*",
+    "@stackra/money": "workspace:*",
+    "@stackra/outbox": "workspace:*",
+    "@stackra/queue": "workspace:*",
+    "@stackra/scheduler": "workspace:*",
+    "@stackra/settings": "workspace:*",
+    "@stackra/testing": "workspace:*",
+    "@stackra/tsdown-config": "workspace:*",
+    "@stackra/validation": "workspace:*",
+    "@stackra/vitest-config": "workspace:*",
+    "encore.dev": "catalog:",
+    "zod": "catalog:"
+  }
+}
