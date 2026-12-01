@@ -9,7 +9,8 @@
  *          (stackra-262); the live queries' refresh subscribed on the bus with realtime declared (STA-1445); each
  *          step only when its package is used; the record policies first when the manifest lists one (STA-2045); the
  *          queue worker connected for a service that runs `@stackra/queue` (STA-2046); no file for a package, an app or a
- *          service with nothing to connect.
+ *          service with nothing to connect; the dev user's owner seed after the database for a service with
+ *          `@stackra/iam` and `@stackra/app`, only through `devSignInUser` (STA-2810).
  * Boundary: test only; runs on the IR fixtures.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0014 (decision 5); ADR 0078; ADR 0332; ADR 0295 (decision 8); ADR 0263; ADR 0260 (decision 4); ADR 0238; ADR 0473.
@@ -23,6 +24,12 @@ import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 import { INBOX_IR, PLAIN_IR, PRODUCER_IR } from "#core/__tests__/fixtures/cross-app-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
 import { WEB_APP_IR } from "#core/__tests__/fixtures/web-app-ir.fixture";
+
+/** The commerce service with `names` declared too. */
+const withIam = (...names: string[]): typeof COMMERCE_IR => ({
+  ...COMMERCE_IR,
+  packages: [...(COMMERCE_IR.packages ?? []), ...names],
+});
 
 describe("emitBoot", () => {
   it("connects the database, segments and the relay in order", () => {
@@ -72,6 +79,11 @@ describe("emitBoot", () => {
         "  });",
         // Native CrudService writes reach the change log through the writer (STA-2047).
         "  connectNativeWriteWatcher(container.get(OutboxWriterService));",
+        // the billing service runs iam and app: under stackra dev its dev user gets owner at the root (STA-2810)
+        "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
+        "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
+        "  const devUser = devSignInUser(container);",
+        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
         "  container.get(SegmentService).connect(container);",
         "  container.get(QueueWorkerService).connect(container);",
         "  const bus = container.get(EventBus);",
@@ -230,6 +242,30 @@ describe("emitBoot", () => {
     // A service with nothing else to connect still connects its policies.
     expect(emitBoot({ ...COMMERCE_IR, classes: [] }, manifest)).toContain(
       "connectPolicies(container);",
+    );
+  });
+
+  it("seeds the dev user's owner role after the database under stackra dev, with iam and app only (STA-2810)", () => {
+    const boot = emitBoot(withIam("@stackra/iam", "@stackra/app")) ?? "";
+    expect(boot).toContain('import { devSignInUser } from "@stackra/app/server";');
+    expect(boot).toContain('import { seedDevOwner } from "@stackra/iam";');
+    const seed = [
+      "  const devUser = devSignInUser(container);",
+      "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
+    ].join("\n");
+    expect(boot).toContain(seed);
+    // the store is the service's own table, so the seed runs once the database is connected
+    expect(boot.indexOf("await PostgresDatabaseDriver.connect(")).toBeLessThan(boot.indexOf(seed));
+    // the only gate is devSignInUser: no dev user is ever assumed when it answers none
+    expect(boot).not.toMatch(/seedDevOwner\(container, (?!devUser)/);
+    for (const ir of [withIam("@stackra/iam"), withIam("@stackra/app"), COMMERCE_IR])
+      expect(emitBoot(ir) ?? "").not.toContain("seedDevOwner");
+    // with record policies too, both come from one import
+    const manifest = {
+      policies: [{ class: "OrderPolicy", model: "Order", module: "orders", file: "x.ts" }],
+    } as unknown as StackraManifest;
+    expect(emitBoot(withIam("@stackra/iam", "@stackra/app"), manifest)).toContain(
+      'import { connectPolicies, seedDevOwner } from "@stackra/iam";',
     );
   });
 

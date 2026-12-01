@@ -29,6 +29,11 @@ export const DEV_ISSUER = Object.freeze({
    * `app.bearer.devKeys` is refused, like the running environment.
    */
   keysVariable: "STACKRA_DEV_ISSUER_KEYS",
+  /**
+   * The JWK Set member (RFC 7517 section 5 allows more members) naming the workspace's seeded dev user, the one
+   * `devSignInUser` answers so the service's boot can seed its role (STA-2810). A public `usr_` id, never a secret.
+   */
+  userMember: "stackra_dev_user",
   /** The only running environment (`readEnvironment`) that accepts the dev issuer: a developer machine. */
   environment: StackraEnvironment.Dev,
   /** The JWS algorithm of the dev key (ECDSA P-256). */

@@ -68,6 +68,10 @@ the one environment reader answers it from the runtime; no configuration value c
 that carries the dev key refuses to start, and one without it refuses every dev token ([0206](/adr/0206-zitadel-is-the-identity-provider-and-stackra-identity-is-provider-neutral),
 amendment of 2026-11-26).
 
+The seeded dev user also holds a role. A service that runs `@stackra/iam` gives it owner at the scope root when
+`stackra dev` boots it, so a default `stackra dev token` reaches every action (`POST /app/notes`, `GET /app/notes` in
+the starter). A token for another user (`--user`) or for a tenant (`--scope`) gets no role, so you can still see a 403.
+
 ### Encore
 
 Services are plain TypeScript workspace members under `services/<name>` with no Encore files. Encore is the generated runtime target: `stackra gen` will emit the Encore app into the gitignored `.stackra/encore/` ([0091](/adr/0091-generated-encore-app-in-stackra-folder), [0124](/adr/0124-encore-is-the-generated-runtime-target)). The generator is not built yet, so there is no Encore app to run today.
