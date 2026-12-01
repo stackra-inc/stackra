@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `ObservabilityPlan`, the telemetry of a repository as `observabilityPlan` builds it: the deployed
- *          environments, the OTLP destination with its log retention, the heartbeats, the Sentry projects, the
+ *          environments, the OTLP destination with its log retention, the heartbeats (of jobs and of scheduled CI
+ *          workflows), the Sentry projects, the
  *          service-level indicators, when objectives start, the uptime monitors of public URLs, the status page, and
  *          the alerts and notification routes figentra/infra sets in a product's account.
  * Boundary: type only; pure data, so `stackra infra gen` can show it and `observabilityStack` can declare it.
@@ -39,6 +40,20 @@ export type ObservabilityPlan = {
     /** A fifth of the period, rounded up: Better Stack's recommended tolerance. */
     readonly graceSeconds: number;
   }[];
+  /**
+   * One per `observability.heartbeats.workflows` entry: a scheduled CI workflow beats it after it passes. Never on the
+   * public status page; its ping URL is the CI secret `secret` names.
+   */
+  readonly workflowHeartbeats: readonly {
+    /** Kebab-case, unique: names the heartbeat. */
+    readonly name: string;
+    /** The workflow file that beats it (`ci.yml`). */
+    readonly workflow: string;
+    readonly periodSeconds: number;
+    readonly graceSeconds: number;
+    /** The CI secret (listed in the root `secrets.ci`) that holds the ping URL. */
+    readonly secret: string;
+  }[];
   /** Crash reporting; `null` when no app member names a `telemetry.sentryProject`. */
   readonly sentry: {
     /** The organization slug, `providers.sentry.org`. */
@@ -59,6 +74,13 @@ export type ObservabilityPlan = {
     readonly checkFrequencySeconds: number;
     /** The codes that mean up, or `null` for any 2xx. */
     readonly expectedStatusCodes: readonly number[] | null;
+    /** Text the body must contain, or `null` for none. */
+    readonly keyword: string | null;
+    /**
+     * An npm package whose `latest` must install from the registry at `url` (dist-tag, version, tarball), or `null`
+     * for a plain request of `url`.
+     */
+    readonly package: string | null;
   }[];
   /** The public status page, or `null` when the runway declares none (it starts at the first external customer). */
   readonly statusPage: {

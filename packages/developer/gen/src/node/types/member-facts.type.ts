@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `MemberFacts`, what discovery knows about a member before it reads a class: its root, key, package name
  *          and version, layout, its dependencies (runtime ones apart, STA-1309) and the facts of its
- *          `stackra.config.ts` call (`area`, `targets`, `encore.endpoints`).
+ *          `stackra.config.ts` call (`area`, `targets`, `encore.endpoints` and the adopted Encore names).
  * Boundary: a type only; read from package.json, the folder and the `define*` call's syntax tree, never by running
  *           `stackra.config.ts`.
  * Runtime: node
@@ -49,6 +49,15 @@ export interface MemberFacts {
     readonly actor?: unknown;
     readonly encorePath?: true;
   };
+
+  /** The `encore` adopted names of `defineService`, as static data (STA-2933). */
+  readonly encore?: MemberIR["encore"];
+
+  /** The source text of a service's `encore` value that is not an inline object, refused downstream (STA-2933). */
+  readonly encoreNotInline?: string;
+
+  /** Why a service's `defineService` argument is not static data gen can read, refused downstream (STA-2933). */
+  readonly serviceDefinitionNotStatic?: string;
 
   /** The dependency package names, in package.json order (dependencies, then devDependencies). */
   readonly dependencies: readonly string[];

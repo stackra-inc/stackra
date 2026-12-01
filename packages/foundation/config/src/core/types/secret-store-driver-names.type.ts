@@ -11,7 +11,7 @@ import type { SECRET_STORE_DRIVERS } from "#core/constants/secret-store-drivers.
 
 declare module "@stackra/container" {
   interface DriverRegistry {
-    /** The driver names of `SecretStore` (`memory`, `aws_secrets_manager`). */
+    /** The driver names of `SecretStore` (`memory`, `aws_secrets_manager`, `encore`). */
     "config.SecretStore": (typeof SECRET_STORE_DRIVERS)[number];
   }
 }

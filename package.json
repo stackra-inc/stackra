@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "prepare": "{ [ -n \"$CI\" ] || ! d=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null) || [ \"$d\" != \"$(git rev-parse --path-format=absolute --git-common-dir)\" ] || lefthook install; } && if [ -z \"$CI\" ]; then fflow sync >/dev/null; fi",
+    "prepare": "{ [ -n \"$CI\" ] || ! d=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null) || [ \"$d\" != \"$(git rev-parse --path-format=absolute --git-common-dir)\" ] || lefthook install; } && if [ -z \"$CI\" ] && [ -f packages/developer/cli/dist/stackra.mjs ]; then node packages/developer/cli/dist/stackra.mjs agents sync >/dev/null; fi",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "gen": "turbo run gen:workspace gen",
@@ -14,8 +14,8 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && pnpm lint:root",
     "lint:root": "oxlint tools/scripts .agents/hooks .opencode/plugins",
-    "format": "oxfmt --write . && git ls-files -z '*.sh' ':!.flow/**' | xargs -0 shfmt -w",
-    "format:check": "oxfmt --check . && git ls-files -z '*.sh' ':!.flow/**' | xargs -0 shfmt -d",
+    "format": "oxfmt --write . && git ls-files -z '*.sh' | xargs -0 shfmt -w",
+    "format:check": "oxfmt --check . && git ls-files -z '*.sh' | xargs -0 shfmt -d",
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage --filter='./packages/**'",
     "test:int": "turbo run test:int",
@@ -23,7 +23,7 @@
     "verify": "pnpm format:check && turbo run lint typecheck test build && pnpm lint:root && pnpm validate && pnpm boundaries && pnpm knip",
     "verify:affected": "pnpm format:check && turbo run lint typecheck test build --affected",
     "test:hooks": "node --test .agents/hooks/__tests__/*.test.mjs .opencode/plugins/guard/__tests__/*.test.ts",
-    "validate": "node --test tools/scripts/__tests__/*.test.mjs && node packages/developer/cli/dist/stackra.mjs validate --repository && node packages/developer/cli/dist/stackra.mjs doc-standard && fflow gate ci && fflow trace ci && node packages/developer/cli/dist/stackra.mjs duplication && pnpm test:hooks",
+    "validate": "node --test tools/scripts/__tests__/*.test.mjs && node packages/developer/cli/dist/stackra.mjs validate --repository && node packages/developer/cli/dist/stackra.mjs doc-standard && node packages/developer/cli/dist/stackra.mjs spec gate ci && node packages/developer/cli/dist/stackra.mjs spec trace ci && node packages/developer/cli/dist/stackra.mjs duplication && pnpm test:hooks",
     "new": "node packages/developer/cli/dist/stackra.mjs new",
     "boundaries": "turbo boundaries",
     "knip": "knip",
@@ -41,9 +41,10 @@
     "ai:spend": "node tools/scripts/ai-spend.mjs",
     "doctor": "node packages/developer/cli/dist/stackra.mjs doctor",
     "eas:preflight": "node packages/developer/cli/dist/stackra.mjs eas-preflight",
-    "spec:sync": "fflow sync",
-    "spec:gate": "fflow gate",
-    "spec:trace": "fflow trace",
+    "agents:sync": "node packages/developer/cli/dist/stackra.mjs agents sync",
+    "agents:check": "node packages/developer/cli/dist/stackra.mjs agents check",
+    "spec:gate": "node packages/developer/cli/dist/stackra.mjs spec gate",
+    "spec:trace": "node packages/developer/cli/dist/stackra.mjs spec trace",
     "secrets:import": "node tools/scripts/secrets-import.mjs",
     "secrets:put": "node tools/scripts/secrets-put.mjs",
     "secrets:generate": "node tools/scripts/secrets-generate.mjs",
@@ -74,6 +75,7 @@
     "turbo": "catalog:build",
     "typescript": "catalog:tooling",
     "undici": "catalog:",
+    "vitest": "catalog:quality",
     "yaml": "catalog:"
   },
   "engines": {
@@ -89,7 +91,8 @@
         ".notes": "the private owner-only notes submodule",
         "THIRD_PARTY_NOTICES.md": "the notices of code the published packages carry",
         "TRADEMARKS.md": "the Stackra trademark policy of the public framework",
-        "apps": "the published docs site and the console and mobile reference apps (ADR 0526 d2, d3)"
+        "apps": "the published docs site and the console and mobile reference apps (ADR 0526 d2, d3)",
+        "vitest.config.ts": "the root Vitest config whose projects are every member's own config, for editors and `vitest list` (STA-2939)"
       }
     }
   }

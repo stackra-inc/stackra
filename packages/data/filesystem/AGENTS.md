@@ -39,7 +39,11 @@ v3.1 shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./node`, `./desktop`, 
   `move` reads, writes and deletes by default, `signUpload` refuses with a `TypeError`. A driver overrides `move` when
   its store moves (memory, local rename, S3 copy and delete, GCS move) and `signUpload` when it can sign a `PUT` (memory,
   S3, GCS, Encore). A signed upload signs the content type where the store can, never the size. `EncoreBucket` gained
-  `signedUploadUrl`; gen's generated bucket driver must forward it.
+  `signedUploadUrl`; the generated `buckets.ts` forwards it like every other call.
+- `EncoreBucket`'s one driver is `provided` (STA-2935): `ProvidedEncoreBucketDriver` forwards to the bucket the
+  generated `stackra-encore/<member>/buckets.ts` handed `provideEncoreBuckets` under the key `filesystem.encore.bucket`
+  names (empty: the only one), and refuses, naming the declared keys, when there is no such bucket. Keep
+  `EncoreBucketCalls` the port's members, and in step with gen's `emitEncoreBuckets`.
 - The memory disk's `url` falls back to `https://files.invalid` when `filesystem.url` is unset, so tests that upload and
   claim run on the default config; every other disk refuses without it.
 - One disk per member; named disks and tenant file records belong elsewhere (README, "Not here"). Upload rules

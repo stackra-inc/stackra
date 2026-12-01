@@ -20,6 +20,21 @@ export default mergeConfig(
 | `./preset-react`      | React libraries and the console app (jsdom)                     |
 | `./coverage`          | `withCoverage`, the shared coverage gate                        |
 | `./int`               | `intTier`, the integration tier (`test:int`) of a member        |
+| `./generated`         | `loadGeneratedConfig`, gen's member config or its stand-in      |
+
+An authored member config merges gen's `.stackra/vitest.config.ts` through `loadGeneratedConfig`, never a static import,
+so it still loads on a fresh clone, before `stackra gen` has run (STA-2939). Without the generated file it returns the
+decorators preset rooted at the member with the unit tier, warns once that `pnpm gen` has not run, and leaves out the
+generated setup (wiring, registrations, `#stackra/*`), so a test that needs it still fails until gen runs:
+
+```ts
+import { loadGeneratedConfig } from "@stackra/vitest-config/generated";
+
+const generated = await loadGeneratedConfig(new URL("./.stackra/vitest.config.ts", import.meta.url));
+```
+
+The repository root's `vitest.config.ts` lists every member config as a Vitest project, so the VS Code Vitest extension
+loads one config (`vitest.rootConfig` in `.vscode/settings.json`).
 
 The base preset sets `pool: "forks"`, `maxWorkers` at half the CPUs (`STACKRA_TEST_MAX_WORKERS` overrides it),
 `testTimeout` 30 s and `hookTimeout` 60 s, because service tests boot a PGlite (3 to 4 s of CPU each). `intTier` keeps

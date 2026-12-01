@@ -2,12 +2,16 @@
  * Stackra file contract:
  * Purpose: `OBSERVABILITY_SCHEMA`, the root runway's `observability` section, which `@stackra/runway` leaves open for
  *          its owner to check: log retention (`logs.hotDays` searchable, `logs.coldMonths` archived in `logs.coldStore`),
- *          the heartbeat switches (`heartbeats.crons`, `relays`, `workers`), when objectives start (`slos.startAt`)
+ *          the heartbeat switches (`heartbeats.crons`, `relays`, `workers`), the heartbeats scheduled CI workflows
+ *          beat (`heartbeats.workflows`: name, workflow file, period, grace and the CI secret holding the ping URL),
+ *          when objectives start (`slos.startAt`)
  *          and the public status page (`statusPage`: its Better Stack subdomain, company, time zone, optional custom
  *          domain, whether it is published, and the environments whose heartbeats it shows). An omitted key takes the
  *          ADR 0184 value: 30 days hot, 13 months in S3, every heartbeat on, objectives from the first paying tenant,
  *          no status page. `uptime` lists the public URLs Better Stack probes from outside (a host's health path, the
- *          environment it belongs to, how often, and the status codes that mean up when not 2xx); none by default.
+ *          environment it belongs to, how often, and at most one of: the status codes that mean up when not 2xx, a
+ *          keyword the body must contain, or an npm package whose `latest` must install from the registry at the
+ *          URL); none by default.
  *          `alerts` holds the thresholds figentra/infra alarms on in a product's account (error rate, p95 latency,
  *          budget, database and cache saturation; on staging and production by default), and `notify` the routes per
  *          severity (critical pages on-call by default).
@@ -19,6 +23,9 @@
 import { Enum } from "@stackra/contracts";
 import { RunwayEnvironment } from "@stackra/runway";
 import { z } from "zod";
+
+/** A kebab-case name. */
+const KEBAB = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, "Expected a kebab-case name");
 
 /** How bad a firing alert is. */
 const SEVERITY = z.enum(["critical", "warning", "info"]);
@@ -65,6 +72,27 @@ export const OBSERVABILITY_SCHEMA = z.strictObject({
       crons: z.boolean().default(true),
       relays: z.boolean().default(true),
       workers: z.boolean().default(true),
+      // Scheduled CI workflows that beat a heartbeat after they pass (a dead man's switch for CI itself). The ping
+      // URL is a secret: `secret` names the CI secret that holds it, never the URL.
+      workflows: z
+        .array(
+          z.strictObject({
+            name: KEBAB,
+            workflow: z
+              .string()
+              .regex(
+                /^[a-z0-9][a-z0-9._-]*\.ya?ml$/,
+                "Expected a workflow file name such as ci.yml",
+              ),
+            // Better Stack's shortest heartbeat period is 30 seconds.
+            periodSeconds: z.int().min(30),
+            graceSeconds: z.int().min(0),
+            secret: z
+              .string()
+              .regex(/^[A-Z][A-Z0-9_]*$/, "Expected a secret name such as HEARTBEAT_URL_CI"),
+          }),
+        )
+        .default([]),
     })
     .prefault({}),
   slos: z
@@ -91,7 +119,7 @@ export const OBSERVABILITY_SCHEMA = z.strictObject({
   uptime: z
     .array(
       z.strictObject({
-        name: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, "Expected a kebab-case name"),
+        name: KEBAB,
         url: z.string().regex(/^https:\/\/\S+$/, "Expected an https:// URL"),
         environment: z
           .enum(Enum.values(RunwayEnvironment) as [RunwayEnvironment, ...RunwayEnvironment[]])
@@ -100,6 +128,17 @@ export const OBSERVABILITY_SCHEMA = z.strictObject({
         checkFrequencySeconds: z.int().min(30).default(60),
         // A host whose healthy answer is not 2xx (a token-guarded route answers 401) names the codes that mean up.
         expectedStatusCodes: z.array(z.int().min(100).max(599)).min(1).optional(),
+        // A body that must contain this text (a keyword monitor), for a route whose 2xx alone proves too little.
+        keyword: z.string().min(1).optional(),
+        // An npm package on the registry at `url`: the monitor resolves its `latest` dist-tag, reads that version and
+        // downloads its tarball, the path `npm install` takes (a scripted Better Stack check).
+        package: z
+          .string()
+          .regex(
+            /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/,
+            "Expected an npm package name",
+          )
+          .optional(),
       }),
     )
     .default([]),

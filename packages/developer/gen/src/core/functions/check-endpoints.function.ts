@@ -3,7 +3,8 @@
  * Purpose: `checkEndpoints`, the endpoint and surface refusals of a member's actions and queries:
  *          `endpoint_collision` (two calls on one route shape: one method, one path once parameter names are erased),
  *          `endpoint_versioned` (a `v<digits>` path segment), `endpoint_area_mismatch` (a path that is neither
- *          `/<area>` nor under `/<area>/`, except a public call under RFC 8615's `/.well-known/`), `endpoint_method_mismatch` (a query not on `GET`, an action on `GET`, or a
+ *          `/<area>` nor under `/<area>/`, except a public call under RFC 8615's `/.well-known/` and a path under the
+ *          service's adopted root, `defineService({ encore: { paths } })`, STA-2933), `endpoint_method_mismatch` (a query not on `GET`, an action on `GET`, or a
  *          transition overridden away from `PUT`), `job_without_system_actor` (a `job` without the `system` or `job`
  *          actor), `cron_input_invalid` (a `job.cron.input` property the input schema does not have, a required one it
  *          omits, or a value of another JSON type) and `intent_phrases_missing` (`intent: true` without a non-empty
@@ -228,7 +229,16 @@ function routeRefusals(manifest: StackraManifest, entry: Entry): GenError[] {
     );
   const area = areaOf(entry);
   const isWellKnown = area === "public" && route.path.startsWith(WELL_KNOWN_PREFIX);
-  if (route.path !== `/${area}` && !route.path.startsWith(`/${area}/`) && !isWellKnown)
+  // A service converted from an existing Encore app serves its routes under its adopted root (STA-2933).
+  const prefix = manifest.encore?.paths?.prefix;
+  const isAdopted =
+    prefix !== undefined && (route.path === prefix || route.path.startsWith(`${prefix}/`));
+  if (
+    route.path !== `/${area}` &&
+    !route.path.startsWith(`/${area}/`) &&
+    !isWellKnown &&
+    !isAdopted
+  )
     errors.push(
       refusal(
         "endpoint_area_mismatch",

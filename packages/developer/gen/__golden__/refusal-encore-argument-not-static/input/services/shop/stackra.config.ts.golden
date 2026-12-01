@@ -1,0 +1,7 @@
+import { defineService } from "@stackra/contracts";
+
+// The adopted names sit in a local constant passed as a shorthand property: not static data gen can read, so the
+// whole defineService argument is refused, never read as {} (which would derive fresh names on a first conversion).
+const encore = { service: "orders", database: "orders" } as const;
+
+export default defineService({ encore });

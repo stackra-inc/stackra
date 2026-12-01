@@ -6,7 +6,10 @@
  * Boundary: a type only, structural so the pure entry needs no `@stackra/database` import. Filled by
  *           `compileMigrations` (node), read by `orderMigrations` and `emitMigrations`.
  * Runtime: isomorphic
- * Governing contract: ADR 0159 (decisions 1 to 3, as amended 2026-10-23 and 2026-10-24); STA-2160 (the lock).
+ *           An adopted unit (`adopted`) is one file of an applied raw-SQL history a module adopts (STA-2936): written
+ *           byte for byte under its own name, never compiled.
+ * Governing contract: ADR 0159 (decisions 1 to 3, as amended 2026-10-23, 2026-10-24 and 2026-11-30); STA-2160 (the
+ *                     lock); STA-2936 (the adopted history).
  */
 
 /** One compiled migration. */
@@ -35,4 +38,17 @@ export interface MigrationUnit {
 
   /** The SHA-256 of its `after` ids and steps (`migrationSha256`), set by `compileMigrations` for the lock. */
   readonly sha256?: string;
+
+  /**
+   * Set when the unit is one file of an applied raw-SQL history (`src/modules/<key>/database/applied/`, STA-2936):
+   * its file name without `.up.sql` (`12_people_search`), the version a database recorded for it, and its texts,
+   * which the compiled stream reproduces byte for byte. Its `steps` are the up text's statements, for the
+   * classification and the append-only check only.
+   */
+  readonly adopted?: {
+    readonly name: string;
+    readonly version: number;
+    readonly up: string;
+    readonly down?: string;
+  };
 }

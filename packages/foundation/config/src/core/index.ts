@@ -19,6 +19,7 @@ export { SAFETY_CRITICAL_VARIABLES } from "#core/constants/safety-critical-varia
 export { SECRETS_CONFIG_SCHEMA as SecretsConfig$ } from "#core/constants/secrets-config-schema.constant";
 export { SIGNER_CONFIG_SCHEMA as SignerConfig$ } from "#core/constants/signer-config-schema.constant";
 export { Secret } from "#core/decorators/secret.decorator";
+export { EncoreSecretStoreDriver } from "#core/drivers/encore-secret-store.driver";
 export { EphemeralSignerDriver } from "#core/drivers/ephemeral-signer.driver";
 export { KmsSignerDriver } from "#core/drivers/kms-signer.driver";
 export { MemorySecretStoreDriver } from "#core/drivers/memory-secret-store.driver";
@@ -28,6 +29,7 @@ export { buildConfig } from "#core/functions/build-config.function";
 export { configKey } from "#core/functions/config-key.function";
 export { hydrateEnv } from "#core/functions/hydrate-env.function";
 export { isDeployedEnvironment } from "#core/functions/is-deployed-environment.function";
+export { provideEncoreSecrets } from "#core/functions/provide-encore-secrets.function";
 export { readEnvironment } from "#core/functions/read-environment.function";
 export { AwsSecretsManagerOptions } from "#core/schemas/aws-secrets-manager-options.schema";
 export { SecretsOptions } from "#core/schemas/secrets-options.schema";

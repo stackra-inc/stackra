@@ -62,6 +62,11 @@
       "@stackra/source": "./src/int.ts",
       "types": "./dist/int.d.ts",
       "default": "./dist/int.js"
+    },
+    "./generated": {
+      "@stackra/source": "./src/generated.ts",
+      "types": "./dist/generated.d.ts",
+      "default": "./dist/generated.js"
     }
   },
   "publishConfig": {

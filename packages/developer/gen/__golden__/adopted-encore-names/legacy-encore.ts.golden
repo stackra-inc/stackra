@@ -1,0 +1,19 @@
+// The hand-written Encore app the `shop` service is converted from: every Encore resource name and route it serves.
+// `adopted-encore-names.test.ts` reads the names below and requires the generated app to declare exactly the same ones.
+import { CronJob } from "encore.dev/cron";
+import { Subscription, Topic } from "encore.dev/pubsub";
+import { Service } from "encore.dev/service";
+import { SQLDatabase } from "encore.dev/storage/sqldb";
+import { api } from "encore.dev/api";
+
+export default new Service("orders");
+
+export const database = new SQLDatabase("orders", { migrations: "./migrations" });
+
+export const orderPaid = new Topic<OrderPaid>("order-paid", { deliveryGuarantee: "at-least-once" });
+
+export const shipOnOrderPaid = new Subscription(orderPaid, "ship-on-order-paid", { handler: ship });
+
+export const schedules = new CronJob("orders-schedules", { title: "Schedules", every: "1m", endpoint: tick });
+
+export const cancelOrder = api({ method: "PUT", path: "/shop/orders/:orderId/cancel", expose: true }, cancel);

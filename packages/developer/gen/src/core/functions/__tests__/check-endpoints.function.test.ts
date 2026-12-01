@@ -52,6 +52,17 @@ function check(
   return checkEndpoints(ir, manifest).map((error) => [error.code, error.subject]);
 }
 
+/** The codes and subjects `checkEndpoints` reports for a service whose adopted path root is `/commerce`. */
+function adopted(actions: readonly Entry[]): [string, string][] {
+  const manifest = {
+    member: "orders",
+    actions,
+    schemas: {},
+    encore: { paths: { prefix: "/commerce" }, resources: [] },
+  } as unknown as StackraManifest;
+  return checkEndpoints(BARE, manifest).map((error) => [error.code, error.subject]);
+}
+
 describe("checkEndpoints: routes", () => {
   // @covers sta-340:FR-003
   it("refuses two calls of one route shape, naming each, and accepts another method on the path", () => {
@@ -169,6 +180,18 @@ describe("checkEndpoints: routes", () => {
       endpoint: route("GET", "/admin/orders"),
     });
     expect(check([defaulted])).toEqual([["endpoint_area_mismatch", defaulted.class]]);
+  });
+
+  it("accepts a path under the service's adopted root, and refuses one beside it (STA-2933)", () => {
+    expect(
+      adopted([
+        entry("order.list", "query", { endpoint: route("GET", "/commerce/orders") }),
+        entry("order.count", "query", { endpoint: route("GET", "/commerce") }),
+        entry("order.get", "query", { endpoint: route("GET", "/app/orders/:orderId") }),
+      ]),
+    ).toEqual([]);
+    const beside = entry("order.find", "query", { endpoint: route("GET", "/commerces/orders") });
+    expect(adopted([beside])).toEqual([["endpoint_area_mismatch", beside.class]]);
   });
 
   it("accepts a public call under /.well-known/, and only a public one", () => {

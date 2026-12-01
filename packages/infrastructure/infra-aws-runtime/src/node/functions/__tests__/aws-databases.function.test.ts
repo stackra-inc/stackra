@@ -243,12 +243,12 @@ describe("awsDatabases", () => {
   });
 
   it("creates the planned extensions with the admin login, the password read from the proxy's secret", () => {
-    const task = resource("TaskDefinition", "academorix-dev-main-db-extensions").inputs;
+    const task = resource("TaskDefinition", "academy-dev-main-db-extensions").inputs;
     expect(task).toMatchObject({
-      family: "academorix-dev-main-db-extensions",
+      family: "academy-dev-main-db-extensions",
       networkMode: "awsvpc",
       requiresCompatibilities: ["FARGATE"],
-      executionRoleArn: "arn:mock:academorix-dev-db-setup-execution",
+      executionRoleArn: "arn:mock:academy-dev-db-setup-execution",
     });
     const definitions = String(task["containerDefinitions"]);
     expect(definitions).not.toContain("password-canary");
@@ -266,57 +266,57 @@ describe("awsDatabases", () => {
     expect(container?.command[2]).toContain('CREATE EXTENSION IF NOT EXISTS "vector";');
     expect(container?.environment).toEqual(
       expect.arrayContaining([
-        { name: "PGHOST", value: "academorix-dev-main-db.rds.mock" },
+        { name: "PGHOST", value: "academy-dev-main-db.rds.mock" },
         { name: "PGUSER", value: "stackra_admin" },
         { name: "PGSSLMODE", value: "require" },
       ]),
     );
     expect(container?.secrets).toEqual([
-      { name: "PGPASSWORD", valueFrom: "arn:mock:academorix-dev-main-db:password::" },
+      { name: "PGPASSWORD", valueFrom: "arn:mock:academy-dev-main-db:password::" },
     ]);
     // Only the setup role reads the secret.
     expect(
-      String(resource("RolePolicy", "academorix-dev-main-db-extensions").inputs["policy"]),
-    ).toContain("arn:mock:academorix-dev-main-db");
+      String(resource("RolePolicy", "academy-dev-main-db-extensions").inputs["policy"]),
+    ).toContain("arn:mock:academy-dev-main-db");
   });
 
   it("runs it once per revision from its own security group, which the database admits", () => {
-    expect(resource("Resource", "academorix-dev-main-db-extensions").inputs).toMatchObject({
-      name: "academorix-dev-main-db",
+    expect(resource("Resource", "academy-dev-main-db-extensions").inputs).toMatchObject({
+      name: "academy-dev-main-db",
       purpose: "extensions",
-      cluster: "arn:mock:academorix-dev-db-setup",
-      taskDefinition: "arn:mock:academorix-dev-main-db-extensions",
+      cluster: "arn:mock:academy-dev-db-setup",
+      taskDefinition: "arn:mock:academy-dev-main-db-extensions",
       container: "extensions",
       subnets: ["subnet-a", "subnet-b"],
-      securityGroups: ["academorix-dev-db-setup-id"],
+      securityGroups: ["academy-dev-db-setup-id"],
       timeoutMinutes: 10,
     });
-    expect(resource("SecurityGroup", "academorix-dev-db-setup").inputs).toMatchObject({
+    expect(resource("SecurityGroup", "academy-dev-db-setup").inputs).toMatchObject({
       vpcId: "vpc-1",
       ingress: [],
     });
-    expect(resource("SecurityGroup", "academorix-dev-main-db").inputs["ingress"]).toEqual(
+    expect(resource("SecurityGroup", "academy-dev-main-db").inputs["ingress"]).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ fromPort: 5432, securityGroups: ["academorix-dev-db-setup-id"] }),
+        expect.objectContaining({ fromPort: 5432, securityGroups: ["academy-dev-db-setup-id"] }),
       ]),
     );
   });
 
   it("waits for the server and the secret, and hands the run back by resource name", async () => {
-    const run = runs.find((entry) => entry.name === "academorix-dev-main-db-extensions");
+    const run = runs.find((entry) => entry.name === "academy-dev-main-db-extensions");
     const names = await Promise.all(
       ((run?.dependsOn ?? []) as pulumi.Resource[]).map((dependency) =>
         valueOf(dependency.urn).then((urn) => urn.split("::").at(-1)),
       ),
     );
-    expect(names).toEqual(expect.arrayContaining(["academorix-dev-main-db"]));
+    expect(names).toEqual(expect.arrayContaining(["academy-dev-main-db"]));
     expect(names.length).toBeGreaterThanOrEqual(4);
     const handed = ready.get("main-db");
     expect(handed === undefined ? undefined : await valueOf(handed.urn)).toContain(
-      "academorix-dev-main-db-extensions",
+      "academy-dev-main-db-extensions",
     );
     // Aurora signs in at the cluster endpoint once its instances exist.
-    const aurora = runs.find((entry) => entry.name === "academorix-production-main-db-extensions");
+    const aurora = runs.find((entry) => entry.name === "academy-production-main-db-extensions");
     expect(aurora).toBeDefined();
   });
 
@@ -324,8 +324,8 @@ describe("awsDatabases", () => {
     expect(
       registered.filter(
         (entry) =>
-          entry.name === "academorix-staging-main-db-extensions" ||
-          entry.name.startsWith("academorix-staging-db-setup"),
+          entry.name === "academy-staging-main-db-extensions" ||
+          entry.name.startsWith("academy-staging-db-setup"),
       ),
     ).toEqual([]);
   });

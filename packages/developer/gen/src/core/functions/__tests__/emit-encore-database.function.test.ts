@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from "@stackra/testing";
 
+import { buildManifest } from "#core/functions/build-manifest.function";
 import { emitEncoreDatabase } from "#core/functions/emit-encore-database.function";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
@@ -33,6 +34,16 @@ describe("emitEncoreDatabase", () => {
   it("names the database in snake case", () => {
     expect(emitEncoreDatabase({ ...COMMERCE_IR, member: "order-desk" })?.content).toContain(
       'new SQLDatabase("order_desk", {',
+    );
+  });
+
+  it("names the database as the manifest locks or adopts it (STA-2933)", () => {
+    const ir = { ...COMMERCE_IR, encore: { database: "orders" } };
+    expect(emitEncoreDatabase(ir, buildManifest(ir).manifest)?.content).toContain(
+      'new SQLDatabase("orders", {',
+    );
+    expect(emitEncoreDatabase(COMMERCE_IR, buildManifest(COMMERCE_IR).manifest)?.content).toContain(
+      'new SQLDatabase("commerce", {',
     );
   });
 

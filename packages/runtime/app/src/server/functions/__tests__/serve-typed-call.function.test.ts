@@ -9,8 +9,11 @@
  *          keeps its 429 envelope; `credentials: "ignore"` drops the auth data; a refusal of the call is its kind's
  *          Encore code, status and envelope; the output is JSON data; a non-refusal error propagates; a stream output
  *          is a TypeError; an edge-signed typed POST runs by the header-only signature in its signed tenant, and a
- *          replayed or tenant-moved one is the generic 401 (STA-2946); no user token is held for forwarding; every authenticated answer is `private, no-store`
- *          (ADR 0325 rule 22) and an anonymous one `no-store`; an API key (an `api_client` actor, or auth data with a
+ *          replayed or tenant-moved one is the generic 401 (STA-2946); no user token is held for forwarding; every
+ *          authenticated answer is `private, no-store` (ADR 0325 rule 22) and an anonymous one `no-store`; a presented
+ *          credential that verified nobody (a bad bearer or forwarded token Encore dropped, auth data mapped to no or an
+ *          anonymous actor) is the generic 401 even where the call lists the anonymous actor, as in the raw mode
+ *          (STA-2947); an API key (an `api_client` actor, or auth data with a
  *          key, scope or sandbox field, or a host's declared key field) is the generic 403 and never runs.
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`.
  * Runtime: node (vitest)
@@ -197,7 +200,12 @@ describe(serveTypedCall, () => {
   });
 
   it("runs an anonymous-allowing call with no actor as a new visitor in no tenant", async () => {
-    const { options: call, execute } = options({ actor: undefined, anonymous: true });
+    const { options: call, execute } = options({
+      request: new Request("https://api.example.test/orders/status"),
+      actor: undefined,
+      authData: undefined,
+      anonymous: true,
+    });
     expect((await serveTypedCall(call)).ok).toBe(true);
     const actor = execute.mock.calls[0]?.[0];
     expect(actor?.kind).toBe(ActorKind.Anonymous);
@@ -210,6 +218,7 @@ describe(serveTypedCall, () => {
     const { options: call, execute } = options({
       request: await forwarded("", SCOPE_A),
       actor: undefined,
+      authData: undefined,
       anonymous: true,
       guard: (request) => guard.check(request),
     });
@@ -427,6 +436,7 @@ describe(serveTypedCall, () => {
     const unsigned = options({
       request: new Request("https://api.example.test/orders/status"),
       actor: undefined,
+      authData: undefined,
       anonymous: true,
     });
     expect(await serveTypedCall(unsigned.options)).toMatchObject({
@@ -502,6 +512,76 @@ describe(serveTypedCall, () => {
       authData: { userID: MEMBER.id, actor: MEMBER, call: { sandbox: true } },
     });
     expect((await serveTypedCall(call)).ok).toBe(true);
+    expect(execute.mock.calls[0]?.[0]?.kind).toBe(ActorKind.Anonymous);
+  });
+
+  it("refuses a bad bearer on an anonymous-allowing call with the generic 401, as the raw mode, never anonymous", async () => {
+    // Encore runs an auth: false endpoint without auth data when the host's handler throws Unauthenticated
+    const { options: call, execute } = options({
+      request: new Request("https://api.example.test/orders/status", {
+        headers: { authorization: "Bearer revoked-or-forged" },
+      }),
+      actor: undefined,
+      authData: undefined,
+      anonymous: true,
+    });
+    expect(await serveTypedCall(call)).toEqual({
+      ok: false,
+      code: "unauthenticated",
+      status: 401,
+      envelope: { code: "request_refused", category: "unauthenticated", retryable: false },
+    });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("refuses a forwarded user token that verified nobody with the generic 401", async () => {
+    const { options: call, execute } = options({
+      request: new Request("https://api.example.test/orders/status", {
+        headers: { "stackra-on-behalf-of": "user-token" },
+      }),
+      actor: undefined,
+      authData: null,
+      anonymous: true,
+    });
+    expect(await serveTypedCall(call)).toMatchObject({ ok: false, status: 401 });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("refuses auth data the host's actor function maps to undefined with the generic 401", async () => {
+    // a host handler that accepts a credential from elsewhere (a cookie) but whose actor function answers undefined
+    const { options: call, execute } = options({
+      request: new Request("https://api.example.test/orders/status", {
+        headers: { cookie: "session=expired" },
+      }),
+      actor: undefined,
+      authData: { userID: "usr_01j9z3k4m5n6p7q8r9s0t1v2a1" },
+      anonymous: true,
+    });
+    expect(await serveTypedCall(call)).toMatchObject({ ok: false, status: 401 });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("refuses auth data that maps to an anonymous actor on an anonymous-allowing call with the generic 401", async () => {
+    const anonymous: Actor = { kind: ActorKind.Anonymous, id: "anon_01j9z3k4m5n6p7q8r9s0t1v2a1" };
+    const { options: call, execute } = options({ actor: anonymous, anonymous: true });
+    expect(await serveTypedCall(call)).toMatchObject({ ok: false, status: 401 });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("runs an anonymous-allowing call anonymous when it presented no credential, even with a cookie", async () => {
+    // a consent cookie is no credential: only the headers the raw mode verifies, or auth data, count
+    const { options: call, execute } = options({
+      request: new Request("https://api.example.test/orders/status", {
+        headers: { cookie: "consent=yes" },
+      }),
+      actor: undefined,
+      authData: undefined,
+      anonymous: true,
+    });
+    expect(await serveTypedCall(call)).toMatchObject({
+      ok: true,
+      cacheControl: "private, no-store",
+    });
     expect(execute.mock.calls[0]?.[0]?.kind).toBe(ActorKind.Anonymous);
   });
 

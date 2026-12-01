@@ -2,12 +2,15 @@
  * Stackra file contract:
  * Purpose: `TESTBED_DEFAULTS`, every default of the testbed that `stackra testbed` and `testbed-agent` also know: the
  *          region, AWS profile, SSH user, security group and key names, the group names, the AMI parameter, the tag
- *          keys, the region's vCPU quotas, the disk, guard and idle numbers, the job label, the rsync excludes, and the reserved exit codes. It
+ *          keys, the region's vCPU quotas, the disk, guard and idle numbers, the job label, the rsync excludes, the per-project install flags and the reserved exit codes. It
  *          is the TypeScript form of `.agents/specs/sta-1626-testbed/agent-contract.md`.
  * Boundary: data only; pure and Pulumi-free. A change here is a change to the contract, so the CLI follows it.
  * Runtime: isomorphic
  * Governing contract: ADR 0484 (decisions 3, 4, 6, 8, 9); ADR 0516 (quotas); the box agent contract of STA-1626.
  */
+/** Core's install flags: every member but the two that need Uniwind Pro's licensed download. */
+const CORE_INSTALL_ARGS = ["--filter=!@figentra/mobile", "--filter=!@figentra/playground"] as const;
+
 /** The fixed names, paths and numbers of the testbed that the plan, the program and the box agent share. */
 export const TESTBED_DEFAULTS = {
   region: "eu-west-1",
@@ -59,6 +62,16 @@ export const TESTBED_DEFAULTS = {
     intervalMinutes: 5,
   },
   exitCodes: { slotBusy: 73, unhealthy: 75, timeout: 124 },
+  /**
+   * The pnpm flags that narrow a project's install in the job container, by project name (the repository's folder
+   * name, as `stackra testbed run` sends it). Core leaves out the two Uniwind Pro members, whose licensed download has
+   * a monthly CI quota (ADR 0310 d11); a project not named here installs every member. It replaces core's root
+   * `.testbed/install-args` (STA-2940); the box agent's `install_args` holds the same words.
+   */
+  installArgs: {
+    core: CORE_INSTALL_ARGS,
+    stackra: CORE_INSTALL_ARGS,
+  } as Readonly<Record<string, readonly string[]>>,
   /** What the Mac's rsync leaves out of a project; the agent's seed refresh leaves out the same. */
   rsyncExcludes: [
     "node_modules",
@@ -68,6 +81,8 @@ export const TESTBED_DEFAULTS = {
     "*.secrets.local.cue",
     // `stackra dev secrets init`'s generated dev values stay on the workstation (STA-2679).
     ".stackra/dev-secrets.json",
+    // `stackra dev`'s dev sign-in key pair stays on the workstation; the box makes its own (STA-2795).
+    ".stackra/dev-issuer.json",
     ".mcp.json",
     ".turbo",
     "dist",

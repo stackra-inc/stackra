@@ -70,4 +70,26 @@ describe("encoreMigrationSql", () => {
     for (const suffix of ["_1.up.sql", "_1.down.sql"])
       expect(encoreMigrationSql(content(suffix))).toBe(content(suffix));
   });
+
+  it("lets a role another database of the app created at the same moment pass (STA-2932)", () => {
+    const role = [
+      "do $$",
+      "begin",
+      '  create role "stackra_system_access" nologin nobypassrls;',
+      "exception when duplicate_object then null;",
+      "end",
+      "$$;",
+      "",
+    ].join("\n");
+    const copy = encoreMigrationSql(role);
+    expect(copy).toContain("exception when duplicate_object or unique_violation then null;");
+    expect(copy).not.toMatch(/duplicate_object then null;/);
+    expect(copy.replace(/ -- [^\n]*/, "")).toBe(
+      role.replace("duplicate_object then", "duplicate_object or unique_violation then"),
+    );
+    // An online step keeps both rewrites.
+    expect(encoreMigrationSql(`-- stackra:transactional=false\n${role}`)).toContain(
+      "or unique_violation",
+    );
+  });
 });

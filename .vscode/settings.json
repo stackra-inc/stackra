@@ -171,15 +171,22 @@
 
   // ── Tests ──────────────────────────────────────────────────────────────────────────────────
   "playwright.reuseBrowser": true,
+  // Vitest: one root config whose projects are the members' configs (vitest.config.ts at the root), instead of one
+  // config per member past the extension's limit. A member config loads before `stackra gen` has run (STA-2939).
+  // `--conditions=@stackra/source` lets the configs read workspace packages (@stackra/vitest-config) from src/, so a
+  // fresh clone needs no build before the extension loads them.
+  "vitest.rootConfig": "vitest.config.ts",
+  "vitest.maximumConfigs": 1,
+  "vitest.nodeExecArgs": ["--conditions=@stackra/source"],
 
   // ── Explorer: nest generated and companion files under their source ───────────────────────────
   "explorer.fileNesting.enabled": true,
   "explorer.fileNesting.expand": false,
   "explorer.fileNesting.patterns": {
     "package.json": "pnpm-workspace.yaml, pnpm-lock.yaml, .pnpmfile.mjs, turbo.jsonc, knip.jsonc, .npmrc, mise.toml, .node-version, runway.yaml",
-    ".oxlintrc.jsonc": ".oxfmtrc.jsonc, .editorconfig, .markdownlint.yaml, .gitattributes, .gitignore, .gitmodules, .gitleaks.toml, osv-scanner.toml",
+    ".oxlintrc.jsonc": ".oxfmtrc.jsonc, .editorconfig, .markdownlint.yaml, .gitattributes, .gitignore, .gitmodules, .gitleaks.toml, .gitleaksignore, osv-scanner.toml",
     "lefthook.yml": ".commitlintrc.yaml, cspell.config.yaml",
-    "AGENTS.md": "CLAUDE.md, .mcp.yaml, .mcp.json, opencode.jsonc",
+    "AGENTS.md": "CLAUDE.md, .mcp.yaml, .mcp.json, opencode.jsonc, llms.txt",
     "README.md": "CONTRIBUTING.md, SECURITY.md, LICENSE, NOTICE, TRADEMARKS.md"
   },
 

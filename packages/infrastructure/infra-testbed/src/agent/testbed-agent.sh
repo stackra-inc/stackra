@@ -37,7 +37,7 @@ MIN_MEM_MB=${TESTBED_MIN_MEM_MB:-1024}
 MEMINFO=${TESTBED_MEMINFO:-/proc/meminfo}
 LABEL=stackra.testbed.job
 # What the Mac's rsync leaves out; the seed refresh leaves out the same.
-EXCLUDES='node_modules .git .claude/worktrees .env* *.secrets.local.cue .stackra/dev-secrets.json .mcp.json .turbo dist .next .cache'
+EXCLUDES='node_modules .git .claude/worktrees .env* *.secrets.local.cue .stackra/dev-secrets.json .stackra/dev-issuer.json .mcp.json .turbo dist .next .cache'
 # The registry read token (FIGENTRA_REGISTRY_TOKEN; STACKRA_REGISTRY_TOKEN until the registry move retires it) under
 # both names, and the repository's own .npmrc as pnpm's auth file: pnpm 12 expands no variable in a project .npmrc,
 # so its `_authToken=${...}` line is ignored otherwise. The token stays in the environment, never in a file; every
@@ -153,6 +153,14 @@ protect() {
 
 # ---- health ----------------------------------------------------------------------------------------------------
 
+# The pnpm flags that narrow a project's install inside the job container (TESTBED_DEFAULTS.installArgs, kept equal by
+# the unit test): core leaves out the two Uniwind Pro members, whose licensed download has a monthly CI quota. A
+# project not named here installs every member.
+install_args() {
+  case $1 in
+    core | stackra) say '--filter=!@figentra/mobile --filter=!@figentra/playground' ;;
+  esac
+}
 grants_for() {
   [ -s "$ETC/grants.json" ] || return 0
   jq -r --arg p "$1" '(.[$p] // []) + (.["*"] // []) | .[] | [.projectId, .environment, .path] | @tsv' "$ETC/grants.json"
@@ -456,9 +464,9 @@ EOF
   # The store is mounted writable for that (pnpm's store is made for concurrent installs); testbed-image.yml reports
   # whether a read-only mount could serve an install at all. Integrity checks stay on, so a file one job left changed
   # in the shared store fails the next job's install against the lockfile's hashes.
-  # A repository can narrow the install with pnpm flags in .testbed/install-args (core leaves out the two Uniwind Pro
-  # members, whose licensed download has a monthly quota); the words are the repository's own, like its command.
-  inner="cd /work && { $REGISTRY_AUTH; } && { [ -d node_modules ] || pnpm install --prefer-offline --frozen-lockfile --store-dir /pnpm-store --package-import-method clone-or-copy \$(cat .testbed/install-args 2>/dev/null); } && {$NL$command_text$NL}"
+  # The project's install flags come from the agent (install_args), never from a file in the workspace.
+  args=$(install_args "$JOB_PROJECT")
+  inner="cd /work && { $REGISTRY_AUTH; } && { [ -d node_modules ] || pnpm install --prefer-offline --frozen-lockfile --store-dir /pnpm-store --package-import-method clone-or-copy${args:+ $args}; } && {$NL$command_text$NL}"
   wrap "sh -c $(sq "$inner")" || {
     say "unhealthy: grants"
     exit 75
