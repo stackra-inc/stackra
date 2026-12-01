@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 model: opus
 ---
 
-<!-- generated from .agents/agents/incident-commander.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/incident-commander.md by stackra agents sync — edit the source, not this file -->
 
 # incident-commander
 

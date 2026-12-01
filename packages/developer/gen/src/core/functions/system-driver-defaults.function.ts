@@ -12,13 +12,16 @@
  *          that declares `@stackra/app` binds `JsonWebKeys` to its `oidc` driver with `BearerConfig`, the generated
  *          auth handler's key source (STA-2558). One that declares `@stackra/app`, `@stackra/clients` and
  *          `@stackra/identity` binds `ClientSession` to app's `service` driver and `ServiceTokens` to identity's `zitadel`
- *          driver with `ServiceTokensConfig`, so its generated clients send its own token with no host wiring.
+ *          driver with `ServiceTokensConfig`, so its generated clients send its own token with no host wiring. One that
+ *          declares `@stackra/iam` and `@stackra/scope` binds the pipeline's `AccessControl` to IAM's `iam` driver over
+ *          the production `store` `PolicySource`; with `@stackra/database` its `PolicySnapshotStore` takes `postgres`,
+ *          and one that declares `@stackra/scope` and `@stackra/database` binds `ScopeTree` to `postgres` (STA-2810).
  * Boundary: pure. A package's own wiring is left to its test default; a host that does not declare the port's package
  *           gets none. One wiring serves every runtime of an app, so an app with both a browser and a native target
  *           takes `memory` in its wiring and asks for the `native` rows again for its native entry's `nativeWiring`.
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (gen writes the wiring); ADR 0266 (memory first); ADR 0302 (2026-10-29 note: a native
- *                     app follows the system).
+ *                     app follows the system); ADR 0138 and ADR 0208 (the permission step is IAM's, STA-2810).
  */
 import { clientRuntimes } from "#core/functions/client-runtimes.function";
 import { driverName } from "#core/functions/driver-name.function";
@@ -99,6 +102,36 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     port: { name: "ServiceTokens", from: "@stackra/identity/contracts" },
     config: { name: "ServiceTokensConfig", from: "@stackra/identity/node" },
     server: "zitadel",
+  },
+  // The pipeline's permission step: IAM's decision point in any service that declares @stackra/iam and the scope
+  // package its driver reads the caller's node from, so a call is decided instead of failing closed with
+  // "AccessControl is not bound" (ADR 0138, ADR 0208, STA-2810). The decision point reads the production source, the
+  // snapshots the IAM service's events keep in the service's own `iam.policy_snapshots` table: a principal with no
+  // stored snapshot holds nothing, so a fresh service refuses with 403 and never allows by default.
+  {
+    package: "@stackra/iam",
+    requires: ["@stackra/scope"],
+    port: { name: "AccessControl", from: "@stackra/actions/contracts" },
+    server: "iam",
+  },
+  {
+    package: "@stackra/iam",
+    requires: ["@stackra/scope"],
+    port: { name: "PolicySource", from: "@stackra/iam/contracts" },
+    server: "store",
+  },
+  {
+    package: "@stackra/iam",
+    requires: ["@stackra/database"],
+    port: { name: "PolicySnapshotStore", from: "@stackra/iam/contracts" },
+    server: "postgres",
+  },
+  // The scope tree the access driver and the scope resolvers read a node from: the service's own table (STA-2810).
+  {
+    package: "@stackra/scope",
+    requires: ["@stackra/database"],
+    port: { name: "ScopeTree", from: "@stackra/scope/contracts" },
+    server: "postgres",
   },
 ];
 

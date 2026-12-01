@@ -13,11 +13,14 @@
  *          request guards and health indicator drivers from its declared packages with their config rows (a package's
  *          own row wins; none for a member that is not a service; STA-1385), a package's own default driver (memory,
  *          else its one testing driver, else its one testDefault driver), a selected port's included, no internal driver,
- *          and the names the container really exports.
+ *          the isolation, unit-of-work drivers of a service that owns tenant rows from the real tenancy and database
+ *          manifests (STA-2807), and the names the container really exports.
  * Boundary: test only; asserts on the generated source text and on @stackra/container's exports.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 17 and 26); ADR 0263; ADR 0457; STA-1385.
  */
+import { readFileSync } from "node:fs";
+
 import { Lifetime, named } from "@stackra/container";
 import { describe, expect, it } from "@stackra/testing";
 
@@ -59,6 +62,17 @@ const billingClass = (name: string, kind: string, extra: object = {}) => ({
   statics: {},
   traits: [],
   ...extra,
+});
+
+/** A committed manifest of the repository, as discovery reads it. */
+const committed = (path: string, name: string): MemberIR["dependencies"][number] => ({
+  package: name,
+  manifest: JSON.parse(
+    readFileSync(
+      new URL(`../../../../../../${path}/stackra.manifest.json`, import.meta.url),
+      "utf8",
+    ),
+  ) as MemberIR["dependencies"][number]["manifest"],
 });
 
 describe("emitWiring", () => {
@@ -686,6 +700,49 @@ describe("emitWiring", () => {
     expect(emitOver({ member: kit.member, package: kit.package, version: kit.version })).toMatch(
       /key: "loyalty_kit", provide: BaseLoyaltyKitConfig, override: LoyaltyKitConfig/,
     );
+  });
+
+  it("binds CallIsolation and UnitOfWork from the real tenancy and database manifests in a service that owns tenant rows (STA-2807)", () => {
+    const declared = [
+      committed("data/database", "@stackra/database"),
+      committed("security/tenancy", "@stackra/tenancy"),
+      committed("security/scope", "@stackra/scope"),
+    ];
+    const owning: MemberIR = {
+      ...COMMERCE_IR,
+      packages: [
+        ...(COMMERCE_IR.packages ?? []),
+        ...declared.map((dependency) => dependency.package),
+      ],
+      dependencies: [...COMMERCE_IR.dependencies, ...declared],
+      classes: COMMERCE_IR.classes.map((declaredClass): DeclaredClass =>
+        declaredClass.kind === "model"
+          ? {
+              ...declaredClass,
+              traits: [...declaredClass.traits, { name: "BelongsToTenant", args: [] }],
+            }
+          : declaredClass,
+      ),
+    };
+    const content = emitWiring(owning);
+    for (const line of [
+      "      port: CallIsolation,",
+      '      key: "actions.CallIsolation",',
+      '        "call_isolation": () => import("@stackra/tenancy/node").then((m) => m.CallIsolationDriver),',
+      '      deps: { "call_isolation": [Database, TenantIsolationService, ScopeTree] },',
+      "      port: UnitOfWork,",
+      '      key: "actions.UnitOfWork",',
+      '        "database": () => import("@stackra/database/node").then((m) => m.DatabaseUnitOfWorkDriver),',
+    ])
+      expect(content).toContain(line);
+    // The CallIsolation driver's own service is bound, so the container can build it.
+    expect(content).toMatch(/provide: TenantIsolationService, deps: \[Database\]/);
+    // The tenancy package ships only the empty memory placement map, so the fail-closed region guard stays unbound.
+    expect(content).not.toContain('key: "actions.TenancyCheck"');
+    // Without owned rows or tenancy, nothing tenant-wise is reached.
+    const plain = emitWiring(COMMERCE_IR);
+    expect(plain).not.toContain('key: "actions.CallIsolation"');
+    expect(plain).not.toContain('key: "actions.UnitOfWork"');
   });
 
   it("uses names @stackra/container exports", () => {

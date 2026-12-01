@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-<!-- generated from .agents/agents/design-brand-reviewer.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/design-brand-reviewer.md by stackra agents sync — edit the source, not this file -->
 
 # design-brand-reviewer
 

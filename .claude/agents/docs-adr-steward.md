@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Grep, Glob, Bash
 model: haiku
 ---
 
-<!-- generated from .agents/agents/docs-adr-steward.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/docs-adr-steward.md by stackra agents sync — edit the source, not this file -->
 
 # docs-adr-steward
 

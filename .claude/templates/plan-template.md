@@ -1,0 +1,1 @@
+../../.agents/templates/plan-template.md

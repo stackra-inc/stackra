@@ -17,6 +17,7 @@ const NEUTRAL = [
   ".claude",
   ".commitlintrc.yaml",
   ".editorconfig",
+  // Figentra Flow's folder and config, still at the root of a repository that uses Flow (STA-2941)
   ".flow",
   ".gitattributes",
   ".github",
