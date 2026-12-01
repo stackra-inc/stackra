@@ -1,0 +1,159 @@
+/**
+ * Stackra file contract:
+ * Purpose: `serveTypedCall`, the one path every generated typed Encore endpoint (`encore.endpoints.mode: Typed`) runs
+ *          its call through, in a fixed order: run every request guard on the request Encore received (method, URL and
+ *          headers; its body was parsed by Encore), take the actor the host app's own auth handler verified (mapped
+ *          from its auth data by the generated adapter), refuse a call with none unless it lists the anonymous actor
+ *          (then a new anonymous visitor, in the tenant the edge signed when it did), refuse an API key (an `api_client`
+ *          actor, or auth data holding a field of `TYPED_KEY_FIELDS` or the host's `keyFields`), refuse an actor whose tenant
+ *          differs from the one the edge signed, run the call, and answer its output as JSON data with the
+ *          `Cache-Control` value the generated adapter sends as its `Header<"Cache-Control">` field, or a refusal as
+ *          Encore's error code with the raw adapter's status and the error envelope.
+ * Boundary: never reads a credential: the auth data comes only from Encore's auth handler (`getAuthData()`), so the
+ *           tenant is the one that handler resolved, never a body field, a path parameter or a header. A guard failure
+ *           and a missing actor are one generic `request_refused` (401 or 403) that names no check, like the raw
+ *           adapter; a rate-limited refusal keeps its envelope (429). Any other error propagates for Encore (500). No
+ *           user token is held for forwarding: the credential was verified by the host's handler, not
+ *           `CallAuthenticator`, so ADR 0209's forwarding never starts here. A guard that needs the body bytes (the
+ *           edge signature over a body) sees none, so it refuses: a typed service serves no edge-signed body. A
+ *           `stream: true` action has no typed endpoint (gen refuses it), so a stream or `Response` output is a bug.
+ *           A typed call cannot carry an API key's scopes or sandbox flag (the adapter passes no credential, origin or
+ *           sandbox to the call), so a key is refused with the generic 403, never run as its user with the scopes
+ *           dropped; a host whose auth data marks a key otherwise names the field in `encore.endpoints.actor.keyFields`.
+ *           Every answer names its `Cache-Control` (ADR 0325 rule 22): `private, no-store` for a verified actor or a
+ *           signed-in request (`apiCacheControl`), and `no-store` for an anonymous one, since a typed endpoint states
+ *           no cache profile and Encore's generated client requires a declared response header on every answer.
+ * Runtime: node
+ * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0437 (server-check
+ *                     order); ADR 0457 (request guards); ADR 0098 (the actor from the credential); ADR 0140.
+ */
+import { kindOf } from "@stackra/container";
+import { ActorKind, actingScopeId, Enum, mintPublicId } from "@stackra/contracts";
+import type { Actor } from "@stackra/contracts";
+import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
+
+import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
+import { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
+import { apiCacheControl } from "#server/functions/api-cache-control.function";
+import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
+import type { TypedCallAnswer } from "#server/types/typed-call-answer.type";
+import type { TypedCallOptions } from "#server/types/typed-call-options.type";
+
+/** The `Cache-Control` of a verified actor's answer, whatever the request carried (ADR 0325 rule 22). */
+const PRIVATE_NO_STORE = "private, no-store";
+
+/** The `Cache-Control` of an anonymous answer no rule makes private: a typed endpoint states no cache profile. */
+const NO_STORE = "no-store";
+
+/** The one answer of a refused call: no detail on which check failed. */
+function refused(status: 401 | 403): TypedCallAnswer {
+  return {
+    ok: false,
+    code: status === 401 ? "unauthenticated" : "permission_denied",
+    status,
+    envelope: {
+      code: "request_refused",
+      category: status === 401 ? "unauthenticated" : "forbidden",
+      retryable: false,
+    },
+  };
+}
+
+/** Whether `authData` holds a field that marks an API key, or a credential carrying scopes or a sandbox flag. */
+function carriesKey(authData: unknown, keyFields: readonly string[]): boolean {
+  if (typeof authData !== "object" || authData === null) return false;
+  const fields = authData as Readonly<Record<string, unknown>>;
+  return [...TYPED_KEY_FIELDS, ...keyFields].some(
+    (field) =>
+      Object.hasOwn(fields, field) && fields[field] !== undefined && fields[field] !== null,
+  );
+}
+
+/** `value` as JSON sends it: a date as its ISO string, a class instance as its own fields, `undefined` fields dropped. */
+function wireOf(value: unknown): unknown {
+  // oxlint-disable-next-line unicorn/prefer-structured-clone -- reason: the JSON round trip is the point (a Date becomes its ISO string, as Response.json sends it); structuredClone keeps the Date
+  return JSON.parse(JSON.stringify(value)) as unknown;
+}
+
+/** The answer of a refusal: its kind's Encore code and status, and its envelope. */
+function answerOf(refusal: {
+  readonly kind: ErrorKind;
+  toEnvelope: () => object;
+}): TypedCallAnswer {
+  return {
+    ok: false,
+    code: ENCORE_ERROR_CODES[refusal.kind],
+    status: Enum.meta(ErrorKind, refusal.kind).httpStatus,
+    envelope: { ...refusal.toEnvelope() },
+  };
+}
+
+/**
+ * Runs one call of a typed Encore endpoint through the guards, the verified actor and the call itself.
+ *
+ * @throws a non-refusal error of a guard or the call (as a rejection), for Encore's 500; a TypeError when the call
+ *         answers a stream or a `Response`, which a typed endpoint cannot send.
+ * @example
+ * const answer = await serveTypedCall({ request, actor, anonymous: false, action, guard, execute });
+ * if (!answer.ok) throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, answer.envelope);
+ */
+export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCallAnswer> {
+  const { request } = options;
+  try {
+    await options.guard(request);
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    if (isRefusal(error, RateLimitedError)) return answerOf(error);
+    return refused(error.kind === ErrorKind.Unauthenticated ? 401 : 403);
+  }
+
+  // `credentials: "ignore"`: the auth data is never used, so the call runs anonymous or not at all
+  const ignored = kindOf(options.action)?.options["credentials"] === "ignore";
+  const verified = ignored ? undefined : options.actor;
+  // Fail closed (STA-2934): a typed call cannot carry an API key's scopes or sandbox, so a key never runs as its user.
+  if (
+    !ignored &&
+    (verified?.kind === ActorKind.ApiClient ||
+      carriesKey(options.authData, options.keyFields ?? []))
+  )
+    return refused(403);
+  // Set by the edge guard above only for a verified signature; a raw tenant header never counts.
+  const signedScope = VERIFIED_EDGE_SCOPE.get(request);
+  let actor: Actor;
+  if (verified !== undefined && verified.kind !== ActorKind.Anonymous) {
+    // The auth data's tenant wins; a signed host tenant that differs means the credential was sent to another host.
+    const tokenScope = actingScopeId(verified);
+    if (signedScope !== undefined && tokenScope !== undefined && tokenScope !== signedScope)
+      return refused(403);
+    actor = verified;
+  } else if (options.anonymous) {
+    // A visitor's tenant is the host's, and only when the edge signed it (ADR 0437); unsigned, there is none.
+    actor = {
+      kind: ActorKind.Anonymous,
+      id: mintPublicId("anon"),
+      ...(signedScope === undefined ? {} : { scopeId: signedScope }),
+    };
+  } else {
+    return refused(401);
+  }
+
+  let output: unknown;
+  try {
+    output = await options.execute(actor);
+  } catch (error) {
+    if (!isRefusal(error)) throw error;
+    return answerOf(error);
+  }
+  if (output instanceof ReadableStream || output instanceof Response)
+    throw new TypeError(
+      "a typed Encore endpoint answers JSON only; a streaming or raw call needs the raw mode",
+    );
+  // ADR 0325 r22: a verified actor's answer carries tenant data, so it is private whatever the request carried (an
+  // auth handler may read its credential from elsewhere than a header or a cookie); a signed-in request is private too.
+  const cacheControl =
+    actor.kind === ActorKind.Anonymous
+      ? (apiCacheControl(request, new Response(null)) ?? NO_STORE)
+      : PRIVATE_NO_STORE;
+  // The wire form a raw adapter sends (`Response.json`): dates as ISO strings, schema instances as plain data.
+  return { ok: true, output: output === undefined ? undefined : wireOf(output), cacheControl };
+}

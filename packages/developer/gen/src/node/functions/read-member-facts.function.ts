@@ -3,10 +3,11 @@
  * Purpose: `readMemberFacts`, the facts discovery needs before it reads a class: the member key from the folder name,
  *          the package name, version and dependencies (and the runtime ones alone, STA-1309) from package.json, the layout from the `define*` call of
  *          `stackra.config.ts` (or the folder the member sits in: a deployed integration under
- *          `packages/integrations/<platform>` is an app, STA-2936), and an app's `area` and `targets`, and a service's
- *          adopted Encore names (`encore`, STA-2933), or the source text of an `encore` value that is not an inline object
- *          (`encoreNotInline`), or why a service's `define*` call cannot be read as static data at all
- *          (`serviceDefinitionNotStatic`): both refused by `encoreResourcesOf`, never dropped.
+ *          `packages/integrations/<platform>` is an app, STA-2936), an app's `area` and `targets`, a service's
+ *          `encore.endpoints` (STA-2934), and its adopted Encore names (the rest of `encore`, STA-2933), or the source
+ *          text of an `encore` value that is not an inline object (`encoreNotInline`), or why a service's `define*`
+ *          call cannot be read as static data at all (`serviceDefinitionNotStatic`): both refused by
+ *          `encoreResourcesOf`, never dropped.
  * Boundary: reads two files; never runs `stackra.config.ts`. The `define*` call holds static data, so its call name and
  *           the enum cases of its top-level `area` and `targets` come from `defineCall`, the one reader of that call
  *           (`readAppDefinition` reads the rest). An argument that is not static data yields no `area` or `targets`.
@@ -17,9 +18,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, resolve, sep } from "node:path";
 
-import { ApiArea, Target } from "@stackra/contracts";
+import { ApiArea, EncoreEndpointMode, Target } from "@stackra/contracts";
 
 import { defineCall } from "#core/functions/define-call.function";
+import { parseJsonc } from "#core/functions/parse-jsonc.function";
 import { folderKey } from "#core/functions/folder-key.function";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { StaticReference } from "#core/types/static-reference.type";
@@ -39,13 +41,30 @@ function codeOf(enumeration: Readonly<Record<string, unknown>>, name: string): s
   return typeof code === "string" ? code : name;
 }
 
+/** Whether a tsconfig's JSONC text maps exactly `"~encore/*": ["./encore.gen/*"]` in `compilerOptions.paths`. */
+function mapsEncoreGen(text: string): boolean {
+  let config: unknown;
+  try {
+    config = parseJsonc(text);
+  } catch {
+    return false;
+  }
+  const paths = (config as { compilerOptions?: { paths?: Record<string, unknown> } } | null)
+    ?.compilerOptions?.paths;
+  const target = typeof paths === "object" && paths !== null ? paths["~encore/*"] : undefined;
+  return Array.isArray(target) && target.length === 1 && target[0] === "./encore.gen/*";
+}
+
 /**
  * Why an `encore` value inside an inline object is not a literal: a name written as a reference (`database: shopDb`)
  * reads back as the reference's own text, which gen would adopt in place of the value the config means. The whole
- * `encore` written as a reference is `encoreNotInline` instead.
+ * `encore` written as a reference is `encoreNotInline` instead. The typed-endpoint section (`encore.endpoints`,
+ * STA-2934) names no resource and takes enum cases (`EncoreEndpointMode.Typed`); `checkEncoreEndpoints` checks it.
  */
 function encoreReferenceOf(references: readonly StaticReference[]): string | undefined {
-  const found = references.find((row) => row.path[0] === "encore" && row.path.length > 1);
+  const found = references.find(
+    (row) => row.path[0] === "encore" && row.path.length > 1 && row.path[1] !== "endpoints",
+  );
   return found === undefined
     ? undefined
     : `\`${found.path.join(".")}\` is the reference \`${found.source}\`, not a quoted name`;
@@ -104,6 +123,28 @@ export function readMemberFacts(root: string): MemberFacts {
       })
     : undefined;
 
+  // `encore.endpoints`: the mode's case code (`EncoreEndpointMode.Typed` is `typed`), else as written for the check.
+  const encoreArgument = argument["encore"];
+  const endpoints =
+    typeof encoreArgument === "object" && encoreArgument !== null && !Array.isArray(encoreArgument)
+      ? (encoreArgument as Record<string, unknown>)["endpoints"]
+      : undefined;
+  let encoreEndpoints: MemberFacts["encoreEndpoints"];
+  if (typeof endpoints === "object" && endpoints !== null && !Array.isArray(endpoints)) {
+    const section = endpoints as Record<string, unknown>;
+    const written = typeof section["mode"] === "string" ? section["mode"] : "";
+    const name = /^EncoreEndpointMode\.(\w+)$/.exec(written)?.[1];
+    // Encore's bundler resolves `~encore/*` only through this tsconfig's own paths; parsed as JSONC, never run, so a
+    // commented-out entry does not count.
+    const tsconfigPath = join(absolute, "tsconfig.json");
+    const mapped = existsSync(tsconfigPath) && mapsEncoreGen(readFileSync(tsconfigPath, "utf8"));
+    encoreEndpoints = {
+      mode: name === undefined ? written : codeOf(EncoreEndpointMode, name),
+      ...(section["actor"] === undefined ? {} : { actor: section["actor"] }),
+      ...(mapped ? { encorePath: true as const } : {}),
+    };
+  } else if (endpoints !== undefined) encoreEndpoints = { mode: String(endpoints) };
+
   // A service whose `defineService` argument gen cannot read as static data (a shorthand `{ encore }`, a spread, a call,
   // a reference such as `defineService(CONFIG)`, or no `export default defineService(` call it can find) may hold
   // adopted Encore names it cannot see: carried as the reason so `encoreResourcesOf` refuses it. Reading it as `{}`
@@ -126,7 +167,15 @@ export function readMemberFacts(root: string): MemberFacts {
   // it is refused, never dropped: dropping it would derive fresh names and provision empty resources.
   const rawEncore = layout === "service" ? argument["encore"] : undefined;
   const inline = typeof rawEncore === "object" && rawEncore !== null && !Array.isArray(rawEncore);
-  const encore = inline ? (rawEncore as MemberIR["encore"]) : undefined;
+  // `encore.endpoints` is the typed-endpoint section, read above as `encoreEndpoints` (STA-2934); the rest are the
+  // adopted names. A service that writes only the section adopts no name.
+  const { endpoints: endpointsSection, ...names } = inline
+    ? (rawEncore as Record<string, unknown>)
+    : {};
+  const encore =
+    inline && (endpointsSection === undefined || Object.keys(names).length > 0)
+      ? (names as MemberIR["encore"])
+      : undefined;
   const encoreNotInline =
     rawEncore === undefined || inline
       ? undefined
@@ -149,6 +198,7 @@ export function readMemberFacts(root: string): MemberFacts {
     ...(layout === "app" ? { kind: "app" as const } : {}),
     ...(area !== undefined ? { area: codeOf(ApiArea, area) } : {}),
     ...(targets !== undefined ? { targets } : {}),
+    ...(encoreEndpoints !== undefined ? { encoreEndpoints } : {}),
     ...(encore !== undefined ? { encore } : {}),
     ...(encoreNotInline !== undefined ? { encoreNotInline } : {}),
     ...(serviceDefinitionNotStatic !== undefined ? { serviceDefinitionNotStatic } : {}),

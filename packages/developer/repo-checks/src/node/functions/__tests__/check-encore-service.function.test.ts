@@ -34,6 +34,21 @@ describe("checkEncoreService", () => {
     expect(checkEncoreService({ pkg, tsconfig, catalogEncore: "1.58.8" })).toEqual([]);
   });
 
+  it("accepts Encore's own ~encore/* path beside the imports, exactly as Encore writes it (STA-2934)", () => {
+    const withEncore = {
+      compilerOptions: {
+        paths: { ...tsconfig.compilerOptions.paths, "~encore/*": ["./encore.gen/*"] },
+      },
+    };
+    expect(checkEncoreService({ pkg, tsconfig: withEncore, catalogEncore: "1.58.8" })).toEqual([]);
+    const elsewhere = {
+      compilerOptions: { paths: { ...tsconfig.compilerOptions.paths, "~encore/*": ["./gen/*"] } },
+    };
+    expect(checkEncoreService({ pkg, tsconfig: elsewhere, catalogEncore: "1.58.8" })).toEqual([
+      expect.stringContaining("with its first target"),
+    ]);
+  });
+
   it("refuses the full target array, which Encore does not read past its first entry", () => {
     const full = {
       compilerOptions: {

@@ -243,3 +243,143 @@ describe(emitEncoreApi, () => {
     expect(emitEncoreApi(ir, { ...manifest, actions: [] })).toBeUndefined();
   });
 });
+
+describe("emitEncoreApi in typed mode (STA-2934)", () => {
+  const typedIr: MemberIR = {
+    ...COMMERCE_IR,
+    encoreEndpoints: { mode: "typed" },
+    classes: [
+      ...COMMERCE_IR.classes,
+      query("CheckHealthQuery", "check-health", {
+        key: "health.check",
+        actors: ["anonymous", "user"],
+      }),
+    ],
+  };
+  const built = buildManifest(typedIr).manifest;
+  const entries = built.actions ?? [];
+  const cancel = entries.find((entry) => entry.key === "orders.order.cancel@1");
+  const { method, path } = (cancel?.["endpoint"] ?? {}) as { method: string; path: string };
+  const content = emitEncoreApi(typedIr, built)?.content ?? "";
+
+  it("writes each action as api<Input, Output>() behind the app's auth handler, through answerTyped", () => {
+    expect(content).toContain(
+      [
+        "export const ordersOrderCancelV1 = api<CancelOrderInput, CancelOrderOutputAnswer>(",
+        `  { method: "${method}", path: "${path}", expose: true, auth: true },`,
+        `  // ${method} ${path}: orders.order.cancel@1 through the action pipeline, as the auth handler's actor.`,
+        "  (input) =>",
+        "    answerTyped<CancelOrderOutputAnswer>({",
+        "      anonymous: false,",
+        "      action: CancelOrderAction,",
+        "      input,",
+        "      execute: (container, input, actor, request) =>",
+        "        new ActionPipeline(container).execute(CancelOrderAction, input as never, { actor, ...requestCallOptions(request) }),",
+        "    }),",
+        ");",
+      ].join("\n"),
+    );
+    expect(content).not.toContain("= api.raw(");
+    expect(content).toContain('import { answerTyped } from "./http";');
+  });
+
+  it("types each endpoint by wire types written into the file, never by importing the schema classes", () => {
+    expect(content).toContain("export interface CancelOrderInput {");
+    expect(content).toContain("export interface CancelOrderOutput {");
+    expect(content).toContain("export interface ListOrdersOutput {");
+    expect(content).toContain("export interface OrderView {");
+    expect(content).not.toContain('from "#modules/orders/schemas/');
+    // Encore reads a comment before a declaration or an endpoint as API documentation.
+    expect(content).not.toMatch(/\*\/\n(export (interface|type|const))/);
+    expect(content).not.toMatch(/\/\/[^\n]*\nexport /);
+  });
+
+  it("opens only an anonymous entry to a call without auth data: auth: false to Encore", () => {
+    expect(content).toContain("export const ordersHealthCheckV1 = api(");
+    expect(content).toMatch(/\{ method: "GET", path: "[^"]+", expose: true, auth: false \},/);
+    expect(content).toContain("  (): Promise<NoContentAnswer> =>");
+    expect(content).toContain("      input: {},");
+    expect(content.match(/anonymous: true/g)).toHaveLength(1);
+    expect(content.match(/auth: false/g)).toHaveLength(1);
+  });
+
+  it("keeps controllers raw beside the typed endpoints, through answerCall", () => {
+    const withController: MemberIR = {
+      ...typedIr,
+      classes: [
+        ...typedIr.classes,
+        {
+          ...query("AuthCallbackController", "auth-callback", { path: "/api/auth/*" }),
+          kind: "controller",
+          file: "src/modules/orders/raw/auth-callback.controller.ts",
+          importPath: "#modules/orders/raw/auth-callback.controller",
+        },
+      ],
+    };
+    const text = emitEncoreApi(withController, built)?.content ?? "";
+    expect(text).toContain('import { answerCall, answerTyped } from "./http";');
+    expect(text).toContain("export const authCallbackController = api.raw(");
+    expect(text).toContain(
+      "export const ordersOrderCancelV1 = api<CancelOrderInput, CancelOrderOutputAnswer>(",
+    );
+  });
+
+  it("gives a class whose name a wire type took an alias", () => {
+    const clashing: StackraManifest = {
+      ...built,
+      schemas: {
+        ...(built.schemas as Record<string, unknown>),
+        "orders.CancelOrderAction": { type: "object", properties: { id: { type: "string" } } },
+      },
+      actions: entries.map((entry) =>
+        entry.key === "orders.order.cancel@1"
+          ? { ...entry, output: { $ref: "#/schemas/orders.CancelOrderAction" } }
+          : entry,
+      ) as NonNullable<StackraManifest["actions"]>,
+    };
+    const text = emitEncoreApi(typedIr, clashing)?.content ?? "";
+    expect(text).toContain("export interface CancelOrderAction {");
+    expect(text).toContain(
+      'import { CancelOrderAction as CancelOrderAction2 } from "#modules/orders/actions/cancel-order.action";',
+    );
+    expect(text).toContain("api<CancelOrderInput, CancelOrderActionAnswer>(");
+    expect(text).toContain("      action: CancelOrderAction2,");
+  });
+
+  it("answers every typed endpoint, authenticated ones included, with a Cache-Control header field (ADR 0325 r22)", () => {
+    const endpoints = [
+      ...content.matchAll(
+        /^export const (\w+) = api(?:<\w+, (\w+)>)?\(\n {2}\{ [^\n]*auth: (true|false) \},\n[^\n]*\n {2}\((?:input)?\)(?:: Promise<(\w+)>)? =>\n {4}answerTyped<(\w+)>\(/gm,
+      ),
+    ];
+    expect(endpoints.map(([, name]) => name)).toEqual(
+      [...content.matchAll(/^export const (\w+) = api[<(]/gm)].map(([, name]) => name),
+    );
+    expect(endpoints.filter(([, , , auth]) => auth === "true").length).toBeGreaterThan(0);
+    for (const [, name, typed, , promised, answered] of endpoints) {
+      const answer = typed ?? promised;
+      expect({ name, answered }).toEqual({ name, answered: answer });
+      expect(content).toMatch(
+        new RegExp(
+          `^export interface ${answer}(?: extends \\w+)? \\{\\n  cacheControl: Header<"Cache-Control">;\\n\\}$`,
+          "m",
+        ),
+      );
+    }
+    expect(content).toContain(
+      "export interface CancelOrderOutputAnswer extends CancelOrderOutput {",
+    );
+    expect(content).toContain("export interface NoContentAnswer {");
+    expect(content).toContain('import { api, type Header } from "encore.dev/api";');
+  });
+
+  it("writes raw adapters, byte for byte as before, when the mode is raw or the section is absent", () => {
+    const raw = emitEncoreApi({ ...typedIr, encoreEndpoints: { mode: "raw" } }, built)?.content;
+    const absent = emitEncoreApi({ ...COMMERCE_IR, classes: typedIr.classes }, built)?.content;
+    expect(raw).toBe(absent);
+    expect(raw).toContain("export const ordersOrderCancelV1 = api.raw(");
+    expect(raw).not.toContain("answerTyped");
+    expect(raw).not.toContain("export interface");
+    expect(raw).not.toContain("Cache-Control");
+  });
+});

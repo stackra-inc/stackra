@@ -281,6 +281,7 @@ export async function discoverMember(
       ...(facts.kind !== undefined ? { kind: facts.kind } : {}),
       ...(facts.area !== undefined ? { area: facts.area } : {}),
       ...(facts.targets !== undefined ? { targets: facts.targets } : {}),
+      ...(facts.encoreEndpoints !== undefined ? { encoreEndpoints: facts.encoreEndpoints } : {}),
       ...(facts.encore !== undefined ? { encore: facts.encore } : {}),
       ...(facts.encoreNotInline !== undefined ? { encoreNotInline: facts.encoreNotInline } : {}),
       ...(facts.serviceDefinitionNotStatic !== undefined

@@ -46,6 +46,19 @@ export interface MemberIR {
   readonly targets?: readonly string[];
 
   /**
+   * The `encore.endpoints` section of `defineService` as static data (STA-2934): `mode` is the code of its
+   * `EncoreEndpointMode` case (`typed`), or the text as written when it is not one (`checkEncoreEndpoints` refuses it);
+   * `actor` is as written; `encorePath` is true when the member's `tsconfig.json` maps `"~encore/*"` to
+   * `["./encore.gen/*"]`, which Encore's bundler needs for the generated `~encore/auth` import. Absent when the section
+   * is, which is raw mode.
+   */
+  readonly encoreEndpoints?: {
+    readonly mode: string;
+    readonly actor?: unknown;
+    readonly encorePath?: true;
+  };
+
+  /**
    * The Encore names a service adopts from an existing Encore app (`defineService({ encore })`), as static data;
    * absent when it writes none. `encoreResourcesOf` checks and records them (STA-2933).
    */

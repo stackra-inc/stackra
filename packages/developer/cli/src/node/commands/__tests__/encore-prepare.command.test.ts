@@ -66,6 +66,31 @@ describe("EncorePrepareCommand", () => {
     expect(second.json).toEqual({ ok: true, data: { changed: [] } });
   });
 
+  it("keeps Encore's own ~encore/* path, which a typed service's generated http.ts needs (STA-2934)", async () => {
+    root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
+    const service = join(root, "services/notes");
+    mkdirSync(service, { recursive: true });
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "catalog:\n  encore.dev: 1.58.8\n");
+    writeFileSync(
+      join(service, "package.json"),
+      JSON.stringify({
+        name: "@figentra/service-notes",
+        imports: { "#src/*": "./src/*" },
+        dependencies: { "encore.dev": "1.58.8" },
+      }),
+    );
+    writeFileSync(
+      join(service, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: { paths: { "~encore/*": ["./encore.gen/*"], "#old/*": ["./old/*"] } },
+      }),
+    );
+    await runCommandForTest([EncorePrepareCommand], ["encore:prepare", "--json"], { cwd: service });
+    expect(JSON.parse(readFileSync(join(service, "tsconfig.json"), "utf8"))).toEqual({
+      compilerOptions: { paths: { "#src/*": ["./src/*"], "~encore/*": ["./encore.gen/*"] } },
+    });
+  });
+
   it("keeps a file contract written inside the tsconfig's braces, where the formatter leaves it", async () => {
     root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
     const service = join(root, "services/messaging");

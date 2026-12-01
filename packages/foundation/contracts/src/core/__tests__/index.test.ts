@@ -98,6 +98,7 @@ describe("@stackra/contracts", () => {
       "Clock",
       "DataClassification",
       "Duration",
+      "EncoreEndpointMode",
       "Enum",
       "FieldCipher",
       "HealthIndicator",

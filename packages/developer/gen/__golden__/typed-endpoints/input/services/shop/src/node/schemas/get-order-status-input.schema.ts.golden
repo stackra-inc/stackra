@@ -1,0 +1,6 @@
+import type { PublicId } from "@stackra/contracts";
+import { Schema } from "@stackra/validation";
+
+export class GetOrderStatusInput extends Schema {
+  orderId!: PublicId<"ord">;
+}

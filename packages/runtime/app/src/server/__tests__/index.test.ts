@@ -8,7 +8,7 @@
  *          (the tokens a service call sends), the origin and CSRF guards with
  *          their configuration and refusals,
  *          `apiCacheControl`, `corsHeaders`, `nodeBodyStream` (the adapter's request body), `providePlatformEnvironment`
- *          (STA-2844) and the dev sign-in's `devIssuerKeys` and `verifyCallToken` are exported, nothing else is, and
+ *          (STA-2844) and the dev sign-in's `devIssuerKeys`, `devSignInUser` and `verifyCallToken` are exported, nothing else is, and
  *          `createApp` resolves to a `ServerApp`.
  * Boundary: test only; imports the stand-in barrel through its `#server` alias.
  * Runtime: node (vitest)
@@ -34,6 +34,7 @@ describe("@stackra/app/server", () => {
       "CsrfGuard",
       "CsrfTokenInvalidError",
       "DrainTimeoutError",
+      "ENCORE_ERROR_CODES",
       "EdgeConfig",
       "EdgeHeaderGuard",
       "EdgeSignatureInvalidError",
@@ -48,6 +49,7 @@ describe("@stackra/app/server", () => {
       "RequestGuard",
       "SecretsEdgeSigningKeysDriver",
       "ServiceClientSessionDriver",
+      "TYPED_KEY_FIELDS",
       "VerifiedToken",
       "VisitorConfig",
       "VisitorIdentityService",
@@ -55,9 +57,11 @@ describe("@stackra/app/server", () => {
       "corsHeaders",
       "createApp",
       "devIssuerKeys",
+      "devSignInUser",
       "nodeBodyStream",
       "providePlatformEnvironment",
       "serveGuardedCall",
+      "serveTypedCall",
       "verifyCallToken",
     ]);
   });
