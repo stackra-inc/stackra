@@ -3,14 +3,17 @@
 #          itself (direct Workload Identity Federation through figentra/infra's `callers` provider, no service account),
 #          copies one scope's ciphertext (`<NAME>.enc.yaml` under the flat prefix `<scope with . for />/`, published
 #          by figentra/secrets' sync.yml) from the private bucket, and runs `runway secrets decrypt`, which decrypts
-#          each file with Cloud KMS in memory and exports the values, masked, into the job's environment.
+#          each file with Cloud KMS in memory and exports the values, masked, into the job's environment. The decrypt
+#          runs runway's own source from this action's checkout (decrypt-from-source.mjs, no install), so CI and every
+#          deploy decrypt while the Stackra registry is down; the registry's published runway is only the fallback
+#          when that source cannot load, and the path an explicit `runway-version` asks for (STA-2954).
 # Boundary: no GitHub token and no stored credential: figentra/infra grants the job's principal
 #           (`<repo>.<environment>.<workflow repo>.<workflow file>`, main only outside ci/build) a viewer condition on
 #           its scope's prefix and decrypt on its scope's key (estate/secret-callers.mjs). Values are never echoed; the
 #           ciphertext folder is removed after the decrypt. The job needs `permissions: id-token: write` and mise on
 #           PATH (jdx/mise-action) for sops.
 # Runtime: GitHub Actions (composite)
-# Governing contract: ADR 0525 (SOPS and Cloud KMS; CI decrypts in place); ADR 0019; ADR 0257.
+# Governing contract: ADR 0525 (SOPS and Cloud KMS; CI decrypts in place); ADR 0019; ADR 0257; STA-2954.
 name: Secrets decrypt
 description: Decrypt one figentra/secrets scope into the job's environment (masked) with Workload Identity.
 inputs:
@@ -29,11 +32,19 @@ inputs:
     description: The ciphertext bucket sync.yml publishes to.
     required: false
     default: figentra-secrets-ciphertext
+  runway-source:
+    description: >-
+      Where `secrets decrypt` comes from. `auto` runs packages/developer/runway's source at this action's own ref
+      (no install, no registry) and falls back to the registry only when that source cannot load; `registry` always
+      downloads the published @stackra/runway.
+    required: false
+    default: auto
   runway-version:
     description: >-
-      The @stackra/runway version whose `secrets decrypt` runs (from the Stackra registry). Empty means the version of
-      packages/developer/runway at the same core ref as this action, so the two never drift; while that version is not
-      fully published (just after a version PR), the newest stable version that is, with a notice.
+      A published @stackra/runway version to run from the Stackra registry instead of the source (implies
+      `runway-source: registry`). Empty on the registry path means the version of packages/developer/runway at the
+      same core ref as this action; while that version is not fully published (just after a version PR), the newest
+      stable version that is, with a notice.
     required: false
     default: ""
 runs:
@@ -70,9 +81,38 @@ runs:
       env:
         SCOPE: ${{ inputs.scope }}
         NAMES: ${{ inputs.names }}
+        RUNWAY_SOURCE: ${{ inputs.runway-source }}
         RUNWAY_VERSION: ${{ inputs.runway-version }}
       run: |
         set -euo pipefail
+        # Source first (STA-2954): runway's decrypt at this action's ref, run by the repository's pinned Node with no
+        # install, so a registry outage cannot stop CI or the deploy that would repair the registry. Exit 3 means
+        # the source could not load (no runway folder, a Node without module.registerHooks): fall back to the
+        # registry. Any other failure is the decrypt's own refusal, which the registry's copy would repeat.
+        case "$RUNWAY_SOURCE" in
+          auto | registry) ;;
+          *)
+            echo "::error title=secrets-decrypt::runway-source must be auto or registry"
+            exit 1
+            ;;
+        esac
+        if [ -z "$RUNWAY_VERSION" ] && [ "$RUNWAY_SOURCE" = auto ]; then
+          root="$GITHUB_ACTION_PATH/../../.."
+          node_version="$(sed -n 's/^node = "\([^"]*\)".*/\1/p' "$root/mise.toml" 2>/dev/null | head -n 1)"
+          node_version="${node_version:-24}"
+          status=3
+          if mise install "node@$node_version" >/dev/null 2>&1 &&
+            node_bin="$(mise which --tool "node@$node_version" node 2>/dev/null)"; then
+            source_args=(--scope "$SCOPE" --dir "$RUNNER_TEMP/secrets")
+            if [ -n "$NAMES" ]; then source_args+=(--names "$NAMES"); fi
+            status=0
+            "$node_bin" "$GITHUB_ACTION_PATH/decrypt-from-source.mjs" "${source_args[@]}" || status=$?
+          else
+            echo "::warning title=secrets-decrypt::node $node_version could not be installed with mise"
+          fi
+          if [ "$status" -ne 3 ]; then exit "$status"; fi
+          echo "::warning title=secrets-decrypt::runway source unavailable; falling back to the Stackra registry"
+        fi
         # @stackra/* reads anonymously from the Stackra registry, so this needs no token before any secret exists.
         registry=https://npm.stackra.figentra.com/
         # A version is usable once runway and every @stackra/* package it needs, directly or through another @stackra

@@ -1,11 +1,20 @@
 ---
 title: "0503 — Figentra Flow runs the development workflow"
-description: "Accepted, amended by 0522 · 2026-11-01"
+description: "Accepted, amended by 0522, 0536 · 2026-11-01"
 ---
 
 {/* Stackra file contract: Purpose: the decision record that Figentra Flow moves every change from spec to release (spec, approval, worktree, gate, land, release, ship, status, clean), that stackra testbed runs the checks on the CI boxes, that runway deploys and only the owner promotes, that GitHub keeps the Release workflow and one required check posted by the gate bot, that land squashes, and that worktrees live only inside their repository. Boundary: decision text only; the code is figentra/flow (STA-1729). Runtime: docs. Governing contract: ADR template; ADR 0282, 0502, 0453, 0293. */}
 
 <Note>Vellum is now Figentra Flow (renamed 2026-11-01).</Note>
+
+<Note>
+  Amended 2026-11-30 (STA-2941) by
+  [0536](/adr/0536-stackra-agents-owns-the-spec-gate-and-agent-sync): the spec gate and the trace
+  (`gate ci`, `trace ci`) and the agent sync are `stackra spec gate`, `stackra spec trace` and
+  `stackra agents sync` from `@stackra/agents`. Decision 1's workflow commands (`start`, `gate run`,
+  `land`, `clean`, `status` and the spec steps) stay Figentra Flow's, pinned as a dev dependency,
+  until each is ported.
+</Note>
 
 <Note>
   Accepted by the owner on 2026-11-01 (STA-1729); the direction was approved on 2026-10-31

@@ -7,18 +7,18 @@
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "printWidth": 100,
   "ignorePatterns": [
-    // rendered by `fflow sync`; .flow/lock.json pins their bytes (`fflow gate ci` fails on a reformatted file)
+    // agent sources kept byte for byte as Figentra Flow rendered them (STA-2941), so their history stays readable
     ".agents/skills/**",
     ".agents/agents/**",
-    // projected from .agents/agents by `fflow sync` (projection: true); `fflow check` names a hand edit
+    // written from .agents/agents by `stackra agents sync`; `stackra agents check` names a hand edit
     ".claude/agents/**",
     ".opencode/agents/**",
     ".agents/rules/**",
-    ".github/workflows/fflow-approve.yml",
-    ".github/workflows/fflow-baseline.yml",
+    ".agents/templates/**",
+    ".agents/constitution.md",
     "README.md",
-    // also rendered by `fflow sync` 0.5.0 and digest-locked
     "AGENTS.md",
+    // written by `stackra agents sync`
     "CLAUDE.md",
     ".agents/hooks/fflow-guard.mjs",
     ".opencode/plugins/fflow-guard.mjs",
@@ -39,7 +39,7 @@
     "pnpm-lock.yaml",
     // archify's rendering (stackra architecture-map); its browser check ran on these exact bytes
     "apps/docs/src/assets/architecture-map.html",
-    // rendered locally from .mcp.yaml by `fflow sync` (gitignored); never hand-formatted
+    // rendered locally from .mcp.yaml by `stackra agents sync` (gitignored); never hand-formatted
     ".mcp.json",
     // `encore gen client` output; compared byte-for-byte in CI
     "packages/*/api-client/src/generated/**",
@@ -57,12 +57,7 @@
     // fenced upstream Encore skills, read only by compiler-engineer (ADR 0258)
     ".agents/reference/**",
     ".claude/skills/**",
-    // Figentra Flow output (lock, README) and the constitution
-    ".flow/**",
     ".opencode/commands/**",
-    // @stackra/flow-preset's content, kept byte for byte as moved from figentra/flow (STA-2097), which never
-    // formats it: `fflow sync` renders it and .flow/lock.json pins its digest in every repository
-    "packages/developer/flow-preset/preset/**",
     // private owner-only notes submodule (STA-178); never part of this repo's checks
     ".notes/**",
   ],

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-<!-- generated from .agents/agents/performance-reviewer.md by fflow sync — edit the source, not this file -->
+<!-- generated from .agents/agents/performance-reviewer.md by stackra agents sync — edit the source, not this file -->
 
 # performance-reviewer
 

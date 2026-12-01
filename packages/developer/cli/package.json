@@ -67,6 +67,7 @@
     "clean": "rm -rf dist coverage .turbo"
   },
   "dependencies": {
+    "@stackra/agents": "workspace:*",
     "@stackra/app": "workspace:*",
     "@stackra/config": "workspace:*",
     "@stackra/console": "workspace:*",

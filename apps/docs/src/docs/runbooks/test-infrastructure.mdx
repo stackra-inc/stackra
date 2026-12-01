@@ -60,7 +60,7 @@ region. The other verbs:
 | `stackra testbed scale [--region r]` | shows each group's desired count and raises it by one                                      |
 | `stackra testbed image`              | the current AMI and its age                                                                |
 
-For callers such as `fflow gate`:
+For callers such as `fflow gate run`:
 
 - **`run … --json`** streams the job's output to stderr and prints one line on stdout:
   `{"region","box","slot","waitSeconds","runSeconds","exitCode"}`.
