@@ -49,7 +49,12 @@ export function SiteHeader({
   return (
     <AppHeader
       variant="transparent"
-      title={brand}
+      // A node title may shrink to its narrowest content (STA-3103): keep a text brand on one line.
+      title={
+        <span data-slot="site-header-brand" className="whitespace-nowrap">
+          {brand}
+        </span>
+      }
       search={
         <nav
           {...(navLabel ? { "aria-label": navLabel } : {})}
