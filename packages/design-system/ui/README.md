@@ -469,6 +469,13 @@ adapter from its renderer entry.
 
 `CheckboxField` is a `Checkbox` labelled by its children; `TextAreaField` is the `TextArea` a binding is spread onto.
 
+On web, `Form` validates through ARIA (`validationBehavior="aria"`) by default, with or without `form`; HeroUI's default
+is `native`. Under `aria` a `Form` without `form` no longer blocks its submit on `isRequired`, `type`, `minLength` or
+`pattern`: React Aria marks a required field with `aria-required` only and shows no error for an empty one, so
+`onSubmit` must check the values itself, or the `Form` passes `validationBehavior="native"` for the browser's checks. A
+field inside a `Form` follows the form's behaviour. The native `Form` is a `View` with no browser validation, so it has
+no such prop.
+
 ## Other additions
 
 | Symbol                                                        | Entry                 | Does                                                                                                                                     |

@@ -15,7 +15,10 @@ import type { TamoFieldHint } from "#contracts/types/tamo-field-hint.type";
 
 /**
  * Props of the web Form: the shared contract, `isSubmitOnModEnter`, the schema form `T` with its `submit`, and HeroUI
- * v3's own form props, passed through.
+ * v3's own form props, passed through. One of those, `validationBehavior`, has a different default here: `aria`, with
+ * or without `form` (HeroUI's own default is `native`). Under `aria` the form does not block its submit on `isRequired`,
+ * `type`, `minLength` or `pattern`; React Aria marks a required field with `aria-required` only and shows no error for
+ * an empty one. So `onSubmit` must check the values itself, or the form passes `validationBehavior="native"`.
  */
 export type FormProps<T extends FieldValues = FieldValues> = FormContractProps & {
   /**
