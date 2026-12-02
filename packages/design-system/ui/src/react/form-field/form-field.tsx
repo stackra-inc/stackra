@@ -4,11 +4,11 @@
  *          react-hook-form's `Controller` and calls `render` with the field's binding (name, value, change and blur
  *          handlers, invalid state and message, required and disabled), which the caller spreads onto a TextField,
  *          TextArea, Select, ComboBox, Checkbox, RadioGroup or Switch, then labels.
- * Boundary: no markup and no styling of its own: the field it renders draws everything. Put `validationBehavior="aria"`
- *           on the web `Form`, so a React Aria field announces that it is required without the browser's own
- *           validation blocking react-hook-form's submit. The resolver (Zod) is not added here; it stays in
- *           `@stackra/validation`. The field's DOM node is not handed to react-hook-form, so a failed submit does not
- *           move focus to the first invalid field yet.
+ * Boundary: no markup and no styling of its own: the field it renders draws everything. The web `Form` validates
+ *           through ARIA by default (`validationBehavior="aria"`), so a React Aria field announces that it is
+ *           required without the browser's own validation blocking react-hook-form's submit. The resolver (Zod) is not
+ *           added here; it stays in `@stackra/validation`. The field's DOM node is not handed to react-hook-form, so a
+ *           failed submit does not move focus to the first invalid field yet.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0055 (forms: react-hook-form over the field
  *          contract); ADR 0165 (UI contract); WCAG 2.2 SC 3.3.1.

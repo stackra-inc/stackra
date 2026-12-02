@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: proves the web OrganizationPage reads the profile through the container's `TenantProfile` into labelled
  *          fields beside the fixed handle and market, saves only the changed fields and announces it, shows the
- *          host's words in an alert when a save fails, offers a retry when the read fails, lists the legal entities
- *          and domains it is given in the order of `sections` (and leaves out a section with no data), and keeps
- *          its fields labelled under `dir="rtl"`.
+ *          host's words in an alert when a save fails, saves nothing with the name cleared (the form keeps the
+ *          browser's own validation), offers a retry when the read fails, lists the legal entities and domains it
+ *          is given in the order of `sections` (and leaves out a section with no data), and keeps its fields
+ *          labelled under `dir="rtl"`.
  * Boundary: unit tier, jsdom, the real @stackra/ui components and the `MemoryTenantProfileDriver` of `./testing` bound
  *           in a container.
  * Runtime: node (vitest)
@@ -97,6 +98,17 @@ describe("OrganizationPage (web)", () => {
     expect((await screen.findByText("Changes saved")).closest("[role='status']")).toBeTruthy();
     expect(driver.updates).toEqual([{ legalName: "Acme Trading LLC" }]);
     expect(onSaved).toHaveBeenCalledWith({ ...ACME, legalName: "Acme Trading LLC" });
+  });
+
+  it("saves nothing when the name is cleared", async () => {
+    const { driver, wrap } = await setUp();
+    render(wrap(<OrganizationPage labels={LABELS} />));
+    fireEvent.change(await field("^Name"), { target: { value: "" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+    expect(driver.updates).toEqual([]);
+    expect(screen.queryByText("Changes saved")).toBeNull();
   });
 
   it("shows the host's words when a save fails", async () => {

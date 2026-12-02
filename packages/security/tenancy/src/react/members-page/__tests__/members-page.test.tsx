@@ -4,7 +4,8 @@
  *          by the host's name) and the invitations (each status by the host's word) in named tables, changes a role
  *          through the row's labelled choice, removes a member after a confirmation, shows the host's words in an
  *          alert for `last_owner_refused` and `external_role_not_allowed`, invites through the dialog and reports
- *          it, revokes a pending invitation, and keeps a name in its own direction under `dir="rtl"`.
+ *          it, sends no invite for an empty email (the form keeps the browser's own validation), revokes a pending
+ *          invitation, and keeps a name in its own direction under `dir="rtl"`.
  * Boundary: unit tier, jsdom, the real @stackra/ui components and the `MemoryTenantMembersDriver` of `./testing`
  *           bound in a container. jsdom has no IntersectionObserver nor layout, which the tables' load-more sentinel
  *           and the menus' scrolling need, so both get stand-ins.
@@ -227,6 +228,18 @@ describe("MembersPage (web)", () => {
     });
     await waitFor(() => expect(onInvited).toHaveBeenCalledWith(expect.stringMatching(/^inv_/)));
     expect(await screen.findByRole("rowheader", { name: "linus@example.com" })).toBeTruthy();
+  });
+
+  it("sends no invite when the email is left empty", async () => {
+    const { driver, wrap } = await setUp();
+    render(wrap(<MembersPage roles={ROLES} inviteRoles={["staff"]} labels={LABELS} />));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    });
+    expect(driver.calls).not.toContain("invite");
+    expect(screen.getByRole("dialog", { name: "Invite a member" })).toBeTruthy();
   });
 
   it("revokes a pending invitation", async () => {
