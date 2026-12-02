@@ -24,6 +24,11 @@
   "arabic_account_label": "قائمة الحساب",
   "arabic_profile": "الملف الشخصي",
   "arabic_sign_out": "تسجيل الخروج",
+  "narrow": "الشريط الضيق يحتفظ بالبحث والحساب",
+  "crumbs_label": "مسار الطلب",
+  "crumb_home": "الرئيسية",
+  "crumb_orders": "الطلبات",
+  "crumb_order": "الطلب 1042",
   "sample": {
     "account": "الحساب",
     "session": "الجلسة"
