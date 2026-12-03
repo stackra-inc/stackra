@@ -16,7 +16,7 @@
  *          take their face from the type styles, which name the display stacks (`--font-display`,
  *          `--font-display-arabic`), so a brand's display faces reach them (STA-1386). Under a coarse pointer every theme
  *          sizes buttons, icon buttons and fields to 44 px; the `.button--core` rule reads the `action` roles first,
- *          where the theme defines them; and a theme whose `layout.look` is `line` ends the components layer with the
+ *          where the theme defines all four; and a theme whose `layout.look` is `line` ends the components layer with the
  *          line-look rules of `renderLineLookCss` (ADR 0537, STA-3194).
  * Boundary: a pure function from a Theme to a string; it validates nothing (`defineTheme` does) and writes no file.
  *          The properties come from `themeVariables`, HeroUI's before Stackra's in each block.
@@ -30,6 +30,7 @@ import { SyntaxRole } from "#contracts/enums/syntax-role.enum";
 import type { RenderWebCssOptions } from "#contracts/types/render-web-css-options.type";
 import type { Theme } from "#contracts/types/theme.type";
 import { CHART_RAMP } from "#core/constants/chart-ramp.constant";
+import { ACTION_ROLES } from "#core/constants/action-roles.constant";
 import { HEROUI_TYPOGRAPHY_TOKENS } from "#core/constants/heroui-typography-tokens.constant";
 import { materialModeVariables } from "#core/functions/material-mode-variables.function";
 import { motionDurationNames } from "#core/functions/motion-duration-names.function";
@@ -179,31 +180,35 @@ const glassTint = (share: number) =>
   `color-mix(in oklch, var(--material-control-fill), var(--foreground) ${share}%)`;
 
 /**
- * The core button's four properties, each with the palette role that leads it where the theme defines one (the `action`
- * roles of ADR 0537 decision 3: the main action's fill, its hover and pressed steps and its label) and the fallback
- * that follows: the champagne core, then the accent, as HeroUI's primary has it.
+ * The core button's four properties, each with the action role that leads it (ADR 0537 decision 3: the main action's
+ * fill, its hover and pressed steps and its label, in the order of `ACTION_ROLES`) and the fallback that follows: the
+ * champagne core, then the accent, as HeroUI's primary has it.
  */
 const CORE_BUTTON = [
-  ["--button-bg", "action", "var(--core-strong, var(--accent))"],
-  ["--button-bg-hover", "action-hover", "var(--core-hover, var(--accent-hover))"],
-  ["--button-bg-pressed", "action-pressed", "var(--core-pressed, var(--accent-hover))"],
-  ["--button-fg", "action-foreground", "var(--core-foreground, var(--accent-foreground))"],
+  ["--button-bg", "var(--core-strong, var(--accent))"],
+  ["--button-bg-hover", "var(--core-hover, var(--accent-hover))"],
+  ["--button-bg-pressed", "var(--core-pressed, var(--accent-hover))"],
+  ["--button-fg", "var(--core-foreground, var(--accent-foreground))"],
 ] as const;
 
 /**
- * The `.button--core` rule. A role is read first only where the theme's palette defines it, so a theme without the
- * action roles writes the rule it always wrote (the stackra stylesheet does not change); one with them reads
+ * The `.button--core` rule. The action roles lead it only when the theme's palette defines all four, so a button never
+ * draws an action fill with a label from another pair; a theme with none, or with a set `defineTheme` would refuse,
+ * writes the rule it always wrote (the stackra stylesheet does not change), and one with all four reads
  * `var(--action, var(--core-strong, var(--accent)))`, which still lands on the core and the accent if a layer above
- * drops the variable.
+ * drops the variable. Only the theme that renders the stylesheet decides: app CSS or a scoped preset that sets
+ * `--action` over a stylesheet written without the roles is ignored by this rule.
  */
-const coreButtonRule = (theme: Theme) =>
-  inRule(
+const coreButtonRule = (theme: Theme) => {
+  const action = ACTION_ROLES.every((role) => role in theme.palette);
+  return inRule(
     ".button--core",
     CORE_BUTTON.map(
-      ([property, role, fallback]) =>
-        `    ${property}: ${role in theme.palette ? `var(--${role}, ${fallback})` : fallback};`,
+      ([property, fallback], index) =>
+        `    ${property}: ${action ? `var(--${ACTION_ROLES[index]}, ${fallback})` : fallback};`,
     ),
   );
+};
 
 /**
  * HeroUI's quiet button variants on the control fill (ADR 0319), through HeroUI's own variant properties
