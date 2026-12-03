@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Tasked <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
+**Status**: Implementing <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
 
 **Tier**: feature
 
@@ -292,3 +292,6 @@ None.
   chat: "approved both specs", after a summary of the spec and of choices A to C, confirmed as recommended)
 - 2026-12-03 · Planned → Tasked · Claude (STA-3125 session) · tasks.md from plan.md, for the builder; the Planned
   approval is recorded on the Planned line above
+- 2026-12-03 · Tasked → Implementing · Claude (STA-3125 builder) · T001 built; the component, demos, tests, records
+  and changeset follow; their unit and e2e tests, T011's generator and `pnpm verify` run later on the box (label
+  `needs-testing`)

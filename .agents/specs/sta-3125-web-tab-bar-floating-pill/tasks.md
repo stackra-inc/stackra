@@ -49,7 +49,7 @@ with choices A, B and C as recommended (spec.md, Assumptions).
 
 **Independent Test**: `tab-bar.test.tsx` (on the box) and `tab-bar.e2e.test.ts` (on the box).
 
-- [ ] T002 [US1] Write the unit tests first in `packages/design-system/ui/src/react/tab-bar/__tests__/tab-bar.test.tsx` — covers: FR-001, FR-003, FR-004, FR-005, FR-007, FR-008, AC-001, AC-002, AC-005, AC-006, P-001, P-003, P-005, P-007 — route: tests — deps: T001
+- [x] T002 [US1] Write the unit tests first in `packages/design-system/ui/src/react/tab-bar/__tests__/tab-bar.test.tsx` — covers: FR-001, FR-003, FR-004, FR-005, FR-007, FR-008, AC-001, AC-002, AC-005, AC-006, P-001, P-003, P-005, P-007 — route: tests — deps: T001
   - Keep the existing case. Add cases, each with its `@covers` comment:
   - no `variant`: the `nav` has `data-variant="floating"`, the class `material-role-tab-bar`, and no `border-t`
     (AC-001, FR-005);
@@ -65,13 +65,13 @@ with choices A, B and C as recommended (spec.md, Assumptions).
   - the names stay "Orders, 3" and "Home" in both variants (FR-008).
   - Add `STA-3125` to the file contract's "Governing contract" line.
   - Done when: the cases are written against the class names of plan.md C2. They fail until T004; they run on the box.
-- [ ] T003 [US1] Add `variant` to `packages/design-system/ui/src/react/tab-bar/tab-bar.props.ts` — covers: FR-001, AC-001 — route: frontend — deps: T001
+- [x] T003 [US1] Add `variant` to `packages/design-system/ui/src/react/tab-bar/tab-bar.props.ts` — covers: FR-001, AC-001 — route: frontend — deps: T001
   - Add `readonly variant?: TabBarVariant | undefined;` with the doc comment of plan.md C2, between `position` and
     `className`. Import the type from `#contracts/enums/tab-bar-variant.enum`.
   - Update the file contract: Purpose mentions the look; Governing contract adds ADR 0317 (as amended on 2026-12-03)
     and STA-3125.
   - Done when: the type compiles by reading (no typecheck runs here) and matches plan.md C2.
-- [ ] T004 [US1] Build the floating look and the spacer in `packages/design-system/ui/src/react/tab-bar/tab-bar.tsx` — covers: FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, AC-001, AC-002, AC-003, AC-004, AC-005, AC-006, AC-007, AC-009, P-002, P-004, P-006, P-008 — route: frontend — deps: T002, T003
+- [x] T004 [US1] Build the floating look and the spacer in `packages/design-system/ui/src/react/tab-bar/tab-bar.tsx` — covers: FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, AC-001, AC-002, AC-003, AC-004, AC-005, AC-006, AC-007, AC-009, P-002, P-004, P-006, P-008 — route: frontend — deps: T002, T003
   - Default `variant = "floating"`. Put `data-variant={variant}` and `data-position={position}` on the `nav`.
   - `docked`: keep lines 34-35 and the tab classes of today exactly, except that a tab that is not current uses
     `text-foreground` (not `text-muted`) and keeps `hover:text-foreground`.
