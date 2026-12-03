@@ -3,10 +3,11 @@
  * Purpose: the web `Avatar` on HeroUI v3's Avatar: draws the image, or else the fallback, the initials of `name` or a
  *          Lucide person icon at the Icon group's size; `tone` to `color` (default `default`), `square` to one radius
  *          class, decorative unless `label` names it as one image. Every other HeroUI root prop passes through.
- * Boundary: no styling of its own beyond the square class; the look is HeroUI's, themed by `@stackra/tokens`.
+ * Boundary: no styling of its own beyond the square class; the look is HeroUI's, themed by `@stackra/tokens`. A
+ *           square avatar also carries `data-shape="square"` (a round one carries nothing) for a theme to select.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (HeroUI v3 on web); ADR 0303 (decision 7); ADR 0304; owner
- *          decision 6 of STA-350 (thin wrappers).
+ *          decision 6 of STA-350 (thin wrappers); ADR 0537 (the hooks the line look selects); STA-3193.
  */
 import type { ReactElement } from "react";
 import { Avatar as HeroAvatar, cn } from "@heroui/react";
@@ -49,6 +50,7 @@ export function Avatar({
       {...rest}
       {...accessibility}
       {...omitUndefined({ size, variant })}
+      {...(shape === "square" ? { "data-shape": "square" } : {})}
       color={tone}
       className={
         cn(
