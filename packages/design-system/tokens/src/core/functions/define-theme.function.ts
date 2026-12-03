@@ -4,7 +4,8 @@
  *          present and non-empty, hex values are hex, token names are kebab-case, no two tokens render the same CSS
  *          custom property, and every value matches the grammar of its kind (colour, length, font stack, shadow,
  *          duration, easing; the optional display font stacks only when given; a length may also be
- *          `calc(var(--x) * n)`), the optional `layout.look` is `filled` or `line` when given, and the glass
+ *          `calc(var(--x) * n)`), the optional `layout.look` is `filled` or `line` when given, the four action roles are
+ *          all in the palette or all out of it, and the glass
  *          material's shares sit between 0 and 1 with px blurs. The grammars are allow-lists, so no value can escape its CSS declaration. A product's
  *          own theme goes through it, as the stackra theme does.
  * Boundary: checks and returns the theme unchanged; renders nothing.
@@ -20,6 +21,7 @@ import { MaterialRole } from "#contracts/enums/material-role.enum";
 import type { ThemeMaterials } from "#contracts/types/theme-materials.type";
 import type { ColorToken } from "#contracts/types/color-token.type";
 import type { Theme } from "#contracts/types/theme.type";
+import { ACTION_ROLES } from "#core/constants/action-roles.constant";
 import { FONT_FAMILY_VARIABLES } from "#core/constants/font-family-variables.constant";
 import { MATERIAL_PROPERTIES } from "#core/constants/material-properties.constant";
 import { materialLevelProblems } from "#core/functions/material-level-problems.function";
@@ -108,6 +110,13 @@ export function defineTheme(theme: Theme): Theme {
   for (const role of ColorRole) color(`colors.${role}`, theme.colors?.[role]);
   const paletteKeys = names("palette", theme.palette);
   for (const key of paletteKeys) color(`palette.${key}`, theme.palette[key]);
+  // The action roles are one set (ADR 0537 decision 3): the label is checked against the fill of its own step, so a
+  // button must never draw one role's fill with another pair's label.
+  const actionMissing = ACTION_ROLES.filter((role) => !paletteKeys.includes(role));
+  if (actionMissing.length > 0 && actionMissing.length < ACTION_ROLES.length)
+    problems.push(
+      `palette defines some of the action roles but not ${actionMissing.join(", ")}: a theme defines all four (${ACTION_ROLES.join(", ")}) or none`,
+    );
 
   for (const family of FONT_FAMILIES)
     value(`fontFamily.${family}`, theme.fontFamily?.[family], "fontStack");

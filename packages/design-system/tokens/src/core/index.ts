@@ -62,5 +62,4 @@ export { pairRatio } from "#core/functions/pair-ratio.function";
 export { paintedColour } from "#core/functions/painted-colour.function";
 export { resolveTheme } from "#core/functions/resolve-theme.function";
 export { suggestColour } from "#core/functions/suggest-colour.function";
-export { themeLookOf } from "#core/functions/theme-look-of.function";
 export { themeNameOf } from "#core/functions/theme-name-of.function";
