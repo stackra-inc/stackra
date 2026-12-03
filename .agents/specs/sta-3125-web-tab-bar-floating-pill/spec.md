@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Planned <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
+**Status**: Planned · Approved by owner 2026-12-03 <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
 
 **Tier**: feature
 
@@ -262,14 +262,16 @@ A person scrolls to the end of a long page. The last item ends above the pill, n
 
 ## Assumptions
 
-- **Choice A: the Stackra theme keeps its solid material** (recommended; the owner confirms at the Planned approval).
+- **Choice A: the Stackra theme keeps its solid material** (recommended; confirmed by the owner on
+  2026-12-03 at the Planned approval).
   In the Stackra theme the pill is opaque, with its 1 px edge and the floating shadow. It turns to glass when a theme or
   an app chooses a glass material, as ADR 0320 decision 8 says. Glass on this role alone inside a solid page cannot be
   expressed today without a new token.
-- **Choice B: the label is 10 px** (recommended; the owner confirms at the Planned approval), `--text-3xs`, as the
+- **Choice B: the label is 10 px** (recommended; confirmed by the owner on 2026-12-03 at the
+  Planned approval), `--text-3xs`, as the
   iPhone draws it. Today's label is 12 px (`text-xs`).
-- **Choice C: `floating` on every platform, `docked` by choice** (recommended; the owner confirms at the Planned
-  approval). Android mobile web gets the pill too; an app that wants the Material look passes `variant="docked"`.
+- **Choice C: `floating` on every platform, `docked` by choice** (recommended; confirmed by the owner on
+  2026-12-03 at the Planned approval). Android mobile web gets the pill too; an app that wants the Material look passes `variant="docked"`.
 - No app in this repository renders the web `TabBar` outside its two playground demos, so the changed default reaches
   only consumers of the published package, through a minor changeset (SRC-002).
 - The iOS measurements of SRC-011 stand for the look the owner wants; the web numbers differ from them by 8 px or less.
@@ -287,5 +289,5 @@ None.
 - 2026-12-03 · — → Draft · Claude (STA-3125 session) · created from the design report of 2026-12-03 and STA-3125
 - 2026-12-03 · Draft → Clarified · Claude (STA-3125 session) · clarifications complete; the lead's corrections of
   2026-12-03 applied; choices A to C recorded under Assumptions for the owner to confirm
-- 2026-12-03 · Clarified → Planned · Claude (STA-3125 session) · plan.md; awaits the owner's Planned approval before
-  tasks.md, the code and the ADR 0317 amendment
+- 2026-12-03 · Clarified → Planned · Claude (STA-3125 session) · plan.md; Approved by owner 2026-12-03 (the owner in
+  chat: "approved both specs", after a summary of the spec and of choices A to C, confirmed as recommended)
