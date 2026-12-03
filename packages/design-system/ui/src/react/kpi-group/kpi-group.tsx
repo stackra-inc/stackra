@@ -12,8 +12,10 @@
  *            their minimum widths, further rows when they do not, and no figure cut. The widths a figure declares are
  *            estimates for Geist; with another font loaded a figure can be wider than the room it was given. A divider
  *            sits on every tile after the first; the one that starts a wrapped row falls outside the clipped band and
- *            is not seen. The wrapping row of tiles is marked `data-slot="kpi-group"` for a theme to select; the
- *            card root keeps HeroUI's own `card` slot, which consumers' styles and tests read.
+ *            is not seen. The card root carries `data-kpi-group` (a presence attribute) and keeps HeroUI's own
+ *            `card` slot, which consumers' styles and tests read; the wrapping row of tiles is marked
+ *            `data-slot="kpi-group"`. A theme selects `.card[data-kpi-group]` for the surface and
+ *            `[data-slot="kpi-group"] > * + *` for the dividers.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 18: the Band place, as amended on 2026-12-03,
  *          STA-3119); STA-1371; STA-3065; ADR 0537 (the hooks the line look selects); STA-3193.
@@ -41,6 +43,7 @@ export function KpiGroup({ children, label, className }: KpiGroupProps): ReactEl
     <Card
       role="group"
       aria-label={label}
+      data-kpi-group=""
       className={["block p-0", className].filter(Boolean).join(" ")}
     >
       <div className="@container overflow-x-clip">

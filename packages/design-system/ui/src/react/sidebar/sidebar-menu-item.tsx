@@ -14,8 +14,8 @@
  *           Link's seam) or a React Aria `Button` for an entry that only folds; HeroUI has no sidebar entry. The tooltip
  *           is always mounted and disabled outside the rail, so collapsing never remounts the row and focus stays on it.
  *           Each row carries `data-navigation-item` (AppShell's drawer closes on it) and `data-sidebar-focus` (the arrow
- *           keys of `Sidebar.Content`). The bar of the lit place is marked `data-slot="sidebar-menu-marker"` for a theme
- *           to select.
+ *           keys of `Sidebar.Content`). The bar of the lit place is marked `data-slot="sidebar-menu-marker"` and the
+ *           icon wrapper (the monogram in the rail included) `data-slot="sidebar-menu-icon"`, for a theme to select.
  * Runtime: browser
  * Governing contract: ADR 0305; ADR 0303 (decisions 1 and 7); ADR 0317 (decision 3); WCAG 2.2 SC 1.3.1, 1.4.1, 1.4.3,
  *          1.4.11, 2.4.7, 2.5.8 and 4.1.2; owner request 2026-10-29 (STA-1371); ADR 0537 (the hooks the line look
@@ -148,7 +148,11 @@ export function SidebarMenuItem({
         />
       ) : null}
       {icon === undefined && (isNested || !isRail) ? null : (
-        <span aria-hidden="true" className="relative grid size-5 shrink-0 place-items-center">
+        <span
+          aria-hidden="true"
+          data-slot="sidebar-menu-icon"
+          className="relative grid size-5 shrink-0 place-items-center"
+        >
           {icon === undefined ? (
             <span className="grid size-5 place-items-center rounded-[var(--radius-control)] bg-default text-(length:--text-3xs) font-semibold">
               {initialsOf(label)}

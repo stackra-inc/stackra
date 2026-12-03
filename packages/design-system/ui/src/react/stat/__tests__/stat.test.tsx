@@ -12,7 +12,7 @@
  */
 // @covers sta-3065:AC-003 sta-3065:P-003
 // @vitest-environment jsdom
-// @covers sta-3192:FR-002 sta-3192:FR-023 sta-3192:P-002
+// @covers sta-3192:FR-002 sta-3192:P-002
 import { render, screen } from "@testing-library/react";
 
 import type { DesignSystemState } from "#contracts/types/design-system-state.type";
