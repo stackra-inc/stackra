@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Tasked <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
+**Status**: Implementing <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
 
 **Tier**: feature
 
@@ -195,3 +195,5 @@ None.
   "approved both specs"; it stands for the leader stop the Approver field names, and the gate does not compare the
   two)
 - 2026-12-03 · Planned → Tasked · Claude (STA-3065 session) · tasks.md; T001 and T002 were built before the spec
+- 2026-12-03 · Tasked → Implementing · Claude (STA-3065 session) · T003 to T006 done (comments only; the SC-003 grep
+  finds nothing); T007, the checkpoint `pnpm verify` with the unit tests, runs later on the box (label `needs-testing`)

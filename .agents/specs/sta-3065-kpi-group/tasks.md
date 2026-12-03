@@ -28,10 +28,10 @@ description: "Task list for STA-3065: a KPI band wraps when its figures do not f
 
 **Independent Test**: `git grep -i "owner must"` (SC-003), and `kpi-group.e2e.test.ts` once STA-3110 lands.
 
-- [ ] T003 [US1] Replace the sentence that says the owner must accept the departure from ADR 0307 in the file comment of `packages/design-system/ui/src/react/kpi-group/kpi-group.tsx` — covers: FR-005, AC-005, P-004 — route: frontend — deps: T002
+- [x] T003 [US1] Replace the sentence that says the owner must accept the departure from ADR 0307 in the file comment of `packages/design-system/ui/src/react/kpi-group/kpi-group.tsx` — covers: FR-005, AC-005, P-004 — route: frontend — deps: T002
   - It names ADR 0307 decision 18 as amended on 2026-12-03 (STA-3119, owner) in Boundary and in Governing
     contract. Comment only.
-- [ ] T004 [US1] Replace "owner decision pending" and "awaits the owner" in the comments of `packages/design-system/ui/src/react/kpi-group/__tests__/kpi-group.e2e.test.ts`, and tag the file `@covers` — covers: FR-001, FR-002, FR-005, AC-001, AC-002, AC-005, P-001, P-002 — route: tests — deps: T002
+- [x] T004 [US1] Replace "owner decision pending" and "awaits the owner" in the comments of `packages/design-system/ui/src/react/kpi-group/__tests__/kpi-group.e2e.test.ts`, and tag the file `@covers` — covers: FR-001, FR-002, FR-005, AC-001, AC-002, AC-005, P-001, P-002 — route: tests — deps: T002
   - Comments only; the tests stay `test.fixme` until STA-3110.
 
 ## Phase 3: User Story 2 - The contract says what the band does (Priority: P2)
@@ -40,10 +40,10 @@ description: "Task list for STA-3065: a KPI band wraps when its figures do not f
 
 **Independent Test**: read the comment against the ADR 0307 Note of 2026-12-03.
 
-- [ ] T005 [US2] Rewrite the doc comment of `packages/design-system/ui/src/contracts/types/kpi-group-contract-props.type.ts` as plan.md words it — covers: FR-004, AC-004, P-004 — route: contract — deps: T002
+- [x] T005 [US2] Rewrite the doc comment of `packages/design-system/ui/src/contracts/types/kpi-group-contract-props.type.ts` as plan.md words it — covers: FR-004, AC-004, P-004 — route: contract — deps: T002
   - The type does not change.
 
 ## Phase 4: Polish
 
-- [ ] T006 Check SC-003: `git grep -i "owner must"` over `packages/design-system/ui` and `.changeset/ui-kpi-group-wrap.md` finds no line about the Band — covers: SC-003, AC-005 — route: review — deps: T003, T004, T005
+- [x] T006 Check SC-003: `git grep -i "owner must"` over `packages/design-system/ui` and `.changeset/ui-kpi-group-wrap.md` finds no line about the Band — covers: SC-003, AC-005 — route: review — deps: T003, T004, T005
 - [ ] T007 Checkpoint: `pnpm verify`

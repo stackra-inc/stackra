@@ -3,15 +3,17 @@
  * Purpose: the package e2e proof of `KpiGroup`: in a real browser, at 1280, 768 and 390 px, every figure of every band
  *          is whole (its amount on one line, nothing cut, no ellipsis), lies inside its own tile, no two tiles overlap
  *          and the page does not scroll sideways; from `@xl` the bands on the page are one row (their tiles' minimum widths
- *          fit; a band whose tiles do not wraps to fewer to a row, which ADR 0307 does not allow for: owner decision
- *          pending); in English and, under `chromium-ar`, right to left.
+ *          fit; a band whose tiles do not wraps to fewer to a row, the Band of ADR 0307 decision 18 as amended on
+ *          2026-12-03, STA-3119); in English and, under `chromium-ar`, right to left.
  * Boundary: test only; runs in the Playwright runner through `.stackra/playwright.e2e.config.ts`, never under vitest.
  *           The checks measure boxes, so they need the components' stylesheet, and the package e2e harness's page loads
  *           none (STA-3110): every test here is `test.fixme` until it does, so nobody reads this file as a passing
  *           proof. The same checks run in a real browser, against the built components, in the STA-3065 measurements.
  * Runtime: node (Playwright)
- * Governing contract: ADR 0022 (amendment of 2026-11-09: package e2e); ADR 0302; ADR 0307; STA-3065; STA-3110.
+ * Governing contract: ADR 0022 (amendment of 2026-11-09: package e2e); ADR 0302; ADR 0307 (decision 18, as amended on
+ *          2026-12-03, STA-3119); STA-3065; STA-3110.
  */
+// @covers sta-3065:FR-001 sta-3065:FR-002 sta-3065:AC-001 sta-3065:AC-002 sta-3065:P-001 sta-3065:P-002
 import { expect, test } from "@stackra/testing/e2e";
 
 /** The band widths under test; from 36rem (576px) a band is one row when its tiles' minimum widths fit. */
@@ -103,7 +105,7 @@ for (const width of WIDTHS) {
       expect(m.pageScrollsSideways, `${band.name}: the page scrolls sideways`).toBe(false);
       expect(m.overlaps, `${band.name}: tiles overlap`).toBe(0);
       // One row from 36rem when the tiles' minimum widths fit (measured: all three bands are one row at the 720px a 768px
-      // page leaves them; the fallback to fewer to a row departs from ADR 0307 and awaits the owner).
+      // page leaves them; fewer to a row when they do not is the Band of ADR 0307 as amended on 2026-12-03, STA-3119).
       if (width >= 768) expect(m.rows, `${band.name}: one row`).toBe(1);
       for (const figure of m.figures) {
         expect(figure, "each tile has a figure").not.toBeNull();

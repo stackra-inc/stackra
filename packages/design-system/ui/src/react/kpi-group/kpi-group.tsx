@@ -7,15 +7,15 @@
  * Boundary: layout only; dividers use logical borders, so the band reads the same in Arabic. The tiles are a
  *            wrapping row, not equal columns, so a tile is never narrower than its figure: each `Stat` or `Kpi` in
  *            the band says the width its figure needs (it knows it is in a band through `KpiBandContext`), and a row
- *            that cannot give every tile that wraps to fewer to a row, for the band that needs it only. That departs
- *            from ADR 0307 (decision 18), which defines a Band as one row: the owner must accept it and amend the
- *            ADR, or choose another fallback, before this merges. The widths a figure declares are estimates for
- *            Geist; with another font loaded a figure can be wider than the room it was given. A divider sits on
- *            every tile after the first; the one that starts a wrapped row falls outside the clipped band and is not
- *            seen.
+ *            that cannot give every tile that wraps to fewer to a row, for the band that needs it only. This is the
+ *            Band of ADR 0307 decision 18 as amended on 2026-12-03 (STA-3119, owner): one row when the tiles fit at
+ *            their minimum widths, further rows when they do not, and no figure cut. The widths a figure declares are
+ *            estimates for Geist; with another font loaded a figure can be wider than the room it was given. A divider
+ *            sits on every tile after the first; the one that starts a wrapped row falls outside the clipped band and
+ *            is not seen.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 18: the Band place, departed from here); STA-1371;
- *          STA-3065.
+ * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 18: the Band place, as amended on 2026-12-03,
+ *          STA-3119); STA-1371; STA-3065.
  */
 import { cn } from "@heroui/react";
 import { Children, type ReactElement } from "react";
