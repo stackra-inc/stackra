@@ -14,11 +14,15 @@
  *          direction and stops under reduced motion. The radio and the switch are drawn round, the switch's off track
  *          on the field edge colour; HeroUI's controls, overlays, cards and chips take the radius roles. The headings
  *          take their face from the type styles, which name the display stacks (`--font-display`,
- *          `--font-display-arabic`), so a brand's display faces reach them (STA-1386).
+ *          `--font-display-arabic`), so a brand's display faces reach them (STA-1386). Under a coarse pointer every theme
+ *          sizes buttons, icon buttons and fields to 44 px; the `.button--core` rule reads the `action` roles first,
+ *          where the theme defines them; and a theme whose `layout.look` is `line` ends the components layer with the
+ *          line-look rules of `renderLineLookCss` (ADR 0537, STA-3194).
  * Boundary: a pure function from a Theme to a string; it validates nothing (`defineTheme` does) and writes no file.
  *          The properties come from `themeVariables`, HeroUI's before Stackra's in each block.
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (Stackra Design System); ADR 0165 (HeroUI v3 on the web); ADR 0320 (the glass material).
+ * Governing contract: ADR 0302 (Stackra Design System); ADR 0165 (HeroUI v3 on the web); ADR 0320 (the glass material);
+ *                     ADR 0537 (the line look, decisions 4 and 5).
  */
 import { MaterialLevel } from "#contracts/enums/material-level.enum";
 import { MaterialMode } from "#contracts/enums/material-mode.enum";
@@ -29,6 +33,7 @@ import { CHART_RAMP } from "#core/constants/chart-ramp.constant";
 import { HEROUI_TYPOGRAPHY_TOKENS } from "#core/constants/heroui-typography-tokens.constant";
 import { materialModeVariables } from "#core/functions/material-mode-variables.function";
 import { motionDurationNames } from "#core/functions/motion-duration-names.function";
+import { renderLineLookCss } from "#core/functions/render-line-look-css.function";
 import { renderModesCss } from "#core/functions/render-modes-css.function";
 import { renderMaterialCss } from "#core/functions/render-material-css.function";
 import { themeVariables } from "#core/functions/theme-variables.function";
@@ -85,7 +90,7 @@ function componentsLayer(theme: Theme): string {
   const weights = WEIGHT_MODIFIERS.map(([name, weight]) =>
     inRule(`.typography--weight-${name}`, [`    font-weight: ${weight};`]),
   );
-  return `@layer components {\n${[...rules, ...weights, ...materialRules(), ...renderMaterialCss(theme).components, ...glassButtonRules(), ...selectionControlRules(), ...radiusRoleRules(), ...structureRules()].join("\n")}\n}`;
+  return `@layer components {\n${[...rules, ...weights, ...materialRules(), ...renderMaterialCss(theme).components, ...glassButtonRules(theme), ...selectionControlRules(), ...radiusRoleRules(), ...structureRules(), ...renderLineLookCss(theme)].join("\n")}\n}`;
 }
 
 /** The selectors of every skeleton animation, which HeroUI v3 never stops under reduced motion. */
@@ -174,6 +179,33 @@ const glassTint = (share: number) =>
   `color-mix(in oklch, var(--material-control-fill), var(--foreground) ${share}%)`;
 
 /**
+ * The core button's four properties, each with the palette role that leads it where the theme defines one (the `action`
+ * roles of ADR 0537 decision 3: the main action's fill, its hover and pressed steps and its label) and the fallback
+ * that follows: the champagne core, then the accent, as HeroUI's primary has it.
+ */
+const CORE_BUTTON = [
+  ["--button-bg", "action", "var(--core-strong, var(--accent))"],
+  ["--button-bg-hover", "action-hover", "var(--core-hover, var(--accent-hover))"],
+  ["--button-bg-pressed", "action-pressed", "var(--core-pressed, var(--accent-hover))"],
+  ["--button-fg", "action-foreground", "var(--core-foreground, var(--accent-foreground))"],
+] as const;
+
+/**
+ * The `.button--core` rule. A role is read first only where the theme's palette defines it, so a theme without the
+ * action roles writes the rule it always wrote (the stackra stylesheet does not change); one with them reads
+ * `var(--action, var(--core-strong, var(--accent)))`, which still lands on the core and the accent if a layer above
+ * drops the variable.
+ */
+const coreButtonRule = (theme: Theme) =>
+  inRule(
+    ".button--core",
+    CORE_BUTTON.map(
+      ([property, role, fallback]) =>
+        `    ${property}: ${role in theme.palette ? `var(--${role}, ${fallback})` : fallback};`,
+    ),
+  );
+
+/**
  * HeroUI's quiet button variants on the control fill (ADR 0319), through HeroUI's own variant properties
  * (`--button-bg`, `-hover`, `-pressed`): secondary, tertiary and outline sit on glass; ghost turns glass under the
  * pointer and the press. The primary and danger variants stay solid, inside the same transparent 1px border. No box-shadow is set, so HeroUI's focus ring
@@ -181,7 +213,7 @@ const glassTint = (share: number) =>
  * (`.button--core`, beside HeroUI's primary class) is the solid primary on the champagne core (ADR 0520), and falls
  * back to the primary's own accent steps in a theme without a core.
  */
-const glassButtonRules = () => [
+const glassButtonRules = (theme: Theme) => [
   // Every variant draws a 1px border, transparent on the solid ones, so a solid and an outlined button of one size
   // have the same box (a Cancel beside an Apply), with no box-shadow to clash with the focus ring.
   inRule(".button", ["    border: 1px solid transparent;"]),
@@ -217,12 +249,7 @@ const glassButtonRules = () => [
     GLASS_CONTROL,
   ),
   // The fallbacks are HeroUI's `.button--primary` values, so the primary draws unchanged where the core is missing.
-  inRule(".button--core", [
-    "    --button-bg: var(--core-strong, var(--accent));",
-    "    --button-bg-hover: var(--core-hover, var(--accent-hover));",
-    "    --button-bg-pressed: var(--core-pressed, var(--accent-hover));",
-    "    --button-fg: var(--core-foreground, var(--accent-foreground));",
-  ]),
+  coreButtonRule(theme),
   inRule(".close-button--default", [
     "    background-color: var(--material-control-fill);",
     ...GLASS_CONTROL,
@@ -340,6 +367,34 @@ const radiusRoleRules = () => [
   inRule(".kbd", [`    border-radius: ${nested("control", "0.125rem")};`]),
 ];
 
+/** The form fields a control height is set on: the input, the groups that wrap one and the select's trigger. */
+const FIELD_SELECTORS = [
+  ".input",
+  ".input-group",
+  ".select__trigger",
+  ".date-input-group",
+  ".number-field__group",
+  ".search-field__group",
+  ".combo-box__input-group",
+];
+
+/** The least height of a button or a field, and width of an icon button, under a coarse pointer (ADR 0537 decision 4). */
+const COARSE_TARGET = "44px";
+
+/**
+ * Under a coarse pointer (a finger), buttons, icon buttons and fields reach 44 px, in every theme and whatever its
+ * control heights, so a compact theme stays usable on a phone. `min-height` and `min-width` only raise a control, so a
+ * taller one keeps its height, and a nested input in a group keeps its own `min-height: 0` (two classes, which beat
+ * the one here by weight) because the group around it carries the size.
+ */
+const coarsePointerRules = () =>
+  `  @media (pointer: coarse) {\n${[
+    inRule([".button", ...FIELD_SELECTORS].join(",\n  "), [`    min-height: ${COARSE_TARGET};`]),
+    inRule(".button--icon-only", [`    min-width: ${COARSE_TARGET};`]),
+  ]
+    .join("\n")
+    .replaceAll(/^/gm, "  ")}\n  }`;
+
 /**
  * The structure every theme sets through its layout tokens: control heights (a field matches a button of its size,
  * whatever the field's edge), the table's header row, the tray that holds lists, tables and widgets, the corner
@@ -353,10 +408,10 @@ const structureRules = () => [
   inRule(".button--icon-only.button--sm", ["    width: var(--control-height-sm);"]),
   inRule(".button--icon-only.button--lg", ["    width: var(--control-height-lg);"]),
   // The edge draws inside the box, so the field's padding gives back what the border takes.
-  inRule(
-    ".input,\n  .input-group,\n  .select__trigger,\n  .date-input-group,\n  .number-field__group,\n  .search-field__group,\n  .combo-box__input-group",
-    ["    min-height: var(--control-height-md);", "    box-sizing: border-box;"],
-  ),
+  inRule(FIELD_SELECTORS.join(",\n  "), [
+    "    min-height: var(--control-height-md);",
+    "    box-sizing: border-box;",
+  ]),
   inRule(".input,\n  .select__trigger", [
     "    padding-block: calc(var(--spacing) * 2 - var(--field-border-width));",
   ]),
@@ -384,6 +439,7 @@ const structureRules = () => [
   ]),
   inRule(".rtl-mirror", ["    transform: scaleX(var(--mirror));"]),
   `  @supports (corner-shape: squircle) {\n${inRule(":root", ["    corner-shape: var(--corner-shape);"]).replaceAll(/^/gm, "  ")}\n  }`,
+  coarsePointerRules(),
 ];
 
 /** The fallbacks: solid where transparency is unwanted or unsupported, a stronger edge for more contrast. */
