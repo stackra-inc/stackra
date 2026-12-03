@@ -4,7 +4,7 @@
  * Boundary: a demo with no props, @stackra/ui and local state only; the same file is the preview and the code shown.
  * Runtime: browser
  * Governing contract: showcase redesign spec (2026-10-27) section 4 (demo contract); ADR 0302 (decisions 3 and 5);
- *          ADR 0060 (light, dark, RTL); STA-1371 (wave A, owner request 2026-10-29).
+ *          ADR 0060 (light, dark, RTL); STA-1371 (wave A, owner request 2026-10-29); STA-3125.
  */
 import { TabBar, useCatalogueText } from "@stackra/ui/react";
 import { Icons } from "#src/constants/icons.constant";
@@ -20,7 +20,6 @@ export default function Main() {
   return (
     <TabBar
       position="static"
-      className="w-full max-w-md"
       label={t(K.label)}
       items={[
         { id: "home", label: t(K.home), icon: Icons.House, href: "#home", isCurrent: true },

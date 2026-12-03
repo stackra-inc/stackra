@@ -90,7 +90,7 @@ with choices A, B and C as recommended (spec.md, Assumptions).
     the spacer; Governing contract adds ADR 0317 (as amended on 2026-12-03), ADR 0320 (decisions 4, 8 and 11), ADR
     0501 (section 9) and STA-3125. Replace the comment on line 33 with one that names the role and both families.
   - Done when: every bullet of plan.md C2 "Behaviour" is in the code, and the unit cases of T002 would pass by reading.
-- [ ] T005 [US1] Add the `three` and `fixed` demos and fit `main` in `apps/playground/src/demos/free/tab-bar/three.tsx`, `apps/playground/src/demos/free/tab-bar/fixed.tsx`, `apps/playground/src/demos/free/tab-bar/main.tsx`, `apps/playground/src/demos/free/tab-bar/tab-bar-keys.constant.ts`, `apps/playground/assets/lang/en/tab_bar.json` and `apps/playground/assets/lang/ar/tab_bar.json` — covers: FR-002, AC-003, AC-004 — route: frontend — deps: T004
+- [x] T005 [US1] Add the `three` and `fixed` demos and fit `main` in `apps/playground/src/demos/free/tab-bar/three.tsx`, `apps/playground/src/demos/free/tab-bar/fixed.tsx`, `apps/playground/src/demos/free/tab-bar/main.tsx`, `apps/playground/src/demos/free/tab-bar/tab-bar-keys.constant.ts`, `apps/playground/assets/lang/en/tab_bar.json` and `apps/playground/assets/lang/ar/tab_bar.json` — covers: FR-002, AC-003, AC-004 — route: frontend — deps: T004
   - Copy the shape of `main.tsx` (file contract, `useCatalogueText(MESSAGES.en)`, `TAB_BAR_KEYS`, `Icons`).
   - `three.tsx`: `position="static"`, three tabs (home, orders with `badge: 3`, alerts), home current, label key
     `three.label` = "Store" (en) and "المتجر" (ar).
@@ -102,7 +102,7 @@ with choices A, B and C as recommended (spec.md, Assumptions).
     `tab_bar.json` catalogues (copy the Arabic words of the `arabic` block for home, orders and alerts).
   - Every `nav` on the route must keep a distinct name (axe `landmark-unique`).
   - Done when: the three files and both catalogues hold the new keys and words.
-- [ ] T006 [US1] Write the e2e test in `apps/playground/e2e/__tests__/tab-bar.e2e.test.ts` — covers: FR-002, FR-006, FR-008, AC-003, AC-004, AC-007, AC-008, AC-009, P-002, P-006, P-008 — route: tests — deps: T005
+- [x] T006 [US1] Write the e2e test in `apps/playground/e2e/__tests__/tab-bar.e2e.test.ts` — covers: FR-002, FR-006, FR-008, AC-003, AC-004, AC-007, AC-008, AC-009, P-002, P-006, P-008 — route: tests — deps: T005
   - Copy the header and helpers of `sidebar.e2e.test.ts` and `playground.e2e.test.ts` (`example`, `visit`,
     `expectNoAxeFindings`, `MaterialMode` from `@stackra/tokens`). Open `/tab-bar?scheme=<s>&locale=<l>`, and add
     `&material=<mode>` for the material loop.
@@ -125,7 +125,7 @@ with choices A, B and C as recommended (spec.md, Assumptions).
 
 **Independent Test**: the docked case of T002 and the `docked` demo.
 
-- [ ] T007 [US2] Add the `docked` demo in `apps/playground/src/demos/free/tab-bar/docked.tsx`, `apps/playground/src/demos/free/tab-bar/tab-bar-keys.constant.ts`, `apps/playground/assets/lang/en/tab_bar.json` and `apps/playground/assets/lang/ar/tab_bar.json` — covers: FR-001, AC-002 — route: frontend — deps: T005
+- [x] T007 [US2] Add the `docked` demo in `apps/playground/src/demos/free/tab-bar/docked.tsx`, `apps/playground/src/demos/free/tab-bar/tab-bar-keys.constant.ts`, `apps/playground/assets/lang/en/tab_bar.json` and `apps/playground/assets/lang/ar/tab_bar.json` — covers: FR-001, AC-002 — route: frontend — deps: T005
   - `variant="docked"`, `position="static"`, `className="w-full max-w-md"`, the five tabs of `main`, label "Docked
     bar" (en) and "شريط مثبّت" (ar), keys `docked.*`.
   - Done when: the demo and its words exist.

@@ -11,6 +11,9 @@ import { keys } from "@stackra/i18n";
 export const TAB_BAR_KEYS = keys({
   tab_bar: {
     main: ["label", "home", "orders", "products", "alerts", "settings"],
+    three: ["label", "home", "orders", "alerts"],
+    fixed: ["label", "home", "orders", "alerts"],
+    docked: ["label", "home", "orders", "products", "alerts", "settings"],
     arabic: ["label", "home", "orders", "products", "alerts", "settings"],
   },
 });
