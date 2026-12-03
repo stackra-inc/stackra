@@ -4,14 +4,22 @@
  *          size and structure every component reads (ADR 0501): the spacing unit (density), control and icon sizes,
  *          the touch target, the page frame and breakpoints, edges and the corner shape, the focus ring, the state
  *          layer, opacities, named component sizes, the stacking order and the colour role each structural region is
- *          painted with.
+ *          painted with; and the look, the one switch that decides whether the web stylesheet draws components with
+ *          HeroUI's fills or with Strata's hairlines (ADR 0537).
  * Boundary: a type only.
  * Runtime: isomorphic
  * Governing contract: ADR 0501 (tokens v2); ADR 0302 (Stackra Design System); ADR 0231 (design tokens: CSS property
- *                     form).
+ *                     form); ADR 0537 (the line look, decision 5).
  */
+import type { ThemeLook } from "#contracts/types/theme-look.type";
+
 /** The size and structure knobs. */
 export interface ThemeLayout {
+  /**
+   * The look of the web components: `filled` when left out. A theme document or a tenant's theme that never names it
+   * keeps the filled look, so nothing changes for a theme that does not opt in.
+   */
+  readonly look?: ThemeLook;
   /**
    * Tailwind's spacing unit, `--spacing` (HeroUI's density knob): every `p-*`, `gap-*` and `h-*` utility is a multiple
    * of it, so one value makes a theme compact or comfortable.
