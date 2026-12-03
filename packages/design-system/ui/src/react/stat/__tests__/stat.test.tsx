@@ -8,6 +8,7 @@
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement).
  */
+// @covers sta-3065:AC-003 sta-3065:P-003
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 
