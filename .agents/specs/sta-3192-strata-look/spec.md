@@ -428,6 +428,23 @@ the build reads it.
   The row-header route is rejected, because row headers here are often names and emails; a contract field is the other
   route and would come back through the spec as an amendment.
 
+- 2026-12-03 · source: STA-3194 build · (h) FR-008 is built as "each action role leads `.button--core` where the theme's
+  palette defines it". A theme without the four roles, the stackra theme included, writes the rule it wrote on 0.33.1,
+  byte for byte, which is what AC-003 and P-004 ask for (the stylesheet differs only by the coarse-pointer block); a
+  rule that always wrote `var(--action, ...)` would have changed the stackra stylesheet beyond that block. Both
+  sentences of FR-008 hold: a theme with the roles reads them first, then the core, then the accent, and a theme
+  without them draws as on 0.33.1. Each role is chained on its own, so a theme that defines only `action` still falls
+  back to the core's hover, pressed and label steps.
+- 2026-12-03 · source: STA-3194 build · (i) The plan C2 file list is followed with two additions: `ThemeLook` lives in
+  `src/contracts/types/theme-look.type.ts` (the repository's one-declaration-per-file rule, ADR 0305 rules 10 to 13,
+  refuses it beside `ThemeLayout`), and `themeLookOf` in `src/core/functions/theme-look-of.function.ts` is the one
+  reader of the look, with `filled` for a missing or unknown value, so a theme that skipped `defineTheme` can never
+  switch the line rules on. `themeLookOf` is exported from `@stackra/tokens`; `renderLineLookCss` is internal. The DTCG
+  export and import do not carry `layout.look`, as they carry no other flag of the layout (`vibrant`, `cornerShape`).
+- 2026-12-03 · source: STA-3194 build · (j) A scoped stylesheet (`renderWebCss(theme, { scope })`, the studio's brand
+  presets) writes variables only and no components layer, so `layout.look` and the coarse-pointer rule do not reach it;
+  they belong to the app's whole-theme stylesheet.
+
 ## Status history
 
 - 2026-12-03 · — → Draft · claude (STA-3192) · created from the owner's decisions of 2026-12-03; waits for the owner's
