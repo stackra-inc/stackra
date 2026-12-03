@@ -7,14 +7,16 @@
  *          press for one, reports every selection as a list of ids in the items' order (select-all included) whether
  *          controlled or not, shows `emptyState` only when nothing loads and a spinner with one status message while
  *          rows load, both in a named group in place of a grid with no rows, adds the load-more sentinel only when more pages exist, pins a sticky header, passes the root's
- *          other props through, and refuses HeroUI's selected key, a `Set` of keys and children.
+ *          other props through, refuses HeroUI's selected key, a `Set` of keys and children, and
+ *          writes each body cell's value kind as `data-type` for every column not in `fixedColumns` (`text` when the
+ *          column sets none), for a theme to select (STA-3193).
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes are checked, not looks.
  *           jsdom has no IntersectionObserver, which the load-more sentinel needs, so a stand-in is installed.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0313; ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-123
+// @covers sta-350:FR-123 sta-3192:FR-004 sta-3192:P-002
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nProvider } from "react-aria-components";
 
@@ -403,6 +405,38 @@ describe("Table (web)", () => {
       expect(right + width).toBeLessThanOrEqual(spans[index]?.[0] ?? 0);
     }
     vi.restoreAllMocks();
+  });
+
+  it("marks each body cell with its column's value kind, text when the column sets none", () => {
+    const typed = [
+      { id: "customer", label: "Customer" },
+      { id: "total", label: "Total", type: "number" },
+    ] as const;
+    render(<Table {...baseProps} columns={typed} />);
+    const grid = screen.getByRole("grid", { name: "Orders" });
+    const row = within(grid).getAllByRole("row")[1];
+    const kinds = [...(row?.querySelectorAll("[data-slot='table-cell']") ?? [])].map((cell) =>
+      cell.getAttribute("data-type"),
+    );
+    expect(kinds).toEqual(["text", "number"]);
+  });
+
+  it("marks the cells of a plain TableColumn text, the row header among them", () => {
+    render(<Table {...baseProps} />);
+    const grid = screen.getByRole("grid", { name: "Orders" });
+    const header = within(grid).getAllByRole("rowheader")[0];
+    expect(header?.getAttribute("data-type")).toBe("text");
+    expect(within(grid).getByRole("gridcell", { name: "30" }).getAttribute("data-type")).toBe(
+      "text",
+    );
+  });
+
+  it("marks no cell of a fixed column", () => {
+    render(<Table {...baseProps} fixedColumns={["total"]} />);
+    const grid = screen.getByRole("grid", { name: "Orders" });
+    const cell = within(grid).getByRole("gridcell", { name: "30" });
+    expect(cell.hasAttribute("data-type")).toBe(false);
+    expect(within(grid).getAllByRole("rowheader")[0]?.getAttribute("data-type")).toBe("text");
   });
 
   it("passes the root's other props through", () => {

@@ -4,14 +4,14 @@
  *          pin, hide, group and sort the column; a pinned column sticks at its offset; the keyboard resize ("Resize
  *          column", then the arrows and Enter) reports the new width; and the engine's hidden columns, sort and density
  *          are what the table draws; and puts each column's value kind on its cells as `data-type` (`text` when the column
- *          sets none) for a theme to select, with the row header cell still a `rowheader` so an id column is told
- *          apart by role, with no contract change (STA-3193).
+ *          sets none) for a theme to select, leaves the two tool columns unmarked, and hands the app's `renderCell`
+ *          the column it was given, with no `type` added (STA-3193).
  * Boundary: the DataTable over a real `useCollection`; widths are read from the engine.
  * Runtime: node
  * Governing contract: data-collection plan (owner, 2026-10-29); ADR 0505; ADR 0022 (test placement); STA-1371.
  */
 // @vitest-environment jsdom
-// @covers sta-3192:FR-004 sta-3192:FR-023 sta-3192:P-002
+// @covers sta-3192:FR-004 sta-3192:P-002
 import { defineIconRegistry } from "@stackra/icons";
 import { IconRegistryProvider } from "@stackra/icons/react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
@@ -223,12 +223,31 @@ describe("DataTable column tools (web)", () => {
       expect(typesOfRow(0)).toEqual(["number", "text", "choice", "date", "boolean"]);
     });
 
-    it("keeps the row header a rowheader, so an id column is told apart by role", () => {
+    it("keeps the row header an ordinary cell: still a rowheader, typed like the others", () => {
       render(<DataTable label="Invoices" items={TYPED_ROWS} columns={TYPED} />);
       const headers = screen.getAllByRole("rowheader");
       expect(headers.map((cell) => cell.textContent)).toEqual(["INV-1001", "INV-1002"]);
-      // The row header cell carries its type too, so a theme can set the id in mono through `isRowHeader` alone.
+      // This shows only that the row header is a cell like any other; it does not tell an id from a name.
       expect(headers.map((cell) => cell.getAttribute("data-type"))).toEqual(["text", "text"]);
+    });
+
+    it("hands renderCell the column as the app gave it, with no type added", () => {
+      const seen: CollectionColumn[] = [];
+      render(
+        <DataTable
+          label="Invoices"
+          items={TYPED_ROWS}
+          columns={TYPED}
+          renderCell={(item, column) => {
+            seen.push(column as CollectionColumn);
+            return String(item[column.id as keyof typeof item]);
+          }}
+        />,
+      );
+      const ref = seen.find((column) => column.id === "ref");
+      expect(ref).toBeDefined();
+      expect("type" in (ref ?? {})).toBe(false);
+      expect(seen.find((column) => column.id === "amount")?.type).toBe("number");
     });
 
     it("keeps the slot, the alignment and the wrapping each cell drew before the attribute", () => {
