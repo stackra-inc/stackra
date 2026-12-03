@@ -18,7 +18,7 @@
 
 **Analyze**: —
 
-**Input**: The owner looked at the design kit on 2026-12-03 and said it "feels like HeroUI style"; he wants Stackra's own
+**Input**: The owner looked at the design kit on 2026-12-03 and said it "feels like HeroUI style" and wants Stackra's own
 identity. Strata is that look, prototyped in the design kit repository (`theme-lab/strata.css` at `5e9015f`) and
 approved the same day with the recommended options. The owner then answered four questions with "yes to all four and
 apply all recommendations" (Linear STA-3192): one decision record that changes the brand rules, native taking Strata's
