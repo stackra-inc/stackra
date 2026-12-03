@@ -1316,7 +1316,7 @@
       },
       "tab_bar": {
         "title": "Tab bar",
-        "description": "A bottom bar of up to five main destinations for phones and mobile web, with badges.",
+        "description": "A floating pill of up to five main destinations for phones and mobile web, with badges.",
         "keywords": "tab bar, bottom navigation, mobile"
       },
       "collection_engine": {
@@ -4926,6 +4926,15 @@
       "tab_bar": {
         "main": {
           "title": "Store app"
+        },
+        "three": {
+          "title": "Three tabs"
+        },
+        "fixed": {
+          "title": "At phone width"
+        },
+        "docked": {
+          "title": "Docked bar"
         },
         "arabic": {
           "title": "Right to left"
@@ -8585,8 +8594,8 @@
         "tab_bar": {
           "headline": "The app's main places, under a thumb.",
           "intro": "On a phone, people move between the main sections with one tap at the bottom of the screen, and see what needs them by the badges.",
-          "tags": "Five tabs · Badges · Safe area",
-          "what": "A bottom bar of up to five main destinations.",
+          "tags": "Five tabs · Floating pill · Badges · Safe area",
+          "what": "A floating bar of up to five main destinations.",
           "when": "Use it as the main navigation of a phone app or mobile web layout.",
           "rtl": "Tabs start from the right in Arabic.",
           "when_not": "For more than five places or on wide screens; use the sidebar.",
