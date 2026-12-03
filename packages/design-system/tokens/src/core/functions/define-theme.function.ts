@@ -4,7 +4,8 @@
  *          present and non-empty, hex values are hex, token names are kebab-case, no two tokens render the same CSS
  *          custom property, and every value matches the grammar of its kind (colour, length, font stack, shadow,
  *          duration, easing; the optional display font stacks only when given; a length may also be
- *          `calc(var(--x) * n)`), and the glass material's shares sit between 0 and 1 with px blurs. The grammars are allow-lists, so no value can escape its CSS declaration. A product's
+ *          `calc(var(--x) * n)`), the optional `layout.look` is `filled` or `line` when given, and the glass
+ *          material's shares sit between 0 and 1 with px blurs. The grammars are allow-lists, so no value can escape its CSS declaration. A product's
  *          own theme goes through it, as the stackra theme does.
  * Boundary: checks and returns the theme unchanged; renders nothing.
  * Runtime: isomorphic
@@ -199,6 +200,9 @@ export function defineTheme(theme: Theme): Theme {
     problems.push("layout.focusRing.style is not solid, dashed, dotted or double");
   if (layout?.cornerShape !== "round" && layout?.cornerShape !== "squircle")
     problems.push("layout.cornerShape is not round or squircle");
+  // The one optional layout field: left out is the filled look, so a theme written before the switch stays valid.
+  if (layout?.look !== undefined && layout.look !== "filled" && layout.look !== "line")
+    problems.push("layout.look is not filled or line");
   for (const flag of ["vibrant", "animations"] as const)
     if (typeof layout?.[flag] !== "boolean") problems.push(`layout.${flag} is not a boolean`);
   if (layout?.cursor !== "pointer" && layout?.cursor !== "default")

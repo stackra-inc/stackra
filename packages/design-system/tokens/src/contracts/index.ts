@@ -39,6 +39,7 @@ export type { ThemeShadows } from "#contracts/types/theme-shadows.type";
 export type { TypographyToken } from "#contracts/types/typography-token.type";
 export type { ThemeDiff } from "#contracts/types/theme-diff.type";
 export type { ThemeLayout } from "#contracts/types/theme-layout.type";
+export type { ThemeLook } from "#contracts/types/theme-look.type";
 export type { ThemeTypeScale } from "#contracts/types/theme-type-scale.type";
 export type { TypeScaleStep } from "#contracts/types/type-scale-step.type";
 export type { ThemeLocale } from "#contracts/types/theme-locale.type";
