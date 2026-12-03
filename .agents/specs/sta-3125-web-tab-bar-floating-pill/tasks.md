@@ -158,7 +158,7 @@ in cards mid-page), so the end-of-page check of spec User Story 3 is made by han
     implementation (`react/tab-bar`), a floating pill by default (ADR 0317 as amended on 2026-12-03); this bar takes
     no `variant`." Change nothing else in the native file (FR-010).
   - Done when: `git grep -n "no web form" packages/design-system` prints nothing.
-- [ ] T010 [P] Update the registry entry and its words in `packages/design-system/showcase/src/registry/components/free/tab-bar.ts`, `packages/design-system/showcase/assets/lang/en/showcase.json` and `packages/design-system/showcase/assets/lang/ar/showcase.json` — covers: FR-001, FR-002, AC-008 — route: frontend — deps: T005, T007
+- [x] T010 [P] Update the registry entry and its words in `packages/design-system/showcase/src/registry/components/free/tab-bar.ts`, `packages/design-system/showcase/assets/lang/en/showcase.json` and `packages/design-system/showcase/assets/lang/ar/showcase.json` — covers: FR-001, FR-002, AC-008 — route: frontend — deps: T005, T007
   - The entry: as plan.md C4, plus `{ id: "fixed", platforms: ["react"] }` after `three`. Add STA-3125 to its header.
   - en `showcase.json`: line 1319 description "A floating pill of up to five main destinations for phones and mobile
     web, with badges."; line 8588 tags "Five tabs · Floating pill · Badges · Safe area"; line 8589 what "A floating
