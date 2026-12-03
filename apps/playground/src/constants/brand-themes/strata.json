@@ -1,0 +1,567 @@
+{
+  "format": "stackra.theme-diff/2",
+  "tokenSet": 1,
+  "base": "stackra",
+  "name": "strata",
+  "changes": {
+    "name": "strata",
+    "colors": {
+      "background": {
+        "light": "oklch(0.985 0.002 100)",
+        "dark": "oklch(0 0 0)",
+        "hexLight": "#FAFAF9",
+        "hexDark": "#000000"
+      },
+      "foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "surface": {
+        "light": "oklch(1 0 0)",
+        "dark": "oklch(0.1 0.002 95)",
+        "hexLight": "#FFFFFF",
+        "hexDark": "#030303"
+      },
+      "surface-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "surface-secondary": {
+        "light": "oklch(0.97 0.003 100)",
+        "dark": "oklch(0.14 0.003 95)",
+        "hexLight": "#F5F5F3",
+        "hexDark": "#090908"
+      },
+      "surface-secondary-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "surface-tertiary": {
+        "light": "oklch(0.95 0.003 100)",
+        "dark": "oklch(0.18 0.004 95)",
+        "hexLight": "#EFEEEC",
+        "hexDark": "#121210"
+      },
+      "surface-tertiary-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "overlay": {
+        "light": "oklch(1 0 0)",
+        "dark": "oklch(0.135 0.003 95)",
+        "hexLight": "#FFFFFF",
+        "hexDark": "#080807"
+      },
+      "overlay-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "muted": {
+        "light": "oklch(0.46 0.01 250)",
+        "dark": "oklch(0.71 0.006 95)",
+        "hexLight": "#54595E",
+        "hexDark": "#A2A19D"
+      },
+      "default": {
+        "light": "oklch(0.95 0.003 100)",
+        "dark": "oklch(0.18 0.004 95)",
+        "hexLight": "#EFEEEC",
+        "hexDark": "#121210"
+      },
+      "default-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "accent-foreground": {
+        "light": "oklch(0.972 0.004 122)",
+        "dark": "oklch(0.158 0.005 248)",
+        "hexLight": "#F5F6F3",
+        "hexDark": "#0B0D0F"
+      },
+      "field-background": {
+        "light": "oklch(1 0 0)",
+        "dark": "transparent",
+        "hexLight": "#FFFFFF",
+        "hexDark": "#00000000"
+      },
+      "field-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "field-placeholder": {
+        "light": "oklch(0.5 0.01 250)",
+        "dark": "oklch(0.61 0.006 95)",
+        "hexLight": "#5F6469",
+        "hexDark": "#84837F"
+      },
+      "field-border": {
+        "light": "oklch(0.6 0.008 250)",
+        "dark": "oklch(0.5 0.006 95)",
+        "hexLight": "#7D8185",
+        "hexDark": "#64635F"
+      },
+      "segment": {
+        "light": "oklch(1 0 0)",
+        "dark": "oklch(0.18 0.004 95)",
+        "hexLight": "#FFFFFF",
+        "hexDark": "#121210"
+      },
+      "segment-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "border": {
+        "light": "oklch(0.91 0.004 100)",
+        "dark": "oklch(0.225 0.005 95)",
+        "hexLight": "#E2E1DE",
+        "hexDark": "#1C1C19"
+      },
+      "separator": {
+        "light": "oklch(0.94 0.003 100)",
+        "dark": "oklch(0.17 0.004 95)",
+        "hexLight": "#EBEBE9",
+        "hexDark": "#100F0D"
+      },
+      "focus": {
+        "light": "oklch(0.41 0.08 85)",
+        "dark": "oklch(0.88 0.055 96)",
+        "hexLight": "#5E4608",
+        "hexDark": "#E2D8AF"
+      },
+      "link": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "backdrop": {
+        "light": "oklch(0.158 0.005 248 / 0.4)",
+        "dark": "oklch(0 0 0 / 0.7)",
+        "hexLight": "#0B0D0F66",
+        "hexDark": "#000000B3"
+      }
+    },
+    "palette": {
+      "accent-hover": {
+        "light": "oklch(0.5 0.03 252)",
+        "dark": "oklch(0.72 0.03 252)",
+        "hexLight": "#576574",
+        "hexDark": "#97A6B7"
+      },
+      "accent-pressed": {
+        "light": "oklch(0.45 0.03 252)",
+        "dark": "oklch(0.67 0.03 252)",
+        "hexLight": "#495766",
+        "hexDark": "#8897A8"
+      },
+      "accent-soft": {
+        "light": "oklch(0.965 0.004 100)",
+        "dark": "oklch(0.14 0.003 95)",
+        "hexLight": "#F4F3F0",
+        "hexDark": "#090908"
+      },
+      "accent-soft-foreground": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.96 0.004 122)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#F1F2EF"
+      },
+      "warning-hover": {
+        "light": "oklch(0.5 0.15 47)",
+        "dark": "oklch(0.67 0.17 47)",
+        "hexLight": "#A43F00",
+        "hexDark": "#E66D24"
+      },
+      "label-foreground": {
+        "light": "oklch(0.5 0.01 250)",
+        "dark": "oklch(0.61 0.006 95)",
+        "hexLight": "#5F6469",
+        "hexDark": "#84837F"
+      },
+      "action": {
+        "light": "oklch(0.158 0.005 248)",
+        "dark": "oklch(0.88 0.055 96)",
+        "hexLight": "#0B0D0F",
+        "hexDark": "#E2D8AF"
+      },
+      "action-hover": {
+        "light": "oklch(0.26 0.006 248)",
+        "dark": "oklch(0.83 0.055 96)",
+        "hexLight": "#222427",
+        "hexDark": "#D2C89F"
+      },
+      "action-pressed": {
+        "light": "oklch(0.34 0.006 248)",
+        "dark": "oklch(0.78 0.052 96)",
+        "hexLight": "#36383B",
+        "hexDark": "#C1B892"
+      },
+      "action-foreground": {
+        "light": "oklch(0.985 0.002 100)",
+        "dark": "oklch(0 0 0)",
+        "hexLight": "#FAFAF9",
+        "hexDark": "#000000"
+      }
+    },
+    "typography": {
+      "h1": {
+        "weight": 600,
+        "size": "24px",
+        "lineHeight": "1.3333",
+        "family": "display",
+        "letterSpacing": "-0.02em"
+      },
+      "h2": {
+        "weight": 600,
+        "size": "20px",
+        "lineHeight": "1.4",
+        "family": "display",
+        "letterSpacing": "-0.015em"
+      },
+      "h3": {
+        "weight": 600,
+        "size": "16px",
+        "lineHeight": "1.5",
+        "family": "display",
+        "letterSpacing": "-0.01em"
+      },
+      "h4": {
+        "weight": 600,
+        "size": "14px",
+        "lineHeight": "1.4286",
+        "family": "display",
+        "letterSpacing": "0em"
+      },
+      "h5": {
+        "weight": 600,
+        "size": "13px",
+        "lineHeight": "1.5385",
+        "family": "display",
+        "letterSpacing": "0em"
+      },
+      "h6": {
+        "weight": 600,
+        "size": "13px",
+        "lineHeight": "1.5385",
+        "family": "display",
+        "letterSpacing": "0em"
+      },
+      "body": {
+        "weight": 400,
+        "size": "14px",
+        "lineHeight": "1.4286",
+        "family": "sans",
+        "letterSpacing": "0em"
+      },
+      "small": {
+        "weight": 400,
+        "size": "13px",
+        "lineHeight": "1.5385",
+        "family": "sans",
+        "letterSpacing": "0em"
+      },
+      "caption": {
+        "weight": 500,
+        "size": "12px",
+        "lineHeight": "1.3333",
+        "family": "sans",
+        "letterSpacing": "0em"
+      },
+      "label": {
+        "weight": 500,
+        "size": "11px",
+        "lineHeight": "1.4545",
+        "family": "mono",
+        "letterSpacing": "0.04em"
+      },
+      "h1-ar": {
+        "weight": 600,
+        "size": "25px",
+        "lineHeight": "1.5333",
+        "family": "displayArabic",
+        "letterSpacing": "0em"
+      },
+      "h2-ar": {
+        "weight": 600,
+        "size": "21px",
+        "lineHeight": "1.6",
+        "family": "displayArabic",
+        "letterSpacing": "0em"
+      },
+      "h3-ar": {
+        "weight": 600,
+        "size": "17px",
+        "lineHeight": "1.7",
+        "family": "displayArabic",
+        "letterSpacing": "0em"
+      },
+      "h4-ar": {
+        "weight": 600,
+        "size": "15px",
+        "lineHeight": "1.6286",
+        "family": "displayArabic",
+        "letterSpacing": "0em"
+      },
+      "h5-ar": {
+        "weight": 600,
+        "size": "14px",
+        "lineHeight": "1.7385",
+        "family": "displayArabic",
+        "letterSpacing": "0em"
+      },
+      "h6-ar": {
+        "weight": 600,
+        "size": "14px",
+        "lineHeight": "1.7385",
+        "family": "displayArabic",
+        "letterSpacing": "0em"
+      },
+      "body-ar": {
+        "weight": 400,
+        "size": "15px",
+        "lineHeight": "1.6286",
+        "family": "arabic",
+        "letterSpacing": "0em"
+      },
+      "small-ar": {
+        "weight": 400,
+        "size": "14px",
+        "lineHeight": "1.7385",
+        "family": "arabic",
+        "letterSpacing": "0em"
+      },
+      "caption-ar": {
+        "weight": 500,
+        "size": "13px",
+        "lineHeight": "1.5333",
+        "family": "arabic",
+        "letterSpacing": "0em"
+      }
+    },
+    "typeScale": {
+      "sizes": {
+        "metric": {
+          "size": "1.25rem",
+          "lineHeight": "1.4",
+          "weight": 500,
+          "tracking": "-0.02em"
+        }
+      }
+    },
+    "layout": {
+      "look": "line",
+      "controlHeight": {
+        "sm": "calc(var(--spacing) * 7)",
+        "md": "calc(var(--spacing) * 8)",
+        "lg": "calc(var(--spacing) * 10)"
+      },
+      "opacity": {
+        "disabled": "0.45"
+      },
+      "sizes": {
+        "table-header": "calc(var(--spacing) * 8)",
+        "app-header": "calc(var(--spacing) * 12)"
+      },
+      "regions": {
+        "sidebar": "background",
+        "sidebar-foreground": "foreground",
+        "selection": "surface-secondary",
+        "selection-foreground": "foreground"
+      }
+    },
+    "radius": {
+      "steps": {
+        "chip": "4px",
+        "badge": "4px"
+      }
+    },
+    "shadows": {
+      "surface": {
+        "light": "0px 0px 0px 1px oklch(0.91 0.004 100)",
+        "dark": "0px 0px 0px 1px oklch(0.225 0.005 95)"
+      },
+      "overlay": {
+        "light": "0px 0px 0px 1px oklch(0.91 0.004 100), 0px 8px 24px -8px oklch(0.158 0.005 248 / 0.16)",
+        "dark": "0px 0px 0px 1px oklch(0.28 0.005 95), 0px 12px 28px -8px oklch(0 0 0 / 0.6)"
+      },
+      "field": {
+        "light": "none",
+        "dark": "none"
+      },
+      "raised": {
+        "light": "none",
+        "dark": "none"
+      },
+      "pressed": {
+        "light": "none",
+        "dark": "none"
+      },
+      "floating": {
+        "light": "0px 0px 0px 1px oklch(0.91 0.004 100), 0px 8px 24px -8px oklch(0.158 0.005 248 / 0.16)",
+        "dark": "0px 0px 0px 1px oklch(0.28 0.005 95), 0px 12px 28px -8px oklch(0 0 0 / 0.6)"
+      }
+    },
+    "motion": {
+      "instant": {
+        "duration": "120ms",
+        "easing": "ease-out"
+      },
+      "fast": {
+        "duration": "140ms",
+        "easing": "ease-out"
+      },
+      "moderate": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "base": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "slow": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "indicator": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "reveal": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "slower": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "overlay-in": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "overlay-out": {
+        "duration": "120ms",
+        "easing": "ease-out"
+      },
+      "toast-in": {
+        "duration": "160ms",
+        "easing": "ease-out"
+      },
+      "toast-out": {
+        "duration": "120ms",
+        "easing": "ease-out"
+      }
+    },
+    "animation": {
+      "easings": {
+        "standard": "ease-out",
+        "emphasized": "ease-out",
+        "enter": "ease-out",
+        "exit": "ease-out"
+      },
+      "springs": {
+        "gentle": {
+          "stiffness": 3850,
+          "damping": 125,
+          "mass": 1
+        },
+        "snappy": {
+          "stiffness": 5010,
+          "damping": 142,
+          "mass": 1
+        },
+        "bouncy": {
+          "stiffness": 5010,
+          "damping": 142,
+          "mass": 1
+        },
+        "follow": {
+          "stiffness": 3850,
+          "damping": 125,
+          "mass": 1
+        },
+        "settle": {
+          "stiffness": 3850,
+          "damping": 125,
+          "mass": 1
+        },
+        "flip": {
+          "stiffness": 3850,
+          "damping": 125,
+          "mass": 1
+        },
+        "morph": {
+          "stiffness": 3850,
+          "damping": 125,
+          "mass": 1
+        },
+        "default": {
+          "stiffness": 3850,
+          "damping": 125,
+          "mass": 1
+        },
+        "sheet": {
+          "stiffness": 3850,
+          "damping": 125,
+          "mass": 1
+        }
+      },
+      "pressScale": 1
+    },
+    "accessibility": {
+      "contrast": {
+        "focus": {
+          "light": "oklch(0.158 0.005 248)",
+          "dark": "oklch(0.96 0.004 122)",
+          "hexLight": "#0B0D0F",
+          "hexDark": "#F1F2EF"
+        }
+      }
+    },
+    "materials": {
+      "levels": {
+        "ultra-thin": {
+          "rim": {
+            "light": 0,
+            "dark": 0
+          }
+        },
+        "glass": {
+          "rim": {
+            "light": 0,
+            "dark": 0
+          },
+          "specular": 0,
+          "innerDepth": {
+            "alpha": {
+              "light": 0,
+              "dark": 0
+            }
+          }
+        },
+        "glass-clear": {
+          "rim": {
+            "light": 0,
+            "dark": 0
+          },
+          "specular": 0
+        }
+      }
+    }
+  }
+}

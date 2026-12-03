@@ -7,7 +7,8 @@
  *           Then two presets inspired by other design systems, Medusa UI and Linear (colours, type, radius and
  *           shadows only; no names or marks of theirs beyond the label), each with a CSS layer; README.md says where
  *           each value came from. Last come Stackra's own style presets (HeroUI-style, tactile, glass, brutal), tokens
- *           only with no CSS layer (ADR 0501), every value written fresh (ADR 0469).
+ *           only with no CSS layer (ADR 0501), every value written fresh (ADR 0469). Strata (ADR 0537) sits among the
+ *           Stackra presets: its layer is `STRATA_THEME` written as a changes-only diff over `STACKRA_THEME`.
  * Runtime: browser
  * Governing contract: ADR 0340 (decisions 2, 8 and 11: a brand is a layer above Stackra, never in @stackra/tokens).
  */
@@ -30,6 +31,7 @@ import PAY from "./pay.json";
 import STACKRA from "./stackra.json";
 import STACKRA_GLASS from "./stackra-glass.json";
 import STACKRA_STUDIO from "./stackra-studio.json";
+import STRATA from "./strata.json";
 import TACTILE from "./tactile.json";
 import TAMO from "./tamo.json";
 import VELORA from "./velora.json";
@@ -145,6 +147,15 @@ export const BRAND_THEMES: readonly BrandTheme[] = [
     display: "Geist Mono",
     displayArabic: "IBM Plex Sans Arabic",
     layer: STACKRA_STUDIO,
+  },
+  // ADR 0537 (STA-3192): Strata, Stackra's own line look, opt-in until the default changes in step 8. Tokens only; the
+  // line rules come from the renderer once steps 5 and 6 land. The layer carries every value of `STRATA_THEME`.
+  {
+    id: "strata",
+    name: { en: "Strata", ar: "ستراتا" },
+    display: "Geist",
+    displayArabic: "IBM Plex Sans Arabic",
+    layer: STRATA,
   },
   {
     id: "apple",

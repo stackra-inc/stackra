@@ -1,13 +1,19 @@
 /**
  * Stackra file contract:
  * Purpose: proves every vendored brand layer builds into a usable theme that renders as web CSS, and that the
- *          builder derives the accent's palette steps the layer leaves out and keeps the ones it sets, and that the
- *          inspired-by presets pass every contrast pair.
+ *          builder derives the accent's palette steps the layer leaves out and keeps the ones it sets, that the
+ *          inspired-by presets pass every contrast pair, and that the Strata pick builds into `STRATA_THEME` itself.
  * Boundary: pure; no DOM.
  * Runtime: browser
  * Governing contract: ADR 0340; ADR 0022 (test placement).
  */
-import { checkTheme, renderWebCss, STACKRA_THEME } from "@stackra/tokens";
+import {
+  checkTheme,
+  renderWebCss,
+  STACKRA_THEME,
+  STRATA_CONTRAST_PAIRS,
+  STRATA_THEME,
+} from "@stackra/tokens";
 
 import { BRAND_THEMES, buildBrandTheme } from "#src/constants/brand-themes";
 
@@ -36,6 +42,49 @@ describe("buildBrandTheme", () => {
   it.each(["medusa", "linear"])("draws the %s-inspired preset at WCAG AA in both schemes", (id) => {
     const preset = BRAND_THEMES.find((brand) => brand.id === id);
     expect(checkTheme(buildBrandTheme(preset?.layer)).map(({ detail }) => detail)).toEqual([]);
+  });
+
+  // @covers sta-3192:FR-009 sta-3192:AC-005
+  describe("the Strata pick", () => {
+    const strata = BRAND_THEMES.find(({ id }) => id === "strata");
+    const theme = buildBrandTheme(strata?.layer);
+
+    it("is offered after Stackra's own picks and leaves the default alone", () => {
+      expect(strata).toBeDefined();
+      expect(BRAND_THEMES[0]?.id).toBe("stackra");
+      expect(strata?.css).toBeUndefined();
+    });
+
+    it("builds into the Strata theme the package ships, part by part", () => {
+      expect(theme.name).toBe("strata");
+      for (const part of [
+        "colors",
+        "typography",
+        "typeScale",
+        "layout",
+        "radius",
+        "shadows",
+        "motion",
+        "animation",
+        "materials",
+        "accessibility",
+      ] as const)
+        expect(theme[part], part).toEqual(STRATA_THEME[part]);
+    });
+
+    it("keeps every palette role of Strata, deriving only the status hovers the package leaves to the stylesheet", () => {
+      for (const [role, token] of Object.entries(STRATA_THEME.palette))
+        expect(theme.palette[role], role).toEqual(token);
+    });
+
+    it("keeps the line look, which the stackra theme does not set", () => {
+      expect(theme.layout.look).toBe("line");
+      expect(STACKRA_THEME.layout.look).toBeUndefined();
+    });
+
+    it("holds every Strata contrast pair in light and dark", () => {
+      expect(checkTheme(theme, STRATA_CONTRAST_PAIRS).map(({ detail }) => detail)).toEqual([]);
+    });
   });
 
   it("refuses a layer that is not a theme", () => {
