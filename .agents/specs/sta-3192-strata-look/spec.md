@@ -466,6 +466,16 @@ the build reads it.
 - 2026-12-03 · source: independent review of STA-3194 · (l) For STA-3199 (0.35): `diffTheme` records only keys present
   in the new theme, so a theme that drops `look` from a line base still reads as line in a changes-only export. A theme
   that switches back writes `"filled"` explicitly.
+- 2026-12-03 · source: owner, in the design kit session: approve all recommendations · (m) Closes the open point of (g)
+  and of the Assumptions line on ids in mono (T012): the owner approved the narrower automatic rule. The line look sets
+  mono automatically only on table cells whose column `type` is `number` or `date`
+  (`.table__cell[data-type="number"]`, `.table__cell[data-type="date"]`, scoped as (e) says). Ids are not set in mono
+  automatically; no column-level id field is added and no contract changes. The row header route stays rejected. An
+  app that wants an id in mono styles that column itself. Where the text still says ids are drawn in mono, the step 6
+  builder follows this decision: FR-014 ("mono id, number and date cells") reads "mono number and date cells", which
+  also reads into the table rules of tasks T032 and T034; ADR 0537 decision 5 ("mono for id, number and date
+  columns") reads the same way, and the amended ADR text is left to the owner's next edit of the record. The
+  Assumptions line above is answered and stays as written.
 
 ## Status history
 

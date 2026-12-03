@@ -508,10 +508,7 @@ none
 
 ## Open questions
 
-- Ids in mono (technical, the leader answers at step 2's review; it blocks step 6's id rule only): the prototype set the
-  row header cell in mono, and `RuleFieldType` has no `id` kind. Either the line look sets a column's row header cell
-  in mono through C1's `data-type` plus `isRowHeader`, or the column contract gains one optional presentational field,
-  which is a contract change. Recommendation: the row header route, with no contract change.
-  Update 2026-12-03 (independent review of STA-3193): the row header route is rejected, because row headers here are
-  often names and emails, so `isRowHeader` does not tell an id from a name. The question goes to the owner; T012 stays
-  open.
+- Ids in mono (closed 2026-12-03): the owner approved the narrower automatic rule. Mono applies automatically only to
+  table cells whose column `type` is `number` or `date`; ids are not set in mono automatically, no column field is
+  added and no contract changes. The row header route stays rejected (row headers here are often names and emails).
+  An app that wants an id in mono styles that column itself. See spec amendment (m); step 6 follows it.
