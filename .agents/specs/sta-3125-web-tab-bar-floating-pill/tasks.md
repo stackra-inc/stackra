@@ -184,19 +184,21 @@ in cards mid-page), so the end-of-page check of spec User Story 3 is made by han
   - Change the front matter description to "Accepted · 2026-10-24 · amended 2026-10-28, 2026-12-03".
   - Do not edit decision 7 itself: an Accepted ADR's body changes only by amendment.
   - Done when: the section is there, dated 2026-12-03, and the formatter hook passes.
-- [ ] T013 [P] Write the changeset in `.changeset/ui-tab-bar-floating-pill.md` — covers: FR-001, AC-001, AC-002 — route: steward-changesets
+- [x] T013 [P] Write the changeset in `.changeset/ui-tab-bar-floating-pill.md` — covers: FR-001, AC-001, AC-002 — route: steward-changesets
   - Front matter `"@stackra/ui": minor`. Body: the web `TabBar` takes `variant` (`floating`, the default, or
     `docked`) and `TabBarVariant` is exported from `@stackra/ui/contracts`. **Behaviour change:** the default look is
     now a floating pill; pass `variant="docked"` for the earlier full-width bar. In both looks a tab that is not
     current is drawn in `foreground`, not `muted`. A fixed bar now renders a hidden block of its height.
   - Done when: the file exists.
-- [ ] T014 File the four follow-up issues named in `.agents/specs/sta-3125-web-tab-bar-floating-pill/plan.md` (Delegation and risk plan) — covers: EC-04, EC-05, EC-06, EC-07, AC-006 — route: linear
-  - `pnpm linear` is a pnpm script and cannot run here. File them with the session's Linear tool (team STA, each
-    related to STA-3125), or ask the lead session to file them:
-  - toast and `Fab` clear a fixed `TabBar` (it registers itself as the `Fab` does with `FLOATING_FABS`);
-  - an `AppShell` tab bar slot that owns the clearance and `scroll-padding-block-end` (WCAG 2.2 SC 2.4.11);
-  - the generated web entry (ADR 0295) sets `viewport-fit=cover`;
-  - `TabBar` follows the shell's `collapseBelow` (the `md` to `lg` gap).
+- [x] T014 File the four follow-up issues named in `.agents/specs/sta-3125-web-tab-bar-floating-pill/plan.md` (Delegation and risk plan) — covers: EC-04, EC-05, EC-06, EC-07, AC-006 — route: linear
+  - `pnpm linear` is a pnpm script and cannot run here. The lead session filed them (team STA, each related to
+    STA-3125):
+  - toast and `Fab` clear a fixed `TabBar` (it registers itself as the `Fab` does with `FLOATING_FABS`): STA-3127;
+  - an `AppShell` tab bar slot that owns the clearance and `scroll-padding-block-end` (WCAG 2.2 SC 2.4.11): STA-3123
+    (an existing issue that already asks for the shell's tab bar mode; a comment there adds the clearance and
+    scroll-padding requirement, so no duplicate was filed);
+  - the generated web entry (ADR 0295) sets `viewport-fit=cover`: STA-3128;
+  - `TabBar` follows the shell's `collapseBelow` (the `md` to `lg` gap): STA-3129.
   - Done when: the four issue keys are written under this task.
 - [ ] T015 Checkpoint: `pnpm verify`
 
