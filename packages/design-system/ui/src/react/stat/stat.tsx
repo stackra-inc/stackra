@@ -7,10 +7,12 @@
  * Boundary: no HeroUI component of its own (HeroUI v3 has no stat); the label is read before the figure. A number is
  *           formatted in the `DesignSystemProvider`'s locale and the i18n digits setting (`useNumerals`), or the
  *           browser's without one. A drill-down makes the whole tile one button; a number counts up with
- *           `NumberTicker` at the motion level in force (still under `none`).
+ *           `NumberTicker` at the motion level in force (still under `none`). The label and the figure carry the
+ *           `data-slot` names `stat-label` and `stat-value` so a theme can restyle them without a fragile selector; the
+ *           label's slot replaces HeroUI Typography's own `typography`, which no style of HeroUI or this library reads.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0307 (decision 15); owner decision 6 of STA-350
- *          (thin wrappers).
+ *          (thin wrappers); ADR 0537 (the hooks the line look selects); STA-3193.
  */
 import { formatNumber } from "@stackra/i18n";
 import { useNumerals } from "@stackra/i18n/react";
@@ -56,11 +58,14 @@ export function Stat({
     // takes no width from its content, so it fills its slot: in a row it would otherwise shrink to nothing and the
     // figure run out of it.
     <div className="@container flex w-full flex-col gap-1 text-start">
-      <Text type="small" tone="muted">
+      <Text type="small" tone="muted" data-slot="stat-label">
         {label}
       </Text>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xl font-semibold tabular-nums @[8rem]:text-2xl @[10rem]:text-(length:--text-metric) @[10rem]:tracking-(--text-metric--letter-spacing)">
+        <span
+          data-slot="stat-value"
+          className="text-xl font-semibold tabular-nums @[8rem]:text-2xl @[10rem]:text-(length:--text-metric) @[10rem]:tracking-(--text-metric--letter-spacing)"
+        >
           {typeof value === "number" ? <NumberTicker value={value} /> : value}
         </span>
         {badge ? <Chip size="sm">{badge}</Chip> : null}
