@@ -1,0 +1,17 @@
+---
+"@stackra/tokens": minor
+---
+
+A theme can ask for the line look (ADR 0537, STA-3194). `ThemeLayout.look` is `"filled"` or `"line"` and optional: a
+theme that leaves it out, as every theme does today, is filled, and `defineTheme` refuses any other value with
+`layout.look is not filled or line`. `parseThemeJson` and `deriveTheme` carry it through unchanged, and `themeLookOf`
+reads it (`filled` for a missing or unknown value). The web stylesheet of a filled theme holds no line rule and the look
+writes no custom property; no theme sets `"line"` yet.
+
+Every theme gains one rule: under `@media (pointer: coarse)`, buttons, icon buttons and fields are at least 44 px high
+(and an icon button 44 px wide), inside the `components` layer. The committed `themes/stackra/web.css` differs from 0.33.1's
+by that block only.
+
+`.button--core` reads the `action`, `action-hover`, `action-pressed` and `action-foreground` palette roles first, before the
+core and the accent, for a theme whose palette defines them. A theme without them, the stackra theme included, writes the
+rule it always wrote.
