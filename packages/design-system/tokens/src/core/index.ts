@@ -19,6 +19,9 @@ export { STACKRA_CONTRAST_PAIRS } from "#core/constants/stackra-contrast-pairs.c
 export { SYNTAX_RECIPE } from "#core/constants/syntax-recipe.constant";
 export { syntaxColours } from "#core/functions/syntax-colours.function";
 export { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
+export { STRATA_CONTRAST_PAIRS } from "#core/constants/strata-contrast-pairs.constant";
+export { STRATA_NATIVE_THEME } from "#core/constants/strata-native-theme.constant";
+export { STRATA_THEME } from "#core/constants/strata-theme.constant";
 export { THEME_JSON_FORMATS } from "#core/constants/theme-json-formats.constant";
 export { TOKEN_PATH_ALIASES } from "#core/constants/token-path-aliases.constant";
 export { TOKEN_SET_VERSION } from "#core/constants/token-set-version.constant";
