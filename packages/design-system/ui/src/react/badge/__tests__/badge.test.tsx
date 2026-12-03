@@ -3,14 +3,16 @@
  * Purpose: proves the web Badge draws every variant, tone and size, puts each logical corner on the reading side
  *          in left-to-right and right-to-left, hides itself unless labelled and then says the label in place of its
  *          content, never takes a press, passes unknown props and the ref through, and refuses HeroUI's own names for
- *          the colour, corner and accessible name.
+ *          the colour, corner and accessible name; marks a badge that draws no visible content (a dot, labelled or
+ *          not) with `data-dot` for a theme to select, and one that draws text, a number or an element with nothing
+ *          (STA-3193).
  * Boundary: jsdom with real HeroUI and React Aria's `I18nProvider` for the direction; the theme CSS is not loaded, so
  *          classes are checked, not looks.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0304; ADR 0060 (right-to-left); ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-037 sta-350:FR-038 sta-350:P-019 sta-350:P-026 sta-350:P-027 sta-350:P-028 sta-350:P-029
+// @covers sta-350:FR-037 sta-350:FR-038 sta-350:P-019 sta-350:P-026 sta-350:P-027 sta-350:P-028 sta-350:P-029 sta-3192:FR-003 sta-3192:FR-023 sta-3192:P-002
 import { Enum, Tone } from "@stackra/contracts";
 import { render } from "@testing-library/react";
 import { I18nProvider } from "react-aria-components";
@@ -161,5 +163,34 @@ describe("Badge (web)", () => {
     expectTypeOf<BadgeProps>().not.toHaveProperty("aria-hidden");
     // @ts-expect-error the corner is named by reading direction, not by side
     render(<Badge placement="top-right">5</Badge>);
+  });
+
+  it("marks a badge with no visible content as a dot, whether it is labelled or silent", () => {
+    const silent = render(<Badge />);
+    expect(rootOf(silent.container)?.hasAttribute("data-dot")).toBe(true);
+    silent.unmount();
+    const labelled = render(<Badge label="Online" />);
+    expect(rootOf(labelled.container)?.hasAttribute("data-dot")).toBe(true);
+    labelled.unmount();
+    const hidden = render(<Badge>{false}</Badge>);
+    expect(rootOf(hidden.container)?.hasAttribute("data-dot")).toBe(true);
+  });
+
+  it("marks no dot on a badge that draws text, a number or an element", () => {
+    for (const content of ["New", 5, 0, <i key="icon" data-testid="icon" />]) {
+      const { container, unmount } = render(<Badge>{content}</Badge>);
+      expect(rootOf(container)?.hasAttribute("data-dot"), String(content)).toBe(false);
+      unmount();
+    }
+  });
+
+  it("keeps HeroUI's slot and classes, and the caller's attributes, beside data-dot", () => {
+    const { container } = render(<Badge tone="success" label="Online" data-testid="status" />);
+    const root = rootOf(container);
+    expect(root?.getAttribute("data-slot")).toBe("badge");
+    expect(root?.classList.contains("badge--success")).toBe(true);
+    expect(root?.classList.contains("pointer-events-none")).toBe(true);
+    expect(root?.getAttribute("data-testid")).toBe("status");
+    expect(root?.hasAttribute("data-dot")).toBe(true);
   });
 });
