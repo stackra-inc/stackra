@@ -17,8 +17,9 @@ Inside a `KpiGroup`, a `Stat` or `Kpi` declares the width its figure needs (thro
 into its markup). The band is a wrapping row: two to a row below the card's 36rem; from it, one row when the tiles'
 minimum widths fit, and when they add up to more than the band it wraps to fewer to a row (for example six tiles of
 `AED 4,106,489.85` in a 720px band are a row of five and one alone). The divider of a tile that starts a wrapped row is
-not seen. ADR 0307 (decision 18) defines a Band as one row; this departs from it, and the owner must decide, before this
-merges, whether to accept that and amend the ADR or choose another fallback.
+not seen. This is the Band of ADR 0307 decision 18 as amended on 2026-12-03 (STA-3119, owner): one row when the tiles
+fit at their minimum widths, further rows when they do not, and no figure cut, split or scrolled out of view (but see the
+one limit below).
 
 One limit remains: when a figure at 1rem is wider than the band itself (for example a 10.5em figure at a 32px root font in
 a 342px band), the tile's minimum width overrides its `max-w-full`, the tile runs past the band, and the band's sideways
