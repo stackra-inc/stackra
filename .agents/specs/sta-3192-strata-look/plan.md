@@ -249,10 +249,11 @@ and fields in every theme.
 **Failure modes**: a theme document with an unknown `look` → `parseThemeJson` refuses it with the field's path; the
 stackra snapshot changes beyond the coarse-pointer block → the render test fails.
 
-**Amended 2026-12-03** (STA-3194 build; the full list is in the spec's Amendments, lines (h) to (j)): `.button--core`
-reads an action role first only where the theme's palette defines it, so the stackra stylesheet keeps its 0.33.1 rule;
-`ThemeLook` is in its own file `theme-look.type.ts` and `themeLookOf` (new, exported) reads the look; the DTCG round trip
-does not carry it; the scoped stylesheet writes no components layer.
+**Amended 2026-12-03** (STA-3194 build and its review; the full list is in the spec's Amendments, lines (h) to (l)):
+`.button--core` reads the four action roles first only where the theme's palette defines all four (a partial set is
+refused), so the stackra stylesheet keeps its 0.33.1 rule; `ThemeLook` is in its own file `theme-look.type.ts` and
+`themeLookOf` (new, internal) reads the look; `parseThemeJson` and `deriveTheme` needed no change; the DTCG round trip
+does not carry the look; the scoped stylesheet writes no components layer.
 
 ### C3 The Strata theme, opt-in (step 4, STA-3196)
 

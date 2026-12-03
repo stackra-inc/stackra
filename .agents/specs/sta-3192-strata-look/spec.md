@@ -428,22 +428,44 @@ the build reads it.
   The row-header route is rejected, because row headers here are often names and emails; a contract field is the other
   route and would come back through the spec as an amendment.
 
-- 2026-12-03 · source: STA-3194 build · (h) FR-008 is built as "each action role leads `.button--core` where the theme's
-  palette defines it". A theme without the four roles, the stackra theme included, writes the rule it wrote on 0.33.1,
-  byte for byte, which is what AC-003 and P-004 ask for (the stylesheet differs only by the coarse-pointer block); a
-  rule that always wrote `var(--action, ...)` would have changed the stackra stylesheet beyond that block. Both
-  sentences of FR-008 hold: a theme with the roles reads them first, then the core, then the accent, and a theme
-  without them draws as on 0.33.1. Each role is chained on its own, so a theme that defines only `action` still falls
-  back to the core's hover, pressed and label steps.
-- 2026-12-03 · source: STA-3194 build · (i) The plan C2 file list is followed with two additions: `ThemeLook` lives in
-  `src/contracts/types/theme-look.type.ts` (the repository's one-declaration-per-file rule, ADR 0305 rules 10 to 13,
-  refuses it beside `ThemeLayout`), and `themeLookOf` in `src/core/functions/theme-look-of.function.ts` is the one
-  reader of the look, with `filled` for a missing or unknown value, so a theme that skipped `defineTheme` can never
-  switch the line rules on. `themeLookOf` is exported from `@stackra/tokens`; `renderLineLookCss` is internal. The DTCG
-  export and import do not carry `layout.look`, as they carry no other flag of the layout (`vibrant`, `cornerShape`).
-- 2026-12-03 · source: STA-3194 build · (j) A scoped stylesheet (`renderWebCss(theme, { scope })`, the studio's brand
-  presets) writes variables only and no components layer, so `layout.look` and the coarse-pointer rule do not reach it;
-  they belong to the app's whole-theme stylesheet.
+- 2026-12-03 · source: STA-3194 build, amended by the independent review of STA-3194 · (h) FR-008 is built as "the
+  four action roles lead `.button--core` when the theme's palette defines all four". A theme with none, the stackra
+  theme included, writes the rule it wrote on 0.33.1, byte for byte, which is what AC-003, P-004 and SC-002 ask for
+  (the stylesheet differs only by the coarse-pointer block; a unit test holds the stylesheet less that block to the
+  SHA-256 of 0.33.1's); a rule that always wrote `var(--action, ...)` would have changed the stackra stylesheet beyond
+  that block. Both sentences of FR-008 hold: a theme with the roles reads them first, then the core, then the accent,
+  and a theme without them draws as on 0.33.1. The roles are all four or none: `defineTheme` refuses a partial set and
+  names what is missing, and the renderer, given one directly, writes the 0.33.1 rule, so a button never draws an
+  action fill with a label colour from another pair. Scope caveat: `--action` is honoured only when the theme that
+  renders the stylesheet defines the roles; app CSS or a scoped preset that sets `--action` over the stackra
+  stylesheet is ignored by `.button--core`.
+- 2026-12-03 · source: STA-3194 build, amended by the independent review of STA-3194 · (i) The plan C2 file list is
+  followed for `theme-layout.type.ts`, `define-theme.function.ts`, `render-web-css.function.ts`,
+  `render-line-look-css.function.ts` and the tests, with these differences. `parse-theme-json.function.ts` and
+  `derive-theme.function.ts` needed no change: `parseThemeJson` reads a full theme through `defineTheme` and merges a
+  changes-only file with `mergeTheme`, and `deriveTheme` spreads the base's layout, so their tests only prove the look
+  passes through. `ThemeLook` lives in `src/contracts/types/theme-look.type.ts` (the repository's
+  one-declaration-per-file rule, ADR 0305 rules 10 to 13, refuses it beside `ThemeLayout`) and is exported from
+  `./contracts`. `themeLookOf` in `src/core/functions/theme-look-of.function.ts` is the one reader of the look, with
+  `filled` for a missing or unknown value, so a theme that skipped `defineTheme` can never switch the line rules on;
+  it is used inside the package and not exported from the package root, because it has no consumer yet and would be
+  public API through 0.36 (a step that needs it outside adds the export then). `renderLineLookCss` is internal, and
+  `ACTION_ROLES` (`src/core/constants/action-roles.constant.ts`) names the four roles for `defineTheme` and the
+  renderer. The DTCG export and import do not carry `layout.look`, as they carry no other flag of the layout
+  (`vibrant`, `cornerShape`).
+- 2026-12-03 · source: STA-3194 build, amended by the independent review of STA-3194 · (j) A scoped stylesheet
+  (`renderWebCss(theme, { scope })`, the studio's brand presets) writes variables only and no components layer, so
+  `layout.look`, the coarse-pointer rule and the action fallback do not reach it; they belong to the app's whole-theme
+  stylesheet, and a scoped preset that sets `--action` has no effect on `.button--core` (see (h)). A unit test holds
+  that a scoped stylesheet carries neither a line rule nor the coarse block.
+- 2026-12-03 · source: independent review of STA-3194 · (k) Open, FR-007 "icon buttons": the coarse-pointer rule sizes
+  `.button` and `.button--icon-only`. HeroUI's `.close-button` and the chip close buttons are not `.button--icon-only`
+  and stay under 44 px on touch. Small toolbar buttons and buttons inside input groups grow to 44 px, and a group may
+  overflow. Both are to be measured in the coarse-pointer browser run (AC-014) before step 4 ships; a change comes back
+  here as an amendment.
+- 2026-12-03 · source: independent review of STA-3194 · (l) For STA-3199 (0.35): `diffTheme` records only keys present
+  in the new theme, so a theme that drops `look` from a line base still reads as line in a changes-only export. A theme
+  that switches back writes `"filled"` explicitly.
 
 ## Status history
 
