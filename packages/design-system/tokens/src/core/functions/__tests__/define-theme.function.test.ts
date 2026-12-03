@@ -4,7 +4,9 @@
  *          value, a bad hex, a non-kebab name, two tokens that write one CSS property, or a value outside its kind's
  *          grammar (each CSS injection attempt among them), or a glass material out of its ranges fail with
  *          InvalidThemeError naming the token; the optional display font stacks are checked only when given; and
- *          `layout.look` may be left out, `filled` or `line`, and anything else is refused (STA-3194).
+ *          `layout.look` may be left out (or undefined), `filled` or `line`, and anything else is refused; the four
+ *          action roles are all in the palette or all out of it, and a partial set is refused naming what is missing
+ *          (STA-3194).
  * Boundary: calls defineTheme on in-memory themes only.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0022 (test placement).
@@ -351,6 +353,11 @@ describe("defineTheme layout.look", () => {
     expect(defineTheme(STACKRA_THEME)).toBe(STACKRA_THEME);
   });
 
+  it("accepts a look that is explicitly undefined, as a theme that leaves it out", () => {
+    const theme = withLook(undefined) as Theme;
+    expect(defineTheme(theme)).toBe(theme);
+  });
+
   it.each(["filled", "line"])("accepts %s and returns the theme unchanged", (look) => {
     const theme = withLook(look) as Theme;
     expect(defineTheme(theme)).toBe(theme);
@@ -363,4 +370,34 @@ describe("defineTheme layout.look", () => {
       expect(problemsOf(withLook(look))).toEqual(["layout.look is not filled or line"]);
     },
   );
+});
+
+const ACTION = ["action", "action-hover", "action-pressed", "action-foreground"] as const;
+const withAction = (roles: readonly string[]): unknown => ({
+  ...STACKRA_THEME,
+  palette: {
+    ...STACKRA_THEME.palette,
+    ...Object.fromEntries(roles.map((role) => [role, STACKRA_THEME.colors.accent])),
+  },
+});
+
+// @covers sta-3192:FR-008
+describe("defineTheme action roles", () => {
+  it.each([
+    ["none of them", []],
+    ["all four", ACTION],
+  ])("accepts a palette with %s", (_name, roles) => {
+    const theme = withAction(roles) as Theme;
+    expect(defineTheme(theme)).toBe(theme);
+  });
+
+  it.each([
+    [["action"], "action-hover, action-pressed, action-foreground"],
+    [["action", "action-foreground"], "action-hover, action-pressed"],
+    [["action-hover", "action-pressed", "action-foreground"], "action"],
+  ])("refuses the set %j, naming the roles it misses", (roles, missing) => {
+    expect(problemsOf(withAction(roles))).toEqual([
+      `palette defines some of the action roles but not ${missing}: a theme defines all four (action, action-hover, action-pressed, action-foreground) or none`,
+    ]);
+  });
 });
