@@ -6,14 +6,17 @@
  *          material's classes, that the material's levels, modes and fallbacks are written (ADR 0320), and that the committed
  *          assets/public/themes/stackra/web.css equals its output byte for byte. The headings draw the display stacks
  *          (STA-1386). The palette and syntax colours are Tailwind colours, and `.button--core` draws HeroUI's primary
- *          on the champagne core with the accent as its fallback (STA-2015). A theme that defines the `action` roles has
- *          `.button--core` read them first, each in front of the core and the accent, and a theme without them keeps the
- *          rule as it was; every theme sizes buttons, icon buttons and fields to 44 px under a coarse pointer, in the
- *          components layer and nowhere else (STA-3194).
+ *          on the champagne core with the accent as its fallback (STA-2015). A theme that defines all four `action` roles
+ *          has `.button--core` read them first, each in front of the core and the accent, and a theme with none, or
+ *          with only some, keeps the rule as it was; every theme sizes buttons, icon buttons and fields to 44 px under a coarse pointer, in the
+ *          components layer and nowhere else, and the committed stylesheet, less that block, is 0.33.1's by its SHA-256
+ *          (STA-3194).
  * Boundary: renders in memory; `vitest run -u` rewrites the committed stylesheet.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0165 (HeroUI v3 on the web); ADR 0022 (test placement).
  */
+import { createHash } from "node:crypto";
+
 import { ColorRole } from "#contracts/enums/color-role.enum";
 import { MaterialLevel } from "#contracts/enums/material-level.enum";
 import { MaterialMode } from "#contracts/enums/material-mode.enum";
@@ -425,15 +428,10 @@ describe("renderWebCss, the action roles of the core button", () => {
     );
   });
 
-  it("chains only the roles a theme defines and keeps the core and accent fallbacks for the rest", () => {
-    expect(coreRuleOf(withAction(["action", "action-foreground"]))).toBe(
-      [
-        "    --button-bg: var(--action, var(--core-strong, var(--accent)));",
-        "    --button-bg-hover: var(--core-hover, var(--accent-hover));",
-        "    --button-bg-pressed: var(--core-pressed, var(--accent-hover));",
-        "    --button-fg: var(--action-foreground, var(--core-foreground, var(--accent-foreground)));",
-      ].join("\n"),
-    );
+  it("writes the rule as on 0.33.1 when a palette holds only some of the four, so a label never meets another pair's fill", () => {
+    // defineTheme refuses such a theme; the renderer, given one directly, still never mixes the pairs.
+    for (const roles of [["action"], ["action", "action-foreground"], ACTION.slice(1)])
+      expect(coreRuleOf(withAction(roles)), roles.join()).toBe(coreRuleOf(STACKRA_THEME));
   });
 
   it("writes the rule as on 0.33.1 for a theme with no action role, with or without a core", () => {
@@ -503,5 +501,22 @@ describe("renderWebCss, the coarse pointer", () => {
     expect(layerOf(STACKRA_THEME)).toContain(
       "  .input-group .input,\n  .number-field__group .input,\n  .search-field__group .input {\n    min-height: 0;\n  }",
     );
+  });
+});
+
+/**
+ * The SHA-256 of `themes/stackra/web.css` as released in `@stackra/tokens@0.33.1` (tag `@stackra/tokens@0.33.1`,
+ * commit 79f0ba8e6), from `git show <tag>:packages/design-system/tokens/assets/public/themes/stackra/web.css`.
+ */
+const STACKRA_0_33_1_SHA256 = "84d53fc13b79ffd2863b63b03083d8d4f0b1cf41f1c201777a19a0b7028ad8fa";
+
+// @covers sta-3192:AC-003 sta-3192:P-004 sta-3192:SC-002
+describe("renderWebCss, the stackra stylesheet against 0.33.1", () => {
+  it("is 0.33.1's stylesheet, byte for byte, once the coarse-pointer block is taken out", () => {
+    const block = `  @media (pointer: coarse) {\n${coarseBlockOf(STACKRA_THEME)}\n  }\n`;
+    expect(block).toContain("min-height: 44px;");
+    expect(css.split(block)).toHaveLength(2);
+    const without = css.replace(block, "");
+    expect(createHash("sha256").update(without).digest("hex")).toBe(STACKRA_0_33_1_SHA256);
   });
 });
