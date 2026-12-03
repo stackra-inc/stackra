@@ -138,7 +138,7 @@ with choices A, B and C as recommended (spec.md, Assumptions).
 in cards mid-page), so the end-of-page check of spec User Story 3 is made by hand on the box: in Safari on the iOS
 26.5 simulator, on a page whose last element is the fixed `TabBar` (SC-004).
 
-- [ ] T008 [US3] Document the clearance in `packages/design-system/ui/README.md` — covers: FR-007, FR-009, AC-006, AC-010 — route: steward-docs — deps: T004
+- [x] T008 [US3] Document the clearance in `packages/design-system/ui/README.md` — covers: FR-007, FR-009, AC-006, AC-010 — route: steward-docs — deps: T004
   - Replace lines 430-431 ("(native only) `TabBar` … has no web form …") with: `Screen` and `NavigationHeader` are the
     adapted forms for a screen outside the shell. `TabBar` exists on both runtimes: on the web it lists the first five
     items below `md`, a floating pill by default (`variant="docked"` keeps the full-width bar), and a fixed bar renders
@@ -151,7 +151,7 @@ in cards mid-page), so the end-of-page check of spec User Story 3 is made by han
 
 ## Phase 5: Polish
 
-- [ ] T009 [P] Correct the records in `packages/design-system/ui/src/contracts/types/tab-bar-contract-props.type.ts` and `packages/design-system/ui/src/native/tab-bar/tab-bar.tsx` — covers: FR-009, FR-010, AC-010, P-009, P-010 — route: contract
+- [x] T009 [P] Correct the records in `packages/design-system/ui/src/contracts/types/tab-bar-contract-props.type.ts` and `packages/design-system/ui/src/native/tab-bar/tab-bar.tsx` — covers: FR-009, FR-010, AC-010, P-009, P-010 — route: contract
   - The contract: replace the header with plan.md C3's text, with "as amended on the approval date" written as "as
     amended on 2026-12-03". Keep "Governing contract" and add STA-3125. The interface does not change.
   - The native header: replace "It has no web form (the web shell uses the Sidebar)." with "The web form is a separate
@@ -177,7 +177,7 @@ in cards mid-page), so the end-of-page check of spec User Story 3 is made by han
     `Needs testing: pnpm --filter @stackra/showcase gen, commit its output, then pnpm verify`.
     The tester lane runs it on the box and ticks it.
   - Done when (on the box): `gen:check` passes and the regenerated files are committed.
-- [ ] T012 [P] Apply the ADR 0317 amendment in `apps/docs/src/docs/adr/0317-stackra-ui-wave-6-shell-and-routing-props-vocabulary.mdx` — covers: FR-009, AC-010 — route: adr
+- [x] T012 [P] Apply the ADR 0317 amendment in `apps/docs/src/docs/adr/0317-stackra-ui-wave-6-shell-and-routing-props-vocabulary.mdx` — covers: FR-009, AC-010 — route: adr
   - Copy the text in plan.md, section ADRs (inside the `text` fence), and insert it after the amendment of
     2026-10-28 (it ends at line 155) and before `## Supersedes and sources`. Replace every `<approval date>` with
     `2026-12-03`; leave no angle-bracket text (MDX reads it as a tag).

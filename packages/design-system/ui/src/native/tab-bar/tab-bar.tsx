@@ -8,8 +8,9 @@
  *          `RouterProvider`.
  * Boundary: the system tab bar of `react-native-bottom-tabs` is drawn by the platform and takes no children, so this is
  *           the documented adapted form on React Native's `Pressable`, the wave 1 Badge and Text, and theme tokens: the
- *           one bar an Android build and a design that needs a custom bar share. It has no web form (the web shell uses
- *           the Sidebar, ADR 0317 decision 7). No router import: a tab is a place in the app, so an `href` is an app
+ *           one bar an Android build and a design that needs a custom bar share. The web form is a separate
+ *           implementation (`react/tab-bar`), a floating pill by default (ADR 0317 as amended on 2026-12-03); this bar
+ *           takes no `variant`. No router import: a tab is a place in the app, so an `href` is an app
  *           path, and one with a scheme is not followed. Tabs are the first level of the items only, and a sixth item is
  *           left out with a development warning, because Android's bar holds five. The tab's accessible name holds the
  *           badge ("Orders, 3") since the badge itself is hidden from the reader. The bar is a `tablist` named by `label`;
