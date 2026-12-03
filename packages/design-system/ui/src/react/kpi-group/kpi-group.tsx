@@ -12,10 +12,11 @@
  *            their minimum widths, further rows when they do not, and no figure cut. The widths a figure declares are
  *            estimates for Geist; with another font loaded a figure can be wider than the room it was given. A divider
  *            sits on every tile after the first; the one that starts a wrapped row falls outside the clipped band and
- *            is not seen.
+ *            is not seen. The wrapping row of tiles is marked `data-slot="kpi-group"` for a theme to select; the
+ *            card root keeps HeroUI's own `card` slot, which consumers' styles and tests read.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 18: the Band place, as amended on 2026-12-03,
- *          STA-3119); STA-1371; STA-3065.
+ *          STA-3119); STA-1371; STA-3065; ADR 0537 (the hooks the line look selects); STA-3193.
  */
 import { cn } from "@heroui/react";
 import { Children, type ReactElement } from "react";
@@ -44,7 +45,7 @@ export function KpiGroup({ children, label, className }: KpiGroupProps): ReactEl
     >
       <div className="@container overflow-x-clip">
         {/* The 1px pull to the start puts the divider of a wrapped row's first tile outside the clip. */}
-        <div className="flex flex-wrap gap-y-4 py-4 @xl:-ms-px">
+        <div data-slot="kpi-group" className="flex flex-wrap gap-y-4 py-4 @xl:-ms-px">
           <KpiBandContext value>
             {Children.map(Children.toArray(children), (child, index) => (
               <div className={cn(TILE, index > 0 && "@xl:border-s @xl:border-separator")}>

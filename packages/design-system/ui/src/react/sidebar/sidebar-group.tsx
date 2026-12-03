@@ -5,9 +5,11 @@
  *          icon rail the heading becomes a thin rule, stays the group's spoken name, and the group is always open so
  *          every place keeps its icon.
  * Boundary: a `div` with `role="group"` named by its heading. The block is kept in the page while folded (`hidden`),
- *           so an active entry inside can still be found.
+ *           so an active entry inside can still be found. The heading is marked `data-slot="sidebar-group-label"` (the
+ *           button of a folding group, the text of a plain one; not the spoken name of the rail) for a theme to select.
  * Runtime: browser
- * Governing contract: ADR 0305; WCAG 2.2 SC 1.3.1, 2.5.8 and 4.1.2; owner request 2026-10-29 (STA-1371).
+ * Governing contract: ADR 0305; WCAG 2.2 SC 1.3.1, 2.5.8 and 4.1.2; owner request 2026-10-29 (STA-1371); ADR 0537
+ *          (the hooks the line look selects); STA-3193.
  */
 import { cn } from "@heroui/react";
 import { use, useId, useState, type ReactElement } from "react";
@@ -66,6 +68,7 @@ export function SidebarGroup({
               id={labelId}
               aria-expanded={open}
               aria-controls={bodyId}
+              data-slot="sidebar-group-label"
               data-sidebar-focus=""
               onPress={() => setOpen(!open)}
               className={
@@ -86,7 +89,11 @@ export function SidebarGroup({
               />
             </AriaButton>
           ) : (
-            <span id={labelId} className={cn(heading, "min-w-0 flex-1 truncate")}>
+            <span
+              id={labelId}
+              data-slot="sidebar-group-label"
+              className={cn(heading, "min-w-0 flex-1 truncate")}
+            >
               {label}
             </span>
           )}

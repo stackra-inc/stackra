@@ -12,10 +12,13 @@
  *            figure can be wider than its room). Outside a band it is drawn exactly as it was (its steps, its text,
  *            its classes). A number is formatted in the `DesignSystemProvider`'s locale and the i18n digits setting
  *            (`useNumerals`), or the browser's without one. A drill-down makes the whole tile one button; a number
- *            counts up with `NumberTicker` at the motion level in force (still under `none`).
+ *            counts up with `NumberTicker` at the motion level in force (still under `none`). The label and the
+ *            figure carry the `data-slot` names `stat-label` and `stat-value` so a theme can restyle them without a
+ *            fragile selector; the label's slot replaces HeroUI Typography's own `typography`, which no style of
+ *            HeroUI or this library reads.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0307 (decision 15); owner decision 6 of STA-350
- *          (thin wrappers); STA-3065.
+ *          (thin wrappers); STA-3065; ADR 0537 (the hooks the line look selects); STA-3193.
  */
 import { formatNumber } from "@stackra/i18n";
 import { useNumerals } from "@stackra/i18n/react";
@@ -94,11 +97,11 @@ export function Stat({
           : undefined
       }
     >
-      <Text type="small" tone="muted">
+      <Text type="small" tone="muted" data-slot="stat-label">
         {label}
       </Text>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={inBand ? BAND_FIGURE : FIGURE}>
+        <span data-slot="stat-value" className={inBand ? BAND_FIGURE : FIGURE}>
           {typeof value === "number" ? <NumberTicker value={value} /> : figure.text}
         </span>
         {badge ? <Chip size="sm">{badge}</Chip> : null}
