@@ -1,4 +1,4 @@
-<!-- Stackra file contract. Purpose: the @stackra/tokens package guide (the theme schema, the stackra theme and its CSS). Boundary: documentation of packages/design-system/tokens only. Runtime: documentation. Governing contract: ADR 0302, ADR 0340, ADR 0463. -->
+<!-- Stackra file contract. Purpose: the @stackra/tokens package guide (the theme schema, the stackra theme and its CSS). Boundary: documentation of packages/design-system/tokens only. Runtime: documentation. Governing contract: ADR 0302, ADR 0340, ADR 0463, ADR 0537. -->
 
 # @stackra/tokens
 
@@ -11,7 +11,7 @@ A theme is one typed object: the HeroUI colour roles for light and dark (oklch, 
 brand palette, font stacks,
 type scale, spacing, radii, shadows and motion. `defineTheme` checks it; `renderWebCss` and `renderNativeCss` turn it
 into the CSS custom properties HeroUI v3 (web) and HeroUI Native with Uniwind (native) read. The `stackra` theme is the
-default; a product brings its own brand as its own theme.
+default; the `strata` theme (ADR 0537) is the line look, opt-in until 0.35; a product brings its own brand as its own theme.
 
 ## Use the stackra theme
 
@@ -47,6 +47,47 @@ Tailwind's `@theme inline`, so `text-core-strong` or `bg-chart-1` work on both. 
 (`core`, `core-strong`, `core-hover`, `core-pressed`, `core-soft`, `core-foreground`; ADR 0520) is drawn on the web by
 `.button--core`, HeroUI's primary on the core, which falls back to the accent in a theme without one. Expo cannot load woff2, so native text uses the system face until TTF builds of the
 fonts are added.
+
+## Use the Strata theme (opt-in)
+
+Strata is Stackra's own look (ADR 0537): lines instead of fills, ink and one warm champagne signal, 4px square geometry,
+a dense type scale and 120 to 160ms motion. It is a theme, not an attribute: change one import and nothing else.
+
+```css
+/* Web: in place of themes/stackra/web.css */
+@import "@stackra/tokens/themes/strata/web.css";
+```
+
+```css
+/* Native: in place of themes/stackra/native.css */
+@import "@stackra/tokens/themes/strata/native.css";
+```
+
+In code, build a brand on `STRATA_THEME` as you would on `STACKRA_THEME` (see "Bring your own theme"), and hold it with
+`checkTheme(STRATA_THEME, STRATA_CONTRAST_PAIRS)`. The stackra theme is unchanged, so an app that does not import
+Strata draws exactly as before.
+
+What Strata sets, in short (the colour table and the pairs are in ADR 0537 decisions 2 and 3 and are held by
+`strata-theme.constant.test.ts`):
+
+- **Colour.** True black in dark (`oklch(0 0 0)`) with surfaces stepping 0.1, 0.14 and 0.18, warm greys, `focus` on the
+  champagne `core-strong`, and neutral `accent-soft` and `selection`. `label-foreground` (the third text level) and the
+  four action roles `action`, `action-hover`, `action-pressed` and `action-foreground` are new palette roles; the main
+  action is ink in light and champagne with black words in dark. The six core roles are ADR 0520's, unchanged.
+- **Shape and size.** Corners through `radius.steps` (4px controls, chips and badges, 8px containers, round avatars),
+  controls of 28, 32 and 40px, 32px table rows, a 48px app header, disabled opacity 0.45, no press shrink.
+- **Type.** Interface text 13/20, reading text 14/20, captions 12/16, headings 24, 20, 16, 14, 13 and 13px, the mono
+  label at 11px and 0.04em, the metric figure 20px at weight 500; the Arabic twins are one pixel and 0.2 of line height
+  above.
+- **Motion.** Transitions of 120 to 160ms on `ease-out`, critically damped springs that settle in 140 to 160ms without
+  a bounce. Loops, holds and delays keep the stackra values.
+- **Line look.** `layout.look` is `"line"`. The component rules (buttons, fields, tags, tabs, tables, structure) arrive in
+  the 0.34 line-look steps, so until then the stylesheet carries Strata's tokens and the rules every theme gets (the type scale, the radius roles,
+  the main action's `.button--core`, which reads the four action roles first).
+
+The native stylesheet takes Strata's colours, corners and motion and keeps the stackra theme's native type sizes, control
+heights and 44px touch target (13px text is too small on a phone). It is rendered from `STRATA_NATIVE_THEME`, not from
+`STRATA_THEME`.
 
 ## Font stacks and the display faces
 
@@ -117,10 +158,10 @@ keyword, `cubic-bezier()`, `steps()` or `linear()`), so no value can escape its 
 
 | Import                      | Holds                                                                                                                                                                                                                                                                                                                                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@stackra/tokens`           | `STACKRA_THEME`, `MATERIAL_MODES`, `THEME_JSON_FORMATS`, `FONT_FAMILY_VARIABLES`, `defineTheme`, `fontStackOf`, `deriveTheme`, `diffTheme`, `mergeTheme`, `themeVariables`, `materialModeVariables`, `renderWebCss`, `renderNativeCss`, `themeToDtcg`, `exportThemeJson`, `exportThemeDiff`, `parseThemeJson`, `oklchToHex`, `contrastRatio`, `motionTiming`, `InvalidThemeError`, `TokensConfig` |
+| `@stackra/tokens`           | `STACKRA_THEME`, `STRATA_THEME`, `STRATA_NATIVE_THEME`, `STRATA_CONTRAST_PAIRS`, `MATERIAL_MODES`, `THEME_JSON_FORMATS`, `FONT_FAMILY_VARIABLES`, `defineTheme`, `fontStackOf`, `deriveTheme`, `diffTheme`, `mergeTheme`, `themeVariables`, `materialModeVariables`, `renderWebCss`, `renderNativeCss`, `themeToDtcg`, `exportThemeJson`, `exportThemeDiff`, `parseThemeJson`, `oklchToHex`, `contrastRatio`, `motionTiming`, `InvalidThemeError`, `TokensConfig` |
 | `@stackra/tokens/contracts` | the schema: `Theme`, `ColorToken`, `ThemeColors`, `ThemeMaterials`, `ColorRole`, `MaterialLevel`, `MaterialMode`, `MotionTiming`, and the part types                                                                                                                                                                                                                                              |
 | `@stackra/tokens/node`      | `TokensModule`, the root module                                                                                                                                                                                                                                                                                                                                                                   |
-| `@stackra/tokens/themes/*`  | `assets/public/themes/`: `stackra/web.css`, `stackra/native.css`                                                                                                                                                                                                                                                                                                                                  |
+| `@stackra/tokens/themes/*`  | `assets/public/themes/`: `stackra/web.css`, `stackra/native.css`, `strata/web.css`, `strata/native.css`                                                                                                                                                                                                                                                                                                                                  |
 | `@stackra/tokens/fonts/*`   | `assets/public/fonts/`: Geist, Geist Mono, IBM Plex Sans Arabic (woff2), `fonts.css`, the OFL texts                                                                                                                                                                                                                                                                                               |
 | `@stackra/tokens/assets/*`  | any file under `assets/`                                                                                                                                                                                                                                                                                                                                                                          |
 
@@ -170,9 +211,11 @@ The Theme Studio in the playground is built on these; any tool can use them.
 
 ## Generated stylesheets
 
-`assets/public/themes/stackra/{web,native}.css` are the renderers' output for `STACKRA_THEME`, committed so apps can
-`@import` them. The renderer tests compare each file with its output byte for byte. After changing the theme or a
-renderer, regenerate both:
+`assets/public/themes/stackra/{web,native}.css` are the renderers' output for `STACKRA_THEME`, and
+`assets/public/themes/strata/web.css` and `strata/native.css` the output for `STRATA_THEME` and `STRATA_NATIVE_THEME`
+(the native file is rendered from the native form, see above), committed so apps can `@import` them. The renderer tests
+and the Strata theme test compare each file with its output byte for byte. After changing a theme or a renderer,
+regenerate all four:
 
 ```sh
 pnpm --filter @stackra/tokens exec vitest run -u
