@@ -48,6 +48,13 @@ for every brand, table cells with no type), which the port fixes at source.
    - **Dither as the only decoration.** No gradients, glows, glass or blur. Dither (brand §40) is the one ornament, and
      it never sits behind text.
 
+<Note>
+  Noted 2026-12-03 (STA-3194): the rule `.button--core` reads `var(--action, var(--core-strong,
+  var(--accent)))` (decision 2) is written only for a theme whose palette defines all four action
+  roles. A theme with none, the stackra theme included, keeps the rule it had, and `defineTheme`
+  refuses a partial set. See amendment (h) of the STA-3192 spec.
+</Note>
+
 2. **Colour.** The notes, then Strata's values by role. Values not listed keep the stackra theme's (status colours, `accent` and its
    hover and pressed steps, `link`, the chart palette). The hex of each is derived by `oklchToHex` and held by the
    tests of step 4.
