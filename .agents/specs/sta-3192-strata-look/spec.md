@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Planned
 
 **Tier**: big
 
@@ -406,3 +406,7 @@ None.
 
 - 2026-12-03 · — → Draft · claude (STA-3192) · created from the owner's decisions of 2026-12-03; waits for the owner's
   Clarified approval
+- 2026-12-03 · Draft → Clarified · owner · approved in the design kit session after the STA-3192 report ("approved,
+  start STA-3193")
+- 2026-12-03 · Clarified → Planned · owner · the same approval covers the plan, since it asks for step 2 to start; ADR
+  0537 stays proposed until the brand rules carry the matching text (T005)
