@@ -3,7 +3,8 @@
  * Purpose: proves the token schema is enforced: a complete theme passes unchanged, and a missing role, an empty
  *          value, a bad hex, a non-kebab name, two tokens that write one CSS property, or a value outside its kind's
  *          grammar (each CSS injection attempt among them), or a glass material out of its ranges fail with
- *          InvalidThemeError naming the token; the optional display font stacks are checked only when given.
+ *          InvalidThemeError naming the token; the optional display font stacks are checked only when given; and
+ *          `layout.look` may be left out, `filled` or `line`, and anything else is refused (STA-3194).
  * Boundary: calls defineTheme on in-memory themes only.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0022 (test placement).
@@ -336,4 +337,30 @@ describe("defineTheme", () => {
       }),
     ).toEqual([]);
   });
+});
+
+const withLook = (look: unknown): unknown => ({
+  ...STACKRA_THEME,
+  layout: { ...STACKRA_THEME.layout, look },
+});
+
+// @covers sta-3192:FR-005 sta-3192:P-003
+describe("defineTheme layout.look", () => {
+  it("accepts a theme that leaves look out, unchanged, which is the filled look", () => {
+    expect("look" in STACKRA_THEME.layout).toBe(false);
+    expect(defineTheme(STACKRA_THEME)).toBe(STACKRA_THEME);
+  });
+
+  it.each(["filled", "line"])("accepts %s and returns the theme unchanged", (look) => {
+    const theme = withLook(look) as Theme;
+    expect(defineTheme(theme)).toBe(theme);
+    expect(theme.layout.look).toBe(look);
+  });
+
+  it.each([["Line"], ["strata"], [""], [" line"], [1], [null], [true]])(
+    "refuses %j, naming layout.look",
+    (look) => {
+      expect(problemsOf(withLook(look))).toEqual(["layout.look is not filled or line"]);
+    },
+  );
 });
