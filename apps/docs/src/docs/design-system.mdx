@@ -4,7 +4,7 @@ description: "Tokens, a theme per product, components by family, right-to-left a
 icon: "palette"
 ---
 
-{/* Stackra file contract: Purpose: the reader's page on the Stackra Design System: @stackra/tokens (themes, CSS), @stackra/ui (one contract, two implementations), RTL and locales, and the docs' generated component pages. Boundary: an introduction that cites the package READMEs and the ADRs; measurements are never typed here. Runtime: docs. Governing contract: ADR 0302; ADR 0303; ADR 0403; ADR 0521; STA-2676. */}
+{/* Stackra file contract: Purpose: the reader's page on the Stackra Design System: @stackra/tokens (themes, CSS), @stackra/ui (one contract, two implementations), RTL and locales, and the docs' generated component pages. Boundary: an introduction that cites the package READMEs and the ADRs; measurements are never typed here. Runtime: docs. Governing contract: ADR 0302; ADR 0303; ADR 0403; ADR 0521; ADR 0537; STA-2676; STA-3196. */}
 
 The Stackra Design System is two packages and one rule: `@stackra/tokens` holds the themes, `@stackra/ui` holds the
 components, and every component exists once as a contract and twice as an implementation, on HeroUI v3 for the web
@@ -30,6 +30,30 @@ The web file switches modes the HeroUI way (`:root` light, `.dark` dark) and res
 theme's type scale, with `:lang(ar)` twins from the Arabic tokens. The font stacks are `sans`, `mono` and `arabic`,
 plus `display` and `displayArabic` for headings; the stackra theme leaves the display stacks out, so its headings are
 Geist and IBM Plex Sans Arabic.
+
+## The Strata theme
+
+Strata is the look Stackra is moving to ([ADR 0537](/adr/0537-stackra-strata-look)): lines instead of fills, ink on a
+warm light page, true black in dark mode, one warm signal in champagne, square tags, a dense type scale, mono for facts
+and short motion that never overshoots. Today it is opt-in, as a second theme beside `stackra`, which stays the
+default and does not change.
+
+```css
+/* Web: the same imports, with Strata's stylesheet in place of the stackra one */
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "@stackra/tokens/fonts/fonts.css";
+@import "@stackra/tokens/themes/strata/web.css";
+```
+
+In code the theme is `STRATA_THEME`, and `STRATA_CONTRAST_PAIRS` lists every text and ground pair it holds, in light
+and dark, so `checkTheme(STRATA_THEME, STRATA_CONTRAST_PAIRS)` refuses a value that breaks the contrast. The
+stylesheet sets the theme's `layout.look` to `line`; the component rules of that look arrive in the releases that
+follow, so today the stylesheet carries Strata's colours, type, corners and motion. On a phone, `STRATA_NATIVE_THEME`
+takes the same colours, corners and motion and keeps the native type sizes and control heights, which a thumb needs.
+The main action is ink in light and champagne in dark, through the palette roles `action`, `action-hover`,
+`action-pressed` and `action-foreground`, and the third text level is the palette role `label-foreground`. The
+playground offers Strata as a brand pick so the look can be seen before it becomes the default.
 
 ## Components
 
