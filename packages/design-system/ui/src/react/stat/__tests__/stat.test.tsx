@@ -9,7 +9,7 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
-// @covers sta-3192:FR-002 sta-3192:FR-023 sta-3192:P-002
+// @covers sta-3192:FR-002 sta-3192:P-002
 import { render, screen } from "@testing-library/react";
 
 import type { DesignSystemState } from "#contracts/types/design-system-state.type";

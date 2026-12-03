@@ -7,8 +7,9 @@
  *          group heading, the active entry lit and a badge as a dot; moves focus with the arrow keys, Home and End;
  *          slides away (`offcanvas`) inert, handing focus to the trigger outside; filters from its search box; shows
  *          loading rows; resizes from its rail by keyboard; and turns into a drawer below the mobile breakpoint; names a
- *          group's heading and the active entry's marker with the `sidebar-group-label` and `sidebar-menu-marker`
- *          slots a theme selects, and draws neither where nothing is shown (STA-3193).
+ *          group's heading, the active entry's marker and an entry's icon with the `sidebar-group-label`,
+ *          `sidebar-menu-marker` and `sidebar-menu-icon` slots a theme selects, and draws none where nothing is shown
+ *          (STA-3193).
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes, styles and attributes are
  *           checked, not looks. `useBreakpoint` is replaced to choose the window width.
  * Runtime: browser
@@ -16,7 +17,7 @@
  *          placement); owner request 2026-10-29 (STA-1371).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-158 sta-3192:FR-002 sta-3192:FR-023 sta-3192:P-002
+// @covers sta-350:FR-158 sta-3192:FR-002 sta-3192:P-002
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { BreakpointState } from "#contracts/types/breakpoint-state.type";
@@ -407,5 +408,25 @@ describe("Sidebar (web)", () => {
     render(<Sidebar items={[...ITEMS.slice(0, 1), ...NESTED]} isCollapsed />);
     const nav = screen.getByRole("navigation");
     expect(nav.querySelectorAll('[data-slot="sidebar-menu-marker"]')).toHaveLength(2);
+  });
+
+  it("marks each entry's icon wrapper with the sidebar-menu-icon slot, and draws none for an entry with no icon", () => {
+    render(<Sidebar items={ITEMS} />);
+    const nav = screen.getByRole("navigation");
+    const slots = nav.querySelectorAll('[data-slot="sidebar-menu-icon"]');
+    // Home and Orders have an icon; Settings has none and, outside the rail, draws no wrapper.
+    expect(slots).toHaveLength(2);
+    const home = within(nav).getByRole("link", { name: "Home" });
+    expect(home.contains(slots[0] ?? null)).toBe(true);
+    expect(slots[0]?.getAttribute("aria-hidden")).toBe("true");
+    expect(slots[0]?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("marks the monogram of an entry with no icon in the rail with the same slot", () => {
+    render(<Sidebar items={ITEMS} isCollapsed />);
+    const nav = screen.getByRole("navigation");
+    const slots = nav.querySelectorAll('[data-slot="sidebar-menu-icon"]');
+    expect(slots).toHaveLength(3);
+    expect(slots[2]?.textContent).not.toBe("");
   });
 });

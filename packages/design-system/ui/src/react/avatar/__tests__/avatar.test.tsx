@@ -11,7 +11,7 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0304; ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-041 sta-350:FR-042 sta-350:P-031 sta-350:P-034 sta-3192:FR-003 sta-3192:FR-023 sta-3192:P-002
+// @covers sta-350:FR-041 sta-350:FR-042 sta-350:P-031 sta-350:P-034 sta-3192:FR-003 sta-3192:P-002
 import { Enum, Tone } from "@stackra/contracts";
 import { act, render, screen } from "@testing-library/react";
 import { createRef } from "react";
@@ -205,5 +205,10 @@ describe("Avatar (web)", () => {
     expect(root?.getAttribute("role")).toBe("img");
     expect(root?.getAttribute("aria-label")).toBe("Acme Ltd");
     expect(root?.getAttribute("data-testid")).toBe("logo");
+  });
+
+  it("keeps a data-shape the caller passes, as it was before the hook existed", () => {
+    const { container } = render(<Avatar name="Acme" shape="square" data-shape="mine" />);
+    expect(rootOf(container)?.getAttribute("data-shape")).toBe("mine");
   });
 });

@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: the web `KpiGroup`: a dashboard band of KPIs on one card, side by side with dividers once the card itself is
  *          36rem wide (a container query, so a narrow column or preview keeps two to a row), named as a group.
- * Boundary: layout only; dividers use logical borders, so the band reads the same in Arabic. The grid of cells is
- *           marked `data-slot="kpi-group"` for a theme to select; the card root keeps HeroUI's own `card` slot, which
- *           consumers' styles and tests read.
+ * Boundary: layout only; dividers use logical borders, so the band reads the same in Arabic. The card root carries
+ *           `data-kpi-group` (a presence attribute) and keeps HeroUI's own `card` slot, which consumers' styles and tests
+ *           read; the grid of cells is marked `data-slot="kpi-group"`. A theme selects `.card[data-kpi-group]` for the
+ *           surface and `[data-slot="kpi-group"] > * + *` for the dividers.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 18: the Band place); STA-1371; ADR 0537 (the hooks
  *          the line look selects); STA-3193.
@@ -22,6 +23,7 @@ export function KpiGroup({ children, label, className }: KpiGroupProps): ReactEl
     <Card
       role="group"
       aria-label={label}
+      data-kpi-group=""
       className={["block p-0", className].filter(Boolean).join(" ")}
     >
       <div className="@container">
