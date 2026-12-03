@@ -7,15 +7,18 @@
  *          item too) as selected and the badge in the accessible name, refuses presses on a disabled tab, runs `onPress`
  *          before opening `href` through the nearest RouterProvider (an app path only, nothing without a provider),
  *          pads the bottom by the safe-area inset, merges the caller's classes and style, passes unknown props to the
- *          root, and refuses `accessibilityLabel` and `accessibilityRole` at the type level.
+ *          root, and refuses `accessibilityLabel`, `accessibilityRole` and the web bar's `variant` at the type level
+ *          (the native bar has one look, as it had before the web bar became a floating pill, STA-3125).
  * Boundary: React Native does not render in vitest: react-native, the safe-area context and the native Badge, Icon and
  *           Text are replaced by recording stand-ins that render plain DOM, so what reaches them is checked, not their
  *           rendering. The RouterProvider is the real one.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3, adapted forms); ADR 0317 (decisions 1, 3 and 7); ADR 0022 (test placement).
+ * Governing contract: ADR 0302 (decision 3, adapted forms); ADR 0317 (decisions 1, 3 and 7); ADR 0022 (test placement);
+ *          STA-3125.
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-176
+// @covers sta-3125:FR-010 sta-3125:P-010
 import { act, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 
@@ -278,5 +281,11 @@ describe("TabBar (native)", () => {
     // @ts-expect-error: the bar's role is always `tablist`
     const role: TabBarProps = { items: [], accessibilityRole: "menu" };
     expect([label, role]).toBeTruthy();
+  });
+
+  it("takes no `variant`: the web bar's look is not a native prop", () => {
+    // @ts-expect-error: `variant` is the web TabBar's prop; the native bar has one look
+    const variant: TabBarProps = { items: [], variant: "docked" };
+    expect(variant).toBeTruthy();
   });
 });
