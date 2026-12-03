@@ -3,7 +3,8 @@
  * Purpose: proves deriveTheme keeps the base with no knobs, leans only the neutral roles and graphite/accent steps to
  *          the neutral knobs (keeping their lightness, the status colours and the brand artwork), replaces the accent
  *          family with an accent whose foreground contrasts most, sets the radius, fonts and name, re-derives every
- *          hex, and refuses a knob that yields an unusable theme.
+ *          hex, and refuses a knob that yields an unusable theme; the base's `layout.look` passes through every knob
+ *          unchanged and is never added to a base that has none (STA-3194).
  * Boundary: in-memory themes only.
  * Runtime: node
  * Governing contract: ADR 0320 (the Theme Studio); ADR 0022 (test placement).
@@ -119,5 +120,30 @@ describe("deriveTheme", () => {
       animations: false,
     });
     expect(theme.layout.opacity["disabled"]).toBe("0.4");
+  });
+});
+
+// @covers sta-3192:FR-005 sta-3192:P-003
+describe("deriveTheme layout.look", () => {
+  const line = { ...STACKRA_THEME, layout: { ...STACKRA_THEME.layout, look: "line" as const } };
+
+  it("keeps the base's look through every kind of knob", () => {
+    for (const knobs of [
+      {},
+      { name: "acme" },
+      { accent: { hue: 250, chroma: 0.15 } },
+      { radius: 12, fieldStyle: "lifted" as const, cornerShape: "squircle" as const },
+      { fontScale: 1.1, animations: false },
+    ])
+      expect(deriveTheme(line, knobs).layout.look, JSON.stringify(knobs)).toBe("line");
+  });
+
+  it("returns a theme equal to the base when no knob is given, look included", () => {
+    expect(deriveTheme(line, {})).toEqual(line);
+  });
+
+  it("adds no look to a base that has none", () => {
+    for (const knobs of [{}, { radius: 12 }, { cornerShape: "squircle" as const }])
+      expect("look" in deriveTheme(STACKRA_THEME, knobs).layout).toBe(false);
   });
 });
