@@ -400,7 +400,33 @@ The classic theme and the `strata` alias are removed one release after the flip.
 
 ## Amendments
 
-None.
+Each line is dated and names its source. The requirement text above stays as the owner approved it; these lines say how
+the build reads it.
+
+- 2026-12-03 · source: independent review of STA-3193 · (a) The one exception to plan C1's rule "keep HeroUI's
+  `data-slot`": the `Stat` label replaces Typography's `typography` slot with `stat-label`. Checked against HeroUI 3.2.6
+  styles, the theme renderer and the repo: nothing reads the `typography` slot on that element.
+- 2026-12-03 · source: independent review of STA-3193 · (b) FR-003 reads "no visible content (no children)", not "no
+  label": a `Badge` with no children, a boolean or an empty string is a dot, labelled or silent; `0` is a number and
+  shows, so it is not one.
+- 2026-12-03 · source: independent review of STA-3193 · (c) The plan C1 sketch was not followed: no slot types are
+  exported, `cellTypeOf` reads `type` structurally (a plain `TableColumn` has none), and `data-type` is written by
+  `Table` on the body cells of every column not in `fixedColumns`, not by `DataTable`. `DataTable` keeps its columns as
+  they were, so the app's `renderCell(item, column)` receives what it did before. FR-004 therefore holds for a plain
+  `Table` too (`text` when the column sets none); the expand and actions columns carry none.
+- 2026-12-03 · source: independent review of STA-3193 · (d) Hooks added beyond the plan: `data-kpi-group` on the KPI
+  band's card root (the theme selects `.card[data-kpi-group]` for the surface and `[data-slot="kpi-group"] > * + *` for
+  the dividers, and the card keeps `data-slot="card"`); the `sidebar-menu-icon` slot on an entry's icon wrapper; and
+  `data-variant` on the `Tabs` root, always present (`primary` when none is given; HeroUI draws `primary` with no
+  modifier class and `secondary` as `.tabs--secondary`, and it is this wrapper drawing `steps` on `secondary` that makes
+  two looks share one class). An `Avatar` keeps a `data-shape` the caller passes.
+- 2026-12-03 · source: independent review of STA-3193 · (e) Step 6 rules must scope the cell kinds as
+  `.table__cell[data-type=...]`, because HeroUI Typography and React Aria date segments also write `data-type`.
+- 2026-12-03 · source: independent review of STA-3193 · (f) The HeroUI facts behind the hooks were checked against 3.2.6
+  in the pnpm store; the repo pins 3.2.7. Recheck on the box before step 3 builds on them.
+- 2026-12-03 · source: independent review of STA-3193 · (g) Open: the ids-in-mono question (T012) stays with the owner.
+  The row-header route is rejected, because row headers here are often names and emails; a contract field is the other
+  route and would come back through the spec as an amendment.
 
 ## Status history
 

@@ -200,6 +200,13 @@ export function cellTypeOf(column: CollectionColumn): RuleFieldType;
 **Failure modes**: HeroUI already sets `data-slot` on a part → keep HeroUI's value and add none; a test fails if a
 class or style of the filled look changes.
 
+**Amended 2026-12-03** (independent review of STA-3193; the full list is in the spec's Amendments): the sketch above was
+not followed. No slot types are exported; `cellTypeOf` reads `type` structurally and `Table` (not `DataTable`) writes
+`data-type` on every non-fixed column's cells; the `Stat` label replaces Typography's slot (the one exception to "keep
+HeroUI's value"); `data-kpi-group`, `sidebar-menu-icon` and an always-present `data-variant` were added. Step 6 rules
+scope cell kinds as `.table__cell[data-type=...]`. The HeroUI facts were checked on 3.2.6, the repo pins 3.2.7: recheck
+on the box.
+
 ### C2 The look switch and the action fallback (step 3, STA-3194)
 
 **Responsibility**: carry `layout.look` through the theme schema and renderers, and add the coarse-pointer rule to every
@@ -499,3 +506,6 @@ none
   row header cell in mono, and `RuleFieldType` has no `id` kind. Either the line look sets a column's row header cell
   in mono through C1's `data-type` plus `isRowHeader`, or the column contract gains one optional presentational field,
   which is a contract change. Recommendation: the row header route, with no contract change.
+  Update 2026-12-03 (independent review of STA-3193): the row header route is rejected, because row headers here are
+  often names and emails, so `isRowHeader` does not tell an id from a name. The question goes to the owner; T012 stays
+  open.
