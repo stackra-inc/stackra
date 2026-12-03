@@ -1635,3 +1635,8 @@
   status: proposed
   owner: claude
   issue: STA-2941
+"0537":
+  slug: stackra-strata-look
+  status: reserved
+  owner: claude
+  issue: STA-3192
