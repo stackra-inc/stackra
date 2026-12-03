@@ -4,7 +4,7 @@ description: "الرموز، وسِمة لكل منتج، والمكوّنات �
 icon: "palette"
 ---
 
-{/* Stackra file contract: Purpose: the Arabic twin of /design-system, a native draft awaiting a native reviewer (ar: draft, awaiting a native reviewer). Boundary: the same claims as the English page; no measurement is typed. Runtime: docs. Governing contract: ADR 0302; ADR 0303; ADR 0403; ADR 0521; STA-2676. */}
+{/* Stackra file contract: Purpose: the Arabic twin of /design-system, a native draft awaiting a native reviewer (ar: draft, awaiting a native reviewer). Boundary: the same claims as the English page; no measurement is typed. Runtime: docs. Governing contract: ADR 0302; ADR 0303; ADR 0403; ADR 0521; ADR 0537; STA-2676; STA-3196. */}
 
 نظام تصميم ستاكرا حزمتان وقاعدة واحدة: `@stackra/tokens` يحمل السِّمات، و`@stackra/ui` يحمل المكوّنات، وكل مكوّن
 يوجد مرةً عقدًا ومرتين تنفيذًا، على HeroUI v3 للويب وعلى HeroUI Native مع Uniwind للهواتف
@@ -29,6 +29,29 @@ icon: "palette"
 يبدّل ملف الويب الوضعين على طريقة HeroUI (`:root` للفاتح و`.dark` للداكن)، ويعيد تنسيق طباعة HeroUI بسلّم السِّمة،
 مع توائم `:lang(ar)` من الرموز العربية. ومجموعات الخطوط هي `sans` و`mono` و`arabic`، ومعها `display`
 و`displayArabic` للعناوين؛ وتترك سِمة stackra مجموعتي العرض، فعناوينها Geist وIBM Plex Sans Arabic.
+
+## سِمة Strata
+
+Strata هي الهيئة التي ينتقل إليها ستاكرا ([القرار 0537](/adr/0537-stackra-strata-look)): خطوط بدل التعبئة، وحبر على
+صفحة فاتحة دافئة، وأسود خالص في الوضع الداكن، وإشارة دافئة واحدة بلون الشمبانيا، ووسوم مربّعة الزوايا، وسلّم طباعة
+كثيف، وخط أحادي العرض للوقائع، وحركة قصيرة لا تتجاوز هدفها. وهي اليوم اختيارية، سِمةً ثانية بجانب `stackra` التي
+تبقى الافتراضية ولا تتغيّر.
+
+```css
+/* الويب: الاستيرادات نفسها، مع ورقة أنماط Strata بدل ورقة stackra */
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "@stackra/tokens/fonts/fonts.css";
+@import "@stackra/tokens/themes/strata/web.css";
+```
+
+في الكود السِّمة هي `STRATA_THEME`، و`STRATA_CONTRAST_PAIRS` تسرد كل زوج نصّ وخلفية تلتزم به السِّمة في الوضعين
+الفاتح والداكن، فيرفض `checkTheme(STRATA_THEME, STRATA_CONTRAST_PAIRS)` أي قيمة تكسر التباين. وتضبط ورقة الأنماط
+`layout.look` في السِّمة على `line`؛ وقواعد المكوّنات لهذه الهيئة تصل في الإصدارات التالية، فتحمل ورقة الأنماط اليوم
+ألوان Strata وطباعتها وزواياها وحركتها. وعلى الهاتف تأخذ `STRATA_NATIVE_THEME` الألوان والزوايا والحركة نفسها
+وتُبقي مقاسات الخط الأصلية وارتفاعات عناصر التحكم الأصلية، فالإبهام يحتاج إليها. والإجراء الرئيسي حبر في الفاتح
+وشمبانيا في الداكن، عبر أدوار اللوحة `action` و`action-hover` و`action-pressed` و`action-foreground`، ومستوى النص
+الثالث هو دور اللوحة `label-foreground`. ويعرض ملعب التجربة Strata خيارًا للعلامة ليُرى قبل أن تصبح الافتراضية.
 
 ## المكوّنات
 
