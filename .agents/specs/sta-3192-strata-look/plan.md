@@ -512,3 +512,11 @@ none
   table cells whose column `type` is `number` or `date`; ids are not set in mono automatically, no column field is
   added and no contract changes. The row header route stays rejected (row headers here are often names and emails).
   An app that wants an id in mono styles that column itself. See spec amendment (m); step 6 follows it.
+- Skeleton shimmer (open, STA-3196): ADR 0537 rule 6 admits no gradient and the skeleton is one. It stays `shimmer` in
+  `STRATA_THEME` until the owner says. See spec amendment (p).
+- `count` and `emphasis` motion (open, STA-3196): kept at 900ms and 600ms as attention moves; the owner may shorten them.
+  See amendment (q).
+- Dark backdrop (open, STA-3196): `oklch(0 0 0 / 0.7)` as ADR 0537 proposes, for the owner's look at the playground.
+  See amendment (s).
+- Steel accent and chart colours as text (open, STA-3196): on `surface-tertiary` the accent reads 4.24 and two chart
+  colours read under 3:1, so they are not in `STRATA_CONTRAST_PAIRS`. See amendment (v).

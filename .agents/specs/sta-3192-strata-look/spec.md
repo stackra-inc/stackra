@@ -476,6 +476,55 @@ the build reads it.
   also reads into the table rules of tasks T032 and T034; ADR 0537 decision 5 ("mono for id, number and date
   columns") reads the same way, and the amended ADR text is left to the owner's next edit of the record. The
   Assumptions line above is answered and stays as written.
+- 2026-12-03 · source: STA-3196 build · (n) The plan C3 lists `STRATA_THEME` and `STRATA_CONTRAST_PAIRS`; the build adds
+  a third constant, `STRATA_NATIVE_THEME` (`src/core/constants/strata-native-theme.constant.ts`, exported from the package
+  root). FR-011 asks native to take Strata's colours, corners and motion and keep today's native type sizes, control
+  heights and touch target; `renderNativeCss(STRATA_THEME)` would write the 13px type and 28 to 40px controls, so
+  `themes/strata/native.css` is rendered from the stackra theme with Strata's colour roles, palette, shadows, radii,
+  motion, springs, materials and region tokens. Its test holds that `nativeTokens(STRATA_NATIVE_THEME)` and the
+  stylesheet read one set of values.
+- 2026-12-03 · source: STA-3196 build · (o) `segment` in light is white, as the kit's prototype has it, so a selected
+  segment stands off its `default` track; ADR 0537's table gives 0.95 there, which is the track's own grey. Dark is
+  0.18, as the table says. The ADR text keeps the table's figure until the owner edits the record.
+- 2026-12-03 · source: STA-3196 build · (p) Open, ADR 0537 rule 6 ("no gradients"): the skeleton stays `shimmer`, which
+  is a gradient, because the prototype left it as it was and a change moves every loading state. The owner decides.
+- 2026-12-03 · source: STA-3196 build · (q) Motion (decision 6) is applied to the steps that are transitions: instant
+  120ms, fast 140ms, moderate, base, slow, indicator and slower 160ms, overlays and toasts 160ms in and 120ms out, and
+  `reveal` 160ms, all `ease-out`. A loop, hold, delay or stagger (`tick`, `blink`, `floor`, `pulse`, `hold`, `hover-*`,
+  `stagger`, `tamo-shimmer`) keeps the stackra theme's value, and so do `count` (900ms) and `emphasis` (600ms), which are
+  attention moves rather than transitions. Whether those two also shorten is the owner's call.
+- 2026-12-03 · source: STA-3196 build · (r) "Material rim and specular 0" is read as the rim, the specular and the inner
+  depth of the glass levels (`ultra-thin`, `glass`, `glass-clear`) set to 0, with the `highlight` share kept and the
+  levels left in the theme for a product that opts into glass. The default material mode is `solid`, as in the stackra
+  theme.
+- 2026-12-03 · source: STA-3196 build · (s) Open, dark backdrop: `oklch(0 0 0 / 0.7)` is the value ADR 0537 proposes so
+  a scrim is darker than a true black page's neighbours. It is built as proposed and needs the owner's look at the
+  playground before step 8.
+- 2026-12-03 · source: STA-3196 build · (t) The theme does not set the 13px base size of the `body` element: it is a
+  component rule of the line look (steps 5 and 6). The typography styles carry ADR 0537 decision 4 (body 14/20, small
+  13/20, caption 12/16, h1 to h6 24, 20, 16, 14, 13, 13), and `typeScale` keeps Tailwind's scale except `metric`
+  (20px, weight 500), so a utility keeps its meaning.
+- 2026-12-03 · source: STA-3196 build · (u) The Arabic twins of every Strata style are one pixel and 0.2 of line height
+  above their Latin style (ADR 0303 decision 9). The stackra theme's own Arabic twins use other offsets, so the two
+  themes' Arabic scales differ by design.
+- 2026-12-03 · source: STA-3196 build · (v) `STRATA_CONTRAST_PAIRS` holds every pair ADR 0537 decision 3 lists, over the
+  five grounds, in light and dark. Five readings that fall under their level were left out and are not claims of the
+  ADR: warning text on `surface-tertiary` is 4.43 (kept as a 3:1 edge mark), accent text on `surface-tertiary` is 4.24,
+  `chart-2` on `surface-secondary` and `surface-tertiary` is 2.93 and 2.76, `chart-4` on `surface-tertiary` is 2.92. The
+  steel accent and the chart colours are the stackra theme's, so a use of them as text on those grounds is the
+  owner's to settle (see the plan's open questions).
+- 2026-12-03 · source: STA-3196 build · (w) The accessibility "more contrast" values are the stackra theme's, with the
+  focus ring set to Strata's text colour; they were not re-measured over Strata's grounds with a checker, and the
+  box's `checkTheme` run is the first measurement.
+- 2026-12-03 · source: STA-3196 build · (x) `themes/strata/web.css` and `native.css` are not hand-written: the snapshot
+  tests of `strata-theme.constant.test.ts` write them with `vitest run -u` on the box, which is T022. The kit
+  (`stackra-artifact-kit`, no remote) is cited at commit `5e9015f` in `ORIGIN.md`; its working tree held nine
+  uncommitted lines of component rules and no variable value beyond that commit.
+- 2026-12-03 · source: STA-3196 build · (y) The playground pick (`strata.json`) is `STRATA_THEME` written as a
+  changes-only layer over the stackra theme and lists the palette steps `buildBrandTheme` would derive otherwise, so the
+  builder keeps Strata's own. The `success-hover` and `danger-hover` steps are derived by the builder, as for every
+  brand, where the stylesheet derives them in CSS. The pick joins the four contrast and matrix suites of the
+  playground's brand themes; their rows were checked by arithmetic, not run.
 
 ## Status history
 
