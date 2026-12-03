@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Planned <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
+**Status**: Tasked <!-- Draft → Clarified → Planned → Tasked → Implementing → Done, or Abandoned / Superseded (OR12). spec-gate refuses a status ahead of its artifacts; append every change to Status history -->
 
 **Tier**: feature
 
@@ -191,5 +191,7 @@ None.
 - 2026-12-03 · — → Draft · Claude (STA-3065 session) · created from the branch's diff and STA-3119
 - 2026-12-03 · Draft → Clarified · Claude (STA-3065 session) · clarifications complete; the Band rule is the owner's
   decision of 2026-12-03 (STA-3119)
-- 2026-12-03 · Clarified → Planned · Claude (STA-3065 session) · plan.md; awaiting the Planned approval before tasks
-  and the contract comment edit
+- 2026-12-03 · Clarified → Planned · Claude (STA-3065 session) · plan.md; Approved by owner 2026-12-03 (the owner in chat:
+  "approved both specs"; it stands for the leader stop the Approver field names, and the gate does not compare the
+  two)
+- 2026-12-03 · Planned → Tasked · Claude (STA-3065 session) · tasks.md; T001 and T002 were built before the spec
