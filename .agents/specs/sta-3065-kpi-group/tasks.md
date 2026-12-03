@@ -46,4 +46,9 @@ description: "Task list for STA-3065: a KPI band wraps when its figures do not f
 ## Phase 4: Polish
 
 - [x] T006 Check SC-003: `git grep -i "owner must"` over `packages/design-system/ui` and `.changeset/ui-kpi-group-wrap.md` finds no line about the Band — covers: SC-003, AC-005 — route: review — deps: T003, T004, T005
+- [x] T008 Trace the spec: tag the unit tests that prove a whole figure (AC-003, P-003) in `packages/design-system/ui/src/core/functions/__tests__/figure-of.function.test.ts`, `packages/design-system/ui/src/react/stat/__tests__/stat.test.tsx` and `packages/design-system/ui/src/react/kpi/__tests__/kpi.test.tsx`, and add the records test `packages/design-system/ui/src/react/kpi-group/__tests__/kpi-group-records.test.ts` — covers: FR-003, FR-004, FR-005, AC-003, AC-004, AC-005, P-003, P-004 — route: tests — deps: T001, T002, T003, T004, T005
+  - FR-003 is traced through P-003 (the gate accepts an FR through a tested P that validates it): the unit tests prove
+    the text and the classes of a figure, not that no part of it is out of view, which only a browser shows
+    (`kpi-group.e2e.test.ts`, `test.fixme` until STA-3110). The records test reads the contract comment, the web
+    `KpiGroup` file comment, the e2e comment, the changeset and the ADR 0307 page as text.
 - [ ] T007 Checkpoint: `pnpm verify`

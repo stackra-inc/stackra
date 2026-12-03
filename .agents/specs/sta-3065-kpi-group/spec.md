@@ -197,3 +197,5 @@ None.
 - 2026-12-03 · Planned → Tasked · Claude (STA-3065 session) · tasks.md; T001 and T002 were built before the spec
 - 2026-12-03 · Tasked → Implementing · Claude (STA-3065 session) · T003 to T006 done (comments only; the SC-003 grep
   finds nothing); T007, the checkpoint `pnpm verify` with the unit tests, runs later on the box (label `needs-testing`)
+- 2026-12-03 · Implementing · Claude (STA-3065 session) · T008 done: `@covers` tags on the figure unit tests and a
+  records test for FR-004 and FR-005 (no change of status); the tests and T007 run on the box
