@@ -35,7 +35,7 @@ with choices A, B and C as recommended (spec.md, Assumptions).
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the `TabBarVariant` enum in `packages/design-system/ui/src/contracts/enums/tab-bar-variant.enum.ts` and export it from `packages/design-system/ui/src/contracts/index.ts` — covers: FR-001, AC-001, AC-002, P-001 — route: contract
+- [x] T001 Add the `TabBarVariant` enum in `packages/design-system/ui/src/contracts/enums/tab-bar-variant.enum.ts` and export it from `packages/design-system/ui/src/contracts/index.ts` — covers: FR-001, AC-001, AC-002, P-001 — route: contract
   - Copy the shape of `sidebar-variant.enum.ts`: a file contract header, then the two declarations of plan.md
     C1, `TabBarVariant` as a frozen tuple of `"floating"` and `"docked"` and its element type. Purpose line: "the looks of the web TabBar: `floating` is a pill clear of the screen edges, the
     current tab on a lozenge; `docked` is the full-width bar with a top rule".
