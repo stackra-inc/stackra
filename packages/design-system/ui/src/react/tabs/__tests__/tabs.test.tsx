@@ -6,15 +6,15 @@
  *          a disabled list from the pointer and the keyboard, lays out by `orientation` and `variant`, shows the empty
  *          state or a named busy spinner when there are no tabs, passes unknown props and the ref through, and refuses
  *          HeroUI's `selectedKey`, children and a selection mode; the `steps` variant draws arrowed words with no
- *          indicator and keeps the arrow keys (STA-2041); names the variant it was given in `data-variant` on the root,
- *          the `steps` look included, so a theme can tell the variants apart where HeroUI draws one class for two of
- *          them, and sets none when no variant was given (STA-3193).
+ *          indicator and keeps the arrow keys (STA-2041); always names the variant in `data-variant` on the root (`primary`
+ *          when none was given, `steps` included), so a theme can tell `steps` from `secondary`, which share one HeroUI
+ *          class because this wrapper draws `steps` on `secondary` (STA-3193).
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes are checked, not looks.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0313; ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-135 sta-3192:FR-004 sta-3192:FR-023 sta-3192:P-002
+// @covers sta-350:FR-135 sta-3192:P-002
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 
@@ -277,7 +277,8 @@ describe("Tabs (web)", () => {
   it("names the variant on the root, the steps look included, so a theme can tell them apart", () => {
     const { container, rerender } = render(<Tabs items={ITEMS} label="Order sections" />);
     const root = () => container.querySelector('[data-slot="tabs"]');
-    expect(root()?.hasAttribute("data-variant")).toBe(false);
+    // HeroUI's default is primary, so the attribute says so when no variant was given.
+    expect(root()?.getAttribute("data-variant")).toBe("primary");
     rerender(<Tabs items={ITEMS} label="Order sections" variant="primary" />);
     expect(root()?.getAttribute("data-variant")).toBe("primary");
     rerender(<Tabs items={ITEMS} label="Order sections" variant="secondary" />);

@@ -16,9 +16,10 @@
  *           tab's description says ("Close Orders: Delete"). At the `full` motion level the selection indicator glides on the
  *           theme's indicator step (ADR 0501, about 250ms on a fluid ease-out) instead of HeroUI's ease; below it, HeroUI's own timing stands
  *           and the system setting stills it.
- *           The root carries `data-variant` with the variant asked for (`steps` included, which HeroUI draws as its
- *           secondary one; nothing when none was asked for), because HeroUI gives two variants one class and a theme
- *           must tell them apart.
+ *           The root always carries `data-variant`: the variant asked for (`steps` included), `primary` when none was
+ *           (HeroUI's default). HeroUI draws `primary` with no modifier class and `secondary` as `.tabs--secondary`; it
+ *           is this wrapper drawing `steps` on `secondary` that makes two looks share one class, so a theme tells them
+ *           apart by the attribute.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (UI contract, HeroUI v3 on web); ADR 0313 (decisions 1, 2, 5);
  *          WAI-ARIA 1.2 tabs pattern; owner decision 6 of STA-350 (thin wrappers); STA-1371 (wave C); ADR 0537 (the
@@ -243,8 +244,8 @@ export function Tabs({
         orientation,
         // HeroUI has no steps look: it draws on the flat one, restyled per tab.
         variant: isSteps ? "secondary" : variant,
-        // What was asked for, so `steps` and a named variant stay apart from the one class HeroUI draws them with.
-        "data-variant": variant,
+        // The variant asked for (HeroUI's default is primary), so `steps` stays apart from the `secondary` it is drawn on.
+        "data-variant": variant ?? "primary",
         isDisabled,
         selectedKey: selected,
       })}
