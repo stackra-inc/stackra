@@ -160,21 +160,25 @@ SIGINT close and exit 0, or report and exit 1 when shutdown fails.
 
 `GET /readyz` runs every `HealthIndicator` the container binds (the health drivers of `@stackra/database`,
 `cache`, `queue`, `realtime`, `filesystem` and `search`, and the infra packages' drivers) plus the `health` given to
-`createApp`, each capped at three seconds. It answers 200 when none is `down` and 503 otherwise, with each indicator's
-status by name, so the body says which dependency failed (`{ "database": "down", "cache": "up" }`); an indicator's
-detail is never in the body. A dependency marked `health.critical: false` in its package config reports `degraded`,
-which stays ready. A deploy check that reads `/readyz` (runway's `verify`) therefore fails a deploy whose critical
-dependency does not answer; pointing `verify` at it is runway's side, not this package's.
+`createApp`, each capped at three seconds. It answers 200 `{ "status": "ready" }` when none is `down`, and 503
+`{ "status": "not_ready" }` otherwise or once a drain starts. A dependency marked `health.critical: false` in its
+package config reports `degraded`, which stays ready.
+
+The route is public, so the body names no dependency. The checks run single-flight (requests that arrive during a
+round share it) and a finished round answers for `READINESS_CACHE_MS` (2 seconds), so a caller looping the route costs
+at most one round per window. A round that finds a check down reports a `NotReadyError` to the `ErrorReporter`, naming
+the down indicators (never their detail): read the logs, not the body, to see which dependency failed. A deploy check
+that reads `/readyz` (runway's `verify`, which reads only the status code) fails a deploy whose critical dependency does
+not answer.
 
 `GET /healthz` is liveness: 200 `{ "status": "up" }` from boot until a drain starts, then 503
-`{ "status": "draining" }`. A drain also makes `/readyz` answer 503.
+`{ "status": "draining" }`.
 
 This package answers both routes (`ServerApp.probe`, `answerProbe`) but serves no HTTP itself. `@stackra/gen` writes
-the endpoints: one service of each app gets `GET /healthz` and `GET /readyz` as raw, public routes that write
-`probe`'s status and JSON body with `Cache-Control: no-store`, outside `handlers.run` and the request guards, so a
-draining app still answers. Paths are app-wide, so exactly one service owns them: the app's only service, else the
-first in `pnpm-workspace.yaml`'s declared order, or the service the root runway's `probes.service` names (gen's README,
-"The probe routes"; ADR 0091, amendment of 2026-12-05).
+the endpoints as raw, public routes that write `probe`'s status and JSON body with `Cache-Control: no-store`, outside
+`handlers.run` and the request guards, so a draining app still answers. Every standalone service serves its own; in a
+host app (several members in one existing app) the first member does, or the one the root runway's `probes.service`
+names (gen's README, "The probe routes"; ADR 0091, amendment of 2026-12-05).
 
 ### Request guards
 

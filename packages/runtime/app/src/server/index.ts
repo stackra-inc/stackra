@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./server` runtime-target entry of @stackra/app (the server `createApp`, its app
- *          object and the `DrainTimeoutError` it reports at the drain deadline, the `Controller` kind for raw HTTP, the `RequestGuard` extension point, and the signed edge-header
+ *          object, the `DrainTimeoutError` it reports at the drain deadline and the `NotReadyError` it reports when a readiness round finds a health indicator down, the `Controller` kind for raw HTTP, the `RequestGuard` extension point, and the signed edge-header
  *          guard with its `EdgeConfig`, memory, `env` and `secrets` key drivers, memory and `cache` nonce drivers and refusal, the origin and CSRF guards with their
  *          configuration and refusals, the JWKS bearer-token guard with its configuration, key drivers, refusal and the request's
  *          `VerifiedToken`, `verifyCallToken` and `devIssuerKeys` (the dev sign-in, accepted under `stackra dev` only),
@@ -39,6 +39,7 @@ export { SecretsEdgeSigningKeysDriver } from "#server/drivers/secrets-edge-signi
 export { ServiceClientSessionDriver } from "#server/drivers/service-client-session.driver";
 export { AppDrainingError } from "#server/errors/app-draining.error";
 export { DrainTimeoutError } from "#server/errors/drain-timeout.error";
+export { NotReadyError } from "#server/errors/not-ready.error";
 export { BearerTokenInvalidError } from "#server/errors/bearer-token-invalid.error";
 export { CsrfTokenInvalidError } from "#server/errors/csrf-token-invalid.error";
 export { EdgeSignatureInvalidError } from "#server/errors/edge-signature-invalid.error";
