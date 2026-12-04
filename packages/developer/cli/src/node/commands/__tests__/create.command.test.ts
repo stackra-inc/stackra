@@ -164,7 +164,7 @@ describe("CreateCommand", () => {
     ]);
   });
 
-  it("formats what it wrote with the app's own format script before gen and the first commit (A13, L21)", async () => {
+  it("formats what it and gen wrote with the app's own format script before the first commit (A13, L21, L2)", async () => {
     extra.set(
       "package.json",
       '{"name":"acme","scripts":{"format":"oxfmt --write .","format:check":"oxfmt --check ."}}',
@@ -172,8 +172,8 @@ describe("CreateCommand", () => {
     const process = new MemoryProcessRunnerDriver()
       .on("git init -q")
       .on("pnpm install")
-      .on("pnpm run format")
       .on("pnpm exec stackra gen")
+      .on("pnpm run format")
       .on("pnpm run typecheck")
       .on("pnpm run test")
       .on("git add -A")
@@ -183,8 +183,8 @@ describe("CreateCommand", () => {
     expect(process.calls.map((call) => call.line)).toEqual([
       "git init -q",
       "pnpm install",
-      "pnpm run format",
       "pnpm exec stackra gen",
+      "pnpm run format",
       "pnpm run typecheck",
       "pnpm run test",
       "git add -A",
@@ -196,7 +196,27 @@ describe("CreateCommand", () => {
       cwd: join(root, "bare"),
     });
     expect(bare.exitCode).toBe(0);
-    expect(bare.stdout).toMatch(/pnpm install[\s\S]*pnpm run format[\s\S]*pnpm exec stackra gen/);
+    expect(bare.stdout).toMatch(/pnpm install[\s\S]*pnpm exec stackra gen[\s\S]*pnpm run format/);
+  });
+
+  it("only warns when the format step fails, and names it in the next steps (L1)", async () => {
+    extra.set("package.json", '{"name":"acme","scripts":{"format":"oxfmt --write ."}}');
+    const process = new MemoryProcessRunnerDriver()
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm exec stackra gen")
+      .on("pnpm run format", { code: 2, output: "oxfmt: cannot read .oxfmtrc.jsonc\n" })
+      .on("pnpm run typecheck")
+      .on("pnpm run test")
+      .on("git add -A")
+      .on("git commit -q -m chore: create the app with stackra create");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(process.calls.at(-1)?.line).toBe(
+      "git commit -q -m chore: create the app with stackra create",
+    );
+    expect(`${result.stdout}${result.stderr}`).toContain("the files are not formatted");
+    expect(result.stdout).toMatch(/Next[\s\S]*pnpm run format/);
   });
 
   it("writes the package answers given as flags into package.json and LICENSE (A22)", async () => {
@@ -235,11 +255,8 @@ describe("CreateCommand", () => {
   it("asks nothing it requires in a run with no terminal: each question takes its default (A22)", async () => {
     const result = await runCommandForTest([CreateCommand], filesOnly, { cwd: root });
     expect(result.exitCode).toBe(0);
-    expect(manifestOf()).toEqual({
-      name: "acme",
-      license: "UNLICENSED",
-      stackra: { scope: "@app" },
-    });
+    // A starter with no licence field keeps none: the question's default is not an answer (L8).
+    expect(manifestOf()).toEqual({ name: "acme", stackra: { scope: "@app" } });
     expect(existsSync(join(root, "app", "LICENSE"))).toBe(false);
   });
 
@@ -356,5 +373,41 @@ describe("CreateCommand", () => {
     expect(result.exitCode).toBe(0);
     expect(hooksOf()).toEqual([]);
     expect(result.stdout).toContain("pnpm exec lefthook install");
+  });
+
+  it("says commits run the app's hooks, and names them and the rerun when they refuse the first commit (M3)", async () => {
+    extra.set("lefthook.yml", "pre-commit:\n  jobs: []\n");
+    const passed = await runCommandForTest([CreateCommand], argv, {
+      process: hooking("pnpm install"),
+      cwd: root,
+    });
+    expect(passed.exitCode).toBe(0);
+    expect(passed.stdout).toContain("every commit runs the app's git hooks");
+    rmSync(join(root, "app"), { recursive: true, force: true });
+    const refused = hooking("pnpm install").on(
+      "git commit -q -m chore: create the app with stackra create",
+      {
+        code: 1,
+        output: "cspell: 1 issue in README.md\n",
+      },
+    );
+    const result = await runCommandForTest([CreateCommand], argv, { process: refused, cwd: root });
+    expect(result.exitCode).toBe(0);
+    const all = `${result.stdout}${result.stderr}`;
+    expect(all).toContain("the app's git hooks refused the first commit");
+    expect(all).toContain(
+      'git add -A && git commit -m "chore: create the app with stackra create"',
+    );
+    expect(result.stdout).toMatch(/Next[\s\S]*git add -A && git commit -m/);
+  });
+
+  it("refuses an author with a line separator, which would break LICENSE's copyright line (L6)", async () => {
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--author", "Jane\u2028Doe"],
+      { cwd: root },
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(existsSync(join(root, "app"))).toBe(false);
   });
 });

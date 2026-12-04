@@ -1,26 +1,27 @@
 /**
  * Stackra file contract:
- * Purpose: `CreateCommand`, `stackra create <directory>` (also `npm create stackra`, which maps the `@stackra` scope
- *          to the Stackra registry first; a bare `npx @stackra/cli` works only once that scope is mapped), the `laravel
- *          new` of Stackra: shows the banner, refuses a folder that is not empty, asks the name, npm scope, edition
- *          and package manager, fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's
- *          version, or `--starter <dir|tgz>`), then asks the description, licence, author and repository with the
- *          starter's own values as defaults and writes them into the root `package.json` (with `homepage` and `bugs`
- *          derived from a GitHub repository, and the scope as `stackra.scope`, which `stackra new` names new members
- *          under) and the licence file (each question also a flag; `--yes` takes every
- *          default; without a terminal nothing is asked and nothing is required), runs the doctor for what the profile needs, writes the profile's files under the chosen
- *          names, starts the git repository BEFORE the install (so the install's hook step finds `.git` and the app
- *          has its git hooks on day one; when the install left none, it runs the app's own `lefthook install`),
- *          installs, formats what it wrote with the app's own `format` script (a renamed name must not break a
- *          table's alignment, so the app passes its own `format:check` with no edit), runs `stackra gen` and shows what it wrote as a tree, each step a task, type-checks and tests, makes the
- *          first commit and prints the next steps, each one a script the app it made really has (`pnpm run doctor`,
- *          not a `stackra` that is not on PATH), naming no engine.
- *          Right after writing, it renders the launch files (`.claude/launch.json`, the `dev: …` tasks of
- *          `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would, so they are true before the
- *          install and no starter needs to ship them per profile (plan item A24).
+ * Purpose: `CreateCommand`, `stackra create <directory>`, the `laravel new` of Stackra (a bare
+ *          `npx @stackra/cli create` works only once the `@stackra` scope is mapped to the Stackra registry). It shows
+ *          the banner, refuses a folder that is not empty, asks the name, npm scope, edition and package manager,
+ *          fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's version, or `--starter
+ *          <dir|tgz>`), then asks the description, licence, author and repository with the starter's own values as
+ *          defaults and writes them into the root `package.json` (with `homepage` and `bugs` derived from a GitHub
+ *          repository, and the scope as `stackra.scope`, which `stackra new` names new members under), the licence
+ *          file and the root `NOTICE` (each question also a flag; `--yes` takes every default; without a terminal
+ *          nothing is asked and nothing is required). It runs the doctor for what the profile needs, writes the
+ *          profile's files under the chosen names and renders the launch files (`.claude/launch.json`, the `dev: …`
+ *          tasks of `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would (plan item A24). It
+ *          starts the git repository BEFORE the install, so the install's hook step finds `.git` and the app has its
+ *          git hooks on day one (when the install left none, it runs the app's own `lefthook install`), installs,
+ *          runs `stackra gen` and shows what it wrote as a tree, formats everything with the app's own `format`
+ *          script (a renamed name must not break a table's alignment, so the app passes its own `format:check`),
+ *          type-checks and tests, each step a task, and makes the first commit, which the app's git hooks check like
+ *          any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra` that is not on
+ *          PATH), say that commits run the hooks, and name no engine.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
- *           only to the registry origin. A failed step stops the run, keeps the folder and names the step.
+ *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
+ *           format step, the hook install and the first commit only warn, because the app is usable without them.
  * Runtime: node
  * Governing contract: ADR 0515; STA-1952 spec User Story 1, FR-001 to FR-013; STA-1730 (the console create flow);
  *                     STA-2877 plan items A27 (`git init` before the install, lessons L52, L82 and L128) and
@@ -66,7 +67,8 @@ const LICENCES = [
 ];
 
 /** One line of text: a description or an author. */
-const LINE = /^[^\n\r]*$/;
+// No control character and no Unicode line or paragraph separator: an answer lands in LICENSE's copyright line.
+const LINE = /^[^\p{Cc}\u2028\u2029]*$/u;
 
 /** The published starter. */
 const STARTER = "@stackra/starter";
@@ -180,7 +182,10 @@ export class CreateCommand extends Command({
   install = true;
 
   /** Type-check and test. */
-  @Option({ description: "Type-check and test after gen (--no-check to skip)" })
+  @Option({
+    description:
+      "Type-check and test after gen (--no-check to skip); the first commit still runs the app's git hooks",
+  })
   check = true;
 
   /** Start the repository and make the first commit. */
@@ -321,7 +326,8 @@ export class CreateCommand extends Command({
       // `stackra new` reads it, so a new member lands under this app's scope without `--scope` (A15).
       scope,
       ...(description === starterDescription ? {} : { description }),
-      license,
+      // A starter with no licence field keeps none: the question's UNLICENSED default is not an answer (review L8).
+      ...(current["license"] === undefined && license === starterLicence ? {} : { license }),
       author,
       repository,
       year: new Date().getFullYear(),
@@ -377,6 +383,8 @@ export class CreateCommand extends Command({
     let hooks = !lefthook;
 
     const scripts = rootScripts(files);
+    // Without the install there is no formatter yet, so the next steps name it; a failed format step does the same.
+    let formatted = !scripts.has("format");
     let generated: string[] = [];
     if (this.install) {
       await io.output.task(`Installing with ${pm}`, () => step(pm, ["install"]));
@@ -397,32 +405,53 @@ export class CreateCommand extends Command({
             );
           }
       }
-      // The rename changed names inside tables and wrapped lines: the app's own formatter, with the app's own config,
-      // puts them right before gen runs and before the first commit's format hook looks (A13, L21).
-      if (scripts.has("format"))
-        await io.output.task("Formatting the files", () => step(pm, ["run", "format"]));
       const wrote = await io.output.task("Running stackra gen", () =>
         step(pm, ["exec", "stackra", "gen"]),
       );
       generated = [...wrote.output.matchAll(/^wrote (\S+)$/gm)].map((match) => match[1] ?? "");
       io.output.title(`stackra gen wrote ${generated.length} files`);
       io.output.tree(genTree(generated));
+      // The rename changed names inside tables and wrapped lines: the app's own formatter, with the app's own config,
+      // puts them right, after gen so its files are covered too, and before the first commit's format hook looks
+      // (A13, L21; review L2). Formatting is cosmetic, so a failure is a warning and the next steps name the script.
+      if (scripts.has("format"))
+        try {
+          await io.output.task("Formatting the files", () => step(pm, ["run", "format"]));
+          formatted = true;
+        } catch (error) {
+          io.output.warn(
+            `the files are not formatted: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
       if (this.check) {
         await io.output.task("Type-checking", () => step(pm, ["run", "typecheck"]));
         await io.output.task("Testing", () => step(pm, ["run", "test"]));
       }
     }
 
+    // The app's hooks (format, lint, secret scan, spelling, the message check) run on this commit like on any other;
+    // nothing skips them, so a refusal is named as the hooks' and the next steps give the commit to run again.
+    const message = "chore: create the app with stackra create";
+    const hooksRan = gitStarted && lefthook && hooks;
+    let committed = false;
     if (gitStarted) {
       try {
-        // The hooks run on this commit when the install put them in, so they see the app exactly as `create` left it.
-        await io.output.task("Making the first commit", async () => {
-          await step("git", ["add", "-A"]);
-          await step("git", ["commit", "-q", "-m", "chore: create the app with stackra create"]);
-        });
+        await io.output.task(
+          hooksRan
+            ? "Making the first commit (the app's git hooks check it)"
+            : "Making the first commit",
+          async () => {
+            await step("git", ["add", "-A"]);
+            await step("git", ["commit", "-q", "-m", message]);
+          },
+        );
+        committed = true;
       } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
         io.output.warn(
-          `the folder is ready but not committed: ${error instanceof Error ? error.message : String(error)}`,
+          hooksRan
+            ? `the app's git hooks refused the first commit, so the folder is ready but not committed: ${detail}. Fix what they name (often \`${pm} run format\`), then run \`git add -A && git commit -m "${message}"\``
+            : `the folder is ready but not committed: ${detail}`,
         );
       }
     }
@@ -434,10 +463,18 @@ export class CreateCommand extends Command({
           ? []
           : [
               `${pm} install`,
-              ...(scripts.has("format") ? [`${pm} run format`] : []),
               `${pm} exec stackra gen`,
+              ...(scripts.has("format") ? [`${pm} run format`] : []),
             ]),
         ...(this.install && gitStarted && !hooks ? [`${pm} exec lefthook install`] : []),
+        ...(this.install && !formatted ? [`${pm} run format`] : []),
+        ...(gitStarted && !committed ? [`git add -A && git commit -m "${message}"`] : []),
+        // Say it before the developer's first commit meets them (review M3).
+        ...(gitStarted && lefthook
+          ? [
+              "# every commit runs the app's git hooks: format, lint, secret scan, spelling, message",
+            ]
+          : []),
         // Only the app's own scripts: `stackra` itself is a dev dependency, not on PATH, so the doctor runs as
         // `pnpm run doctor` (A33, L61).
         ...(scripts.has("dev") ? [`${pm} dev`] : []),
@@ -457,6 +494,7 @@ export class CreateCommand extends Command({
       files: files.size,
       generated,
       git: gitStarted,
+      committed,
       hooks,
     };
   }
