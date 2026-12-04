@@ -4,7 +4,9 @@
  *          it drops the service runtime's own start banner (its "server running" line, its dashboard and MCP address
  *          lines, and its "new release available" notice with its update line, whose fix contradicts the version
  *          `mise.toml` pins) and the blank lines that follow a dropped line, and it prints Stackra's own line with the
- *          API address in place of the runtime's API line. Every other line comes back exactly as it came.
+ *          API address in place of the runtime's API line. A release notice "with security updates" is not dropped but
+ *          reworded as Stackra's own line, so the developer still learns of it (review L5). Every other line comes
+ *          back exactly as it came.
  * Boundary: pure apart from its own state (whether the last printed line was part of the banner). Matches whole lines
  *           only, with terminal colour codes ignored, against the format strings of the pinned runtime (1.58.10), so a
  *           log or error line that merely mentions an address passes. A banner line the runtime changes in a later
@@ -24,9 +26,13 @@ const DROPPED: readonly RegExp[] = [
   /^Encore development server running!$/,
   /^Development Dashboard URL:\s+\S+$/,
   /^MCP SSE URL:\s+\S+$/,
-  /^New Encore release available(?: with security updates)?: \S+ \(you have \S+\)$/,
+  /^New Encore release available: \S+ \(you have \S+\)$/,
   /^Update with: encore version update$/,
 ];
+
+/** The runtime's release notice that carries security fixes; Stackra rewords it instead of dropping it. */
+const SECURITY_LINE =
+  /^New Encore release available with security updates: (\S+) \(you have (\S+)\)$/;
 
 /** The runtime's API line; its address is the one Stackra's own line repeats. */
 const API_LINE = /^Your API is running at:\s+(\S+)$/;
@@ -52,6 +58,12 @@ export function runtimeBannerFilter(): ToolOutputFilter {
     if (api !== null) {
       inBanner = true;
       return `stackra dev: the API is running at ${api[1]}`;
+    }
+    const security = SECURITY_LINE.exec(text);
+    if (security !== null) {
+      inBanner = true;
+      // The update command the runtime names would break the version mise.toml pins: upgrading Stackra moves the pin.
+      return `stackra dev: the service runtime has a security release (${security[1]}, you have ${security[2]}): upgrade Stackra to take it`;
     }
     if (DROPPED.some((pattern) => pattern.test(text))) {
       inBanner = true;

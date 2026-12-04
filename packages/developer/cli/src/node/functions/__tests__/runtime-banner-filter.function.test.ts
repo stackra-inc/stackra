@@ -4,7 +4,8 @@
  *          its dashboard and MCP lines and its update notice, prints Stackra's API line with the runtime's address in
  *          place of the runtime's own, and names the runtime nowhere; every log and error line, blank lines between
  *          them and a line that only resembles the banner come back exactly as written; colour codes do not hide a
- *          banner line; each call makes a filter with its own state.
+ *          banner line; each call makes a filter with its own state; a release notice with security updates is
+ *          reworded as Stackra's own line, never dropped (review L5).
  * Boundary: test only; pure, no process is started.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); plan item A48 (2026-12-04 amendment, step C).
@@ -55,5 +56,16 @@ describe("runtimeBannerFilter", () => {
     expect(first("  Encore development server running!")).toBeUndefined();
     // A new filter has seen no banner yet, so a blank line is kept.
     expect(runtimeBannerFilter()("")).toBe("");
+  });
+
+  it("rewords a release notice with security updates instead of dropping it", () => {
+    const filter = runtimeBannerFilter();
+    expect(
+      filter("  New Encore release available with security updates: v1.59.1 (you have v1.58.10)"),
+    ).toBe(
+      "stackra dev: the service runtime has a security release (v1.59.1, you have v1.58.10): upgrade Stackra to take it",
+    );
+    // Its update line, which would break the pinned version, still goes.
+    expect(filter("  Update with: encore version update")).toBeUndefined();
   });
 });
