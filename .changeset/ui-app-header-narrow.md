@@ -13,5 +13,6 @@ shrinks. At 375 px with breadcrumbs, a search and two actions the bar no longer 
 the bar and the search keeps a usable width. The start button is never narrower than before: with three actions on a
 320 px bar it can still be as narrow as 2 px, as it already could. Breadcrumbs as a title wrap onto more lines on a narrow
 bar, so the bar can grow taller, until `Breadcrumbs` gets a collapse mode (a follow-up); a bar whose fixed parts alone are
-wider than the bar still overflows. `SiteHeader` keeps its brand on one line (`whitespace-nowrap`). The native
+wider than the bar still overflows. `SiteHeader` keeps its brand on one line (`whitespace-nowrap`), and a plain string
+brand stays semibold, as the string title it was drawn as before; a node brand keeps its own weight. The native
 `AppHeader` is not changed.

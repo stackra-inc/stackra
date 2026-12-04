@@ -6,7 +6,7 @@
  * Boundary: composition of @stackra/ui only; every word comes in props. Every link is @stackra/ui's `Link` (a real
  *           link, so the bar works without script, and a client navigation through the nearest router), with the
  *           kit's focus ring; the section links scroll sideways on a narrow screen rather than hide. It draws outside
- *           the ruled column.
+ *           the ruled column. The brand stays on one line; a plain string brand is semibold, a node keeps its own weight.
  * Runtime: browser
  * Governing contract: ADR 0504 (module UI kits); ADR 0165 (UI through @stackra/ui); ADR 0060 (RTL); WCAG 2.2 SC
  *                     2.4.7; STA-2041.
@@ -49,9 +49,15 @@ export function SiteHeader({
   return (
     <AppHeader
       variant="transparent"
-      // A node title may shrink to its narrowest content (STA-3103): keep a text brand on one line.
+      // A node title may shrink to its narrowest content (STA-3103): keep a text brand on one line. A plain string
+      // brand keeps the semibold weight AppHeader gave a string title before it was wrapped here.
       title={
-        <span data-slot="site-header-brand" className="whitespace-nowrap">
+        <span
+          data-slot="site-header-brand"
+          className={
+            typeof brand === "string" ? "whitespace-nowrap font-semibold" : "whitespace-nowrap"
+          }
+        >
           {brand}
         </span>
       }

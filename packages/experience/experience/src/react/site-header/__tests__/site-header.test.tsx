@@ -3,7 +3,8 @@
  * Purpose: proves the SiteHeader is the banner landmark on AppHeader's transparent variant, with a named `nav` of
  *          the section links, the docs search, the ask-AI and code host links and the app's switchers, every link a
  *          real anchor reachable in order from the keyboard; that it keeps its order in Arabic; that its brand
- *          stays on one line (STA-3103); and that it draws everything at once at every motion level.
+ *          stays on one line (STA-3103), semibold when it is plain text; and that it draws everything at once at
+ *          every motion level.
  * Boundary: unit tier, jsdom, the real @stackra/ui components; matchMedia is a stand-in, and the locale and the
  *           motion level come from `DesignSystemProvider`.
  * Runtime: node (vitest)
@@ -111,6 +112,33 @@ describe("SiteHeader", () => {
       .getByRole("link", { name: "Figentra Geo" })
       .closest("[data-slot='site-header-brand']");
     expect(wrapper?.className.split(" ")).toContain("whitespace-nowrap");
+  });
+
+  it("keeps a plain string brand semibold, as AppHeader drew a string title before STA-3103", () => {
+    render(
+      <SiteHeader
+        brand="Figentra Geo"
+        links={[{ label: "Docs", href: "/docs" }]}
+        docsSearch={{ label: "Search docs", href: "/docs/search" }}
+      />,
+    );
+    const classes = screen.getByText("Figentra Geo").className.split(" ");
+    expect(classes).toContain("font-semibold");
+    expect(classes).toContain("whitespace-nowrap");
+  });
+
+  it("leaves the weight of a node brand to the node", () => {
+    render(
+      <SiteHeader
+        brand={<a href="/">Figentra Geo</a>}
+        links={[{ label: "Docs", href: "/docs" }]}
+        docsSearch={{ label: "Search docs", href: "/docs/search" }}
+      />,
+    );
+    const wrapper = screen
+      .getByRole("link", { name: "Figentra Geo" })
+      .closest("[data-slot='site-header-brand']");
+    expect(wrapper?.className.split(" ")).not.toContain("font-semibold");
   });
 
   it("keeps the same order in Arabic, where the bar mirrors through its layout", () => {
