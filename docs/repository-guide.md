@@ -16,19 +16,20 @@ OS and relicensed to MIT on port ([ADR 0084](../apps/docs/src/docs/adr/0084-fige
 
 ## Repository map
 
-| Path                                                   | Holds                                                                                               |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| [`apps/`](../apps)                                     | `@figentra/console` (web), `@figentra/mobile` (Expo), `@figentra/docs` (Mintlify docs and the ADRs) |
-| [`packages/<category>/<name>`](../packages)            | `@stackra/<name>` libraries, one folder per category (foundation, application, communication, …)    |
-| [`packages/tooling/`](../packages/tooling)             | `@stackra/{typescript,oxlint,vitest,tsdown}-config` presets every member extends                    |
-| [`services/`](../services)                             | `@figentra/service-<name>` reference services (`example`, `health`), plain TypeScript               |
-| [`tools/scripts/`](../tools/scripts)                   | the repository scripts behind `pnpm validate`, `pnpm new`, `pnpm linear` and agent sync             |
-| [`tools/scaffold/`](../tools/scaffold)                 | the templates `pnpm new` renders                                                                    |
-| [`.agents/`](../.agents)                               | the source of every AI artifact: rules, agents, hooks and skills                                    |
-| [`.claude/`](../.claude), [`.opencode/`](../.opencode) | what Claude Code and OpenCode read, mostly projected from `.agents/` by `pnpm agents:sync`          |
-| [`.github/`](../.github)                               | CI (the `Quality Gate`), release and Linear sync workflows, the PR template, CODEOWNERS             |
-| [`.changeset/`](../.changeset)                         | pending changesets for package releases                                                             |
-| `.notes/`                                              | a private git submodule for the owner only; excluded from every check                               |
+| Path                                                   | Holds                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| [`apps/`](../apps)                                     | `@figentra/mobile` (Expo), `@figentra/playground` (web), `@figentra/docs` (Mintlify docs and the ADRs) |
+| [`templates/`](../templates)                           | `@stackra/stackra-console`, the console shell line `stackra/console@0`                                 |
+| [`packages/<category>/<name>`](../packages)            | `@stackra/<name>` libraries, one folder per category (foundation, application, communication, …)       |
+| [`packages/tooling/`](../packages/tooling)             | `@stackra/{typescript,oxlint,vitest,tsdown}-config` presets every member extends                       |
+| [`services/`](../services)                             | `@figentra/service-<name>` reference services (`example`, `health`), plain TypeScript                  |
+| [`tools/scripts/`](../tools/scripts)                   | the repository scripts behind `pnpm validate`, `pnpm new`, `pnpm linear` and agent sync                |
+| [`tools/scaffold/`](../tools/scaffold)                 | the templates `pnpm new` renders                                                                       |
+| [`.agents/`](../.agents)                               | the source of every AI artifact: rules, agents, hooks and skills                                       |
+| [`.claude/`](../.claude), [`.opencode/`](../.opencode) | what Claude Code and OpenCode read, mostly projected from `.agents/` by `pnpm agents:sync`             |
+| [`.github/`](../.github)                               | CI (the `Quality Gate`), release and Linear sync workflows, the PR template, CODEOWNERS                |
+| [`.changeset/`](../.changeset)                         | pending changesets for package releases                                                                |
+| `.notes/`                                              | a private git submodule for the owner only; excluded from every check                                  |
 
 Root configuration: `pnpm-workspace.yaml` (members and version catalogs), `turbo.jsonc` (tasks and tier tags),
 `mise.toml` (toolchain), `lefthook.yml` (git hooks), `.commitlintrc.yaml`, `.oxlintrc.jsonc`, `.oxfmtrc.jsonc`,

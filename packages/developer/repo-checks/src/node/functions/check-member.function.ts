@@ -73,7 +73,7 @@ export function checkMember(member: {
   const tier = tierFor(dir);
   if (tier === null) return out;
   if (tier === "unknown")
-    out.push("not under apps/*, packages/<category>/<name>, services/* or workers/*");
+    out.push("not under apps/*, packages/<category>/<name>, services/*, templates/* or workers/*");
   if (!turbo) out.push("turbo.jsonc missing");
   else {
     if (!turbo.extends?.includes("//")) out.push('turbo.jsonc does not extend "//"');

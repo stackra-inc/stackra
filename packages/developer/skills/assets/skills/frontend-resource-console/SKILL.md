@@ -91,5 +91,5 @@ export class OrderResource extends Resource(Order, {
 
 ## Check
 
-`pnpm --filter @figentra/console test typecheck build`, then `pnpm verify`. Review: `design-brand-reviewer`,
+`pnpm --filter <the package with the ./console export> test typecheck build`, then `pnpm verify`. Review: `design-brand-reviewer`,
 `accessibility-reviewer`, `performance-reviewer`.

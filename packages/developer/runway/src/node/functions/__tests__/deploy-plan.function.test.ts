@@ -84,7 +84,7 @@ describe("deployPlan", () => {
     ]);
     expect(new Set(runways.members.map((m) => m.member))).toEqual(
       new Set([
-        "console",
+        // apps/console is gone: the console is the stackra/console@0 line in templates/ (A50, ADR 0515).
         "docs",
         "mobile",
         "playground",

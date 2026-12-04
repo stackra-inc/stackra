@@ -5,8 +5,9 @@
  *          lint fixtures are exempt.
  * Boundary: pure.
  * Runtime: node
- * Governing contract: ADR 0233; ADR 0421 (decision 2: a plugin loaded from source imports values by `./x.ts`); the
- *                     owner's ruling of 2026-12-04 (the spec checks, once loaded by plain Node, left with the spec gate).
+ * Governing contract: ADR 0233; ADR 0421 (decision 2: a plugin loaded from source imports values by `./x.ts`); ADR 0441
+ *                     amendment of 2026-12-04 (a shell line under templates/ is member source); the owner's ruling
+ *                     of 2026-12-04 (the spec checks, once loaded by plain Node, left with the spec gate).
  */
 
 /**
@@ -26,7 +27,7 @@ const IMPORTS_EXEMPT =
  */
 export function isMemberSource(path: string): boolean {
   return (
-    /^(?:apps|packages|services|workers|tools\/scaffold\/templates)\/.+\.(?:ts|tsx|mts)$/.test(
+    /^(?:apps|packages|services|templates|workers|tools\/scaffold\/templates)\/.+\.(?:ts|tsx|mts)$/.test(
       path,
     ) && !IMPORTS_EXEMPT.test(path)
   );

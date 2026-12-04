@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+Stackra file contract:
+Purpose: the console shell's page for `vite` and the built preview: the root element and the entry. The edge, a static
+         surface's build or the dev server writes the served page from `dist/shell.json` instead, with the import map
+         and the startup record; this one runs the shell alone.
+Boundary: no product identity (the title, the manifest and the favicon are the tenant's at run time).
+Runtime: browser
+Governing contract: ADR 0436 (decision 4, amendment of 2026-12-04); ADR 0437 (decisions 2.5 and 3).
+-->
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Console</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#F5F6F3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0B0D0F" media="(prefers-color-scheme: dark)" />
+    <script>
+      // The stored light or dark choice before the first paint, so the page never flashes the other scheme.
+      try {
+        var t = localStorage.getItem("heroui-theme");
+        if (t !== "light" && t !== "dark")
+          t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.classList.add(t);
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="bg-background text-foreground">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

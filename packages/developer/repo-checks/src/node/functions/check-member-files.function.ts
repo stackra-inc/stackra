@@ -33,8 +33,11 @@ export function checkMemberFiles(member: {
   const out: string[] = [];
   // ADR 0195 decision 7: @stackra/* is MIT with a LICENSE; @figentra/* apps and services are UNLICENSED with none.
   // A docs package (ADR 0514 decision 10) is a product's own content, licensed like its apps.
+  // A shell line under templates/ is an app by tier but published with core under MIT (ADR 0481, amended 2026-12-04).
+  const line = dir.startsWith("templates/");
   const unlicensed =
-    ["tier:app", "tier:service"].includes(tierFor(dir) ?? "") || pkg.stackra?.kind === "docs";
+    (["tier:app", "tier:service"].includes(tierFor(dir) ?? "") && !line) ||
+    pkg.stackra?.kind === "docs";
   for (const f of ["README.md", "AGENTS.md", "CHANGELOG.md", ...(unlicensed ? [] : ["LICENSE"])])
     if (!files.includes(f)) out.push(`${f} missing`);
   if (files.includes("AGENTS.md") && !/^## PII/m.test(agents ?? ""))

@@ -791,30 +791,6 @@ importers:
         specifier: 'catalog:'
         version: 2.9.1
 
-  apps/console:
-    devDependencies:
-      '@stackra/tsdown-config':
-        specifier: workspace:*
-        version: link:../../packages/tooling/tsdown
-      '@stackra/typescript-config':
-        specifier: workspace:*
-        version: link:../../packages/tooling/typescript
-      '@types/node':
-        specifier: 'catalog:'
-        version: 26.6.4
-      oxfmt:
-        specifier: catalog:quality
-        version: 0.71.0
-      oxlint:
-        specifier: catalog:quality
-        version: 1.86.0
-      tsdown:
-        specifier: catalog:build
-        version: 0.23.1(oxc-resolver@11.24.2)(typescript@7.0.2)
-      typescript:
-        specifier: catalog:build
-        version: 7.0.2
-
   apps/docs:
     dependencies:
       '@stackra/gen':
@@ -9982,6 +9958,118 @@ importers:
       typescript:
         specifier: catalog:build
         version: 7.0.2
+
+  templates/console:
+    dependencies:
+      '@heroui/react':
+        specifier: catalog:frontend
+        version: 3.2.7(@internationalized/date@3.12.4)(@react-aria/ssr@3.10.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@react-aria/utils@3.34.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@react-spectrum/provider@3.11.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-aria-components@1.22.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-aria@3.53.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
+      '@heroui/styles':
+        specifier: catalog:frontend
+        version: 3.2.7(tailwind-merge@3.7.0)(tailwindcss@4.3.3)
+      '@internationalized/date':
+        specifier: catalog:frontend
+        version: 3.12.4
+      '@stackra/clients':
+        specifier: workspace:*
+        version: link:../../packages/application/clients
+      '@stackra/experience':
+        specifier: workspace:*
+        version: link:../../packages/experience/experience
+      '@stackra/i18n':
+        specifier: workspace:*
+        version: link:../../packages/foundation/i18n
+      '@stackra/navigation':
+        specifier: workspace:*
+        version: link:../../packages/experience/navigation
+      '@stackra/panel':
+        specifier: workspace:*
+        version: link:../../packages/experience/panel
+      '@stackra/query':
+        specifier: workspace:*
+        version: link:../../packages/state/query
+      '@stackra/tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-system/tokens
+      '@stackra/ui':
+        specifier: workspace:*
+        version: link:../../packages/design-system/ui
+      lucide-react:
+        specifier: catalog:frontend
+        version: 1.54.0(@types/react@19.3.0)(react@19.3.0)
+      motion:
+        specifier: catalog:frontend
+        version: 12.43.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react:
+        specifier: catalog:frontend
+        version: 19.3.0
+      react-aria:
+        specifier: catalog:frontend
+        version: 3.53.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react-aria-components:
+        specifier: catalog:frontend
+        version: 1.22.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react-dom:
+        specifier: catalog:frontend
+        version: 19.3.0(react@19.3.0)
+      react-hook-form:
+        specifier: catalog:frontend
+        version: 7.89.0(@types/react@19.3.0)(react@19.3.0)
+      react-router:
+        specifier: catalog:frontend
+        version: 7.18.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      recharts:
+        specifier: catalog:frontend
+        version: 3.10.1(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-is@19.3.1)(react@19.3.0)(redux@5.0.1)
+    devDependencies:
+      '@stackra/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/tooling/typescript
+      '@stackra/vitest-config':
+        specifier: workspace:*
+        version: link:../../packages/tooling/vitest
+      '@tailwindcss/vite':
+        specifier: catalog:frontend
+        version: 4.3.3(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
+      '@testing-library/dom':
+        specifier: catalog:frontend
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: catalog:frontend
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.4
+      '@types/react':
+        specifier: catalog:frontend
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: catalog:frontend
+        version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: catalog:frontend
+        version: 6.1.1(babel-plugin-react-compiler@1.0.0)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
+      jsdom:
+        specifier: catalog:frontend
+        version: 30.1.0(@noble/hashes@1.8.0)
+      oxfmt:
+        specifier: catalog:quality
+        version: 0.71.0
+      oxlint:
+        specifier: catalog:quality
+        version: 1.86.0
+      tailwindcss:
+        specifier: catalog:frontend
+        version: 4.3.3
+      typescript:
+        specifier: catalog:build
+        version: 7.0.2
+      vite:
+        specifier: catalog:frontend
+        version: 8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
+      vitest:
+        specifier: catalog:quality
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.4)(jsdom@30.1.0(@noble/hashes@1.8.0))(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
   workers/edge:
     devDependencies:
@@ -27701,6 +27789,13 @@ snapshots:
       tailwindcss: 4.3.3
       vite: 8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
 
+  '@tailwindcss/vite@4.3.3(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))':
+    dependencies:
+      '@tailwindcss/node': 4.3.3
+      '@tailwindcss/oxide': 4.3.3
+      tailwindcss: 4.3.3
+      vite: 8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
+
   '@tanstack/hotkeys@0.11.0':
     dependencies:
       '@tanstack/store': 0.11.2
@@ -28432,6 +28527,13 @@ snapshots:
     dependencies:
       '@rolldown/pluginutils': 1.0.1
       vite: 8.3.3(@types/node@26.6.4)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
+    optionalDependencies:
+      babel-plugin-react-compiler: 1.0.0
+
+  '@vitejs/plugin-react@6.1.1(babel-plugin-react-compiler@1.0.0)(vite@8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))':
+    dependencies:
+      '@rolldown/pluginutils': 1.0.1
+      vite: 8.3.3(@types/node@26.6.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1)
     optionalDependencies:
       babel-plugin-react-compiler: 1.0.0
 

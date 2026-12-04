@@ -2,7 +2,7 @@
 # Purpose: pnpm workspace membership plus the version catalogs every member's `catalog:`/`catalog:<name>`
 #          references resolve against. A member's package.json never carries a literal version — it names a
 #          catalog, so one bump here moves the whole repo. `pnpm validate` fails on any other specifier.
-# Scope: every member under apps/*, packages/<category>/<name>, services/*, workers/*.
+# Scope: every member under apps/*, packages/<category>/<name>, services/*, templates/*, workers/*.
 # Owner: release-operations (the owner reviews catalog changes)
 # Secrets: forbidden
 # Changed: stackra-90 (2026-10-28) dropped the catalogs, peer copies and builds only @stackra-pro/ui used (ADR 0461).
@@ -10,6 +10,9 @@ packages:
   - apps/*
   - packages/*/*
   - services/*
+  # Stackra's shell lines (ADR 0441 amendment of 2026-12-04): `templates/console` is `@stackra/stackra-console`, the
+  # `stackra/console@0` line, published with every core release.
+  - templates/*
   # Cloudflare Worker members (ADR 0284): deployed, tier:app.
   - workers/*
 

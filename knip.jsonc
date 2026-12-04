@@ -243,6 +243,26 @@
       ],
       "project": ["src/**/*.{ts,tsx}"],
     },
+    "templates/console": {
+      // The console shell line (ADR 0436 amendment of 2026-12-04). Its Vite config and browser entry are found by
+      // knip's Vite plugin; the service worker is served as a file; each component folder's entry is the component's
+      // public face (its props type included), as in every core component folder.
+      "entry": ["public/sw.js", "src/components/*/index.ts"],
+      "project": ["src/**/*.{ts,tsx}"],
+      // Shared through the import map: `src/constants/shared-modules.constant.ts` names them as string specifiers,
+      // `shellBuild` builds each into an entry, and the app's bundles import them; no line source imports them. The
+      // stylesheet packages are imported by `src/styles/app.css`, which knip does not follow.
+      "ignoreDependencies": [
+        "@heroui/styles",
+        "@stackra/clients",
+        "@stackra/experience",
+        "@stackra/i18n",
+        "@stackra/navigation",
+        "@stackra/panel",
+        "@stackra/query",
+        "@stackra/tokens",
+      ],
+    },
     "apps/mobile": {
       // The design-system review area is reached through `__DEV__ ? require(...)` in the tab navigator, which knip
       // does not trace; these are its entry files.

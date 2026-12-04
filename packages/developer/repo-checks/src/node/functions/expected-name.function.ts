@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `expectedName(dir)`, the npm name a member's placement implies: packages @stackra/<name>, apps @figentra/<dir>,
- *          services @figentra/service-<dir>, workers @figentra/worker-<dir>.
+ *          services @figentra/service-<dir>, workers @figentra/worker-<dir>, Stackra's shell lines (templates/<name>)
+ *          @stackra/stackra-<name>, the `stackra/<name>` line.
  * Boundary: pure.
  * Runtime: node
- * Governing contract: ADR 0284 (workers); ADR 0461 (no `@stackra-pro` member here).
+ * Governing contract: ADR 0284 (workers); ADR 0461 (no `@stackra-pro` member here); ADR 0441 and 0481 (amended
+ *                     2026-12-04: a line `<owner>/<name>` is the npm package `<scope>/<owner>-<name>`).
  */
 
 /**
@@ -19,6 +21,8 @@ export function expectedName(dir: string): string | null {
   if (dir.startsWith("apps/")) return `@figentra/${base}`;
   if (dir.startsWith("services/")) return `@figentra/service-${base}`;
   if (dir.startsWith("workers/")) return `@figentra/worker-${base}`;
+  // ADR 0481 (amended 2026-12-04): templates/console is the line stackra/console, published as @stackra/stackra-console.
+  if (dir.startsWith("templates/")) return `@stackra/stackra-${base}`;
   if (dir.startsWith("packages/tooling/")) return `@stackra/${base}-config`;
   if (dir.startsWith("packages/")) return `@stackra/${base}`;
   return null;

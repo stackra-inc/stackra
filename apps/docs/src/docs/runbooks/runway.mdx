@@ -47,7 +47,7 @@ amendment of 2026-11-03). Never edit the generated entries: change the runway an
   `surfaces`. The member's `dev` script must listen on its runway port; gen passes no port to it. Worktree lanes
   (`environments.dev.lanes`) are not applied: the file holds lane 0.
 - A member without a dev port in its runway is not listed: services (their Encore dev command waits for gen) and
-  `apps/console` today.
+  the console line `templates/console` today.
 - `stackra validate --repository` refuses a generated file that differs from what gen writes (parsed JSON, so oxfmt's
   layout never counts) and two servers on one port; `stackra gen --check` fails on a stale file. In `.vscode/tasks.json`
   gen owns only the `dev: …` tasks and keeps the others and the comment lines at the top.

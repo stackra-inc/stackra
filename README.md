@@ -75,7 +75,8 @@ says what is missing. Full steps: [quickstart](apps/docs/src/docs/quickstart.mdx
 
 | Path                         | Holds                                                                                   |
 | ---------------------------- | --------------------------------------------------------------------------------------- |
-| `apps/`                      | `@figentra/console`, `@figentra/mobile`, `@figentra/playground` and `@figentra/docs`    |
+| `apps/`                      | `@figentra/mobile`, `@figentra/playground` and `@figentra/docs`                         |
+| `templates/`                 | the shell lines: `@stackra/stackra-console` is `stackra/console@0`                      |
 | `packages/<category>/<name>` | the `@stackra/<name>` libraries; `packages/tooling/` holds the config presets           |
 | `services/`                  | `@figentra/service-<name>` reference services, plain TypeScript                         |
 | `workers/`                   | `@figentra/worker-<name>` Cloudflare Workers (`static`, static.stackra.figentra.com)    |

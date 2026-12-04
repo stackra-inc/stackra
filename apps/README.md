@@ -1,11 +1,11 @@
 # `apps/`
 
 The deployable front ends, one workspace member each, tagged `tier:app`. They are reference apps that prove the
-packages, not products ([ADR 0075](docs/src/adr/0075-stackra-ships-packages-figentra-os-ships-services.mdx)).
+packages, not products ([ADR 0075](docs/src/adr/0075-stackra-ships-packages-figentra-os-ships-services.mdx)). The
+web console is not an app here: it is the `stackra/console@0` shell line in `../templates/console`.
 
 | App                  | Package             | What it is                                                                                 | Run            |
 | -------------------- | ------------------- | ------------------------------------------------------------------------------------------ | -------------- |
-| [`console`](console) | `@figentra/console` | the operator and admin web console; for now a single `src/main.ts` entry                   | `pnpm console` |
 | [`mobile`](mobile)   | `@figentra/mobile`  | the iOS and Android app: Expo SDK 57, code-based React Navigation, HeroUI Native + Uniwind | `pnpm mobile`  |
 | [`docs`](docs)       | `@figentra/docs`    | the Mintlify documentation site, including every ADR (`src/adr`)                           | `pnpm docs`    |
 

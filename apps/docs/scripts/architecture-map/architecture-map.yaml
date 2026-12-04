@@ -34,37 +34,37 @@ layout:
   gapX: 30
   gapY: 80
 components:
-  - id: apps-console
-    type: frontend
-    label: console
-    sublabel: node
-    tag: "@figentra/console"
-    row: 0
-    col: 0
-    size: &a1
-      - 200
-      - 64
   - id: apps-docs
     type: frontend
     label: docs
     sublabel: browser
     tag: "@figentra/docs"
     row: 0
-    col: 1
-    size: *a1
+    col: 0
+    size: &a1
+      - 200
+      - 64
   - id: apps-mobile
     type: frontend
     label: mobile
     sublabel: react-native
     tag: "@figentra/mobile"
     row: 0
-    col: 2
+    col: 1
     size: *a1
   - id: apps-playground
     type: frontend
     label: playground
     sublabel: browser
     tag: "@figentra/playground"
+    row: 0
+    col: 2
+    size: *a1
+  - id: templates-console
+    type: frontend
+    label: stackra-console
+    sublabel: browser, node
+    tag: "@stackra/stackra-console"
     row: 0
     col: 3
     size: *a1
@@ -232,10 +232,10 @@ boundaries:
   - kind: region
     label: tier:app (apps and workers)
     wraps:
-      - apps-console
       - apps-docs
       - apps-mobile
       - apps-playground
+      - templates-console
       - workers-edge
       - workers-registry
       - workers-static
@@ -270,10 +270,10 @@ cards:
   - dot: cyan
     title: tier:app (apps and workers)
     items:
-      - "@figentra/console"
       - "@figentra/docs"
       - "@figentra/mobile"
       - "@figentra/playground"
+      - "@stackra/stackra-console"
       - "@figentra/worker-edge"
       - "@figentra/worker-registry"
       - "@figentra/worker-static"
