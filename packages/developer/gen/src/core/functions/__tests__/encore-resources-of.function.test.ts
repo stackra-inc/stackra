@@ -152,8 +152,8 @@ describe("encoreResourcesOf", () => {
       },
     });
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_name_unknown", "encore.topics.billing.invoice.isued.v2"],
-      ["encore_name_unknown", "encore.keyspaces.billing.sessions"],
+      ["runtime_name_unknown", "encore.topics.billing.invoice.isued.v2"],
+      ["runtime_name_unknown", "encore.keyspaces.billing.sessions"],
     ]);
     expect(errors[0]?.fix).toContain("`billing.invoice.issued.v2`");
   });
@@ -169,10 +169,10 @@ describe("encoreResourcesOf", () => {
       },
     });
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_name_invalid", "encore.subscriptions"],
-      ["encore_name_invalid", "database database"],
-      ["encore_name_invalid", "cron billing.invoice.send_reminders@1"],
-      ["encore_name_invalid", "encore.paths.prefix"],
+      ["runtime_name_invalid", "encore.subscriptions"],
+      ["runtime_name_invalid", "database database"],
+      ["runtime_name_invalid", "cron billing.invoice.send_reminders@1"],
+      ["runtime_name_invalid", "encore.paths.prefix"],
     ]);
   });
 
@@ -180,7 +180,7 @@ describe("encoreResourcesOf", () => {
     const { section, errors } = resourcesOf({ ...BILLING_IR, encoreNotInline: "NAMES" });
     expect(errors.map((error) => [error.code, error.subject, error.message])).toEqual([
       [
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "encore",
         "`encore` must be written inline as static data, but it is `NAMES`",
       ],
@@ -196,7 +196,7 @@ describe("encoreResourcesOf", () => {
     });
     expect(errors.map((error) => [error.code, error.subject, error.message])).toEqual([
       [
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "defineService",
         "the defineService argument must be static data: not static data at offset 3: a shorthand or method property `encore`",
       ],
@@ -210,7 +210,7 @@ describe("encoreResourcesOf", () => {
       encore: { crons: { "billing.invoice.send_reminders@1": "billing-scheduler-schedules" } },
     });
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_name_collision", "cron scheduler-schedules"],
+      ["runtime_name_collision", "cron scheduler-schedules"],
     ]);
   });
 
@@ -277,10 +277,10 @@ describe("encoreResourcesOf", () => {
         encore: { cluster } as unknown as EncoreNames,
       }).errors.map((error) => [error.code, error.subject]);
     expect(refused({ name: "academorix" })).toEqual([
-      ["encore_name_invalid", "encore.cluster.evictionPolicy"],
+      ["runtime_name_invalid", "encore.cluster.evictionPolicy"],
     ]);
     expect(refused({ name: "academorix", evictionPolicy: "evict-all" })).toEqual([
-      ["encore_name_invalid", "encore.cluster.evictionPolicy"],
+      ["runtime_name_invalid", "encore.cluster.evictionPolicy"],
     ]);
     expect(
       refused({
@@ -288,11 +288,11 @@ describe("encoreResourcesOf", () => {
         declared: "elsewhere",
         evictionPolicy: "noeviction",
       }),
-    ).toEqual([["encore_name_invalid", "encore.cluster.evictionPolicy"]]);
+    ).toEqual([["runtime_name_invalid", "encore.cluster.evictionPolicy"]]);
     expect(refused({ name: "academorix", declared: "here" })).toEqual([
-      ["encore_name_invalid", "encore.cluster.declared"],
+      ["runtime_name_invalid", "encore.cluster.declared"],
     ]);
-    expect(refused("academorix")).toEqual([["encore_name_invalid", "encore.cluster"]]);
+    expect(refused("academorix")).toEqual([["runtime_name_invalid", "encore.cluster"]]);
     const [missing] = resourcesOf({
       ...PRODUCER_IR,
       runwayConfig: encoreCache,
@@ -314,8 +314,8 @@ describe("encoreResourcesOf", () => {
       section?.resources.some((row) => ["cluster", "keyspace", "secret"].includes(row.kind)),
     ).toBe(false);
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_name_unknown", "encore.cluster"],
-      ["encore_name_unknown", "encore.secrets.PAY_EVENTS_SIGNING_KEY"],
+      ["runtime_name_unknown", "encore.cluster"],
+      ["runtime_name_unknown", "encore.secrets.PAY_EVENTS_SIGNING_KEY"],
     ]);
     expect(errors[0]?.fix).toContain("config.cache.driver: encore");
   });
@@ -332,9 +332,9 @@ describe("encoreResourcesOf", () => {
       },
     });
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_name_invalid", "keyspace cache.entries"],
-      ["encore_name_invalid", "keyspace cache.sets"],
-      ["encore_name_invalid", "secret PAY_EVENTS_SIGNING_KEY"],
+      ["runtime_name_invalid", "keyspace cache.entries"],
+      ["runtime_name_invalid", "keyspace cache.sets"],
+      ["runtime_name_invalid", "secret PAY_EVENTS_SIGNING_KEY"],
     ]);
   });
 
@@ -419,26 +419,26 @@ describe("encoreResourcesOf", () => {
   it("refuses an app keyspace on a generated subject, not declared elsewhere, or with a bad pattern or cluster (STA-2949)", () => {
     const good = { name: "pay/idem/:op/:key", cluster: "academorix", declared: "elsewhere" };
     expect(appKeyspaceRefusals({ "cache.sets": good })).toEqual([
-      ["encore_name_invalid", "encore.keyspaces.cache.sets"],
+      ["runtime_name_invalid", "encore.keyspaces.cache.sets"],
     ]);
     expect(appKeyspaceRefusals({ idem: { ...good, declared: "here" } })).toEqual([
-      ["encore_name_invalid", "encore.keyspaces.idem.declared"],
+      ["runtime_name_invalid", "encore.keyspaces.idem.declared"],
     ]);
     expect(appKeyspaceRefusals({ idem: { ...good, name: "pay/idem" } })).toEqual([
-      ["encore_name_invalid", "encore.keyspaces.idem.name"],
+      ["runtime_name_invalid", "encore.keyspaces.idem.name"],
     ]);
     expect(appKeyspaceRefusals({ idem: { ...good, cluster: "Academorix" } })).toEqual([
-      ["encore_name_invalid", "encore.keyspaces.idem.cluster"],
+      ["runtime_name_invalid", "encore.keyspaces.idem.cluster"],
     ]);
     // A string keeps naming only the generated keyspaces: any other subject is still unknown.
     expect(appKeyspaceRefusals({ idem: "pay/idem/:key" })).toEqual([
-      ["encore_name_unknown", "encore.keyspaces.idem"],
+      ["runtime_name_unknown", "encore.keyspaces.idem"],
     ]);
   });
 
   it("refuses two keyspaces with one pattern on one cluster, and passes it on two clusters (STA-2949)", () => {
     expect(keyspaceCollisions("academorix")).toEqual([
-      ["encore_name_collision", "keyspace mirror"],
+      ["runtime_name_collision", "keyspace mirror"],
     ]);
     expect(keyspaceCollisions("academorix-strict")).toEqual([]);
   });

@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `encoreHostDependencies(root, host)`, the refusal `encore_host_dependency_missing` for a member of an
+ * Purpose: `encoreHostDependencies(root, host)`, the refusal `host_app_dependency_missing` for a member of an
  *          existing Encore app whose runtime dependencies the app's own package.json does not declare. Encore bundles
  *          the whole app from its folder and leaves every installed package external, so at run time Node resolves
  *          `@stackra/app` and the rest from the app folder, never from the member's `node_modules`: a dependency only
@@ -44,12 +44,12 @@ export function encoreHostDependencies(root: string, host: string): GenError[] {
   const file = relative(root, join(host, "package.json")).split(sep).join("/");
   return [
     {
-      code: "encore_host_dependency_missing",
+      code: "host_app_dependency_missing",
       file,
       line: 0,
       column: 0,
       subject: missing.join(", "),
-      message: `${file} does not declare ${missing.length} runtime dependenc${missing.length === 1 ? "y" : "ies"} of this member (${missing.join(", ")}); Encore runs the app from its folder, so the service would fail to start`,
+      message: `${file} does not declare ${missing.length} runtime dependenc${missing.length === 1 ? "y" : "ies"} of this member (${missing.join(", ")}); the service runtime runs the app from its folder, so the service would fail to start`,
       fix: `add to \`dependencies\` in ${file}: ${missing.map((name) => `"${name}": "${own[name]}"`).join(", ")}, then install`,
     },
   ];

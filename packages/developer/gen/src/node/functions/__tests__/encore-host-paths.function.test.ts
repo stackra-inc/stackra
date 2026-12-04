@@ -4,7 +4,7 @@
  *          member's `#` imports (members in path order, targets relative to the app, a condition object's `node`
  *          target), whichever member runs; a hand-written Encore service, a package, a v2 service and the app's
  *          `node_modules` are not members; an app without tsconfig.json, without `compilerOptions` or with another
- *          `baseUrl` is `encore_host_tsconfig`.
+ *          `baseUrl` is `host_app_tsconfig`.
  * Boundary: test only; writes small trees under `<gen>/.cache/encore-host-paths/` (gitignored).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-11-30); STA-2932.
@@ -119,7 +119,7 @@ describe("encoreHostPaths", () => {
       const { errors, files } = encoreHostPaths(join(host, "sales"), host);
       expect(files).toEqual([]);
       expect(errors.map((error) => [error.code, error.file])).toEqual([
-        ["encore_host_tsconfig", "../tsconfig.json"],
+        ["host_app_tsconfig", "../tsconfig.json"],
       ]);
       expect(errors[0]?.message).toContain(needle);
     }

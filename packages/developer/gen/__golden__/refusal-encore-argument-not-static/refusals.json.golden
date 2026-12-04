@@ -1,7 +1,7 @@
 [
   {
     "member": "services/shop",
-    "code": "encore_name_invalid",
+    "code": "runtime_name_invalid",
     "file": "stackra.config.ts",
     "subject": "defineService"
   }

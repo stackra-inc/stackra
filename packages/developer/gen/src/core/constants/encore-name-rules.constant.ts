@@ -5,7 +5,7 @@
  *          cache keyspace as a key pattern of `/`-joined segments (`:param` or a literal); a keyspace the app declares
  *          itself (`app keyspace`) with any `:param` segments.
  * Boundary: a constant only; read by `encoreResourcesOf`, which refuses a name that breaks its rule
- *           (`encore_name_invalid`) before Encore would at build.
+ *           (`runtime_name_invalid`) before Encore would at build.
  * Runtime: isomorphic
  * Governing contract: ADR 0091 (the generated Encore app); STA-2933; STA-2949.
  */

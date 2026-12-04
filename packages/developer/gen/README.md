@@ -600,14 +600,14 @@ amendment of 2026-11-30; STA-2932). Its full run then:
 
 - writes no `encore.app` of its own: the app's own file is the only one. A member-root
   `encore.app` an earlier run wrote is deleted (`--check` reports it); an authored one is refused as
-  `encore_app_nested`.
+  `service_app_nested`.
 - writes the app's `tsconfig.json` block of `compilerOptions.paths` between two `// stackra gen:` comment lines: every
   Stackra service member's package.json `imports`, the targets relative to the app. Encore's parser resolves `#`
   imports only through the app's root tsconfig `paths`. The rest of the file, comments included, stays the host's. An
   app without a tsconfig.json, without `compilerOptions`, or with a `baseUrl` other than `.` is refused as
-  `encore_host_tsconfig`. Where two members have a file at the same `#` path, the parser reads the first member's; at
+  `host_app_tsconfig`. Where two members have a file at the same `#` path, the parser reads the first member's; at
   run time each member's own `imports` apply.
-- refuses the member as `encore_host_dependency_missing` while the app's package.json does not declare one of its
+- refuses the member as `host_app_dependency_missing` while the app's package.json does not declare one of its
   runtime `dependencies`: Encore bundles the app from its folder and leaves installed packages external, so Node
   resolves them from the app folder at start. The fix names each package with the member's specifier.
 - names every CronJob after the member, for every service: a cron action's derived id is
@@ -618,7 +618,7 @@ amendment of 2026-11-30; STA-2932). Its full run then:
 - treats `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` as committed output, since Encore Cloud builds the
   app from git and runs no gen. `stackra gen --check` fails on a missing file there as on a changed one, on a
   leftover file in `stackra-encore/`, and on a drifted tsconfig block; a write run deletes the leftover. When git
-  ignores any of these files, gen warns `encore_output_ignored`. The app's hand-written services are never touched.
+  ignores any of these files, gen warns `runtime_output_ignored`. The app's hand-written services are never touched.
 
 ### Encore names are locked, and an existing app's names can be adopted
 
@@ -658,20 +658,20 @@ export default defineService({
 Each map is keyed by the subject the manifest records (a wire name, `relay <wire name>`, `queue.<name>`, a locked action
 key, `scheduler-schedules`, a bucket key, `cache.entries` / `cache.sets`, a `@Secret` name). A key that names no
 resource of the service is refused
-(`encore_name_unknown`), a name Encore would refuse or a malformed path root is refused (`encore_name_invalid`), and two
-resources of one kind on one name are refused (`encore_name_collision`). Write `encore` inline: gen reads
+(`runtime_name_unknown`), a name Encore would refuse or a malformed path root is refused (`runtime_name_invalid`), and two
+resources of one kind on one name are refused (`runtime_name_collision`). Write `encore` inline: gen reads
 `stackra.config.ts` without running it, so `encore: NAMES` (a shared or imported constant) is refused
-(`encore_name_invalid`) instead of silently falling back to derived names. The same holds for the whole call: a
+(`runtime_name_invalid`) instead of silently falling back to derived names. The same holds for the whole call: a
 `defineService` argument gen cannot read as static data (a shorthand `{ encore }`, a spread such as
 `{ ...BASE, database: "shop" }`, a call, `defineService(CONFIG)`, a call with a type argument) or an adopted name
 written as a reference (`database: shopDb`, which would read back as its own text) is refused on the `defineService`
-subject (`encore_name_invalid`), never read as `{}`. Adopted rows carry `"adopted": true`. The
+subject (`runtime_name_invalid`), never read as `{}`. Adopted rows carry `"adopted": true`. The
 `adopted-encore-names` golden fixture converts a hand-written app and checks every name and route is unchanged.
 
 An adopted cache cluster states the eviction policy the existing cluster runs with, because gen declares the cluster
 with it: re-declaring an existing `noeviction` cluster (counters, rate limits, one-time codes) as a cache would let
 Redis evict those keys. `cluster: { name: "academorix" }` with no policy, or a bare `cluster: "academorix"`, is refused
-(`encore_name_invalid`). The policy is locked on the manifest's cluster row next to the name, so a changed policy fails
+(`runtime_name_invalid`). The policy is locked on the manifest's cluster row next to the name, so a changed policy fails
 `stackra gen --check` with `identity_changed`. Several services of one Encore app share one cluster by declaring it
 once: one service adopts it with its policy (or the app's own code declares it, as `services/lib/cache-cluster.ts`
 does), and every other adopts it as `cluster: { name: "academorix", declared: "elsewhere" }`, which references it with
@@ -697,8 +697,8 @@ renames them and never refuses them as unknown, with or without the `encore` cac
 `"declared": "elsewhere"` and its `cluster`; its key pattern is locked like any name (a change fails
 `stackra gen --check` with `identity_changed`), while its cluster is recorded, not locked, so a keyspace can move to a
 `noeviction` cluster, starting empty there. One on a generated subject, not `declared: "elsewhere"`, or with a key
-pattern or cluster name Encore refuses is `encore_name_invalid`; two keyspaces with one key pattern on one cluster are
-`encore_name_collision`. A string value still names only the generated keyspaces.
+pattern or cluster name Encore refuses is `runtime_name_invalid`; two keyspaces with one key pattern on one cluster are
+`runtime_name_collision`. A string value still names only the generated keyspaces.
 
 ### Encore cache, secrets and buckets
 
@@ -872,7 +872,7 @@ schema is an interface named by its class; an enum a union alias; a date or publ
 unless required; two schemas of one class name are named with their module first). Neither the wire types nor the
 endpoints carry a comment before them, since Encore prints one in `encore gen client`. Each endpoint calls `answerTyped`
 of `http.ts`: the request Encore received (`currentRequest()`, no body) runs through every `RequestGuard`, the actor is
-the app's verified auth data (`getAuthData()` of `~encore/auth`; the service's `tsconfig.json` maps `"~encore/*": ["./encore.gen/*"]`, as Encore's bundler needs, and gen refuses a typed service without it, `encore_typed_tsconfig_path`) through the named `actor` function (or the auth data's
+the app's verified auth data (`getAuthData()` of `~encore/auth`; the service's `tsconfig.json` maps `"~encore/*": ["./encore.gen/*"]`, as Encore's bundler needs, and gen refuses a typed service without it, `typed_endpoint_tsconfig_path`) through the named `actor` function (or the auth data's
 own `actor` field when none is named), its tenant included, the path parameters win over the parsed input, and
 `serveTypedCall` of `@stackra/app/server` runs the pipeline. A guard refusal or a call with no actor is the generic
 `request_refused` (401 or 403); an anonymous call is a new visitor only where the entry lists the anonymous actor; an
@@ -882,10 +882,10 @@ the code from `ENCORE_ERROR_CODES` and the envelope as its details. Each endpoin
 so Encore sends `private, no-store` on every authenticated answer (ADR 0325 rule 22) and `no-store` on an anonymous one.
 No user token is held for forwarding, and an
 edge-signed body is refused (Encore parsed it). Controllers stay raw. Gen refuses what a typed endpoint cannot carry:
-`encore_typed_stream`, `encore_typed_shape` (a schema no manifest holds, or a non-object input or output),
-`encore_typed_query_shape` (a GET or DELETE field that is an object or a list of objects),
-`encore_typed_reserved_field` (an output field named `cacheControl`), `encore_endpoints_invalid`
-and `encore_actor_unresolved` (`checkEncoreEndpoints`). The `typed-endpoints` golden is the reference output.
+`typed_endpoint_stream`, `typed_endpoint_shape` (a schema no manifest holds, or a non-object input or output),
+`typed_endpoint_query_shape` (a GET or DELETE field that is an object or a list of objects),
+`typed_endpoint_reserved_field` (an output field named `cacheControl`), `service_endpoints_invalid`
+and `endpoint_actor_unresolved` (`checkEncoreEndpoints`). The `typed-endpoints` golden is the reference output.
 
 A typed call fails closed on an API key: `answerTyped` hands the auth data to `serveTypedCall`, which refuses with the
 generic 403 an `api_client` actor or auth data holding `call`, `credential`, `scopes` or `sandbox`

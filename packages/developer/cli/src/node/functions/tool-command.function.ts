@@ -138,7 +138,7 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         return 0;
       }
       if (task === "build" && member.layout === "service") {
-        io.out(`nothing to build in ${cwd}: the engine builds a service at deploy\n`);
+        io.out(`nothing to build in ${cwd}: the service runtime builds a service at deploy\n`);
         return 0;
       }
       // A service's dev run uses the pinned engine: refuse an app pinned to another version before anything starts,

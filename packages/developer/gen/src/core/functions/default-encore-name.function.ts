@@ -82,7 +82,9 @@ export function defaultEncoreName(kind: string, member: string, subject: string)
       return subject;
     }
     default: {
-      throw new RangeError(`defaultEncoreName: gen writes no Encore resource of kind "${kind}"`);
+      throw new RangeError(
+        `defaultEncoreName: gen writes no service-runtime resource of kind "${kind}"`,
+      );
     }
   }
 }

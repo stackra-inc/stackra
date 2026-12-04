@@ -7,9 +7,9 @@
  *          file there, a changed one, a leftover in `stackra-encore/` and a drifted tsconfig block, and a write run
  *          restores them and deletes the leftover gen wrote (its header says so) while an authored file there is kept
  *          and warned as `generated_folder_authored_file`, and the runtime's `.encore/` folders survive (plan item V2); an `encore.app` an earlier run wrote at the member root is reported
- *          and deleted, an authored one is `encore_app_nested`; a runtime dependency the app's package.json leaves out
- *          is `encore_host_dependency_missing`; git ignoring the committed output is the warning
- *          `encore_output_ignored`.
+ *          and deleted, an authored one is `service_app_nested`; a runtime dependency the app's package.json leaves out
+ *          is `host_app_dependency_missing`; git ignoring the committed output is the warning
+ *          `runtime_output_ignored`.
  * Boundary: test only; copies the golden inputs to `.cache/encore-host-app/` (gitignored) and runs gen there; the
  *           ignore case runs `git init` in its own copy.
  * Runtime: node (vitest)
@@ -160,7 +160,7 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
       );
       const refused = await generate(root);
       expect(refused.errors.map((error) => [error.code, error.file])).toEqual([
-        ["encore_app_nested", "encore.app"],
+        ["service_app_nested", "encore.app"],
       ]);
       expect(existsSync(join(root, "encore.app"))).toBe(true);
     },
@@ -179,7 +179,7 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
       writeFileSync(host, JSON.stringify(manifest));
       const refused = await generate(root);
       expect(refused.errors.map((error) => [error.code, error.subject])).toEqual([
-        ["encore_host_dependency_missing", "@stackra/actions"],
+        ["host_app_dependency_missing", "@stackra/actions"],
       ]);
       expect(existsSync(join(root, "stackra-encore"))).toBe(false);
     },
@@ -193,7 +193,7 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
     const ignored = await generate(root);
     expect(ignored.errors).toEqual([]);
     expect((ignored.warnings ?? []).map((warning) => [warning.code, warning.severity])).toEqual([
-      ["encore_output_ignored", "warning"],
+      ["runtime_output_ignored", "warning"],
     ]);
     expect(ignored.warnings?.[0]?.file).toMatch(/^\.stackra\/(?:entry|gen)\//);
 

@@ -11,7 +11,7 @@
  *          `encore.app` in a folder between the member and the repository root, the nearest one) is that app's
  *          service instead: it gets no `encore.app` and needs no runway id, and its file is the app's tsconfig.json
  *          with every Stackra member's `#` imports (`encoreHostPaths`); `host` names the app folder. Such a member's
- *          runtime dependencies must be declared by the app's package.json too (`encore_host_dependency_missing`).
+ *          runtime dependencies must be declared by the app's package.json too (`host_app_dependency_missing`).
  * Boundary: reads only; `generate` writes the file (when its content changes) or reports the refusals.
  *           Their codes and text never name the runtime's vendor (plan item A48): the stray refusal was
  *           `encore_app_stray` before 0.34.0, and the missing-id refusal (`encore_app_missing`) is gone with the key;

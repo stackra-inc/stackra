@@ -107,7 +107,7 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "adopted-encore-names", base: "service", members: ["services/shop"] },
   // A locked database and topic name the service no longer derives: `identity_changed` (STA-2933).
   { name: "refusal-encore-name-changed", base: "service", members: ["services/shop"] },
-  // `encore` written as a reference, not inline: `encore_name_invalid` on a first conversion, nothing written (STA-2933).
+  // `encore` written as a reference, not inline: `runtime_name_invalid` on a first conversion, nothing written (STA-2933).
   { name: "refusal-encore-name-not-inline", base: "service", members: ["services/shop"] },
   // The shop on the Encore cache driver, with @Secret fields and two buckets, some names adopted (STA-2935).
   { name: "encore-resources", base: "service", members: ["services/shop"] },
@@ -118,7 +118,7 @@ const FIXTURES: readonly GoldenFixture[] = [
     base: "encore-resources",
     members: ["services/shop", "services/billing"],
   },
-  // `defineService({ encore })` as a shorthand: the argument is not static data, so `encore_name_invalid` on the whole
+  // `defineService({ encore })` as a shorthand: the argument is not static data, so `runtime_name_invalid` on the whole
   // call, never read as `{}` with derived names; nothing written (STA-2933).
   { name: "refusal-encore-argument-not-static", base: "service", members: ["services/shop"] },
   // A second action on the derived route's shape: `endpoint_collision` for both, nothing written (STA-340).

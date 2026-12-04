@@ -27,13 +27,13 @@
  *           repository root (`service_app_stray`, STA-1322).
  *           A service inside an existing Encore app (an `encore.app` between it and the repository root, STA-2932) is
  *           that app's service: it gets no `encore.app` (a leftover one of gen's is deleted, any other is refused as
- *           `encore_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
+ *           `service_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
  *           imports, its `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` files are committed, so `--check`
  *           fails on a missing one as on a changed one, and a file left in `stackra-encore/` that this run did not
  *           produce is deleted (reported by `--check`) when its header says gen wrote it; any other file there is kept
  *           and named in the warning `generated_folder_authored_file` (plan item V2: gen deletes only what it wrote, so
  *           the runtime's `.encore/` identity folder is never touched); git ignoring one of them is the warning
- *           `encore_output_ignored`.
+ *           `runtime_output_ignored`.
  *           A service's full run also refuses a job queue its `runway.yaml` leaves out of an environment
  *           (`queue_unprovisioned`, STA-1727).
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
@@ -270,7 +270,7 @@ function staleEncore(
         "generated_folder_authored_file",
         path,
         `${path} sits in a folder gen writes, but gen did not write it, so gen keeps it`,
-        `move ${path} out of ${ENCORE_SERVICES_DIR}/ (gen owns that folder), or delete it if it is a leftover`,
+        `move ${path} out of gen's service-runtime folder (gen owns it), or delete it if it is a leftover`,
       ),
       severity: "warning",
     }));
@@ -391,9 +391,9 @@ export async function generate(
     !isGeneratedApp(readFileSync(join(root, "encore.app"), "utf8"))
       ? [
           refusal(
-            "encore_app_nested",
+            "service_app_nested",
             "encore.app",
-            "an authored encore.app sits at the member root inside an existing Encore app, so Encore would see two apps",
+            "an authored encore.app sits at the member root inside an existing app, so the service runtime would see two apps",
             "move its settings into the app's own encore.app and delete this one",
           ),
         ]

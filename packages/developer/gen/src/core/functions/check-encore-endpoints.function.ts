@@ -1,17 +1,17 @@
 /**
  * Stackra file contract:
  * Purpose: `checkEncoreEndpoints`, the refusals of a service's `encore.endpoints` section (STA-2934):
- *          `encore_endpoints_invalid` (the section on a member that is not a service, a mode that is not an
+ *          `service_endpoints_invalid` (the section on a member that is not a service, a mode that is not an
  *          `EncoreEndpointMode` case, an `actor` that is not `{ from, name }` with an identifier name, `keyFields` that are
  *          not a list of identifiers, or an `actor` in
- *          raw mode, where nothing reads it), `encore_actor_unresolved` (an `actor` whose `from` is one of the member's
- *          own `#` specifiers but whose file does not export `name`), `encore_typed_tsconfig_path` (a typed service whose
+ *          raw mode, where nothing reads it), `endpoint_actor_unresolved` (an `actor` whose `from` is one of the member's
+ *          own `#` specifiers but whose file does not export `name`), `typed_endpoint_tsconfig_path` (a typed service whose
  *          tsconfig.json does not map `~encore/*` to `./encore.gen/*`), and, in typed mode, for each action or query the
- *          endpoints file adapts: `encore_typed_stream` (a `stream: true` call, which a typed Encore endpoint cannot
- *          answer), `encore_typed_shape` (an input or output schema reference no manifest holds, or an input or output
- *          that is not an object, which Encore refuses as a request or response type), `encore_typed_query_shape`
+ *          endpoints file adapts: `typed_endpoint_stream` (a `stream: true` call, which a typed Encore endpoint cannot
+ *          answer), `typed_endpoint_shape` (an input or output schema reference no manifest holds, or an input or output
+ *          that is not an object, which Encore refuses as a request or response type), `typed_endpoint_query_shape`
  *          (a GET or DELETE input field that is an object or a list of objects, which Encore cannot read from a query
- *          string) and `encore_typed_reserved_field` (an output field named `cacheControl`, the field the generated
+ *          string) and `typed_endpoint_reserved_field` (an output field named `cacheControl`, the field the generated
  *          answer type declares as the `Cache-Control` header).
  * Boundary: pure; reads the IR's `encoreEndpoints`, its files' exports and the built manifest (entries and schemas,
  *           a hosted package's from its manifest). Runs in the full pass beside the other whole-member checks. Raw mode
@@ -52,9 +52,9 @@ function refusal(
   return { code, file, line: 0, column: 0, subject, message, fix };
 }
 
-/** One `encore_endpoints_invalid` refusal of the section. */
+/** One `service_endpoints_invalid` refusal of the section. */
 function invalid(message: string, fix: string): GenError {
-  return refusal("encore_endpoints_invalid", CONFIG_FILE, "encore.endpoints", message, fix);
+  return refusal("service_endpoints_invalid", CONFIG_FILE, "encore.endpoints", message, fix);
 }
 
 /** `node`, followed through `$ref`s into `schemas` (at most a few hops, so a cycle ends). */
@@ -93,7 +93,7 @@ function isNested(field: unknown, schemas: Readonly<Record<string, unknown>>): b
  * @param ir - the member read by discovery.
  * @param manifest - the manifest built from `ir`.
  * @example
- * checkEncoreEndpoints(ir, manifest).map((error) => error.code); // ["encore_typed_stream"]
+ * checkEncoreEndpoints(ir, manifest).map((error) => error.code); // ["typed_endpoint_stream"]
  */
 export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): GenError[] {
   const section = ir.encoreEndpoints;
@@ -102,7 +102,7 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
   if (ir.layout !== "service")
     return [
       invalid(
-        `a ${ir.layout} has no Encore endpoints, so it cannot set encore.endpoints`,
+        `a ${ir.layout} has no service endpoints, so it cannot set encore.endpoints`,
         "remove the encore section; only defineService takes it",
       ),
     ];
@@ -156,7 +156,7 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
     )
       errors.push(
         refusal(
-          "encore_actor_unresolved",
+          "endpoint_actor_unresolved",
           CONFIG_FILE,
           "encore.endpoints.actor",
           `no file of the member at ${from} exports ${name}`,
@@ -168,10 +168,10 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
   if (section.encorePath !== true)
     errors.push(
       refusal(
-        "encore_typed_tsconfig_path",
+        "typed_endpoint_tsconfig_path",
         "tsconfig.json",
         "compilerOptions.paths",
-        "a typed service's generated http.ts imports ~encore/auth, which Encore's bundler resolves only through a tsconfig path",
+        "a typed service's generated http.ts imports ~encore/auth, which the service runtime's bundler resolves only through a tsconfig path",
         'add "~encore/*": ["./encore.gen/*"] to compilerOptions.paths of tsconfig.json (stackra encore:prepare keeps it)',
       ),
     );
@@ -182,10 +182,10 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
     if (entry["stream"] === true)
       errors.push(
         refusal(
-          "encore_typed_stream",
+          "typed_endpoint_stream",
           file,
           key,
-          `${key} declares stream: true, which a typed Encore endpoint cannot answer`,
+          `${key} declares stream: true, which a typed endpoint cannot answer`,
           "keep this service in raw mode, or move the streaming call to a raw-mode service",
         ),
       );
@@ -197,7 +197,7 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
       if (schemaKey === undefined || schema === undefined)
         errors.push(
           refusal(
-            "encore_typed_shape",
+            "typed_endpoint_shape",
             file,
             key,
             `the ${side} schema of ${key} is not in the manifest or a hosted package's, so it has no wire type`,
@@ -207,10 +207,10 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
       else if (!isObject(schema))
         errors.push(
           refusal(
-            "encore_typed_shape",
+            "typed_endpoint_shape",
             file,
             key,
-            `the ${side} of ${key} (${schemaKey}) is not an object, which Encore refuses as a ${side === "input" ? "request" : "response"} type`,
+            `the ${side} of ${key} (${schemaKey}) is not an object, which the service runtime refuses as a ${side === "input" ? "request" : "response"} type`,
             `make the ${side} a Schema class with fields (wrap a list in a field: { items: [...] })`,
           ),
         );
@@ -220,7 +220,7 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
       )
         errors.push(
           refusal(
-            "encore_typed_reserved_field",
+            "typed_endpoint_reserved_field",
             file,
             `${key}.${CACHE_CONTROL_FIELD}`,
             `the output of ${key} (${schemaKey}) has a field named ${CACHE_CONTROL_FIELD}, which a typed answer sends as its Cache-Control header`,
@@ -234,7 +234,7 @@ export function checkEncoreEndpoints(ir: MemberIR, manifest: StackraManifest): G
           if (isNested(fieldSchema, schemas))
             errors.push(
               refusal(
-                "encore_typed_query_shape",
+                "typed_endpoint_query_shape",
                 file,
                 `${key}.${field}`,
                 `${method} ${key} reads ${field} from the query string, but it is an object or a list of objects`,

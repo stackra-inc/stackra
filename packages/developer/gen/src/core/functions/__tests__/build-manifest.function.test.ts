@@ -1681,6 +1681,6 @@ describe("buildManifest's encore section (STA-2933)", () => {
     });
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) expect(path.startsWith("/commerce/")).toBe(true);
-    expect(adopted.errors.map((error) => error.code)).toEqual(["encore_name_unknown"]);
+    expect(adopted.errors.map((error) => error.code)).toEqual(["runtime_name_unknown"]);
   });
 });
