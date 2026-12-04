@@ -15,6 +15,9 @@
  *          table's alignment, so the app passes its own `format:check` with no edit), runs `stackra gen` and shows what it wrote as a tree, each step a task, type-checks and tests, makes the
  *          first commit and prints the next steps, each one a script the app it made really has (`pnpm run doctor`,
  *          not a `stackra` that is not on PATH), naming no engine.
+ *          Right after writing, it renders the launch files (`.claude/launch.json`, the `dev: …` tasks of
+ *          `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would, so they are true before the
+ *          install and no starter needs to ship them per profile (plan item A24).
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step.
@@ -23,7 +26,8 @@
  *                     STA-2877 plan items A27 (`git init` before the install, lessons L52, L82 and L128) and
  *                     A13 (`create` formats what it writes, lesson L21); A22 and loop-1 step 9 (the licence,
  *                     description, author and repository questions, lesson L30); A15 (the scope recorded as
- *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61).
+ *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61); A24
+ *                     (the launch files rendered for the app's own runway, lesson L25).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -45,6 +49,7 @@ import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
 import { renderDoctor } from "#node/doctor/functions/render-doctor.function";
 import { cliVersion } from "#node/functions/cli-version.function";
 import { httpCatalogueClient } from "#node/functions/http-catalogue-client.function";
+import { writeLaunchFiles } from "#node/launch-config/functions/write-launch-files.function";
 import { registryOrigin } from "#node/functions/registry-origin.function";
 
 /** A package name. */
@@ -344,6 +349,9 @@ export class CreateCommand extends Command({
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, bytes);
       }
+      // gen owns the launch files; rendering them now from the app's own runways (not the starter's) means Claude and
+      // VS Code find the app's servers before the install, and `stackra validate` agrees with them (A24, L25).
+      if (files.has("runway.yaml")) writeLaunchFiles(directory, false);
     });
 
     // A failed step ends the run and its task shows the tail of the step's output (the process port's detail).

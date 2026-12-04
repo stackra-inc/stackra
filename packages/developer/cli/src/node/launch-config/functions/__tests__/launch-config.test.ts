@@ -3,12 +3,14 @@
  * Purpose: hold the launch files to their contract: one `surface-<key>` per root runway surface (`ops` left out) on
  *          4173 plus its place, built then served by `stackra preview serve`; one configuration per app or Worker
  *          member with a runway dev port (Metro's for mobile), its imports built first and a Worker itself too;
- *          services and members without a port left out; VS Code's `dev: …` tasks beside the hand-written ones; gen
+ *          services and members without a port left out, except the app's API: a services-only app with a dev
+ *          gateway port gets exactly one `<project>-api` server, and an app with surfaces gains it (A24); VS Code's `dev: …` tasks beside the hand-written ones; gen
  *          writes once and then finds the files current; a hand edit, a port two servers share and an unparseable
  *          tasks file are findings.
  * Boundary: writes fixture repositories into temp directories; reads nothing of this checkout.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (tests live in tests folders); ADR 0295 (amendment of 2026-11-03); STA-2081.
+ * Governing contract: ADR 0022 (tests live in tests folders); ADR 0295 (amendment of 2026-11-03); STA-2081;
+ *                     STA-2877 plan item A24.
  */
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -85,6 +87,68 @@ test("surfaces come first on stable ports, then members by name with their build
   assert.match(
     String(configurations[4]?.runtimeArgs[1]),
     /--filter=@acme\/worker-static\.\.\. && /,
+  );
+});
+
+/** A services-only app as `stackra create` makes it: a root runway with a dev gateway port and one service. */
+function servicesOnly(): string {
+  const root = mkdtempSync(join(tmpdir(), "launch-config-api-"));
+  write(
+    root,
+    "runway.yaml",
+    "version: 3\nproject: shop\nproduct:\n  key: shop\nenvironments:\n  dev:\n    infra:\n      gateway:\n        port: 4000\n        dashboard: 9400\n",
+  );
+  write(root, "services/example/package.json", JSON.stringify({ name: "@shop/service-example" }));
+  write(root, "services/example/runway.yaml", "version: 3\nenvironments: {}\n");
+  return root;
+}
+
+test("a services-only app gets exactly one server: its API on the dev gateway port (A24)", () => {
+  const root = servicesOnly();
+  assert.deepEqual(renderLaunchConfig(readLaunchInputs(root)), {
+    version: "0.0.1",
+    configurations: [
+      {
+        name: "shop-api",
+        runtimeExecutable: "sh",
+        runtimeArgs: ["-c", "exec pnpm run dev"],
+        port: 4000,
+      },
+    ],
+  });
+  // VS Code's task runs the same command, and gen then finds both files current.
+  writeLaunchFiles(root, false);
+  const tasks = JSON.parse(
+    readFileSync(join(root, VSCODE_TASKS_FILE), "utf8").split("\n").slice(1).join("\n"),
+  ) as { tasks: { label: string; command: string }[] };
+  assert.deepEqual(
+    tasks.tasks.map(({ label, command }) => [label, command]),
+    [["dev: shop-api", "exec pnpm run dev"]],
+  );
+  assert.deepEqual(launchConfigFindings(root), []);
+  // Without a service, or without a gateway port, there is no API to start.
+  const empty = mkdtempSync(join(tmpdir(), "launch-config-none-"));
+  write(empty, "runway.yaml", readFileSync(join(root, "runway.yaml"), "utf8"));
+  assert.deepEqual(renderLaunchConfig(readLaunchInputs(empty)).configurations, []);
+});
+
+test("an app with surfaces keeps them and gains its API between them and the members (A24)", () => {
+  const root = repository();
+  write(
+    root,
+    "runway.yaml",
+    `${readFileSync(join(root, "runway.yaml"), "utf8")}project: acme-platform\nenvironments:\n  dev:\n    infra:\n      gateway:\n        port: 4000\n`,
+  );
+  assert.deepEqual(
+    renderLaunchConfig(readLaunchInputs(root)).configurations.map(({ name, port }) => [name, port]),
+    [
+      ["surface-landing", 4173],
+      ["surface-console", 4174],
+      ["acme-platform-api", 4000],
+      ["docs", 3333],
+      ["mobile", 8081],
+      ["worker-static", 8787],
+    ],
   );
 });
 

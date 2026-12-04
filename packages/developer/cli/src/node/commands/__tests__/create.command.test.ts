@@ -4,10 +4,11 @@
  *          is drawn as a tree, and a failed step stops the run and shows the tail of its output; the repository starts
  *          before the install, so the app has its git hooks after `create` (A27); the app's own formatter runs over
  *          what `create` wrote (A13); the package questions answer from flags, from prompts, or from their defaults in a
- *          run with no terminal (A22); the next steps are the app's own scripts and name no engine (A33).
+ *          run with no terminal (A22); the next steps are the app's own scripts and name no engine (A33); the launch
+ *          files are rendered from the app's own runway (A24).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22 and A33.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24.
  */
 import {
   existsSync,
@@ -287,6 +288,33 @@ describe("CreateCommand", () => {
     });
     expect(bare.stdout).not.toContain("pnpm dev");
     expect(bare.stdout).not.toContain("doctor");
+  });
+
+  it("renders the launch files from the app's own runway, over the starter's (A24, L25)", async () => {
+    // A profile that takes nested paths too, so the service and the starter's launch file are written.
+    extra.set(
+      "stackra.starter.yaml",
+      "version: 1\nrename: []\nprofiles:\n  minimal:\n    include: ['**']\n",
+    );
+    extra.set(
+      "runway.yaml",
+      "version: 3\nproject: app\nenvironments:\n  dev:\n    infra:\n      gateway:\n        port: 4000\n",
+    );
+    extra.set("services/example/package.json", '{"name":"@app/service-example"}');
+    extra.set(".claude/launch.json", '{ "version": "0.0.1", "configurations": [] }\n');
+    const result = await runCommandForTest([CreateCommand], [...filesOnly, "--yes"], { cwd: root });
+    expect(result.exitCode).toBe(0);
+    const launch = JSON.parse(
+      readFileSync(join(root, "app", ".claude", "launch.json"), "utf8"),
+    ) as {
+      configurations: { name: string; port: number }[];
+    };
+    expect(launch.configurations.map(({ name, port }) => [name, port])).toEqual([
+      ["app-api", 4000],
+    ]);
+    expect(readFileSync(join(root, "app", ".vscode", "tasks.json"), "utf8")).toContain(
+      "dev: app-api",
+    );
   });
 
   it("starts the repository before the install, so the install's hook step finds .git (A27, L128)", async () => {
