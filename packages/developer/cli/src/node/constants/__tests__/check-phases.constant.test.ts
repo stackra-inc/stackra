@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of the `stackra check` phases: their order, and how the tool phases read their tool's output
  *          (oxfmt, cspell, gitleaks, oxlint, turbo typecheck and test) with the tool replaced, plus
- *          "skipped (not installed)" when it cannot start. oxfmt's exit 2 (a file it could not parse) fails the format
- *          phase instead of passing it (review L4).
+ *          "skipped (not installed)" with the typed `notInstalled` mark when it cannot start (review L2). oxfmt's exit
+ *          2 (a file it could not parse) fails the format phase instead of passing it (review L4).
  * Boundary: test only; `runCaptured` is replaced, so no tool runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0282 (decision 3); ADR 0022 (test placement).
@@ -79,7 +79,11 @@ describe("check phases", () => {
   it("report skipped (not installed) when the tool cannot start", async () => {
     for (const phase of [FORMAT_PHASE, SPELLING_PHASE, LINT_PHASE, TYPECHECK_PHASE, TEST_PHASE]) {
       tool.outputs = [undefined];
-      expect(await phase.run(runIn())).toEqual({ findings: [], skipped: "not installed" });
+      expect(await phase.run(runIn())).toEqual({
+        findings: [],
+        skipped: "not installed",
+        notInstalled: true,
+      });
     }
   });
 
@@ -237,6 +241,7 @@ describe("check phases", () => {
     ).toEqual({
       findings: [],
       skipped: "not installed",
+      notInstalled: true,
     });
     expect(tool.calls.map((call) => call.command)).toEqual(["turbo"]);
   });

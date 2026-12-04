@@ -270,17 +270,24 @@ opt-in, `test` (`turbo run test`). The `config`, `structure`, `docs` and `catalo
 A finding two tools report for the same file under the same meaning (gen `two_declarations_in_file` and lint
 `stackra(one-declaration-per-file)`) is reported once, by the earlier phase, noting the later tool agrees; the pairs
 live in `SAME_MEANING_RULES`. A phase whose tool is not installed in the
-repository reports `skipped (not installed)`.
+repository reports `skipped (not installed)` on a developer machine. In CI the gate fails closed. CI is `CI` or the
+variable of any common CI service (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`, `JENKINS_URL`, `BUILDKITE`, `CIRCLECI`
+and others), or `STACKRA_CI` for a runner that sets none. Such a phase fails with one `not-run` finding that names the
+tool and how to get it, unless `--allow-skip <phase,…>` names it; then its row reads `skipped by --allow-skip (not
+installed)`, it carries one `allowed-skip` warning (so `--format json` and the GitHub annotations report the skip too),
+and a line after the table lists those phases. A phase with nothing to check (no specs, no component files) is skipped
+everywhere.
 
 Flags: `--fix` (oxfmt writes, oxlint autofixes, `stackra gen` writes, then each checks again), `--affected` (only the
 files changed since `--base`, default `origin/main`, plus staged, unstaged and untracked ones), `--only <phase,…>`,
-`--skip <phase,…>`, `--with-tests`, `--keep-going`, `--format text|json|github` and `--base <ref>`.
+`--skip <phase,…>`, `--with-tests`, `--keep-going`, `--allow-skip <phase,…>` (CI only: a phase whose tool is
+missing may be skipped), `--format text|json|github` and `--base <ref>`.
 `--list` prints the steps instead of running them, from the same `CHECK_PHASES` and the same flags, one row per step
 with the command that runs it alone. The row keeps the flags that change what its step checks (`--fix`, `--affected`,
-`--base <ref>`), so a row run as written does what the listed command would. `--format json` (or `--json`) gives
-`[{ name, tool, adr, run }]`; `--format github` prints the text rows. `stackra verify --list` is exactly `stackra check
---with-tests --list`. An app's CI reads the gate from it (one step per row, or `stackra verify`) instead of keeping its
-own copy.
+`--base <ref>`, and `--allow-skip <phase>` when the flag names that step), so a row run as written does what the
+listed command would. `--format json` (or `--json`) gives `[{ name, tool, adr, run }]`; `--format github` prints the
+text rows. `stackra verify --list` is exactly `stackra check --with-tests --list`. An app's CI reads the gate from it
+(one step per row, or `stackra verify`) instead of keeping its own copy.
 
 Output: one line per finding, `path:line:col  tool/rule  message  [fixable]`, grouped by phase, then a table of phase,
 status, findings, fixable count and duration. `--format json` prints only the findings array

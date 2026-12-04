@@ -15,6 +15,7 @@ import { join, relative } from "node:path";
 
 import type { Finding } from "@stackra/repo-checks/node";
 
+import { NOT_INSTALLED_OUTCOME } from "#node/constants/not-installed-outcome.constant";
 import { exitFinding } from "#node/functions/exit-finding.function";
 import { runCaptured } from "#node/functions/run-captured.function";
 import { toolFinding } from "#node/functions/tool-finding.function";
@@ -128,6 +129,6 @@ export const TYPECHECK_PHASE: CheckPhase = {
       ),
     );
     const findings = turbo ?? (await perMember(root, files));
-    return findings === undefined ? { findings: [], skipped: "not installed" } : { findings };
+    return findings === undefined ? NOT_INSTALLED_OUTCOME : { findings };
   },
 };

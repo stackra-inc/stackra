@@ -10,6 +10,7 @@
  * Governing contract: ADR 0300 (published tooling presets); front-door review of 2026-12-04 (L4: exit 2 was a silent
  *                     pass).
  */
+import { NOT_INSTALLED_OUTCOME } from "#node/constants/not-installed-outcome.constant";
 import { exitFinding } from "#node/functions/exit-finding.function";
 import { runCaptured } from "#node/functions/run-captured.function";
 import { toolFinding } from "#node/functions/tool-finding.function";
@@ -24,9 +25,9 @@ export const FORMAT_PHASE: CheckPhase = {
     if (files !== undefined && files.length === 0) return { findings: [] };
     const paths = [...(files ?? []), "--no-error-on-unmatched-pattern"];
     if (fix && (await runCaptured("oxfmt", ["--write", ...paths], root)) === undefined)
-      return { findings: [], skipped: "not installed" };
+      return NOT_INSTALLED_OUTCOME;
     const output = await runCaptured("oxfmt", ["--list-different", ...paths], root);
-    if (output === undefined) return { findings: [], skipped: "not installed" };
+    if (output === undefined) return NOT_INSTALLED_OUTCOME;
     if (output.code === 0) return { findings: [] };
     const listed = output.stdout
       .split("\n")

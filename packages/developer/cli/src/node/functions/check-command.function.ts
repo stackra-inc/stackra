@@ -28,11 +28,13 @@ const OPTIONS: NonNullable<CliCommand["options"]> = {
   list: { type: "boolean" },
   // The console's usual spelling of `--format json`: a passthrough command parses its own flags, so it is declared here.
   json: { type: "boolean" },
+  // In CI a phase whose tool is missing fails; this names the phases that may be skipped instead.
+  "allow-skip": { type: "string" },
 };
 
 /** The flag synopsis shared by the check commands. */
 const FLAGS =
-  "[--fix] [--affected] [--only <phase,…>] [--skip <phase,…>] [--format text|json|github] [--json] [--base <ref>] [--with-tests] [--keep-going] [--list]";
+  "[--fix] [--affected] [--only <phase,…>] [--skip <phase,…>] [--format text|json|github] [--json] [--base <ref>] [--with-tests] [--keep-going] [--allow-skip <phase,…>] [--list]";
 
 /**
  * A check command.

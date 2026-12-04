@@ -5,8 +5,9 @@
  *          the same `parseCheckOptions` the run uses, so `--only`, `--skip` and `--with-tests` select the same
  *          steps. Text is one row per step; `--format json` (or `--json`) is an array of `{ name, tool, adr, run }`,
  *          where `run` is the command that runs that step alone with the flags that change what it checks (`--fix`,
- *          `--affected`, `--base <ref>`), so a row run as written does what the listed command would. This is how an
- *          app's CI reads the gate instead of copying it: one workflow step per row, or `stackra verify` for all.
+ *          `--affected`, `--base <ref>`, and `--allow-skip <phase>` on the row it names), so a row run as written does
+ *          what the listed command would. This is how an app's CI reads the gate instead of copying it: one workflow
+ *          step per row, or `stackra verify` for all.
  * Boundary: prints only; it runs no phase and starts no process. `--format github` prints the text rows.
  * Runtime: node
  * Governing contract: amendment 2026-12-04 item A45 ("`check` and the CI gate are one definition"); ADR 0282
@@ -43,7 +44,14 @@ export async function listCheckPhases(
     adr: phase.adr,
     // `--only test` runs the test phase too (`parseCheckOptions` keeps a phase `--only` names), so no extra flag.
     // `showCommand` quotes a word a shell would split (a `--base` ref with a space), without its "$ " prompt.
-    run: showCommand("stackra", ["check", "--only", phase.name, ...scope]).slice(2),
+    // `--allow-skip` travels only to the rows it names, so CI's run of that row may still skip a missing tool.
+    run: showCommand("stackra", [
+      "check",
+      "--only",
+      phase.name,
+      ...scope,
+      ...(options.allowSkip.includes(phase.name) ? ["--allow-skip", phase.name] : []),
+    ]).slice(2),
   }));
   if (options.format === "json") {
     context.io.out(`${JSON.stringify(steps, null, 2)}\n`);

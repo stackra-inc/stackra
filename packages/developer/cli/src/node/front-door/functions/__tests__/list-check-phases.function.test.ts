@@ -90,6 +90,9 @@ describe("check --list", () => {
       base: "origin/main",
     });
     expect(scoped.output).toContain("stackra check --only lint --affected --base origin/main");
+    const allowed = await list(check, { list: true, only: "format,lint", "allow-skip": "lint" });
+    expect(allowed.output).toContain("stackra check --only format\n");
+    expect(allowed.output).toContain("stackra check --only lint --allow-skip lint\n");
     const spaced = await list(check, { list: true, only: "lint", base: "my ref" });
     expect(spaced.output).toContain('stackra check --only lint --base "my ref"');
     expect(runCheck).not.toHaveBeenCalled();
