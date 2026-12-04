@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `runwayProviders(root, cwd, members)`, the providers `stackra deploy` and `stackra promote` ship through:
- *          `encore-cloud` (only when the root still names an Encore app: the key retired in 0.34.0, read for one
- *          release), `eas`, `mintlify` and `cloudflare-workers`
+ *          `encore-cloud` (only when the engine-cloud app id is configured: `RunwayConfig.encoreApp`, from the job's
+ *          environment; the runway file's engine block is removed in 0.34.0 and never read), `eas`, `mintlify` and
+ *          `cloudflare-workers`
  *          (limited to `members` when any are named). With `secrets.sync: on-deploy` the Workers provider gets the
  *          repository's runways (`readRunways`), so a Worker's declared secrets are read, in a proved CI job, from the
  *          sops scope the secrets-decrypt action put in this process's environment (ADR 0525).
@@ -32,16 +33,12 @@ export function runwayProviders(
   cwd: string,
   members: readonly string[] = [],
 ): RunwayProvider[] {
-  // The engine app key is retired in 0.34.0 and no longer typed; an existing app's block is still read, for one
-  // release, so a root that opted into the engine's cloud keeps deploying there. A non-string is no key.
-  const legacy = root.providers?.["encore"]?.["app"];
-  const encoreApp = typeof legacy === "string" ? legacy : undefined;
-  const config = buildConfig(RunwayConfig, {
-    values: encoreApp === undefined ? {} : { encoreApp },
-  });
-  // A repository without an Encore app (core) has no `encore-cloud` provider; a target naming it fails in `deploy()`.
+  // The engine-cloud app id is configuration (`RunwayConfig.encoreApp`, from the job's environment), never the runway
+  // file: the root's engine block is removed in 0.34.0 and every Runway reader refuses it, so nothing is read from it.
+  const config = buildConfig(RunwayConfig, { env: process.env });
+  // A repository without an app id (core) has no `encore-cloud` provider; a target naming it fails in `deploy()`.
   return [
-    ...(encoreApp === undefined ? [] : [new EncoreCloudProviderDriver(config)]),
+    ...(config.encoreApp === "" ? [] : [new EncoreCloudProviderDriver(config)]),
     new EasProviderDriver(config),
     new MintlifyProviderDriver(config),
     Object.assign(new CloudflareWorkersProviderDriver(), {
