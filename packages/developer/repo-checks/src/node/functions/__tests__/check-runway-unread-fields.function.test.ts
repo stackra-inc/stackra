@@ -3,7 +3,8 @@
  * Purpose: unit tests of `checkRunwayUnreadFields`: a listed field whose description says "Not read yet (<reader>)"
  *          and that no reader source accesses passes; a listed field without the note, a noted field that is not
  *          listed, a missing schema and a reader source that accesses a listed field each fail. A `$ref`'d shared
- *          definition is read at its use site, and comments, tests and schema constants are not readers.
+ *          definition is read at its use site, and comments, tests, schema constants and Runway's root defaults
+ *          table (it declares built-in values) are not readers.
  * Boundary: test only; pure function, no disk.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-2001 (Runway plan PR 6c).
@@ -92,6 +93,22 @@ test("RUNWAY_UNREAD_FIELDS: providers.aws.ecr is a runway read, never Pulumi's a
   assert.equal(ecr.access.test("const registry = providers.aws?.ecr;"), true);
   assert.equal(ecr.access.test("const account = aws.ecr.account;"), true);
   assert.equal(ecr.access.test('const registry = aws["ecr"];'), true);
+});
+
+test("checkRunwayUnreadFields: the root defaults table declares a listed field's built-in value; it reads nothing", () => {
+  const files = {
+    "tools/schemas/runway-root.schema.json": rootSchema(
+      `Not read yet (${READER}). How long a preview lives.`,
+    ),
+    // RUNWAY_DEFAULTS names `ttl` to give it a built-in value; no code acts on a preview's ttl yet (0.34.0).
+    "packages/developer/runway/src/core/constants/runway-defaults.constant.ts":
+      '  ...each(["preview"], ["ttl"], RunwayKeyLevel.Recommended, "7d"),\n',
+  };
+  // The shipped entry's own access pattern, which matches the table's `["ttl"]`; only the reader is the fixture's.
+  const shipped = RUNWAY_UNREAD_FIELDS.find((field) => field.path === "environments.*.ttl");
+  assert.ok(shipped);
+  const fields = [{ ...shipped, reader: READER }];
+  assert.deepEqual(checkRunwayUnreadFields(reader(files), Object.keys(files), fields), []);
 });
 
 test("checkRunwayUnreadFields: a reader source that accesses a listed field fails at its line", () => {
