@@ -277,7 +277,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       "  if (options.signal.aborted) disconnect();",
       '  else options.signal.addEventListener("abort", disconnect, { once: true });',
     );
-  // The dev seeding and the dev owner run once the bus, the inbox, the queue worker, segments and automations are
+  // The dev seeding and the dev owner run once the bus, the inbox, the queue worker, segments and the automation service are
   // connected, and before the relay starts: the state `stackra db seed` runs its seeders in, so an event a seeder's
   // commit dispatches reaches the generated listeners (review M1). A signal aborted by now has disconnected them.
   // Seeds first, so the dev owner's snapshot finds the scope root a seeder made (V7, then STA-2810).

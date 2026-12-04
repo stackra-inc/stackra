@@ -14,7 +14,7 @@
  *           already checks the answer, so reaching here elsewhere is a bug, and boot fails rather than write seed data
  *           into a deployment. Idempotent through the seed ledger: a second boot skips every unchanged seeder and
  *           writes nothing. The ledger takes no lock, by design: one `stackra dev` boots one process per member
- *           against its own local database, so two boots never seed one database at once; were they to, an upserting
+ *           against its own local database, so two boots never seed one database at once; were they to, an idempotent
  *           seeder converges and a plain insert fails one boot with a unique-key error naming the seeder (review L1). A failing seeder rolls back with its ledger row and rejects with an error that names it, which
  *           fails boot (the entry's top-level await), so `stackra dev` stops with the seeder's name on screen.
  * Runtime: node
