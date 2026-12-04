@@ -5,7 +5,7 @@
  *          check command and its aliases (validate, verify, code:check, code:fix), the product deploy, mobile onboard and
  *          preview serve commands (ADR 0482, STA-1676), the db commands, the seed-pack
  *          command, the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
- *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, STA-2941),
+ *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, retired 2026-12-04 and kept one release as notices, STA-2941),
  *          the registry item commands (add, publish; ADR 0453), and the repository commands moved from
  *          `tools/scripts` (doctor, eas-preflight, structure, architecture-map, the single checks `pnpm validate` runs
  *          and `validate --repository`).

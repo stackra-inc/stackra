@@ -42,7 +42,7 @@ and `yaml`.
 | `stackra test [--tier unit\|int\|e2e]`                    | gen, then vitest (unit, or integration through `.stackra/vitest.int.config.ts`), Playwright (web and desktop e2e) or Maestro (native e2e) |
 | `stackra lint`                                            | `oxlint .`                                                                                                                                |
 | `stackra check [flags]`                                   | the quality gate: every check phase in order at the workspace root (see below)                                                            |
-| `stackra validate`                                        | `check --only config,structure,docs,catalogues,spec`                                                                                      |
+| `stackra validate`                                        | `check --only config,structure,docs,catalogues`                                                                                      |
 | `stackra validate --repository`                           | the repository-shape gate of `pnpm validate`: repo checks, cycles, native deps, ratchets, map, Python, session settings                   |
 | `stackra verify`                                          | `check --with-tests`                                                                                                                      |
 | `stackra code:check` / `code:fix`                         | `check --only format,lint` (`code:fix` adds `--fix`)                                                                                      |
@@ -203,9 +203,9 @@ token of its OIDC exchange (ADR 0453 decision 6); the registry Worker runs the l
 `format` (oxfmt), `spelling` (cspell), `secrets` (gitleaks), `structure`, `docs`, `lint` (oxlint), `hooks` (oxlint `react/rules-of-hooks` over the compiled output of the `.tsx` files in the
 component homes, where `lint` has the rule off because it flags a class component's hook fields; ADR 0305), `gen`
 (`stackra gen --check`), `typecheck` (`turbo run typecheck`; `tsc --noEmit -p <member>` per member when turbo is
-absent or refuses a dependency cycle), `catalogues`, `spec` (the spec checks of `@stackra/repo-checks`, run in any repository that has `.agents/specs` and skipped without) and,
+absent or refuses a dependency cycle), `catalogues` and,
 opt-in, `test` (`turbo run test`). The `config`, `structure`, `docs` and `catalogues` checks come from
-`@stackra/repo-checks`. The run stops after the first phase that fails, unless `--keep-going` (every phase runs, so a baseline is one call).
+`@stackra/repo-checks`. The `spec` phase is retired with the spec gate (2026-12-04); its name is still accepted by `--only` and `--skip` in 0.34.0 and selects nothing. The run stops after the first phase that fails, unless `--keep-going` (every phase runs, so a baseline is one call).
 A finding two tools report for the same file under the same meaning (gen `two_declarations_in_file` and lint
 `stackra(one-declaration-per-file)`) is reported once, by the earlier phase, noting the later tool agrees; the pairs
 live in `SAME_MEANING_RULES`. A phase whose tool is not installed in the

@@ -1,13 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of the `stackra check` phases: their order, and how the tool phases read their tool's output
- *          (oxfmt, cspell, gitleaks, oxlint, turbo typecheck and test, the spec gates) with the tool replaced, plus
+ *          (oxfmt, cspell, gitleaks, oxlint, turbo typecheck and test) with the tool replaced, plus
  *          "skipped (not installed)" when it cannot start.
  * Boundary: test only; `runCaptured` is replaced, so no tool runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0282 (decision 3); ADR 0022 (test placement).
  */
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +17,6 @@ import { CHECK_PHASES } from "#node/constants/check-phases.constant";
 import { FORMAT_PHASE } from "#node/constants/format-phase.constant";
 import { LINT_PHASE } from "#node/constants/lint-phase.constant";
 import { SECRETS_PHASE } from "#node/constants/secrets-phase.constant";
-import { SPEC_PHASE } from "#node/constants/spec-phase.constant";
 import { SPELLING_PHASE } from "#node/constants/spelling-phase.constant";
 import { TEST_PHASE } from "#node/constants/test-phase.constant";
 import { TYPECHECK_PHASE } from "#node/constants/typecheck-phase.constant";
@@ -73,7 +71,6 @@ describe("check phases", () => {
       "gen",
       "typecheck",
       "catalogues",
-      "spec",
       "test",
     ]);
   });
@@ -230,39 +227,6 @@ describe("check phases", () => {
     expect(findings.map((f) => f.message)).toEqual([
       "@stackra/a#test failed; run `turbo run @stackra/a#test` for the output",
       "@stackra/b#test failed; run `turbo run @stackra/b#test` for the output",
-    ]);
-  });
-
-  it("spec runs in any repository with .agents/specs and is skipped without", async () => {
-    expect(await SPEC_PHASE.run(runIn())).toEqual({ findings: [], skipped: "no specs" });
-    const root = mkdtempSync(join(tmpdir(), "phase-"));
-    mkdirSync(join(root, ".agents/specs/os-7-billing"), { recursive: true });
-    expect(await SPEC_PHASE.run(runIn(root))).toEqual({ findings: [] });
-    // A real repository: main, then a branch that adds a spec with an unknown Status.
-    const git = (...args: string[]): void => {
-      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-        cwd: root,
-        stdio: "ignore",
-      });
-    };
-    git("init", "-b", "main");
-    git("commit", "--allow-empty", "-m", "init");
-    git("checkout", "-b", "work");
-    writeFileSync(
-      join(root, ".agents/specs/os-7-billing/spec.md"),
-      "# Spec\n\n**Status**: Bogus\n",
-    );
-    git("add", ".");
-    git("commit", "-m", "docs: add spec");
-    const { findings } = await SPEC_PHASE.run({ ...runIn(root), base: "main" });
-    expect(findings).toEqual([
-      expect.objectContaining({
-        phase: "spec",
-        rule: "spec-gate",
-        path: ".agents/specs/os-7-billing",
-        message: expect.stringContaining("`**Status**` is not one of"),
-        adr: "0198",
-      }),
     ]);
   });
 });

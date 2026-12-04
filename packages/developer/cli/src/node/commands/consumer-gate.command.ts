@@ -13,8 +13,8 @@
  *           secret. Each step's child output goes to its log under `--out`, never to the terminal. `--mode link`
  *           (default) links core; `--mode pack` installs tarballs of the publishable packages and adds the `leak` check.
  * Runtime: node
- * Governing contract: ADR 0500 (decision 3); ADR 0484 (the testbed runs it); ADR 0166 (CI policy); spec
- *                     `.agents/specs/sta-1813-product-gate`; ADR 0506; STA-1966.
+ * Governing contract: ADR 0500 (decision 3); ADR 0484 (the testbed runs it); ADR 0166 (CI policy); STA-1813
+ *                     (its spec folder left with the spec gate on 2026-12-04); ADR 0506; STA-1966.
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

@@ -378,7 +378,7 @@
     {
       "name": "spec:gate",
       "aliases": [],
-      "hidden": false,
+      "hidden": true,
       "audit": false,
       "bin": true,
       "class": "SpecGateCommand",
@@ -388,7 +388,7 @@
     {
       "name": "spec:trace",
       "aliases": [],
-      "hidden": false,
+      "hidden": true,
       "audit": false,
       "bin": true,
       "class": "SpecTraceCommand",
