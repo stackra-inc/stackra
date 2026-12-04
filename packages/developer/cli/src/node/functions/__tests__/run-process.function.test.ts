@@ -5,7 +5,8 @@
  *          process past its `timeoutMs` is stopped and resolves 124 while one that ends first keeps its code; a
  *          labelled run's messages name the label and never the program (A48 step B); a filtered run's two streams
  *          pass the filter line by line, also when the io inherits the terminal, and the service runtime's recorded
- *          banner leaves only Stackra's API line and the logs (A48 step C).
+ *          start of a real run (recorded 2026-12-04) leaves its progress lines, Stackra's API line and the logs
+ *          (A48 step C, review L4).
  * Boundary: test only; starts `node` and throwaway scripts in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); plan item A48 (2026-12-04 amendment).
@@ -124,7 +125,14 @@ describe("runProcess", () => {
           { ...io, inherit },
         ),
       ).toBe(0);
-      expect(err.join("")).toBe("\nstackra dev: the API is running at http://127.0.0.1:4000\n");
+      // The recorded progress lines pass as they are; the banner becomes Stackra's one API line.
+      const progress = RUNTIME_BANNER.slice(
+        0,
+        RUNTIME_BANNER.indexOf("  Encore development server running!"),
+      );
+      expect(err.join("")).toBe(
+        `${progress}stackra dev: the API is running at http://127.0.0.1:4987\n`,
+      );
       expect(out.join("")).toBe(RUNTIME_LOGS);
     }
   });
