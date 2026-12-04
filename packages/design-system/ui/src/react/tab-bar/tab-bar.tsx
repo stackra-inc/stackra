@@ -10,7 +10,8 @@
  *           its name holding the badge ("Orders, 3"). Each tab is at least 56 px high. The row follows the reading
  *           direction. A fixed bar is followed by an empty `aria-hidden` block of its own height, hidden from `md` up,
  *           so a page that scrolls the document ends above the bar; a page that scrolls inside its own container pads
- *           itself. The bar asks for the `tab-bar` material role and nothing else: no blur is authored here, and no
+ *           itself. The block does not take `className`: a caller that hides or moves a fixed bar with a class keeps
+ *           the reserved space, so it passes `position="static"` and places the bar itself instead. The bar asks for the `tab-bar` material role and nothing else: no blur is authored here, and no
  *           tab carries the role class or `data-pressed` (the role scales a pressed surface).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0317 (decision 7, as amended on 2026-12-03); ADR 0320 (decisions 4, 8
@@ -44,9 +45,10 @@ const ROOT = {
     fixed: `rounded-[var(--radius-pill)] fixed inset-x-5 mx-auto w-fit z-(--z-float) md:hidden ${FLOAT_BOTTOM}`,
   },
   docked: {
-    static: "border-t border-separator pb-[env(safe-area-inset-bottom)]",
+    // The bottom safe-area token, as the pill's offset uses: `env(safe-area-inset-bottom, 0px)` in the theme.
+    static: "border-t border-separator pb-[var(--safe-area-bottom)]",
     fixed:
-      "border-t border-separator pb-[env(safe-area-inset-bottom)] fixed inset-x-0 bottom-0 z-(--z-float) md:hidden",
+      "border-t border-separator pb-[var(--safe-area-bottom)] fixed inset-x-0 bottom-0 z-(--z-float) md:hidden",
   },
 } as const;
 
@@ -75,7 +77,7 @@ const TAB_TONE = {
   floating: { current: "text-accent-soft-foreground", other: "text-foreground" },
   docked: {
     current: "font-medium text-accent-soft-foreground",
-    other: "text-foreground hover:text-foreground",
+    other: "text-foreground",
   },
 } as const;
 

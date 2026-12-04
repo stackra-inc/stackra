@@ -31,7 +31,7 @@ export const FREE_TAB_BAR: ComponentEntry = {
     "color.accent-soft-foreground",
     "color.danger",
     "color.separator",
-    "radius.full",
+    "radius.pill",
   ],
   keywords: ["tab bar", "bottom navigation", "bottom tabs", "mobile nav", "badges", "pill"],
   status: "new",

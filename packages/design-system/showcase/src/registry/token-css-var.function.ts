@@ -14,6 +14,8 @@ const NAMED: Readonly<Record<string, string>> = {
   "radius.field": "--field-radius",
   "radius.lg": "--radius-lg",
   "radius.full": "--radius-full",
+  // The capsule corner of a pill (the floating TabBar): the same 9999px as `full`, named for what it draws.
+  "radius.pill": "--radius-pill",
   "shadow.overlay": "--overlay-shadow",
   "motion.duration": "--duration-base",
   "motion.base": "--duration-base",

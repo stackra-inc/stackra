@@ -19,6 +19,9 @@ export type TabBarProps = TabBarContractProps & {
    * full-width bar with a top rule. Web only: the native TabBar takes no variant.
    */
   readonly variant?: TabBarVariant | undefined;
-  /** Styles the bar. */
+  /**
+   * Styles the bar. It does not reach the hidden block a fixed bar draws after itself to reserve its space: to hide
+   * or move the bar with a class, pass `position="static"` and place it yourself.
+   */
   readonly className?: string | undefined;
 };

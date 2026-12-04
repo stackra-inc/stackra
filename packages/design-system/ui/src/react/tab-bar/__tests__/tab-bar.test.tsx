@@ -4,8 +4,9 @@
  *          page, a badge said in the tab's name, and `onPress` run for a tab without an `href`; that it is a floating
  *          pill by default and the earlier full-width bar for `variant="docked"`; that the current floating tab sits
  *          on an `accent-soft` lozenge, no tab is `muted`, the icon is 24 px and the label `--text-3xs`; that no tab
- *          carries the material role or `data-pressed`; and that a fixed bar, and only a fixed bar, is followed by one
- *          hidden block of its own height.
+ *          carries the material role or `data-pressed`; that the docked bar pads with the `--safe-area-bottom` token;
+ *          and that a fixed bar, and only a fixed bar, is followed by one hidden block of its own height, which a
+ *          caller's `className` does not reach.
  * Boundary: jsdom with React Aria's Link. jsdom lays nothing out, so sizes, the safe-area offset and the computed
  *           colours are the end-to-end suite's (`apps/playground/e2e/__tests__/tab-bar.e2e.test.ts`); here the classes
  *           that draw them are read.
@@ -69,6 +70,18 @@ describe("TabBar (web)", () => {
       expect(bar.classList.contains(name)).toBe(true);
     expect(bar.classList.contains("material-role-tab-bar")).toBe(true);
     expect(bar.classList.contains("rounded-[var(--radius-pill)]")).toBe(false);
+  });
+
+  it("pads the docked bar with the bottom safe-area token, as the pill's offset reads it", () => {
+    for (const position of ["fixed", "static"] as const) {
+      const { unmount } = render(
+        <TabBar label="Main" variant="docked" position={position} items={ITEMS} />,
+      );
+      const bar = screen.getByRole("navigation", { name: "Main" });
+      expect(bar.classList.contains("pb-[var(--safe-area-bottom)]")).toBe(true);
+      expect(bar.className).not.toContain("env(");
+      unmount();
+    }
   });
 
   it("pins a fixed pill to the viewport and keeps a static one in the flow", () => {
@@ -178,6 +191,15 @@ describe("TabBar (web)", () => {
     rerender(<TabBar label="Main" variant="docked" items={ITEMS} />);
     const docked = container.querySelector(":scope > [aria-hidden]");
     expect(docked?.className).toContain("h-[calc(var(--spacing)*14+var(--safe-area-bottom))]");
+  });
+
+  it("keeps the hidden block when a caller's className hides the fixed bar, as its props say", () => {
+    const { container } = render(<TabBar label="Main" className="hidden" items={ITEMS} />);
+    const bar = screen.getByRole("navigation", { name: "Main", hidden: true });
+    expect(bar.classList.contains("hidden")).toBe(true);
+    const block = container.querySelector(":scope > [aria-hidden]");
+    expect(block).not.toBeNull();
+    expect(block?.classList.contains("hidden")).toBe(false);
   });
 
   it.each(VARIANTS)("names each tab by its label, then its badge, in %s", (variant) => {
