@@ -52,6 +52,8 @@ and only parses and prints; the work stays in the functions it calls.
   member's `publishConfig`; the release workflow passes it to `runway-npm.yml` as its `registry` input.
 - Provider settings are runway data (`targets.<destination>`, `environments.<env>.encore|mobile`, a dedicated
   deployment's own blocks); a provider never hard-codes a branch, channel or profile.
+- The engine-cloud app id is `RunwayConfig.encoreApp` from `STACKRA_RUNWAY_ENCORE_APP` only (the runway file's
+  engine block is removed in 0.34.0; the destination is kept unlisted for one internal host mode, never offered).
 - Event fan-out is gen's (`.stackra/encore/<member>/events.ts` and a relay service's `relay.ts`), never a runway key:
   do not add per-service subscriber lists to a runway; document topology effects in the README's fan-out section.
 - `providers.tools` (the per-region self-hosted tools stack, ADR 0444) stays an open provider block here;

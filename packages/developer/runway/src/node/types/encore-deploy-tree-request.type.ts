@@ -14,6 +14,11 @@ export type EncoreDeployTreeRequest = {
   readonly repository: string;
   /** The commit the deploy commit sits on. */
   readonly sha: string;
+  /**
+   * The engine-cloud app id written into the deploy commit's `encore.app`: `RunwayConfig.encoreApp`, from the
+   * environment, never from the runway file (its engine block is removed in 0.34.0).
+   */
+  readonly app: string;
   /** The command runner that runs `git`. */
   readonly run: CommandRunner;
 };

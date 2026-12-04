@@ -10,7 +10,9 @@
  *           before anything is written, so a missing name fails the sync with nothing changed. Encore secrets are
  *           app-wide, and the job's environment holds one value per name, so two services that name one secret share
  *           it. The Encore environment is `environments.<env>.encore.environment`, else the runway environment's own name. The
- *           writes run in a temporary folder holding only `encore.app` with the root runway's `providers.encore.app`, so
+ *           writes run in a temporary folder holding only `encore.app` with the configured app id
+ *           (`RunwayConfig.encoreApp` from `ENGINE_APP_VARIABLE` in the job's environment; never the runway file, whose
+ *           engine block is removed in 0.34.0), so
  *           they reach the app whatever the generated layout (a service member's `stackra-encore`, or the deploy
  *           commit's root, STA-2193). Writes run only in CI
  *           (`readMemberSecrets` refuses elsewhere); a dry run reads nothing.
@@ -22,6 +24,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { buildConfig } from "@stackra/config";
+
+import { RunwayConfig } from "#config/runway.config";
+import { ENGINE_APP_VARIABLE } from "#core/constants/engine-app-variable.constant";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 import { runProgram } from "#node/functions/run-program.function";
@@ -91,10 +97,11 @@ export async function syncSecrets(input: {
     });
     for (const [name, value] of read) values.set(name, value);
   }
-  const app = runways.root.providers.encore?.app;
-  if (app === undefined)
+  // The app id is configuration from the job's environment, never the runway file; empty means not set.
+  const app = buildConfig(RunwayConfig, { env: input.env ?? process.env }).encoreApp;
+  if (app === "")
     throw new RunwayUnresolvedError(
-      "Name the Encore app at providers.encore.app in the root runway: the Encore secrets are written into that app",
+      `No engine-cloud app id: set ${ENGINE_APP_VARIABLE}; the secrets are written into that app`,
     );
   // `encore secret set` finds its app through `encore.app` in its working directory; nothing else is needed there.
   const cwd = mkdtempSync(join(tmpdir(), "runway-encore-secrets-"));
