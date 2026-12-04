@@ -40,7 +40,7 @@ const CALL_UNIT = /\/(?:actions|queries|listeners)\//;
  * table), plus three files that came to name the port with STA-2810 and are listed here so the check stays exact:
  * gen's two files name it only to bind its `postgres` driver in generated wiring and read no node; `seedDevOwner`
  * reads one node, the scope root by its path, in the dev-only boot step that seeds the dev user's owner grant. None
- * reads a tenant's nodes or skips the port. ADR 0239's table does not list them yet (its rule 3 asks for a row each).
+ * reads a tenant's nodes or skips the port. ADR 0239's table lists all three (rows reviewed 2026-12-04, STA-3274).
  */
 const PORT_CONSUMERS = [
   "packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts",
