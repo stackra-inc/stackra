@@ -2,8 +2,10 @@
  * Stackra file contract:
  * Purpose: `RUNWAY_ENGINE_BLOCK_REMOVED`, the one refusal of a root runway that still carries the `providers.encore`
  *          block, which 0.34.0 removed: its stable code, the runway key it quotes, its message and its fix. Gen
- *          (`encoreApp`), `stackra validate` (its config phase and `--repository`) and the `stackra dev` pre-flight
- *          all print this same text, so the person sees one error wherever they meet it.
+ *          (`encoreApp`), `stackra validate --repository` (through the runway parser) and the `stackra dev` pre-flight
+ *          all print this same text, so the person sees one error wherever they meet it. It is `@stackra/runway`'s
+ *          `ENGINE_BLOCK_REMOVED` message split at the code: `${code}: ${message}. ${fix}` is that message, word for
+ *          word (gen does not depend on runway, so the text is held equal by a CLI test).
  * Boundary: a constant. The text quotes the user's own runway key, since the person must find it, and otherwise
  *           never names the service runtime's vendor (plan item A48).
  * Runtime: isomorphic
@@ -19,7 +21,7 @@ export const RUNWAY_ENGINE_BLOCK_REMOVED = {
   key: "providers.encore",
   /** What is wrong. */
   message:
-    "the `providers.encore` block of the root runway was removed in 0.34.0 and must be deleted: gen writes the service runtime's app file itself and reads nothing from the block",
+    "the `providers.encore` block was removed in Stackra 0.34.0; Stackra runs the engine itself and needs no app key",
   /** How to fix it. */
-  fix: "delete the `providers.encore` block from the root runway.yaml",
+  fix: "Delete the block from runway.yaml",
 } as const;

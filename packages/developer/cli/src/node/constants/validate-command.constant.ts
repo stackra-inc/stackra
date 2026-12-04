@@ -28,7 +28,6 @@ import { architectureMapFindings } from "#node/architecture-map/functions/archit
 import { packageCycleFindings } from "#node/cycles/functions/package-cycle-findings.function";
 import { duplicateExportFindings } from "#node/duplicate-exports/functions/duplicate-export-findings.function";
 import { checkCommand } from "#node/functions/check-command.function";
-import { runwayEngineBlockFindings } from "#node/functions/runway-engine-block-findings.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { launchConfigFindings } from "#node/launch-config/functions/launch-config-findings.function";
 import { langAssetsFindings } from "#node/lang-assets/functions/lang-assets-findings.function";
@@ -57,8 +56,6 @@ export const VALIDATE_COMMAND: CliCommand = {
     const repo = readRepoContext(root);
     const findings = [
       ...configFindings(repo),
-      // The runway's removed engine block (0.34.0, V13), worded as gen's own refusal.
-      ...runwayEngineBlockFindings(root),
       ...layoutFindings(repo),
       ...catalogueFindings(repo),
       ...(await structureFindings(repo, {

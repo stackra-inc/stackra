@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of the removed `providers.encore` block in the CLI (plan item V13, owner ruling of 2026-12-04:
- *          removed in 0.34.0, no grace period): `hasRunwayEngineBlock` finds the block empty or filled and nothing
- *          else; `runwayEngineBlockFindings` and `stackra validate` (its config phase) refuse such a runway with gen's
- *          own code and text and exit non-zero, and pass a runway without it; the `stackra dev` pre-flight
+ *          removed in 0.34.0, no grace period): there is one refusal text, Runway's `ENGINE_BLOCK_REMOVED`, which
+ *          gen's `RUNWAY_ENGINE_BLOCK_REMOVED` repeats word for word (`code: message. fix`);
+ *          `runwayEngineBlockFindings` (what `stackra gen` prints once) words the block with it, and `stackra
+ *          validate`'s config phase does not repeat it (`parseRunway` reports it); the `stackra dev` pre-flight
  *          (`doctorChecks` quick, `devReady`) stops on the block with the same text and adds no row without it. No
  *          line printed for a runway without the block names the key.
  * Boundary: test only; writes small repositories under the system temporary folder; `PATH` points at an empty folder
@@ -16,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { RUNWAY_ENGINE_BLOCK_REMOVED } from "@stackra/gen";
+import { ENGINE_BLOCK_REMOVED } from "@stackra/runway";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { VALIDATE_COMMAND } from "#node/constants/validate-command.constant";
@@ -23,7 +25,6 @@ import { devReady } from "#node/doctor/functions/dev-ready.function";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
 import { readDoctorWorkspace } from "#node/doctor/functions/read-doctor-workspace.function";
 import { captureIo } from "#node/functions/capture-io.function";
-import { hasRunwayEngineBlock } from "#node/functions/has-runway-engine-block.function";
 import { runwayEngineBlockFindings } from "#node/functions/runway-engine-block-findings.function";
 import type { CliContext } from "#node/types/cli-context.type";
 
@@ -77,15 +78,12 @@ async function validate(): Promise<{
   };
 }
 
-describe("hasRunwayEngineBlock", () => {
-  it("finds the block empty or filled, and nothing else", () => {
-    expect(hasRunwayEngineBlock({ providers: { encore: { app: "x" } } })).toBe(true);
-    expect(hasRunwayEngineBlock({ providers: { encore: null } })).toBe(true);
-    expect(
-      hasRunwayEngineBlock({ providers: { npm: {} }, environments: { dev: { encore: {} } } }),
-    ).toBe(false);
-    expect(hasRunwayEngineBlock(undefined)).toBe(false);
-    expect(hasRunwayEngineBlock({ providers: null })).toBe(false);
+describe("the one refusal text", () => {
+  it("is Runway's message, and gen's code, message and fix repeat it word for word", () => {
+    // gen cannot depend on @stackra/runway, so its constant carries the same words; this keeps them one text (M5).
+    const { code, message, fix } = RUNWAY_ENGINE_BLOCK_REMOVED;
+    expect(code).toBe(ENGINE_BLOCK_REMOVED.code);
+    expect(`${code}: ${message}. ${fix}`).toBe(ENGINE_BLOCK_REMOVED.message);
   });
 });
 
@@ -98,22 +96,20 @@ describe("runwayEngineBlockFindings and stackra validate", () => {
     expect(code).toBe(0);
   });
 
-  it("refuse the block, empty or filled, with gen's code and text, and exit non-zero", async () => {
+  it("word the block, empty or filled, with Runway's text; the config phase leaves it to parseRunway", async () => {
     for (const runway of BLOCKED) {
       writeFileSync(join(root, "runway.yaml"), runway);
-      const { code: rule, message, fix } = RUNWAY_ENGINE_BLOCK_REMOVED;
       expect(runwayEngineBlockFindings(root)).toEqual([
-        { rule: "runway-engine-block", dir: "", text: `runway.yaml: ${rule}: ${message}; ${fix}` },
-      ]);
-      const { code, findings } = await validate();
-      expect(code).toBe(1);
-      expect(findings).toEqual([
-        expect.objectContaining({
+        {
           rule: "runway-engine-block",
-          path: "runway.yaml",
-          message: `${rule}: ${message}; ${fix}`,
-        }),
+          dir: "",
+          text: `runway.yaml: ${ENGINE_BLOCK_REMOVED.message}`,
+        },
       ]);
+      // `stackra validate --repository` reports it through `checkRunwayFiles` (parseRunway); the config phase would
+      // only print it a second time.
+      const { findings } = await validate();
+      expect(findings.filter((finding) => finding.rule === "runway-engine-block")).toEqual([]);
     }
   });
 });
@@ -130,7 +126,7 @@ describe("the stackra dev pre-flight", () => {
     expect(output()).not.toContain("providers.encore");
   });
 
-  it("stops on the block, empty or filled, with gen's code and text", async () => {
+  it("stops on the block, empty or filled, with the one refusal text", async () => {
     for (const runway of BLOCKED) {
       writeFileSync(join(root, "runway.yaml"), runway);
       process.env["PATH"] = empty;
@@ -138,12 +134,11 @@ describe("the stackra dev pre-flight", () => {
       expect(results).toContainEqual({
         name: "root runway current",
         status: "fail",
-        detail: `${RUNWAY_ENGINE_BLOCK_REMOVED.code}: ${RUNWAY_ENGINE_BLOCK_REMOVED.message}`,
-        fix: RUNWAY_ENGINE_BLOCK_REMOVED.fix,
+        detail: ENGINE_BLOCK_REMOVED.message,
       });
       const { io, output } = captureIo();
       expect(await devReady(root, io)).toBe(false);
-      expect(output()).toContain(RUNWAY_ENGINE_BLOCK_REMOVED.code);
+      expect(output()).toContain(ENGINE_BLOCK_REMOVED.code);
     }
   });
 });

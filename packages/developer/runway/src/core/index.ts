@@ -29,6 +29,7 @@ export { APPROVED_POSTGRES_EXTENSIONS } from "#core/constants/approved-postgres-
 export { RunwayConfig$ } from "#core/constants/runway-config-schema.constant";
 export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
 export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
+export { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
 export { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
 export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";

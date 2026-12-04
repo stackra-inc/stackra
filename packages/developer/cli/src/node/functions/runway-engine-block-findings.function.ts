@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: `runwayEngineBlockFindings(root)`, the finding of a root runway that still carries the `providers.encore`
- *          block 0.34.0 removed: none, or one, located at `runway.yaml` and worded as gen's own refusal
- *          (`RUNWAY_ENGINE_BLOCK_REMOVED`: its code, its message and its fix), so `stackra validate` (the config phase
- *          and `--repository`) prints the one error the person also meets in gen and `stackra dev`.
+ *          block 0.34.0 removed: none, or one, located at `runway.yaml` and worded as Runway's own refusal
+ *          (`ENGINE_BLOCK_REMOVED` of @stackra/runway, which gen's `RUNWAY_ENGINE_BLOCK_REMOVED` repeats), so
+ *          `stackra gen` refuses the workspace once with the error the person also meets in validate (where
+ *          `parseRunway` reports it) and `stackra dev`.
  * Boundary: reads the root runway.yaml; writes nothing. An absent or unparsable runway gives no finding here: the
  *           config phase already reports a runway that does not parse.
  * Runtime: node
@@ -13,11 +14,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { RUNWAY_ENGINE_BLOCK_REMOVED } from "@stackra/gen";
 import type { RawFinding } from "@stackra/repo-checks/node";
+import { ENGINE_BLOCK_REMOVED, holdsEngineBlock } from "@stackra/runway";
 import { parse } from "yaml";
-
-import { hasRunwayEngineBlock } from "#node/functions/has-runway-engine-block.function";
 
 /** The root runway, relative to the repository root. */
 const RUNWAY = "runway.yaml";
@@ -38,8 +37,9 @@ export function runwayEngineBlockFindings(root: string): RawFinding[] {
   } catch {
     return [];
   }
-  if (!hasRunwayEngineBlock(runway)) return [];
-  const { code, message, fix } = RUNWAY_ENGINE_BLOCK_REMOVED;
-  // `path: text` is the located form `toFinding` reads; the code leads the text so the error is the same everywhere.
-  return [{ rule: "runway-engine-block", dir: "", text: `${RUNWAY}: ${code}: ${message}; ${fix}` }];
+  if (!holdsEngineBlock(runway)) return [];
+  // `path: text` is the located form `toFinding` reads; Runway's message leads with the code, the same everywhere.
+  return [
+    { rule: "runway-engine-block", dir: "", text: `${RUNWAY}: ${ENGINE_BLOCK_REMOVED.message}` },
+  ];
 }

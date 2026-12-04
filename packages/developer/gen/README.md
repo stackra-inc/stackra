@@ -584,8 +584,9 @@ nothing from the root runway for it.
 
 **Removed in 0.34.0 (BREAKING):** the engine block in the runway file is removed; delete `providers.encore` when
 upgrading. A root runway (the `runway.yaml` beside `pnpm-workspace.yaml`) that still carries the block, empty or
-filled, is refused with one error, `runway_engine_block_removed`, by gen (for every service), by `stackra validate`
-(its config phase and `--repository`) and by the `stackra dev` pre-flight. `service_app_missing` (`encore_app_missing`
+filled, is refused with one error and one text, `runway_engine_block_removed`, by gen (for every service; `stackra
+gen` at the root refuses it once), by `stackra validate --repository` (through the runway parser) and by the `stackra
+dev` pre-flight. `service_app_missing` (`encore_app_missing`
 before 0.34.0) is gone with the block.
 
 Any run refuses an `encore.app` at the repository root (`service_app_stray`, ADR 0029): gen writes the only one

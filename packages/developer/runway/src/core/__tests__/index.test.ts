@@ -96,6 +96,7 @@ describe("@stackra/runway", () => {
       "devPorts",
       "diffWorkerSettings",
       "environmentSizesOf",
+      "holdsEngineBlock",
       "mobileIdsOf",
       "parseRunway",
       "plannedDestinations",

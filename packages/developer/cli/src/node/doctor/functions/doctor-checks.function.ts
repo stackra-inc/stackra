@@ -11,7 +11,7 @@
  *          works), and every fix names generic steps, never one organisation's tools, repositories or paths. No row
  *          names the service runtime's vendor (plan item A48). A root runway that still carries the `providers.encore`
  *          block 0.34.0 removed adds the failing row `root runway current` with gen's own refusal
- *          (`RUNWAY_ENGINE_BLOCK_REMOVED`), quick included, so `stackra dev` stops before it starts (V13); no row is
+ *          (Runway's `ENGINE_BLOCK_REMOVED`, the text gen repeats), quick included, so `stackra dev` stops before it starts (V13); no row is
  *          added without the block, and no value of the block is read.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `xcode-select
  *           -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes hosts (`deps.probe`, `probeHosts` by
@@ -28,7 +28,7 @@ import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { RUNWAY_ENGINE_BLOCK_REMOVED } from "@stackra/gen";
+import { ENGINE_BLOCK_REMOVED, holdsEngineBlock } from "@stackra/runway";
 
 import { DOCTOR_HOSTS } from "#node/doctor/constants/doctor-hosts.constant";
 import { awsIdentityOk } from "#node/doctor/functions/aws-identity-ok.function";
@@ -46,7 +46,6 @@ import type { DoctorNeed } from "#node/doctor/types/doctor-need.type";
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
 import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
 import type { HostProbe } from "#node/doctor/types/host-probe.type";
-import { hasRunwayEngineBlock } from "#node/functions/has-runway-engine-block.function";
 import { registryOrigin } from "#node/functions/registry-origin.function";
 
 /** The service runtime's own gateway port when the root runway names none (`environments.dev.infra.gateway.port`). */
@@ -140,13 +139,13 @@ export async function doctorChecks(
     });
   }
 
-  // The runway's removed engine block stops `stackra dev` before it starts, with gen's own refusal text (V13).
-  if (hasRunwayEngineBlock(workspace.runway))
+  // The runway's removed engine block stops `stackra dev` before it starts, with Runway's own refusal text (V13):
+  // the message leads with the code and ends with the fix, so the row carries no separate fix.
+  if (holdsEngineBlock(workspace.runway))
     add({
       name: "root runway current",
       status: "fail",
-      detail: `${RUNWAY_ENGINE_BLOCK_REMOVED.code}: ${RUNWAY_ENGINE_BLOCK_REMOVED.message}`,
-      fix: RUNWAY_ENGINE_BLOCK_REMOVED.fix,
+      detail: ENGINE_BLOCK_REMOVED.message,
     });
 
   if (needs.has("services")) {
