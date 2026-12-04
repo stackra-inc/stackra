@@ -11,7 +11,7 @@
 /** Skill name, then technology, then the reason it may mention it. */
 export const SKILL_TECH_ALLOWED: Readonly<Record<string, Readonly<Record<string, string>>>> =
   Object.freeze({
-    "backend-gen-and-encore-target": {
+    "backend-gen-and-runtime-target": {
       "encore.dev":
         "house skill on the generated target; names what a member must never contain (ADR 0124)",
     },

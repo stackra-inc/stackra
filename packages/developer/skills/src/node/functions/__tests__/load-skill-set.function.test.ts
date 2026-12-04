@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `loadSkillSet`: the bundled set parses and holds only open (layer 1) conventions, a custom
+ * Purpose: unit tests of `loadSkillSet`: the bundled set parses, holds only open (layer 1) conventions and never
+ *          names the engine Stackra runs on (users and agents see only Stackra; owner ruling of 2026-12-04), a custom
  *          root loads every kind in a stable order and skips READMEs and stray files, and a missing root, a skill
  *          folder without `SKILL.md` and an invalid document each throw.
  * Boundary: test only; writes into fresh temporary folders.
@@ -48,6 +49,24 @@ describe("loadSkillSet", () => {
     for (const document of loadSkillSet()) {
       expect(internal.test(document.body), document.source).toBe(false);
     }
+  });
+
+  it("names no engine anywhere in the bundled set: name, title, description or body", () => {
+    // Everything here reaches users and agents (the rendered skills, `stackra mcp` resources and prompts), which
+    // speak of "the runtime" or "the generated app" only. The engine's name is spelled out once, here, to find it.
+    const engine = /encore/i;
+    const named = loadSkillSet().flatMap((document) =>
+      Object.entries({
+        name: document.name,
+        title: "title" in document ? document.title : "",
+        description: document.description,
+        body: document.body,
+      })
+        .filter(([, text]) => engine.test(text))
+        .map(([field]) => `${document.source}: ${field}`),
+    );
+
+    expect(named).toEqual([]);
   });
 
   it("loads every kind from a custom root, in kind order and sorted by name", () => {

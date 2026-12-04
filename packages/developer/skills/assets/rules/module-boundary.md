@@ -62,7 +62,7 @@ import { OrderPermissions } from "#modules/orders/access/order.permissions";
 
 ## Services
 
-Services communicate through the generated Encore app (ADRs 0091 and 0124):
+Services communicate through the generated app (ADRs 0091 and 0124):
 
 - **Integration events** - a class that extends `IntegrationEvent({ name })` from `@stackra/events` (ADR 0305); the author writes `name` once and gen derives the wire name `<module-key>.<name>.v<n>` (`identity.user.created.v1`). A consumer is a `Listener` whose `handle(event: E)` parameter type is the producer's event (ADR 0078, 0141 and 0264 as amended by 0294)
 - **Typed client calls and events** - `stackra gen` generates one typed client per service from its committed `stackra.manifest.json`, injected through the constructor from `#stackra/clients`: `client.x.y(input)` to call and `client.x.y.queue(input)` for a queued call (ADR 0260, 0261 as amended by 0294). A consumed module is imported by name from its service's client subpath, `import { OrdersModule } from "#stackra/clients/commerce"`, and never as a namespace walk such as `Commerce.modules.Orders` (ADR 0305)

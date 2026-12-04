@@ -49,7 +49,7 @@ A house skill that this repository writes carries a category prefix: `backend-`,
 
 ### House skills in this repository
 
-Each is grounded in the ADRs it cites, uses a worked example (most use the orders module, `orders.order.cancel@1`), ends with the check that enforces it, and says that the package's own docs win once the package ships. The seven skills whose ADR column cites 0294 teach the programming model v3 target. `backend-errors`, `backend-assets-and-storage` and `backend-gen-and-encore-target` still teach the shapes from before v3 (`StackraError`, `app-manifest.json`, ts-morph) until they are rewritten (planned — STA-345); the docs, spec and mobile skills do not touch the programming model.
+Each is grounded in the ADRs it cites, uses a worked example (most use the orders module, `orders.order.cancel@1`), ends with the check that enforces it, and says that the package's own docs win once the package ships. The seven skills whose ADR column cites 0294 teach the programming model v3 target. `backend-errors`, `backend-assets-and-storage` and `backend-gen-and-runtime-target` still teach the shapes from before v3 (`StackraError`, `app-manifest.json`, ts-morph) until they are rewritten (planned — STA-345); the docs, spec and mobile skills do not touch the programming model.
 
 | Skill                                     | Teaches                                                                                     | ADRs                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -58,7 +58,7 @@ Each is grounded in the ADRs it cites, uses a worked example (most use the order
 | `backend-decorator-package-with-explorer` | Field, method and facet decorators, kind bases and the Explorer with its gen test           | 0005, 0117, 0144, 0294                         |
 | `backend-errors`                          | `StackraError`, the ten categories, the envelope, client entries, testing                   | 0137, 0140, 0232                               |
 | `backend-assets-and-storage`              | Module `assets/`, `<module>::path` keys, filesystem disks, client storage                   | 0222, 0234, 0256                               |
-| `backend-gen-and-encore-target`           | What `stackra gen` reads and emits, the Encore target, `--check`, inspect and diff          | 0090, 0091, 0124, 0157, 0158, 0237             |
+| `backend-gen-and-runtime-target`          | What `stackra gen` reads and emits, the runtime target, `--check`, inspect and diff         | 0090, 0091, 0124, 0157, 0158, 0237             |
 | `frontend-resource-console`               | `extends Resource`, widgets, documents, route folders, rendered by `@stackra/panel`         | 0053, 0110, 0164, 0165, 0183, 0294             |
 | `db-models-and-migrations`                | Typed models, relations, RLS equality, `database/` migrations, factories and seeders        | 0014, 0097, 0133, 0134, 0159, 0160, 0238, 0294 |
 | `ai-mcp-tools`                            | Which actions become MCP tools, approvals, the `Facts`, `Skill` and `Prompt` kinds          | 0098, 0155, 0156, 0245, 0294                   |
