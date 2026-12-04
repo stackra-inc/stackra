@@ -343,6 +343,10 @@
       // service's only encore.dev imports.
       "entry": ["src/*.module.ts", ".stackra/**/*.{ts,tsx}", "stackra-encore/**/*.ts"],
       "project": ["src/**/*.ts"],
+      // encore.dev: only the generated stackra-encore/ files import it, and they exist only after `stackra gen`, so a
+      // checkout where gen has not run (a fresh clone, knip before the build) sees no import. The generated service
+      // needs it at run time; it is never unused.
+      "ignoreDependencies": ["encore.dev"],
     },
     "apps/docs": {
       // Pages are MDX; gen reads stackra.config.ts and src/config/docs.config.ts; scripts/ holds the system-map writer.
