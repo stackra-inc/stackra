@@ -385,6 +385,72 @@ test("the starter's own licence keeps its file; another licence replaces it; no 
   assert.equal(same.has("LICENSE"), false);
 });
 
+/** The `full` profile's root files as the template ships them: MIT, its holder, and a notice that names MIT. */
+const FULL = () =>
+  new Map([
+    ["package.json", encoder.encode(MINIMAL_PACKAGE.replace("UNLICENSED", "MIT"))],
+    ["LICENSE", encoder.encode("MIT License\n\nCopyright (c) 2026 Figentra Technologies L.L.C\n")],
+    [
+      "NOTICE",
+      encoder.encode(
+        "This project is MIT-licensed (LICENSE), with these exclusions:\n\n- The brand images are not covered by the MIT\n  licence; see .github/assets/NOTICE.\n",
+      ),
+    ],
+  ]);
+
+test("an author given for the starter's own MIT licence is the copyright holder, not the template's (M1)", () => {
+  for (const license of [undefined, "MIT"])
+    assert.match(
+      read(
+        appMetadata(FULL(), {
+          name: "shop",
+          ...(license === undefined ? {} : { license }),
+          author: "Jane Doe <jane@example.com>",
+          year: 2027,
+        }),
+        "LICENSE",
+      ),
+      /^MIT License\n\nCopyright \(c\) 2027 Jane Doe\n\nPermission is hereby granted/,
+    );
+  // With no author the starter's file stays as shipped (the owner's L30 question decides its holder line).
+  assert.match(
+    read(appMetadata(FULL(), { name: "shop", license: "MIT", year: 2027 }), "LICENSE"),
+    /Figentra/,
+  );
+});
+
+test("another licence makes the root NOTICE name it instead of MIT (M2)", () => {
+  const closed = read(
+    appMetadata(FULL(), { name: "shop", license: "UNLICENSED", year: 2027 }),
+    "NOTICE",
+  );
+  assert.doesNotMatch(closed, /MIT/);
+  assert.match(
+    closed,
+    /^This project is not licensed to others \(UNLICENSED: all rights reserved\), with/,
+  );
+  assert.match(closed, /not covered by the project's\n {2}licence/);
+  const isc = read(appMetadata(FULL(), { name: "shop", license: "ISC", year: 2027 }), "NOTICE");
+  assert.match(isc, /^This project is ISC-licensed \(LICENSE\), with/);
+  assert.doesNotMatch(isc, /MIT/);
+  // The starter's own licence leaves the notice as shipped.
+  assert.match(
+    read(appMetadata(FULL(), { name: "shop", license: "MIT", year: 2027 }), "NOTICE"),
+    /MIT-licensed/,
+  );
+});
+
+test("a starter package.json that does not parse is refused with the file named (L7)", () => {
+  assert.throws(
+    () =>
+      appMetadata(new Map([["package.json", encoder.encode("{ nope")]]), {
+        name: "shop",
+        year: 2027,
+      }),
+    /the starter's package\.json does not parse/,
+  );
+});
+
 /** The three fields a GitHub repository answer fills. */
 const github = (owner: string, repo: string) => ({
   repository: { type: "git", url: `git+https://github.com/${owner}/${repo}.git` },

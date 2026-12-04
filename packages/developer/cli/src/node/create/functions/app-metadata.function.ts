@@ -5,10 +5,14 @@
  *          (`repositoryFields`), each placed where the formatter's package order puts it, and the app's npm scope
  *          as `stackra.scope` (read by `stackra new`, plan item A15); a licence other than the
  *          starter's replaces the root licence file (the SPDX text for MIT or ISC, with the year and the author or
- *          "the <name> authors" as holder; none for `UNLICENSED`). The starter's own licence answer leaves its file
- *          untouched, so a profile that ships a licence keeps it word for word.
- * Boundary: pure; returns a new map. Changes only the root `package.json` and the root licence file; members keep
- *           their own `license`. A starter without a root `package.json` is returned as it is.
+ *          "the <name> authors" as holder; none for `UNLICENSED`) and makes the root `NOTICE` name the new licence
+ *          instead of MIT. The starter's own licence answer keeps its file, unless an author was given for an open
+ *          licence: then the file is written again with that author and this year, so a created app never states
+ *          that the template's holder owns it (review finding M1).
+ * Boundary: pure; returns a new map. Changes only the root `package.json`, the root licence file and the root
+ *           `NOTICE`; members keep their own `license`, and `.github/assets/NOTICE` (the brand images' notice) is the
+ *           template's text. A starter without a root `package.json` is returned as it is; one that does not parse is
+ *           refused with the file named.
  * Runtime: node
  * Governing contract: STA-2877 plan items A22 (lesson L30), loop-1 step 9 and A15; the member-runway and package.json
  *                     report of 2026-12-04, sections B3, B4 and B6.
@@ -87,6 +91,22 @@ const holderOf = (author: string): string =>
     .trim();
 
 /**
+ * The root `NOTICE` for a licence other than the starter's: its "MIT-licensed (LICENSE)" opening names the new licence
+ * (or says the project is not licensed to others, for `UNLICENSED`, which ships no licence file), and "the MIT
+ * licence" in its exclusions becomes "the project's licence", so the notice never names a licence the app does not
+ * have (review finding M2). Any other text stays as the starter wrote it.
+ */
+function noticeFor(text: string, license: string): string {
+  const opening =
+    license === "UNLICENSED"
+      ? "This project is not licensed to others (UNLICENSED: all rights reserved)"
+      : `This project is ${license}-licensed (LICENSE)`;
+  return text
+    .replace(/This project is MIT-licensed \(LICENSE\)/, opening)
+    .replaceAll(/\bthe MIT(\s+)licen[cs]e\b/g, "the project's$1licence");
+}
+
+/**
  * The files with the package answers written in.
  *
  * @param files - the app's files by POSIX path, as `starterFiles` returns them.
@@ -103,7 +123,15 @@ export function appMetadata(
   const out = new Map(files);
   const bytes = files.get("package.json");
   if (bytes === undefined) return out;
-  const manifest = JSON.parse(decoder.decode(bytes)) as Record<string, unknown>;
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(decoder.decode(bytes)) as Record<string, unknown>;
+  } catch (error) {
+    throw new Error(
+      `the starter's package.json does not parse: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
   const starterLicence = typeof manifest["license"] === "string" ? manifest["license"] : undefined;
   const description = answers.description?.trim() ?? "";
   const author = answers.author?.trim() ?? "";
@@ -134,14 +162,24 @@ export function appMetadata(
       encoder.encode(`${JSON.stringify(withFields(manifest, fields), null, 2)}\n`),
     );
 
-  if (license !== undefined) {
-    for (const file of LICENCE_FILES) out.delete(file);
-    const text = Object.hasOwn(LICENCE_TEXTS, license)
-      ? LICENCE_TEXTS[license as keyof typeof LICENCE_TEXTS]
+  // The licence the app ends with, and its SPDX text when it is an open licence `create` writes.
+  const final = license ?? starterLicence;
+  const text =
+    final !== undefined && Object.hasOwn(LICENCE_TEXTS, final)
+      ? LICENCE_TEXTS[final as keyof typeof LICENCE_TEXTS]
       : undefined;
+  // A new licence always replaces the file; the starter's open licence is written again only to name the author the
+  // developer gave, because the starter's own file names the template's holder (M1).
+  if (license !== undefined || (text !== undefined && author !== "")) {
+    for (const file of LICENCE_FILES) out.delete(file);
     // With no author the holder is still a true statement, and the developer can name themselves later.
     const holder = holderOf(author) || `the ${answers.name} authors`;
     if (text !== undefined) out.set("LICENSE", encoder.encode(text(answers.year, holder)));
+  }
+  if (license !== undefined) {
+    const notice = out.get("NOTICE");
+    if (notice !== undefined)
+      out.set("NOTICE", encoder.encode(noticeFor(decoder.decode(notice), license)));
   }
   return out;
 }
