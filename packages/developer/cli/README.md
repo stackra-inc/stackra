@@ -362,21 +362,32 @@ last rebuild (`searchStatus` of `@stackra/search/node`). Both connect with `dire
 ## The engine
 
 Stackra runs one engine, at one exact version (`ENGINE_VERSION`, 1.58.10), from a per-user cache shared by every
-project: `~/.cache/stackra/engine/<version>/` (`$XDG_CACHE_HOME/stackra/engine/<version>/` when that is set). It
-never runs an engine found on `PATH` or installed through mise, so the engine no longer belongs in `mise.toml`.
+project: `~/.cache/stackra/engine/<version>/` (`$XDG_CACHE_HOME/stackra/engine/<version>/` when that is set, or
+`$STACKRA_ENGINE_CACHE/<version>/`). `stackra dev` in a service never runs an engine found on `PATH` or installed
+through mise, so the engine no longer belongs in `mise.toml`. Two other commands still start the engine from `PATH`
+in this version: the local MCP's engine tools (`stackra mcp`) and `runway secrets sync`; they move to the delivered
+engine in a later change.
 
 - **Delivery.** `stackra dev` in a service, and `stackra engine fetch` ahead of time, download the vendor's official
   release archive for macOS or Linux (arm64 or x64; WSL2 counts as Linux), check its SHA-256 against the table pinned
   in the CLI's source (`ENGINE_CHECKSUMS`), unpack it into a fresh folder, ask it its version, and only then move it
   into place. A failed checksum deletes the download and names both hashes; nothing from it is unpacked or run. A
-  download that stops half way resumes on the next run; two runs at once download once.
+  download that stops half way, or stalls for a minute, resumes on the next run; one that grows past any engine's
+  size is stopped and deleted; two runs at once download once.
+- **The cache is yours alone.** Its folders are made with mode 0700, and every one, from the cache folder down, must
+  belong to you, not be writable by others, and not be a symbolic link (the default `~/.cache` may be a link; its
+  owner is still checked). The unpacked binary's own SHA-256 is recorded and checked again before its first use in
+  each run, so a binary changed after delivery is never started: it is delivered again.
 - **Offline.** Run `stackra engine fetch` while connected; afterwards nothing needs the network. With an empty cache
-  and no network, the command says so and names this step. `STACKRA_ENGINE_HOST` points the download at a mirror that
-  serves the same file names; the pinned checksums still decide what is accepted.
+  and no network, the command says so and names this step. `STACKRA_ENGINE_HOST` points the download at a mirror
+  served over https (plain http only on this machine) with the same file names; the pinned checksums still decide
+  what is accepted.
 - **The pin.** A created app may name the version in its root `package.json` as `stackra.engine` (the key
-  `stackra.encore` still works for this release and is deprecated: rename it). A different version there, or an engine
-  that reports another version, is refused with both versions named, before the engine starts.
-- **Network use.** Telemetry is off: every engine process gets the vendor's documented switch. While it runs, the
+  `stackra.encore` still works for this release and is deprecated: rename it; both keys set to different versions are
+  refused), or in its default catalog's `encore.dev`. A different version there, in a service's own `encore.dev`, or
+  an engine that reports another version, is refused with both versions named, before the engine starts.
+- **Network use.** Telemetry is off: every engine process `stackra dev` and `stackra engine fetch` start gets the
+  vendor's documented switch, after every other variable, so no dev value turns it back on. While it runs, the
   engine asks its vendor about new releases (about once an hour) and has no switch for that; if the answer demands an
   upgrade, it may try its vendor's installer and stop. That installer never touches Stackra's copy: run
   `stackra engine fetch` again and report the stop.

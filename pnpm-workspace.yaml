@@ -34,7 +34,8 @@ catalog:
   # Runtime schemas: @stackra/validation, config and money, and the X$ schemas gen emits (ADR 0095).
   zod: 4.6.7
   # encore.dev is not in a catalog: a service pins it as a literal (Encore rewrites catalog: specs), at the reference
-  # version in the root package.json `stackra.encore`; bump that, then `stackra encore:prepare` in each service, and
+  # version in the root package.json `stackra.engine` (`stackra.encore` is the deprecated spelling); bump it with the
+  # CLI's ENGINE_VERSION and its checksums, then `stackra encore:prepare` in each service, and
   # `stackra validate --repository` refuses a mismatch (ADR 0091).
   # Apple Wallet pass signing in @stackra/integrations (stackra-41): PKCS#7 detached signatures over the pass manifest.
   # pkijs 3.x and its asn1js 3.x peer; BSD-3-Clause. Bump the pair together.
