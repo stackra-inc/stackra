@@ -14,10 +14,11 @@
  *          direction and stops under reduced motion. The radio and the switch are drawn round, the switch's off track
  *          on the field edge colour; HeroUI's controls, overlays, cards and chips take the radius roles. The headings
  *          take their face from the type styles, which name the display stacks (`--font-display`,
- *          `--font-display-arabic`), so a brand's display faces reach them (STA-1386). Under a coarse pointer every theme
- *          sizes buttons, icon buttons and fields to 44 px; the `.button--core` rule reads the `action` roles first,
- *          where the theme defines all four; and a theme whose `layout.look` is `line` ends the components layer with the
- *          line-look rules of `renderLineLookCss` (ADR 0537, STA-3194).
+ *          `--font-display-arabic`), so a brand's display faces reach them (STA-1386). Under a coarse pointer a
+ *          theme with the line look sizes buttons, icon buttons and fields to 44 px; a filled theme, the stackra theme
+ *          included, writes no such block and keeps its stylesheet byte for byte. The `.button--core` rule reads the
+ *          `action` roles first, where the theme defines all four; and a theme whose `layout.look` is `line` ends the
+ *          components layer with the line-look rules of `renderLineLookCss` (ADR 0537, STA-3194).
  * Boundary: a pure function from a Theme to a string; it validates nothing (`defineTheme` does) and writes no file.
  *          The properties come from `themeVariables`, HeroUI's before Stackra's in each block.
  * Runtime: isomorphic
@@ -36,6 +37,7 @@ import { materialModeVariables } from "#core/functions/material-mode-variables.f
 import { motionDurationNames } from "#core/functions/motion-duration-names.function";
 import { renderLineLookCss } from "#core/functions/render-line-look-css.function";
 import { renderModesCss } from "#core/functions/render-modes-css.function";
+import { themeLookOf } from "#core/functions/theme-look-of.function";
 import { renderMaterialCss } from "#core/functions/render-material-css.function";
 import { themeVariables } from "#core/functions/theme-variables.function";
 
@@ -91,7 +93,7 @@ function componentsLayer(theme: Theme): string {
   const weights = WEIGHT_MODIFIERS.map(([name, weight]) =>
     inRule(`.typography--weight-${name}`, [`    font-weight: ${weight};`]),
   );
-  return `@layer components {\n${[...rules, ...weights, ...materialRules(), ...renderMaterialCss(theme).components, ...glassButtonRules(theme), ...selectionControlRules(), ...radiusRoleRules(), ...structureRules(), ...renderLineLookCss(theme)].join("\n")}\n}`;
+  return `@layer components {\n${[...rules, ...weights, ...materialRules(), ...renderMaterialCss(theme).components, ...glassButtonRules(theme), ...selectionControlRules(), ...radiusRoleRules(), ...structureRules(theme), ...renderLineLookCss(theme)].join("\n")}\n}`;
 }
 
 /** The selectors of every skeleton animation, which HeroUI v3 never stops under reduced motion. */
@@ -387,8 +389,9 @@ const FIELD_SELECTORS = [
 const COARSE_TARGET = "44px";
 
 /**
- * Under a coarse pointer (a finger), buttons, icon buttons and fields reach 44 px, in every theme and whatever its
- * control heights, so a compact theme stays usable on a phone. `min-height` and `min-width` only raise a control, so a
+ * Under a coarse pointer (a finger), buttons, icon buttons and fields reach 44 px in a theme with the line look,
+ * whatever its control heights, so a compact theme stays usable on a phone. A filled theme, the stackra theme
+ * included, gets no such block: the Strata opt-in must not change the stylesheet of an existing app (STA-3296). `min-height` and `min-width` only raise a control, so a
  * taller one keeps its height, and a nested input in a group keeps its own `min-height: 0` (two classes, which beat
  * the one here by weight) because the group around it carries the size.
  */
@@ -405,7 +408,7 @@ const coarsePointerRules = () =>
  * whatever the field's edge), the table's header row, the tray that holds lists, tables and widgets, the corner
  * shape, and a directional icon's mirror.
  */
-const structureRules = () => [
+const structureRules = (theme: Theme) => [
   inRule(".button", ["    height: var(--control-height-md);"]),
   inRule(".button--sm", ["    height: var(--control-height-sm);"]),
   inRule(".button--lg", ["    height: var(--control-height-lg);"]),
@@ -444,7 +447,8 @@ const structureRules = () => [
   ]),
   inRule(".rtl-mirror", ["    transform: scaleX(var(--mirror));"]),
   `  @supports (corner-shape: squircle) {\n${inRule(":root", ["    corner-shape: var(--corner-shape);"]).replaceAll(/^/gm, "  ")}\n  }`,
-  coarsePointerRules(),
+  // The line look alone: a filled theme's stylesheet stays byte for byte what it was (ADR 0537 decision 4).
+  ...(themeLookOf(theme) === "line" ? [coarsePointerRules()] : []),
 ];
 
 /** The fallbacks: solid where transparency is unwanted or unsupported, a stronger edge for more contrast. */

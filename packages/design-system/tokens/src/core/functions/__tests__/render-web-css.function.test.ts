@@ -8,14 +8,17 @@
  *          (STA-1386). The palette and syntax colours are Tailwind colours, and `.button--core` draws HeroUI's primary
  *          on the champagne core with the accent as its fallback (STA-2015). A theme that defines all four `action` roles
  *          has `.button--core` read them first, each in front of the core and the accent, and a theme with none, or
- *          with only some, keeps the rule as it was; every theme sizes buttons, icon buttons and fields to 44 px under a coarse pointer, in the
- *          components layer and nowhere else, and the committed stylesheet, less that block, is 0.33.1's by its SHA-256
- *          (STA-3194).
+ *          with only some, keeps the rule as it was. Only a theme with the line look sizes buttons, icon buttons and
+ *          fields to 44 px under a coarse pointer, in the components layer and nowhere else; a filled theme writes no
+ *          such block. The stackra stylesheet, as rendered and as committed, and the committed stackra native
+ *          stylesheet are byte for byte those of core `ebc2e42fc` (the web one is also 0.33.1's) by their SHA-256, so
+ *          the Strata opt-in changes no existing app (STA-3194, STA-3296).
  * Boundary: renders in memory; `vitest run -u` rewrites the committed stylesheet.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0165 (HeroUI v3 on the web); ADR 0022 (test placement).
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { ColorRole } from "#contracts/enums/color-role.enum";
 import { MaterialLevel } from "#contracts/enums/material-level.enum";
@@ -466,18 +469,32 @@ const FIELDS = [
 
 describe("renderWebCss, the coarse pointer", () => {
   const line = { ...STACKRA_THEME.layout, look: "line" as const };
+  const lineShort = {
+    ...line,
+    touchTarget: "16px",
+    controlHeight: { sm: "20px", md: "24px", lg: "28px" },
+  };
   const short = {
     ...STACKRA_THEME.layout,
     touchTarget: "16px",
     controlHeight: { sm: "20px", md: "24px", lg: "28px" },
   };
-  const themes: readonly (readonly [string, Theme])[] = [
-    ["the stackra theme", STACKRA_THEME],
+  const lineThemes: readonly (readonly [string, Theme])[] = [
     ["a line theme", { ...STACKRA_THEME, layout: line }],
-    ["a theme with a short touch target", { ...STACKRA_THEME, layout: short }],
+    ["a line theme with a short touch target", { ...STACKRA_THEME, layout: lineShort }],
+  ];
+  // The coarse block belongs to the line look alone (ADR 0537 decision 4 as amended): a filled theme, the stackra
+  // theme included, keeps the stylesheet it had, so the Strata opt-in changes no existing app.
+  const filledThemes: readonly (readonly [string, Theme])[] = [
+    ["the stackra theme", STACKRA_THEME],
+    [
+      "a theme that says filled",
+      { ...STACKRA_THEME, layout: { ...STACKRA_THEME.layout, look: "filled" } },
+    ],
+    ["a filled theme with a short touch target", { ...STACKRA_THEME, layout: short }],
   ];
 
-  it.each(themes)("sizes buttons, icon buttons and fields to 44 px for %s", (_name, theme) => {
+  it.each(lineThemes)("sizes buttons, icon buttons and fields to 44 px for %s", (_name, theme) => {
     expect(coarseBlockOf(theme)).toBe(
       [
         `    ${[".button", ...FIELDS].join(",\n    ")} {`,
@@ -490,10 +507,14 @@ describe("renderWebCss, the coarse pointer", () => {
     );
   });
 
-  it("writes one coarse-pointer block, inside the components layer", () => {
-    const sheet = renderWebCss(STACKRA_THEME);
-    expect(sheet.split("@media (pointer: coarse)")).toHaveLength(2);
-    expect(layerOf(STACKRA_THEME)).toContain("@media (pointer: coarse)");
+  it.each(filledThemes)("writes no coarse-pointer block for %s", (_name, theme) => {
+    expect(renderWebCss(theme)).not.toContain("pointer: coarse");
+  });
+
+  it("writes one coarse-pointer block for a line theme, inside the components layer", () => {
+    const theme = { ...STACKRA_THEME, layout: line };
+    expect(renderWebCss(theme).split("@media (pointer: coarse)")).toHaveLength(2);
+    expect(layerOf(theme)).toContain("@media (pointer: coarse)");
   });
 
   it("keeps the nested input of a group at no minimum height, which wins by weight", () => {
@@ -504,17 +525,31 @@ describe("renderWebCss, the coarse pointer", () => {
 });
 
 /**
- * The SHA-256 of `themes/stackra/web.css` as released in `@stackra/tokens@0.33.1` (tag `@stackra/tokens@0.33.1`,
- * commit 79f0ba8e6), from `git show <tag>:packages/design-system/tokens/assets/public/themes/stackra/web.css`.
+ * The SHA-256 of the stackra theme's committed stylesheets at core `ebc2e42fc`, the base of release 0.34.0, from
+ * `git show ebc2e42fc:packages/design-system/tokens/assets/public/themes/stackra/<file>`. The web one is also the
+ * `@stackra/tokens@0.33.1` release's (tag `@stackra/tokens@0.33.1`, commit 79f0ba8e6).
  */
-const STACKRA_0_33_1_SHA256 = "84d53fc13b79ffd2863b63b03083d8d4f0b1cf41f1c201777a19a0b7028ad8fa";
+const STACKRA_SHA256 = {
+  "web.css": "84d53fc13b79ffd2863b63b03083d8d4f0b1cf41f1c201777a19a0b7028ad8fa",
+  "native.css": "934fc7f66f0ffbb0768f4bad526747b6399f6b778c00d07bf3170b9979868d3f",
+} as const;
 
-describe("renderWebCss, the stackra stylesheet against 0.33.1", () => {
-  it("is 0.33.1's stylesheet, byte for byte, once the coarse-pointer block is taken out", () => {
-    const block = `  @media (pointer: coarse) {\n${coarseBlockOf(STACKRA_THEME)}\n  }\n`;
-    expect(block).toContain("min-height: 44px;");
-    expect(css.split(block)).toHaveLength(2);
-    const without = css.replace(block, "");
-    expect(createHash("sha256").update(without).digest("hex")).toBe(STACKRA_0_33_1_SHA256);
+/** The SHA-256 of `text`, as hex. */
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+describe("renderWebCss, the stackra stylesheets against ebc2e42fc", () => {
+  it("renders the stackra web stylesheet byte for byte as before", () => {
+    expect(sha256(css)).toBe(STACKRA_SHA256["web.css"]);
   });
+
+  it.each(Object.entries(STACKRA_SHA256))(
+    "keeps the committed themes/stackra/%s byte for byte",
+    (file, hash) => {
+      const committed = readFileSync(
+        new URL(`../../../../assets/public/themes/stackra/${file}`, import.meta.url),
+        "utf8",
+      );
+      expect(sha256(committed)).toBe(hash);
+    },
+  );
 });

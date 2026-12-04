@@ -1869,21 +1869,6 @@ html[data-motion="none"] *::after {
       corner-shape: var(--corner-shape);
     }
   }
-  @media (pointer: coarse) {
-    .button,
-    .input,
-    .input-group,
-    .select__trigger,
-    .date-input-group,
-    .number-field__group,
-    .search-field__group,
-    .combo-box__input-group {
-      min-height: 44px;
-    }
-    .button--icon-only {
-      min-width: 44px;
-    }
-  }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
