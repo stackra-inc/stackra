@@ -83,11 +83,12 @@ async function runMode(context: CliContext): Promise<number> {
   const stray = SURFACE_FLAGS.find((flag) => context.values[flag] !== undefined);
   if (stray !== undefined)
     throw new CliUsageError(`--${stray} needs --surface <surface>, --mobile <app> or --product`);
-  if (!(await devReady(context.cwd, context.io))) return 1;
-  // The member tool reads the facts (`devServer`, `devPorts`), so they exist before it starts; STACKRA_LANE picks the lane.
+  // STACKRA_LANE picks the lane: the pre-flight probes that lane's ports, and the facts give them to the member tool.
+  const lane = Number(process.env["STACKRA_LANE"] ?? 0);
+  if (!(await devReady(context.cwd, context.io, lane))) return 1;
+  // The member tool reads the facts (`devServer`, `devPorts`), so they exist before it starts.
   const root = workspaceRoot(context.cwd);
   if (existsSync(join(root, "runway.yaml"))) {
-    const lane = Number(process.env["STACKRA_LANE"] ?? 0);
     writeDevFacts(root, lane);
     const code = await devInfra(context, root, lane);
     if (code !== 0) return code;

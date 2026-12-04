@@ -3,14 +3,18 @@
  * Purpose: unit tests of `doctorChecks` on a machine with nothing on `PATH` (not even `which`): a missing tool reads
  *          as missing rather than present, and no row's name, detail or fix sends a user to one organisation's
  *          repositories, scripts, secret paths or VPN product; a services workspace no longer needs the engine on
- *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8).
+ *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8); the quick checks probe
+ *          the lane's own ports (the gateway and the members' dev ports moved by lane × portStep), so lane 1 passes
+ *          while lane 0 holds its ports.
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
- *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only).
+ *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only); the
+ *           lane case holds two high local ports itself for the test's length and frees them after.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48.
  */
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -104,6 +108,39 @@ describe("doctorChecks", () => {
       if (saved === undefined) delete process.env["STACKRA_ENGINE_CACHE"];
       else process.env["STACKRA_ENGINE_CACHE"] = saved;
       rmSync(cache, { recursive: true, force: true });
+    }
+  });
+
+  it("probes the lane's own ports, so lane 1 starts while lane 0 runs (A48)", async () => {
+    // Lane 0 of this workspace listens on the gateway 47_110 and a member's dev port 47_130; lane 1 moves both by 10.
+    const workspace: DoctorWorkspace = {
+      manifests: [{ stackra: { tier: "service" } }],
+      scripts: {},
+      devPorts: [47_130],
+      runway: {
+        environments: { dev: { lanes: { portStep: 10 }, infra: { gateway: { port: 47_110 } } } },
+      },
+    };
+    const held: Server[] = [];
+    for (const port of [47_110, 47_130]) {
+      const server = createServer();
+      await new Promise<void>((resolve) => {
+        server.listen(port, resolve);
+      });
+      held.push(server);
+    }
+    try {
+      const row = async (lane: number) =>
+        (await doctorChecks(root, workspace, { quick: true, lane })).find(
+          (result) => result.name === "dev ports free",
+        );
+      expect(await row(0)).toMatchObject({ status: "fail", detail: "in use: 47110, 47130" });
+      expect(await row(1)).toMatchObject({ status: "ok" });
+    } finally {
+      for (const server of held)
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+        });
     }
   });
 });

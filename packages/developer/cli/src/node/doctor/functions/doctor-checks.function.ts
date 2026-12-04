@@ -49,8 +49,31 @@ import type { HostProbe } from "#node/doctor/types/host-probe.type";
 import { hasRunwayEngineBlock } from "#node/functions/has-runway-engine-block.function";
 import { registryOrigin } from "#node/functions/registry-origin.function";
 
-/** The service runtime's local API and its development dashboard (internal name; never printed). */
-const ENCORE_PORTS = [4000, 9400];
+/** The service runtime's own gateway port when the root runway names none (`environments.dev.infra.gateway.port`). */
+const RUNTIME_GATEWAY_PORT = 4000;
+
+/** A plain object, or an empty one: the runway is read loosely here, since `readRunway` checks it elsewhere. */
+const mapping = (value: unknown): Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/**
+ * How far every per-lane port of `lane` moves, and the service runtime's gateway port before the move, from the root
+ * runway's `environments.dev` (`lanes.portStep` unless `lanes.enabled` is false; `infra.gateway.port`): the same sum
+ * `writeDevFacts` writes and `stackra dev` passes as `--port`, so lane 1 is probed where it will listen (M2).
+ */
+function lanePorts(
+  runway: unknown,
+  lane: number,
+): { readonly shift: number; readonly gateway: number } {
+  const dev = mapping(mapping(mapping(runway)["environments"])["dev"]);
+  const lanes = mapping(dev["lanes"]);
+  const step =
+    lanes["enabled"] === false || typeof lanes["portStep"] !== "number" ? 0 : lanes["portStep"];
+  const port = mapping(mapping(dev["infra"])["gateway"])["port"];
+  return { shift: lane * step, gateway: typeof port === "number" ? port : RUNTIME_GATEWAY_PORT };
+}
 
 /** Below this much free disk, an install or an image pull may fail. */
 const MIN_FREE_BYTES = 5 * 1024 ** 3;
@@ -74,7 +97,8 @@ function portFree(port: number): Promise<boolean> {
  * @param root - the workspace root.
  * @param workspace - the workspace as `readDoctorWorkspace` describes it.
  * @param options - `quick` keeps the checks `stackra dev` runs before it starts; `fresh` skips what needs the
- *                  workspace on disk (the install, agents:check).
+ *                  workspace on disk (the install, agents:check); `lane` (0 by default) is the dev lane whose ports
+ *                  are probed.
  * @param deps - `probe` replaces the network probe (`probeHosts`), in tests.
  * @example
  * const results = await doctorChecks(root, readDoctorWorkspace(root));
@@ -82,7 +106,7 @@ function portFree(port: number): Promise<boolean> {
 export async function doctorChecks(
   root: string,
   workspace: DoctorWorkspace,
-  options: { readonly quick?: boolean; readonly fresh?: boolean } = {},
+  options: { readonly quick?: boolean; readonly fresh?: boolean; readonly lane?: number } = {},
   deps: { readonly probe?: (hosts: readonly string[]) => Promise<HostProbe[]> } = {},
 ): Promise<DoctorResult[]> {
   const needs = doctorNeeds(workspace);
@@ -144,7 +168,14 @@ export async function doctorChecks(
     });
   }
 
-  const ports = [...(needs.has("services") ? ENCORE_PORTS : []), ...workspace.devPorts];
+  // The lane's own ports: the runtime's gateway and each member's dev port, moved by lane × portStep. The runtime's
+  // dashboard port is not probed: one daemon serves every lane there and may keep it bound between runs, and
+  // `--browser=never` means nothing opens it.
+  const { shift, gateway } = lanePorts(workspace.runway, options.lane ?? 0);
+  const ports = [
+    ...(needs.has("services") ? [gateway + shift] : []),
+    ...workspace.devPorts.map((port) => port + shift),
+  ];
   const busy: number[] = [];
   for (const port of ports) if (!(await portFree(port))) busy.push(port);
   if (ports.length > 0)
