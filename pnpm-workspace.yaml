@@ -175,7 +175,7 @@ catalogs:
     "@testing-library/react-native": 14.1.0
     jsdom: 30.1.0
     # Code-based routing for the console and every Vite app (no file routing anywhere).
-    react-router: 7.18.4
+    react-router: 7.18.5
     # Animation for @stackra/ui and the playground.
     motion: 12.43.0
     # Free charts of @stackra/ui/react (a dev dependency there, a peer for apps) and the playground. MIT.
@@ -199,7 +199,7 @@ catalogs:
     # Workers runtime for server rendering (ADR 0297); 1.63.0 is the release whose wrangler peer matches catalog:deploy.
     "@cloudflare/vite-plugin": 1.63.0
     # React Router framework mode (ADR 0165, 0297); kept on the react-router version above.
-    "@react-router/dev": 7.18.4
+    "@react-router/dev": 7.18.5
     # Uploads hidden source maps to Sentry; reads SENTRY_AUTH_TOKEN itself.
     "@sentry/vite-plugin": 5.4.1
   # Expo SDK 57 app (apps/mobile). Pins match the first product's mobile app; react stays on 19.2.3 because
@@ -389,26 +389,42 @@ overrides:
   "axios@>=1.0.0 <1.20.0": "1.20.0"
   "body-parser@>=1.0.0 <1.20.9": "1.20.9"
   "body-parser@>=2.0.0 <2.4.0": "2.4.0"
+  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
   "fast-uri@>=3.0.0 <3.1.9": "3.1.9"
-  "fast-xml-parser@>=5.0.0 <5.12.0": "5.12.0"
+  "fast-xml-parser@>=5.0.0 <5.12.1": "5.12.1"
   "fflate@>=0.7.0 <0.7.5": "0.7.5"
   "fflate@>=0.8.0 <0.8.3": "0.8.3"
   "figlet@<1.11.3": "1.11.3"
   "follow-redirects@>=1.16.0 <1.16.2": "1.16.2"
+  # Majors on purpose (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4, 2026-12-01): both are fixed only in glob 14 and
+  # minimatch 11. minimatch 11 compiles a pattern to matcher objects instead of RegExps, and glob 10 to 13 test
+  # `instanceof RegExp` on them, so every glob from 10 up moves to 14 (the same API since glob 9) with minimatch.
+  # The parents are build and install tooling (Expo CLI, npm's arborist under Pulumi, Sentry's and the PWA build
+  # plugins, archiver under testcontainers); they call minimatch(), minimatch.match() and Minimatch#match, which
+  # minimatch 11 keeps. glob 7 and minimatch 3 and 5 sit outside both ranges and stay.
+  "glob@>=10.0.0 <14.0.6": "14.0.6"
+  "minimatch@>=7.4.0 <11.0.8": "11.0.8"
   "js-yaml@>=4.0.0 <4.3.2": "4.3.2"
   # 0.x: the fix ships only in the next minor; the parents (rehype-katex, micromark math) render docs math only.
   "katex@<0.18.2": "0.18.2"
-  "node-forge@<1.4.3": "1.4.3"
+  "node-forge@<1.4.4": "1.4.4"
   "postcss-selector-parser@>=6.0.0 <6.1.5": "6.1.5"
   "qs@>=6.0.0 <6.16.1": "6.16.1"
   "re2js@<2.8.7": "2.8.7"
   # 0.x: the fix ships only in 0.35; the parents (favicons, sharp-ico, Mintlify prebuild, miniflare) use resize/encode.
   "sharp@<0.35.5": "0.35.5"
-  "tar@>=7.0.0 <7.5.21": "7.5.21"
+  "tar@>=7.0.0 <7.5.24": "7.5.24"
+  # tar 8 (nineteen advisories fixed only there) for the one parent that works with it: Uniwind Pro, which every app
+  # installs, unpacks its licensed build in its postinstall with `x({ file, cwd, strip })`, a call tar 8 keeps. The
+  # other tar parents, pacote and node-gyp, pipe Node streams into tar 7's extract; see osv-scanner.toml.
+  "uniwind-pro>tar": "8.0.2"
+  "terser@>=5.0.0 <5.51.3": "5.51.3"
   "undici@>=7.0.0 <7.30.1": "7.30.1"
   # uuid 7 (xcode) has no fixed release of its own; it calls only v4() through the CommonJS entry,
   # which 11.1.1 still ships.
   "uuid@<11.1.1": "11.1.1"
+  "ws@>=7.0.0 <7.5.14": "7.5.14"
+  "ws@>=8.0.0 <8.23.0": "8.23.0"
   "zod@>=4.0.0 <4.6.6": "4.6.6"
   # One ProseMirror model for TipTap (catalog:frontend): @mintlify/cli pins prosemirror-model 1.25.4, and pnpm linked
   # the prosemirror-* packages TipTap's @tiptap/pm brings to that copy while @tiptap/pm took 1.25.12, so splitting and
