@@ -1,44 +1,35 @@
 /**
  * Stackra file contract:
- * Purpose: `answerProbe`, the health routes of the server app: `GET /healthz` (liveness, 200 until a drain starts)
- *          and `GET /readyz` (runs every `HealthIndicator` with a timeout; 200 when none is down).
- * Boundary: no HTTP of its own; Encore serves and hands the method and path here. An indicator that throws or does not
- *           answer in time counts as `down`; `degraded` still serves, so it is ready. The body carries each status by
- *           name, never an indicator's detail. Any other route answers `undefined`.
+ * Purpose: `answerProbe`, the health routes of the server app: `GET /healthz` (liveness: 200 `{"status":"up"}` until
+ *          a drain starts, then 503 `{"status":"draining"}`) and `GET /readyz` (readiness: 200 `{"status":"ready"}`
+ *          when alive and no health indicator is down, else 503 `{"status":"not_ready"}`). The readiness round comes
+ *          from `state.readiness` (`readinessOf`: single-flight, cached for `READINESS_CACHE_MS`).
+ * Boundary: no HTTP of its own; the generated endpoint hands the method and path here. Both routes are public, so the
+ *           body never names a dependency or says which one is down: those names go to the error reporter only
+ *           (`NotReadyError`, reported by `createApp`). A caller needs the status code alone (runway's verify reads
+ *           only `response.ok`). Any other route answers `undefined`.
  * Runtime: node
- * Governing contract: registry gap R-27 (owner decision 23); ADR 0295 (decision 8); ADR 0184.
+ * Governing contract: registry gap R-27 (owner decision 23); ADR 0295 (decision 8); ADR 0184; STA-3274 (review
+ *                     MEDIUM-1: a bare public readiness body).
  */
-import { HealthStatus } from "@stackra/contracts";
-import type { HealthIndicator } from "@stackra/contracts";
-
-import { HEALTH_TIMEOUT_MS } from "#server/constants/health-timeout.constant";
 import type { ProbeAnswer } from "#server/types/probe-answer.type";
-
-/** One indicator's status, `down` when it throws or runs past the timeout. */
-async function statusOf(indicator: HealthIndicator): Promise<HealthStatus> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<HealthStatus>((resolve) => {
-    timer = setTimeout(() => resolve(HealthStatus.Down), HEALTH_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([indicator.check().then((report) => report.status), timeout]);
-  } catch {
-    return HealthStatus.Down;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
  * Answers a health route, or `undefined` for any other.
  *
+ * @param method - the request method; only `GET` is answered.
+ * @param path - `/healthz` or `/readyz`; any other path answers `undefined`.
+ * @param state - `alive`: false once a drain starts; `readiness`: the down indicators' names, from `readinessOf`.
  * @example
- * const answer = await answerProbe("GET", "/readyz", { alive: app.ready, indicators });
+ * const answer = await answerProbe("GET", "/readyz", { alive: app.ready, readiness });
  */
 export async function answerProbe(
   method: string,
   path: string,
-  state: { readonly alive: () => boolean; readonly indicators: readonly HealthIndicator[] },
+  state: {
+    readonly alive: () => boolean;
+    readonly readiness: () => Promise<{ readonly down: readonly string[] }>;
+  },
 ): Promise<ProbeAnswer | undefined> {
   if (method !== "GET") return undefined;
   if (path === "/healthz") {
@@ -47,12 +38,10 @@ export async function answerProbe(
       : { status: 503, body: { status: "draining" } };
   }
   if (path !== "/readyz") return undefined;
-
-  const entries = await Promise.all(
-    state.indicators.map(async (indicator) => [indicator.name, await statusOf(indicator)] as const),
-  );
-  const body = Object.fromEntries(entries);
-  const statuses = entries.map(([, status]) => status);
-  const ready = state.alive() && !statuses.includes(HealthStatus.Down);
-  return { status: ready ? 200 : 503, body };
+  // A draining app is not ready, whatever its dependencies say; no round runs for it.
+  if (!state.alive()) return { status: 503, body: { status: "not_ready" } };
+  const { down } = await state.readiness();
+  return down.length === 0
+    ? { status: 200, body: { status: "ready" } }
+    : { status: 503, body: { status: "not_ready" } };
 }
