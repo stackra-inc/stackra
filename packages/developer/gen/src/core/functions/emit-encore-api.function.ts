@@ -22,8 +22,8 @@
  *          module (the manifest names the module's file), as the wiring binds them (`encoreAdapterTargets`). An action
  *          or query endpoint names its class to the helper as `action`, so `serveGuardedCall` knows whether a forwarded
  *          user token may travel a second hop through it (ADR 0209, amendment of 2026-11-07).
- *          The one service of the app that owns the probe routes (`ir.probes`, `probeOwnerOf`: the only service, else
- *          the first declared or the one the root runway's `probes.service` names) also gets one `api.raw()` per probe
+ *          The service that owns its app's probe routes (`ir.probes`, `probeOwnerOf`: a standalone service always;
+ *          in a host app the first member or the one the root runway's `probes.service` names) also gets one `api.raw()` per probe
  *          path (`PROBE_PATHS`: `GET /healthz`, then `GET /readyz`), `expose: true` and `auth: false` in every mode,
  *          named `probeHealthz` and `probeReadyz` and answered by `answerProbe`, a helper written into this file that
  *          writes `app.probe("GET", path)`'s status and JSON body with `Cache-Control: no-store` (STA-3274). Such a
@@ -41,10 +41,10 @@
  *           refuses one that is not, `endpoint_param_unbound`). A typed endpoint and its wire types carry no comment
  *           before them: Encore reads one as API documentation, which `encore gen client` would print. A probe
  *           endpoint runs outside `answerCall`, `handlers.run` and the request guards: the runtime's `probe` decides
- *           the answer (200 `{"status":"up"}`, 503 `{"status":"draining"}` once a drain starts; each health check's
- *           status by name, 503 when one is down), so a draining app still answers its liveness probe, and its body
- *           carries no indicator detail (ADR 0184). No other service writes a probe endpoint, since paths are
- *           app-wide to the runtime.
+ *           the answer (200 `{"status":"up"}`, 503 `{"status":"draining"}` once a drain starts; 200 `{"status":"ready"}`
+ *           or 503 `{"status":"not_ready"}`, from a cached, single-flight round of health checks), so a draining app
+ *           still answers its liveness probe, and its body names no dependency (ADR 0184). Within a host app no other
+ *           member writes a probe endpoint, since its members share one path space.
  * Runtime: isomorphic
  * Governing contract: ADR 0091 (decision 2) and 0124 (Encore is generated); ADR 0237 (STA-2577 note: the raw
  *                     adapters; STA-2934 note: the typed opt-in); ADR 0294 (decision 21: the derived endpoint); ADR 0098
