@@ -199,7 +199,8 @@ const SET_BY_STRATA = new Set([
 
 /** The ratio of a pair in one scheme, as painted. */
 const ratio = (fg: string, bg: string, mode: "light" | "dark") => {
-  const value = pairRatio(STRATA_THEME, { fg, bg, min: 0 }, mode);
+  // `pairRatio` measures the pair and never reads `min`; the type only takes a WCAG minimum, so 3 stands in.
+  const value = pairRatio(STRATA_THEME, { fg, bg, min: 3 }, mode);
   if (value === undefined) throw new Error(`${fg} on ${bg} cannot be measured in ${mode}`);
   return value;
 };
@@ -380,7 +381,7 @@ describe("STRATA_THEME", () => {
     // The pairs are pairs of the theme: every name they use is a role, a palette entry or a derived colour.
     for (const { fg, bg } of STRATA_CONTRAST_PAIRS)
       for (const mode of ["light", "dark"] as const)
-        expect(pairRatio(STRATA_THEME, { fg, bg, min: 0 }, mode), `${fg} on ${bg}`).toBeDefined();
+        expect(pairRatio(STRATA_THEME, { fg, bg, min: 3 }, mode), `${fg} on ${bg}`).toBeDefined();
   });
 
   it("draws the ratios ADR 0537 decision 3 records", () => {
