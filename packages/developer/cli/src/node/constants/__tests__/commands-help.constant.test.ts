@@ -5,8 +5,9 @@
  *          that must stay uncalled) and start no process (every `node:child_process` start is recorded and must stay
  *          empty, so no `mise`, `pnpm` or tool can run); and the root page (`stackra`, `--help`, `help`) groups
  *          Tasks, Tools and Project, lists every task wrapper and `x`, and never names the engine. The hidden commands
- *          are listed by name (only `encore:prepare`, whose name carries the engine's), and its help, its `--help`
- *          and a near miss's suggestion never name the engine beyond the command name itself (review L8).
+ *          are listed by name (the retired `spec:gate` and `spec:trace` notices, kept hidden for one release, and
+ *          `encore:prepare`, whose name carries the engine's), and its help, its `--help` and a near miss's suggestion
+ *          never name the engine beyond the command name itself (review L8).
  * Boundary: test only; nothing runs: the spies replace every command body, and the process starts are recorded
  *           before they would happen.
  * Runtime: node (vitest)
@@ -117,11 +118,13 @@ describe("the root help page (A45)", () => {
 });
 
 describe("the engine stays off the surface (A45, review L8)", () => {
-  it("hides exactly the one command whose name carries the engine's", () => {
+  it("hides the one command whose name carries the engine's, besides the retired spec notices", () => {
     const hidden = COMMANDS.filter(
       (command) => typeof command === "function" && readCommand(command).hidden,
     ).map((command) => readCommand(command as CommandClass).name);
-    expect(hidden).toEqual(["encore:prepare"]);
+    // `spec gate` and `spec trace` only print that the spec gate is retired (0.34.0, kept for one release), hidden
+    // from help like the engine's command; they name no engine.
+    expect(hidden).toEqual(["spec:gate", "spec:trace", "encore:prepare"]);
   });
 
   it("describes encore:prepare without naming the engine, and never suggests it", async () => {

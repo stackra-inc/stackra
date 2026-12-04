@@ -229,10 +229,11 @@ describe("runCheck in CI (fail closed)", () => {
 
   it("keeps a phase with nothing to check skipped, without the flag", async () => {
     ciJob();
-    state.phases = [phase("spec", async () => ({ findings: [], skipped: "no specs" }))];
-    const { code, text } = await check({ only: "spec" });
+    // `spec` is a retired name that selects nothing since 0.34.0, so a live phase stands in for "nothing to check".
+    state.phases = [phase("config", async () => ({ findings: [], skipped: "no config files" }))];
+    const { code, text } = await check({ only: "config" });
     expect(code).toBe(0);
-    expect(text).toMatch(/spec\s+skipped \(no specs\)/);
+    expect(text).toMatch(/config\s+skipped \(no config files\)/);
   });
 
   it("knows CI from any common CI variable, not only CI (L1)", async () => {
