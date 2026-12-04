@@ -11,7 +11,9 @@
  *          request's W3C `traceparent` and the edge's request id), so the call's spans join the caller's trace and
  *          carry `requestId` (ADR 0184 decision 1, STA-1572). `/readyz` runs the given
  *          `health` indicators plus every `HealthIndicator` the container binds (each package's health driver),
- *          resolved once after boot. The drain waits for calls in flight for at most `HttpConfig.drainTimeoutSeconds`
+ *          resolved once after boot, through `readinessOf` (single-flight, reused for `READINESS_CACHE_MS`); the public
+ *          answer is a bare `ready` or `not_ready`, and a round that finds one down reports a `NotReadyError` naming
+ *          the down indicators (STA-3274). The drain waits for calls in flight for at most `HttpConfig.drainTimeoutSeconds`
  *          (read once after boot; its default when the wiring binds no `HttpConfig`); at the deadline it reports one
  *          `DrainTimeoutError` with the count still running and resolves, so a hung call never keeps the shutdown
  *          hooks from running before the platform's SIGKILL (STA-2820). The configuration reads `process.env` with
@@ -45,10 +47,12 @@ import { EdgeHeader } from "#contracts/enums/edge-header.enum";
 import { bootApp } from "#core/functions/boot-app.function";
 import { RequestGuard } from "#server/bases/request-guard.base";
 import { answerProbe } from "#server/functions/answer-probe.function";
+import { readinessOf } from "#server/functions/readiness-of.function";
 import { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
 import { runningEnvironment } from "#server/functions/running-environment.function";
 import { AppDrainingError } from "#server/errors/app-draining.error";
 import { DrainTimeoutError } from "#server/errors/drain-timeout.error";
+import { NotReadyError } from "#server/errors/not-ready.error";
 import type { ServerApp } from "#server/types/server-app.type";
 import type { ServerAppOptions } from "#server/types/server-app-options.type";
 import type { ServerHandlers } from "#server/types/server-handlers.type";
@@ -190,10 +194,15 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
     ...new Set([...(options.health ?? []), ...container.getAll(HealthIndicator)]),
   ];
 
+  // One shared, cached readiness round for the public /readyz; the down names reach the reporter, never the body.
+  const readiness = readinessOf(indicators, {
+    onNotReady: (down) => reporter.report(new NotReadyError(down)),
+  });
+
   return {
     key: wiring.member,
     ready,
-    probe: (method, path) => answerProbe(method, path, { alive: ready, indicators }),
+    probe: (method, path) => answerProbe(method, path, { alive: ready, readiness }),
     drain,
     close,
     handlers,

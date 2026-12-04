@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `./server` entry: `createApp` (the template's service entries import it),
  *          the `Controller` kind, the `RequestGuard` extension point, `AppDrainingError`, `DrainTimeoutError` (what the
- *          drain deadline reports) and the edge-header guard
+ *          drain deadline reports), `NotReadyError` (what a readiness round with a down check reports, STA-3274) and the
+ *          edge-header guard
  *          with its key and nonce drivers (memory, `env`, `secrets`, `cache`) and refusal, the bearer-token guard with its config, key drivers, refusal and
  *          `VerifiedToken`, `CallAuthenticator` (the generated auth handler's check), `ServiceClientSessionDriver`
  *          (the tokens a service call sends), the origin and CSRF guards with
@@ -46,6 +47,7 @@ describe("@stackra/app/server", () => {
       "MemoryEdgeNonceStoreDriver",
       "MemoryEdgeSigningKeysDriver",
       "MemoryJsonWebKeysDriver",
+      "NotReadyError",
       "OidcJsonWebKeysDriver",
       "OriginGuard",
       "OriginNotAllowedError",
