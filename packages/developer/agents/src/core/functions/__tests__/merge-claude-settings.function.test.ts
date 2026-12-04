@@ -3,8 +3,10 @@
  * Purpose: unit tests of `mergeClaudeSettings`, the rule that `stackra agents sync` never loosens an app's permission
  *          lists (loop 1 step 6, item 3): it adds the floor's missing deny and ask rules and the guard's hook group,
  *          never removes or reorders a rule an app holds, never touches `allow` and never adds an allow rule, counts
- *          a required ask rule an app keeps under deny as met (deny is stricter), and leaves its input untouched. A
- *          generated sweep holds the same properties over many settings shapes.
+ *          a required ask rule an app keeps under deny as met (deny is stricter), and leaves its input untouched. The
+ *          guard's group counts as present only when one group covers every tool and holds both hook forms, each with
+ *          `onFailure: block`; a weaker group is kept and the full group added beside it, and a second merge changes
+ *          nothing. A generated sweep holds the same properties over many settings shapes.
  * Boundary: test only; pure values.
  * Runtime: node (vitest)
  * Governing contract: Stackra ADR 0293 (the agent permission tiers); ADR 0022 (test placement); STA-3268.
@@ -14,19 +16,31 @@ import { describe, expect, it } from "@stackra/testing";
 import { mergeClaudeSettings } from "#core/functions/merge-claude-settings.function";
 import type { ClaudeSettingsFloor } from "#core/types/claude-settings-floor.type";
 
-/** The guard's group, as the kit's floor names it. */
+/** The guard's exec-form hook, as the kit's floor holds it. */
+const EXEC = {
+  type: "command",
+  command: "node",
+  args: ["${CLAUDE_PROJECT_DIR}/.agents/hooks/guard.mjs"],
+  timeout: 5,
+  onFailure: "block",
+};
+
+/** The guard's shell-form hook, as the kit's floor holds it. */
+const SHELL = {
+  type: "command",
+  command: 'command node "$CLAUDE_PROJECT_DIR/.agents/hooks/guard.mjs" || exit 2',
+  timeout: 5,
+  onFailure: "block",
+};
+
+/** The guard's group, as the kit's floor names it: both forms, each blocking. */
 const GROUP = {
   matcher: "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
-  hooks: [
-    {
-      type: "command",
-      command: "node",
-      args: ["${CLAUDE_PROJECT_DIR}/.agents/hooks/guard.mjs"],
-      timeout: 5,
-      onFailure: "block",
-    },
-  ],
+  hooks: [EXEC, SHELL],
 };
+
+/** The line `missing` holds when the guard's group is added. */
+const HOOK_LINE = `hook ${GROUP.matcher} runs .agents/hooks/guard.mjs in exec and shell form, both blocking`;
 
 /** A small floor. */
 const FLOOR: ClaudeSettingsFloor = {
@@ -104,20 +118,58 @@ describe("mergeClaudeSettings", () => {
       const settings = { ...MET(), hooks: { PreToolUse } };
       const out = mergeClaudeSettings(settings, FLOOR);
       expect(out.settings.hooks.PreToolUse).toEqual([...PreToolUse, GROUP]);
-      expect(out.missing).toEqual([`hook ${GROUP.matcher} runs .agents/hooks/guard.mjs`]);
+      expect(out.missing).toEqual([HOOK_LINE]);
     }
-    const shellForm = {
-      matcher: "Write|Bash|NotebookEdit|MultiEdit|Edit|PowerShell",
-      hooks: [
-        {
-          type: "command",
-          command: 'command node "$CLAUDE_PROJECT_DIR/.agents/hooks/guard.mjs" || exit 2',
-        },
-      ],
+  });
+
+  // The guard fails closed only when Claude Code meets both forms, each blocking, in one group that covers every
+  // tool: anything weaker is missing, and the app's own group is kept where it is with the full group added after it.
+  it.each([
+    ["only the exec form", [EXEC]],
+    ["only the shell form", [SHELL]],
+    ["both forms, onFailure missing on one", [EXEC, { ...SHELL, onFailure: undefined }]],
+    ["both forms, onFailure continue on one", [{ ...EXEC, onFailure: "continue" }, SHELL]],
+    [
+      "both forms, onFailure continue on both",
+      [EXEC, SHELL].map((h) => ({ ...h, onFailure: "continue" })),
+    ],
+    [
+      "a shell form that does not end with || exit 2",
+      [EXEC, { ...SHELL, command: SHELL.command.replace(" || exit 2", "") }],
+    ],
+    ["an exec form that runs something other than node", [{ ...EXEC, command: "bash" }, SHELL]],
+  ])("treats a group with %s as missing and adds the full group beside it", (_name, hooks) => {
+    const weak = { matcher: "Write|Bash|NotebookEdit|MultiEdit|Edit|PowerShell", hooks };
+    const settings = { ...MET(), hooks: { PreToolUse: [weak] } };
+    const out = mergeClaudeSettings(settings, FLOOR);
+    expect(out.settings.hooks.PreToolUse).toEqual([weak, GROUP]);
+    expect(out.missing).toEqual([HOOK_LINE]);
+  });
+
+  it("counts the two forms split across two groups as missing: one group must hold both", () => {
+    const split = [
+      { matcher: GROUP.matcher, hooks: [EXEC] },
+      { matcher: GROUP.matcher, hooks: [SHELL] },
+    ];
+    const out = mergeClaudeSettings({ ...MET(), hooks: { PreToolUse: split } }, FLOOR);
+    expect(out.settings.hooks.PreToolUse).toEqual([...split, GROUP]);
+    expect(out.missing).toEqual([HOOK_LINE]);
+  });
+
+  it("leaves a correct group alone, in any tool order, with other hooks beside it, and is idempotent", () => {
+    const own = {
+      matcher: "Write|Bash|NotebookEdit|MultiEdit|Edit|PowerShell|Read",
+      hooks: [{ type: "command", command: "node mine.mjs" }, SHELL, EXEC],
     };
-    expect(
-      mergeClaudeSettings({ ...MET(), hooks: { PreToolUse: [shellForm] } }, FLOOR).missing,
-    ).toEqual([]);
+    const settings = { ...MET(), hooks: { PreToolUse: [own] } };
+    const first = mergeClaudeSettings(settings, FLOOR);
+    expect(first.missing).toEqual([]);
+    expect(first.settings).toEqual(settings);
+    const weak = { ...MET(), hooks: { PreToolUse: [{ matcher: GROUP.matcher, hooks: [EXEC] }] } };
+    const once = mergeClaudeSettings(weak, FLOOR).settings;
+    const twice = mergeClaudeSettings(once, FLOOR);
+    expect(twice.missing).toEqual([]);
+    expect(twice.settings).toEqual(once);
   });
 
   it("builds the floor into empty settings and keeps the app's other keys and hook events", () => {

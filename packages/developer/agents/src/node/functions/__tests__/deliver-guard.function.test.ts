@@ -122,6 +122,25 @@ describe("syncAgents holds .claude/settings.json to the kit's floor", () => {
     expect([...again.drift, ...again.conflict, ...again.broken]).toEqual([]);
   });
 
+  it("reports a guard group with only the exec form as drift, then adds the full group beside it", () => {
+    const root = repository({ ".claude/.keep": "" });
+    expect(syncAgents(root).broken).toEqual([]);
+    const settings = settingsOf(root);
+    const full = settings.hooks.PreToolUse.at(-1);
+    if (full === undefined) throw new Error("sync wrote no guard group");
+    const weak = { ...full, hooks: full.hooks.filter((h) => h.args !== undefined) };
+    settings.hooks.PreToolUse = [weak];
+    writeFileSync(join(root, ".claude/settings.json"), `${JSON.stringify(settings, null, 2)}\n`);
+    const check = syncAgents(root, { check: true });
+    expect(check.drift).toEqual([
+      ".claude/settings.json: 1 thing(s) the agent kit requires are missing: hook Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit runs .agents/hooks/guard.mjs in exec and shell form, both blocking",
+    ]);
+    syncAgents(root);
+    expect(settingsOf(root).hooks.PreToolUse).toEqual([weak, full]);
+    const again = syncAgents(root, { check: true });
+    expect([...again.drift, ...again.conflict, ...again.broken]).toEqual([]);
+  });
+
   it("creates the settings from the floor when the file is missing, and leaves a broken file alone", () => {
     const fresh = repository({ ".claude/.keep": "" });
     syncAgents(fresh);

@@ -60,6 +60,10 @@ refuses an agent's dangerous commands and writes to the hook and settings files.
 - For Claude Code, sync holds `.claude/settings.json` to `assets/claude/required-settings.yaml`: it adds the guard's
   hook group and any missing `deny` or `ask` rule. It never removes or reorders a rule and never adds an `allow` rule;
   `check` names what is missing. A settings file that is not a JSON object is broken and left alone.
+- The guard's hook group counts as present only when one PreToolUse group covers all six tools (Bash, PowerShell,
+  Edit, Write, MultiEdit, NotebookEdit) and holds both hook forms, each with `onFailure: block`: the exec form (`node`
+  with the guard's path in `args`) and the shell form (a line naming the guard and ending `|| exit 2`). Anything less
+  is missing: `check` fails, and sync adds the full group after the app's own, which it keeps as it is.
 
 ## Example
 
