@@ -125,14 +125,12 @@ describe("runProcess", () => {
           { ...io, inherit },
         ),
       ).toBe(0);
-      // The recorded progress lines pass as they are; the banner becomes Stackra's one API line.
-      const progress = RUNTIME_BANNER.slice(
-        0,
-        RUNTIME_BANNER.indexOf("  Encore development server running!"),
+      // The recorded progress lines come under Stackra's name; the banner becomes Stackra's one API line.
+      expect(err.join("")).toMatch(
+        /^stackra dev: Building service runtime application graph\.\.\.\n/,
       );
-      expect(err.join("")).toBe(
-        `${progress}stackra dev: the API is running at http://127.0.0.1:4987\n`,
-      );
+      expect(err.join("")).toContain("stackra dev: the API is running at http://127.0.0.1:4987\n");
+      expect(err.join("")).not.toMatch(/encore/i);
       expect(out.join("")).toBe(RUNTIME_LOGS);
     }
   });

@@ -3,7 +3,7 @@
  * Purpose: `RUNTIME_BANNER`, a test fixture: the start of a real `encore run` of the pinned service runtime (1.58.10),
  *          recorded on 2026-12-04 from a minimal generated-style app (one service, an empty app id) run as `stackra
  *          dev` runs it: `--browser=never --port=4987`, output piped (no terminal), so the runtime wrote it all to
- *          stderr. It holds the runtime's progress lines (left as they are for now, owner-accepted), then its banner:
+ *          stderr. It holds the runtime's progress lines (which the filter rewrites under `stackra dev:`), then its banner:
  *          the "server running" line, the API, dashboard and MCP address lines (wrapped in terminal styling codes) and the
  *          blank lines around them, exactly as recorded. Replaced before committing: the runtime's random local app
  *          id (`<local-id>`). Nothing else machine-specific was in it (no user name, home path or secret).
