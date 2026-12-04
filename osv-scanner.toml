@@ -26,13 +26,18 @@ vulnerability.ignore = true
 reason = "GHSA-mrhx-c7xc-m3w5: fixed only in zod 4; dev-only parent (@expo/cli) needs zod 3"
 effectiveUntil = 2027-01-31
 
-# tar 7: nineteen advisories fixed only in tar 8 (8.0.2 for GHSA-7c32-79xj-j3jp). Uniwind Pro, the one tar parent
-# that apps install, is on tar 8 through the `uniwind-pro>tar` override in pnpm-workspace.yaml. The tar 7.5.24 that
-# stays comes only from @pulumi/pulumi (the infra-* deploy programs, never an app) through npm's arborist, under
-# pacote and node-gyp. Pulumi calls just `Arborist#loadActual()`, which reads node_modules on disk: pacote and
-# node-gyp never run, so this tar never opens an archive. tar 8 cannot replace it there: it returns a promise and no
-# stream from extract(), and both parents pipe Node streams into it; their newest releases (pacote 22.0.2,
-# node-gyp 13.1.0) still ask for tar ^7. Checked 2026-12-05; before renewing, check pacote and node-gyp for tar 8.
+# tar 7: nineteen advisories fixed only in tar 8 (8.0.2 for GHSA-7c32-79xj-j3jp). In this lockfile Uniwind Pro is on
+# tar 8 through the `uniwind-pro>tar` override in pnpm-workspace.yaml. The tar 7.5.24 that stays comes only from
+# @pulumi/pulumi through npm's arborist, under pacote and node-gyp. @pulumi/pulumi is a dependency or peer of the ten
+# public @stackra/infra-* packages, so an app that installs one of them gets this tar 7 too. Pulumi calls just
+# `Arborist#loadActual()`, which reads node_modules on disk: pacote and node-gyp never run, so this tar never opens
+# an archive, in core or in an app. tar 8 cannot replace it there: it returns a promise and no stream from extract(),
+# and both parents pipe Node streams into it; their newest releases (pacote 22.0.2, node-gyp 13.1.0) still ask for
+# tar ^7. These ignores cover core's scan only: an app repository needs its own, or the template's, and its own
+# override for Uniwind Pro. The ids match every tar 7 copy, so a new tar 7 parent in core stays hidden until
+# 2027-01-04. Checked 2026-12-05. Before renewing: run `pnpm why tar` and confirm tar 7 still comes only from
+# arborist under @pulumi/pulumi, that Pulumi still calls only loadActual(), and whether pacote and node-gyp take
+# tar 8 yet (then override them and drop these entries).
 [[IgnoredVulns]]
 id = "GHSA-25mm-r35j-6hgm"
 ignoreUntil = 2027-01-04
