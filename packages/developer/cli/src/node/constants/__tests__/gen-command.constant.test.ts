@@ -4,7 +4,8 @@
  *          (continuing past a failure), `--check` and `--backend` passed on, an unknown backend refused; the manifest
  *          pass before the full pass, `--manifests` alone, and the rounds (the refused members and the client
  *          consumers, until a round writes nothing) that print only the last round's refusals; every member's
- *          warnings, a passing member's too, and the `N warning(s) in M member(s)` line.
+ *          warnings, a passing member's too, and the `N warning(s) in M member(s)` line; a root runway with the
+ *          removed engine block refused once before any member runs (V13).
  * Boundary: test only; `runGen` is replaced by a fake, so no TypeScript host opens.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22).
@@ -178,6 +179,17 @@ describe("GEN_COMMAND", () => {
         "packages/orders/e\n" +
         "gen: 2 warning(s) in 2 member(s)\n",
     );
+  });
+
+  it("refuses a root runway with the removed engine block once, before any member runs (V13)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    writeFileSync(join(root, "runway.yaml"), "providers:\n  encore:\n    app: x\n");
+    member("services/a", true);
+    member("services/b", true);
+    const { io, output } = captureIo();
+    expect(await GEN_COMMAND.run(context({}, io))).toBe(1);
+    expect(output().match(/runway_engine_block_removed/g)).toHaveLength(1);
+    expect(gen).not.toHaveBeenCalled();
   });
 
   it("refuses an unknown backend", async () => {

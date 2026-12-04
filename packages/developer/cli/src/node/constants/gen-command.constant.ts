@@ -13,11 +13,14 @@
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
  *           print, with every member's warnings (a member that passes too) and an `N warning(s) in M member(s)` line;
  *           exits 1 when any member is not clean, and a warning never changes the exit code. At a workspace root a
- *           member with no `node_modules` (left out by a filtered install) is skipped by name, never refused.
+ *           member with no `node_modules` (left out by a filtered install) is skipped by name, never refused. A
+ *           workspace root whose root runway still carries the engine block 0.34.0 removed is refused once, with the
+ *           one `runway_engine_block_removed` text, before any member runs: each service would refuse it alike
+ *           (review L7 of plan item V13).
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10 and 22: `stackra gen --check`); ADR 0295 (decisions 1 and 5); ADR 0261;
  *                     ADR 0260 (a cycle between services is allowed at the manifest level);
- *                     STA-2081 (the launch file).
+ *                     STA-2081 (the launch file); plan item V13.
  */
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -26,6 +29,7 @@ import { writeSurfaceBundles } from "#node/dev-surface/functions/write-surface-b
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { writeLaunchFiles } from "#node/launch-config/functions/write-launch-files.function";
 import { runGen } from "#node/functions/run-gen.function";
+import { runwayEngineBlockFindings } from "#node/functions/runway-engine-block-findings.function";
 import { workspaceMembers } from "#node/functions/workspace-members.function";
 import type { CliCommand } from "#node/types/cli-command.type";
 
@@ -54,6 +58,12 @@ export const GEN_COMMAND: CliCommand = {
       ...(backend === "tsgo" || backend === "ts6" ? { backend } : {}),
     };
     const workspace = existsSync(join(cwd, "pnpm-workspace.yaml"));
+    // The removed engine block is one refusal for the whole workspace, printed once instead of once per service.
+    const blocked = workspace ? runwayEngineBlockFindings(cwd) : [];
+    if (blocked.length > 0) {
+      for (const { text } of blocked) io.err(`gen: ${text}\n`);
+      return 1;
+    }
     const configured = workspace
       ? workspaceMembers(cwd).filter((root) => existsSync(join(root, "stackra.config.ts")))
       : [cwd];
