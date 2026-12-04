@@ -36,6 +36,7 @@ import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import { encoreHostDependencies } from "#node/functions/encore-host-dependencies.function";
 import { encoreHostPaths } from "#node/functions/encore-host-paths.function";
+import { repositoryRootOf } from "#node/functions/repository-root-of.function";
 
 /** The Encore app file name, and the removed runway block whose presence is refused (its values are never read). */
 const ENCORE_APP = "encore.app";
@@ -51,14 +52,6 @@ const refusal = (code: string, file: string, message: string, fix: string): GenE
   message,
   fix,
 });
-
-/** The repository root above `root` (the nearest folder with `pnpm-workspace.yaml`), or undefined. */
-function repositoryRootOf(root: string): string | undefined {
-  for (let directory = root; ; directory = dirname(directory)) {
-    if (existsSync(join(directory, "pnpm-workspace.yaml"))) return directory;
-    if (dirname(directory) === directory) return undefined;
-  }
-}
 
 /** A YAML scalar without its quotes. */
 const unquote = (value: string): string => value.replace(/^(["'])(.*)\1$/, "$2");

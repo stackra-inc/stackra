@@ -14,25 +14,18 @@
  *                     19: the layer order); ADR 0173; STA-2798.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { parse } from "yaml";
 
 import type { MemberIR } from "#core/types/member-ir.type";
+import { repositoryRootOf } from "#node/functions/repository-root-of.function";
 
 /** A mapping's entries, or none when `value` is not a mapping. */
 function entriesOf(value: unknown): [string, unknown][] {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? Object.entries(value as Record<string, unknown>)
     : [];
-}
-
-/** The repository root above `root` (the nearest folder with `pnpm-workspace.yaml`), or undefined. */
-function repositoryRootOf(root: string): string | undefined {
-  for (let directory = root; ; directory = dirname(directory)) {
-    if (existsSync(join(directory, "pnpm-workspace.yaml"))) return directory;
-    if (dirname(directory) === directory) return undefined;
-  }
 }
 
 /** The parsed runway file at `file`, or undefined when there is none. */

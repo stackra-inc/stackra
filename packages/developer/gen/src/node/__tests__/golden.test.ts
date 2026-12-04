@@ -102,6 +102,8 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "refusal-tool-reason", base: "package-drivers", members: ["packages/shop"] },
   { name: "refusal-encore-stray", base: "service", members: ["services/shop"] },
   { name: "refusal-runway-engine-block", base: "service", members: ["services/shop"] },
+  // The root runway's `probes.service` names no service of the app: `probe_service_unknown`, nothing written (STA-3274).
+  { name: "refusal-probe-service-unknown", base: "service", members: ["services/shop"] },
   // The shop inside an existing Encore app (services/encore.app): no encore.app of its own, the app's tsconfig paths
   // block, the hand-written service beside it untouched (STA-2932).
   { name: "encore-host-app", base: "service", members: ["services/shop"] },

@@ -169,6 +169,16 @@ detail is never in the body. A dependency marked `health.critical: false` in its
 which stays ready. A deploy check that reads `/readyz` (runway's `verify`) therefore fails a deploy whose critical
 dependency does not answer; pointing `verify` at it is runway's side, not this package's.
 
+`GET /healthz` is liveness: 200 `{ "status": "up" }` from boot until a drain starts, then 503
+`{ "status": "draining" }`. A drain also makes `/readyz` answer 503.
+
+This package answers both routes (`ServerApp.probe`, `answerProbe`) but serves no HTTP itself. `@stackra/gen` writes
+the endpoints: one service of each app gets `GET /healthz` and `GET /readyz` as raw, public routes that write
+`probe`'s status and JSON body with `Cache-Control: no-store`, outside `handlers.run` and the request guards, so a
+draining app still answers. Paths are app-wide, so exactly one service owns them: the app's only service, else the
+first in `pnpm-workspace.yaml`'s declared order, or the service the root runway's `probes.service` names (gen's README,
+"The probe routes"; ADR 0091, amendment of 2026-12-05).
+
 ### Request guards
 
 `RequestGuard` is an extension point built on the container's multi-binding (`getAll`, ADR 0457): a module binds a

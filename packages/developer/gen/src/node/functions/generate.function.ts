@@ -36,6 +36,11 @@
  *           `runtime_output_ignored`.
  *           A service's full run also refuses a job queue its `runway.yaml` leaves out of an environment
  *           (`queue_unprovisioned`, STA-1727).
+ *           Exactly one service of the app owns the probe routes (`GET /healthz`, `GET /readyz`; `probeOwnership`:
+ *           the only service, else the first in `pnpm-workspace.yaml`'s declared order, or the one the root runway's
+ *           `probes.service` names): its IR gets `probes: true`, so its Encore API file writes the two endpoints; a
+ *           service's full run refuses a `probes.service` that names no service of the app (`probe_service_unknown`,
+ *           STA-3274).
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
  *           stackra-248) and removes any `.sql` file there it did not produce; `--check` reports a stale, missing or
  *           leftover one. It locks them in the `migrations` section of `stackra.manifest.json` (each id and SHA-256,
@@ -100,6 +105,7 @@ import { compileMigrations } from "#node/functions/compile-migrations.function";
 import { discoverMember } from "#node/functions/discover-member.function";
 import { encoreApp } from "#node/functions/encore-app.function";
 import { encoreOutputIgnored } from "#node/functions/encore-output-ignored.function";
+import { probeOwnership } from "#node/functions/probe-ownership.function";
 import { filesUnder } from "#node/functions/files-under.function";
 import { generateDocsSite } from "#node/functions/generate-docs-site.function";
 import { hasE2ePages } from "#node/functions/has-e2e-pages.function";
@@ -358,12 +364,19 @@ export async function generate(
       : generateDocsSite(root, options.check === undefined ? {} : { check: options.check });
   // The resource trees are read once, from the first discovery; a rediscovery after writing clients keeps them.
   let trees: Awaited<ReturnType<typeof readResourceTrees>>["trees"];
+  // Whether this service owns the app's probe routes, read once, from the first discovery (STA-3274). A v2 service
+  // (authored src/main.ts) is no runtime service, so it never owns them; nor does any other layout.
+  // A holder, not a `let`: the closure fills it, and the refusals below read it after discovery ran.
+  const probes: { found?: ReturnType<typeof probeOwnership> } = {};
   const discover = async () => {
     const found = await discoverMember(
       root,
       options.backend === undefined ? {} : { backend: options.backend },
     );
-    return trees === undefined ? found : { ...found, resourceTrees: trees };
+    if (probes.found === undefined && found.layout === "service" && found.authoredMain !== true)
+      probes.found = probeOwnership(root);
+    const owned = probes.found?.owns === true ? { ...found, probes: true as const } : found;
+    return trees === undefined ? owned : { ...owned, resourceTrees: trees };
   };
   const manifestPath = join(root, MANIFEST_FILE);
   const previous = existsSync(manifestPath)
@@ -506,6 +519,8 @@ export async function generate(
     ...nested,
     ...migrations.errors,
     ...queues,
+    // A root runway `probes.service` that names no service of the app: no service would answer /readyz (STA-3274).
+    ...(encoreService ? (probes.found?.errors ?? []) : []),
   ];
   // A service's manifest takes this run's migration lock, in apply order; with no migration it has no section.
   const manifestFiles =

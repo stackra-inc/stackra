@@ -3,7 +3,8 @@
  * Purpose: `encoreHostMembers(host)`, the Stackra service members inside an existing Encore app (the folder holding its
  *          `encore.app`), sorted by their path: each folder below the app with a package.json and a
  *          `stackra.config.ts` whose layout is a service, and no authored `src/main.ts` (a v2 service is no Encore
- *          service yet). The app's hand-written Encore services are not members and are left alone.
+ *          service yet; `isEncoreMember`, shared with `probeOwnership`). The app's hand-written Encore services are not
+ *          members and are left alone.
  * Boundary: reads only. The walk stops at the first package.json on each branch (members do not nest) and skips
  *           `node_modules`, dot folders, Encore's `encore.gen` and gen's `stackra-encore`.
  * Runtime: node
@@ -13,22 +14,10 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { ENCORE_SERVICES_DIR } from "#core/constants/encore-services-dir.constant";
-import { readMemberFacts } from "#node/functions/read-member-facts.function";
+import { isEncoreMember } from "#node/functions/is-encore-member.function";
 
 /** Folders the walk never enters. */
 const SKIPPED = new Set(["node_modules", "encore.gen", ENCORE_SERVICES_DIR]);
-
-/** Whether `folder` is a Stackra service member that gen turns into Encore services. */
-function isEncoreMember(folder: string): boolean {
-  if (!existsSync(join(folder, "stackra.config.ts"))) return false;
-  if (existsSync(join(folder, "src", "main.ts"))) return false;
-  try {
-    return readMemberFacts(folder).layout === "service";
-  } catch {
-    // A package.json without a name is no member.
-    return false;
-  }
-}
 
 /**
  * The Stackra service members of the Encore app at `host`, absolute and sorted.
