@@ -3,7 +3,8 @@
  * Purpose: `SOLID_LABEL_CONTRAST_PAIRS`, the labels on the solid fills both the stackra and Strata themes keep at one
  *          value: the success, warning and danger fills, the signal, and the environment banners of ADR 0340
  *          decision 9. Each theme's own pair list spreads it in place.
- * Boundary: data only; the colours are `STATUS_COLOURS` and `PALETTE_ROLE_COLOURS`, which both themes use unchanged.
+ * Boundary: data only; the colours are `THEME_STATUS_COLOURS` and `PALETTE_ROLE_COLOURS`, which both themes use
+ *           unchanged.
  * Runtime: isomorphic
  * Governing contract: ADR 0340 (decisions 4 and 9); ADR 0537 (decision 3); WCAG 2.2 (1.4.3 text).
  */

@@ -24,14 +24,14 @@ import { LAYOUT_PANEL_SIZES } from "#core/constants/layout-panel-sizes.constant"
 import { LAYOUT_Z_INDEX } from "#core/constants/layout-z-index.constant";
 import { MOTION_CUES } from "#core/constants/motion-cues.constant";
 import { PALETTE_ROLE_COLOURS } from "#core/constants/palette-role-colours.constant";
-import { STATUS_COLOURS } from "#core/constants/status-colours.constant";
+import { THEME_STATUS_COLOURS } from "#core/constants/theme-status-colours.constant";
 import { THEME_FONT_FAMILY } from "#core/constants/theme-font-family.constant";
 import { THEME_HAPTICS } from "#core/constants/theme-haptics.constant";
 import { THEME_SPACING } from "#core/constants/theme-spacing.constant";
 
 /** The shared blocks by short name, in the order a theme lists them. */
 export const SHARED_THEME_BLOCKS = {
-  statusColours: STATUS_COLOURS,
+  statusColours: THEME_STATUS_COLOURS,
   brandPalette: BRAND_PALETTE_COLOURS,
   corePalette: CORE_PALETTE_COLOURS,
   paletteRoles: PALETTE_ROLE_COLOURS,

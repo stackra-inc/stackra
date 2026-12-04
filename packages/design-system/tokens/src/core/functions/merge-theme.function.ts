@@ -10,9 +10,12 @@
  */
 import type { Theme } from "#contracts/types/theme.type";
 import type { ThemeDiff } from "#contracts/types/theme-diff.type";
-import { UNSAFE_KEYS } from "#core/constants/unsafe-keys.constant";
 import { defineTheme } from "#core/functions/define-theme.function";
-import { isRecord } from "#core/functions/is-record.function";
+
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** `base` with every leaf of `diff` in place. */
 function merge(base: unknown, diff: unknown): unknown {

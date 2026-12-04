@@ -5,8 +5,8 @@
  *          widths, the corner shape, vibrancy, the pointer, the skeleton, animations, the focus ring and the state
  *          opacities. Each theme spreads it between its control heights and its own opacities, where they always stood.
  * Boundary: data only; neither theme imports the other, so the 0.35 move of Strata's values into the default theme
- *           needs no loop (see the Strata theme's contract). The skeleton stays the shimmer in Strata too: it is a gradient, which ADR 0537
- *           rule 6 admits none of, and it stays until the owner says (open question of STA-3196).
+ *           needs no loop (see the Strata theme's contract). The skeleton stays the shimmer in Strata too: it is
+ *           a gradient, which ADR 0537 rule 6 admits none of, and it stays until the owner says (STA-3196).
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (Stackra Design System); ADR 0501 (tokens v2); ADR 0537 (decisions 4 and 5).
  */

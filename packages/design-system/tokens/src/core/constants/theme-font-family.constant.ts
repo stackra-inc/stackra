@@ -3,8 +3,8 @@
  * Purpose: `THEME_FONT_FAMILY`, the font stacks of the stackra and Strata themes: Geist, Geist Mono and IBM Plex Sans
  *          Arabic. ADR 0537 keeps the stackra theme's fonts, so both themes use this one value.
  * Boundary: data only; neither theme imports the other, so the 0.35 move of Strata's values into the default theme
- *           needs no loop (see the Strata theme's contract). No display stacks: they default to sans and arabic, and a brand's
- *           theme.json sets its own (brand rules §33).
+ *           needs no loop (see the Strata theme's contract). No display stacks: they default to sans and arabic,
+ *           and a brand's theme.json sets its own (brand rules §33).
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (Stackra Design System); ADR 0537 (decision 4: the fonts stay).
  */

@@ -12,8 +12,11 @@
  */
 import type { ThemeDiff } from "#contracts/types/theme-diff.type";
 import { TOKEN_PATH_ALIASES } from "#core/constants/token-path-aliases.constant";
-import { UNSAFE_KEYS } from "#core/constants/unsafe-keys.constant";
-import { isRecord } from "#core/functions/is-record.function";
+
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Every leaf of `value` with its path, unsafe keys left out. */
 function leavesOf(value: unknown, path: readonly string[] = []): [string, unknown][] {

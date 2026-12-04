@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `STATUS_COLOURS`, the success, warning and danger roles and their labels, which the stackra and Strata
+ * Purpose: `THEME_STATUS_COLOURS`, the success, warning and danger roles and their labels, which the stackra and Strata
  *          themes share at one value (ADR 0537 leaves the status colours at the stackra theme's). Each theme spreads it
  *          into `colors` after its accent, where the roles always stood.
  * Boundary: data only; neither theme imports the other, so the 0.35 move of Strata's values into the default theme
@@ -15,7 +15,7 @@ import { oklchColour } from "#core/functions/oklch-colour.function";
 const ON_STATUS = oklchColour("oklch(1 0 0)", "oklch(0.158 0.005 248)");
 
 /** The three status roles, each followed by its label. */
-export const STATUS_COLOURS: Pick<
+export const THEME_STATUS_COLOURS: Pick<
   ThemeColors,
   | "success"
   | "success-foreground"
