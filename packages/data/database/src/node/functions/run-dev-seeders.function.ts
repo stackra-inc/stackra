@@ -1,15 +1,21 @@
 /**
  * Stackra file contract:
- * Purpose: `runDevSeeders`, the seeding a service's generated boot (`#stackra/boot`) runs under `stackra dev`: once the
- *          database is connected (the engine applied the migrations before the service started), every listed seeder
+ * Purpose: `runDevSeeders`, the seeding a service's generated boot (`#stackra/boot`) runs in `dev`: once the database,
+ *          the bus, the inbox and the workers are connected (the engine applied the migrations before the service
+ *          started), and before the relay starts, so in the state `stackra db seed` seeds in, every listed seeder
  *          of the `minimal` profile runs through `runSeeders`, the same runner `stackra db seed` reaches through the
  *          seed entry, with one log line per seeder, ran or skipped as unchanged. The list is gen's
  *          (`#stackra/seeders`): hosted packages in dependency order, then the service's own modules in dependency order.
- * Boundary: `dev` only. Any other environment (`test`, `preview`, `staging`, `production`, or an empty name) is
- *           refused with an error before the ledger is read or a seeder built: the generated boot already checks the
- *           running environment, so reaching here elsewhere is a bug, and boot fails rather than write seed data into
- *           a deployment. Idempotent through the seed ledger: a second boot skips every unchanged seeder and writes
- *           nothing. A failing seeder rolls back with its ledger row and rejects with an error that names it, which
+ * Boundary: `dev` only, where `dev` is what the one environment reader (`runningEnvironment()`) answers: under
+ *           `stackra dev`, and also on a host with neither a platform report nor `STACKRA_ENVIRONMENT` (a plain engine
+ *           run, or the server entry under bare node), so a self-hosted runtime must set `STACKRA_ENVIRONMENT`, as it
+ *           already must for the dev sign-in. Any other answer (`test`, `preview`, `staging`, `production`, or an
+ *           empty name) is refused with an error before the ledger is read or a seeder built: the generated boot
+ *           already checks the answer, so reaching here elsewhere is a bug, and boot fails rather than write seed data
+ *           into a deployment. Idempotent through the seed ledger: a second boot skips every unchanged seeder and
+ *           writes nothing. The ledger takes no lock, by design: one `stackra dev` boots one process per member
+ *           against its own local database, so two boots never seed one database at once; were they to, an upserting
+ *           seeder converges and a plain insert fails one boot with a unique-key error naming the seeder (review L1). A failing seeder rolls back with its ledger row and rejects with an error that names it, which
  *           fails boot (the entry's top-level await), so `stackra dev` stops with the seeder's name on screen.
  * Runtime: node
  * Governing contract: ADR 0190 (profiles); ADR 0325 (decision 7: seeds are resumable); ADR 0396 (decision 1: the
@@ -36,7 +42,7 @@ const BOOT_PROFILE = "minimal";
 const RAN_BY = "boot";
 
 /**
- * Runs the service's `minimal` seeders at boot under `stackra dev`.
+ * Runs the service's `minimal` seeders at boot when the environment reader answers `dev`.
  *
  * @param options.environment - the running environment, from the one reader (`runningEnvironment()`).
  * @returns the keys that ran and the keys skipped as unchanged, in run order.
