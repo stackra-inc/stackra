@@ -1,23 +1,49 @@
 /**
  * Stackra file contract:
- * Purpose: `sha256File(path)`, the lowercase hex SHA-256 of a file, read as a stream so a 60 MB archive is never held
- *          in memory at once.
- * Boundary: reads the file only.
+ * Purpose: `sha256File(file)`, the lowercase hex SHA-256 of a file, read in 1 MiB pieces so a 120 MB binary is never
+ *          held in memory at once: from an open handle (the archive, hashed and then unpacked from the same handle) or
+ *          synchronously from a path (the cached engine binary, checked before its first use in a process).
+ * Boundary: reads only. Given a handle, reads it from byte 0 and leaves it open for the caller.
  * Runtime: node
- * Governing contract: amendment 2026-12-04 loop 1, ruling 6 (a download checked against a pinned checksum).
+ * Governing contract: STA-3270 (a download checked against a pinned checksum; review finding M3).
  */
 import { createHash } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { closeSync, constants, openSync, readSync } from "node:fs";
+import type { FileHandle } from "node:fs/promises";
+
+/** The read size. */
+const CHUNK = 1024 ** 2;
 
 /**
  * The file's SHA-256.
  *
- * @param path - the file.
+ * @param file - an open handle (read from its start, asynchronously) or a path (read synchronously, links refused).
  * @example
- * await sha256File("/tmp/encore.tar.gz"); // "1c57b1fd…"
+ * await sha256File(handle); // "1c57b1fd…"
+ * sha256File("/home/ana/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "9f86…"
  */
-export async function sha256File(path: string): Promise<string> {
+export function sha256File(file: FileHandle): Promise<string>;
+export function sha256File(file: string): string;
+export function sha256File(file: FileHandle | string): Promise<string> | string {
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest("hex");
+  const buffer = Buffer.alloc(CHUNK);
+  if (typeof file === "string") {
+    const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      for (let read = readSync(fd, buffer); read > 0; read = readSync(fd, buffer))
+        hash.update(buffer.subarray(0, read));
+    } finally {
+      closeSync(fd);
+    }
+    return hash.digest("hex");
+  }
+  return (async () => {
+    for (let position = 0; ;) {
+      const { bytesRead } = await file.read(buffer, 0, CHUNK, position);
+      if (bytesRead === 0) break;
+      hash.update(buffer.subarray(0, bytesRead));
+      position += bytesRead;
+    }
+    return hash.digest("hex");
+  })();
 }

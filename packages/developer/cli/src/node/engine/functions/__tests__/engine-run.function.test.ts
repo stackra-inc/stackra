@@ -18,6 +18,8 @@ import { engineRun } from "#node/engine/functions/engine-run.function";
 import type { EngineOptions } from "#node/engine/types/engine-options.type";
 
 const SHA = "a".repeat(64);
+/** The SHA-256 of an empty file. */
+const EMPTY_SHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 let work: string;
 let options: EngineOptions;
 
@@ -44,7 +46,8 @@ function deliver(sha256: string): string {
   writeFileSync(binary, "");
   writeFileSync(
     join(dir, ENGINE_CACHE_FILES.record),
-    JSON.stringify({ version: "1.58.10", target: "linux_arm64", sha256 }),
+    // The binary is empty here, so its recorded hash is the SHA-256 of no bytes.
+    JSON.stringify({ version: "1.58.10", target: "linux_arm64", sha256, binarySha256: EMPTY_SHA }),
   );
   return binary;
 }

@@ -3,13 +3,16 @@
  * Purpose: `engineCacheDir(env, home, version)`, the per-user folder one engine version is delivered into, shared by
  *          every project on the machine: `$STACKRA_ENGINE_CACHE/<version>` when set, else
  *          `$XDG_CACHE_HOME/stackra/engine/<version>`, else `~/.cache/stackra/engine/<version>` (the plan's path, on
- *          macOS too, so one rule serves both systems and WSL2).
- * Boundary: pure; reads only the variables it is given. A relative `XDG_CACHE_HOME` is ignored, as the XDG base
- *           directory rules say. This folder is Stackra's; the engine's own cache is never moved.
+ *          macOS too, so one rule serves both systems and WSL2). The base folder comes from `engineCacheBase`.
+ * Boundary: pure; reads only the variables it is given. A relative `STACKRA_ENGINE_CACHE` is refused and a relative
+ *           `XDG_CACHE_HOME` ignored (`engineCacheBase`). This folder is Stackra's; the engine's own cache is never
+ *           moved.
  * Runtime: node
- * Governing contract: amendment 2026-12-04 loop 1, step 8; questionnaire V5 (`~/.cache/stackra/engine/<version>/`).
+ * Governing contract: STA-3270 (the per-user engine cache, `~/.cache/stackra/engine/<version>/`).
  */
-import { isAbsolute, join } from "node:path";
+import { join } from "node:path";
+
+import { engineCacheBase } from "#node/engine/functions/engine-cache-base.function";
 
 /**
  * The cache folder of one engine version.
@@ -17,6 +20,7 @@ import { isAbsolute, join } from "node:path";
  * @param env - the environment to read (`process.env`).
  * @param home - the user's home folder (`os.homedir()`).
  * @param version - the engine version.
+ * @throws EngineUnavailableError when `STACKRA_ENGINE_CACHE` is a relative path.
  * @example
  * engineCacheDir({}, "/home/ana", "1.58.10"); // "/home/ana/.cache/stackra/engine/1.58.10"
  */
@@ -25,9 +29,6 @@ export function engineCacheDir(
   home: string,
   version: string,
 ): string {
-  const own = env["STACKRA_ENGINE_CACHE"];
-  if (own !== undefined && own !== "") return join(own, version);
-  const xdg = env["XDG_CACHE_HOME"];
-  const base = xdg !== undefined && isAbsolute(xdg) ? xdg : join(home, ".cache");
-  return join(base, "stackra", "engine", version);
+  const { base, own } = engineCacheBase(env, home);
+  return own ? join(base, version) : join(base, "stackra", "engine", version);
 }

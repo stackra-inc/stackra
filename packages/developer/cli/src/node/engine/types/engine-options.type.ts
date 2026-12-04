@@ -33,8 +33,11 @@ export type EngineOptions = {
   /** `fetch`. */
   readonly fetch?: (
     url: string,
-    init: { readonly headers: Record<string, string> },
+    init: { readonly headers: Record<string, string>; readonly signal: AbortSignal },
   ) => Promise<Response>;
+
+  /** The download's limits (`downloadEngineArchive`): stall time and largest size. */
+  readonly download?: { readonly idleMs?: number; readonly maxBytes?: number };
 
   /** Asks a binary its version (`engineBinaryVersion`). */
   readonly probe?: (binary: string) => Promise<string | undefined>;
@@ -43,5 +46,10 @@ export type EngineOptions = {
   readonly log?: (line: string) => void;
 
   /** The cache lock's timings (`withEngineLock`). */
-  readonly lock?: { readonly waitMs?: number; readonly pollMs?: number; readonly staleMs?: number };
+  readonly lock?: {
+    readonly waitMs?: number;
+    readonly pollMs?: number;
+    readonly staleMs?: number;
+    readonly heartbeatMs?: number;
+  };
 };

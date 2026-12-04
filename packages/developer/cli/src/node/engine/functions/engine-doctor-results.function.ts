@@ -59,7 +59,7 @@ export function engineDoctorResults(
   const env = options.env ?? process.env;
   const version = options.version ?? ENGINE_VERSION;
   const rows: DoctorResult[] = [];
-  const name = `the engine (pinned ${version})`;
+  const name = `engine (pinned ${version})`;
   let delivered: string | undefined;
 
   const override = (() => {

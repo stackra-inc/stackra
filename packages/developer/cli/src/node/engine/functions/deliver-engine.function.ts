@@ -5,18 +5,24 @@
  *          and refuses it unless it reports the pinned version. Otherwise a completed delivery in the per-user cache is
  *          returned as is; if there is none, under the version's cache lock, it downloads the vendor's archive (resuming
  *          a partial one), checks its SHA-256 against the pinned table, unpacks it into a fresh folder, asks the
- *          unpacked binary its version, renames the folder into place and writes the delivery record last.
- * Boundary: writes only inside the version's cache folder and its lock. Order is the safety rule: nothing is
- *           unpacked before the checksum matches, and nothing is run before that (the version probe is the first run).
+ *          unpacked binary its version, renames the folder into place and writes the delivery record last, with the
+ *          unpacked binary's own SHA-256 so every later first use re-checks it (`readDeliveredEngine`).
+ * Boundary: writes only inside the version's cache folder and its lock, after `secureEngineCache` has made or
+ *           checked every folder (mode 0700, the user's own, no links, not shared-writable). Order is the safety rule:
+ *           the archive is opened once (no links followed), hashed and unpacked from that one handle, so nothing is
+ *           unpacked before the checksum matches and nothing swapped in between; nothing is run before that (the
+ *           version probe is the first run, and a binary that does not start is reported as such).
  *           A failed checksum deletes the download and names both hashes (`EngineChecksumError`); a wrong version
  *           deletes the unpacked folder (`EngineVersionMismatchError`); a failed download keeps its bytes for the next
  *           run. Two runs at once: the second waits on the lock, then returns the first one's delivery.
  * Runtime: node
- * Governing contract: amendment 2026-12-04 loop 1, ruling 6, step 5 (V6, R16) and step 8; questionnaire E1, V5.
+ * Governing contract: STA-3270 (the pinned engine delivery, one engine path, the exact pin; review findings M2, M3,
+ *                     L5).
  */
 import { randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { constants, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
+import { join } from "node:path";
 
 import { ENGINE_CACHE_FILES } from "#node/engine/constants/engine-cache-files.constant";
 import { ENGINE_RELEASE_CHECK_NOTICE } from "#node/engine/constants/engine-release-check-notice.constant";
@@ -30,6 +36,7 @@ import { engineOverride } from "#node/engine/functions/engine-override.function"
 import { engineOverrideNotice } from "#node/engine/functions/engine-override-notice.function";
 import { enginePlace } from "#node/engine/functions/engine-place.function";
 import { readDeliveredEngine } from "#node/engine/functions/read-delivered-engine.function";
+import { secureEngineCache } from "#node/engine/functions/secure-engine-cache.function";
 import { sha256File } from "#node/engine/functions/sha256-file.function";
 import { unpackEngineArchive } from "#node/engine/functions/unpack-engine-archive.function";
 import { withEngineLock } from "#node/engine/functions/with-engine-lock.function";
@@ -70,8 +77,8 @@ export async function deliverEngine(options: EngineOptions = {}): Promise<Engine
   const cached = readDeliveredEngine(place);
   if (cached !== undefined) return { binary: cached, version, source: "cache" };
 
-  // The lock sits beside the version's folder, so their parent must exist before the lock can be taken.
-  mkdirSync(dirname(place.dir), { recursive: true });
+  // Every folder up to the version's is made (0700) and checked before the lock, which sits beside it, is taken.
+  secureEngineCache(place, true);
   return withEngineLock(
     `${place.dir}${ENGINE_CACHE_FILES.lockSuffix}`,
     async (): Promise<EngineDelivery> => {
@@ -79,35 +86,43 @@ export async function deliverEngine(options: EngineOptions = {}): Promise<Engine
       const ready = readDeliveredEngine(place);
       if (ready !== undefined) return { binary: ready, version, source: "cache" };
 
-      mkdirSync(place.dir, { recursive: true });
       const partial = join(place.dir, ENGINE_CACHE_FILES.partial);
       log(`stackra: downloading the engine ${version} (${place.target}) from ${place.url}`);
-      await downloadEngineArchive(place.url, partial, options.fetch ?? fetch);
+      await downloadEngineArchive(place.url, partial, options.fetch ?? fetch, options.download);
 
-      const actual = await sha256File(partial);
-      if (actual !== place.sha256) {
-        rmSync(partial, { force: true });
-        throw new EngineChecksumError(place.url, place.sha256, actual);
-      }
-
-      // A fresh folder per attempt, so a half-unpacked earlier attempt never mixes with this one.
-      const unpacked = join(place.dir, `unpack-${randomUUID()}`);
-      mkdirSync(unpacked);
+      // One handle for both steps: what is unpacked is exactly what was hashed.
+      const archive = await open(partial, constants.O_RDONLY | constants.O_NOFOLLOW);
+      let binarySha256: string;
       try {
-        const binary = await unpackEngineArchive(partial, unpacked);
-        // The first run of anything from the archive, and only after its checksum matched.
-        const found = await probe(binary);
-        if (found !== version)
-          throw new EngineVersionMismatchError(
-            version,
-            found ?? "unknown",
-            `the engine in ${place.url}`,
-          );
-        const engine = join(place.dir, ENGINE_CACHE_FILES.engine);
-        rmSync(engine, { recursive: true, force: true });
-        renameSync(unpacked, engine);
+        const actual = await sha256File(archive);
+        if (actual !== place.sha256) {
+          rmSync(partial, { force: true });
+          throw new EngineChecksumError(place.url, place.sha256, actual);
+        }
+
+        // A fresh folder per attempt, so a half-unpacked earlier attempt never mixes with this one.
+        const unpacked = join(place.dir, `unpack-${randomUUID()}`);
+        mkdirSync(unpacked, { mode: 0o700 });
+        try {
+          const binary = await unpackEngineArchive(archive, unpacked);
+          // The first run of anything from the archive, and only after its checksum matched.
+          const found = await probe(binary);
+          if (found === undefined)
+            throw new EngineUnavailableError(
+              `the engine ${version} does not start on this machine (${place.target}): ` +
+                "check that the system has what the engine needs (Linux builds need glibc 2.31 or newer)",
+            );
+          if (found !== version)
+            throw new EngineVersionMismatchError(version, found, `the engine in ${place.url}`);
+          binarySha256 = sha256File(binary);
+          const engine = join(place.dir, ENGINE_CACHE_FILES.engine);
+          rmSync(engine, { recursive: true, force: true });
+          renameSync(unpacked, engine);
+        } finally {
+          rmSync(unpacked, { recursive: true, force: true });
+        }
       } finally {
-        rmSync(unpacked, { recursive: true, force: true });
+        await archive.close();
       }
 
       // The record goes last and by rename: a reader sees either no record or a whole one.
@@ -115,7 +130,8 @@ export async function deliverEngine(options: EngineOptions = {}): Promise<Engine
       const temporary = `${record}.${randomUUID()}`;
       writeFileSync(
         temporary,
-        `${JSON.stringify({ version, target: place.target, sha256: place.sha256, url: place.url }, null, 2)}\n`,
+        `${JSON.stringify({ version, target: place.target, sha256: place.sha256, binarySha256, url: place.url }, null, 2)}\n`,
+        { mode: 0o600 },
       );
       renameSync(temporary, record);
       rmSync(partial, { force: true });

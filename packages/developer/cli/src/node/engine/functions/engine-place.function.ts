@@ -4,7 +4,8 @@
  *          the cache folder, the archive's address (`STACKRA_ENGINE_HOST` or the vendor's host) and its pinned
  *          checksum.
  * Boundary: pure apart from reading `process` and `os.homedir()` when `options` leaves them out. Refuses, by name, a
- *           platform with no engine build and a version with no pinned checksum, before anything is downloaded.
+ *           platform with no engine build, a version with no pinned checksum and a mirror that is not https (plain
+ *           http only on this machine), before anything is downloaded.
  * Runtime: node
  * Governing contract: amendment 2026-12-04 loop 1, ruling 6 and step 8; questionnaire V3 (no guessing a platform).
  */
@@ -15,8 +16,10 @@ import { ENGINE_RELEASE_HOST } from "#node/engine/constants/engine-release-host.
 import { ENGINE_VERSION } from "#node/engine/constants/engine-version.constant";
 import { EngineUnavailableError } from "#node/engine/errors/engine-unavailable.error";
 import { engineArchiveUrl } from "#node/engine/functions/engine-archive-url.function";
+import { engineCacheBase } from "#node/engine/functions/engine-cache-base.function";
 import { engineCacheDir } from "#node/engine/functions/engine-cache-dir.function";
 import { engineTarget } from "#node/engine/functions/engine-target.function";
+import { secureOrigin } from "#node/engine/functions/secure-origin.function";
 import type { EngineOptions } from "#node/engine/types/engine-options.type";
 import type { EnginePlace } from "#node/engine/types/engine-place.type";
 
@@ -49,10 +52,19 @@ export function enginePlace(options: EngineOptions = {}): EnginePlace {
         "add the vendor's published SHA-256 to ENGINE_CHECKSUMS",
     );
   const host = env["STACKRA_ENGINE_HOST"] || ENGINE_RELEASE_HOST;
+  // The checksum guards the bytes; https keeps what is fetched, and from where, private on the way.
+  if (!secureOrigin(host))
+    throw new EngineUnavailableError(
+      `STACKRA_ENGINE_HOST must be an https:// address (plain http is allowed only on this machine), not ${host}`,
+    );
+  const home = options.home ?? homedir();
+  const { base, defaultBase } = engineCacheBase(env, home);
   return {
     version,
     target,
-    dir: engineCacheDir(env, options.home ?? homedir(), version),
+    dir: engineCacheDir(env, home, version),
+    base,
+    defaultBase,
     url: engineArchiveUrl(host, version, target),
     sha256,
   };

@@ -55,12 +55,12 @@ describe("DoctorCommand", () => {
   });
 
   it("draws a grouped checklist, and a warning alone exits 0", async () => {
-    vi.mocked(doctorChecks).mockResolvedValue([ok, { ...warn, name: "encore CLI" }]);
+    vi.mocked(doctorChecks).mockResolvedValue([ok, { ...warn, name: "engine (pinned 1.58.10)" }]);
     const result = await runCommandForTest([DoctorCommand], ["doctor"]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Machine");
     expect(result.stdout).toContain("Tools");
-    expect(result.stdout).toContain("encore CLI");
+    expect(result.stdout).toContain("engine (pinned 1.58.10)");
   });
 
   it("runs an accepted fix once through the process port, in the workspace root", async () => {

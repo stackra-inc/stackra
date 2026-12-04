@@ -6,8 +6,10 @@
  * Boundary: synchronous and side-effect free apart from reading the cache record, so `resolveTool` stays pure; it
  *           never downloads. A command that starts the engine calls `deliverEngine` first, which downloads, verifies
  *           and checks the version; without that, an empty cache is refused here with the command that fills it.
+ *           For `STACKRA_ENGINE_BINARY` it neither prints the override notice nor checks the version: a caller must run
+ *           `deliverEngine` first, which does both (today `toolCommand` does, before every service dev run).
  * Runtime: node
- * Governing contract: amendment 2026-12-04 loop 1, step 5 (V6: one engine path, telemetry off) and step 8.
+ * Governing contract: STA-3270 (one engine path, telemetry off; review finding L8).
  */
 import { ENGINE_ENV } from "#node/engine/constants/engine-env.constant";
 import { EngineUnavailableError } from "#node/engine/errors/engine-unavailable.error";

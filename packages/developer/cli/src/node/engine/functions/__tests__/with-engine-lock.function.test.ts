@@ -1,13 +1,22 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `withEngineLock`: work runs one at a time, the lock is released when work throws, a lock
- *          left by a process that no longer exists is taken over, and a live holder past the wait is reported with
- *          its process id and the lock's path.
+ *          is taken over only when it is stale and its process is gone (two waiters then still run one at a time), a
+ *          live holder is never taken over however old its lock looks, the holder's heartbeat keeps its lock fresh,
+ *          and a live holder past the wait is reported with its process id and the lock's path.
  * Boundary: test only; lock folders live in the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); amendment 2026-12-04 loop 1, step 8 (two concurrent runs).
+ * Governing contract: ADR 0022 (test placement); STA-3270 (two concurrent runs; review finding M2).
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -49,11 +58,58 @@ describe("withEngineLock", () => {
     expect(existsSync(lock)).toBe(false);
   });
 
-  it("takes over a lock whose process is gone", async () => {
+  it("takes over a lock only when it is stale and its process is gone, one waiter at a time", async () => {
     mkdirSync(lock);
     // No process has this id: process ids stop far below it.
     writeFileSync(join(lock, "owner"), JSON.stringify({ pid: 2 ** 30, token: "old" }));
-    expect(await withEngineLock(lock, async () => "ran", { pollMs: 10 })).toBe("ran");
+    // Fresh, though dead: not taken yet.
+    await expect(
+      withEngineLock(lock, async () => "ran", { pollMs: 10, waitMs: 60, staleMs: 60_000 }),
+    ).rejects.toThrow(/still delivering/);
+    // Stale and dead: two waiters take it over, and still run one after the other.
+    const old = new Date(Date.now() - 120_000);
+    utimesSync(lock, old, old);
+    const order: string[] = [];
+    const job = (name: string) => async () => {
+      order.push(`${name} start`);
+      await sleep(40);
+      order.push(`${name} end`);
+    };
+    await Promise.all([
+      withEngineLock(lock, job("a"), { pollMs: 5, staleMs: 1000 }),
+      withEngineLock(lock, job("b"), { pollMs: 5, staleMs: 1000 }),
+    ]);
+    // Never interleaved: one job starts and ends before the other starts.
+    expect(order.map((step) => step.split(" ")[1])).toEqual(["start", "end", "start", "end"]);
+    expect(order[0]?.split(" ")[0]).toBe(order[1]?.split(" ")[0]);
+  });
+
+  it("never takes over a live holder, however old its lock looks", async () => {
+    mkdirSync(lock);
+    writeFileSync(join(lock, "owner"), JSON.stringify({ pid: process.pid, token: "live" }));
+    const old = new Date(Date.now() - 120_000);
+    utimesSync(lock, old, old);
+    await expect(
+      withEngineLock(lock, async () => "ran", { pollMs: 10, waitMs: 80, staleMs: 1 }),
+    ).rejects.toThrow(/still delivering/);
+    expect(existsSync(lock)).toBe(true);
+  });
+
+  it("keeps its own lock fresh while the work runs", async () => {
+    let touched = 0;
+    await withEngineLock(
+      lock,
+      async () => {
+        const before = statSync(lock).mtimeMs;
+        const old = new Date(Date.now() - 120_000);
+        utimesSync(lock, old, old);
+        await sleep(80);
+        touched = statSync(lock).mtimeMs - (before - 120_000);
+      },
+      { heartbeatMs: 20 },
+    );
+    // The heartbeat moved the time forward again from the two-minute-old value we set.
+    expect(touched).toBeGreaterThan(60_000);
   });
 
   it("names a live holder that outlasts the wait", async () => {

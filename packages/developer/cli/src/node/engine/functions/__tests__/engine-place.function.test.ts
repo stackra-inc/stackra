@@ -17,6 +17,10 @@ import { engineCacheDir } from "#node/engine/functions/engine-cache-dir.function
 import { enginePlace } from "#node/engine/functions/engine-place.function";
 import { engineTarget } from "#node/engine/functions/engine-target.function";
 
+/** The places for a Linux x64 machine with home `/h` and the given environment. */
+const place = (env: Record<string, string>) =>
+  enginePlace({ env, home: "/h", platform: "linux", arch: "x64" });
+
 describe("the engine pin", () => {
   it("is exactly 1.58.10, with a SHA-256 for each of the four builds", () => {
     expect(ENGINE_VERSION).toBe("1.58.10");
@@ -70,6 +74,8 @@ describe("engineArchiveUrl and enginePlace", () => {
       version: "1.58.10",
       target: "darwin_arm64",
       dir: "/h/.cache/stackra/engine/1.58.10",
+      base: "/h/.cache",
+      defaultBase: true,
       url: "https://d2f391esomvqpi.cloudfront.net/encore-1.58.10-darwin_arm64.tar.gz",
       sha256: "ff6d273f7949a64c428bcec79992b0b88ee04ba79a9c4ba31a34411d1681adc1",
     });
@@ -81,5 +87,18 @@ describe("engineArchiveUrl and enginePlace", () => {
         arch: "x64",
       }).url,
     ).toBe("https://mirror.test/encore-1.58.10-linux_amd64.tar.gz");
+  });
+
+  it("refuses a plain-http mirror off this machine and a relative cache folder", () => {
+    expect(() => place({ STACKRA_ENGINE_HOST: "http://mirror.test" })).toThrow(/https:\/\//);
+    expect(place({ STACKRA_ENGINE_HOST: "http://127.0.0.1:8080" }).url).toBe(
+      "http://127.0.0.1:8080/encore-1.58.10-linux_amd64.tar.gz",
+    );
+    expect(() => place({ STACKRA_ENGINE_CACHE: "cache" })).toThrow(/absolute path/);
+    expect(place({ STACKRA_ENGINE_CACHE: "/ci/engine" })).toMatchObject({
+      dir: "/ci/engine/1.58.10",
+      base: "/ci/engine",
+      defaultBase: false,
+    });
   });
 });

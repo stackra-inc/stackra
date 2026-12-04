@@ -10,12 +10,14 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); amendment 2026-12-04 loop 1, step 5 (V6, R16) and step 8.
  */
+import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
+import { doctorGroup } from "#node/doctor/functions/doctor-group.function";
 import { ENGINE_CACHE_FILES } from "#node/engine/constants/engine-cache-files.constant";
 import { engineDoctorResults } from "#node/engine/functions/engine-doctor-results.function";
 import { otherEngines } from "#node/engine/functions/other-engines.function";
@@ -56,7 +58,7 @@ describe("engineDoctorResults", () => {
   it("warns that the engine is not downloaded yet, with the fetch command, and never fails for it", () => {
     const rows = engineDoctorResults(work, options, none);
     expect(rows[0]).toMatchObject({
-      name: "the engine (pinned 1.58.10)",
+      name: "engine (pinned 1.58.10)",
       status: "warn",
       fix: "stackra engine fetch (before working offline)",
     });
@@ -71,9 +73,17 @@ describe("engineDoctorResults", () => {
     tool(join(dir, ENGINE_CACHE_FILES.binary));
     writeFileSync(
       join(dir, ENGINE_CACHE_FILES.record),
-      JSON.stringify({ version: "1.58.10", target: "darwin_arm64", sha256: SHA }),
+      JSON.stringify({
+        version: "1.58.10",
+        target: "darwin_arm64",
+        sha256: SHA,
+        binarySha256: createHash("sha256").update("#!/bin/sh\n").digest("hex"),
+      }),
     );
-    expect(engineDoctorResults(work, options, none)[0]).toMatchObject({ status: "ok" });
+    const rows = engineDoctorResults(work, options, none);
+    expect(rows[0]).toMatchObject({ status: "ok" });
+    // The rows sit under the doctor's headings by name: the engine under Tools, the pin under Repo.
+    expect(rows.map((row) => doctorGroup(row.name))).toEqual(["Tools", "Repo", "Machine"]);
   });
 
   it("fails an app pinned to another version and warns on the deprecated key", () => {

@@ -93,10 +93,10 @@ describe("doctorChecks", () => {
       const names = results.map((result) => result.name);
       expect(names).not.toContain("encore CLI");
       expect(names).toEqual(
-        expect.arrayContaining(["the engine (pinned 1.58.10)", "other engines on this machine"]),
+        expect.arrayContaining(["engine (pinned 1.58.10)", "other engines on this machine"]),
       );
       // Not downloaded yet is a warning: `stackra dev` fetches it on first use.
-      expect(results.find((result) => result.name === "the engine (pinned 1.58.10)")?.status).toBe(
+      expect(results.find((result) => result.name === "engine (pinned 1.58.10)")?.status).toBe(
         "warn",
       );
     } finally {

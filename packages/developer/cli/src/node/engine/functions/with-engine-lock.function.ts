@@ -2,16 +2,27 @@
  * Stackra file contract:
  * Purpose: `withEngineLock(lock, work, options?)`, runs `work` while holding a lock folder, so two Stackra runs that
  *          deliver the same engine version at once (two terminals, two checkouts) never write the same files: the
- *          second waits, then finds the engine already delivered. A lock left by a run that died (its process is gone,
- *          or it is older than `staleMs`) is taken over.
- * Boundary: creates and removes the lock folder and its `owner` file only. `mkdir` is the atomic step: exactly one
- *           run creates the folder. The lock is released only by the run that holds it (checked by a random token),
- *           also when `work` throws.
+ *          second waits, then finds the engine already delivered. The holder touches the lock every `heartbeatMs`
+ *          while it works, so a slow download never looks abandoned. A lock is taken over only when both hold: it is
+ *          stale (untouched for `staleMs`) and its owner process is gone (or it never recorded one).
+ * Boundary: creates and removes lock folders and their `owner` file only. Taking the lock is atomic: the folder is
+ *           made under a private name with its `owner` file inside, then renamed onto the lock path, which fails while
+ *           another lock is there. Taking over is atomic too: the stale lock is renamed to a private name first (only
+ *           one waiter can win that rename) and checked again there; a live lock moved by mistake is put back. The lock
+ *           is released only by the run that holds it (checked by a random token), also when `work` throws.
  * Runtime: node
- * Governing contract: amendment 2026-12-04 loop 1, step 8 ("safe under two concurrent runs").
+ * Governing contract: STA-3270 ("safe under two concurrent runs"; review finding M2).
  */
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -31,12 +42,71 @@ function alive(pid: number): boolean {
   }
 }
 
-/** The holder of `lock`, or undefined when its `owner` file is missing or unreadable (a run caught mid-create). */
-function ownerOf(lock: string): LockOwner | undefined {
+/** The holder recorded in lock folder `path`, or undefined when it has none or cannot be read. */
+function ownerOf(path: string): LockOwner | undefined {
   try {
-    return JSON.parse(readFileSync(join(lock, "owner"), "utf8")) as LockOwner;
+    return JSON.parse(readFileSync(join(path, "owner"), "utf8")) as LockOwner;
   } catch {
     return undefined;
+  }
+}
+
+/** How long ago lock folder `path` was last touched, or undefined when it is gone. */
+function ageOf(path: string): number | undefined {
+  try {
+    return Date.now() - statSync(path).mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Takes the lock if it is free: a private folder holding the owner file, renamed onto the lock path in one step. */
+function tryTake(lock: string, token: string): boolean {
+  const own = `${lock}.new-${token}`;
+  mkdirSync(own, { mode: 0o700 });
+  writeFileSync(join(own, "owner"), JSON.stringify({ pid: process.pid, token }));
+  try {
+    renameSync(own, lock);
+    return true;
+  } catch (error) {
+    rmSync(own, { recursive: true, force: true });
+    const code = (error as NodeJS.ErrnoException).code;
+    // A folder cannot be renamed onto a folder that holds files: the lock is taken.
+    if (code === "ENOTEMPTY" || code === "EEXIST" || code === "EISDIR" || code === "EPERM")
+      return false;
+    throw error;
+  }
+}
+
+/**
+ * Removes the lock if it is still the abandoned one judged: renamed to a private name first, so two waiters cannot
+ * both remove it, then checked again there. A lock that turned out to be someone's live one is put back.
+ */
+function takeOver(
+  lock: string,
+  judged: LockOwner | undefined,
+  staleMs: number,
+  token: string,
+): void {
+  const moved = `${lock}.stale-${token}`;
+  try {
+    renameSync(lock, moved);
+  } catch {
+    return; // another waiter moved it first, or its holder released it: just try again
+  }
+  const owner = ownerOf(moved);
+  const sameLock = owner?.token === judged?.token;
+  const stillAbandoned =
+    (ageOf(moved) ?? 0) > staleMs && (owner === undefined || !alive(owner.pid));
+  if (sameLock && stillAbandoned) {
+    rmSync(moved, { recursive: true, force: true });
+    return;
+  }
+  // Moved a live lock by mistake (it was replaced between our look and our rename): put it back.
+  try {
+    renameSync(moved, lock);
+  } catch {
+    // The path was taken meanwhile; leave the moved lock for its holder's release to clean up by token.
   }
 }
 
@@ -45,40 +115,32 @@ function ownerOf(lock: string): LockOwner | undefined {
  *
  * @param lock - the lock folder (beside the version's cache folder).
  * @param work - what needs the lock.
- * @param options - `waitMs` before giving up (default 15 minutes, a slow download), `pollMs` between tries (500),
- *                  `staleMs` after which a held lock is taken over (30 minutes).
- * @throws EngineUnavailableError when another live run holds the lock for longer than `waitMs`.
+ * @param options - `waitMs` before giving up (default 15 minutes), `pollMs` between tries (500), `staleMs` after which
+ *                  an untouched lock whose owner is gone is taken over (60 s), `heartbeatMs` between the holder's
+ *                  touches (10 s).
+ * @throws EngineUnavailableError when another run holds the lock for longer than `waitMs`.
  * @example
  * await withEngineLock(`${dir}.lock`, () => deliver());
  */
 export async function withEngineLock<T>(
   lock: string,
   work: () => Promise<T>,
-  options: { readonly waitMs?: number; readonly pollMs?: number; readonly staleMs?: number } = {},
+  options: {
+    readonly waitMs?: number;
+    readonly pollMs?: number;
+    readonly staleMs?: number;
+    readonly heartbeatMs?: number;
+  } = {},
 ): Promise<T> {
-  const { waitMs = 15 * 60_000, pollMs = 500, staleMs = 30 * 60_000 } = options;
+  const { waitMs = 15 * 60_000, pollMs = 500, staleMs = 60_000, heartbeatMs = 10_000 } = options;
   const token = randomUUID();
   const started = Date.now();
-  for (;;) {
-    try {
-      mkdirSync(lock);
-      writeFileSync(join(lock, "owner"), JSON.stringify({ pid: process.pid, token }));
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    }
+  while (!tryTake(lock, token)) {
     const owner = ownerOf(lock);
-    let age: number;
-    try {
-      age = Date.now() - statSync(lock).mtimeMs;
-    } catch {
-      continue; // released between our mkdir and stat: try again at once
-    }
-    // A dead holder, or one far past any download's length, left the lock behind; an owner-less lock gets a grace
-    // period first, since its creator may be between mkdir and writing the owner file.
-    const dead = owner !== undefined ? !alive(owner.pid) : age > pollMs * 4;
-    if (dead || age > staleMs) {
-      rmSync(lock, { recursive: true, force: true });
+    const age = ageOf(lock);
+    if (age === undefined) continue; // released between our tries: try again at once
+    if (age > staleMs && (owner === undefined || !alive(owner.pid))) {
+      takeOver(lock, owner, staleMs, token);
       continue;
     }
     if (Date.now() - started > waitMs)
@@ -88,10 +150,23 @@ export async function withEngineLock<T>(
       );
     await sleep(pollMs);
   }
+  // The heartbeat keeps a long download from looking abandoned; it never keeps the process alive on its own.
+  const heartbeat = setInterval(() => {
+    try {
+      if (ownerOf(lock)?.token === token) {
+        const now = new Date();
+        utimesSync(lock, now, now);
+      }
+    } catch {
+      // The lock folder is gone: nothing to touch.
+    }
+  }, heartbeatMs);
+  heartbeat.unref();
   try {
     return await work();
   } finally {
-    // Release only our own lock: a takeover after we were judged stale must not be undone by us.
+    clearInterval(heartbeat);
+    // Release only our own lock: never one another run took over after ours.
     if (ownerOf(lock)?.token === token) rmSync(lock, { recursive: true, force: true });
   }
 }

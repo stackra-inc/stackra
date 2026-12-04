@@ -19,6 +19,12 @@ export type EnginePlace = {
   /** The version's cache folder (`engineCacheDir`). */
   readonly dir: string;
 
+  /** The user folder the cache lives in (`engineCacheBase`): `STACKRA_ENGINE_CACHE`, `XDG_CACHE_HOME` or `~/.cache`. */
+  readonly base: string;
+
+  /** Whether `base` is the default `~/.cache`, which `secureEngineCache` checks for its owner only. */
+  readonly defaultBase: boolean;
+
   /** The archive's address on the release host or the configured mirror. */
   readonly url: string;
 

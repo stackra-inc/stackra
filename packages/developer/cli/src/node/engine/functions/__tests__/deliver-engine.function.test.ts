@@ -4,13 +4,17 @@
  *          downloads, verifies, unpacks and records, and a second run uses the cache; a bad checksum deletes the file,
  *          names both hashes and runs nothing; a download cut off half way resumes with a `Range` request; two runs at
  *          once download once; an unreachable host with an empty cache says how to get the engine; an archive or an
- *          override of another version is refused naming both versions; an unknown platform and a version with no
- *          pinned checksum are refused before any request.
+ *          override of another version is refused naming both versions; an unknown platform, a version with no
+ *          pinned checksum and a plain-http mirror off this machine are refused before any request. Hardening (review
+ *          findings M2, M3, L2 to L5): a stalled download stops, an endless one stops and is deleted, a 206 that does
+ *          not continue the file starts over, a shared-writable cache folder is refused, a binary changed after
+ *          delivery is not run but delivered again, an archive with a link out of its folder is refused, and an engine
+ *          that does not start says so.
  * Boundary: test only. The server listens on 127.0.0.1 with a random port; the archives hold a `bin/encore` shell
  *           script that prints a version, so no real engine is downloaded or run. The cache lives in a temporary
  *           folder.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); amendment 2026-12-04 loop 1, step 5 (V6, R16) and step 8.
+ * Governing contract: ADR 0022 (test placement); STA-3270.
  */
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -22,6 +26,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -49,6 +54,12 @@ type Behaviour = {
   cutFirstAfter?: number;
   /** Wait this long before answering (to overlap two runs). */
   delayMs?: number;
+  /** Send this many bytes, then nothing more, keeping the connection open (a stalled download). */
+  stallAfter?: number;
+  /** Answer a range request with a 206 that starts at 0, not where the file ends. */
+  wrongRangeStart?: boolean;
+  /** Send bytes for ever (a bad mirror). */
+  endless?: boolean;
 };
 
 let work: string;
@@ -58,16 +69,20 @@ let archive: Buffer;
 let requests: { range: string | undefined }[];
 let behaviour: Behaviour;
 
-/** A fake engine archive whose `bin/encore` prints `version` when asked. */
-function fakeArchive(version: string): string {
+/** A fake engine archive whose `bin/encore` prints `version` when asked (or, with `script`, does that). */
+function fakeArchive(version: string, extra?: (tree: string) => void, script?: string): string {
   const tree = mkdtempSync(join(work, "tree-"));
   mkdirSync(join(tree, "bin"));
-  writeFileSync(join(tree, "bin", "encore"), `#!/bin/sh\necho "encore version v${version}"\n`);
+  writeFileSync(
+    join(tree, "bin", "encore"),
+    script ?? `#!/bin/sh\necho "encore version v${version}"\n`,
+  );
   chmodSync(join(tree, "bin", "encore"), 0o755);
   // Incompressible filler, so the archive is large enough to cut half way.
   writeFileSync(join(tree, "runtime.bin"), randomBytes(64 * 1024));
-  const file = join(work, `encore-${version}-${Date.now()}.tar.gz`);
-  execFileSync("tar", ["-czf", file, "-C", tree, "bin", "runtime.bin"]);
+  extra?.(tree);
+  const file = join(work, `encore-${version}-${randomBytes(4).toString("hex")}.tar.gz`);
+  execFileSync("tar", ["-czf", file, "-C", tree, "."]);
   return file;
 }
 
@@ -96,13 +111,35 @@ async function serve(): Promise<void> {
       return;
     }
     const answer = (): void => {
-      const from = range === undefined ? 0 : Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0);
-      if (from >= archive.length) {
+      if (behaviour.endless === true) {
+        response.writeHead(200);
+        const chunk = Buffer.alloc(64 * 1024, 1);
+        const pump = (): void => {
+          while (response.write(chunk));
+          response.once("drain", pump);
+        };
+        response.on("close", () => response.removeAllListeners("drain"));
+        pump();
+        return;
+      }
+      const asked = range === undefined ? 0 : Number(/bytes=(\d+)-/.exec(range)?.[1] ?? 0);
+      if (asked >= archive.length) {
         response.writeHead(416).end();
         return;
       }
+      // A misbehaving mirror answers a range request from the start, but still says 206.
+      const from = behaviour.wrongRangeStart === true && asked > 0 ? 0 : asked;
       const body = archive.subarray(from);
-      response.writeHead(from > 0 ? 206 : 200, { "content-length": String(body.length) });
+      response.writeHead(asked > 0 ? 206 : 200, {
+        "content-length": String(body.length),
+        ...(asked > 0
+          ? { "content-range": `bytes ${from}-${archive.length - 1}/${archive.length}` }
+          : {}),
+      });
+      if (behaviour.stallAfter !== undefined && requests.length === 1) {
+        response.write(body.subarray(0, behaviour.stallAfter));
+        return; // and never another byte
+      }
       const cut = requests.length === 1 ? behaviour.cutFirstAfter : undefined;
       if (cut === undefined) {
         response.end(body);
@@ -130,6 +167,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  server.closeAllConnections();
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });
@@ -140,7 +178,7 @@ afterEach(async () => {
 const rejection = (error: unknown): unknown => error;
 
 /** The archive's real SHA-256. */
-async function archiveSha(): Promise<string> {
+function archiveSha(): string {
   const file = join(work, "served.tar.gz");
   writeFileSync(file, archive);
   return sha256File(file);
@@ -148,7 +186,7 @@ async function archiveSha(): Promise<string> {
 
 describe("deliverEngine", () => {
   it("downloads, verifies, unpacks and records the engine, then reuses the cache", async () => {
-    const run = options(await archiveSha());
+    const run = options(archiveSha());
     const first = await deliverEngine(run);
     const dir = join(work, "cache", VERSION);
     expect(first).toEqual({
@@ -173,7 +211,7 @@ describe("deliverEngine", () => {
     const probe = vi.fn(async () => VERSION);
     const error = await deliverEngine(options(pinned, { probe })).then(() => undefined, rejection);
     expect(error).toBeInstanceOf(EngineChecksumError);
-    const actual = await archiveSha();
+    const actual = archiveSha();
     expect((error as Error).message).toContain(pinned);
     expect((error as Error).message).toContain(actual);
     const dir = join(work, "cache", VERSION);
@@ -185,7 +223,7 @@ describe("deliverEngine", () => {
 
   it("resumes a download that stopped half way with a Range request", async () => {
     behaviour.cutFirstAfter = Math.floor(archive.length / 2);
-    const run = options(await archiveSha());
+    const run = options(archiveSha());
     await expect(deliverEngine(run)).rejects.toThrow(
       /stopped after \d+ bytes.*run the command again/,
     );
@@ -200,7 +238,7 @@ describe("deliverEngine", () => {
 
   it("downloads once when two runs deliver at the same time", async () => {
     behaviour.delayMs = 150;
-    const run = options(await archiveSha());
+    const run = options(archiveSha());
     const [a, b] = await Promise.all([deliverEngine(run), deliverEngine(run)]);
     expect(a.binary).toBe(b.binary);
     expect([a.source, b.source].sort()).toEqual(["cache", "download"]);
@@ -214,7 +252,7 @@ describe("deliverEngine", () => {
     const offline = vi.fn(async () => {
       throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
     });
-    const error = await deliverEngine(options(await archiveSha(), { fetch: offline })).then(
+    const error = await deliverEngine(options(archiveSha(), { fetch: offline })).then(
       () => undefined,
       rejection,
     );
@@ -225,7 +263,7 @@ describe("deliverEngine", () => {
 
   it("refuses an archive whose engine reports another version, naming both", async () => {
     archive = readFileSync(fakeArchive("1.58.8"));
-    const error = await deliverEngine(options(await archiveSha())).then(() => undefined, rejection);
+    const error = await deliverEngine(options(archiveSha())).then(() => undefined, rejection);
     expect(error).toBeInstanceOf(EngineVersionMismatchError);
     expect((error as Error).message).toMatch(/1\.58\.10.*1\.58\.8/);
     expect(existsSync(join(work, "cache", VERSION, ENGINE_CACHE_FILES.record))).toBe(false);
@@ -261,11 +299,88 @@ describe("deliverEngine", () => {
   it("refuses an unknown platform and a version with no pinned checksum before any request", async () => {
     const fetchSpy = vi.fn();
     await expect(
-      deliverEngine(options(await archiveSha(), { platform: "win32", fetch: fetchSpy })),
+      deliverEngine(options(archiveSha(), { platform: "win32", fetch: fetchSpy })),
     ).rejects.toThrow(/no build for win32 x64.*WSL2/);
     await expect(
       deliverEngine(options("pending: owner to supply", { fetch: fetchSpy })),
     ).rejects.toThrow(/no pinned checksum for engine 1\.58\.10 on linux_amd64/);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a plain-http mirror that is not on this machine", async () => {
+    const fetchSpy = vi.fn();
+    await expect(
+      deliverEngine(
+        options(archiveSha(), {
+          env: {
+            STACKRA_ENGINE_CACHE: join(work, "cache"),
+            STACKRA_ENGINE_HOST: "http://mirror.example",
+          },
+          fetch: fetchSpy,
+        }),
+      ),
+    ).rejects.toThrow(/must be an https:\/\/ address/);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("stops a stalled download and resumes it on the next run", async () => {
+    behaviour.stallAfter = 1000;
+    const run = options(archiveSha(), { download: { idleMs: 300 } });
+    await expect(deliverEngine(run)).rejects.toThrow(/stalled \(no data for 0 s\)/);
+    expect((await deliverEngine(run)).source).toBe("download");
+    expect(requests.at(-1)?.range).toMatch(/^bytes=\d+-$/);
+  });
+
+  it("stops and deletes a download that grows past the size limit", async () => {
+    behaviour.endless = true;
+    const run = options(archiveSha(), { download: { maxBytes: 256 * 1024 } });
+    await expect(deliverEngine(run)).rejects.toThrow(/sent more than 262144 bytes/);
+    expect(existsSync(join(work, "cache", VERSION, ENGINE_CACHE_FILES.partial))).toBe(false);
+  });
+
+  it("starts over when a 206 answer does not continue the bytes already held", async () => {
+    behaviour.wrongRangeStart = true;
+    mkdirSync(join(work, "cache", VERSION), { recursive: true, mode: 0o700 });
+    writeFileSync(
+      join(work, "cache", VERSION, ENGINE_CACHE_FILES.partial),
+      archive.subarray(0, 100),
+    );
+    expect((await deliverEngine(options(archiveSha()))).source).toBe("download");
+    expect(requests.map((request) => request.range)).toEqual(["bytes=100-", undefined]);
+  });
+
+  it("refuses a cache folder other users can write", async () => {
+    mkdirSync(join(work, "cache"), { mode: 0o700 });
+    chmodSync(join(work, "cache"), 0o777);
+    await expect(deliverEngine(options(archiveSha()))).rejects.toThrow(
+      /cache folder .*cache is writable by other users/,
+    );
+    expect(requests).toHaveLength(0);
+  });
+
+  it("never runs a cached binary that changed after delivery, and delivers it again", async () => {
+    const run = options(archiveSha());
+    const { binary } = await deliverEngine(run);
+    writeFileSync(binary, '#!/bin/sh\necho "encore version v1.58.10"\n# changed\n');
+    const again = await deliverEngine(run);
+    expect(again.source).toBe("download");
+    expect(readFileSync(again.binary, "utf8")).not.toContain("changed");
+  });
+
+  it("refuses an archive holding a link that leaves its folder", async () => {
+    archive = readFileSync(
+      fakeArchive(VERSION, (tree) => symlinkSync(tmpdir(), join(tree, "outside"))),
+    );
+    await expect(deliverEngine(options(archiveSha()))).rejects.toThrow(
+      /link that leaves its folder/,
+    );
+    expect(existsSync(join(work, "cache", VERSION, ENGINE_CACHE_FILES.record))).toBe(false);
+  });
+
+  it("says the engine does not start, rather than naming a version, when it cannot run", async () => {
+    archive = readFileSync(fakeArchive(VERSION, undefined, "#!/bin/sh\nexit 1\n"));
+    await expect(deliverEngine(options(archiveSha()))).rejects.toThrow(
+      /engine 1\.58\.10 does not start on this machine/,
+    );
   });
 });

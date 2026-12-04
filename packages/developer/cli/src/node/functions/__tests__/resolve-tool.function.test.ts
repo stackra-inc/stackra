@@ -184,7 +184,13 @@ describe("resolveTool", () => {
     writeFileSync(binary, "");
     writeFileSync(
       join(place.dir, ENGINE_CACHE_FILES.record),
-      JSON.stringify({ version: place.version, target: place.target, sha256: place.sha256 }),
+      // The binary is empty here, so its recorded hash is the SHA-256 of no bytes.
+      JSON.stringify({
+        version: place.version,
+        target: place.target,
+        sha256: place.sha256,
+        binarySha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      }),
     );
     expect(resolveTool("dev", member("service"), {})).toEqual({
       command: binary,
