@@ -53,7 +53,6 @@ explicit tier. Builders (executor) implement from a brief, reviewers and guardia
 | mobile-builder            | executor | no                       | both       |
 | infra-engineer            | executor | no                       | claude     |
 | test-engineer             | executor | no (the gate blocks)     | both       |
-| spec-writer               | executor | no                       | claude     |
 | secret-manager            | executor | no                       | claude     |
 | releaser                  | executor | no                       | claude     |
 | vault-keeper              | executor | no                       | claude     |
@@ -79,7 +78,7 @@ decisions. Full detail and skill lists: `apps/docs/src/docs/agents/plugins.mdx`.
 | Work                                            | Use                                                                         | Not                                                            |
 | ----------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Code review of a diff                           | `code-reviewer` + the AI-REVIEW gate                                        | `engineering:code-review`, `/review`                           |
-| Specs, plans, tasks                             | Figentra Flow (`flow-*`) + `spec-writer`                                    | `product-management:write-spec`                                |
+| Questionnaires and plans                        | written by hand under the questionnaire-and-plan rule (no hook, no gate)   | `product-management:write-spec`                                |
 | Architecture decisions                          | ADRs through `docs-adr-steward` (`docs-adr`)                                | `engineering:architecture` (draft input only)                  |
 | Incidents                                       | `incident-commander`                                                        | `engineering:incident-response`, `/incident`                   |
 | Tests, security, deploy                         | `test-engineer`, `security-tenancy-reviewer`, `release-operations`          | `engineering:testing-strategy`, `engineering:deploy-checklist` |

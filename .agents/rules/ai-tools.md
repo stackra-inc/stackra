@@ -37,4 +37,3 @@ amended). This applies in Stackra, OS, Commerce and every product.
 ## See Also
 
 - ADR 0490, 0491, 0492; ADR 0155, 0245, 0360, 0398
-- Spec: `.agents/specs/sta-1629-ai-everywhere`

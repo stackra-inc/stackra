@@ -39,8 +39,7 @@ Run read-only: `pnpm bot:gh -- pr diff <n>`, `pnpm bot:gh -- pr view <n>`, `git 
 Post one **new** issue comment with `pnpm bot:gh -- pr comment <n> --body-file <file>`. Never `pr review`, never an edit.
 The first line is `Review (advisory): PASS <full 40-hex head sha> base=<base ref>` or
 `Review (advisory): FAIL <head sha>`. The verdict is advice (ADR 0523 decision 6): the stackra-reviewer App is
-retired, nothing counts a comment from stackra-bot, and `AI-REVIEW:` verdicts come only from Figentra Flow in CI once
-it posts them. A FAIL is sticky for that diff; any diff change or a re-targeted base needs a new review. Never start
+retired, nothing counts a comment from stackra-bot, and no `AI-REVIEW:` verdict is posted by any agent. A FAIL is sticky for that diff; any diff change or a re-targeted base needs a new review. Never start
 the first line with `AI-REVIEW:`, never post through plain `gh`, and never write `owner-approval`.
 
 ## Never

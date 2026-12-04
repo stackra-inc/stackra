@@ -1,7 +1,7 @@
-# The repository's agent configuration, read by @stackra/agents (`stackra spec gate`, `stackra spec trace`,
-# `stackra agents sync`; ADR 0502, STA-2941). The tracker's keys name branches (`figentra/sta-<n>-<slug>`), spec folders
-# (`.agents/specs/sta-<n>-<slug>/`) and `Refs:` trailers; `specs.rules` picks the rule set the specs are held to;
-# `template` is the repository template the layout check holds the root to (ADR 0528).
+# The repository's agent configuration (ADR 0502, STA-2941). `template` is the repository template the layout check
+# (@stackra/repo-checks) holds the root to (ADR 0528). `tracker` and `specs` were read by the spec gate and trace,
+# retired with Figentra Flow in 0.34.0: nothing reads them now. They stay one release so an older guard that still
+# parses this file keeps working, and go after 0.34.0. Branches stay `figentra/sta-<n>-<slug>` with `Refs:` trailers.
 # Owner: release-operations · Secrets: forbidden
 template: stackra
 tracker:
