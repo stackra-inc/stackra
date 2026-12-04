@@ -2,17 +2,18 @@
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
  *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
- *          `validate` and `verify`) and every local Encore tool, proxied under an `encore_` prefix; `resources/list`,
- *          `resources/templates/list` and `resources/read` with `stackra://guidelines`, the manifests and the rules and
- *          skills of `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes
- *          (STA-2919). Resolves when the client disconnects.
+ *          `validate` and `verify`) and every tool of the engine's local tools server, proxied under a fixed name
+ *          prefix; `resources/list`, `resources/templates/list` and `resources/read` with `stackra://guidelines`, the
+ *          manifests and the rules and skills of `@stackra/skills`; and `prompts/list` and `prompts/get` with the
+ *          `LOCAL_PROMPTS` recipes (STA-2919). Resolves when the client disconnects.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
- *           read files. The skill set is loaded on the first resource or prompt request. The hosted mode of ADR 0282 is a separate
- *           deployment, not this server.
+ *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
+ *           tool request, and a failed load is retried by the next request. The hosted mode of ADR 0282 is a
+ *           separate deployment, not this server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
- *                     the local Encore tools); STA-2919 (resources and prompts).
+ *                     the engine's local tools); STA-2919 (resources and prompts).
  */
 import type { AgentDocument } from "@stackra/skills";
 import { loadSkillSet } from "@stackra/skills/node";
@@ -36,7 +37,7 @@ import type { CommandOutcome } from "#node/types/command-outcome.type";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
 import type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.type";
 
-/** The name prefix of a proxied Encore tool. */
+/** The name prefix of a proxied engine tool; kept as it is, since clients call tools by it. */
 const ENCORE = "encore_";
 
 /** The most output one tool result carries; the tail is kept, where failures are. */
@@ -59,7 +60,7 @@ const commandResult = (args: readonly string[], { exitCode, output }: CommandOut
 /**
  * Serves the local MCP until the client disconnects.
  *
- * @param options - the version, and optionally the root, streams, CLI runner and Encore connection.
+ * @param options - the version, and optionally the root, streams, CLI runner and engine tools connection.
  * @example
  * // in @stackra/cli, `stackra mcp`:
  * await serveLocalMcp({ version: CLI_VERSION, run: (args) => commands.run(args) });
@@ -71,7 +72,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
     options.encore === undefined
       ? openEncoreMcp(root, options.version)
       : Promise.resolve(options.encore);
-  // shortcut: reads the first tools/list page only; follow `nextCursor` when Encore paginates its tools.
+  // shortcut: reads the first tools/list page only; follow `nextCursor` when the engine paginates its tools.
   const upstreamTools = upstream
     .then(async (peer) =>
       peer ? ((await peer.request("tools/list")) as { tools: { name: string }[] }).tools : [],
@@ -80,7 +81,9 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
 
   const commandTools = new Map((options.tools ?? []).map((tool) => [tool.name, tool]));
 
-  // The resources and prompts read the open conventions of @stackra/skills, loaded once on first use.
+  // The resources and prompts read the open conventions of @stackra/skills, loaded once on first use: `initialize`
+  // and the tools never pay for the read. `??=` assigns only after `loadSkillSet()` returns, so a load that throws
+  // (an invalid shipped document) leaves `documents` unset and the next resource or prompt request tries again.
   let documents: readonly AgentDocument[] | undefined = options.skills;
   const toolNames: ReadonlySet<string> = new Set([
     ...Object.keys(LOCAL_TOOLS),
@@ -110,7 +113,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
       if (peer === null)
         throw new McpProtocolError(
           -32_602,
-          `Unknown tool: ${name} (the local Encore MCP is not running)`,
+          `Unknown tool: ${name} (the engine's local tools server is not running)`,
         );
       return peer.request("tools/call", { name: name.slice(ENCORE.length), arguments: args ?? {} });
     }

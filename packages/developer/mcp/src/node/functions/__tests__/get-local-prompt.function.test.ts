@@ -5,7 +5,9 @@
  *          unknown member to `new`; `fix-gen-drift` quotes the given output (tail kept, fence unbreakable) or runs the
  *          check first; `explain-refusal` names the members that declare the code, or the other places a code comes
  *          from, and attaches the errors skill; an unknown prompt, an unknown or missing argument and a malformed
- *          code answer -32602; the argument list follows the zod objects.
+ *          code answer -32602; the size limits hold (`feature` whole up to 20 000 characters and refused above,
+ *          `message` cut to its last 20 000, `code` at most 200, pasted text at most 100 000); a member key a manifest
+ *          holds but the prompt pattern refuses is refused; the argument list follows the zod objects.
  * Boundary: test only; in-memory documents and a throwaway repository in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5); STA-2919.
@@ -203,6 +205,53 @@ describe("getLocalPrompt", () => {
         }).messages,
       ),
     ).toEqual([]);
+  });
+
+  it("holds the size limits of feature, message, code and pasted output", () => {
+    // `feature` goes into the recipe whole, up to 20 000 characters.
+    const feature = `FIRST${"f".repeat(19_991)}LAST`;
+    expect(recipeOf(getLocalPrompt(knowledge, "add-feature", { feature }).messages)).toContain(
+      `Add this feature to the Stackra repository: ${feature}\n`,
+    );
+    // `message` is quoted with only its last 20 000 characters, like a pasted output.
+    const message = recipeOf(
+      getLocalPrompt(knowledge, "explain-refusal", {
+        code: "order_not_payable",
+        message: `FIRST${"m".repeat(25_000)}LAST`,
+      }).messages,
+    );
+    expect(message).toContain("It came with:\n\n```\n… (5009 earlier characters cut)\n");
+    expect(message).toContain("LAST\n```");
+    expect(message).not.toContain("FIRST");
+    expect(() =>
+      getLocalPrompt(knowledge, "explain-refusal", { code: "a".repeat(200) }),
+    ).not.toThrow();
+
+    // `knowledge` is reassigned in beforeEach; a const copy keeps the closures below off the shared binding.
+    const known = knowledge;
+    for (const [name, args] of [
+      ["add-feature", { feature: "f".repeat(20_001) }],
+      ["add-feature", { feature: "f".repeat(100_000) }],
+      ["explain-refusal", { code: "a".repeat(201) }],
+      ["explain-refusal", { code: "order_not_payable", message: "m".repeat(100_001) }],
+      ["fix-gen-drift", { output: "o".repeat(100_001) }],
+    ] as const) {
+      expect(() => getLocalPrompt(known, name, args), name).toThrow(
+        expect.objectContaining({ code: -32_602 }),
+      );
+    }
+  });
+
+  it("refuses a member key a manifest holds when the prompt pattern does not take it", () => {
+    // Resources take any member key a manifest holds (URI-encoded); the prompt takes only snake or kebab keys.
+    mkdirSync(join(root, "services", "loyalty-kit"), { recursive: true });
+    writeFileSync(
+      join(root, "services", "loyalty-kit", "stackra.manifest.json"),
+      JSON.stringify({ member: "Loyalty Kit", package: "@acme/loyalty-kit", version: "1" }),
+    );
+    expect(() =>
+      getLocalPrompt(knowledge, "add-feature", { feature: "Points", member: "Loyalty Kit" }),
+    ).toThrow(expect.objectContaining({ code: -32_602 }));
   });
 
   it.each([

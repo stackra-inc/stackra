@@ -1,8 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `readLocalResource`: every manifest, one member's manifest (its key URI-decoded), a document
- *          body and the guidelines read; an unknown URI, member or name, or a name of the wrong kind, answers -32002
- *          with the URI; a manifest that is not JSON answers -32603 naming the cause.
+ *          body and the guidelines read; a rule or skill name is URI-decoded like a member key; an unknown URI, member
+ *          or name, a name of the wrong kind, or a traversal-looking URI (`..`, encoded slashes) answers -32002 with
+ *          the URI and reads no file; a manifest that is not JSON answers -32603 naming the cause; a manifest above
+ *          5 MB is refused with -32603 before it is read.
  * Boundary: test only; in-memory documents and a throwaway repository in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5); STA-2919.
@@ -101,6 +103,32 @@ describe("readLocalResource", () => {
     ).toMatchObject({ member: "loyalty kit" });
   });
 
+  // The percent-encoded URIs below (`%2D` is "-", `%2F` is "/") glue a code onto the next word, which spelling reads
+  // as words: cspell:ignore Derrors Fetc Fnaming Fpackage Fpasswd Frules
+  it("decodes a URI-encoded rule or skill name, as the list encodes it", () => {
+    expect(readLocalResource(knowledge, "stackra://skills/backend%2Derrors").text).toBe(
+      "# Errors\n\nRefusal codes are snake_case.\n",
+    );
+  });
+
+  // Names and member keys are only compared with what the documents and manifests hold, never joined into a path,
+  // so input shaped like a path escape names nothing. Pinned so a later change that builds a path from it fails here.
+  it.each([
+    "stackra://rules/../skills/backend-errors",
+    "stackra://skills/../rules/naming",
+    "stackra://skills/..%2Frules%2Fnaming",
+    "stackra://skills/%2E%2E%2F%2E%2E%2Fpackage.json",
+    "stackra://manifest/..",
+    "stackra://manifest/..%2F..",
+    "stackra://manifest/..%2F..%2Fetc%2Fpasswd",
+    "stackra://manifest/../commerce",
+    "stackra://manifest/%2Fetc%2Fpasswd",
+  ])("answers resource not found for the traversal-looking %s", (uri) => {
+    expect(() => readLocalResource(knowledge, uri)).toThrow(
+      expect.objectContaining({ code: -32_002, message: `Resource not found: ${uri}` }),
+    );
+  });
+
   it.each([
     "stackra://nothing",
     "file:///etc/passwd",
@@ -121,6 +149,17 @@ describe("readLocalResource", () => {
       expect.objectContaining({
         code: -32_603,
         message: expect.stringContaining("A stackra.manifest.json cannot be read"),
+      }),
+    );
+  });
+
+  it("refuses a manifest above 5 MB without reading it", () => {
+    // Valid JSON, so only the size can refuse it: a 5 MB + 1 byte string padded with spaces.
+    writeManifest("huge", `${JSON.stringify({ member: "huge" })}${" ".repeat(5 * 1024 * 1024)}`);
+    expect(() => readLocalResource(knowledge, "stackra://manifest")).toThrow(
+      expect.objectContaining({
+        code: -32_603,
+        message: expect.stringMatching(/services\/huge\/stackra\.manifest\.json holds \d+ bytes/),
       }),
     );
   });

@@ -15,6 +15,6 @@ export type LocalKnowledge = {
   readonly root: string;
   /** The layer-1 agent documents: rules and skills are served, other kinds are ignored. */
   readonly documents: readonly AgentDocument[];
-  /** Every tool name the server lists, the proxied Encore tools aside. */
+  /** Every tool name the server lists, the proxied tools of the engine's local tools server aside. */
   readonly tools: ReadonlySet<string>;
 };

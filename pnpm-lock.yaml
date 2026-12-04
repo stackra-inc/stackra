@@ -4704,9 +4704,6 @@ importers:
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
-      '@stackra/runway':
-        specifier: workspace:*
-        version: link:../runway
       '@stackra/skills':
         specifier: workspace:*
         version: link:../skills

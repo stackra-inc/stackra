@@ -11,8 +11,17 @@
  */
 import { z } from "zod";
 
-/** The longest argument text a prompt takes. */
+/** The longest pasted text a prompt takes (`output`, `message`); the recipe quotes only its last 20 000 characters. */
 const LONG = 100_000;
+
+/**
+ * The longest feature description `add-feature` takes. It goes into the recipe whole, not quoted and cut like a pasted
+ * output, so it is held to the size of the quoted tail; a longer one is refused (-32602) rather than silently cut.
+ */
+const FEATURE = 20_000;
+
+/** The longest refusal code `explain-refusal` takes; a real code is a few snake_case words. */
+const CODE = 200;
 
 /** A member key, as `stackra.manifest.json` holds it. */
 const MEMBER = z
@@ -32,7 +41,7 @@ export const LOCAL_PROMPTS = {
         .string()
         .trim()
         .min(1, "Say what to build")
-        .max(LONG)
+        .max(FEATURE)
         .describe("What to build, in plain words"),
       member: MEMBER.optional().describe(
         "The member it belongs in, such as `commerce`; leave it out to choose or create one",
@@ -61,6 +70,7 @@ export const LOCAL_PROMPTS = {
       code: z
         .string()
         .trim()
+        .max(CODE)
         .regex(/^[a-z][a-z0-9_]*$/, "A snake_case refusal code, such as `order_not_payable`")
         .describe("The refusal code, such as `order_not_payable`"),
       message: z

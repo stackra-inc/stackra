@@ -1,15 +1,19 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `serveLocalMcp`: the handshake answers the client's protocol revision; `tools/list` holds the
- *          local tools and the Encore tools under `encore_`; `manifest` reads the committed manifests; `new`, `gen`,
- *          `validate` and `verify` run through the given CLI runner (the CLI's gates), with a failing exit marked as
- *          an error; invalid arguments are refused before anything runs; an Encore call is forwarded unprefixed; the
- *          server resolves when the client disconnects; command tools (STA-1966) are served with their own schema and
- *          handler, their `--json` document as the structured result; resources (`stackra://guidelines`, the manifests,
- *          the rules and skills) and prompts (`add-feature`, `fix-gen-drift`, `explain-refusal`) answer over the
- *          protocol, with the MCP error codes for an unknown URI, prompt or argument (STA-2919).
- * Boundary: test only; in-memory streams, a fake runner, a fake Encore peer and a throwaway repository in the OS temp
- *           directory.
+ *          local tools and the engine's tools under their prefix; `manifest` reads the committed manifests; `new`,
+ *          `gen`, `validate` and `verify` run through the given CLI runner (the CLI's gates), with a failing exit
+ *          marked as an error; invalid arguments are refused before anything runs; an engine tool call is forwarded
+ *          unprefixed; the server resolves when the client disconnects; command tools (STA-1966) are served with
+ *          their own schema and handler, their `--json` document as the structured result; resources
+ *          (`stackra://guidelines`, the manifests, the rules and skills) and prompts (`add-feature`, `fix-gen-drift`,
+ *          `explain-refusal`) answer over the protocol, with the MCP error codes for an unknown URI, prompt or argument
+ *          (STA-2919); the skill set is loaded on the first resource or prompt request only, once, and a failed load
+ *          answers -32603 and is retried by the next request; no text the server serves (tool descriptions, every
+ *          resource, every prompt) names the engine (owner ruling of 2026-12-04).
+ * Boundary: test only; in-memory streams, a fake runner, a fake engine tools peer and a throwaway repository in the
+ *           OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real loader unless a test overrides it
+ *           once.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2919.
  */
@@ -18,7 +22,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
-import type { AgentDocument } from "@stackra/skills";
+import { AgentDocumentInvalidError, type AgentDocument } from "@stackra/skills";
+import { loadSkillSet } from "@stackra/skills/node";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -29,9 +34,16 @@ import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
 import type { StackraRunner } from "#node/types/stackra-runner.type";
 
+// The real loader behind a spy, so a test can count its calls or make one call fail.
+vi.mock("@stackra/skills/node", async (importOriginal) => {
+  const actual = await importOriginal<{ loadSkillSet: typeof loadSkillSet }>();
+  return { ...actual, loadSkillSet: vi.fn(actual.loadSkillSet) };
+});
+
 let root: string;
 
 beforeEach(() => {
+  vi.mocked(loadSkillSet).mockClear();
   root = mkdtempSync(join(tmpdir(), "stackra-mcp-"));
   mkdirSync(join(root, "services", "commerce"), { recursive: true });
   writeFileSync(
@@ -206,7 +218,7 @@ describe("serveLocalMcp", () => {
     disconnect();
   });
 
-  it("proxies the Encore tools under encore_ and forwards calls unprefixed", async () => {
+  it("proxies the engine's tools under their prefix and forwards calls unprefixed", async () => {
     const upstreamHandle = vi.fn(async (method: string, params: unknown) =>
       method === "tools/list"
         ? {
@@ -443,6 +455,98 @@ describe("serveLocalMcp", () => {
       uri: "stackra://skills/backend-errors",
     })) as { contents: { text: string }[] };
     expect(read.contents[0]?.text).toContain("Refusal codes");
+
+    disconnect();
+    await served;
+  });
+  it("loads the skill set on the first resource or prompt request only, and once", async () => {
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [], null);
+
+    // The handshake and the tools never read the skill set: a session that only calls tools pays nothing for it.
+    await client.request("initialize", { protocolVersion: "2025-06-18", capabilities: {} });
+    await client.request("ping");
+    await client.request("tools/list");
+    await client.request("tools/call", { name: "manifest", arguments: {} });
+    await client.request("prompts/list");
+    await client.request("resources/templates/list");
+    expect(loadSkillSet).not.toHaveBeenCalled();
+
+    await client.request("resources/list");
+    expect(loadSkillSet).toHaveBeenCalledTimes(1);
+    await client.request("resources/read", { uri: "stackra://guidelines" });
+    await client.request("prompts/get", { name: "fix-gen-drift", arguments: {} });
+    expect(loadSkillSet).toHaveBeenCalledTimes(1);
+
+    disconnect();
+    await served;
+  });
+
+  it("answers an internal error when the skill set fails to load, and tries again on the next request", async () => {
+    vi.mocked(loadSkillSet).mockImplementationOnce(() => {
+      throw new AgentDocumentInvalidError("skills/broken/SKILL.md", [
+        { path: "description", message: "Required" },
+      ]);
+    });
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [], null);
+
+    await expect(client.request("resources/list")).rejects.toMatchObject({
+      code: -32_603,
+      message: "skills/broken/SKILL.md is invalid: description: Required",
+    });
+    // The tools do not depend on the skill set and keep working.
+    await expect(client.request("tools/list")).resolves.toBeTypeOf("object");
+    // The failed load left nothing cached: the next request loads again, and this time it succeeds.
+    await expect(
+      client.request("prompts/get", { name: "explain-refusal", arguments: { code: "x_y" } }),
+    ).resolves.toMatchObject({ messages: expect.any(Array) });
+    expect(loadSkillSet).toHaveBeenCalledTimes(2);
+
+    disconnect();
+    await served;
+  });
+
+  // Owner ruling of 2026-12-04: users and agents see only Stackra, never the engine underneath. Everything the server
+  // serves from its own text and the shipped skill set is read here; the engine's own tools are not proxied
+  // (`encore: null`), since their names and descriptions come from the engine, not from Stackra.
+  it("names no engine in any text it serves: tools, resources and prompts", async () => {
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [], null);
+    const answers: [string, unknown][] = [];
+    const ask = async (method: string, params?: unknown) => {
+      const answer = await client.request(method, params);
+      answers.push([`${method} ${JSON.stringify(params ?? {})}`, answer]);
+      return answer;
+    };
+
+    await ask("initialize", { protocolVersion: "2025-06-18", capabilities: {} });
+    await ask("tools/list");
+    await ask("resources/templates/list");
+    const { resources } = (await ask("resources/list")) as { resources: { uri: string }[] };
+    for (const resource of resources) await ask("resources/read", { uri: resource.uri });
+    const { prompts } = (await ask("prompts/list")) as { prompts: { name: string }[] };
+    const promptArgs: Record<string, Record<string, string>[]> = {
+      "add-feature": [
+        { feature: "Refund an order" },
+        { feature: "Refund an order", member: "commerce" },
+      ],
+      "fix-gen-drift": [{}, { output: "stale: services/commerce/stackra.manifest.json" }],
+      "explain-refusal": [
+        { code: "order_not_payable" },
+        { code: "order_not_payable", message: "No" },
+      ],
+    };
+    for (const prompt of prompts)
+      for (const args of promptArgs[prompt.name] ?? [{}])
+        await ask("prompts/get", { name: prompt.name, arguments: args });
+
+    // Every listed skill and rule was read, so the check covers the whole shipped set, not a sample.
+    expect(resources.length).toBeGreaterThan(10);
+    expect(prompts.map((prompt) => prompt.name)).toEqual(Object.keys(promptArgs));
+    const engine = /.{0,40}encore.{0,40}/gi;
+    expect(
+      answers.flatMap(([request, answer]) =>
+        [...JSON.stringify(answer).matchAll(engine)].map((match) => `${request}: ${match[0]}`),
+      ),
+    ).toEqual([]);
 
     disconnect();
     await served;

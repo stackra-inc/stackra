@@ -76,7 +76,9 @@ export function readLocalResource(knowledge: LocalKnowledge, uri: string): Resou
     [LOCAL_RESOURCE_URI.skill, "skill"],
   ] as const) {
     if (!uri.startsWith(prefix)) continue;
-    const name = uri.slice(prefix.length);
+    // Decoded like a member key, so a listed (encoded) URI always reads; bad percent-encoding names nothing. The
+    // name is only compared with document names, never joined into a path, so `..` or `/` cannot reach a file.
+    const name = decoded(uri.slice(prefix.length));
     const document = knowledge.documents.find(
       (each): each is RuleDocument | SkillDocument => each.kind === kind && each.name === name,
     );

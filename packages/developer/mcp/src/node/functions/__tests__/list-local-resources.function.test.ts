@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `listLocalResources`: the list holds the guidelines, every manifest, one entry per committed
  *          manifest, rule and skill (other document kinds left out), and every listed URI reads; a member key is
- *          URI-encoded; manifests are read again on every call, and one that is not JSON leaves the members out.
+ *          URI-encoded; manifests are read again on every call, and one that is not JSON leaves only its own member
+ *          out.
  * Boundary: test only; in-memory documents and a throwaway repository in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5); STA-2919.
@@ -98,7 +99,7 @@ describe("listLocalResources", () => {
       });
   });
 
-  it("follows the manifests on disk and leaves members out when one is not JSON", () => {
+  it("follows the manifests on disk and leaves out only the member whose manifest is not JSON", () => {
     writeManifest("loyalty kit");
     expect(listLocalResources(knowledge).map((resource) => resource.uri)).toContain(
       "stackra://manifest/loyalty%20kit",
@@ -106,9 +107,9 @@ describe("listLocalResources", () => {
 
     writeManifest("broken", "{ not json");
     expect(
-      listLocalResources(knowledge).filter((resource) =>
-        resource.uri.startsWith("stackra://manifest/"),
-      ),
-    ).toEqual([]);
+      listLocalResources(knowledge)
+        .map((resource) => resource.uri)
+        .filter((uri) => uri.startsWith("stackra://manifest/")),
+    ).toEqual(["stackra://manifest/commerce", "stackra://manifest/loyalty%20kit"]);
   });
 });

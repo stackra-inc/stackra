@@ -6,7 +6,7 @@ Stackra repository. `@stackra/cli` wires it to `stackra mcp`, `stackra mcp sync`
 `stackra agents check`; the package ships no binary of its own.
 
 **Tier:** `tier:lib` (`packages/developer/mcp`). Entries `.` and `./node` (ADR 0127, 2026-10-24 note). Depends on
-`@stackra/contracts`, `@stackra/runway`, zod and yaml.
+`@stackra/contracts`, `@stackra/skills` (the conventions the resources and prompts serve), zod and yaml.
 
 ## What is here
 
@@ -66,7 +66,7 @@ process.exitCode = await execWithSecrets(argv); // or { secretsDir: "/path/to/fi
 | `gen`      | `stackra gen` (`--check` with `check: true`)                              |
 | `validate` | `stackra validate`                                                        |
 | `verify`   | `stackra verify`                                                          |
-| `encore_*` | every tool of the engine's local tools server, proxied |
+| `encore_*` | every tool of the engine's local tools server, proxied                    |
 
 Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the CLI passes
 its command core, and the default spawns `stackra`.

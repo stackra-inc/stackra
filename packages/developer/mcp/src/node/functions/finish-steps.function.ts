@@ -20,8 +20,10 @@ export function finishSteps(tools: ReadonlySet<string>): string {
     ? "the tests with the `test` tool"
     : "the tests with the `verify` tool (`stackra verify`: format, lint, typecheck, test, build and validate)";
   return [
-    "1. Run `stackra gen` (the `gen` tool) so every generated file follows the source. Never edit a generated file by hand: the next run overwrites it.",
-    "2. Run `stackra gen --check` (the `gen` tool with `check: true`). It must end with every member up to date and no refusal.",
+    "1. Run `stackra gen` (the `gen` tool) so every generated file follows the source. " +
+      "Never edit a generated file by hand: the next run overwrites it.",
+    "2. Run `stackra gen --check` (the `gen` tool with `check: true`). " +
+      "It must end with every member up to date and no refusal.",
     `3. Run ${tests}. They must pass.`,
     "",
     "Report both results as they printed. The work is not done while either fails.",

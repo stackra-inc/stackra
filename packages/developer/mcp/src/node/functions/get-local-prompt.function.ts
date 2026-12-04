@@ -58,7 +58,10 @@ const quoted = (output: string): string => {
 const skillList = (knowledge: LocalKnowledge): string[] =>
   knowledge.documents
     .filter((document): document is SkillDocument => document.kind === "skill")
-    .map((skill) => `   - \`${LOCAL_RESOURCE_URI.skill}${skill.name}\`: ${skill.description}`);
+    .map(
+      (skill) =>
+        `   - \`${LOCAL_RESOURCE_URI.skill}${encodeURIComponent(skill.name)}\`: ${skill.description}`,
+    );
 
 /** Whether the documents hold the skill `name`. */
 const hasSkill = (knowledge: LocalKnowledge, name: string): boolean =>

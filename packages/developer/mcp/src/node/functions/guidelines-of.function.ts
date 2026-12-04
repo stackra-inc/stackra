@@ -66,10 +66,12 @@ export function guidelinesOf(knowledge: LocalKnowledge): string {
     "",
     ...(onRequest.length === 0 && skills.length === 0 ? ["Nothing else is served."] : []),
     ...onRequest.map(
-      (rule) => `- \`${LOCAL_RESOURCE_URI.rule}${rule.name}\` (rule): ${rule.description}`,
+      (rule) =>
+        `- \`${LOCAL_RESOURCE_URI.rule}${encodeURIComponent(rule.name)}\` (rule): ${rule.description}`,
     ),
     ...skills.map(
-      (skill) => `- \`${LOCAL_RESOURCE_URI.skill}${skill.name}\` (skill): ${skill.description}`,
+      (skill) =>
+        `- \`${LOCAL_RESOURCE_URI.skill}${encodeURIComponent(skill.name)}\` (skill): ${skill.description}`,
     ),
     "",
     "## The facts of this repository",

@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
- *          root, the stdio streams, the CLI runner, the upstream Encore connection, the command tools and the agent
- *          documents its resources and prompts serve.
+ *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools and
+ *          the agent documents its resources and prompts serve.
  * Boundary: type only.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`).
