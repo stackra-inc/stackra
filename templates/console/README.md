@@ -64,7 +64,8 @@ and no `@stackra-pro/*` (ADR 0469; `src/__tests__/free-components.test.ts` fails
 
 Released with every core release in the `@stackra/*` changesets group: the version is core's, and Runway resolves a
 `stackra/*` line to the exact version of the app's pinned `@stackra/runway`. `prepack` builds `dist/`, the only folder
-in the tarball.
+in the tarball. Beside it the tarball carries the committed `stackra.manifest.json` (`stackra gen --manifests` writes
+it; the workspace pack hook refuses a Stackra package without it).
 
 ## Local work on the line
 

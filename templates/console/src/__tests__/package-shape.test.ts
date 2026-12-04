@@ -1,15 +1,17 @@
 /**
  * Stackra file contract:
  * Purpose: proves the line is published the way ADR 0481 says: `@stackra/stackra-console` (the line `stackra/console`),
- *          public, MIT, its tarball holding `dist/` only (npm adds the package file, README and LICENSE), built on
- *          `prepack`, its version in lockstep with the `@stackra/*` group (no own major), and exporting `dist/shell.json`
- *          and `dist/import-map.json` so a CLI can find the installed line.
- * Boundary: reads package.json from disk; runs no npm.
+ *          public, MIT, its tarball holding `dist/` and the committed `stackra.manifest.json` (npm adds the package
+ *          file, README and LICENSE), built on `prepack`, its version in lockstep with the `@stackra/*` group (no own
+ *          major), and exporting `dist/shell.json` and `dist/import-map.json` so a CLI can find the installed line.
+ *          The workspace pack hook (`.pnpmfile.mjs`) refuses a Stackra package without its manifest on disk and in
+ *          `files`, so both are pinned here.
+ * Boundary: reads package.json and checks that stackra.manifest.json exists on disk; runs no npm.
  * Runtime: node (vitest)
  * Governing contract: ADR 0481 (decisions 1 and 2, amendment of 2026-12-04); ADR 0453 (decision 18: one version);
  *                     ADR 0024 (MIT).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -28,8 +30,10 @@ describe("the console line's package", () => {
     expect(manifest["publishConfig"]).toMatchObject({ access: "public" });
   });
 
-  it("ships dist only, built on prepack, and exports the shell manifest", () => {
-    expect(manifest["files"]).toEqual(["dist"]);
+  it("ships dist and its member manifest, built on prepack, and exports the shell manifest", () => {
+    // The pack hook needs the gen manifest committed and listed (STA-1362); a host's gen reads it in node_modules.
+    expect(manifest["files"]).toEqual(["dist", "stackra.manifest.json"]);
+    expect(existsSync(join(process.cwd(), "stackra.manifest.json"))).toBe(true);
     expect((manifest["scripts"] as Record<string, string>)["prepack"]).toMatch(/vite build/);
     expect(manifest["exports"]).toMatchObject({
       "./shell.json": "./dist/shell.json",

@@ -22,7 +22,8 @@
     "directory": "templates/console"
   },
   "files": [
-    "dist"
+    "dist",
+    "stackra.manifest.json"
   ],
   "type": "module",
   "imports": {
