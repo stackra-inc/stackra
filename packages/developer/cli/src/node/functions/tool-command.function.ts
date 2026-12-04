@@ -15,12 +15,15 @@
  *          service has nothing to build either: Encore builds it at deploy (ADR 0091). `dev` adds the workspace's dev
  *          secret values and, in a service, the dev sign-in variables (`devIssuerEnv`, STA-2795). A service's `dev` first
  *          refuses an app pinned to another engine version and delivers the pinned engine (`deliverEngine`, loop 1
- *          step 8).
+ *          step 8). `dev --verbose` (or `STACKRA_VERBOSE=1` in the environment) shows the tool's raw output: the output
+ *          filter `resolveTool` names (the service runtime's banner, plan item A48) is dropped, and a root run hands
+ *          `STACKRA_VERBOSE=1` to turbo, whose member runs read it.
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
  * Governing contract: ADR 0295 (decision 5: tools read the configs gen writes); the task vocabulary rule (root
- *                     commands run `turbo run <task>`); ADR 0182 (test tiers); amendment 2026-12-04 item A45.
+ *                     commands run `turbo run <task>`); ADR 0182 (test tiers); amendment 2026-12-04 item A45; plan item
+ *                     A48 (2026-12-04 amendment, step C: a way to see the raw output).
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -54,9 +57,13 @@ const TSDOWN_CONFIGS = [
   "tsdown.config.mjs",
 ];
 
+/** The variable a root `stackra dev --verbose` hands its member runs through turbo (the starter passes `STACKRA_*`). */
+const VERBOSE_VARIABLE = "STACKRA_VERBOSE";
+
 /** The options each task accepts. */
 const OPTIONS: Readonly<Record<ToolTask, CliCommand["options"]>> = {
-  dev: { target: { type: "string" } },
+  // `--verbose` is the console's global flag by name; `dev` parses its own line, so it declares the flag itself.
+  dev: { target: { type: "string" }, verbose: { type: "boolean", short: "v" } },
   build: { target: { type: "string" } },
   start: {},
   typecheck: {},
@@ -81,7 +88,10 @@ function hasTsdownConfig(cwd: string): boolean {
  */
 export function toolCommand(task: ToolTask, summary: string): CliCommand {
   const options = OPTIONS[task] ?? {};
-  const flags = Object.keys(options).map((name) => ` [--${name} <${name}>]`);
+  // A flag takes no value in the usage line; any other option shows its value's name.
+  const flags = Object.entries(options).map(([name, option]) =>
+    option.type === "boolean" ? ` [--${name}]` : ` [--${name} <${name}>]`,
+  );
   return {
     name: task,
     summary,
@@ -90,6 +100,9 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
     async run({ cwd, values, rest, io }) {
       const target = typeof values["target"] === "string" ? values["target"] : undefined;
       const tier = typeof values["tier"] === "string" ? values["tier"] : undefined;
+      // The flag in this run, or the variable a root run (or the developer) set for every member run.
+      const verbose =
+        values["verbose"] === true || ["1", "true"].includes(process.env[VERBOSE_VARIABLE] ?? "");
 
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
@@ -98,10 +111,21 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
           throw new CliUsageError(`unknown tier: ${tier} (expected unit or e2e)`);
         }
         const turboTask = tier === "e2e" ? "test:e2e" : task;
+        // turbo starts the members with `stackra <task>` and no flags, so the variable carries --verbose to them.
+        const env = values["verbose"] === true ? { [VERBOSE_VARIABLE]: "1" } : undefined;
         // A45: at the root the command is the task's `TASKS` entry (or the app's override of it), printed before it
         // runs, with the words after `--` passed on; `start` has no entry and keeps its plain fan-out.
-        if (resolveTask(turboTask, cwd) !== undefined) return runTask(turboTask, rest, cwd, io);
-        return runProcess({ command: "turbo", args: ["run", turboTask, ...rest], cwd }, io);
+        if (resolveTask(turboTask, cwd) !== undefined)
+          return runTask(turboTask, rest, cwd, io, env);
+        return runProcess(
+          {
+            command: "turbo",
+            args: ["run", turboTask, ...rest],
+            cwd,
+            ...(env === undefined ? {} : { env }),
+          },
+          io,
+        );
       }
 
       const docs = existsSync(join(cwd, DOCS_CONFIG_FILE));
@@ -124,7 +148,10 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         if (deprecation !== undefined) io.err(`${deprecation}\n`);
         await deliverEngine({ log: (line) => io.err(`${line}\n`) });
       }
-      const tool = resolveTool(task, member, { target, tier });
+      const resolved = resolveTool(task, member, { target, tier });
+      // Verbose: the tool's own output, untouched (the service runtime's banner included).
+      const { filter, ...unfiltered } = resolved;
+      const tool = verbose || filter === undefined ? unfiltered : resolved;
       if (docs && task === "lint") {
         const code = await runProcess(tool, io);
         if (code !== 0) return code;

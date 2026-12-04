@@ -1,11 +1,14 @@
 /**
  * Stackra file contract:
- * Purpose: `ToolRun`, the one process a tool command starts: the program, its arguments, the directory it runs in and
- *          the variables it adds to the environment.
+ * Purpose: `ToolRun`, the one process a tool command starts: the program, its arguments, the directory it runs in, the
+ *          variables it adds to the environment, the name the CLI's own messages give it and the filter its output
+ *          lines pass through.
  * Boundary: type only; `resolveTool` builds it and `runProcess` starts it without a shell.
  * Runtime: node
- * Governing contract: ADR 0295 (decision 5: tools read the configs gen writes into `.stackra/`).
+ * Governing contract: ADR 0295 (decision 5: tools read the configs gen writes into `.stackra/`); plan item A48
+ *                     (2026-12-04 amendment: the CLI's text never names the service runtime's vendor).
  */
+import type { ToolOutputFilter } from "#node/types/tool-output-filter.type";
 
 /** One tool process. */
 export type ToolRun = {
@@ -29,4 +32,17 @@ export type ToolRun = {
    * file-system root when omitted. A task's tools then never come from a folder above the app.
    */
   readonly binsUpTo?: string;
+
+  /**
+   * The name the CLI's own messages give the program ("cannot start …", "… gave no answer"), such as `the service
+   * runtime`; the command itself when omitted. A label also keeps the program's name out of the spawn error it prints.
+   */
+  readonly label?: string;
+
+  /**
+   * Makes the filter for one stream of this run. With a filter, standard output and error are piped through it line
+   * by line even when the io inherits the terminal (standard input stays the terminal's); without one, nothing
+   * changes. `stackra dev --verbose` drops it, so the raw output shows.
+   */
+  readonly filter?: () => ToolOutputFilter;
 };

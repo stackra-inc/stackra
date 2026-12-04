@@ -5,7 +5,8 @@
  *           their name, so they are matched by prefix: the delivered engine under Tools, the app's pin under Repo, and
  *           other engines and the daemon port under Machine (STA-3270).
  * Runtime: node
- * Governing contract: ADR 0027 (CLI tools pinned in mise); STA-1966 spec FR-009.
+ * Governing contract: ADR 0027 (CLI tools pinned in mise); STA-1966 spec FR-009; plan item A48 (the runtime row's
+ *                     neutral name).
  */
 
 import type { DoctorGroup } from "#node/doctor/types/doctor-group.type";

@@ -44,6 +44,7 @@ export async function runTask(
   extra: readonly string[],
   cwd: string,
   io: CliIo,
+  env?: Readonly<Record<string, string>>,
 ): Promise<number> {
   const root = workspaceRoot(cwd);
   const task = resolveTask(name, root);
@@ -66,5 +67,9 @@ export async function runTask(
   }
   const args = [...task.args, ...extra];
   io.out(`${showCommand(task.command, args)}\n`);
-  return runProcess({ command: program, args, cwd: root, binsUpTo: root }, io);
+  // `env` adds a caller's variables (a root `dev --verbose` hands `STACKRA_VERBOSE=1` to the member runs, A48).
+  return runProcess(
+    { command: program, args, cwd: root, binsUpTo: root, ...(env === undefined ? {} : { env }) },
+    io,
+  );
 }

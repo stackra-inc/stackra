@@ -6,9 +6,9 @@
  *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8).
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
- *           contacted; the workspace needs no Docker, Encore or ports.
+ *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only).
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,6 +92,7 @@ describe("doctorChecks", () => {
       const results = await doctorChecks(root, workspace, { fresh: true }, { probe });
       const names = results.map((result) => result.name);
       expect(names).not.toContain("encore CLI");
+      expect(names).not.toContain("service runtime CLI");
       expect(names).toEqual(
         expect.arrayContaining(["engine (pinned 1.58.10)", "other engines on this machine"]),
       );

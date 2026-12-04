@@ -2,13 +2,14 @@
  * Stackra file contract:
  * Purpose: `doctorChecks(root, workspace, options?, deps?)`, the `stackra doctor` checklist of the workspace at `root`,
  *          in order: the base checks (mise tools, pnpm install, disk, network, GitHub), then one group per need
- *          `doctorNeeds` finds (Docker, Encore and the Encore ports; the `@stackra` and `@figentra` registry reads;
+ *          `doctorNeeds` finds (Docker, the service runtime and its ports; the `@stackra` and `@figentra` registry reads;
  *          Pulumi; Xcode and a simulator; the agent tooling, sops, its Google login and the secrets checkout included),
  *          then the members' dev ports. `quick` keeps only what `stackra dev` needs before it starts: mise tools,
  *          Docker and the ports. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
  *          and no agents:check. The engine is not a tool on PATH: `engineDoctorResults` reports the delivered copy.
  *          A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
- *          works), and every fix names generic steps, never one organisation's tools, repositories or paths.
+ *          works), and every fix names generic steps, never one organisation's tools, repositories or paths. No row
+ *          names the service runtime's vendor (plan item A48).
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `xcode-select
  *           -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes hosts (`deps.probe`, `probeHosts` by
  *           default) and tries to bind ports; installs and changes nothing. Secrets: forbidden: output is parsed,
@@ -16,7 +17,7 @@
  *           shown.
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
- *                     STA-2859.
+ *                     STA-2859; plan item A48 (2026-12-04 amendment, step B).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
@@ -42,7 +43,7 @@ import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
 import type { HostProbe } from "#node/doctor/types/host-probe.type";
 import { registryOrigin } from "#node/functions/registry-origin.function";
 
-/** Encore's local API and its development dashboard. */
+/** The service runtime's local API and its development dashboard (internal name; never printed). */
 const ENCORE_PORTS = [4000, 9400];
 
 /** Below this much free disk, an install or an image pull may fail. */
@@ -117,7 +118,7 @@ export async function doctorChecks(
       status: state === "running" ? "ok" : "fail",
       detail:
         state === "missing"
-          ? "no docker CLI; Encore's local infrastructure and Testcontainers need an engine"
+          ? "no docker CLI; the services' local infrastructure and Testcontainers need an engine"
           : state === "stopped"
             ? "the docker CLI is installed but no engine answers"
             : undefined,
@@ -162,7 +163,7 @@ export async function doctorChecks(
       name: "disk space",
       status: free >= MIN_FREE_BYTES ? "ok" : "warn",
       detail: `${(free / 1024 ** 3).toFixed(1)} GB free`,
-      fix: "free at least 5 GB (installs, Docker images and the Encore build cache)",
+      fix: "free at least 5 GB (installs, Docker images and the service runtime's build cache)",
     });
 
   const groups: readonly (DoctorNeed | "base")[] = ["base", ...needs];
@@ -207,7 +208,8 @@ export async function doctorChecks(
   }
 
   // The engine is Stackra's own delivered copy, never one on PATH or in mise.toml: its state, the app's pin, other
-  // engines on the machine (information only) and the daemon port's holder (V6, R16, loop 1 step 8).
+  // engines on the machine (information only) and the daemon port's holder (V6, R16, loop 1 step 8). These rows
+  // replace the `encore CLI` row (quiet dev's `service runtime CLI` rename of it is not needed: nothing is on PATH).
   if (needs.has("services")) for (const row of engineDoctorResults(root)) add(row);
 
   if (needs.has("infra"))

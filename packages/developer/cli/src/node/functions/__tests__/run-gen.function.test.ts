@@ -3,10 +3,12 @@
  * Purpose: unit tests of `runGen`: refusals print in gen's form and fail, a write run lists the written files, and a
  *          check run fails on stale files and passes when clean; the options (with the manifest pass) reach
  *          `generate` with the Vite module loader; a refused run that still wrote its clients or manifest lists them; a
- *          warning prints and never fails a run, with or without `check`, while an error beside it still does.
+ *          warning prints and never fails a run, with or without `check`, while an error beside it still does; a
+ *          service's generated runtime files are one count line, so no printed path names the runtime (A48).
  * Boundary: test only; `@stackra/gen/node`'s `generate` is replaced by a fake, so no TypeScript host opens.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 22 and 26); ADR 0101 (Enforcement: gen warns).
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 22 and 26); ADR 0101 (Enforcement: gen warns);
+ *                     plan item A48 (2026-12-04 amendment, step B).
  */
 import { beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -95,6 +97,26 @@ describe("runGen", () => {
     expect(await runGen("/repo/packages/x", { base: "/repo", backend: "ts6" }, io)).toBe(true);
     expect(fake).toHaveBeenCalledWith("/repo/packages/x", { backend: "ts6", loader: loadWithVite });
     expect(output()).toBe("wrote packages/x/stackra.manifest.json\n");
+  });
+
+  it("counts a service's generated runtime files on one line instead of printing their paths", async () => {
+    fake.mockResolvedValue({
+      errors: [],
+      files: [],
+      changed: [
+        "stackra.manifest.json",
+        "encore.app",
+        "stackra-encore/orders/encore.service.ts",
+        "stackra-encore/orders/api.ts",
+        ".stackra/gen/encore-sqldb.d.ts",
+      ],
+    });
+    const { io, output } = captureIo();
+    expect(await runGen("/repo/services/orders", { base: "/repo" }, io)).toBe(true);
+    expect(output()).toBe(
+      "wrote services/orders/stackra.manifest.json\nwrote services/orders: 4 service runtime files\n",
+    );
+    expect(output()).not.toMatch(/encore/i);
   });
 
   it("fails a check run on stale files and passes a clean one", async () => {

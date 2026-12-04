@@ -26,7 +26,7 @@ and `yaml`.
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
-| `stackra dev [--target <t>]`                              | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, Encore, Mintlify                                                         |
+| `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
 | `stackra dev --mobile <app> --os <c>`                     | a product mobile app from its template line, Release build on the iOS simulator (`--device`)                                              |
 | `stackra dev --product --os <c>`                          | every surface and mobile app of the root runway at once                                                                                   |
@@ -131,6 +131,12 @@ for S3 and for the run's other AWS clients alike. On a host whose only credentia
 `~/.aws/config` keeps the pair out. `--infra <name>[,<name>]` also starts `when: opt-in` blocks; `--no-infra` skips
 the step. The containers keep running after `stackra dev` stops; `docker compose -f .stackra/dev/compose.yaml down`
 stops them. A member run turbo starts from the root leaves the step to the root run.
+
+A service's `stackra dev` starts the service runtime on the gateway port of `.stackra/dev/ports.json` (so a lane above
+0 serves on its shifted port) and never opens a browser. Its own start banner and its dashboard address are taken out
+of the output, and `stackra dev: the API is running at <url>` is printed instead; every other line, errors and logs
+included, passes as written. `stackra dev --verbose` (or `STACKRA_VERBOSE=1`; a root run hands it to every member)
+shows the runtime's raw output, terminal styling included.
 
 `stackra dev --surface <surface>` runs at a product root (ADR 0436 decision 6, app-shells section 15 point 2). It reads
 `surfaces.<surface>` (`shell: os/console@3`, `packages`) from the root `runway.yaml`, runs `stackra gen`, writes the

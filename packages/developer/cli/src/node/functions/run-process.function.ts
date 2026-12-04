@@ -1,17 +1,23 @@
 /**
  * Stackra file contract:
  * Purpose: `runProcess(run, io)`, starts one tool process and resolves with its exit code: with the terminal when
- *          `io.inherit`, otherwise with its output piped into `io`. Every `node_modules/.bin` from the tool's directory
- *          up (to `run.binsUpTo` when set) goes first on `PATH`, so the member's own pinned tools win.
+ *          `io.inherit`, otherwise with its output piped into `io`. A run with a `filter` has its standard output and
+ *          error piped through it line by line (`filterLines`) in either case, standard input staying the terminal's
+ *          when `io.inherit`, so `stackra dev` can drop the service runtime's banner and keep everything else. Every
+ *          `node_modules/.bin` from the tool's directory up (to `run.binsUpTo` when set) goes first on `PATH`, so the
+ *          member's own pinned tools win.
  * Boundary: never uses a shell, so no argument is parsed as shell syntax; never reads or prints a secret. A tool that
  *           cannot start resolves 127 with the reason written to `io.err`. One still running past `run.timeoutMs` gets
- *           SIGTERM (SIGKILL 5 s later) and resolves 124, the `timeout` convention.
+ *           SIGTERM (SIGKILL 5 s later) and resolves 124, the `timeout` convention. Messages name the run by its
+ *           `label` when it has one, never by the program it starts (plan item A48).
  * Runtime: node
- * Governing contract: ADR 0295 (decision 5); POSIX exit status 127 for a command that cannot run.
+ * Governing contract: ADR 0295 (decision 5); POSIX exit status 127 for a command that cannot run; plan item A48
+ *                     (2026-12-04 amendment, steps B and C).
  */
 import { spawn } from "node:child_process";
 import { delimiter, dirname, join } from "node:path";
 
+import { filterLines } from "#node/functions/filter-lines.function";
 import type { CliIo } from "#node/types/cli-io.type";
 import type { ToolRun } from "#node/types/tool-run.type";
 
@@ -34,15 +40,31 @@ function pathFrom(cwd: string, upTo?: string): string {
  * process.exitCode = await runProcess({ command: "vitest", args: ["run"], cwd: root }, PROCESS_IO);
  */
 export function runProcess(run: ToolRun, io: CliIo): Promise<number> {
+  // The name the CLI's own messages use: a label keeps the program's (a vendor's) name out of them.
+  const name = run.label ?? run.command;
   return new Promise((resolve) => {
     // shortcut: no shell, so Windows `.cmd` shims do not start; add `shell: true` with quoting when Windows is supported.
     const child = spawn(run.command, [...run.args], {
       cwd: run.cwd,
       env: { ...process.env, ...run.env, PATH: pathFrom(run.cwd, run.binsUpTo) },
-      stdio: io.inherit ? "inherit" : ["ignore", "pipe", "pipe"],
+      // A filtered run reads the terminal's input (prompts still get their answers) but its output passes the filter.
+      stdio:
+        run.filter !== undefined
+          ? [io.inherit ? "inherit" : "ignore", "pipe", "pipe"]
+          : io.inherit
+            ? "inherit"
+            : ["ignore", "pipe", "pipe"],
     });
-    child.stdout?.setEncoding("utf8").on("data", io.out);
-    child.stderr?.setEncoding("utf8").on("data", io.err);
+    if (run.filter === undefined) {
+      child.stdout?.setEncoding("utf8").on("data", io.out);
+      child.stderr?.setEncoding("utf8").on("data", io.err);
+    } else {
+      // One filter per stream: each keeps its own state, and lines of the two streams never mix mid-line.
+      const out = filterLines(io.out, run.filter());
+      const err = filterLines(io.err, run.filter());
+      child.stdout?.setEncoding("utf8").on("data", out.push).on("end", out.end);
+      child.stderr?.setEncoding("utf8").on("data", err.push).on("end", err.end);
+    }
     let settled = false;
     let timedOut = false;
     // A testbed probe that never answers (a box still booting keeps an SSH session open) must not stall its caller.
@@ -51,7 +73,7 @@ export function runProcess(run: ToolRun, io: CliIo): Promise<number> {
         ? undefined
         : setTimeout(() => {
             timedOut = true;
-            io.err(`stackra: ${run.command} gave no answer in ${run.timeoutMs} ms\n`);
+            io.err(`stackra: ${name} gave no answer in ${run.timeoutMs} ms\n`);
             child.kill("SIGTERM");
             setTimeout(() => child.kill("SIGKILL"), 5000).unref();
           }, run.timeoutMs);
@@ -60,7 +82,12 @@ export function runProcess(run: ToolRun, io: CliIo): Promise<number> {
       if (settled) return;
       settled = true;
       clearTimeout(deadline);
-      io.err(`stackra: cannot start ${run.command}: ${error.message}\n`);
+      // Node's spawn message repeats the program (`spawn <program> ENOENT`), so a labelled run prints the code alone.
+      const reason =
+        run.label === undefined
+          ? error.message
+          : `${(error as NodeJS.ErrnoException).code ?? error.message} (run stackra doctor)`;
+      io.err(`stackra: cannot start ${name}: ${reason}\n`);
       resolve(127);
     });
     child.on("close", (code) => {

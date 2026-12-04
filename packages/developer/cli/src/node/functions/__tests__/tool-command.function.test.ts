@@ -12,11 +12,14 @@
  *          sign-in (the dev issuer's public key and `STACKRA_ENVIRONMENT=dev`), never the private key, and nothing when
  *          the developer runs under another environment or in an app (STA-2795); a service's `dev` delivers the pinned
  *          engine first and runs it, and refuses an app pinned to another engine version before anything starts (V6,
- *          R16, loop 1 step 8).
+ *          R16, loop 1 step 8). A service's dev run passes the runtime's output through its banner filter, and
+ *          `--verbose` or `STACKRA_VERBOSE=1` starts it unfiltered; a root `dev --verbose` hands `STACKRA_VERBOSE=1`
+ *          to turbo; the usage shows the flag without a value (A48).
  * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
  *           generated, downloaded or started.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795.
+ * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795;
+ *                     plan item A48 (2026-12-04 amendment, step C).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,6 +95,40 @@ describe("toolCommand", () => {
     expect(test.summary).toBe("Run the tests");
     expect(test.usage).toBe("stackra test [--tier <tier>] [--target <target>]");
     expect(toolCommand("lint", "Lint").usage).toBe("stackra lint");
+    expect(toolCommand("dev", "Serve").usage).toBe("stackra dev [--target <target>] [--verbose]");
+  });
+
+  it("filters a service's dev output unless --verbose or STACKRA_VERBOSE=1 asks for the raw output", async () => {
+    const service = join(root, "services", "orders");
+    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
+    vi.stubEnv("STACKRA_VERBOSE", undefined);
+    try {
+      await toolCommand("dev", "Serve").run({ ...context(), cwd: service });
+      expect(spawn.mock.calls[0]?.[0]).toMatchObject({
+        label: "the service runtime",
+        filter: expect.any(Function),
+      });
+      await toolCommand("dev", "Serve").run({ ...context({ verbose: true }), cwd: service });
+      expect(spawn.mock.calls[1]?.[0]).not.toHaveProperty("filter");
+      vi.stubEnv("STACKRA_VERBOSE", "1");
+      await toolCommand("dev", "Serve").run({ ...context(), cwd: service });
+      expect(spawn.mock.calls[2]?.[0]).not.toHaveProperty("filter");
+      // The label stays: only the output filter goes.
+      expect(spawn.mock.calls[2]?.[0]).toHaveProperty("label", "the service runtime");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("hands --verbose to the member runs of a root dev through turbo", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    await toolCommand("dev", "Serve").run(context({ verbose: true }));
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: "turbo", args: ["run", "dev"], cwd: root, env: { STACKRA_VERBOSE: "1" } },
+      expect.anything(),
+    );
   });
 
   it("generates, then starts the member's tool", async () => {
@@ -150,7 +187,11 @@ describe("toolCommand", () => {
     });
     expect(await toolCommand("dev", "Serve").run({ ...context(), cwd: service })).toBe(0);
     expect(deliverEngine).toHaveBeenCalledTimes(1);
-    expect(spawn.mock.calls[0]?.[0]).toMatchObject({ command: ENGINE, args: ["run"] });
+    // The delivered engine, with quiet dev's flag that keeps its dashboard out of the browser (A48).
+    expect(spawn.mock.calls[0]?.[0]).toMatchObject({
+      command: ENGINE,
+      args: ["run", "--browser=never"],
+    });
 
     spawn.mockClear();
     writeFileSync(join(root, "package.json"), JSON.stringify({ stackra: { encore: "1.58.8" } }));

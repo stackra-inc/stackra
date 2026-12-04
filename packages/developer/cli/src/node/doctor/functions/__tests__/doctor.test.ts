@@ -1,12 +1,15 @@
 /**
  * Stackra file contract:
- * Purpose: hold `stackra doctor`'s checks to their contract: missing mise tools, where sops finds the Google login, the AWS
+ * Purpose: hold `stackra doctor`'s checks to their contract: missing mise tools (never the engine's key, under any
+ *          backend: Stackra delivers the engine, so no row names its vendor, plan item A48), where sops finds the
+ *          Google login, the AWS
  *          identity without echoing it, a report that fails only on a required check, and the machine-readiness
  *          parsers: needs by workspace (a web-only app asks for nothing more), dropped edge addresses, the Docker
  *          engine state and an available iOS simulator.
  * Boundary: pure functions on injected command output; runs no command.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (tests live in tests folders); ADR 0182 (testing strategy); STA-1952 spec User Story 0.
+ * Governing contract: ADR 0022 (tests live in tests folders); ADR 0182 (testing strategy); STA-1952 spec User Story 0;
+ *                     plan item A48 (2026-12-04 amendment).
  */
 import assert from "node:assert/strict";
 
@@ -34,6 +37,19 @@ test("missingMiseTools lists tools with an uninstalled version", () => {
   };
   assert.deepEqual(missingMiseTools(json), ["uv", "maestro"]);
   assert.deepEqual(missingMiseTools(null), []);
+});
+
+test("missingMiseTools never asks for the engine, whatever backend pins it", () => {
+  // Stackra delivers the pinned engine itself (loop 1 step 8), so an older mise.toml's engine line is no missing tool,
+  // and the row never names the runtime's vendor (A48).
+  assert.deepEqual(
+    missingMiseTools({
+      "aqua:encoredev/encore": [{ installed: false }],
+      encore: [{ installed: false }],
+      pulumi: [{ installed: false }],
+    }),
+    ["pulumi"],
+  );
 });
 
 test("googleCredentialsPath follows GOOGLE_APPLICATION_CREDENTIALS, then CLOUDSDK_CONFIG, then ~/.config/gcloud", () => {
