@@ -340,6 +340,22 @@ test("the package answers land in package.json in the formatter's order, with th
   assert.deepEqual(manifest["bugs"], { url: "https://github.com/acme/shop/issues" });
   assert.match(read(out, "LICENSE"), /^MIT License\n\nCopyright \(c\) 2026 Jane Doe\n/);
   assert.match(read(out, "package.json"), /\n$/);
+  // The scope joins the starter's stackra block for `stackra new` (A15).
+  const scoped = appMetadata(
+    new Map([
+      [
+        "package.json",
+        encoder.encode(
+          MINIMAL_PACKAGE.replace('"type"', '"stackra": { "encore": "1.58.10" },\n  "type"'),
+        ),
+      ],
+    ]),
+    { name: "shop", scope: "@acme", year: 2026 },
+  );
+  assert.deepEqual(JSON.parse(read(scoped, "package.json")).stackra, {
+    encore: "1.58.10",
+    scope: "@acme",
+  });
   // ISC with no author names the app's authors as the holder.
   const isc = appMetadata(files, { name: "shop", license: "ISC", year: 2026 });
   assert.match(read(isc, "LICENSE"), /^ISC License\n\nCopyright \(c\) 2026 the shop authors\n/);

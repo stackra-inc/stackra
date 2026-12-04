@@ -5,7 +5,8 @@
  *          and package manager, fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's
  *          version, or `--starter <dir|tgz>`), then asks the description, licence, author and repository with the
  *          starter's own values as defaults and writes them into the root `package.json` (with `homepage` and `bugs`
- *          derived from a GitHub repository) and the licence file (each question also a flag; `--yes` takes every
+ *          derived from a GitHub repository, and the scope as `stackra.scope`, which `stackra new` names new members
+ *          under) and the licence file (each question also a flag; `--yes` takes every
  *          default; without a terminal nothing is asked and nothing is required), runs the doctor for what the profile needs, writes the profile's files under the chosen
  *          names, starts the git repository BEFORE the install (so the install's hook step finds `.git` and the app
  *          has its git hooks on day one; when the install left none, it runs the app's own `lefthook install`),
@@ -19,7 +20,8 @@
  * Governing contract: ADR 0515; STA-1952 spec User Story 1, FR-001 to FR-013; STA-1730 (the console create flow);
  *                     STA-2877 plan items A27 (`git init` before the install, lessons L52, L82 and L128) and
  *                     A13 (`create` formats what it writes, lesson L21); A22 and loop-1 step 9 (the licence,
- *                     description, author and repository questions, lesson L30).
+ *                     description, author and repository questions, lesson L30); A15 (the scope recorded as
+ *                     `stackra.scope` for `stackra new`).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -306,6 +308,8 @@ export class CreateCommand extends Command({
     );
     const files = appMetadata(written, {
       name,
+      // `stackra new` reads it, so a new member lands under this app's scope without `--scope` (A15).
+      scope,
       ...(description === starterDescription ? {} : { description }),
       license,
       author,

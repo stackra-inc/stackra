@@ -234,7 +234,11 @@ describe("CreateCommand", () => {
   it("asks nothing it requires in a run with no terminal: each question takes its default (A22)", async () => {
     const result = await runCommandForTest([CreateCommand], filesOnly, { cwd: root });
     expect(result.exitCode).toBe(0);
-    expect(manifestOf()).toEqual({ name: "acme", license: "UNLICENSED" });
+    expect(manifestOf()).toEqual({
+      name: "acme",
+      license: "UNLICENSED",
+      stackra: { scope: "@app" },
+    });
     expect(existsSync(join(root, "app", "LICENSE"))).toBe(false);
   });
 
@@ -260,6 +264,8 @@ describe("CreateCommand", () => {
       homepage: "https://github.com/acme/shop#readme",
     });
     expect(manifestOf()).not.toHaveProperty("author");
+    // The scope answer is recorded for `stackra new` (A15).
+    expect(manifestOf()).toMatchObject({ stackra: { scope: "@acme" } });
     expect(readFileSync(join(root, "app", "LICENSE"), "utf8")).toMatch(/the shop authors/);
   });
 

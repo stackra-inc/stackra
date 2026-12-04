@@ -2,14 +2,15 @@
  * Stackra file contract:
  * Purpose: `appMetadata(files, answers)`, a new app's files with `stackra create`'s package answers written in: the
  *          root `package.json` gets `description`, `license`, `author`, and `repository`, `homepage` and `bugs`
- *          (`repositoryFields`), each placed where the formatter's package order puts it; a licence other than the
+ *          (`repositoryFields`), each placed where the formatter's package order puts it, and the app's npm scope
+ *          as `stackra.scope` (read by `stackra new`, plan item A15); a licence other than the
  *          starter's replaces the root licence file (the SPDX text for MIT or ISC, with the year and the author or
  *          "the <name> authors" as holder; none for `UNLICENSED`). The starter's own licence answer leaves its file
  *          untouched, so a profile that ships a licence keeps it word for word.
  * Boundary: pure; returns a new map. Changes only the root `package.json` and the root licence file; members keep
  *           their own `license`. A starter without a root `package.json` is returned as it is.
  * Runtime: node
- * Governing contract: STA-2877 plan item A22 (lesson L30) and loop-1 step 9; the member-runway and package.json
+ * Governing contract: STA-2877 plan items A22 (lesson L30), loop-1 step 9 and A15; the member-runway and package.json
  *                     report of 2026-12-04, sections B3, B4 and B6.
  */
 import { LICENCE_TEXTS } from "#node/create/constants/licence-texts.constant";
@@ -65,9 +66,14 @@ function withFields(
       entries[at] = [key, value];
       continue;
     }
-    const after = ORDER.slice(0, Math.max(ORDER.indexOf(key), 0))
-      .map((earlier) => entries.findIndex(([existing]) => existing === earlier))
-      .reduce((last, index) => Math.max(last, index), -1);
+    // A key the order does not know (the `stackra` block of a starter that has none yet) goes last.
+    const rank = ORDER.indexOf(key);
+    const after =
+      rank < 0
+        ? entries.length - 1
+        : ORDER.slice(0, rank)
+            .map((earlier) => entries.findIndex(([existing]) => existing === earlier))
+            .reduce((last, index) => Math.max(last, index), -1);
     entries.splice(after + 1, 0, [key, value]);
   }
   return Object.fromEntries(entries);
@@ -114,6 +120,14 @@ export function appMetadata(
     ...(author === "" ? {} : { author }),
     ...(repository === "" ? {} : repositoryFields(repository, answers.name)),
   };
+  // The scope joins the `stackra` block the starter ships (its other keys, such as the engine pin, stay first).
+  if (answers.scope !== undefined) {
+    const stackra = manifest["stackra"];
+    fields["stackra"] = {
+      ...(typeof stackra === "object" && stackra !== null ? stackra : {}),
+      scope: answers.scope,
+    };
+  }
   if (Object.keys(fields).length > 0)
     out.set(
       "package.json",
