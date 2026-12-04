@@ -11,6 +11,15 @@
       "port": 4173
     },
     {
+      "name": "stackra-api",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "exec pnpm run dev"
+      ],
+      "port": 4000
+    },
+    {
       "name": "mobile",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
