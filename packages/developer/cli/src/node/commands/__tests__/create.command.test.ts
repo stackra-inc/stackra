@@ -4,10 +4,10 @@
  *          is drawn as a tree, and a failed step stops the run and shows the tail of its output; the repository starts
  *          before the install, so the app has its git hooks after `create` (A27); the app's own formatter runs over
  *          what `create` wrote (A13); the package questions answer from flags, from prompts, or from their defaults in a
- *          run with no terminal (A22).
+ *          run with no terminal (A22); the next steps are the app's own scripts and name no engine (A33).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13 and A22.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22 and A33.
  */
 import {
   existsSync,
@@ -267,6 +267,26 @@ describe("CreateCommand", () => {
     // The scope answer is recorded for `stackra new` (A15).
     expect(manifestOf()).toMatchObject({ stackra: { scope: "@acme" } });
     expect(readFileSync(join(root, "app", "LICENSE"), "utf8")).toMatch(/the shop authors/);
+  });
+
+  it("prints next steps the app it made can run, naming no engine (A33, L61)", async () => {
+    extra.set(
+      "package.json",
+      '{"name":"acme","scripts":{"dev":"stackra dev","doctor":"stackra doctor"}}',
+    );
+    const result = await runCommandForTest([CreateCommand], [...filesOnly, "--yes"], { cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("pnpm dev");
+    expect(result.stdout).toContain("pnpm run doctor");
+    expect(result.stdout).not.toMatch(/^\s*\W*\s*stackra doctor/m);
+    expect(result.stdout).not.toMatch(/encore/i);
+    // A starter without those scripts gets no step it cannot run.
+    extra.set("package.json", '{"name":"acme"}');
+    const bare = await runCommandForTest([CreateCommand], [...filesOnly, "--yes"], {
+      cwd: join(root, "bare"),
+    });
+    expect(bare.stdout).not.toContain("pnpm dev");
+    expect(bare.stdout).not.toContain("doctor");
   });
 
   it("starts the repository before the install, so the install's hook step finds .git (A27, L128)", async () => {

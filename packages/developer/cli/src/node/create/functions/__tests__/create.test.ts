@@ -500,7 +500,8 @@ test("genTree has one node per member, a child per kind with its count and note,
         },
         {
           label: "stackra-encore/",
-          note: "the Encore services",
+          // The printed tree names no engine (A33); the folder name is the generator's, not prose.
+          note: "the engine's services",
           count: 2,
           children: [
             { label: "stackra-encore/example/api.ts" },

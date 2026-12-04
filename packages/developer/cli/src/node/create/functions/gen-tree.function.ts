@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `genTree(paths)`, what `stackra gen` wrote, as the nodes `io.output.tree` draws: one node per member,
- *          one child per generated kind (the manifest, OpenAPI, `.stackra/gen`, the Encore app, each entry, the tool
+ *          one child per generated kind (the manifest, OpenAPI, `.stackra/gen`, the engine app, each entry, the tool
  *          configs) with a file count and what it is; a kind's files are its children, which the tree shows under
  *          `--verbose`.
  * Boundary: pure.
@@ -30,7 +30,7 @@ const KINDS: readonly {
     note: "the entity list",
   },
   { match: /^\.stackra\/gen\//, label: () => ".stackra/gen/", note: "" },
-  { match: /^stackra-encore\//, label: () => "stackra-encore/", note: "the Encore services" },
+  { match: /^stackra-encore\//, label: () => "stackra-encore/", note: "the engine's services" },
   { match: /^\.stackra\/entry\//, label: (path) => path, note: "an entry" },
   { match: /^\.stackra\//, label: () => ".stackra/ (tool configs)", note: "configs, tests, graph" },
   // Tool configs gen writes at the member root (vitest.config.ts, tsdown.config.ts, tsconfig.build.json).

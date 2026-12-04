@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `CreateCommand`, `stackra create <directory>` (also `npx @stackra/cli create <directory>`), the `laravel
+ * Purpose: `CreateCommand`, `stackra create <directory>` (also `npm create stackra`, which maps the `@stackra` scope
+ *          to the Stackra registry first; a bare `npx @stackra/cli` works only once that scope is mapped), the `laravel
  *          new` of Stackra: shows the banner, refuses a folder that is not empty, asks the name, npm scope, edition
  *          and package manager, fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's
  *          version, or `--starter <dir|tgz>`), then asks the description, licence, author and repository with the
@@ -12,7 +13,8 @@
  *          has its git hooks on day one; when the install left none, it runs the app's own `lefthook install`),
  *          installs, formats what it wrote with the app's own `format` script (a renamed name must not break a
  *          table's alignment, so the app passes its own `format:check` with no edit), runs `stackra gen` and shows what it wrote as a tree, each step a task, type-checks and tests, makes the
- *          first commit and prints the next steps.
+ *          first commit and prints the next steps, each one a script the app it made really has (`pnpm run doctor`,
+ *          not a `stackra` that is not on PATH), naming no engine.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step.
@@ -21,7 +23,7 @@
  *                     STA-2877 plan items A27 (`git init` before the install, lessons L52, L82 and L128) and
  *                     A13 (`create` formats what it writes, lesson L21); A22 and loop-1 step 9 (the licence,
  *                     description, author and repository questions, lesson L30); A15 (the scope recorded as
- *                     `stackra.scope` for `stackra new`).
+ *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -78,7 +80,7 @@ const LEFTHOOK_CONFIGS = [
 export class CreateCommand extends Command({
   name: "create",
   description:
-    "Create a new Stackra app: a web console and a service, generated, installed and tested",
+    "Create a new Stackra app from the starter: written, installed, generated and tested",
   bin: true,
 }) {
   /** Where to create it. */
@@ -137,7 +139,10 @@ export class CreateCommand extends Command({
   pm?: string;
 
   /** The starter profile. */
-  @Option({ description: "The starter profile: minimal (a console and one service) or full" })
+  @Option({
+    description:
+      "The starter profile: minimal (the default: an app of your own with one service), internal or full",
+  })
   @Str({ pattern: /^[a-z][a-z0-9-]*$/ })
   profile = "minimal";
 
@@ -425,8 +430,10 @@ export class CreateCommand extends Command({
               `${pm} exec stackra gen`,
             ]),
         ...(this.install && gitStarted && !hooks ? [`${pm} exec lefthook install`] : []),
-        `${pm} dev`,
-        "stackra doctor        # what the machine still needs",
+        // Only the app's own scripts: `stackra` itself is a dev dependency, not on PATH, so the doctor runs as
+        // `pnpm run doctor` (A33, L61).
+        ...(scripts.has("dev") ? [`${pm} dev`] : []),
+        ...(scripts.has("doctor") ? [`${pm} run doctor   # what the machine still needs`] : []),
         "https://docs.stackra.figentra.com",
       ].join("\n"),
       "info",
