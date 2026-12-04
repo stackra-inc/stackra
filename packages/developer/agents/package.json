@@ -2,14 +2,11 @@
   "name": "@stackra/agents",
   "version": "0.0.0",
   "private": false,
-  "description": "Stackra agent workflow: the spec gate and trace of ADR 0502 over .agents/specs, and one source (.agents/) written to every AI tool (Claude Code, OpenCode, Cursor, Codex), replacing Figentra Flow",
+  "description": "Stackra agent setup: one source (.agents/) written to every AI tool (Claude Code, OpenCode, Cursor, Codex)",
   "keywords": [
     "ai-agents",
     "developer",
-    "spec-gate",
-    "specs",
-    "stackra",
-    "traceability"
+    "stackra"
   ],
   "homepage": "https://github.com/figentra/stackra/tree/main/packages/developer/agents#readme",
   "bugs": {
@@ -105,6 +102,6 @@
       "isomorphic",
       "node"
     ],
-    "summary": "Use it to check a repository's specs against ADR 0502 (`stackra spec gate ci`, `stackra spec trace ci`) and to write every AI tool's files from the one source .agents/ (`stackra agents sync`, `stackra agents check`)."
+    "summary": "Use it to write every AI tool's files from the one source .agents/ (`stackra agents sync`, `stackra agents check`)."
   }
 }

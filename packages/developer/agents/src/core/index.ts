@@ -1,113 +1,28 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `.` entry of @stackra/agents until `stackra gen` writes the entry barrels (STA-339):
- *          the pure spec rules of ADR 0502 (stage gate, tasks lint, tiers, lanes, trace, drift, contracts) and the pure
- *          projection of `.agents/` sources into each AI tool's dialect.
+ *          the pure projection of `.agents/` sources into each AI tool's dialect. The spec rules of ADR 0502 (stage
+ *          gate, tasks lint, tiers, lanes, trace, drift) left with the spec gate (owner's ruling of 2026-12-04).
  * Boundary: names each re-export and declares nothing; isomorphic, no `node:` import.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; STA-2941.
+ * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; STA-2941; the owner's ruling of
+ *                     2026-12-04 that Flow and the spec gate are retired.
  */
 export { AGENT_ASSISTANTS } from "#core/constants/agent-assistants.constant";
 export { AGENT_KEYS } from "#core/constants/agent-keys.constant";
 export { CLAUDE_MD } from "#core/constants/claude-md.constant";
-export { DEFAULT_SPECS_DIR } from "#core/constants/default-specs-dir.constant";
-export { DESIGN_SECTIONS } from "#core/constants/design-sections.constant";
-export { DOCUMENT_GATES_SINCE } from "#core/constants/document-gates-since.constant";
-export { EARS_CRITERION } from "#core/constants/ears-criterion.constant";
 export { GENERATED_BY } from "#core/constants/generated-by.constant";
-export { IMPACT_FIELDS } from "#core/constants/impact-fields.constant";
-export { NOT_CODE_LANGUAGES } from "#core/constants/not-code-languages.constant";
 export { OPENCODE_TOOL_ACTIONS } from "#core/constants/opencode-tool-actions.constant";
-export { SCOPE_ALLOWED_PATH } from "#core/constants/scope-allowed-path.constant";
-export { SPEC_RULE_SETS } from "#core/constants/spec-rule-sets.constant";
-export { SPEC_STAGE_ORDER } from "#core/constants/spec-stage-order.constant";
-export { SPEC_STATUS_WORDS } from "#core/constants/spec-status-words.constant";
-export { SPEC_TIERS } from "#core/constants/spec-tiers.constant";
-export { TIER_FLOORS } from "#core/constants/tier-floors.constant";
-export { TIER_NEUTRAL_PATH } from "#core/constants/tier-neutral-path.constant";
-export { TREE_GATES_SINCE } from "#core/constants/tree-gates-since.constant";
-export { TREE_LANGUAGES } from "#core/constants/tree-languages.constant";
 export { agentOf } from "#core/functions/agent-of.function";
-export { approvalsAt } from "#core/functions/approvals-at.function";
-export { atLeast } from "#core/functions/at-least.function";
-export { checkApprovals } from "#core/functions/check-approvals.function";
-export { checkBranch } from "#core/functions/check-branch.function";
-export { checkBug } from "#core/functions/check-bug.function";
-export { checkComponents } from "#core/functions/check-components.function";
-export { checkCriteria } from "#core/functions/check-criteria.function";
-export { checkDesign } from "#core/functions/check-design.function";
-export { checkForeignStatus } from "#core/functions/check-foreign-status.function";
-export { checkLane } from "#core/functions/check-lane.function";
-export { checkPlaceholders } from "#core/functions/check-placeholders.function";
-export { checkPlan } from "#core/functions/check-plan.function";
-export { checkScope } from "#core/functions/check-scope.function";
-export { checkSmallDesign } from "#core/functions/check-small-design.function";
-export { checkSources } from "#core/functions/check-sources.function";
-export { checkSpec } from "#core/functions/check-spec.function";
-export { checkStage } from "#core/functions/check-stage.function";
-export { checkTaskTrees } from "#core/functions/check-task-trees.function";
-export { checkTasks } from "#core/functions/check-tasks.function";
-export { checkTier } from "#core/functions/check-tier.function";
-export { checkTraceTasks } from "#core/functions/check-trace-tasks.function";
-export { checkVague } from "#core/functions/check-vague.function";
-export { clarifiedBefore } from "#core/functions/clarified-before.function";
 export { codexConfig } from "#core/functions/codex-config.function";
-export { computedTier } from "#core/functions/computed-tier.function";
-export { contractDrift } from "#core/functions/contract-drift.function";
-export { coversTags } from "#core/functions/covers-tags.function";
 export { cursorRule } from "#core/functions/cursor-rule.function";
-export { declarations } from "#core/functions/declarations.function";
-export { definedIds } from "#core/functions/defined-ids.function";
-export { definedLines } from "#core/functions/defined-lines.function";
-export { designLacks } from "#core/functions/design-lacks.function";
-export { fences } from "#core/functions/fences.function";
 export { generatedMarker } from "#core/functions/generated-marker.function";
-export { historyOf } from "#core/functions/history-of.function";
-export { impactDrift } from "#core/functions/impact-drift.function";
-export { impactOf } from "#core/functions/impact-of.function";
-export { isBotBranch } from "#core/functions/is-bot-branch.function";
-export { isOwnSpec } from "#core/functions/is-own-spec.function";
-export { issueLine } from "#core/functions/issue-line.function";
-export { keyScheme } from "#core/functions/key-scheme.function";
-export { memberOf } from "#core/functions/member-of.function";
 export { modelFor } from "#core/functions/model-for.function";
 export { modelMapOf } from "#core/functions/model-map-of.function";
-export { outsideTrees } from "#core/functions/outside-trees.function";
 export { parseFrontMatter } from "#core/functions/parse-front-matter.function";
-export { parseTasks } from "#core/functions/parse-tasks.function";
-export { planProperties } from "#core/functions/plan-properties.function";
 export { projectsTo } from "#core/functions/projects-to.function";
-export { prose } from "#core/functions/prose.function";
-export { refsKeys } from "#core/functions/refs-keys.function";
 export { renderAgent } from "#core/functions/render-agent.function";
 export { reviewerModule } from "#core/functions/reviewer-module.function";
-export { scopeDrift } from "#core/functions/scope-drift.function";
-export { sectionOf } from "#core/functions/section-of.function";
-export { sectionsOf } from "#core/functions/sections-of.function";
-export { statusLine } from "#core/functions/status-line.function";
-export { statusWordOf } from "#core/functions/status-word-of.function";
-export { stripComments } from "#core/functions/strip-comments.function";
-export { tableRows } from "#core/functions/table-rows.function";
-export { taskRoutes } from "#core/functions/task-routes.function";
-export { templatePlaceholders } from "#core/functions/template-placeholders.function";
-export { tierOf } from "#core/functions/tier-of.function";
-export { traceMatrix } from "#core/functions/trace-matrix.function";
-export { traceProblems } from "#core/functions/trace-problems.function";
-export { treeEntries } from "#core/functions/tree-entries.function";
-export { treePaths } from "#core/functions/tree-paths.function";
-export { unvalidatedRequirements } from "#core/functions/unvalidated-requirements.function";
 export type { AgentProjection } from "#core/types/agent-projection.type";
 export type { AgentSource } from "#core/types/agent-source.type";
-export type { Checked } from "#core/types/checked.type";
-export type { FencedText } from "#core/types/fenced-text.type";
-export type { KeyScheme } from "#core/types/key-scheme.type";
-export type { MarkdownSection } from "#core/types/markdown-section.type";
 export type { ModelMap } from "#core/types/model-map.type";
-export type { ParsedTask } from "#core/types/parsed-task.type";
-export type { SpecApproval } from "#core/types/spec-approval.type";
-export type { SpecRules } from "#core/types/spec-rules.type";
-export type { StageContext } from "#core/types/stage-context.type";
-export type { TierFloor } from "#core/types/tier-floor.type";
-export type { TierVerdict } from "#core/types/tier-verdict.type";
-export type { TraceMatrix } from "#core/types/trace-matrix.type";
-export type { TrackerBlock } from "#core/types/tracker-block.type";
