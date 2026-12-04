@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `doctorChecks` on a machine with nothing on `PATH` (not even `which`): a missing tool reads
  *          as missing rather than present, and no row's name, detail or fix sends a user to one organisation's
- *          repositories, scripts, secret paths or VPN product.
+ *          repositories, scripts, secret paths or VPN product; a services workspace no longer needs the engine on
+ *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8).
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
  *           contacted; the workspace needs no Docker, Encore or ports.
@@ -76,5 +77,32 @@ describe("doctorChecks", () => {
     expect(results.find((result) => result.name === "network")?.status).toBe("fail");
     for (const result of results)
       expect(`${result.name} ${result.detail ?? ""} ${result.fix ?? ""}`).not.toMatch(INTERNAL);
+  });
+
+  it("reports the delivered engine for a services workspace, never an engine CLI on PATH", async () => {
+    const workspace: DoctorWorkspace = {
+      manifests: [{ stackra: { tier: "service" } }],
+      scripts: {},
+      devPorts: [],
+    };
+    const cache = mkdtempSync(join(tmpdir(), "stackra-doctor-engine-"));
+    const saved = process.env["STACKRA_ENGINE_CACHE"];
+    process.env["STACKRA_ENGINE_CACHE"] = cache;
+    try {
+      const results = await doctorChecks(root, workspace, { fresh: true }, { probe });
+      const names = results.map((result) => result.name);
+      expect(names).not.toContain("encore CLI");
+      expect(names).toEqual(
+        expect.arrayContaining(["the engine (pinned 1.58.10)", "other engines on this machine"]),
+      );
+      // Not downloaded yet is a warning: `stackra dev` fetches it on first use.
+      expect(results.find((result) => result.name === "the engine (pinned 1.58.10)")?.status).toBe(
+        "warn",
+      );
+    } finally {
+      if (saved === undefined) delete process.env["STACKRA_ENGINE_CACHE"];
+      else process.env["STACKRA_ENGINE_CACHE"] = saved;
+      rmSync(cache, { recursive: true, force: true });
+    }
   });
 });

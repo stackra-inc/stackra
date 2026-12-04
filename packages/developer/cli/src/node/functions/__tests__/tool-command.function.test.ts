@@ -10,8 +10,11 @@
  *          variables with the dev-secrets file's values over them, and no placeholder AWS keys when the run has an AWS
  *          credential of its own, the dev-secrets file's included (STA-2664); `dev` in a service hands Encore the dev
  *          sign-in (the dev issuer's public key and `STACKRA_ENVIRONMENT=dev`), never the private key, and nothing when
- *          the developer runs under another environment or in an app (STA-2795).
- * Boundary: test only; `runGen` and `runProcess` are replaced by fakes, so nothing is generated or started.
+ *          the developer runs under another environment or in an app (STA-2795); a service's `dev` delivers the pinned
+ *          engine first and runs it, and refuses an app pinned to another engine version before anything starts (V6,
+ *          R16, loop 1 step 8).
+ * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
+ *           generated, downloaded or started.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795.
  */
@@ -23,6 +26,8 @@ import { DEV_ISSUER } from "@stackra/app";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
+import { EngineVersionMismatchError } from "#node/engine/errors/engine-version-mismatch.error";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { captureIo } from "#node/functions/capture-io.function";
 import { runGen } from "#node/functions/run-gen.function";
@@ -32,6 +37,20 @@ import type { CliContext } from "#node/types/cli-context.type";
 
 vi.mock("#node/functions/run-gen.function", () => ({ runGen: vi.fn() }));
 vi.mock("#node/functions/run-process.function", () => ({ runProcess: vi.fn() }));
+// The delivered engine: nothing is downloaded, and the engine process is the cache's binary with telemetry off.
+// `vi.hoisted`: the mock factories run before this file's own constants exist.
+const { ENGINE } = vi.hoisted(() => ({
+  ENGINE: "/home/dev/.cache/stackra/engine/1.58.10/engine/bin/encore",
+}));
+vi.mock("#node/engine/functions/deliver-engine.function", () => ({ deliverEngine: vi.fn() }));
+vi.mock("#node/engine/functions/engine-run.function", () => ({
+  engineRun: (args: readonly string[], cwd: string) => ({
+    command: ENGINE,
+    args,
+    cwd,
+    env: { DISABLE_ENCORE_TELEMETRY: "1" },
+  }),
+}));
 
 const gen = vi.mocked(runGen);
 const spawn = vi.mocked(runProcess);
@@ -119,6 +138,28 @@ describe("toolCommand", () => {
     expect(spawn).toHaveBeenCalledTimes(2);
   });
 
+  it("delivers the pinned engine before a service's dev run, and refuses an app pinned to another one", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    const service = join(root, "services", "notes");
+    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
+    vi.mocked(deliverEngine).mockReset().mockResolvedValue({
+      binary: ENGINE,
+      version: "1.58.10",
+      source: "cache",
+    });
+    expect(await toolCommand("dev", "Serve").run({ ...context(), cwd: service })).toBe(0);
+    expect(deliverEngine).toHaveBeenCalledTimes(1);
+    expect(spawn.mock.calls[0]?.[0]).toMatchObject({ command: ENGINE, args: ["run"] });
+
+    spawn.mockClear();
+    writeFileSync(join(root, "package.json"), JSON.stringify({ stackra: { encore: "1.58.8" } }));
+    await expect(toolCommand("dev", "Serve").run({ ...context(), cwd: service })).rejects.toThrow(
+      EngineVersionMismatchError,
+    );
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   it("hands a service's dev run the dev sign-in, never the private key (STA-2795)", async () => {
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
     const service = join(root, "services", "notes");
@@ -163,8 +204,9 @@ describe("toolCommand", () => {
     expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: member })).toBe(0);
     expect(spawn).toHaveBeenCalledWith(
       expect.objectContaining({
-        command: "encore",
+        command: ENGINE,
         env: expect.objectContaining({
+          DISABLE_ENCORE_TELEMETRY: "1",
           CACHE_VALKEY_URL: "redis://127.0.0.1:7000",
           LOCKING_VALKEY_URL: "redis://127.0.0.1:6379",
         }),

@@ -13,7 +13,9 @@
  *          A package gen wrote no entry for (a fresh `stackra new package`, nothing under `src/` yet) and with no
  *          tsdown config of its own has nothing to build: `build` says so and exits 0 instead of starting tsdown. A
  *          service has nothing to build either: Encore builds it at deploy (ADR 0091). `dev` adds the workspace's dev
- *          secret values and, in a service, the dev sign-in variables (`devIssuerEnv`, STA-2795).
+ *          secret values and, in a service, the dev sign-in variables (`devIssuerEnv`, STA-2795). A service's `dev` first
+ *          refuses an app pinned to another engine version and delivers the pinned engine (`deliverEngine`, loop 1
+ *          step 8).
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
@@ -29,6 +31,8 @@ import { watchDocsSite } from "@stackra/gen/node";
 import { devInfraEnv } from "#node/dev-infra/functions/dev-infra-env.function";
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
 import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
+import { checkAppEnginePin } from "#node/engine/functions/check-app-engine-pin.function";
+import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { resolveTask } from "#node/front-door/functions/resolve-task.function";
 import { runTask } from "#node/front-door/functions/run-task.function";
@@ -37,6 +41,7 @@ import { readMember } from "#node/functions/read-member.function";
 import { resolveTool } from "#node/functions/resolve-tool.function";
 import { runGen } from "#node/functions/run-gen.function";
 import { runProcess } from "#node/functions/run-process.function";
+import { workspaceRoot } from "#node/functions/workspace-root.function";
 import type { CliCommand } from "#node/types/cli-command.type";
 import type { ToolTask } from "#node/types/tool-task.type";
 
@@ -110,6 +115,13 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       if (task === "build" && member.layout === "service") {
         io.out(`nothing to build in ${cwd}: Encore builds a service at deploy\n`);
         return 0;
+      }
+      // A service's dev run uses the pinned engine: refuse an app pinned to another version before anything starts,
+      // then deliver it (a verified download on first use, the cache afterwards) so `resolveTool` finds it (V6, R16).
+      if (task === "dev" && member.layout === "service") {
+        const deprecation = checkAppEnginePin(workspaceRoot(cwd));
+        if (deprecation !== undefined) io.err(`${deprecation}\n`);
+        await deliverEngine({ log: (line) => io.err(`${line}\n`) });
       }
       const tool = resolveTool(task, member, { target, tier });
       if (docs && task === "lint") {

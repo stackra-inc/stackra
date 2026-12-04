@@ -3,16 +3,21 @@
  * Purpose: unit tests of `resolveTool`: the tool per task, layout and target, the generated `.stackra/` config passed
  *          when it exists, Mintlify in `.stackra/site/` for a docs app with `docs.config.ts` (STA-1316), React Router
  *          there once gen assembled a Fumadocs site and its dependencies are installed (STA-2026), and the
- *          refusals (unknown target or tier as usage errors, no tool as a plain error).
+ *          refusals (unknown target or tier as usage errors, no tool as a plain error); a service's `dev` runs the
+ *          delivered engine from the user cache with telemetry off, and refuses an empty cache (V6, loop 1 step 8).
  * Boundary: test only; writes throwaway members in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decisions 2 and 5); ADR 0182; ADR 0284.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
+
+import { ENGINE_CACHE_FILES } from "#node/engine/constants/engine-cache-files.constant";
+import { enginePlace } from "#node/engine/functions/engine-place.function";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { resolveTool } from "#node/functions/resolve-tool.function";
@@ -25,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -165,13 +171,26 @@ describe("resolveTool", () => {
     ]);
   });
 
-  it("runs a service's generated Encore app in the member root, and refuses before gen wrote it", () => {
+  it("runs a service's generated app in the member root with the delivered engine, and refuses before gen wrote it", () => {
     expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra-encore/);
     mkdirSync(join(root, "stackra-encore"), { recursive: true });
+    // One engine path (V6): the pinned, delivered copy from the user cache, never a program on PATH, telemetry off.
+    vi.stubEnv("STACKRA_ENGINE_BINARY", undefined);
+    vi.stubEnv("STACKRA_ENGINE_CACHE", join(root, "cache"));
+    expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra engine fetch/);
+    const place = enginePlace();
+    const binary = join(place.dir, ENGINE_CACHE_FILES.binary);
+    mkdirSync(dirname(binary), { recursive: true });
+    writeFileSync(binary, "");
+    writeFileSync(
+      join(place.dir, ENGINE_CACHE_FILES.record),
+      JSON.stringify({ version: place.version, target: place.target, sha256: place.sha256 }),
+    );
     expect(resolveTool("dev", member("service"), {})).toEqual({
-      command: "encore",
+      command: binary,
       args: ["run"],
       cwd: root,
+      env: { DISABLE_ENCORE_TELEMETRY: "1" },
     });
   });
 

@@ -11,8 +11,9 @@
  *          `.int.test.ts`). Each tool reads the config gen wrote into `.stackra/` when there is one, otherwise the
  *          member-root config it finds itself.
  * Boundary: pure apart from checking which generated configs exist, whether a Fumadocs site's dependencies are
- *           installed, and reading a docs app's dev port from its `runway.yaml` (`environments.dev.port`, the one place
- *           a port is written); starts nothing. A combination with no tool is refused with the reason, never guessed,
+ *           installed, reading a docs app's dev port from its `runway.yaml` (`environments.dev.port`, the one place
+ *           a port is written), and reading the engine cache's delivery record (`engineRun`: a service's `dev` runs the
+ *           delivered, pinned engine, never one on PATH); starts nothing. A combination with no tool is refused with the reason, never guessed,
  *           and a Fumadocs site with no installed dependencies with the one command to run first (STA-2026, FR-008).
  * Runtime: node
  * Governing contract: ADR 0295 (decisions 2 and 5: targets pick the outputs; tool configs live in `.stackra/`); ADR
@@ -30,6 +31,7 @@ import {
 } from "@stackra/gen";
 import { parse } from "yaml";
 
+import { engineRun } from "#node/engine/functions/engine-run.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import type { Member } from "#node/types/member.type";
 import type { ToolRun } from "#node/types/tool-run.type";
@@ -164,10 +166,11 @@ export function resolveTool(
     case "dev": {
       if (layout === "worker") return at("wrangler", ["dev", ...config("wrangler.jsonc")]);
       if (layout === "service") {
-        // `encore run` in the member root, where encore.app is; it discovers the services gen wrote beside it.
+        // The engine's `run` in the member root, where encore.app is; it discovers the services gen wrote beside it.
+        // Always the delivered, pinned engine with telemetry off, never a program on PATH (`engineRun`, V6).
         if (!existsSync(join(root, ENCORE_SERVICES_DIR)))
           return refuse(`gen has not written the Encore services (${ENCORE_SERVICES_DIR})`);
-        return at("encore", ["run"]);
+        return engineRun(["run"], root);
       }
       if (layout !== "app") return refuse(`a ${layout} has nothing to serve`);
       if (web) return at("vite", [...config("vite.config.ts")]);

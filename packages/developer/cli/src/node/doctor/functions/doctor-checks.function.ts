@@ -6,7 +6,8 @@
  *          Pulumi; Xcode and a simulator; the agent tooling, sops, its Google login and the secrets checkout included),
  *          then the members' dev ports. `quick` keeps only what `stackra dev` needs before it starts: mise tools,
  *          Docker and the ports. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
- *          and no agents:check. A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
+ *          and no agents:check. The engine is not a tool on PATH: `engineDoctorResults` reports the delivered copy.
+ *          A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
  *          works), and every fix names generic steps, never one organisation's tools, repositories or paths.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `xcode-select
  *           -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes hosts (`deps.probe`, `probeHosts` by
@@ -33,6 +34,7 @@ import { networkCheck } from "#node/doctor/functions/network-check.function";
 import { publishedDependency } from "#node/doctor/functions/published-dependency.function";
 import { missingMiseTools } from "#node/doctor/functions/missing-mise-tools.function";
 import { probeHosts } from "#node/doctor/functions/probe-hosts.function";
+import { engineDoctorResults } from "#node/engine/functions/engine-doctor-results.function";
 import { simulatorAvailable } from "#node/doctor/functions/simulator-available.function";
 import type { DoctorNeed } from "#node/doctor/types/doctor-need.type";
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
@@ -204,14 +206,9 @@ export async function doctorChecks(
     });
   }
 
-  if (needs.has("services"))
-    add({
-      name: "encore CLI",
-      status: has("encore") ? "ok" : "fail",
-      detail: "stackra dev runs the generated Encore app",
-      fix: 'pin "aqua:encoredev/encore" in mise.toml, then mise install',
-      run: ["mise", "install"],
-    });
+  // The engine is Stackra's own delivered copy, never one on PATH or in mise.toml: its state, the app's pin, other
+  // engines on the machine (information only) and the daemon port's holder (V6, R16, loop 1 step 8).
+  if (needs.has("services")) for (const row of engineDoctorResults(root)) add(row);
 
   if (needs.has("infra"))
     add({
