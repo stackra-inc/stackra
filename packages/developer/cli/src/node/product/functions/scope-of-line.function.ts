@@ -6,7 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0481 (amendment of 2026-12-04: one scope per owner, `stackra/*` is `@stackra`).
  */
-import { STACKRA_LINE_OWNER } from "#node/product/constants/stackra-line-owner.constant";
+import { STACKRA_LINE_OWNER } from "@stackra/runway";
 
 /**
  * The scope of the line owned by `owner`.

@@ -3,7 +3,8 @@
  * Purpose: unit tests of `writeSurfaceBundles`: at a workspace root whose root runway turns the console on with
  *          `stackra/console@0`, gen writes the console bundle from the services' committed manifests into
  *          `.stackra/surfaces/console/`, reports it current on the next run, leaves a surface on a product's line
- *          alone, writes nothing under `--check`, and returns a refused bundle's errors.
+ *          alone, writes nothing under `--check`, removes the files of what is gone, and returns a refused bundle's
+ *          errors.
  * Boundary: test only; writes a small workspace into a temporary folder.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0515 (decision 3); ADR 0436 (amendment of 2026-12-04).
@@ -95,6 +96,25 @@ describe("writeSurfaceBundles", () => {
       "current",
       "current",
     ]);
+  });
+
+  it("removes the files of a resource or service that is gone, and a surface no longer on a Stackra line", () => {
+    writeSurfaceBundles(root, false);
+    rmSync(join(root, "services", "notes"), { recursive: true });
+    const after = writeSurfaceBundles(root, false);
+    expect(after.files).toEqual([
+      { file: ".stackra/surfaces/console/bundle-entry.ts", status: "written" },
+      { file: ".stackra/surfaces/console/clients/notes.ts", status: "removed" },
+      { file: ".stackra/surfaces/console/resources.ts", status: "removed" },
+    ]);
+    expect(existsSync(join(root, ".stackra/surfaces/console/resources.ts"))).toBe(false);
+    // The console moves to a product's line: gen's files there go, nothing else is touched.
+    writeFileSync(join(root, ".stackra/surfaces/console/dev-surface.json"), "{}\n");
+    writeFileSync(join(root, "runway.yaml"), "surfaces:\n  console:\n    shell: os/console@3\n");
+    expect(writeSurfaceBundles(root, false).files).toEqual([
+      { file: ".stackra/surfaces/console/bundle-entry.ts", status: "removed" },
+    ]);
+    expect(existsSync(join(root, ".stackra/surfaces/console/dev-surface.json"))).toBe(true);
   });
 
   it("writes nothing under --check: the bundle is build output, never committed", () => {

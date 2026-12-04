@@ -14,12 +14,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { STACKRA_LINE_OWNER } from "@stackra/runway";
 import { parse } from "yaml";
 
 import { parseShellRef } from "#node/dev-surface/functions/parse-shell-ref.function";
 import type { RootSurface } from "#node/dev-surface/types/root-surface.type";
 import { CliUsageError } from "#node/errors/cli-usage.error";
-import { STACKRA_LINE_OWNER } from "#node/product/constants/stackra-line-owner.constant";
 
 /** The root runway fields the dev command reads. */
 type RootRunway = {

@@ -10,7 +10,8 @@
  * Governing contract: ADR 0481 (decision 4: Runway names no owner's scope; the caller passes it; amendment of
  *                     2026-12-04: one scope per owner, `stackra/*` is `@stackra`).
  */
-import { STACKRA_LINE_OWNER } from "#node/product/constants/stackra-line-owner.constant";
+import { STACKRA_LINE_OWNER } from "@stackra/runway";
+
 import { CliUsageError } from "#node/errors/cli-usage.error";
 
 /**

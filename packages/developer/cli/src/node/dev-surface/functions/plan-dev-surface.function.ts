@@ -19,6 +19,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { STACKRA_LINE_OWNER } from "@stackra/runway";
 import { parse } from "yaml";
 
 import { DEV_SURFACE_FILES } from "#node/dev-surface/constants/dev-surface-files.constant";
@@ -28,7 +29,7 @@ import type { DevSurface } from "#node/dev-surface/types/dev-surface.type";
 import type { DevSurfaceOptions } from "#node/dev-surface/types/dev-surface-options.type";
 import type { RootSurface } from "#node/dev-surface/types/root-surface.type";
 import { CliUsageError } from "#node/errors/cli-usage.error";
-import { STACKRA_LINE_OWNER } from "#node/product/constants/stackra-line-owner.constant";
+import { scopeOfLine } from "#node/product/functions/scope-of-line.function";
 import type { ToolRun } from "#node/types/tool-run.type";
 
 /** The folder and version of the line package `name` installed in the app at `root`, with its built shell. */
@@ -158,10 +159,11 @@ export function planDevSurface(
       throw new CliUsageError(
         "--shell picks a published version; a Stackra line is the one the app installs",
       );
-    const installed = installedLine(root, `${STACKRA_LINE_OWNER.scope}/${owner}-${name}`);
+    const packageName = `${scopeOfLine(owner, STACKRA_LINE_OWNER.scope)}/${owner}-${name}`;
+    const installed = installedLine(root, packageName);
     if (installed.version.split(/[.-]/)[0] !== String(line))
       throw new CliUsageError(
-        `the installed ${STACKRA_LINE_OWNER.scope}/${owner}-${name}@${installed.version} is outside the surface's line ${ref}`,
+        `the installed ${packageName}@${installed.version} is outside the surface's line ${ref}`,
       );
     return {
       descriptor: {

@@ -3,25 +3,27 @@
  * Purpose: `writeSurfaceBundles(root, check)`, the surface step of `stackra gen` at a workspace root with a root runway:
  *          for each surface on a Stackra shell line (`surfaces.console.shell: stackra/console@0`), the bundle gen
  *          writes from the services' committed manifests (`emitSurfaceBundle`) into `.stackra/surfaces/<surface>/`,
- *          each file reported `written` or `current`.
+ *          each file reported `written`, `current` or `removed`. Each surface folder keeps the list of files gen wrote
+ *          there (`bundle-files.json`); a file on that list that the new bundle does not hold (a removed service or
+ *          resource, a surface no longer on a Stackra line, a refused bundle) is removed, so no stale page survives.
  * Boundary: reads the root `runway.yaml`, the workspace members and each `services/*` member's `stackra.manifest.json`;
- *           writes only under `<root>/.stackra/surfaces/`. A surface on any other owner's line is Runway's
+ *           writes and removes only under `<root>/.stackra/surfaces/`, and only files on gen's own list there. A surface on any other owner's line is Runway's
  *           (`buildProduct` writes its entry from its packages). Under `check` it writes and reports nothing: the
  *           bundle is build output under `.stackra/`, never committed. A refused bundle writes nothing and returns its
  *           errors, formatted as gen prints them.
  * Runtime: node
  * Governing contract: ADR 0515 (decision 3); ADR 0436 (amendment of 2026-12-04); ADR 0441 (root runway surfaces).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
 import type { StackraManifest } from "@stackra/contracts";
 import { emitSurfaceBundle, formatGenError } from "@stackra/gen";
+import { STACKRA_LINE_OWNER } from "@stackra/runway";
 import { parse } from "yaml";
 
 import { parseShellRef } from "#node/dev-surface/functions/parse-shell-ref.function";
 import { workspaceMembers } from "#node/functions/workspace-members.function";
-import { STACKRA_LINE_OWNER } from "#node/product/constants/stackra-line-owner.constant";
 
 /** The root runway fields this step reads. */
 type RootRunway = {
@@ -30,7 +32,22 @@ type RootRunway = {
 };
 
 /** One file of a bundle and what this run did to it. */
-type BundleFile = { readonly file: string; readonly status: "current" | "written" };
+type BundleFile = { readonly file: string; readonly status: "current" | "written" | "removed" };
+
+/** The list of files gen wrote into a surface folder, beside them. */
+const LIST = "bundle-files.json";
+
+/** The files on the list in `folder` (repository-relative paths), or none. */
+function listed(folder: string): readonly string[] {
+  try {
+    const value: unknown = JSON.parse(readFileSync(join(folder, LIST), "utf8"));
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Brings the Stackra-line surface bundles of `root` up to date.
@@ -60,7 +77,31 @@ export function writeSurfaceBundles(
         ]
       : [],
   );
-  if (surfaces.length === 0) return { files: [], errors: [] };
+  const files: BundleFile[] = [];
+  // Removes the listed files of `folder` that `keep` does not hold, then rewrites (or drops) the list.
+  const prune = (folder: string, keep: readonly string[]): void => {
+    for (const file of listed(folder))
+      if (
+        !keep.includes(file) &&
+        file.startsWith(".stackra/surfaces/") &&
+        existsSync(join(root, file))
+      ) {
+        rmSync(join(root, file));
+        files.push({ file, status: "removed" });
+      }
+    if (keep.length === 0) rmSync(join(folder, LIST), { force: true });
+    else writeFileSync(join(folder, LIST), `${JSON.stringify(keep, null, 2)}\n`);
+  };
+  // A surface folder whose surface is no longer on a Stackra line loses gen's files.
+  const surfacesDir = join(root, ".stackra", "surfaces");
+  if (existsSync(surfacesDir))
+    for (const name of readdirSync(surfacesDir))
+      if (
+        !surfaces.some(({ surface }) => surface === name) &&
+        existsSync(join(surfacesDir, name, LIST))
+      )
+        prune(join(surfacesDir, name), []);
+  if (surfaces.length === 0) return { files, errors: [] };
 
   // Every service's committed manifest: what the console draws comes from the services (ADR 0515 decision 3).
   const services = workspaceMembers(root).flatMap((folder) => {
@@ -73,12 +114,14 @@ export function writeSurfaceBundles(
   });
   const product = typeof runway.product?.key === "string" ? runway.product.key : basename(root);
 
-  const files: BundleFile[] = [];
   const errors: string[] = [];
   for (const { surface, packages } of surfaces) {
+    const folder = join(surfacesDir, surface);
     const bundle = emitSurfaceBundle({ surface, product, services, packages });
     if (bundle.errors.length > 0) {
       errors.push(...bundle.errors.map((error) => formatGenError(error)));
+      // A refused bundle leaves no earlier one to load: the console shows the refusal, not stale pages.
+      prune(folder, []);
       continue;
     }
     for (const { path, content } of bundle.files) {
@@ -91,6 +134,10 @@ export function writeSurfaceBundles(
       writeFileSync(target, content);
       files.push({ file: path, status: "written" });
     }
+    prune(
+      folder,
+      bundle.files.map(({ path }) => path),
+    );
   }
   return { files, errors };
 }

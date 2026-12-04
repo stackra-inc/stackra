@@ -7,9 +7,7 @@
  * Runtime: node
  * Governing contract: ADR 0515 (decision 5); the console line's `DEV_SIGN_IN.fragment` (templates/console).
  */
-
-/** The fragment key the console line reads (`DEV_SIGN_IN.fragment` in templates/console). */
-const FRAGMENT = "stackra-dev-code";
+import { STACKRA_DEV_SIGN_IN } from "#node/dev-surface/constants/stackra-dev-sign-in.constant";
 
 /**
  * The console URL that signs the developer in: the code in the fragment, which the browser never sends to a server.
@@ -18,5 +16,7 @@ const FRAGMENT = "stackra-dev-code";
  * consoleSignInUrl("http://127.0.0.1:3710/", "abc"); // "http://127.0.0.1:3710/#stackra-dev-code=abc"
  */
 export function consoleSignInUrl(origin: string, code: string | undefined): string {
-  return code === undefined ? origin : `${origin}#${FRAGMENT}=${encodeURIComponent(code)}`;
+  return code === undefined
+    ? origin
+    : `${origin}#${STACKRA_DEV_SIGN_IN.fragment}=${encodeURIComponent(code)}`;
 }
