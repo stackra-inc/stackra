@@ -13,7 +13,7 @@ import type { RunwayValueSource } from "#core/enums/runway-value-source.enum";
 export type ResolvedEntry = {
   /** The keys from the top of the document to the value; a key may hold a dot (`queue.broker`), so not joined. */
   readonly path: readonly string[];
-  /** The value. */
+  /** The resolved leaf value itself: a scalar, an array or an empty object. */
   readonly value: unknown;
   /** The layer it came from. */
   readonly source: RunwayValueSource;

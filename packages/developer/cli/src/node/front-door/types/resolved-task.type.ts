@@ -9,7 +9,7 @@
 
 /** What a task runs, and where that came from. */
 export type ResolvedTask = {
-  /** The program. */
+  /** The program the task starts (`pnpm`, `vitest`, an app's own tool). */
   readonly command: string;
 
   /** Its arguments, before the words given after `--`. */

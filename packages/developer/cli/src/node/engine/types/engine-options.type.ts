@@ -18,10 +18,10 @@ export type EngineOptions = {
   /** The home folder (`os.homedir()`). */
   readonly home?: string;
 
-  /** `process.platform`. */
+  /** The operating system the engine is chosen for (`process.platform`). */
   readonly platform?: string;
 
-  /** `process.arch`. */
+  /** The processor architecture the engine is chosen for (`process.arch`). */
   readonly arch?: string;
 
   /** The pinned version (`ENGINE_VERSION`). */
@@ -30,7 +30,7 @@ export type EngineOptions = {
   /** The pinned checksums (`ENGINE_CHECKSUMS`). */
   readonly checksums?: Readonly<Record<string, Readonly<Partial<Record<EngineTarget, string>>>>>;
 
-  /** `fetch`. */
+  /** The HTTP client that downloads the engine archive (the global `fetch`). */
   readonly fetch?: (
     url: string,
     init: { readonly headers: Record<string, string>; readonly signal: AbortSignal },

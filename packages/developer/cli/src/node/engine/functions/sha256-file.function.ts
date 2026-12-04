@@ -15,15 +15,29 @@ import type { FileHandle } from "node:fs/promises";
 const CHUNK = 1024 ** 2;
 
 /**
- * The file's SHA-256.
+ * The SHA-256 of an open file, read asynchronously from byte 0; the handle stays open for the caller.
+ *
+ * @param file - an open handle (the downloaded archive, hashed and then unpacked from the same handle).
+ * @example
+ * await sha256File(handle); // "1c57b1fd…"
+ */
+export function sha256File(file: FileHandle): Promise<string>;
+/**
+ * The SHA-256 of a file at a path, read synchronously; a symbolic link is refused (`O_NOFOLLOW`).
+ *
+ * @param file - a path (the cached engine binary, checked before its first use in a process).
+ * @example
+ * sha256File("/home/ana/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "9f86…"
+ */
+export function sha256File(file: string): string;
+/**
+ * The file's SHA-256 in lowercase hex, from a handle (a promise) or a path (a string), in 1 MiB pieces.
  *
  * @param file - an open handle (read from its start, asynchronously) or a path (read synchronously, links refused).
  * @example
  * await sha256File(handle); // "1c57b1fd…"
  * sha256File("/home/ana/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "9f86…"
  */
-export function sha256File(file: FileHandle): Promise<string>;
-export function sha256File(file: string): string;
 export function sha256File(file: FileHandle | string): Promise<string> | string {
   const hash = createHash("sha256");
   const buffer = Buffer.alloc(CHUNK);

@@ -11,14 +11,6 @@ import { readdirSync, statSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
 /**
- * The source files under `folder`.
- *
- * @param folder - the folder to walk.
- * @param skip - folder names to leave out besides the tool folders.
- * @example
- * sourceFiles("apps/console", ["__tests__"]); // ["apps/console/src/main.ts", ...]
- */
-/**
  * Whether `entry` is a file gen can read: a regular file, or a link whose target is one. A broken link, a link to a
  * folder and any other entry are left out, so a scan never crashes on them (review M4 of plan item V2).
  */
@@ -32,6 +24,14 @@ function readable(folder: string, entry: Dirent): boolean {
   }
 }
 
+/**
+ * The source files under `folder`, sorted by name at each level and walked depth first.
+ *
+ * @param folder - the folder to walk.
+ * @param skip - folder names to leave out besides the tool folders.
+ * @example
+ * sourceFiles("apps/console", ["__tests__"]); // ["apps/console/src/main.ts", ...]
+ */
 export function sourceFiles(folder: string, skip: readonly string[] = []): string[] {
   return (
     readdirSync(folder, { withFileTypes: true })

@@ -9,4 +9,10 @@
  */
 
 /** The address and port of a Stackra line's console in development. */
-export const STACKRA_LINE_DEV = { host: "127.0.0.1", port: 3710 } as const;
+export const STACKRA_LINE_DEV = {
+  /** The loopback address the console listens on; the one-time sign-in code is refused on any other address. */
+  host: "127.0.0.1",
+
+  /** The console's default port, the same one the line's own `pnpm dev` uses (templates/console). */
+  port: 3710,
+} as const;
