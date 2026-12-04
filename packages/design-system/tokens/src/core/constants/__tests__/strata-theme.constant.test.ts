@@ -14,15 +14,20 @@
  *            critically damped springs that settle without a bounce.
  *          - The native form takes Strata's colours, corners and motion and keeps the stackra theme's native type
  *            sizes, control heights and touch target (ADR 0537 decision 9).
- *          - The two stylesheets equal their committed files byte for byte; `vitest run -u` writes them.
+ *          - The two stylesheets equal their committed files byte for byte; `vitest run -u` writes them. An app's
+ *            `@stackra/tokens/themes/strata/{web,native}.css` import resolves to them through the package exports.
  * Boundary: in-memory themes and the generated stylesheets in assets/public/themes/strata; contrast is computed from
  *          the oklch values through sRGB, as the package's own `oklchToHex` and `contrastRatio` do.
  * Runtime: node
  * Governing contract: ADR 0537 (decisions 2, 3, 4, 6 and 9); ADR 0520 (the champagne core stays at its values); ADR
  *          0501 (tokens v2); ADR 0022 (test placement).
  */
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+
 import type { ColorToken } from "#contracts/types/color-token.type";
 import { STRATA_CONTRAST_PAIRS } from "#core/constants/strata-contrast-pairs.constant";
+import { InvalidThemeError } from "#core/errors/invalid-theme.error";
 import { STRATA_NATIVE_THEME } from "#core/constants/strata-native-theme.constant";
 import { STRATA_THEME } from "#core/constants/strata-theme.constant";
 import { STACKRA_THEME } from "#core/constants/stackra-theme.constant";
@@ -303,7 +308,15 @@ describe("STRATA_THEME", () => {
     const partial = Object.fromEntries(
       Object.entries(STRATA_THEME.palette).filter(([name]) => name !== "action"),
     );
-    expect(() => defineTheme({ ...STRATA_THEME, palette: partial })).toThrow(/action roles/);
+    // defineTheme throws InvalidThemeError ("invalid_theme") and lists what is wrong in `problems`.
+    let problems: readonly string[] = [];
+    try {
+      defineTheme({ ...STRATA_THEME, palette: partial });
+    } catch (error) {
+      expect(error).toBeInstanceOf(InvalidThemeError);
+      problems = (error as InvalidThemeError).problems;
+    }
+    expect(problems.some((problem) => problem.includes("action roles"))).toBe(true);
   });
 
   it("puts focus on core-strong and keeps the six core roles at ADR 0520's values", () => {
@@ -448,7 +461,7 @@ describe("STRATA_THEME", () => {
     expect(tokens.controlHeight).toEqual({ sm: 28, md: 32, lg: 40 });
     expect(tokens.sizes["table-header"]).toBe(32);
     expect(tokens.sizes["app-header"]).toBe(48);
-    // The web grid is the stackra theme's 4px unit, and a coarse pointer is held to 44px by every theme (step 3).
+    // The web grid is the stackra theme's 4px unit, and a coarse pointer is held to 44px by the line look (step 3).
     expect(layout.spacing).toBe(STACKRA_THEME.layout.spacing);
   });
 
@@ -569,6 +582,20 @@ describe("STRATA_THEME", () => {
     expect(STRATA_THEME.haptics).toEqual(STACKRA_THEME.haptics);
     expect(STRATA_THEME.locale).toEqual(STACKRA_THEME.locale);
   });
+});
+
+describe("the package's themes/strata entry points", () => {
+  // The package resolves its own name through its `exports` map (`./themes/*`), as an app's import does.
+  const require = createRequire(import.meta.url);
+
+  it.each(["web.css", "native.css"])(
+    "resolves @stackra/tokens/themes/strata/%s to a committed file",
+    (file) => {
+      const path = require.resolve(`@stackra/tokens/themes/strata/${file}`);
+      expect(path.endsWith(`/assets/public/themes/strata/${file}`)).toBe(true);
+      expect(existsSync(path)).toBe(true);
+    },
+  );
 });
 
 describe("themes/strata/web.css", () => {
