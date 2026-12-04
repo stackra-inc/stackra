@@ -5,13 +5,16 @@
  *          and package manager (each also a flag; `--yes` takes every default; without a terminal nothing is asked),
  *          fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's version, or `--starter
  *          <dir|tgz>`), runs the doctor for what the profile needs, writes the profile's files under the chosen
- *          names, installs, runs `stackra gen` and shows what it wrote as a tree, each step a task, type-checks and tests, makes the
+ *          names, starts the git repository BEFORE the install (so the install's hook step finds `.git` and the app
+ *          has its git hooks on day one; when the install left none, it runs the app's own `lefthook install`),
+ *          installs, runs `stackra gen` and shows what it wrote as a tree, each step a task, type-checks and tests, makes the
  *          first commit and prints the next steps.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step.
  * Runtime: node
- * Governing contract: ADR 0515; STA-1952 spec User Story 1, FR-001 to FR-013; STA-1730 (the console create flow).
+ * Governing contract: ADR 0515; STA-1952 spec User Story 1, FR-001 to FR-013; STA-1730 (the console create flow);
+ *                     STA-2877 plan item A27 (`git init` before the install, lessons L52, L82 and L128).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -21,6 +24,7 @@ import { tarballSpecs } from "@stackra/console/node";
 import { Str } from "@stackra/validation";
 
 import { genTree } from "#node/create/functions/gen-tree.function";
+import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
@@ -39,6 +43,16 @@ const SCOPE = /^@[a-z0-9][a-z0-9-._~]*$/;
 
 /** The published starter. */
 const STARTER = "@stackra/starter";
+
+/** The config files lefthook reads, any one of which means the app's git hooks come from lefthook. */
+const LEFTHOOK_CONFIGS = [
+  "lefthook.yml",
+  "lefthook.yaml",
+  ".lefthook.yml",
+  ".lefthook.yaml",
+  "lefthook.json",
+  "lefthook.toml",
+];
 
 /** Creates a new Stackra app. */
 export class CreateCommand extends Command({
@@ -108,8 +122,11 @@ export class CreateCommand extends Command({
   @Option({ description: "Type-check and test after gen (--no-check to skip)" })
   check = true;
 
-  /** Make the first commit. */
-  @Option({ description: "git init and the first commit (--no-git to skip)" })
+  /** Start the repository and make the first commit. */
+  @Option({
+    description:
+      "git init before the install (so the git hooks go in) and the first commit (--no-git to skip)",
+  })
   git = true;
 
   /** Creates the app and returns what it made. */
@@ -212,9 +229,45 @@ export class CreateCommand extends Command({
     // A failed step ends the run and its task shows the tail of the step's output (the process port's detail).
     const step = (command: string, args: readonly string[]) =>
       io.process.run(command, args, { cwd: directory });
+
+    // The repository comes first (A27): the install's hook step (lefthook's postinstall, the app's `prepare`) only
+    // writes the git hooks when `.git` exists, and the app's own script tests (`test-tiers`) read `git ls-files`. A
+    // machine without git still gets its app: the failure is a warning, as the commit's is.
+    let gitStarted = false;
+    if (this.git) {
+      try {
+        await io.output.task("Starting the git repository", () => step("git", ["init", "-q"]));
+        gitStarted = true;
+      } catch (error) {
+        io.output.warn(
+          `the folder is ready but not a git repository: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    // The app's git hooks come from lefthook when it ships a lefthook config.
+    const lefthook = LEFTHOOK_CONFIGS.some((path) => files.has(path));
+    let hooks = !lefthook;
+
     let generated: string[] = [];
     if (this.install) {
       await io.output.task(`Installing with ${pm}`, () => step(pm, ["install"]));
+      if (gitStarted && lefthook) {
+        hooks = gitHooksInstalled(directory);
+        // The install normally wrote them; when it did not (a `prepare` without the hook step, a dependency built
+        // before `.git` existed), the app's own hook install puts them in. A failure leaves the app usable: it is
+        // a warning and the next steps name the command.
+        if (!hooks)
+          try {
+            await io.output.task("Installing the git hooks", () =>
+              step(pm, ["exec", "lefthook", "install"]),
+            );
+            hooks = gitHooksInstalled(directory);
+          } catch (error) {
+            io.output.warn(
+              `the git hooks are not installed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+      }
       const wrote = await io.output.task("Running stackra gen", () =>
         step(pm, ["exec", "stackra", "gen"]),
       );
@@ -227,10 +280,10 @@ export class CreateCommand extends Command({
       }
     }
 
-    if (this.git) {
+    if (gitStarted) {
       try {
+        // The hooks run on this commit when the install put them in, so they see the app exactly as `create` left it.
         await io.output.task("Making the first commit", async () => {
-          await step("git", ["init", "-q"]);
           await step("git", ["add", "-A"]);
           await step("git", ["commit", "-q", "-m", "chore: create the app with stackra create"]);
         });
@@ -245,6 +298,7 @@ export class CreateCommand extends Command({
       [
         `cd ${this.directory}`,
         ...(this.install ? [] : [`${pm} install`, `${pm} exec stackra gen`]),
+        ...(this.install && gitStarted && !hooks ? [`${pm} exec lefthook install`] : []),
         `${pm} dev`,
         "stackra doctor        # what the machine still needs",
         "https://docs.stackra.figentra.com",
@@ -252,7 +306,17 @@ export class CreateCommand extends Command({
       "info",
       "Next",
     );
-    return { directory, name, scope, edition, profile: this.profile, files: files.size, generated };
+    return {
+      directory,
+      name,
+      scope,
+      edition,
+      profile: this.profile,
+      files: files.size,
+      generated,
+      git: gitStarted,
+      hooks,
+    };
   }
 
   /** The starter: `--starter`, else the registry's at the CLI's version, else its latest. */

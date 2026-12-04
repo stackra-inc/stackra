@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `CreateCommand` on the console: its steps run through the process port as tasks, gen's summary
- *          is drawn as a tree, and a failed step stops the run and shows the tail of its output.
+ *          is drawn as a tree, and a failed step stops the run and shows the tail of its output; the repository starts
+ *          before the install, so the app has its git hooks after `create` (A27).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan item A27.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,6 +19,9 @@ import { CreateCommand } from "#node/commands/create.command";
 
 const encoder = new TextEncoder();
 
+/** Files a test adds to the stub starter, by path; cleared before each test. */
+const extra = vi.hoisted(() => new Map<string, string>());
+
 vi.mock("#node/create/functions/read-starter.function", () => ({
   readStarter: () =>
     new Map<string, Uint8Array>([
@@ -26,13 +30,43 @@ vi.mock("#node/create/functions/read-starter.function", () => ({
         encoder.encode("version: 1\nrename: []\nprofiles:\n  minimal:\n    include: ['*']\n"),
       ],
       ["package.json", encoder.encode('{"name":"acme"}')],
+      ...[...extra].map(([path, body]): [string, Uint8Array] => [path, encoder.encode(body)]),
     ]),
 }));
+
+/**
+ * The scripted runner, plus what git and lefthook leave on disk: `git init` makes `.git/hooks` with a sample, and
+ * `hookLine` writes a hook only when `.git` already exists, as lefthook's install does.
+ */
+class HookingProcessRunner extends MemoryProcessRunnerDriver {
+  constructor(private readonly hookLine: string) {
+    super();
+  }
+
+  override async run(
+    command: string,
+    args: readonly string[],
+    options: Parameters<MemoryProcessRunnerDriver["run"]>[2],
+  ) {
+    const result = await super.run(command, args, options);
+    const line = [command, ...args].join(" ");
+    const hooks = join(options.cwd, ".git", "hooks");
+    if (line === "git init -q") {
+      mkdirSync(hooks, { recursive: true });
+      writeFileSync(join(hooks, "pre-commit.sample"), "");
+    }
+    if (line === this.hookLine && existsSync(join(options.cwd, ".git")))
+      for (const hook of ["pre-commit", "commit-msg", "pre-push"])
+        writeFileSync(join(hooks, hook), "#!/bin/sh\n");
+    return result;
+  }
+}
 
 let root: string;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "stackra-create-"));
+  extra.clear();
 });
 
 afterEach(() => {
@@ -41,9 +75,28 @@ afterEach(() => {
 
 const argv = ["create", "app", "--starter", "starter", "--yes", "--no-doctor"];
 
+/** A runner for an app with a lefthook config, where `hookLine` is the step that writes the hooks. */
+const hooking = (hookLine: string) =>
+  new HookingProcessRunner(hookLine)
+    .on("git init -q")
+    .on("pnpm install")
+    .on("pnpm exec lefthook install")
+    .on("pnpm exec stackra gen")
+    .on("pnpm run typecheck")
+    .on("pnpm run test")
+    .on("git add -A")
+    .on("git commit -q -m chore: create the app with stackra create");
+
+/** The hooks in the created app's repository, git's samples left out. */
+const hooksOf = () =>
+  readdirSync(join(root, "app", ".git", "hooks"))
+    .filter((file) => !file.endsWith(".sample"))
+    .sort();
+
 describe("CreateCommand", () => {
   it("runs install, gen, type-check and tests as process steps and draws gen's files as a tree", async () => {
     const process = new MemoryProcessRunnerDriver()
+      .on("git init -q")
       .on("pnpm install")
       .on("pnpm exec stackra gen", {
         output:
@@ -51,17 +104,16 @@ describe("CreateCommand", () => {
       })
       .on("pnpm run typecheck")
       .on("pnpm run test")
-      .on("git init -q")
       .on("git add -A")
       .on("git commit -q -m chore: create the app with stackra create");
     const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
     expect(result.exitCode).toBe(0);
     expect(process.calls.map((call) => call.line)).toEqual([
+      "git init -q",
       "pnpm install",
       "pnpm exec stackra gen",
       "pnpm run typecheck",
       "pnpm run test",
-      "git init -q",
       "git add -A",
       "git commit -q -m chore: create the app with stackra create",
     ]);
@@ -73,14 +125,57 @@ describe("CreateCommand", () => {
 
   it("stops at a failed step and shows the tail of its output", async () => {
     const process = new MemoryProcessRunnerDriver()
+      .on("git init -q")
       .on("pnpm install")
       .on("pnpm exec stackra gen", { code: 1, output: "gen exploded: no such member\n" });
     const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
     expect(result.exitCode).toBe(1);
     expect(`${result.stdout}${result.stderr}`).toContain("gen exploded: no such member");
     expect(process.calls.map((call) => call.line)).toEqual([
+      "git init -q",
       "pnpm install",
       "pnpm exec stackra gen",
     ]);
+  });
+
+  it("starts the repository before the install, so the install's hook step finds .git (A27, L128)", async () => {
+    extra.set("lefthook.yml", "pre-commit:\n  jobs: []\n");
+    const process = hooking("pnpm install");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(process.calls.map((call) => call.line)).toEqual([
+      "git init -q",
+      "pnpm install",
+      "pnpm exec stackra gen",
+      "pnpm run typecheck",
+      "pnpm run test",
+      "git add -A",
+      "git commit -q -m chore: create the app with stackra create",
+    ]);
+    // The install wrote them, so the first commit runs them and nothing else had to.
+    expect(hooksOf()).toEqual(["commit-msg", "pre-commit", "pre-push"]);
+    expect(result.stdout).not.toContain("lefthook install");
+  });
+
+  it("runs the app's own hook install when the install left no hooks", async () => {
+    extra.set("lefthook.yml", "pre-commit:\n  jobs: []\n");
+    const process = hooking("pnpm exec lefthook install");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(process.calls.map((call) => call.line).slice(0, 3)).toEqual([
+      "git init -q",
+      "pnpm install",
+      "pnpm exec lefthook install",
+    ]);
+    expect(hooksOf()).toEqual(["commit-msg", "pre-commit", "pre-push"]);
+  });
+
+  it("names the hook install in the next steps when it could not put the hooks in", async () => {
+    extra.set("lefthook.yml", "pre-commit:\n  jobs: []\n");
+    const process = hooking("never");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(hooksOf()).toEqual([]);
+    expect(result.stdout).toContain("pnpm exec lefthook install");
   });
 });
