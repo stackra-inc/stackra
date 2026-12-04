@@ -7,14 +7,16 @@
  *          <dir|tgz>`), runs the doctor for what the profile needs, writes the profile's files under the chosen
  *          names, starts the git repository BEFORE the install (so the install's hook step finds `.git` and the app
  *          has its git hooks on day one; when the install left none, it runs the app's own `lefthook install`),
- *          installs, runs `stackra gen` and shows what it wrote as a tree, each step a task, type-checks and tests, makes the
+ *          installs, formats what it wrote with the app's own `format` script (a renamed name must not break a
+ *          table's alignment, so the app passes its own `format:check` with no edit), runs `stackra gen` and shows what it wrote as a tree, each step a task, type-checks and tests, makes the
  *          first commit and prints the next steps.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step.
  * Runtime: node
  * Governing contract: ADR 0515; STA-1952 spec User Story 1, FR-001 to FR-013; STA-1730 (the console create flow);
- *                     STA-2877 plan item A27 (`git init` before the install, lessons L52, L82 and L128).
+ *                     STA-2877 plan items A27 (`git init` before the install, lessons L52, L82 and L128) and
+ *                     A13 (`create` formats what it writes, lesson L21).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -26,6 +28,7 @@ import { Str } from "@stackra/validation";
 import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
+import { rootScripts } from "#node/create/functions/root-scripts.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
 import { starterWorkspace } from "#node/create/functions/starter-workspace.function";
@@ -248,6 +251,7 @@ export class CreateCommand extends Command({
     const lefthook = LEFTHOOK_CONFIGS.some((path) => files.has(path));
     let hooks = !lefthook;
 
+    const scripts = rootScripts(files);
     let generated: string[] = [];
     if (this.install) {
       await io.output.task(`Installing with ${pm}`, () => step(pm, ["install"]));
@@ -268,6 +272,10 @@ export class CreateCommand extends Command({
             );
           }
       }
+      // The rename changed names inside tables and wrapped lines: the app's own formatter, with the app's own config,
+      // puts them right before gen runs and before the first commit's format hook looks (A13, L21).
+      if (scripts.has("format"))
+        await io.output.task("Formatting the files", () => step(pm, ["run", "format"]));
       const wrote = await io.output.task("Running stackra gen", () =>
         step(pm, ["exec", "stackra", "gen"]),
       );
@@ -297,7 +305,13 @@ export class CreateCommand extends Command({
     io.output.note(
       [
         `cd ${this.directory}`,
-        ...(this.install ? [] : [`${pm} install`, `${pm} exec stackra gen`]),
+        ...(this.install
+          ? []
+          : [
+              `${pm} install`,
+              ...(scripts.has("format") ? [`${pm} run format`] : []),
+              `${pm} exec stackra gen`,
+            ]),
         ...(this.install && gitStarted && !hooks ? [`${pm} exec lefthook install`] : []),
         `${pm} dev`,
         "stackra doctor        # what the machine still needs",

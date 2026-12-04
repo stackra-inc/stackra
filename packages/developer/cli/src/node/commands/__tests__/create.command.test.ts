@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: unit tests of `CreateCommand` on the console: its steps run through the process port as tasks, gen's summary
  *          is drawn as a tree, and a failed step stops the run and shows the tail of its output; the repository starts
- *          before the install, so the app has its git hooks after `create` (A27).
+ *          before the install, so the app has its git hooks after `create` (A27); the app's own formatter runs over
+ *          what `create` wrote (A13).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan item A27.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27 and A13.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -136,6 +137,41 @@ describe("CreateCommand", () => {
       "pnpm install",
       "pnpm exec stackra gen",
     ]);
+  });
+
+  it("formats what it wrote with the app's own format script before gen and the first commit (A13, L21)", async () => {
+    extra.set(
+      "package.json",
+      '{"name":"acme","scripts":{"format":"oxfmt --write .","format:check":"oxfmt --check ."}}',
+    );
+    const process = new MemoryProcessRunnerDriver()
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm run format")
+      .on("pnpm exec stackra gen")
+      .on("pnpm run typecheck")
+      .on("pnpm run test")
+      .on("git add -A")
+      .on("git commit -q -m chore: create the app with stackra create");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(process.calls.map((call) => call.line)).toEqual([
+      "git init -q",
+      "pnpm install",
+      "pnpm run format",
+      "pnpm exec stackra gen",
+      "pnpm run typecheck",
+      "pnpm run test",
+      "git add -A",
+      "git commit -q -m chore: create the app with stackra create",
+    ]);
+    // Without the install there is no formatter yet, so the next steps name it.
+    const bare = await runCommandForTest([CreateCommand], [...argv, "--no-install", "--no-git"], {
+      process: new MemoryProcessRunnerDriver(),
+      cwd: join(root, "bare"),
+    });
+    expect(bare.exitCode).toBe(0);
+    expect(bare.stdout).toMatch(/pnpm install[\s\S]*pnpm run format[\s\S]*pnpm exec stackra gen/);
   });
 
   it("starts the repository before the install, so the install's hook step finds .git (A27, L128)", async () => {
