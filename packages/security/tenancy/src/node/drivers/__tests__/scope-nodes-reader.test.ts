@@ -8,7 +8,7 @@
  *          one fails here until the ADR names it; and no file in an `actions/`, `queries/` or `listeners/` folder names
  *          the port, except the one exception the amendment names.
  * Boundary: test only; reads the repository's `packages/` sources with node:fs (no `node_modules`, `dist`, `.stackra`,
- *           `__tests__` or `*.test.*` file), never a database.
+ *           `.cache`, `__tests__` or `*.test.*` file), never a database.
  * Runtime: node (vitest)
  * Governing contract: ADR 0239 (amendment of 2026-11-07); ADR 0327 (decision 8); ADR 0022 (test placement).
  */
@@ -24,7 +24,9 @@ const OWNER = "packages/security/scope/";
 const DRIVER = "packages/security/tenancy/src/node/drivers/call-isolation.driver.ts";
 /** The audit's platform list, which names the table with its reason and reads nothing (ADR 0239 amendment, item 2). */
 const AUDIT = "packages/data/database/src/testing/constants/platform-tables.constant.ts";
-const SKIPPED = new Set(["node_modules", "dist", ".stackra", "__tests__", ".turbo"]);
+// `.cache` holds generated output (gen's golden cache), not source; another package's test rewrites it while this
+// scan runs, so reading it raced (ENOENT) under parallel turbo runs.
+const SKIPPED = new Set(["node_modules", "dist", ".stackra", "__tests__", ".turbo", ".cache"]);
 const SOURCE = /\.(?:ts|tsx|mts|mjs|sql)$/;
 const TABLE = /\bscope_nodes\b|\bScopeNodeModel\b|\bScopeNodeService\b|\bPostgresScopeTreeDriver\b/;
 const PORT = /\bScopeTree\b/;
