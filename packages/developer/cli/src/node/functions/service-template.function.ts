@@ -6,7 +6,8 @@
  *          the `./assets/*` export, `@stackra/app` and `@stackra/container` for the generated server entry and
  *          Encore app, the other `@stackra/*` at `options.stackraVersion`, scripts that call `stackra <task>`),
  *          tsconfig.json (the `service` preset), turbo.jsonc, `stackra.config.ts` with one `defineService({ area })`,
- *          `runway.yaml` (version 3, nothing required yet), `assets/.gitkeep`, README.md, AGENTS.md and CHANGELOG.md,
+ *          `runway.yaml` (the editor schema line, `version: 3`, `environments: {}` and a commented example; nothing
+ *          defaulted into it, A55), `assets/.gitkeep`, README.md, AGENTS.md and CHANGELOG.md,
  *          the root module `src/<name>.module.ts` and its one passing test (`createTestingModule`). With `data`: the
  *          database test peers, `@stackra/testing`, `test:int`, and one example module `src/modules/notes/` (a model,
  *          its migration, a unit test on PGlite and one `.int.test.ts`). No `main.ts`, Encore file or tool config:
@@ -71,6 +72,63 @@ function rootModuleTest({ name, pascal, packageName }: TemplateOptions): string 
     "    await app.close();",
     "  });",
     "});",
+    "",
+  ].join("\n");
+}
+
+/**
+ * The member `runway.yaml` of a new service: the owner's minimal form (2026-12-04, "no default values or preset!
+ * empty!", plan item A55). It writes only what the service schema requires, `version` and `environments: {}`, and
+ * leaves every other key to the root runway's defaults and to what gen derives; `requires: {}` and `secrets: []`
+ * were noise, since every reader treats an absent key as empty. The first line is the editor's schema: the copy
+ * `@stackra/runway` ships, two folders up because the file is `services/<name>/runway.yaml`, so it matches the
+ * installed version and works offline. The example stays a comment, so the file states no value by default.
+ * The template's `services/example/runway.yaml` is this text for its own package name; the test holds both to
+ * one fixture.
+ *
+ * @param packageName - the member's npm name, named in the Purpose line.
+ * @example
+ * memberRunway("@acme/service-orders").split("\n")[0];
+ * // "# yaml-language-server: $schema=../../node_modules/@stackra/runway/schema/service.json"
+ */
+function memberRunway(packageName: string): string {
+  return [
+    "# yaml-language-server: $schema=../../node_modules/@stackra/runway/schema/service.json",
+    "# Stackra file contract:",
+    `# Purpose: what ${packageName} needs at runtime beyond what gen derives and`,
+    "#          what the root runway's defaults give every service (runway v3, ADR 0296).",
+    "# Boundary: only what this service needs beyond those defaults: a dedicated resource with its",
+    "#           reason, secret NAMES and per-environment sizes. Never a secret value: values come",
+    "#           from your secret store through runway (ADR 0173, ADR 0525).",
+    "# Runtime: node (`stackra validate`, `stackra gen` and the runway commands read it)",
+    "# Governing contract: ADR 0296 (decision 1).",
+    "",
+    "# The runway file format; Stackra reads only format 3.",
+    "version: 3",
+    "# The one key the schema requires, even when it is empty.",
+    "environments: {}",
+    "",
+    "# Everything not written here comes from the root runway's defaults and from what `stackra gen`",
+    "# derives: every service gets its Postgres database without an entry, for example. When this",
+    "# service needs more, add only that. An example: a dedicated cache with its reason, one secret",
+    "# (its name only, never its value) and bigger production sizes. `stackra validate` refuses a",
+    "# `valkey` requirement unless some environment's `config.cache.driver` is `valkey`.",
+    "#",
+    "# requires:",
+    "#   cache:",
+    "#     engine: valkey",
+    "#     dedicated: true",
+    "#     reason: price snapshots need their own eviction policy",
+    "# secrets:",
+    "#   - PRICING_API_KEY",
+    "# environments:",
+    "#   production:",
+    "#     database:",
+    "#       poolBudget: 40",
+    "#       extensions: [pg_trgm]",
+    "#     cache:",
+    "#       memoryMb: 2048",
+    "#       eviction: allkeys-lru",
     "",
   ].join("\n");
 }
@@ -200,20 +258,7 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
         "",
       ].join("\n"),
     },
-    {
-      path: "runway.yaml",
-      content: [
-        "# Stackra file contract:",
-        `# Purpose: what ${packageName} needs at runtime beyond what gen derives (runway v3, ADR 0296).`,
-        "# Boundary: names and sizes only; secret values come from your secret store through runway (ADR 0525).",
-        "# Governing contract: ADR 0296 (decision 1).",
-        "version: 3",
-        "requires: {}",
-        "secrets: []",
-        "environments: {}",
-        "",
-      ].join("\n"),
-    },
+    { path: "runway.yaml", content: memberRunway(packageName) },
     { path: "assets/.gitkeep", content: "" },
     { path: `src/${name}.module.ts`, content: rootModule(options) },
     { path: `src/__tests__/${name}.module.test.ts`, content: rootModuleTest(options) },
