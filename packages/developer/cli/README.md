@@ -7,7 +7,7 @@ Purpose: the package's reader guide: the `stackra` binary, its commands (gen's t
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0294; ADR 0260; ADR 0349 (member names); ADR 0453 (add,
-                    publish).
+                    publish); amendment 2026-12-04 item A45 (the front door).
 -->
 
 The `stackra` binary (ADR 0083, ADR 0282 decision 3). It runs gen, runs each member's tools against the configs gen
@@ -197,6 +197,67 @@ whose name is not `@<scope>/<kind>-<name>` for its kind (or is, for a package), 
 `agent.md` (agent); then it runs `pnpm publish --registry <registry>`. Only the release workflow publishes, with the
 token of its OIDC exchange (ADR 0453 decision 6); the registry Worker runs the licence and provenance checks.
 
+## The front door: tasks, `x` and the launcher
+
+`stackra` is the one command of a created app (A45 of the 2026-12-04 amendment): it wraps tasks, not tools.
+
+| Task                                   | Runs at the workspace root (default)                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `stackra install` (`i`)                | `pnpm install` (pnpm then runs the app's `prepare` script: git hooks, MCP sync)                        |
+| `stackra build`, `typecheck`, `lint`, `test` | `turbo run <task>` at the root; in a member, the member tool command as before                   |
+| `stackra test:int`, `test:coverage`, `test:e2e`, `clean` | `turbo run <task>`                                                                  |
+| `stackra lint:root`                    | `oxlint -c .oxlintrc.jsonc --no-error-on-unmatched-pattern .github/scripts .agents .opencode`          |
+| `stackra format`, `format:check`       | `oxfmt --write .`, `oxfmt --check .`                                                                  |
+| `stackra spell`                        | `cspell lint --no-progress --dot --gitignore "**/*.{md,mdx,ts,…,toml}"`                                |
+| `stackra secrets-scan`                 | `gitleaks git . --config .gitleaks.toml --no-banner --redact`                                         |
+| `stackra check`, `verify`              | the quality gate (below); `verify` adds the tests                                                     |
+
+Every task prints the exact command line before it runs it (`$ turbo run test`) and exits with the tool's own code.
+A task takes no flag of its own: arguments for the tool go after `--` (`stackra test -- --filter=api`), and a flag
+before `--` is a usage error. The tool comes from the workspace root's own `node_modules/.bin` and nowhere else: not a
+parent folder, not a global install, not the system `PATH`. When it is missing, the task says so in one line and exits
+127 (`stackra install` fixes it). The two exceptions are toolchain binaries the app pins outside its packages: `pnpm`
+(`packageManager`) and `gitleaks` (`mise.toml`) come from the system `PATH`.
+
+The tool behind a wrapper task is a default: an app replaces it in its root `package.json` with
+`"stackra": { "tasks": { "format": ["biome", "format", "--write", "."] } }` (a list of words, the program first; no
+shell). Only the wrapper tasks read it: `build`, `typecheck`, `lint` and `test` at the root always run `turbo run
+<task>`, and a name that is no task (`start`, `dev`) has no override. The program must be a tool name in the root's
+`node_modules/.bin`: a path, `stackra` itself (in any case, or a link or shim to it), a shell, `env` and the script
+runners (`node -e`, `npx`) are refused. That narrows the override but cannot close it, because an installed tool that
+starts other programs (`cross-env`, `tsx`) can still start anything. So an agent's rules must treat an edit to
+`stackra.tasks` in the root `package.json` as "ask", like an edit to a member's scripts.
+
+The other root scripts already have a command: `dev`, `gen` (and `gen --check`), `validate`, `new`, `structure`,
+`doctor` and `db migrate|seed|diff`. Because the tasks are commands, none depends on `pnpm <name>` reaching a script
+(`pnpm doctor` and `pnpm sbom` are pnpm's own commands, L103).
+
+`stackra x <tool> [-- arguments]` is the escape hatch: it runs a tool the app installed, by its bin name, from the
+app's own `node_modules/.bin` (a member's first, then up to the workspace root), exactly as typed, in the directory it
+was typed in. It never falls back to `PATH`, a global install or a download, and refuses a name that is a path or
+starts with `-`. It also refuses the CLI itself, judged by the file and not only the name typed (`Stackra` on a
+case-insensitive disk, a link or a shim into `@stackra/cli`): run a command by its own name, so permission rules see
+it. A `.bin` entry that is a link is followed wherever the package manager pointed it. Be clear about what `x` is: a
+general program runner. A runner tool (`stackra x cross-env -- <anything>`) can start any program, Stackra commands
+included, so an agent's settings must keep `stackra x` under "ask". The agent guard, not `x`, is what stops a deploy.
+
+**The launcher.** Install the CLI once outside any app (`npm install -g @stackra/cli`), or run it once with
+`pnpm dlx @stackra/cli create my-app`. Inside an app that installed its own `@stackra/cli`, the global `stackra` hands
+the whole command line to that pinned copy (and says so on standard error when the versions differ). It looks for that
+copy only up to the app's root: the nearest folder with `pnpm-workspace.yaml`, or with a `package.json` that pins
+`@stackra/cli`. A stray copy in a parent or home folder is never used, and outside any app the launcher runs its own
+copy, so `stackra create` works from anywhere. An app that pins the CLI but has not installed it gets no silent stand-in:
+only `stackra install` (`i`), help and `--version` run, and every other command stops with one line that says to run
+`stackra install`. A copy whose `bin` points outside its package folder is refused the same way. `STACKRA_DELEGATED=1`
+forces the launcher's own copy (the delegated child carries it, so two copies never loop).
+
+**Windows** runs Stackra through WSL2. The CLI starts tools without a shell, so the `.cmd` shims a native Windows
+`node_modules/.bin` holds do not start (exit 127); inside WSL2 the POSIX shims run as on Linux and macOS.
+
+`stackra`, `stackra --help` and `stackra help` print the commands grouped as Tasks, Tools, Project and More commands;
+help never starts a command (`stackra <command> --help` included). Hidden commands are left out, as the console leaves
+them out of every list and suggestion. `stackra --help --json` is the full list.
+
 ## The quality gate
 
 `stackra check` runs the same way in core, in every product, in lefthook and in CI. Phases, in order: `config`,
@@ -214,6 +275,12 @@ repository reports `skipped (not installed)`.
 Flags: `--fix` (oxfmt writes, oxlint autofixes, `stackra gen` writes, then each checks again), `--affected` (only the
 files changed since `--base`, default `origin/main`, plus staged, unstaged and untracked ones), `--only <phase,…>`,
 `--skip <phase,…>`, `--with-tests`, `--keep-going`, `--format text|json|github` and `--base <ref>`.
+`--list` prints the steps instead of running them, from the same `CHECK_PHASES` and the same flags, one row per step
+with the command that runs it alone. The row keeps the flags that change what its step checks (`--fix`, `--affected`,
+`--base <ref>`), so a row run as written does what the listed command would. `--format json` (or `--json`) gives
+`[{ name, tool, adr, run }]`; `--format github` prints the text rows. `stackra verify --list` is exactly `stackra check
+--with-tests --list`. An app's CI reads the gate from it (one step per row, or `stackra verify`) instead of keeping its
+own copy.
 
 Output: one line per finding, `path:line:col  tool/rule  message  [fixable]`, grouped by phase, then a table of phase,
 status, findings, fixable count and duration. `--format json` prints only the findings array

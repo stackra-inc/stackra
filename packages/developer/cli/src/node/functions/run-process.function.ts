@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `runProcess(run, io)`, starts one tool process and resolves with its exit code: with the terminal when
  *          `io.inherit`, otherwise with its output piped into `io`. Every `node_modules/.bin` from the tool's directory
- *          up goes first on `PATH`, so the member's own pinned tools win.
+ *          up (to `run.binsUpTo` when set) goes first on `PATH`, so the member's own pinned tools win.
  * Boundary: never uses a shell, so no argument is parsed as shell syntax; never reads or prints a secret. A tool that
  *           cannot start resolves 127 with the reason written to `io.err`. One still running past `run.timeoutMs` gets
  *           SIGTERM (SIGKILL 5 s later) and resolves 124, the `timeout` convention.
@@ -15,12 +15,12 @@ import { delimiter, dirname, join } from "node:path";
 import type { CliIo } from "#node/types/cli-io.type";
 import type { ToolRun } from "#node/types/tool-run.type";
 
-/** `PATH` with every `node_modules/.bin` from `cwd` to the filesystem root in front. */
-function pathFrom(cwd: string): string {
+/** `PATH` with every `node_modules/.bin` from `cwd` to `upTo` (default: the filesystem root) in front. */
+function pathFrom(cwd: string, upTo?: string): string {
   const bins: string[] = [];
   for (let folder = cwd; ; folder = dirname(folder)) {
     bins.push(join(folder, "node_modules", ".bin"));
-    if (dirname(folder) === folder) break;
+    if (folder === upTo || dirname(folder) === folder) break;
   }
   return [...bins, process.env["PATH"] ?? ""].join(delimiter);
 }
@@ -38,7 +38,7 @@ export function runProcess(run: ToolRun, io: CliIo): Promise<number> {
     // shortcut: no shell, so Windows `.cmd` shims do not start; add `shell: true` with quoting when Windows is supported.
     const child = spawn(run.command, [...run.args], {
       cwd: run.cwd,
-      env: { ...process.env, ...run.env, PATH: pathFrom(run.cwd) },
+      env: { ...process.env, ...run.env, PATH: pathFrom(run.cwd, run.binsUpTo) },
       stdio: io.inherit ? "inherit" : ["ignore", "pipe", "pipe"],
     });
     child.stdout?.setEncoding("utf8").on("data", io.out);

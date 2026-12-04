@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `parseCheckOptions(values, defaults)`, the `CheckOptions` of one `stackra check` run from its parsed flags and
  *          an alias's defaults: `--only`/`--skip` checked against the phase names, `--format` against text, json and
- *          github, and `test` kept only when `--with-tests` or `--only` asks for it. The retired `spec` phase is still
- *          accepted by name in 0.34.0 and selects nothing, so an old `--only …,spec` keeps working for one release.
+ *          github (`--json` is `--format json`), and `test` kept only when `--with-tests` or `--only` asks for it. The
+ *          retired `spec` phase is still accepted by name in 0.34.0 and selects nothing, so an old `--only …,spec`
+ *          keeps working for one release.
  * Boundary: pure; a bad flag value throws `CliUsageError` (exit 2).
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); the owner's ruling of 2026-12-04 that Flow and the spec gate are retired.
@@ -54,7 +55,9 @@ export function parseCheckOptions(
     typeof values["only"] === "string" ? phaseList("only", values["only"]) : defaults.only;
   const skip = typeof values["skip"] === "string" ? phaseList("skip", values["skip"]) : [];
   const withTests = values["with-tests"] === true || defaults.withTests === true;
-  const format = values["format"] ?? "text";
+  if (values["json"] === true && values["format"] !== undefined && values["format"] !== "json")
+    throw new CliUsageError(`--json and --format ${String(values["format"])} disagree; pass one`);
+  const format = values["json"] === true ? "json" : (values["format"] ?? "text");
   if (format !== "text" && format !== "json" && format !== "github")
     throw new CliUsageError(
       `--format: unknown format ${String(format)} (expected text, json or github)`,

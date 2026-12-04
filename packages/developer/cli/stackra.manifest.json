@@ -228,7 +228,7 @@
     {
       "name": "encore:prepare",
       "aliases": [],
-      "hidden": false,
+      "hidden": true,
       "audit": false,
       "bin": true,
       "class": "EncorePrepareCommand",
@@ -403,6 +403,16 @@
       "bin": true,
       "class": "StructureCommand",
       "file": "src/node/commands/structure.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "x",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "XCommand",
+      "file": "src/node/commands/x.command.ts",
       "entry": "node"
     }
   ],

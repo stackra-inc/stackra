@@ -3,17 +3,21 @@
  * Purpose: `runCli(args, io, options?)`, the command core of `stackra`: a `@stackra/console` run (ADR 0506) over the
  *          commands: native console command classes as they are, each `CliCommand` as a passthrough `legacyCommand`.
  *          The console routes (help, `help <command>`, unknown names with the closest, `completion`), renders errors
- *          and exits 0 success, 1 failure, 2 usage. The binary and the local MCP both call it, so a person and an
+ *          and exits 0 success, 1 failure, 2 usage. The root help page (`stackra`, `--help`, `help`) is the front
+ *          door's grouped page (`renderRootHelp`, A45). The binary and the local MCP both call it, so a person and an
  *          assistant pass the same commands and gates.
  * Boundary: never exits the process and never throws; every error is written to `io.err` and becomes an exit code.
  *           `io.inherit` false (the MCP, a pipe) counts as no terminal, so nothing prompts or animates.
  * Runtime: node
- * Governing contract: ADR 0282 (decisions 3 and 5); ADR 0083 (the `stackra` binary); ADR 0506; STA-1966.
+ * Governing contract: ADR 0282 (decisions 3 and 5); ADR 0083 (the `stackra` binary); ADR 0506; STA-1966;
+ *                     amendment 2026-12-04 item A45.
  */
 import { createConsole } from "@stackra/console";
 import { nodePorts } from "@stackra/console/node";
 
 import { COMMANDS } from "#node/constants/commands.constant";
+import { isRootHelp } from "#node/front-door/functions/is-root-help.function";
+import { renderRootHelp } from "#node/front-door/functions/render-root-help.function";
 import { cliVersion } from "#node/functions/cli-version.function";
 import { legacyCommand } from "#node/functions/legacy-command.function";
 import type { CliCommand } from "#node/types/cli-command.type";
@@ -36,6 +40,12 @@ export async function runCli(
 ): Promise<number> {
   const commands = options.commands ?? COMMANDS;
   const cwd = options.cwd ?? process.cwd();
+  // A45: the bare `stackra`, `--help` and `help` show the front door's grouped page (tasks, tools, project); it reads
+  // declarations only, so it never starts a command (A28). Every other line, `--help --json` included, is the console's.
+  if (isRootHelp(args)) {
+    io.out(renderRootHelp(commands, cliVersion()));
+    return 0;
+  }
   const recurse = (next: readonly string[], nextIo: CliIo) =>
     runCli(next, nextIo, { cwd, commands });
   const ports = nodePorts();

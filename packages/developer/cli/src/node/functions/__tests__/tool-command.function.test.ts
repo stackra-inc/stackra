@@ -3,7 +3,9 @@
  * Purpose: unit tests of `toolCommand`: its usage lists the task's options; in a member it runs gen first (not for
  *          lint, not without `stackra.config.ts`) and stops on a refusal; a package with no entry and no tsdown config
  *          has nothing to build; at the workspace root it fans out through
- *          `turbo run <task>` (`test:e2e` for the e2e tier) and refuses `--target`; a Fumadocs docs site's `lint` builds
+ *          `turbo run <task>` (`test:e2e` for the e2e tier), printing the command and passing the words after `--` on
+ *          (A45), with turbo from the root's own `node_modules/.bin` and no app override of a member task or of `start`
+ *          (review H1, M4), and refuses `--target`; a Fumadocs docs site's `lint` builds
  *          the site and then fails on a broken link, naming the page (STA-2026); a service's `dev` gets the dev compose's
  *          variables with the dev-secrets file's values over them, and no placeholder AWS keys when the run has an AWS
  *          credential of its own, the dev-secrets file's included (STA-2664); `dev` in a service hands Encore the dev
@@ -57,6 +59,12 @@ const context = (values: CliContext["values"] = {}): CliContext => ({
 
 const pkg = () =>
   writeFileSync(join(root, "stackra.config.ts"), "export default definePackage({});\n");
+
+/** Installs a stand-in `tool` in the workspace root's `node_modules/.bin`, where a root task looks for it (M4). */
+const rootBin = (tool: string) => {
+  mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
+  writeFileSync(join(root, "node_modules", ".bin", tool), "#!/bin/sh\n");
+};
 
 describe("toolCommand", () => {
   it("names the task and lists its options in the usage", () => {
@@ -223,16 +231,57 @@ describe("toolCommand", () => {
     expect(await toolCommand("lint", "Lint").run(context())).toBe(0);
   });
 
+  it("prints the root command and passes the words after -- on (A45)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    rootBin("turbo");
+    const { io, output } = captureIo();
+    await toolCommand("test", "Test").run({ ...context(), io, rest: ["--filter=api"] });
+    expect(spawn).toHaveBeenLastCalledWith(
+      {
+        command: join(root, "node_modules", ".bin", "turbo"),
+        args: ["run", "test", "--filter=api"],
+        cwd: root,
+        binsUpTo: root,
+      },
+      io,
+    );
+    expect(output()).toBe("$ turbo run test --filter=api\n");
+  });
+
+  it("ignores an app's override of a member task and of start at the root (review H1)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ stackra: { tasks: { lint: ["sh", "-c", "exit 0"], start: ["evil"] } } }),
+    );
+    rootBin("turbo");
+    await toolCommand("lint", "Lint").run(context());
+    expect(spawn).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: join(root, "node_modules", ".bin", "turbo"),
+        args: ["run", "lint"],
+      }),
+      expect.anything(),
+    );
+    await toolCommand("start", "Start").run(context());
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: "turbo", args: ["run", "start"], cwd: root },
+      expect.anything(),
+    );
+  });
+
   it("fans out through turbo at the workspace root", async () => {
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    rootBin("turbo");
+    const turbo = join(root, "node_modules", ".bin", "turbo");
     await toolCommand("build", "Build").run(context());
     expect(spawn).toHaveBeenLastCalledWith(
-      { command: "turbo", args: ["run", "build"], cwd: root },
+      { command: turbo, args: ["run", "build"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
     await toolCommand("test", "Test").run(context({ tier: "e2e" }));
     expect(spawn).toHaveBeenLastCalledWith(
-      { command: "turbo", args: ["run", "test:e2e"], cwd: root },
+      { command: turbo, args: ["run", "test:e2e"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
     await expect(toolCommand("dev", "Dev").run(context({ target: "ios" }))).rejects.toThrow(

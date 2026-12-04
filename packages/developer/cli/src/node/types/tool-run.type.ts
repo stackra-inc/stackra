@@ -23,4 +23,10 @@ export type ToolRun = {
 
   /** How long it may run before it is stopped and answers 124; no limit when omitted. */
   readonly timeoutMs?: number;
+
+  /**
+   * The last folder whose `node_modules/.bin` goes on `PATH` (the workspace root, for a task); every folder up to the
+   * file-system root when omitted. A task's tools then never come from a folder above the app.
+   */
+  readonly binsUpTo?: string;
 };

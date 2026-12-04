@@ -8,7 +8,7 @@
  *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, retired 2026-12-04 and kept one release as notices, STA-2941),
  *          the registry item commands (add, publish; ADR 0453), and the repository commands moved from
  *          `tools/scripts` (doctor, eas-preflight, structure, architecture-map, the single checks `pnpm validate` runs
- *          and `validate --repository`).
+ *          and `validate --repository`), and last the front-door task commands and `x` (A45).
  * Boundary: data only. Figentra-internal operations (Linear, bot identities, merge, the secrets inbox, delegation)
  *           are never added here (ADR 0282 decision 4); `stackra db seed` runs the member's seeders (STA-1709) and
  *           `stackra db diff` compares models with the migrations (STA-1808); `db structure` and `db diff --write`
@@ -74,6 +74,8 @@ import { SpecTraceCommand } from "#node/commands/spec-trace.command";
 import { StructureCommand } from "#node/commands/structure.command";
 import { checkCommand } from "#node/functions/check-command.function";
 import { toolCommand } from "#node/functions/tool-command.function";
+import { XCommand } from "#node/commands/x.command";
+import { TASK_COMMANDS } from "#node/front-door/constants/task-commands.constant";
 import type { CliCommands } from "#node/types/cli-commands.type";
 
 /** The commands of `stackra`. */
@@ -153,4 +155,7 @@ export const COMMANDS: CliCommands = [
   RowSecurityDeclarationsCommand,
   DuplicationCommand,
   SkillLicencesCommand,
+  // The front door (A45): the task commands no other command answers, then `x`, the escape hatch.
+  ...TASK_COMMANDS,
+  XCommand,
 ];

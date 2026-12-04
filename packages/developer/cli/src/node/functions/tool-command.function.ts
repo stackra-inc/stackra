@@ -3,7 +3,8 @@
  * Purpose: `toolCommand(task, summary)`, the `stackra dev|build|start|typecheck|test|lint` commands. In a member it
  *          runs gen first (except for `lint`, and for members without `stackra.config.ts`), so the tool always sees
  *          fresh generated configs and entries, then starts the tool `resolveTool` picks. At the workspace root it fans
- *          out through `turbo run <task>`, whose member scripts call `stackra <task>` again.
+ *          out through `turbo run <task>`, whose member scripts call `stackra <task>` again: the task's `TASKS` entry
+ *          (A45), printed before it runs, with the words after `--` added.
  *          A docs app (`src/config/docs.config.ts`, STA-1316) always runs gen first, `lint` included, since the
  *          checks read the site gen assembles: `dev` keeps gen watching `src/` while the site's dev server runs. For a
  *          Mintlify site `lint` runs `mint broken-links`, then `mint a11y`; for a Fumadocs site (STA-2026) it builds the
@@ -17,7 +18,7 @@
  *           the tool and exits 1.
  * Runtime: node
  * Governing contract: ADR 0295 (decision 5: tools read the configs gen writes); the task vocabulary rule (root
- *                     commands run `turbo run <task>`); ADR 0182 (test tiers).
+ *                     commands run `turbo run <task>`); ADR 0182 (test tiers); amendment 2026-12-04 item A45.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +30,8 @@ import { devInfraEnv } from "#node/dev-infra/functions/dev-infra-env.function";
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
 import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
+import { resolveTask } from "#node/front-door/functions/resolve-task.function";
+import { runTask } from "#node/front-door/functions/run-task.function";
 import { checkDocsLinks } from "#node/functions/check-docs-links.function";
 import { readMember } from "#node/functions/read-member.function";
 import { resolveTool } from "#node/functions/resolve-tool.function";
@@ -78,7 +81,7 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
     summary,
     usage: `stackra ${task}${flags.join("")}`,
     options,
-    async run({ cwd, values, io }) {
+    async run({ cwd, values, rest, io }) {
       const target = typeof values["target"] === "string" ? values["target"] : undefined;
       const tier = typeof values["tier"] === "string" ? values["tier"] : undefined;
 
@@ -89,7 +92,10 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
           throw new CliUsageError(`unknown tier: ${tier} (expected unit or e2e)`);
         }
         const turboTask = tier === "e2e" ? "test:e2e" : task;
-        return runProcess({ command: "turbo", args: ["run", turboTask], cwd }, io);
+        // A45: at the root the command is the task's `TASKS` entry (or the app's override of it), printed before it
+        // runs, with the words after `--` passed on; `start` has no entry and keeps its plain fan-out.
+        if (resolveTask(turboTask, cwd) !== undefined) return runTask(turboTask, rest, cwd, io);
+        return runProcess({ command: "turbo", args: ["run", turboTask, ...rest], cwd }, io);
       }
 
       const docs = existsSync(join(cwd, DOCS_CONFIG_FILE));
