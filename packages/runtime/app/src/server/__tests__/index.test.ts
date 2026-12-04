@@ -8,7 +8,8 @@
  *          (the tokens a service call sends), the origin and CSRF guards with
  *          their configuration and refusals,
  *          `apiCacheControl`, `corsHeaders`, `nodeBodyStream` (the adapter's request body), `providePlatformEnvironment`
- *          (STA-2844) and the dev sign-in's `devIssuerKeys`, `devSignInUser` and `verifyCallToken` are exported, nothing else is, and
+ *          (STA-2844), `runningEnvironment` (the one reader a generated boot asks before it seeds under `stackra dev`,
+ *          V7) and the dev sign-in's `devIssuerKeys`, `devSignInUser` and `verifyCallToken` are exported, nothing else is, and
  *          `createApp` resolves to a `ServerApp`.
  * Boundary: test only; imports the stand-in barrel through its `#server` alias.
  * Runtime: node (vitest)
@@ -60,6 +61,7 @@ describe("@stackra/app/server", () => {
       "devSignInUser",
       "nodeBodyStream",
       "providePlatformEnvironment",
+      "runningEnvironment",
       "serveGuardedCall",
       "serveTypedCall",
       "verifyCallToken",

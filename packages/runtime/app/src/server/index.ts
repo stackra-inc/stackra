@@ -11,7 +11,8 @@
  *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
  *          `ENCORE_ERROR_CODES` and `TYPED_KEY_FIELDS`, `nodeBodyStream`
  *          (the adapter's request body as a web stream, STA-2794), and `apiCacheControl`, the rule 22 `private, no-store` header),
- *          `providePlatformEnvironment` (the generated Encore `environment.ts` settles the running environment, STA-2844), until
+ *          `providePlatformEnvironment` (the generated Encore `environment.ts` settles the running environment, STA-2844),
+ *          `runningEnvironment` (the one reader, which a generated boot asks before it seeds under `stackra dev`, V7), until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `.` through `#core/*`; `.` never imports it.
  * Runtime: node
@@ -49,6 +50,7 @@ export { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
 export { devSignInUser } from "#server/functions/dev-sign-in-user.function";
 export { nodeBodyStream } from "#server/functions/node-body-stream.function";
 export { providePlatformEnvironment } from "#server/functions/provide-platform-environment.function";
+export { runningEnvironment } from "#server/functions/running-environment.function";
 export { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
 export { serveTypedCall } from "#server/functions/serve-typed-call.function";
 export { verifyCallToken } from "#server/functions/verify-call-token.function";
