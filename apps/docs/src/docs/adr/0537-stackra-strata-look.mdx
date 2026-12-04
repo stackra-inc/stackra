@@ -112,7 +112,9 @@ for every brand, table cells with no type), which the port fixes at source.
    - The tightest pairs are in dark mode on `surface-tertiary`: `label-foreground` at 4.94 and `field-border` at 3.12.
      Neither may go darker.
    - A hairline is decorative. A control that must be found by its edge (a field, a checkbox, an off switch, the
-     primary outline button) uses `field-border`, at 3:1 or more.
+     primary outline button) uses `field-border`, at 3:1 or more. `border` and `separator` are only 1.02 to 1.31:1
+     on every ground, so the line rules of steps 5 and 6 (STA-3197, STA-3198) never draw such an edge with a
+     hairline alone (WCAG 2.2 SC 1.4.11).
    - Status is a dot or an icon plus a word in ink, so status colours are held at 3:1 as graphics. In light mode
      `warning` is 4.43:1 on `surface-tertiary` and is never used there as text.
 
@@ -135,7 +137,8 @@ for every brand, table cells with no type), which the port fixes at source.
    - Control heights 28, 32 and 40 px on the web through the height tokens; a table header and a table row 32 px; the
      app header 48 px; disabled opacity 0.45; `animation.pressScale` 1 (no shrink on press).
    - Under a coarse pointer, buttons, icon buttons and fields are at least 44 px high (and icon buttons 44 px wide). This
-     rule goes into every theme in step 3, not only Strata's.
+     rule goes into every theme with the line look in step 3; a filled theme, the stackra theme included, does not
+     get it, so the opt-in changes no existing app. A 44 px target for every theme would be its own decision.
    - Type: interface text 13/20, reading text 14/20, captions 12/16, headings 24, 20, 16, 14, 13 and 13 px for h1 to h6,
      the metric figure 20 px at weight 500 in mono, dialog text 14 px. Arabic twins follow
      [0303](/adr/0303-stackra-ui-component-catalogue-decisions) decision 9 (+1 px, +0.2 line height).
@@ -163,7 +166,8 @@ for every brand, table cells with no type), which the port fixes at source.
    - **Tabs use an underline marker**: a hairline under the list and a 2 px `core-strong` line under the selected tab,
      on the start side in a vertical list, mirrored in right to left. Both tab variants draw it; there is no segmented
      thumb.
-   - **Tables**: a hairline frame, 32 px header and rows, mono column headings, mono for id, number and date columns,
+   - **Tables**: a hairline frame, 32 px header and rows, mono column headings, mono for number and date columns (an id
+     column is not set in mono automatically; an app that wants it styles that column itself, owner, 2026-12-03),
      and the selected row marked by a 2 px `core-strong` line on the inline start. **Cells wrap by default**; cutting a
      value with an ellipsis is a choice per column.
    - **Structure**: cards are a ring with no shadow, and the `secondary` and `tertiary` variants keep their own surface
@@ -194,7 +198,7 @@ for every brand, table cells with no type), which the port fixes at source.
 
 10. **Timing.**
     - **0.34**: Strata is an opt-in theme. An app changes one import (`themes/strata/web.css`, or `base: STRATA_THEME`).
-      Today's theme is byte for byte unchanged, apart from the coarse-pointer rule of decision 4.
+      Today's theme is byte for byte unchanged.
     - **0.35**: Strata is the default. `STACKRA_THEME` takes Strata's values; today's look is kept for one release as
       `STACKRA_CLASSIC_THEME` and `themes/stackra-classic/{web,native}.css`; `themes/strata/*` stays as an alias equal to
       `themes/stackra/*`. The release note is headed "Visual change" and gives the two ways to keep the old look:
@@ -286,12 +290,12 @@ line look's square switch is the one exception (decision 5), and the comment cha
 - `@stackra/tokens` (step 4): `strata-theme.constant.test.ts` holds every value of decision 2 and the hex of each, and
   `strata-contrast-pairs.constant.ts`, run through `checkTheme`, holds every pair of decision 3 at its minimum.
 - `@stackra/tokens` (steps 3, 5 and 6): `render-line-look-css.function.ts` tests assert that the filled look writes no
-  line rule, that the stackra theme's stylesheet is unchanged apart from the coarse-pointer rule, and that every button
+  line rule, that the stackra theme's stylesheets are byte for byte unchanged, and that every button
   variant keeps a focus ring.
 - `@stackra/ui` (step 2): each new hook attribute has a unit test, and no component reads a new CSS variable.
 - The playground's end-to-end and axe runs pass under Strata in light, dark, English and Arabic, at 200% text, under
   reduced motion and with a coarse pointer (44 px), with a visible focus ring on every keyboard stop (steps 4 to 8).
-- planned — the brand-to-core drift check of 0520, comparing figentra/brand `tokens/color.json` with the theme.
+- Planned: the brand-to-core drift check of 0520, comparing figentra/brand `tokens/color.json` with the theme.
 - Until each exists, review against this page.
 
 ## Delivery
@@ -302,7 +306,7 @@ Nine steps, one Linear issue each, children of STA-3171. The issue numbers are n
 | ---- | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------ |
 | 1    | STA-3192 | This decision record and the brand amendments                                                                        | none         |
 | 2    | STA-3193 | Neutral hooks in the components: stat, KPI and sidebar slots, avatar shape, badge dot, table cell types, tab variant | 0.34         |
-| 3    | STA-3194 | `layout.look` in the theme schema, off by default; the action roles fallback; 44 px under a coarse pointer           | 0.34         |
+| 3    | STA-3194 | `layout.look` in the theme schema, off by default; the action roles fallback; 44 px under a coarse pointer (line)    | 0.34         |
 | 4    | STA-3196 | The Strata theme, opt-in: values, contrast pairs, native, the playground pick                                        | 0.34         |
 | 5    | STA-3197 | The line look for controls: buttons, fields, checkbox, switch, chips, badges, labels                                 | 0.34         |
 | 6    | STA-3198 | The line look for structure: tabs, tables (cells wrap), cards, KPI band, shell, menus, overlays                      | 0.34         |
