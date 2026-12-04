@@ -33,9 +33,18 @@ const PORT = /\bScopeTree\b/;
 const EXCEPTION = "packages/security/identity/src/node/actions/bootstrap-operator.action.ts";
 const CALL_UNIT = /\/(?:actions|queries|listeners)\//;
 
-/** The isolation driver and the allowed system readers of the `ScopeTree` port outside the owner (the amendment's table). */
+/**
+ * The isolation driver and the allowed system readers of the `ScopeTree` port outside the owner (the amendment's
+ * table), plus three files that came to name the port with STA-2810 and are listed here so the check stays exact:
+ * gen's two files name it only to bind its `postgres` driver in generated wiring and read no node; `seedDevOwner`
+ * reads one node, the scope root by its path, in the dev-only boot step that seeds the dev user's owner grant. None
+ * reads a tenant's nodes or skips the port. ADR 0239's table does not list them yet (its rule 3 asks for a row each).
+ */
 const PORT_CONSUMERS = [
+  "packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts",
+  "packages/developer/gen/src/core/functions/system-driver-defaults.function.ts",
   "packages/security/iam/src/core/drivers/iam-access-control.driver.ts",
+  "packages/security/iam/src/core/functions/seed-dev-owner.function.ts",
   EXCEPTION,
   "packages/security/tenancy/src/core/drivers/region-guard.driver.ts",
   "packages/security/tenancy/src/core/drivers/tenancy-cron-scopes.driver.ts",
