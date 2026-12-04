@@ -6,7 +6,9 @@
  *          @stackra/config) and settles `STACKRA_ENVIRONMENT` before any generated Encore file loads the server app. A
  *          deployed Encore service sets no variable itself (Encore Cloud has no plain environment variables), so
  *          without this file it read as `dev`; now it runs as `preview`, `staging` or `production`, and `dev` declared
- *          there, a misspelt name or a self-hosted image that reports nothing fails the process (STA-2844).
+ *          there, a misspelt name or a self-hosted image that reports nothing fails the process (STA-2844). So does
+ *          `dev` or `test` declared on any platform that is no developer machine, deployed or not (a self-hosted image
+ *          without infra metadata included), since a variable copied from a laptop would run it with dev sign-in (V3).
  * Boundary: pure; written for every service that runs from the generated server entry (a service that declares
  *           `@stackra/app`, not a v2 service with an authored `src/main.ts`) and for no other layout. Every generated
  *           Encore file imports it first (`encoreSetupImports`). It names no member code, only `encore.dev` and
@@ -40,7 +42,8 @@ export function emitEncoreEnvironment(ir: MemberIR): GeneratedFile | undefined {
     purpose: `the running environment of ${ir.package}, settled from Encore's report before the server app loads.`,
     boundary:
       "imported first by every generated Encore file here; `providePlatformEnvironment` throws (failing the process) " +
-      "on dev or test in a deployment, a misspelt STACKRA_ENVIRONMENT, or a platform that reports nothing.",
+      "on dev or test in a deployment or on any platform that is no developer machine, a misspelt " +
+      "STACKRA_ENVIRONMENT, or a platform that reports nothing.",
     runtime: "node",
   });
   return {
