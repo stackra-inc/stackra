@@ -1,0 +1,6 @@
+# Golden fixture root runway whose `probes.service` names no service of the app (the app's one service is `shop`):
+# the shop is refused probe_service_unknown and nothing is written (STA-3274).
+version: 3
+environments: {}
+probes:
+  service: gateway

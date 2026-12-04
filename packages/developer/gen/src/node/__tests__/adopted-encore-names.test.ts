@@ -5,12 +5,13 @@
  *          with that app's names adopted in `defineService({ encore })`. The generated Encore app (the "after", the
  *          fixture's committed expected tree that `golden.test.ts` holds gen to) declares exactly the same service,
  *          database, topic, subscription and CronJob names and serves the same routes, and its manifest locks each
- *          one as adopted.
+ *          one as adopted. The one addition is the app's probe routes (`GET /healthz`, `GET /readyz`), which gen
+ *          writes into the app's probe-owning service and the hand-written app never had (STA-3274).
  * Boundary: test only; reads `__golden__/adopted-encore-names/` (the legacy app and the expected tree) and runs
  *           nothing: `golden.test.ts` proves the expected tree is what gen writes.
  * Runtime: node (vitest)
  * Governing contract: STA-2933; STA-1320 (the golden fixtures); ADR 0294 (decisions 20 and 22); ADR 0022 (test
- *                     placement).
+ *                     placement); ADR 0091 (amendment of 2026-12-05: the probe routes, STA-3274).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,6 +36,9 @@ const DECLARATIONS: readonly (readonly [string, RegExp])[] = [
   ["cron", /new CronJob\("([^"]+)"/g],
 ];
 
+/** The probe routes gen adds to the converted shop, the app's only service (STA-3274), as `encoreNamesIn` writes them. */
+const PROBE_ROUTES = ["route GET /healthz", "route GET /readyz"];
+
 /** The names and routes Encore reads from a source text, sorted. */
 function encoreNamesIn(source: string): string[] {
   const names = DECLARATIONS.flatMap(([kind, pattern]) =>
@@ -56,7 +60,7 @@ describe("adopted Encore names (STA-2933)", () => {
       .join("\n"),
   );
 
-  it("declares every resource name and route of the hand-written app, and no other", () => {
+  it("declares every resource name and route of the hand-written app, and no other but the probe routes", () => {
     expect(before).toEqual([
       "cron orders-schedules",
       "database orders",
@@ -65,7 +69,9 @@ describe("adopted Encore names (STA-2933)", () => {
       "subscription ship-on-order-paid",
       "topic order-paid",
     ]);
-    expect(after).toEqual(before);
+    // The converted app serves the hand-written app's routes and, as the app's only service, the two probe routes.
+    expect(after.filter((name) => !PROBE_ROUTES.includes(name))).toEqual(before);
+    expect(after).toEqual(expect.arrayContaining(PROBE_ROUTES));
   });
 
   it("locks each adopted name in the manifest", () => {
