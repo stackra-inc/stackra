@@ -12,8 +12,13 @@
  *          and deleted, an authored one is `service_app_nested`; a runtime dependency the app's package.json leaves out
  *          is `host_app_dependency_missing`; git ignoring the committed output is the warning
  *          `runtime_output_ignored`.
- * Boundary: test only; copies the golden inputs to `.cache/encore-host-app/` (gitignored) and runs gen there; the
- *           ignore case runs `git init` in its own copy.
+ *          Each case's workspace is removed after it, so no case leaves a file behind, the dangling `broken.ts` link
+ *          among them (`stackra validate` crashed with ENOENT on it when it ran after the tests, STA-3274).
+ * Boundary: test only; copies the golden inputs to a fresh `mkdtempSync` folder under `.cache/encore-host-app/`
+ *           (gitignored; under gen, not the system temp folder, so the copy still resolves types through gen's own
+ *           `node_modules`) and runs gen there; the ignore case runs `git init` in its own copy. The folder is
+ *           cleared before the first case and every workspace is removed after its case, the repository's temp-folder
+ *           pattern (`mkdtempSync` with `afterEach` and `rmSync`).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-11-30); ADR 0294 (decision 22: `--check`);
  *                     STA-2932; plan item V2 (A6).
@@ -24,6 +29,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -33,7 +39,7 @@ import {
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "@stackra/testing";
+import { afterEach, beforeAll, describe, expect, it } from "@stackra/testing";
 
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { generate } from "#node/functions/generate.function";
@@ -42,8 +48,18 @@ import { generate } from "#node/functions/generate.function";
 const GOLDEN = fileURLToPath(new URL("../../../__golden__/", import.meta.url));
 const CACHE = fileURLToPath(new URL("../../../.cache/encore-host-app/", import.meta.url));
 
-/** Counts the workspaces this process wrote, so tests never share one. */
-let written = 0;
+/** The workspaces the running case wrote, each removed after it (`afterEach` below). */
+const workspaces: string[] = [];
+
+// A run stopped half-way (or one from before this cleanup) may have left workspaces: start from an empty folder.
+beforeAll(() => {
+  rmSync(CACHE, { recursive: true, force: true });
+});
+
+// Every case removes what it wrote, its links included, so nothing under `.cache/` outlives the run.
+afterEach(() => {
+  for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
+});
 
 /** Every file under `root`, relative and `/`-separated. */
 function filesUnder(root: string): string[] {
@@ -71,9 +87,10 @@ function copyInput(fixture: string, target: string): void {
 
 /** A fresh workspace with the shop inside the existing app `services/`; returns the shop's root. */
 function hostedShop(): string {
-  written += 1;
-  const workspace = join(CACHE, `${process.pid}-${written}`);
-  rmSync(workspace, { recursive: true, force: true });
+  mkdirSync(CACHE, { recursive: true });
+  // A fresh folder per call, so cases never share one; recorded for the `afterEach` removal.
+  const workspace = mkdtempSync(join(CACHE, "workspace-"));
+  workspaces.push(workspace);
   copyInput("service", workspace);
   copyInput("encore-host-app", workspace);
   return join(workspace, "services", "shop");
@@ -236,4 +253,10 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
       expect(existsSync(join(root, "stackra-encore/shop/api.ts"))).toBe(true);
     },
   );
+
+  // Runs last (vitest keeps a file's order): every earlier case's workspace, the dangling link among them, is gone, so
+  // a `stackra validate` after the tests walks no broken link (STA-3274).
+  it("leaves no workspace of an earlier case behind", () => {
+    expect(existsSync(CACHE) ? readdirSync(CACHE) : []).toEqual([]);
+  });
 });
