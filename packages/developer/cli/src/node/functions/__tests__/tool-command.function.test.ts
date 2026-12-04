@@ -10,9 +10,10 @@
  *          variables with the dev-secrets file's values over them, and no placeholder AWS keys when the run has an AWS
  *          credential of its own, the dev-secrets file's included (STA-2664); `dev` in a service hands Encore the dev
  *          sign-in (the dev issuer's public key and `STACKRA_ENVIRONMENT=dev`), never the private key, and nothing when
- *          the developer runs under another environment or in an app (STA-2795); a service's `dev` delivers the pinned
- *          engine first and runs it, and refuses an app pinned to another engine version before anything starts (V6,
- *          R16, loop 1 step 8). A service's dev run passes the runtime's output through its banner filter, and
+ *          the developer runs under another environment or in an app (STA-2795), whose declared value the runtime then
+ *          inherits unchanged (plan item V7: the generated boot seeds only under dev); a service's `dev` delivers the
+ *          pinned engine first and runs it, and refuses an app pinned to another engine version before anything starts
+ *          (V6, R16, loop 1 step 8). A service's dev run passes the runtime's output through its banner filter, and
  *          `--verbose` or `STACKRA_VERBOSE=1` starts it unfiltered; a root `dev --verbose` hands `STACKRA_VERBOSE=1`
  *          to turbo; the usage shows the flag without a value (A48).
  * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
@@ -201,7 +202,7 @@ describe("toolCommand", () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it("hands a service's dev run the dev sign-in, never the private key (STA-2795)", async () => {
+  it("hands a service's dev run the dev sign-in and STACKRA_ENVIRONMENT=dev unless one is declared (STA-2795, V7)", async () => {
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
     const service = join(root, "services", "notes");
     mkdirSync(join(service, "stackra-encore"), { recursive: true });
@@ -218,6 +219,9 @@ describe("toolCommand", () => {
       vi.stubEnv("STACKRA_ENVIRONMENT", "staging");
       await toolCommand("dev", "Serve").run({ ...context(), cwd: service });
       expect(spawn.mock.calls[1]?.[0].env ?? {}).not.toHaveProperty(DEV_ISSUER.keysVariable);
+      // A declared environment is never overridden: the run adds no STACKRA_ENVIRONMENT, so the runtime inherits the
+      // developer's own value, and the generated boot seeds only when it is dev (plan item V7).
+      expect(spawn.mock.calls[1]?.[0].env ?? {}).not.toHaveProperty("STACKRA_ENVIRONMENT");
     } finally {
       vi.unstubAllEnvs();
     }
