@@ -5,8 +5,8 @@
  *          member with a runway dev port (Metro's for mobile), its imports built first and a Worker itself too;
  *          services and members without a port left out, except the app's API: a services-only app with a dev
  *          gateway port gets exactly one `<project>-api` server, and an app with surfaces gains it (A24); VS Code's `dev: …` tasks beside the hand-written ones; gen
- *          writes once and then finds the files current; a hand edit, a port two servers share and an unparseable
- *          tasks file are findings.
+ *          writes once, in the formatter's exact layout, and then finds the files current; a hand edit, a port two
+ *          servers share and an unparseable tasks file are findings.
  * Boundary: writes fixture repositories into temp directories; reads nothing of this checkout.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (tests live in tests folders); ADR 0295 (amendment of 2026-11-03); STA-2081;
@@ -17,6 +17,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { formatJson } from "@stackra/gen";
 import { test } from "@stackra/testing";
 
 import { LAUNCH_FILE } from "#node/launch-config/constants/launch-file.constant";
@@ -130,6 +131,35 @@ test("a services-only app gets exactly one server: its API on the dev gateway po
   const empty = mkdtempSync(join(tmpdir(), "launch-config-none-"));
   write(empty, "runway.yaml", readFileSync(join(root, "runway.yaml"), "utf8"));
   assert.deepEqual(renderLaunchConfig(readLaunchInputs(empty)).configurations, []);
+});
+
+test("gen writes both files in the formatter's layout, so a fresh app's format check passes", () => {
+  const root = servicesOnly();
+  writeLaunchFiles(root, false);
+  // Byte for byte what `oxfmt` (printWidth 100) leaves: the short `runtimeArgs` array on one line. The gate's created
+  // app failed `stackra check` when gen wrote it with `JSON.stringify(_, null, 2)`, one item per line (STA-3274).
+  assert.equal(
+    readFileSync(join(root, LAUNCH_FILE), "utf8"),
+    [
+      "{",
+      '  "version": "0.0.1",',
+      '  "configurations": [',
+      "    {",
+      '      "name": "shop-api",',
+      '      "runtimeExecutable": "sh",',
+      '      "runtimeArgs": ["-c", "exec pnpm run dev"],',
+      '      "port": 4000',
+      "    }",
+      "  ]",
+      "}",
+      "",
+    ].join("\n"),
+  );
+  // The tasks file is gen's `formatJson` of its document too, behind the header comments, with one final newline.
+  const tasks = readFileSync(join(root, VSCODE_TASKS_FILE), "utf8");
+  const [header = "", ...body] = tasks.split("\n");
+  assert.ok(header.startsWith("//"));
+  assert.equal(body.join("\n"), formatJson(JSON.parse(body.join("\n"))));
 });
 
 test("an app with surfaces keeps them and gains its API between them and the members (A24)", () => {
