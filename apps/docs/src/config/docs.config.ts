@@ -185,6 +185,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/rollback",
             "runway/status",
             "runway/validate",
+            "runway/show",
             "runway/drift",
             "runway/secrets-sync",
             "runway/secrets-decrypt",

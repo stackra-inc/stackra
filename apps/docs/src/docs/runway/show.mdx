@@ -1,0 +1,60 @@
+---
+title: "runway show"
+description: "Prints a runway file with the source of each value, as written or as Runway resolves it."
+---
+
+Prints a runway file with the source of each value, as written or as Runway resolves it.
+
+```bash
+stackra runway show [--resolved] [--member <name>] [--diff] [--json]
+```
+
+## What it does
+
+Reads the root `runway.yaml`, or one member's with `--member`, and prints it as YAML. Each value ends with its source:
+`built-in`, `preset`, `root` or `member`. It changes nothing, reaches no network and reads no secret store. Runway files
+hold secret names only, so no secret value is ever printed.
+
+- Without `--resolved` the file is shown as written.
+- With `--resolved` it is the effective configuration. For the root, that is Runway's built-in defaults, then the
+  `hosting` preset (`compose`, self-hosting on one Docker host, when the file names none), then the file. A root that
+  names no environment gets dev, preview, staging and production; a root that names some gets exactly those. For a
+  member, it is the root's defaults for its kind and its services destination, under the member's own file.
+- `--member` takes a folder under `apps/`, `services/` or `workers/` (`services/orders`) or its bare name (`orders`).
+- `--diff` compares the root file with Runway's defaults instead of printing it. It lists the keys the file writes with
+  the default value (kept on purpose, or removable), then the must-have and the recommended keys that still have no
+  value, such as each deployed environment's region and domain zone.
+
+A root that still holds the `providers.encore` block, removed in 0.34.0, is refused with `runway_engine_block_removed`:
+delete the block.
+
+## What it prints
+
+The YAML, with a short header naming the file, the layers and the hosting preset. With `--json` the same values are
+rows of `{ path, value, source }`, and with `--diff` the comparison is `{ equal, missing }`.
+
+## Exit codes
+
+| Code | Means                                                                          |
+| ---- | ------------------------------------------------------------------------------ |
+| 0    | The file was printed.                                                          |
+| 1    | No root runway, an unknown or ambiguous member, or a file Runway would refuse. |
+| 2    | Usage error.                                                                   |
+
+## Where it runs
+
+Anywhere, with no login.
+
+## Examples
+
+```bash
+stackra runway show --resolved
+stackra runway show --resolved --member example
+stackra runway show --resolved --diff
+stackra runway show --resolved --member services/example --json
+```
+
+## See also
+
+[runway validate](/runway/validate), [0296](/adr/0296-runway-v3-member-requires-and-root-topology-groups) and
+[the runway runbook](/runbooks/runway).
