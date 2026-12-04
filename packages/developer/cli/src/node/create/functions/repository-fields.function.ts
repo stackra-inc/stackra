@@ -4,7 +4,8 @@
  *          `package.json` from the answer to `stackra create`'s repository question: a GitHub handle (the repository
  *          is `<handle>/<name>`), `owner/repo`, `github:owner/repo`, a GitHub URL (https or ssh, with or without
  *          `.git`) or any other git URL. A GitHub repository gives all three fields; another host gives `repository`
- *          only, because its page and issue addresses cannot be derived.
+ *          only, because its page and issue addresses cannot be derived. A trailing `.git` is never doubled, and a
+ *          repository name GitHub refuses (`.`, `..`) is refused here too.
  * Boundary: pure; throws on an answer that is none of those forms.
  * Runtime: node
  * Governing contract: STA-2877 plan item A22 and loop-1 step 9 (the questions of `create`); the member-runway and
@@ -17,14 +18,25 @@ const HANDLE = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})";
 /** A GitHub repository name. */
 const REPO = "[A-Za-z0-9._-]+?";
 
-/** The GitHub forms, each capturing the owner and the repository. */
+/** A trailing `.git`, which every form may carry and the repository's name never includes (review L3). */
+const DOT_GIT = "(?:\\.git)?";
+
+/**
+ * The GitHub forms, each capturing the owner and the repository. A web URL may use http, `www.` and a deeper page
+ * (`/tree/main`, `/issues`), so a link copied from the browser still gives `homepage` and `bugs` (review L4).
+ */
 const GITHUB = [
-  new RegExp(`^(${HANDLE})/(${REPO})$`),
-  new RegExp(`^github:(${HANDLE})/(${REPO})$`),
-  new RegExp(`^(?:git\\+)?https://github\\.com/(${HANDLE})/(${REPO})(?:\\.git)?/?$`),
-  new RegExp(`^(?:git\\+)?ssh://git@github\\.com/(${HANDLE})/(${REPO})(?:\\.git)?$`),
-  new RegExp(`^git@github\\.com:(${HANDLE})/(${REPO})(?:\\.git)?$`),
+  new RegExp(`^(${HANDLE})/(${REPO})${DOT_GIT}$`),
+  new RegExp(`^github:(${HANDLE})/(${REPO})${DOT_GIT}$`),
+  new RegExp(
+    `^(?:git\\+)?https?://(?:www\\.)?github\\.com/(${HANDLE})/(${REPO})${DOT_GIT}(?:[/#?].*)?$`,
+  ),
+  new RegExp(`^(?:git\\+)?ssh://git@github\\.com/(${HANDLE})/(${REPO})${DOT_GIT}$`),
+  new RegExp(`^git@github\\.com:(${HANDLE})/(${REPO})${DOT_GIT}$`),
 ];
+
+/** The repository names GitHub refuses outright, `.` and `..` (a leading dot is fine: `.github` is a repository). */
+const REFUSED_REPO = /^\.{1,2}$/;
 
 /** Any other git URL: a scheme npm understands, or scp-like `user@host:path`. */
 const OTHER = /^(?:(?:git\+)?(?:https?|ssh|git):\/\/\S+|[\w.-]+@[\w.-]+:\S+)$/;
@@ -53,7 +65,10 @@ export function repositoryFields(value: string, name: string): RepositoryFields 
   const bare = new RegExp(`^${HANDLE}$`).test(answer);
   const match = bare ? undefined : GITHUB.map((form) => form.exec(answer)).find(Boolean);
   const owner = bare ? answer : match?.[1];
-  const repo = bare ? name : match?.[2];
+  // The app's name may hold `~`, which npm allows and GitHub does not; GitHub turns such a character into `-` (L5).
+  const repo = bare ? name.replaceAll(/[^A-Za-z0-9._-]/g, "-") : match?.[2];
+  if (repo !== undefined && REFUSED_REPO.test(repo))
+    throw new Error(`the repository name ${JSON.stringify(repo)} is not one GitHub accepts`);
   if (owner !== undefined && repo !== undefined) {
     const page = `https://github.com/${owner}/${repo}`;
     return {

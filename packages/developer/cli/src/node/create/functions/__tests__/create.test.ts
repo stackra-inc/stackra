@@ -475,6 +475,21 @@ test("repositoryFields reads a handle, owner/repo and git URLs, and refuses anyt
   assert.deepEqual(repositoryFields("https://gitlab.com/acme/store.git", "shop"), {
     repository: { type: "git", url: "https://gitlab.com/acme/store.git" },
   });
+  // A trailing .git is never doubled, in any form (L3).
+  assert.deepEqual(repositoryFields("acme/shop.git", "x"), github("acme", "shop"));
+  assert.deepEqual(repositoryFields("github:acme/shop.git", "x"), github("acme", "shop"));
+  // A link copied from the browser still gives homepage and bugs (L4).
+  for (const url of [
+    "https://github.com/acme/shop/tree/main",
+    "http://github.com/acme/shop",
+    "https://www.github.com/acme/shop/",
+    "https://github.com/acme/shop.git#readme",
+  ])
+    assert.deepEqual(repositoryFields(url, "x"), github("acme", "shop"));
+  // A name GitHub refuses: `..` is refused, and a bare handle maps the app name's `~` to `-` (L3, L5).
+  assert.throws(() => repositoryFields("acme/..", "x"), /not one GitHub accepts/);
+  assert.deepEqual(repositoryFields("acme", "my~shop"), github("acme", "my-shop"));
+  assert.deepEqual(repositoryFields("acme/.github", "x"), github("acme", ".github"));
   assert.throws(() => repositoryFields("not a repository", "shop"), /GitHub handle/);
   assert.throws(() => repositoryFields("-acme", "shop"), /GitHub handle/);
 });
