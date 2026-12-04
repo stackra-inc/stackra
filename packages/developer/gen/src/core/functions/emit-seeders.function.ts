@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `emitSeeders`, a service's seed list (`#stackra/seeders`, `.stackra/gen/seeders.ts`), which its boot imports
- *          under `stackra dev` to run every module's seeders at start (V7): it registers the factory pairs
+ *          in dev (the environment reader answering `dev`) to run every module's seeders at start (V7): it registers the factory pairs
  *          (`registerModelPartners`) and exports `seeders`, one `SeederEntry` per seeder, the hosted packages' first in
  *          dependency order, then the service's own in module-dependency order, printed by `seedListOf`, the helper the
  *          seed entry of `stackra db seed` shares, so both run the same list through the same runner.
@@ -46,9 +46,10 @@ export function emitSeeders(ir: MemberIR): string | undefined {
   );
   const header = generatedHeader({
     from: "the seeders and factories under src/ and the hosted packages' manifests",
-    purpose: `the seed list of ${ir.package}: every seeder, in dependency order, for the boot of \`stackra dev\`.`,
+    purpose: `the seed list of ${ir.package}: every seeder, in dependency order, for the boot in dev.`,
     boundary:
-      "imported by the boot only under `stackra dev`, after the database connects; `runDevSeeders` runs the minimal " +
+      "imported by the boot only when the environment reader answers dev, after the bus and workers connect and " +
+      "before the relay starts; `runDevSeeders` runs the minimal " +
       "profile and skips what the seed ledger already holds. `stackra db seed` prints the same list into its entry.",
     runtime: "node",
   });

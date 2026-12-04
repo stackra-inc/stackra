@@ -15,9 +15,6 @@
  *          `HasEncryptedFields`; stackra-262) and the outbox writer among its subscribers, then the outbox writer as the
  *          native-write watcher (`connectNativeWriteWatcher`, so a native `CrudService` write reaches the change log;
  *          STA-2047),
- *          under `stackra dev` every module's seeders (`runDevSeeders` over `#stackra/seeders`, imported only then, when
- *          `seedsAtBoot`: a database, `@stackra/app` and a seeder; V7), then the seeded dev user's owner-at-root
- *          snapshot (`seedDevOwner` for `devSignInUser`, when the service runs `@stackra/iam` and `@stackra/app`; STA-2810),
  *          `segments.connect(container)`, `AutomationService#connect` (so a published automation's principal is checked
  *          against its scope, ADR 0495, when the service runs `@stackra/workflow`), `QueueWorkerService#connect` (so a
  *          job a generated Encore subscription delivers, or `queue:work` reserves, runs through the pipeline, when the
@@ -25,7 +22,11 @@
  *          `InboxService#connect` (the
  *          registered listeners and relays, disconnected when the signal aborts), the live queries' refresh (one
  *          `liveQueryRoutes` call per query with `cache.invalidateOn`, each route subscribed on the bus and sent through
- *          `RealtimeRelay` or `RealtimeBroadcaster`, when the service runs `@stackra/realtime`; STA-1445), then `relay.connect(container)` and
+ *          `RealtimeRelay` or `RealtimeBroadcaster`, when the service runs `@stackra/realtime`; STA-1445), then, in dev,
+ *          every module's seeders (`runDevSeeders` over `#stackra/seeders`, imported only then, when `seedsAtBoot`: a
+ *          database, `@stackra/app` and a seeder; V7) and the seeded dev user's owner-at-root snapshot (`seedDevOwner`
+ *          for `devSignInUser`, when the service runs `@stackra/iam` and `@stackra/app`; STA-2810), so seeding runs with
+ *          the bus, inbox and workers connected, as `stackra db seed` does; then `relay.connect(container)` and
  *          the relay's `work` loop until the signal aborts, beside it the cross-app relay's (`CrossAppRelayService`, for
  *          a producer with a runway `events` block) and, before them, `RelayInboxService#connect` for a service with the
  *          cross-app inbox (STA-1910). A signal already aborted when `boot` starts connects
@@ -36,7 +37,9 @@
  *           one; runway does not set it for `readReplica` yet: Runway plan PR 10/11, STA-2001), never logged; `@stackra/app/server` calls `boot` once it hands the entry its container.
  *           The dev seeding runs only when the one environment reader (`runningEnvironment`) answers `dev`, and
  *           `runDevSeeders` refuses any other answer, so `test`, `preview`, `staging` and `production` never seed at
- *           boot; the seed entry passes `seed: false`, since `stackra db seed` runs the seeders it was asked for. A
+ *           boot. The reader answers `dev` under `stackra dev` and also on a host with neither a platform report nor
+ *           `STACKRA_ENVIRONMENT` (a plain engine run, or the server entry under bare node), so a self-hosted runtime
+ *           must set `STACKRA_ENVIRONMENT`, as it already must for the dev sign-in; the seed entry passes `seed: false`, since `stackra db seed` runs the seeders it was asked for. A
  *           failing seeder rejects `boot`, which fails the process with the seeder's name.
  * Runtime: isomorphic
  * Governing contract: ADR 0014 (decision 5: the runtime provides the connection); ADR 0078 (the outbox relay); ADR
@@ -146,7 +149,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
   // Under `stackra dev` the workspace's seeded dev user holds owner at the root, in the service's own snapshot store, so
   // its dev token reaches the actions the bound AccessControl decides; nowhere else is there a dev user (STA-2810).
   const devRole = database && uses("@stackra/iam") && uses("@stackra/app");
-  // Under `stackra dev` every module's seeders run once the database is connected (V7); the list is #stackra/seeders.
+  // In dev every module's seeders run once boot has connected the database and the bus (V7); the list is #stackra/seeders.
   const seeds = database && seedsAtBoot(ir);
   if (
     !database &&
@@ -211,28 +214,6 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     // A native CrudService write (increment, soft delete, restore, repath, purge) fires no ORM event, so the writer
     // hears of it through the watcher, or search, segments and change consumers keep stale rows (STA-2047).
     if (outbox) steps.push("  connectNativeWriteWatcher(container.get(OutboxWriterService));");
-    // Seeds first, so the dev owner's snapshot finds the scope root a seeder made (V7, then STA-2810).
-    if (seeds)
-      steps.push(
-        "  // stackra dev only (V7): every module's seeders, in dependency order, now that the engine has applied the",
-        "  // migrations and the database is connected. The environment is the one reader's and runDevSeeders refuses any",
-        "  // other, so test, preview, staging and production never seed here; the list is imported only in dev, so a",
-        "  // deployment never loads a seeder. A failing seeder rejects boot with its name. The seed entry passes seed: false.",
-        "  if (options.seed !== false) {",
-        "    const environment = runningEnvironment();",
-        '    if (environment === "dev") {',
-        '      const { seeders } = await import("#stackra/seeders");',
-        `      await runDevSeeders({ container, member: ${JSON.stringify(ir.member)}, seeders, environment });`,
-        "    }",
-        "  }",
-      );
-    if (devRole)
-      steps.push(
-        "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
-        "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
-        "  const devUser = devSignInUser(container);",
-        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
-      );
   }
   // The cross-app relay (STA-1910): a producer with a runway `events` block delivers; a consumer of a contract-only
   // producer's events has the inbox route, whose refusals log through the container.
@@ -295,6 +276,33 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       // An abort listener added after the abort never fires.
       "  if (options.signal.aborted) disconnect();",
       '  else options.signal.addEventListener("abort", disconnect, { once: true });',
+    );
+  // The dev seeding and the dev owner run once the bus, the inbox, the queue worker, segments and automations are
+  // connected, and before the relay starts: the state `stackra db seed` runs its seeders in, so an event a seeder's
+  // commit dispatches reaches the generated listeners (review M1). A signal aborted by now has disconnected them.
+  // Seeds first, so the dev owner's snapshot finds the scope root a seeder made (V7, then STA-2810).
+  if (seeds)
+    steps.push(
+      "  // Dev only (V7): every module's seeders, in dependency order, once the engine has applied the migrations and the",
+      "  // database, bus, inbox and workers are connected, before the relay starts (the state `stackra db seed` seeds in).",
+      "  // The guard is the one environment reader answering dev (stackra dev, or a host with neither a platform report",
+      "  // nor STACKRA_ENVIRONMENT), and runDevSeeders refuses any other answer, so test, preview, staging and production",
+      "  // never seed here; the list is imported only in dev. A failing seeder rejects boot with its name. The seed entry",
+      "  // passes seed: false.",
+      "  if (options.seed !== false) {",
+      "    const environment = runningEnvironment();",
+      '    if (environment === "dev") {',
+      '      const { seeders } = await import("#stackra/seeders");',
+      `      await runDevSeeders({ container, member: ${JSON.stringify(ir.member)}, seeders, environment });`,
+      "    }",
+      "  }",
+    );
+  if (devRole)
+    steps.push(
+      "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
+      "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
+      "  const devUser = devSignInUser(container);",
+      "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
     );
   if (outbox)
     steps.push(

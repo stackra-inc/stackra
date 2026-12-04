@@ -82,11 +82,6 @@ describe("emitBoot", () => {
         "  });",
         // Native CrudService writes reach the change log through the writer (STA-2047).
         "  connectNativeWriteWatcher(container.get(OutboxWriterService));",
-        // the billing service runs iam and app: under stackra dev its dev user gets owner at the root (STA-2810)
-        "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
-        "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
-        "  const devUser = devSignInUser(container);",
-        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
         "  container.get(SegmentService).connect(container);",
         "  container.get(QueueWorkerService).connect(container);",
         "  const bus = container.get(EventBus);",
@@ -99,6 +94,12 @@ describe("emitBoot", () => {
         "  };",
         "  if (options.signal.aborted) disconnect();",
         '  else options.signal.addEventListener("abort", disconnect, { once: true });',
+        // the billing service runs iam and app: in dev its dev user gets owner at the root (STA-2810), once the bus,
+        // inbox and workers are connected and before the relay starts (review M1)
+        "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
+        "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
+        "  const devUser = devSignInUser(container);",
+        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
         "  if (options.relay !== false) {",
         "    const relay = container.get(OutboxRelayService);",
         "    relay.connect(container);",
@@ -303,7 +304,7 @@ describe("emitBoot", () => {
       "  }",
     ].join("\n");
 
-    it("runs the seed list after the database connects, only when the running environment is dev", () => {
+    it("runs the seed list after the bus and workers connect and before the relay, only in dev", () => {
       const boot = emitBoot(seeded("@stackra/app")) ?? "";
       expect(boot).toContain('import { runningEnvironment } from "@stackra/app/server";');
       expect(boot).toContain(
@@ -313,6 +314,19 @@ describe("emitBoot", () => {
       expect(boot.indexOf("await PostgresDatabaseDriver.connect(")).toBeLessThan(
         boot.indexOf(step),
       );
+      // Review M1: in the state `stackra db seed` seeds in, after the bus, inbox and workers connect, before the relay.
+      const full =
+        emitBoot(
+          seeded("@stackra/app", "@stackra/outbox", "@stackra/queue", "@stackra/segments"),
+        ) ?? "";
+      for (const connected of [
+        "bus.connect(container);",
+        "inbox.connect(container);",
+        "container.get(QueueWorkerService).connect(container);",
+        "container.get(SegmentService).connect(container);",
+      ])
+        expect(full.indexOf(connected), connected).toBeLessThan(full.indexOf(step));
+      expect(full.indexOf(step)).toBeLessThan(full.indexOf("relay.connect(container);"));
       // The seed entry turns it off, so boot's options take `seed` exactly where it seeds.
       expect(boot).toContain(
         "  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean; readonly seed?: boolean },",
