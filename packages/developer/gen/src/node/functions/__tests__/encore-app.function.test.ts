@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `encoreApp`: a service gets `.stackra/encore/encore.app` with the root runway's
- *          `providers.encore.app` (quoted or not, past sibling providers and comments); a root runway without the key
- *          is `encore_app_missing`; a package gets no app file; an `encore.app` at the member or repository root is
+ * Purpose: unit tests of `encoreApp`: a service gets `encore.app` with an empty id, whatever the root runway holds
+ *          (an old engine block's id is never read: the block is removed in 0.34.0) and with no root runway at all;
+ *          no service is refused for lacking an id; a package gets no app file; an `encore.app` at the member or repository root is
  *          `encore_app_stray` for any member; a member below an `encore.app` between it and the repository root is
  *          that app's service (`host`): no app file, no runway id, the app's tsconfig.json instead (STA-2932).
  * Boundary: test only; writes small repository trees under `<gen>/.cache/encore-app/` (gitignored).
@@ -40,46 +40,35 @@ function repository(files: Readonly<Record<string, string>>): string {
   return join(repo, "services", "sales");
 }
 
+/** A root runway; the engine block in it is the removed one, kept here to prove gen never reads it. */
 const RUNWAY = [
   "version: 3",
   "providers:",
   "  cloudflare:",
   "    accountId: abc",
-  "    zones:",
-  "      figentra.com: ref:cloudflare.zones.figentraCom",
   "  encore:",
-  "    # Encore Cloud app id (public, not a secret).",
-  '    app: "figentra-commerce" # the runway id',
-  "  npm:",
-  "    app: not-this-one",
+  '    app: "figentra-commerce" # never read',
   "environments:",
-  "  dev:",
-  "    encore:",
-  "      app: nor-this-one",
+  "  dev: {}",
   "",
 ].join("\n");
 
 describe("encoreApp", () => {
-  it("writes the service's app file from providers.encore.app", () => {
-    const { errors, files } = encoreApp(repository({ "runway.yaml": RUNWAY }), true);
-    expect(errors).toEqual([]);
-    expect(files.map((file) => file.path)).toEqual(["encore.app"]);
-    expect(JSON.parse(files[0]?.content ?? "")).toEqual({
-      id: "figentra-commerce",
-      lang: "typescript",
-    });
+  it("writes the service's app file with an empty id, never one a runway names", () => {
+    for (const root of [repository({ "runway.yaml": RUNWAY }), repository({})]) {
+      const { errors, files } = encoreApp(root, true);
+      expect(errors).toEqual([]);
+      expect(files.map((file) => file.path)).toEqual(["encore.app"]);
+      expect(JSON.parse(files[0]?.content ?? "")).toEqual({ id: "", lang: "typescript" });
+    }
   });
 
-  it("refuses a service when the root runway names no app id", () => {
-    const withoutKey = RUNWAY.replace(/ {2}encore:\n.*\n.*\n/, "");
-    for (const root of [repository({ "runway.yaml": withoutKey }), repository({})]) {
-      const { errors, files } = encoreApp(root, true);
-      expect(files).toEqual([]);
-      expect(errors.map((error) => [error.code, error.file])).toEqual([
-        ["encore_app_missing", "../../runway.yaml"],
-      ]);
-      expect(errors[0]?.message).toContain("providers.encore.app");
-    }
+  it("refuses no service for lacking an app id", () => {
+    const { errors } = encoreApp(
+      repository({ "runway.yaml": "version: 3\nenvironments: {}\n" }),
+      true,
+    );
+    expect(errors.map((error) => error.code)).not.toContain("encore_app_missing");
   });
 
   it("writes nothing for a package or a manifest pass", () => {

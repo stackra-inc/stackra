@@ -362,10 +362,10 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
   `./.stackra/tsdown.config` is kept), and `tool_reason_missing` for a root `*.extend.ts` outside the closed set
   (vite, expo, metro, desktop, pwa) or without a `Reason:` header. Owned-key changes in a hatch are not checked: gen
   does not apply hatches yet. Keep `KIND_FILES` in step with `KIND_BASES` and the coding-standard lint table.
-- `encoreApp` (STA-1322): a service's full run writes `.stackra/encore/encore.app` from the root runway's
-  `providers.encore.app`, refused as `encore_app_missing` without it (never a default id); an `encore.app` at the member
-  or repository root is `encore_app_stray`. The root runway is read by a block-YAML lookup because gen does not depend
-  on `@stackra/runway`; move to `readRunway` once it does. A member below an `encore.app` that sits between it and the
+- `encoreApp` (STA-1322): a service's full run writes `encore.app` at the member root with an empty id: the runway
+  file's engine block is removed in 0.34.0 and a deploy writes the configured id into the commit it pushes, so gen
+  reads no runway key and refuses no service for lacking one; an `encore.app` at the repository root is
+  `encore_app_stray`. A member below an `encore.app` that sits between it and the
   repository root is a service of that existing app (STA-2932): no `encore.app`, the app's tsconfig `paths` block
   (`encoreHostPaths`, `emitEncoreHostPaths`; `encore_host_tsconfig`), its Encore output committed
   (`ENCORE_HOST_COMMITTED`, so `--check` reports a missing file there), a leftover in `stackra-encore/` deleted, an
