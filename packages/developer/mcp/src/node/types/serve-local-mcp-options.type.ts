@@ -25,8 +25,8 @@ export type ServeLocalMcpOptions = {
   /** Runs `stackra` commands; defaults to spawning the `stackra` binary in `root`. */
   readonly run?: StackraRunner;
   /**
-   * The local Encore MCP to proxy, `null` for none; defaults to `encore mcp run` for the root runway's
-   * `providers.encore.app`.
+   * The local engine tools server to proxy, `null` for none; defaults to the one `openEncoreMcp` starts in the folder
+   * that holds the app file `stackra gen` wrote, with the id that file names.
    */
   readonly encore?: McpPeer | null;
 

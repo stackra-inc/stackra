@@ -66,11 +66,20 @@ process.exitCode = await execWithSecrets(argv); // or { secretsDir: "/path/to/fi
 | `gen`      | `stackra gen` (`--check` with `check: true`)                              |
 | `validate` | `stackra validate`                                                        |
 | `verify`   | `stackra verify`                                                          |
-| `encore_*` | every tool of the local Encore MCP (`encore mcp run --app=<id>`), proxied |
+| `encore_*` | every tool of the engine's local tools server, proxied |
 
 Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the CLI passes
-its command core, and the default spawns `stackra`. The Encore app id is the root runway's `providers.encore.app`; when
-there is none, or Encore does not answer within ten seconds, the local tools still work.
+its command core, and the default spawns `stackra`.
+
+The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
+from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway
+file. Where the app file is looked for: the `services` folder itself, then its member folders, then their sub-folders,
+one level after the other and each level in name order; the first folder that holds the file wins. Dot folders,
+`node_modules` and gen's own folders are skipped, and a symbolic link is never followed (a linked member or a linked
+`services` folder is not searched). The repository root is not searched: gen refuses an app file there. When there is
+no app file, the file cannot be read, the engine is missing or does not answer within ten seconds, the proxy prints one
+line on standard error that says why (without the app file, it says to run `stackra gen`) and the local tools still
+work.
 
 ```ts
 import { serveLocalMcp } from "@stackra/mcp/node";
