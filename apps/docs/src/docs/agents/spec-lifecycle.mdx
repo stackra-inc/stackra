@@ -1,103 +1,37 @@
 ---
-title: "Spec lifecycle"
-description: "How work that is worth specifying moves from idea to merged change with Figentra Flow: clarify before plan, a Linear issue per spec, and where a finding goes."
+title: "Questionnaire and plan"
+description: "How work moves from idea to merged change: an answered questionnaire and a plan before any code, a Linear issue per change, and where a finding goes."
 icon: "list-checks"
 ---
 
-Not every change needs a spec. Work that touches money, permissions, data integrity, external contracts, concurrency or state machines does, and so does anything several agents will implement or that will outlive its author's memory. Everything else is a direct change reviewed at the gates on [Working with agents](/agents).
+No code is written without an answered questionnaire and a plan. That is a written rule. Since release 0.34.0 no
+hook, gate or check enforces it: Figentra Flow, its `flow-*` skills, the specs folder and the spec gate and trace of
+[ADR 0502](/adr/0502-spec-tiers-and-approval-stops) were retired by the owner's ruling of 2026-12-04, and the
+`stackra spec` commands only print a retirement notice until they are removed. The reviewer holds the rule.
 
-The spec rules are Stackra's own: `@stackra/agents` holds the stage gate and the trace of [ADR 0502](/adr/0502-spec-tiers-and-approval-stops) (ported from Figentra Flow 0.11.0, [ADR 0536](/adr/0536-stackra-agents-owns-the-spec-gate-and-agent-sync)), and `stackra spec gate` and `stackra spec trace` run them. Figentra Flow stays a pinned dev dependency for the workflow commands alone (`fflow start`, `spec`, `task`, `plan`, `review`, `next`, `gate run`, `land`, `clean`, `status`), with a minimal `flow.config.json` and no projection, until each is ported. `.agents/` is the one source for every AI tool: the agents, rules, skills, hooks, the spec, plan and tasks templates (`.agents/templates/`), the model routing (`models.yaml`, `routing.yaml`), the vague words (`quality-words.yaml`) and the key scheme and rule set (`agents.yaml`). `pnpm agents:sync` (`stackra agents sync`) writes `.claude/` and `.opencode/` from it, `CLAUDE.md`, the local `.mcp.json` and, where their folders exist, Cursor and Codex files; `pnpm agents:check` fails on drift. The `flow-*` skills are sources in `.agents/skills/`. A change that is not specified starts at `/flow-specify`: the prompt-hints hook nudges an ad-hoc feature request there.
+`.agents/` stays the one source for every AI tool: the agents, rules, skills, hooks, the plan template
+(`.agents/templates/plan-template.md`) and the model routing (`models.yaml`, `routing.yaml`). `pnpm agents:sync`
+(`stackra agents sync`) writes `.claude/` and `.opencode/` from it, `CLAUDE.md`, the local `.mcp.json` and, where their
+folders exist, Cursor and Codex files; `pnpm agents:check` fails on drift.
 
-## Where specs live
+## The questionnaire
 
-Every spec lives in `.agents/specs/sta-<n>-<slug>/`, named by its Linear issue ([ADR 0120](/adr/0120-sdlc-spec-location-lanes-and-change-risk) D1). `pnpm spec:gate dir` reads the STA key from the branch name (`figentra/sta-<n>-…`, or `--key STA-n`) and prints the folder; `--slug <short-name>` names a new one. Nothing auto-numbers. Root `specs/` is not used, and `stackra spec gate ci` fails a change that adds to it.
+Before a plan, the questions that decide the work are written down and answered by the person who owns the answer:
+the owner for product, pricing, legal and security choices, the lead for the rest. Work that touches money,
+permissions, data integrity, external contracts, concurrency or state machines needs every question answered. An
+open question is a stop, not a guess.
 
-`stackra spec gate ci` also runs the agent-file check: it fails when a file `stackra agents sync` writes differs from what `.agents/` renders to, was written by hand, or when a source is broken.
+## The plan
 
-Specs are public on GitHub and are not published here (D17). They never hold secrets, customer data or details of an unfixed vulnerability.
-
-## Tiers
-
-Every change takes one of four tiers ([ADR 0502](/adr/0502-spec-tiers-and-approval-stops)), declared as `**Tier**:` in the
-spec header:
-
-- **trivial**: a typo, format, lint, docs wording, test-only fix, approved version bump or obvious one-line bug. No spec: the
-  commit message and the Linear issue. Nothing blocks it.
-- **small**: a bug or small change in one package with no contract, data or permission change. A lite spec, 5 to 10
-  answered questions, with a short `## Design` and `## Tasks` in the same file. No stop.
-- **feature**: new behaviour, a contract or API, a migration, permissions, money, security or personal data, or more than
-  one package. Spec, plan.md, tasks.md; one approval stop after the spec and plan.
-- **big**: a new service, module or product, a new ADR, brand or pricing. Questionnaire, ADR, spec, plan, tasks; stops
-  after the spec and after the plan.
-
-The lane check computes a floor from the diff and refuses a lower declared tier. An approval is `Approved by <who>
-<YYYY-MM-DD>` on the Status line of the stage it approves, asked for with the question tool (Approve, Revise with notes,
-Reject); `**Approver**` names the owner (product, money, legal, security, brand, pricing) or the leader (technical-only
-stops).
-
-## The flow
-
-```text
-/flow-specify ──▶ /flow-clarify ──▶ /flow-plan ──▶ /flow-tasks ──▶ /flow-implement
- spec.md + Impact   marks "complete"   gate runs first  tasks → Linear
-```
-
-| Command                            | Writes                               | Stackra rule                                                         |
-| ---------------------------------- | ------------------------------------ | -------------------------------------------------------------------- |
-| `/flow-specify`                    | `.agents/specs/sta-n-<slug>/spec.md` | Interviews the **Impact** questionnaire. Never plans                 |
-| `/flow-clarify`                    | Answers in `spec.md`                 | Sets `**Clarifications status**: complete` only when nothing is open |
-| `/flow-plan`                       | `plan.md`, research, contracts       | **Refuses** until the spec gate passes                               |
-| `/flow-tasks`                      | `tasks.md`                           | Tasks become Linear sub-issues of the spec's issue                   |
-| `/flow-analyze`, `/flow-checklist` | reports                              | Optional                                                             |
-| `/flow-implement`                  | code                                 | Executes `tasks.md`                                                  |
-| `/flow-converge`                   | spec, plan and tasks                 | Converges the three documents; appends a task, never deletes code    |
-
-## The clarify-before-build gate
-
-Every `spec.md` carries three things the template provides:
-
-- `**Linear**: STA-n`, the issue for the spec (team STA). Optionally `**Linear project**`.
-- `**Clarifications status**: pending | complete`, and `**Status**`: Draft, Clarified, Planned, Tasked, Implementing, Done, or Abandoned / Superseded (owner decision OR12). Each change appends a line to `## Status history`; an amendment appends to `## Amendments` and never renumbers an ID.
-- An `## Impact` questionnaire, every line answered (`none` is an answer): apps, services and packages touched, cross-service events, tenancy and data, secrets (names, never values), whether an ADR is needed, new dependencies, deploy modes (what differs in SaaS, on-prem and air-gapped), the lane (full, lite, bug or chore) and the change risk (R0 to R3), both from [ADR 0120](/adr/0120-sdlc-spec-location-lanes-and-change-risk).
-
-`pnpm spec:gate plan <spec.md>` passes only when the status is `complete`, a real `STA-n` is set, every Impact line is answered and no `[NEEDS CLARIFICATION` marker remains. It is enforced twice:
-
-1. **Locally.** The plan-gate hook refuses a source edit until the branch's spec passes it.
-2. **In CI.** `pnpm validate` runs `stackra spec gate ci` and `stackra spec trace ci` over every `.agents/specs/<folder>/` changed since `origin/main`, at the stage its `**Status**` claims. A status may lag behind the artifacts but never run ahead of them.
-
-| Status       | `spec-gate check` requires                                                                                                                                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Draft        | A `sta-<n>-<slug>` folder and, once set, a `**Linear**` key equal to the folder's                                                                                                                                              |
-| Clarified    | The plan rules above, and a Status history line for the status                                                                                                                                                                 |
-| Planned      | `plan.md`: every Constitution Check row PASS or N/A with a reason, SaaS, on-prem and air-gapped rows, every FR validated by a `P-###` or `example-only`                                                                        |
-| Tasked       | `tasks.md` passes `spec-gate tasks`: unique ids, `covers:` naming defined IDs, a `route:` from `.agents/routing.yaml`, acyclic `deps:`, every FR covered, no path shared by two `[P]` tasks of a phase                         |
-| Implementing | At least one task ticked; `spec-trace drift`: every member the diff changes is named in Impact, and ticked tasks' paths exist                                                                                                  |
-| Done         | Every task ticked or struck; every FR and `P-###` covered by a test tagged `@covers sta-<n>:FR-###` (an FR may be covered through a tested P); every SC names its verification method; Impact's "Docs to update" pages touched |
-
-`spec-gate ci` also checks the lane (a `feat` commit needs a spec reached through the branch key or its `Refs:` keys), the bug lane (`.agents/specs/bugs/sta-<n>-<slug>/` with a regression test tagged `@covers sta-<n>:BUG`) but not the branch name: `pnpm linear check-pr` owns that, with its `chore-lane` label escape, and the pre-push `spec-gate branch` only warns. A ready-for-review PR (`SPEC_GATE_REQUIRE_READY=1`) needs its own spec (the folder keyed by the branch's STA key) at Tasked or later, so a spec PR stays a draft until then; an edit to another spec only has to pass `check`. `pnpm spec:trace trace <dir>` prints the FR → task → test matrix.
-
-Answers that raise an ADR go to `docs-adr-steward`; a new dependency goes through the catalog (`dependency-steward`).
+The plan names the files it touches, the tests that prove it and the laws and ADRs it honours, with the template's
+constitution check filled in. It is written in the Linear issue or beside the work, and the reviewer reads it with
+the change.
 
 ## Linear
 
-**Work isn't done until its Linear issue is in the right state; agents use `pnpm linear`.** That includes subagents and OpenCode executors that have no Linear MCP.
-
-| Moment        | Command                                                           | Issue state                   |
-| ------------- | ----------------------------------------------------------------- | ----------------------------- |
-| Start         | `pnpm linear start STA-n`                                         | In Progress, branch commented |
-| PR opened     | `pnpm linear review STA-n <pr-url>`                               | In Review, PR attached        |
-| Merged        | `pnpm linear done STA-n <link>` (or `Fixes STA-n` in the PR)      | Done                          |
-| Anything else | `pnpm linear comment STA-n "…"`, `link`, `create`, `mine`, `open` | unchanged                     |
-
-`pnpm linear` runs `tools/scripts/linear.mjs` under `tools/scripts/secrets-exec.mjs` (the sops `agents` scope). It acts as the **Stackra Agent** Linear app, which becomes the issue's _delegate_, never its assignee. The token is `LINEAR_AGENT_TOKEN`, re-minted from `LINEAR_AGENT_CLIENT_ID`/`LINEAR_AGENT_CLIENT_SECRET` when it expires. The personal `LINEAR_API_KEY` is the fallback. `create` adds the `agent` label when an agent runs it.
-
-Stage transitions are recorded in the spec's `## Status history` and on its Linear issue through `pnpm linear`. `pnpm delegate` requires `--issue STA-n`: it starts the issue at dispatch and comments the result. Linear sync never blocks a gate (ADR 0065 rule 7).
-
-Keys are enforced offline. A `feat`, `fix`, `refactor` or `perf` commit needs a `Refs: STA-n` footer, checked by commitlint in lefthook and over the PR range in CI. The Quality Gate also fails a PR whose title and branch both lack an STA key, unless it is labelled `chore-lane` or comes from `renovate/*` or `changeset-release/*`.
-
-The **Linear sync** workflow (`.github/workflows/linear-sync.yml`, nightly and on push to main) runs `figentra linear reconcile` (`@figentra/cli`). It moves an issue to In Review when an open PR mentions it (in the title, the branch, `Refs`/`Fixes`, or an attachment). It moves an issue to Done only when a merged PR closes it, through the branch name or `Fixes`/`Closes`/`Resolves`. A `Refs` mention never closes an issue, so an issue that spans several PRs stays open. Fork PRs are ignored. It closes "Decide ADR NNNN" once that ADR is Accepted or Superseded. It labels In Progress issues `stale` after 3 days without branch or PR activity, and comments on Backlog issues whose ADR is now Accepted. Each comment carries a `linear-reconcile (<tag>)` marker, so a re-run, or a human reopening an issue, is never overridden. `--dry-run` writes nothing.
-
-`pnpm spec:linear issue <spec.md>` creates the spec's issue and writes the key into `spec.md`. `pnpm spec:linear tasks <tasks.md>` creates one sub-issue per `T###` task and appends ` [STA-n]` to the line. Both take `--dry-run` (no token, no calls) and use the same tokens as `pnpm linear`, which `pnpm spec:linear` reads from the sops `agents` scope itself. No token is ever stored in a file.
+Every change has an issue in the Linear team `STA`, its branch is `figentra/sta-<n>-<slug>`, and its commits carry
+`Refs: STA-n`. `pnpm linear` moves the issue (`start`, `review`, `done`) with the tokens it reads from the sops
+`agents` scope; no token is stored in a file.
 
 ## The constitution
 
@@ -105,18 +39,16 @@ The **Linear sync** workflow (`.github/workflows/linear-sync.yml`, nightly and o
 
 ## Review checklist
 
-A spec passes review when every row is **PASS** or **N/A with a reason**. Reviewers check against the real tree, not the prose.
+A plan passes review when every row is **PASS** or **N/A with a reason**. Reviewers check against the real tree, not the prose.
 
 1. **Decisions honoured.** Each applicable law and ADR is cited where the plan honours it. See [Constitution](/constitution/boundaries) and [Architecture decisions](/adr).
 2. **Cross-package consistency.** Every symbol the plan imports exists in that package's current barrel. Dependency direction has no cycle. Events a package emits are listed once, and ones it consumes exist in the owner.
-3. **Hygiene.** Every requirement is covered by a task. No `TBD`, `later`, `for now`, `temporary` or `stub`. The plan has no open question at approval.
+3. **Hygiene.** Every answered question is covered by a step of the plan. No `TBD`, `later`, `for now`, `temporary` or `stub`. The plan has no open question at approval.
 4. **Impact is true.** The Impact answers match the files the plan actually touches.
-
-`/flow-analyze` is the mechanical half: it cross-checks spec, plan and tasks. It does not judge whether the requirements were the right ones. That is what the human gate is for.
 
 ## When a finding becomes a rule
 
-The `failure-loop` skill handles a gate failing in front of you: classify it, route it to the owner, fix the cause, re-run. For most findings that is the end. For some it is not. A finding about the repository rather than the diff will recur on the next spec, raised by a different reviewer, unless something changes.
+The `failure-loop` skill handles a gate failing in front of you: classify it, route it to the owner, fix the cause, re-run. For most findings that is the end. For some it is not. A finding about the repository rather than the diff will recur on the next change, raised by a different reviewer, unless something changes.
 
 A finding is **durable** when any one of three holds:
 
@@ -132,7 +64,7 @@ Anything else is one-off. Fix it in the change and write nothing. Promoting a on
 | Enforcement: a decision exists and nothing fails | A check wired into `pnpm verify` and CI | `release-operations`     |
 | Awareness: only a human reading can enforce it   | A rule in `.agents/rules/`              | the lead                 |
 | A procedure someone re-derived                   | A skill in `.agents/skills/`            | the lead                 |
-| A behaviour the spec never specified             | An amendment to the spec's `spec.md`    | the lead                 |
+| A behaviour the plan never covered               | An amendment to the plan                | the lead                 |
 | Coverage: right code, nothing would have noticed | A test at the level that catches it     | `test-engineer`          |
 | A version, advisory or pin                       | A catalog entry                         | `dependency-steward`     |
 | A layout mistake that repeats per package        | A scaffold template change              | `code-standards-steward` |
@@ -144,13 +76,13 @@ The reviewer who raised the finding names the class and the destination. The own
 Every artifact written by a promotion opens with one provenance line:
 
 ```markdown
-> Origin: review finding on <spec or change>, <first|second> occurrence — <the finding>.
+> Origin: review finding on <plan or change>, <first|second> occurrence — <the finding>.
 ```
 
 Nothing checks for that line, and there is no findings ledger. A ledger would be a tracked file that goes stale the first week nobody updates it. The line makes existing rules searchable for "has this been seen before", and a rule whose origin nobody can state is a candidate for deletion. A reviewer enforces it, and that limit is stated on purpose.
 
-## Tasks that are not specs
+## Small tasks
 
-A spec is for work worth specifying. Other work is a Linear issue on a Linear-named branch, in the bug or chore lane of [ADR 0120](/adr/0120-sdlc-spec-location-lanes-and-change-risk). A task is done only when its code is on the main branch.
+A questionnaire can be short. Small work is a Linear issue on a Linear-named branch, in the bug or chore lane of [ADR 0120](/adr/0120-sdlc-spec-location-lanes-and-change-risk). A task is done only when its code is on the main branch.
 
 Related: [Roster](/agents/roster), [Delegation](/constitution/delegation), [Definition of done](/guides/definition-of-done).

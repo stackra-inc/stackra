@@ -74,7 +74,7 @@ Where things live (path: what it holds, tier tag):
 - `packages/tooling/*`: `@stackra/{typescript,oxlint,vitest,tsdown,commitlint}-config`, exactly five presets (ADR 0300) (`tier:config`)
 - `services/<name>`: `@figentra/service-<name>` — one member per service (`example`, `health`); root module `src/<key>.module.ts` (ADR 0294) (`tier:service`)
 - `workers/<name>`: `@figentra/worker-<name>` — Cloudflare Worker members (`static`: `stackra-static`, static.stackra.figentra.com), `wrangler.jsonc`, ADR 0284 (`tier:app`)
-- `tools/scripts`: repo helpers (Linear, bots, spec gates, runway); the checks and `pnpm new` are `stackra` commands, templates in `tools/scaffold`
+- `tools/scripts`: repo helpers (Linear, bots, runway); the checks and `pnpm new` are `stackra` commands, templates in `tools/scaffold`
 - `.agents/hooks`, `.claude/settings.json`, `opencode.jsonc`: agent hooks and config
 - `.notes`: private owner-only submodule (`git submodule update --init .notes`); CI and agents never need it; never reference its contents from public docs
 
@@ -139,16 +139,15 @@ repository or directory.
 
 ## How work flows
 
-Every change carries a spec in `.agents/specs/` (ADR 0502). `stackra spec gate ci` and `stackra spec trace ci`
-(@stackra/agents, in `pnpm validate`) hold the specs to their stage. The workflow commands (`fflow start`, `spec`,
-`task`, `plan`, `review`, `next`, `gate run`, `land`, `clean`) are Figentra Flow's, pinned until they are ported
-(ADR 0536); Flow's sync, gate ci and trace are Stackra's now (`pnpm agents:sync`, `pnpm spec:gate`, `pnpm spec:trace`).
+No code is written without an answered questionnaire and a plan. That is a written rule: no hook, gate or check
+enforces it (Figentra Flow and the spec gate were retired on 2026-12-04, release 0.34.0; the `stackra spec`
+commands now only print a retirement notice).
 
 - Every branch and pull request carries a linear key (`STA-<n>`); branches are
   `figentra/<key>-<slug>`.
-- Spec the change with `/flow-specify`, `/flow-clarify` and `/flow-plan` (it writes the tasks too), then build it
-  with `/flow-implement`.
-- Work in a worktree under `.claude/worktrees/<name>/`, made with `fflow start <key>`; never next to the repository.
+- Answer the questionnaire and write the plan before the first line of code; the plan names the files and tests.
+- Work in a worktree under `.claude/worktrees/<name>/`, made with plain `git worktree add`; never next to the
+  repository.
 - Merge the pull request right away with `pnpm pr:merge <n>` under the owner's merge-now rule above (STA-2083): never wait on the gate. Then add the `needs-testing` label to its STA issue and a `Needs testing:` line to its body, and remove the worktree yourself.
 
 ## Rules

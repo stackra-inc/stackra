@@ -18,7 +18,7 @@ An agent declares a **tier**, never a model. `.agents/models.yaml` maps each tie
 | executor | Sonnet | Kimi K3  | Builders that write code, tests or specs                 |
 | steward  | Haiku  | Kimi K3  | Mechanical sweeps                                        |
 
-Fable is used only for ADR and constitution reversals and deep audits. OpenCode receives only steward and executor agents ([ADR 0121](/adr/0121-sdlc-tooling-roles-and-linear) D10), and an agent marked `assistants: [claude]` never reaches it: `secret-manager`, `compiler-engineer`, `data-engineer`, `infra-engineer` and `spec-writer` are Claude-only because each touches change risk R3 or a generated contract. If a cheaper tier produces a wrong result, escalate one tier for that task rather than editing the agent.
+Fable is used only for ADR and constitution reversals and deep audits. OpenCode receives only steward and executor agents ([ADR 0121](/adr/0121-sdlc-tooling-roles-and-linear) D10), and an agent marked `assistants: [claude]` never reaches it: `secret-manager`, `compiler-engineer`, `data-engineer` and `infra-engineer` are Claude-only because each touches change risk R3 or a generated contract. If a cheaper tier produces a wrong result, escalate one tier for that task rather than editing the agent.
 
 ## Who blocks
 
@@ -58,7 +58,6 @@ A human approves every release and every production promotion. No agent promotes
 | `mobile-builder`      | `apps/mobile` and EAS profiles                                                                    |
 | `infra-engineer`      | Pulumi components, `runway.yaml`, edge, reusable workflows; previews only                         |
 | `test-engineer`       | Tests at every tier, isolation tests, Playwright with axe, Maestro                                |
-| `spec-writer`         | Flow spec documents for one Linear issue; lists open questions, decides none                      |
 | `secret-manager`      | `pnpm secrets:import` from the secrets inbox; never sees a value                                  |
 
 ### Reviewers (advise)
@@ -101,7 +100,7 @@ Every builder's change goes to `code-reviewer`, then the domain reviewer its cha
 | A mobile screen or EAS profile                                      | `mobile-builder`                                                                                   |
 | Pulumi, `runway.yaml`, workflows                                    | `infra-engineer`, then `release-operations`                                                        |
 | Tests, isolation tests, flaky tests                                 | `test-engineer`                                                                                    |
-| A spec, plan or task list                                           | `spec-writer`, then `/flow-analyze` and the lead                                                   |
+| A spec, plan or task list                                           | the lead, with the owner answering the questionnaire                                               |
 | Changes an action, event or MCP contract                            | `api-contract-reviewer`                                                                            |
 | Touches auth, secrets, tenancy, payments, files or webhooks         | `security-tenancy-reviewer` (gate)                                                                 |
 | Versions, advisories, licences, skills                              | `dependency-steward`                                                                               |
@@ -117,4 +116,4 @@ Every builder's change goes to `code-reviewer`, then the domain reviewer its cha
 - A read-only auditor is the built-in `Explore` agent.
 - A design agency (director, senior designer, design engineer) was judged too heavy; one non-blocking `design-brand-reviewer` plus the design skills replaces it.
 
-Related: [Working with agents](/agents), [Skills](/agents/skills), [Spec lifecycle](/agents/spec-lifecycle).
+Related: [Working with agents](/agents), [Skills](/agents/skills), [Questionnaire and plan](/agents/spec-lifecycle).

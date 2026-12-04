@@ -2,8 +2,8 @@
 version: "0.2"
 language: en
 ignorePaths:
-  # Rendered by `fflow sync` from its preset, never hand-edited (.flow/lock.json pins them).
-  - ".agents/skills/flow-*/**"
+  # First rendered by Figentra Flow (retired in 0.34.0) and not yet spell-checked as hand-kept sources; the two
+  # workflows go with the owner's patch that removes Flow's repository files.
   - ".agents/agents/**"
   - ".agents/rules/**"
   - .github/workflows/fflow-approve.yml

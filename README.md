@@ -105,13 +105,12 @@ pnpm verify
 
 `pnpm verify` is the full check: CI and the gate run the same command.
 
-Every change carries a spec in `.agents/specs/` (ADR 0502), and every branch and pull request carries a Linear `STA-` key.
+Every branch and pull request carries a Linear `STA-` key, and no code is written without an answered questionnaire and
+a plan (a written rule; no gate enforces it).
 
-| Step                                  | Command                                          |
-| ------------------------------------- | ------------------------------------------------ |
-| Spec the change                       | `/flow-specify`, `/flow-clarify`, `/flow-plan`   |
-| Check the specs a branch changes      | `pnpm spec:gate ci`, `pnpm spec:trace ci`        |
-| Write every AI tool's files           | `pnpm agents:sync` (`pnpm agents:check` in CI)   |
+| Step                        | Command                                        |
+| --------------------------- | ---------------------------------------------- |
+| Write every AI tool's files | `pnpm agents:sync` (`pnpm agents:check` in CI) |
 
 ## Docs and playground
 

@@ -16,21 +16,19 @@ OS and relicensed to MIT on port ([ADR 0084](../apps/docs/src/docs/adr/0084-fige
 
 ## Repository map
 
-| Path                                                   | Holds                                                                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| [`apps/`](../apps)                                     | `@figentra/console` (web), `@figentra/mobile` (Expo), `@figentra/docs` (Mintlify docs and the ADRs)     |
-| [`packages/<category>/<name>`](../packages)            | `@stackra/<name>` libraries, one folder per category (foundation, application, communication, …)        |
-| [`packages/tooling/`](../packages/tooling)             | `@stackra/{typescript,oxlint,vitest,tsdown}-config` presets every member extends                        |
-| [`services/`](../services)                             | `@figentra/service-<name>` reference services (`example`, `health`), plain TypeScript                   |
-| [`tools/scripts/`](../tools/scripts)                   | the repository scripts behind `pnpm validate`, `pnpm new`, `pnpm linear`, the spec gates and agent sync |
-| [`tools/scaffold/`](../tools/scaffold)                 | the templates `pnpm new` renders                                                                        |
-| [`.agents/`](../.agents)                               | the source of every AI artifact: rules, agents, hooks, skills and specs                                 |
-| [`.claude/`](../.claude), [`.opencode/`](../.opencode) | what Claude Code and OpenCode read, mostly projected from `.agents/` by `pnpm spec:sync`                |
-| [`.flow/`](../.flow)                                   | the Figentra Flow install: the generated constitution, `lock.json` and optional `overrides/`            |
-| [`.agents/specs/`](../.agents/specs)                   | Figentra Flow specs, one folder per Linear issue (`sta-<n>-<slug>/`)                                    |
-| [`.github/`](../.github)                               | CI (the `Quality Gate`), release and Linear sync workflows, the PR template, CODEOWNERS                 |
-| [`.changeset/`](../.changeset)                         | pending changesets for package releases                                                                 |
-| `.notes/`                                              | a private git submodule for the owner only; excluded from every check                                   |
+| Path                                                   | Holds                                                                                               |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| [`apps/`](../apps)                                     | `@figentra/console` (web), `@figentra/mobile` (Expo), `@figentra/docs` (Mintlify docs and the ADRs) |
+| [`packages/<category>/<name>`](../packages)            | `@stackra/<name>` libraries, one folder per category (foundation, application, communication, …)    |
+| [`packages/tooling/`](../packages/tooling)             | `@stackra/{typescript,oxlint,vitest,tsdown}-config` presets every member extends                    |
+| [`services/`](../services)                             | `@figentra/service-<name>` reference services (`example`, `health`), plain TypeScript               |
+| [`tools/scripts/`](../tools/scripts)                   | the repository scripts behind `pnpm validate`, `pnpm new`, `pnpm linear` and agent sync             |
+| [`tools/scaffold/`](../tools/scaffold)                 | the templates `pnpm new` renders                                                                    |
+| [`.agents/`](../.agents)                               | the source of every AI artifact: rules, agents, hooks and skills                                    |
+| [`.claude/`](../.claude), [`.opencode/`](../.opencode) | what Claude Code and OpenCode read, mostly projected from `.agents/` by `pnpm agents:sync`          |
+| [`.github/`](../.github)                               | CI (the `Quality Gate`), release and Linear sync workflows, the PR template, CODEOWNERS             |
+| [`.changeset/`](../.changeset)                         | pending changesets for package releases                                                             |
+| `.notes/`                                              | a private git submodule for the owner only; excluded from every check                               |
 
 Root configuration: `pnpm-workspace.yaml` (members and version catalogs), `turbo.jsonc` (tasks and tier tags),
 `mise.toml` (toolchain), `lefthook.yml` (git hooks), `.commitlintrc.yaml`, `.oxlintrc.jsonc`, `.oxfmtrc.jsonc`,
@@ -68,27 +66,25 @@ The rules in full, and what enforces each one, are in [`AGENTS.md`](../AGENTS.md
 
 ## Commands
 
-| Command                                      | Does                                                                                                                |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `pnpm verify`                                | format check, lint, typecheck, test, build, then `validate`, `boundaries` and `knip`                                |
-| `pnpm verify:affected`                       | the turbo half of `verify`, only for members changed since `main`                                                   |
-| `pnpm validate`                              | repository shape, spec gates, hook tests and the agent sync check                                                   |
-| `pnpm build` / `test` / `lint` / `typecheck` | one turbo task across every member                                                                                  |
-| `pnpm format` / `pnpm format:check`          | oxfmt (and shfmt for `*.sh`) over the repo, writing or checking                                                     |
-| `pnpm boundaries`                            | `turbo boundaries`: the tier direction                                                                              |
-| `pnpm knip`                                  | unused files, exports and dependencies                                                                              |
-| `pnpm docs` / `pnpm console` / `pnpm mobile` | run one app in dev mode                                                                                             |
-| `pnpm new <kind> <name>`                     | scaffold a member from `tools/scaffold/templates`                                                                   |
-| `pnpm changeset`                             | record a release note for a package change                                                                          |
-| `pnpm secrets:scan`                          | gitleaks over the whole history                                                                                     |
-| `pnpm doctor`                                | fresh-machine checklist                                                                                             |
-| `pnpm spec:sync`                             | `fflow sync`: render the Flow skills, project `.agents/` into `.claude/` and `.opencode/`, record `.flow/lock.json` |
-| `pnpm spec:gate` / `pnpm spec:trace`         | spec stage gates and requirement-to-test traceability                                                               |
-| `pnpm linear <command>`                      | keep the Linear issue current: `start`, `review`, `done`, `comment`, `create`, `mine`                               |
-| `pnpm delegate <task-type> "<brief>"`        | hand a task to the executor `.agents/routing.yaml` names (`--issue STA-n` required)                                 |
-| `pnpm pr:merge <n>`                          | the only way an agent merges: green gate and an `AI-REVIEW: PASS` for the head's diff                               |
+| Command                                      | Does                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm verify`                                | format check, lint, typecheck, test, build, then `validate`, `boundaries` and `knip`  |
+| `pnpm verify:affected`                       | the turbo half of `verify`, only for members changed since `main`                     |
+| `pnpm validate`                              | repository shape, hook tests and the agent sync check                                 |
+| `pnpm build` / `test` / `lint` / `typecheck` | one turbo task across every member                                                    |
+| `pnpm format` / `pnpm format:check`          | oxfmt (and shfmt for `*.sh`) over the repo, writing or checking                       |
+| `pnpm boundaries`                            | `turbo boundaries`: the tier direction                                                |
+| `pnpm knip`                                  | unused files, exports and dependencies                                                |
+| `pnpm docs` / `pnpm console` / `pnpm mobile` | run one app in dev mode                                                               |
+| `pnpm new <kind> <name>`                     | scaffold a member from `tools/scaffold/templates`                                     |
+| `pnpm changeset`                             | record a release note for a package change                                            |
+| `pnpm secrets:scan`                          | gitleaks over the whole history                                                       |
+| `pnpm doctor`                                | fresh-machine checklist                                                               |
+| `pnpm linear <command>`                      | keep the Linear issue current: `start`, `review`, `done`, `comment`, `create`, `mine` |
+| `pnpm delegate <task-type> "<brief>"`        | hand a task to the executor `.agents/routing.yaml` names (`--issue STA-n` required)   |
+| `pnpm pr:merge <n>`                          | the only way an agent merges: green gate and an `AI-REVIEW: PASS` for the head's diff |
 
-`pnpm linear`, `pnpm spec:linear`, `pnpm bot:*` and `pnpm pr:merge` read their tokens from sops through
+`pnpm linear`, `pnpm bot:*` and `pnpm pr:merge` read their tokens from sops through
 `tools/scripts/secrets-exec.mjs`. One line per
 script: [`tools/scripts`](../tools/scripts).
 
@@ -96,18 +92,15 @@ script: [`tools/scripts`](../tools/scripts).
 
 1. **Issue.** Every piece of work has an issue in the Linear team `STA`
    ([ADR 0065](../apps/docs/src/docs/adr/0065-linear-gate-is-checked-offline.mdx)).
-2. **Lane and spec.** The change picks a lane: bug, chore, lite or full
-   ([ADR 0120](../apps/docs/src/docs/adr/0120-sdlc-spec-location-lanes-and-change-risk.mdx)). Lite and full work starts as a
-   Figentra Flow spec in `.agents/specs/sta-<n>-<slug>/` (`/flow-specify` → clarify → plan → tasks → implement); the
-   plan step refuses until the spec gate passes ([ADR 0510](../apps/docs/src/docs/adr/0510-flow-replaces-spec-kit.mdx)).
+2. **Questionnaire and plan.** No code is written without an answered questionnaire and a plan. It is a written
+   rule: Figentra Flow and the spec gate were retired in 0.34.0, and no hook, gate or check enforces it.
 3. **Branch.** The branch is Linear's name, `figentra/sta-<n>-<slug>`; `pnpm linear start STA-n` moves the issue to
    In Progress. Commits are conventional, and `feat`, `fix`, `refactor` and `perf` commits carry `Refs: STA-n`.
 4. **Pull request.** `pnpm verify` is green, the PR follows the template, and `pnpm linear review STA-n <url>` moves
    the issue to In Review. CI's `Quality Gate` is the only required check.
 5. **Independent review.** A separate AI reviewer, never the author, posts an advisory
    `Review (advisory): PASS <head sha> base=<base ref>` through `pnpm bot:gh`. The `stackra-reviewer` app is retired
-   ([ADR 0523](../apps/docs/src/docs/adr/0523-humans-approve-policy-not-instances.mdx) decision 6); `AI-REVIEW:`
-   verdicts come from Figentra Flow in CI once it posts them. Design PRs and change-risk R3 also need the owner's
+   ([ADR 0523](../apps/docs/src/docs/adr/0523-humans-approve-policy-not-instances.mdx) decision 6). Design PRs and change-risk R3 also need the owner's
    approval.
 6. **Merge.** `pnpm pr:merge` enqueues the PR in the merge queue, which squash-merges after the gate passes on the group
    ([ADR 0119](../apps/docs/src/docs/adr/0119-merge-policy-and-release-authority.mdx)); the issue moves to Done. Packages

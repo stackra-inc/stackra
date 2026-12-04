@@ -12,7 +12,6 @@ until then they run from here and the root `package.json` aliases call them (STA
 
 | Script                 | Command                                            | Does                                                                                                                                                                          |
 | ---------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec-gate.mjs`        | —                                                  | an adapter over @stackra/agents (STA-2941) for the plan-gate hook: `checkSpec` and `specDir` under `.agents/agents.yaml`; run directly, `stackra spec gate` |
 | `linear.mjs`           | `pnpm linear <command>` †                          | the Linear client: `start`, `review`, `done`, `comment`, `link`, `create`, `mine`, `open`, `digest`, `check-pr`                                                               |
 | `record-terminal-demo.mjs` | `node tools/scripts/record-terminal-demo.mjs --out <file.json> -- <command…>` | records a real CLI session as `TerminalLine[]` JSON for `TerminalDemo` (STA-2041); run it on the testbed |
 | `bot-token.mjs`        | `pnpm bot:token` †                                 | mints a GitHub App token for `stackra-bot`; the network layer (30 s connect timeout, retries) of bot-gh, pr-merge, linear                               |

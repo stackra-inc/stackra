@@ -60,7 +60,7 @@ region. The other verbs:
 | `stackra testbed scale [--region r]` | shows each group's desired count and raises it by one                                      |
 | `stackra testbed image`              | the current AMI and its age                                                                |
 
-For callers such as `fflow gate run`:
+For callers such as a CI job or another tool:
 
 - **`run … --json`** streams the job's output to stderr and prints one line on stdout:
   `{"region","box","slot","waitSeconds","runSeconds","exitCode"}`.
@@ -220,7 +220,7 @@ $1,900 a month.
 ## Migration from the old fleet
 
 The tester keeps using the eight old boxes until the new pool has passed the same work. Every step is a separate owner
-yes ([plan](https://github.com/figentra/stackra/tree/main/.agents/specs/sta-1626-testbed/plan.md)).
+yes (STA-1626).
 
 <Steps>
   <Step title="Infisical">
