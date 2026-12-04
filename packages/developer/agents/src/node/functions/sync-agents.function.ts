@@ -7,9 +7,12 @@
  *          `reviewer: true` agents; `CLAUDE.md` imports `AGENTS.md`; `.mcp.json` is rendered from `.mcp.yaml`; and,
  *          when their folders exist, Cursor's `.cursor/rules/<rule>.mdc` from `.agents/rules/` and Codex's
  *          `.codex/config.toml` from `.mcp.yaml`. Every generated file carries a marker naming its source.
- *          Where an assistant is set up (`.claude/` or `.opencode/`), it also delivers the agent guard to
- *          `.agents/hooks/guard.mjs` (`deliverGuard`) and, for Claude Code, holds `.claude/settings.json` to the kit's
- *          floor of deny and ask rules and the guard's hook (`applySettingsFloor`, which only adds).
+ *          Where an assistant is set up (`.claude/`, or OpenCode's `.opencode/`, `opencode.json` or `opencode.jsonc`),
+ *          it also delivers the agent guard to `.agents/hooks/guard.mjs` (`deliverGuard`); for Claude Code it holds
+ *          `.claude/settings.json` to the kit's floor of deny and ask rules and the guard's hook (`applySettingsFloor`,
+ *          which only adds), and for OpenCode it reports when no plugin runs the guard (`checkOpenCodeGuard`).
+ *          A symbolic link at `.claude/`, `.opencode/`, `.agents/` or `.agents/hooks/` is a conflict, and nothing is
+ *          written through it (`refuseLinks`).
  * Boundary: writes only the files and links it generates; a real file in their place that it did not generate is a
  *           conflict and is never overwritten. With `check` it writes nothing and reports drift (a missing `.mcp.json`
  *           is not drift: it is gitignored). An assistant is projected only when its folder exists. An invalid agent or
@@ -17,7 +20,7 @@
  * Runtime: node
  * Governing contract: ADR 0282 (decisions 9 and 10); STA-2098 (H6); STA-2941 (ported from Figentra Flow 0.11.0);
  *                     ADR 0293 and loop 1 step 6 (STA-3268: the guard reaches an app through agents sync, which never
- *                     loosens its permission lists).
+ *                     loosens its permission lists; review findings M2 and M5).
  */
 import {
   existsSync,
@@ -47,7 +50,9 @@ import type { AgentSource } from "#core/types/agent-source.type";
 import type { ModelMap } from "#core/types/model-map.type";
 import type { AgentProjection } from "#core/types/agent-projection.type";
 import { applySettingsFloor } from "#node/functions/apply-settings-floor.function";
+import { checkOpenCodeGuard } from "#node/functions/check-opencode-guard.function";
 import { deliverGuard } from "#node/functions/deliver-guard.function";
+import { refuseLinks } from "#node/functions/refuse-links.function";
 
 /** Where every source lives. */
 const SOURCE = ".agents";
@@ -237,11 +242,20 @@ export function syncAgents(
     else agents.push({ entry, ...read });
   }
   // The guard goes where any assistant would run it, before the links, so `.claude/hooks/` links it too.
-  if (existsSync(join(root, ".claude")) || existsSync(join(root, ".opencode")))
-    deliverGuard(root, check, out);
+  // OpenCode is set up by its folder or by its config file alone.
+  const opencode = [".opencode", "opencode.json", "opencode.jsonc"].some((p) =>
+    existsSync(join(root, p)),
+  );
+  if (existsSync(join(root, ".claude")) || opencode) deliverGuard(root, check, out);
   if (existsSync(join(root, ".claude"))) applySettingsFloor(root, check, out);
+  // The kit does not write the OpenCode plugin, so check only says when none runs the guard.
+  if (opencode) checkOpenCodeGuard(root, out);
   // Before the links, so the hooks folder links the list too.
-  if (existsSync(join(root, SOURCE, "hooks")) && agents.length > 0)
+  if (
+    existsSync(join(root, SOURCE, "hooks")) &&
+    agents.length > 0 &&
+    !refuseLinks(root, [SOURCE, `${SOURCE}/hooks`], out)
+  )
     write(
       `${SOURCE}/hooks/_reviewer-agents.mjs`,
       reviewerModule(
@@ -256,7 +270,8 @@ export function syncAgents(
     "claude" | "opencode",
     (typeof AGENT_ASSISTANTS)["claude"],
   ][]) {
-    if (!existsSync(join(root, dir))) continue;
+    // A linked assistant folder is a conflict; nothing is written or linked through it.
+    if (!existsSync(join(root, dir)) || refuseLinks(root, [dir], out)) continue;
     link(root, dir, check, out, map);
     if (map.agents === null) continue;
     const projected = agents.filter((a) => projectsTo(a.agent, name, models));

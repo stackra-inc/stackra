@@ -50,7 +50,9 @@ const SOURCES = {
   ".mcp.yaml": "mcpServers:\n  linear:\n    type: http\n    url: https://mcp.linear.app/mcp\n",
   "AGENTS.md": "# Agents\n",
   ".claude/.keep": "",
-  ".opencode/.keep": "",
+  // OpenCode's guard plugin, as the template writes it: check reports drift without one (review M5).
+  ".opencode/plugins/guard/index.mjs":
+    'export const GUARD = new URL("../../../.agents/hooks/guard.mjs", import.meta.url);\n',
   ".cursor/.keep": "",
   ".codex/.keep": "",
 };

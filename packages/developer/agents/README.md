@@ -47,7 +47,8 @@ conflict and is never overwritten.
 
 ## The agent guard and the settings floor
 
-Where an assistant is set up (`.claude/` or `.opencode/`), sync also delivers the agent guard, the PreToolUse hook that
+Where an assistant is set up (`.claude/`, or OpenCode's `.opencode/`, `opencode.json` or `opencode.jsonc`), sync also
+delivers the agent guard, the PreToolUse hook that
 refuses an agent's dangerous commands and writes to the hook and settings files. Its one source is this package's
 `assets/hooks/guard.mjs`, with its node:test suite beside it in `assets/hooks/__tests__/`.
 
@@ -64,6 +65,16 @@ refuses an agent's dangerous commands and writes to the hook and settings files.
   Edit, Write, MultiEdit, NotebookEdit) and holds both hook forms, each with `onFailure: block`: the exec form (`node`
   with the guard's path in `args`) and the shell form (a line naming the guard and ending `|| exit 2`). Anything less
   is missing: `check` fails, and sync adds the full group after the app's own, which it keeps as it is.
+- `disableAllHooks: true` in `.claude/settings.json` or `.claude/settings.local.json` turns the guard off with every
+  other hook, so `check` fails on it. Sync never removes the key and never writes `settings.local.json`; remove the
+  key by hand.
+- A settings file whose `permissions`, `permissions.deny`, `permissions.ask`, `hooks` or `hooks.PreToolUse` has the
+  wrong shape is broken and left alone, so a value you wrote is never replaced by the floor's.
+- Where OpenCode is set up, `check` fails until a plugin under `.opencode/plugins/` (or `.opencode/plugin/`) runs
+  `.agents/hooks/guard.mjs`. The kit does not write that plugin; the template's `.opencode/plugins/guard/` does it.
+- Sync never writes through a symbolic link. A link at `.claude/`, `.claude/settings.json`, `.opencode/`, `.agents/`,
+  `.agents/hooks/` or the guard's path is a conflict, and so is anything but a file at the guard's path.
+- There is no opt-out: a floor rule you remove comes back on the next sync (the owner's choice, review M4).
 
 ## Example
 

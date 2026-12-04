@@ -12,13 +12,15 @@
  *            app made is not loosened.
  *          - With `check` it writes nothing: a missing, older or changed copy is drift or a conflict, and either fails
  *            `stackra agents check`.
+ *          - A symbolic link at `.agents/`, `.agents/hooks/` or the guard's path, or anything but a file at the
+ *            guard's path, is a conflict, and nothing is written through or over it.
  * Boundary: reads the asset and the copy; writes only `.agents/hooks/guard.mjs`. Records the outcome in `out`.
  * Runtime: node
  * Governing contract: Stackra ADR 0293 (the agent permission tiers); loop 1 step 6 (STA-3268: the guard has one
- *                     source in core and reaches an app through agents sync; it fails closed).
+ *                     source in core and reaches an app through agents sync; it fails closed; review M2 and L2).
  */
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { GUARD_SHA256 } from "#core/constants/guard-sha256.constant";
@@ -26,6 +28,7 @@ import { GUARD_TARGET } from "#core/constants/guard-target.constant";
 import { SHIPPED_GUARD_SHA256 } from "#core/constants/shipped-guard-sha256.constant";
 import type { AgentProjection } from "#core/types/agent-projection.type";
 import { kitAssetPath } from "#node/functions/kit-asset-path.function";
+import { refuseLinks } from "#node/functions/refuse-links.function";
 
 /** The hex SHA-256 of some bytes. */
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
@@ -53,14 +56,17 @@ export function deliverGuard(root: string, check: boolean, out: AgentProjection)
     );
     return;
   }
+  // Nothing is written through a link: not at `.agents/`, not at `.agents/hooks/`, not at the guard itself (M2).
+  if (refuseLinks(root, [".agents", ".agents/hooks", GUARD_TARGET], out)) return;
   const path = join(root, GUARD_TARGET);
-  if (isLink(path)) {
+  const stat = statSync(path, { throwIfNoEntry: false });
+  if (stat !== undefined && !stat.isFile()) {
     out.conflict.push(
-      `${GUARD_TARGET}: a link where the kit's guard belongs; remove it and run stackra agents sync`,
+      `${GUARD_TARGET}: not a file where the kit's guard belongs; remove it and run stackra agents sync`,
     );
     return;
   }
-  const current = existsSync(path) ? readFileSync(path) : undefined;
+  const current = stat === undefined ? undefined : readFileSync(path);
   if (current?.equals(asset)) {
     out.ok += 1;
     return;
@@ -78,13 +84,4 @@ export function deliverGuard(root: string, check: boolean, out: AgentProjection)
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, asset);
   out.written.push(GUARD_TARGET);
-}
-
-/** Whether `path` is a symbolic link, dangling or not (`existsSync` follows links). */
-function isLink(path: string): boolean {
-  try {
-    return lstatSync(path).isSymbolicLink();
-  } catch {
-    return false;
-  }
 }

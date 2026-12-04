@@ -203,16 +203,31 @@ describe("mergeClaudeSettings", () => {
       "Bash(curl *)",
       "Edit(x)",
     ];
+    // Weaker guard groups, an unrelated one and the full one: only the full group counts as present (L3).
+    const groups = [
+      GROUP,
+      { matcher: GROUP.matcher, hooks: [EXEC] },
+      { matcher: GROUP.matcher, hooks: [SHELL] },
+      { matcher: GROUP.matcher, hooks: [EXEC, { ...SHELL, onFailure: "continue" }] },
+      { matcher: "Bash", hooks: [EXEC, SHELL] },
+      { matcher: "Bash", hooks: [{ type: "command", command: "node x.mjs" }] },
+    ];
+    // Park-Miller: every product stays below 2^53, so no low bits are lost (the old multiplier overflowed).
     let seed = 7;
-    const next = () => (seed = (seed * 1_103_515_245 + 12_345) % 2 ** 31) / 2 ** 31;
-    const pick = () => pool.filter(() => next() < 0.4);
-    for (let i = 0; i < 500; i++) {
+    const next = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+    const pick = <T>(list: readonly T[]) => list.filter(() => next() < 0.4);
+    for (let i = 0; i < 1000; i++) {
+      const allow = next() < 0.8 ? { allow: pick(pool) } : {};
       const settings = {
-        permissions: { allow: pick(), deny: pick(), ask: pick() },
-        hooks: { PreToolUse: next() < 0.5 ? [GROUP] : [] },
+        ...(next() < 0.5 ? { env: { A: String(i) } } : {}),
+        permissions: { ...allow, deny: pick(pool), ask: pick(pool) },
+        hooks: { PreToolUse: pick(groups), ...(next() < 0.3 ? { PostToolUse: [GROUP] } : {}) },
       };
-      const { settings: out } = mergeClaudeSettings(settings, FLOOR);
-      expect(out.permissions.allow).toEqual(settings.permissions.allow);
+      const before = JSON.stringify(settings);
+      const { settings: out, missing } = mergeClaudeSettings(settings, FLOOR);
+      expect(JSON.stringify(settings)).toBe(before);
+      if ("allow" in allow) expect(out.permissions.allow).toEqual(allow.allow);
+      else expect(out.permissions).not.toHaveProperty("allow");
       expect(out.permissions.deny.slice(0, settings.permissions.deny.length)).toEqual(
         settings.permissions.deny,
       );
@@ -225,6 +240,13 @@ describe("mergeClaudeSettings", () => {
       expect(out.hooks.PreToolUse.slice(0, settings.hooks.PreToolUse.length)).toEqual(
         settings.hooks.PreToolUse,
       );
+      const full = settings.hooks.PreToolUse.includes(GROUP);
+      expect(out.hooks.PreToolUse.length).toBe(settings.hooks.PreToolUse.length + (full ? 0 : 1));
+      expect(missing.includes(HOOK_LINE)).toBe(!full);
+      if ("env" in settings) expect(out).toHaveProperty("env", settings.env);
+      if ("PostToolUse" in settings.hooks) expect(out.hooks).toHaveProperty("PostToolUse", [GROUP]);
+      // A second merge finds nothing left to add.
+      expect(mergeClaudeSettings(out, FLOOR).missing).toEqual([]);
     }
   });
 });
