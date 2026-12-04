@@ -95,7 +95,7 @@ describe("theme JSON", () => {
   });
 });
 
-// @covers sta-3192:FR-005 sta-3192:P-003
+// Traces to STA-3194 (ADR 0537, the look switch).
 describe("theme JSON layout.look", () => {
   it("reads a full export of a line theme back with its look", () => {
     const file = exportThemeJson(LINE_THEME);

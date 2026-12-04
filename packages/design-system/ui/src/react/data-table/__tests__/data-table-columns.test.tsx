@@ -11,7 +11,7 @@
  * Governing contract: data-collection plan (owner, 2026-10-29); ADR 0505; ADR 0022 (test placement); STA-1371.
  */
 // @vitest-environment jsdom
-// @covers sta-3192:FR-004 sta-3192:P-002
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { defineIconRegistry } from "@stackra/icons";
 import { IconRegistryProvider } from "@stackra/icons/react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";

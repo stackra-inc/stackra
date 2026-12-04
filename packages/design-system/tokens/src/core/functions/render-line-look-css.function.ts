@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: the line-look block of the web stylesheet's `@layer components`: the rules that draw components with
  *          Strata's hairlines instead of HeroUI's fills (ADR 0537 decision 5). It is empty for every theme whose
- *          `layout.look` is not `"line"`, so a filled theme's stylesheet holds no line rule (FR-006). Step 3 of the
+ *          `layout.look` is not `"line"`, so a filled theme's stylesheet holds no line rule (STA-3194). Step 3 of the
  *          Strata port (STA-3194) builds the switch and no rule group: the controls arrive in STA-3197 and the structure
  *          in STA-3198, each as a group written here, in the order the stylesheet draws them.
  * Boundary: a pure function from a Theme to the rules of its components layer; each rule is written at the layer's one

@@ -31,7 +31,7 @@ const withLook = (look: "filled" | "line"): Theme => ({
 
 const layerOf = (css: string) => css.split("@layer components {\n")[1]?.split("\n}\n")[0] ?? "";
 
-// @covers sta-3192:FR-006
+// Traces to STA-3194 (ADR 0537, the look switch).
 describe("renderWebCss wires the line-look block", () => {
   it("ends the components layer of a line theme with what renderLineLookCss returns", () => {
     const line = withLook("line");

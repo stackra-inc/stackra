@@ -11,7 +11,7 @@
  * Governing contract: ADR 0022 (test placement); ADR 0307 (decision 18, as amended on 2026-12-03, STA-3119); ADR 0502
  *                     (decision 2); STA-3065.
  */
-// @covers sta-3065:FR-004 sta-3065:FR-005 sta-3065:AC-004 sta-3065:AC-005 sta-3065:P-004
+// Traces to STA-3065 (ADR 0307 decision 18, as amended on 2026-12-03).
 // @vitest-environment node
 import { readdirSync, readFileSync } from "node:fs";
 

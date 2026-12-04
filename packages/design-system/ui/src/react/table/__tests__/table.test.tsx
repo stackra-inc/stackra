@@ -16,7 +16,8 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0313; ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-123 sta-3192:FR-004 sta-3192:P-002
+// @covers sta-350:FR-123
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { I18nProvider } from "react-aria-components";
 

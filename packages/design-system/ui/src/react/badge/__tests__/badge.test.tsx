@@ -12,7 +12,8 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0304; ADR 0060 (right-to-left); ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-037 sta-350:FR-038 sta-350:P-019 sta-350:P-026 sta-350:P-027 sta-350:P-028 sta-350:P-029 sta-3192:FR-003 sta-3192:P-002
+// @covers sta-350:FR-037 sta-350:FR-038 sta-350:P-019 sta-350:P-026 sta-350:P-027 sta-350:P-028 sta-350:P-029
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { Enum, Tone } from "@stackra/contracts";
 import { render } from "@testing-library/react";
 import { I18nProvider } from "react-aria-components";

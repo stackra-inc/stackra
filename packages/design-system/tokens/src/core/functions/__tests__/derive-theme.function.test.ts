@@ -123,7 +123,7 @@ describe("deriveTheme", () => {
   });
 });
 
-// @covers sta-3192:FR-005 sta-3192:P-003
+// Traces to STA-3194 (ADR 0537, the look switch).
 describe("deriveTheme layout.look", () => {
   const line = { ...STACKRA_THEME, layout: { ...STACKRA_THEME.layout, look: "line" as const } };
 

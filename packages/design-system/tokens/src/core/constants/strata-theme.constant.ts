@@ -108,8 +108,8 @@ export const STRATA_THEME = defineTheme({
     "field-foreground": FOREGROUND,
     "field-placeholder": LABEL,
     "field-border": color("oklch(0.6 0.008 250)", "oklch(0.5 0.006 95)"),
-    // The kit's segment is white in light so the selected segment stands off its `default` track (amendment n of the
-    // spec); in dark it is the track's own grey, as in ADR 0537's table.
+    // The kit's segment is white in light so the selected segment stands off its `default` track (a reading of the
+    // table recorded under STA-3196); in dark it is the track's own grey, as in ADR 0537's table.
     segment: color(WHITE, "oklch(0.18 0.004 95)"),
     "segment-foreground": FOREGROUND,
     border: color("oklch(0.91 0.004 100)", "oklch(0.225 0.005 95)"),

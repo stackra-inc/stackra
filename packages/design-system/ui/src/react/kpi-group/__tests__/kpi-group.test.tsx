@@ -9,7 +9,7 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); ADR 0537 (the hooks the line look selects).
  */
 // @vitest-environment jsdom
-// @covers sta-3192:FR-002 sta-3192:P-002
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { render, screen } from "@testing-library/react";
 
 import { KpiGroup } from "#react/kpi-group/kpi-group";

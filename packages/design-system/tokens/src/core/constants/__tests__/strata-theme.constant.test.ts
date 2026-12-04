@@ -13,7 +13,7 @@
  *            control heights through the height tokens, the type scale, durations of 120 to 160 ms, `ease-out`, and
  *            critically damped springs that settle without a bounce.
  *          - The native form takes Strata's colours, corners and motion and keeps the stackra theme's native type
- *            sizes, control heights and touch target (P-006).
+ *            sizes, control heights and touch target (ADR 0537 decision 9).
  *          - The two stylesheets equal their committed files byte for byte; `vitest run -u` writes them.
  * Boundary: in-memory themes and the generated stylesheets in assets/public/themes/strata; contrast is computed from
  *          the oklch values through sRGB, as the package's own `oklchToHex` and `contrastRatio` do.
@@ -55,7 +55,7 @@ const tokenOf = (name: string): ColorToken | undefined =>
 /** The five grounds text and marks sit on (ADR 0537 decision 3). */
 const GROUNDS = ["background", "surface", "surface-secondary", "surface-tertiary", "overlay"];
 
-/** The champagne core of ADR 0520 (brand rules §39), which Strata keeps at its values (FR-010). */
+/** The champagne core of ADR 0520 (brand rules §39), which Strata keeps at its values (ADR 0537 decision 2). */
 const CORE = ["core", "core-strong", "core-hover", "core-pressed", "core-soft", "core-foreground"];
 
 /** The new palette roles of ADR 0537 decision 2. */
@@ -64,7 +64,7 @@ const ACTION = ["action", "action-hover", "action-pressed", "action-foreground"]
 /**
  * Every colour of the Strata theme, light then dark, frozen: ADR 0537 decision 2's table, and, for what the table
  * leaves out, the stackra theme's values (decision 2: "Values not listed keep the stackra theme's"). One reading of the
- * table is recorded in the spec (amendment n): `segment` is white in light, as in the design kit commit 5e9015f, so the
+ * table is recorded under STA-3196: `segment` is white in light, as in the design kit commit 5e9015f, so the
  * selected segment stands off its `default` track.
  */
 const SNAPSHOT: Readonly<
@@ -228,7 +228,7 @@ const typeBlocks = (css: string) =>
 const lines = (css: string, prefix: string) =>
   css.split("\n").filter((line) => line.trimStart().startsWith(prefix));
 
-// @covers sta-3192:FR-009 sta-3192:AC-005
+// Traces to STA-3196 (ADR 0537, the Strata theme).
 describe("STRATA_THEME", () => {
   it("is named strata and is not the default theme", () => {
     expect(STRATA_THEME.name).toBe("strata");
@@ -236,13 +236,11 @@ describe("STRATA_THEME", () => {
     expect(defineTheme(STRATA_THEME)).toBe(STRATA_THEME);
   });
 
-  // @covers sta-3192:FR-009
   it("sets the line look and leaves the stackra theme on the filled look", () => {
     expect(STRATA_THEME.layout.look).toBe("line");
     expect(STACKRA_THEME.layout.look).toBeUndefined();
   });
 
-  // @covers sta-3192:FR-009 sta-3192:AC-005
   it("holds every colour to the frozen snapshot", () => {
     for (const group of ["colors", "palette"] as const)
       expect(
@@ -256,7 +254,6 @@ describe("STRATA_THEME", () => {
       ).toEqual(SNAPSHOT[group]);
   });
 
-  // @covers sta-3192:FR-009
   it("keeps the stackra theme's value for every colour ADR 0537 does not set", () => {
     const kept: string[] = [];
     for (const group of ["colors", "palette"] as const)
@@ -277,7 +274,6 @@ describe("STRATA_THEME", () => {
     expect(kept.length).toBeGreaterThan(40);
   });
 
-  // @covers sta-3192:AC-005
   it("derives every hex from its oklch value", () => {
     for (const [name, token] of Object.entries({
       ...STRATA_THEME.colors,
@@ -293,7 +289,6 @@ describe("STRATA_THEME", () => {
     expect(tokenOf("background")?.hexDark).toBe("#000000");
   });
 
-  // @covers sta-3192:FR-010 sta-3192:AC-005
   it("defines label-foreground and the four action roles in the palette, never as colour roles", () => {
     for (const name of ["label-foreground", ...ACTION]) {
       expect(STRATA_THEME.palette[name], name).toBeDefined();
@@ -311,14 +306,12 @@ describe("STRATA_THEME", () => {
     expect(() => defineTheme({ ...STRATA_THEME, palette: partial })).toThrow(/action roles/);
   });
 
-  // @covers sta-3192:FR-010
   it("puts focus on core-strong and keeps the six core roles at ADR 0520's values", () => {
     expect(STRATA_THEME.colors.focus).toEqual(STRATA_THEME.palette["core-strong"]);
     for (const name of CORE)
       expect(STRATA_THEME.palette[name], name).toEqual(STACKRA_THEME.palette[name]);
   });
 
-  // @covers sta-3192:FR-010
   it("makes accent-soft and the selection neutral surfaces, and keeps the steel accent", () => {
     // Neutral: oklch chroma below 0.01 and no steel hue 252 (decision 2).
     for (const name of ["accent-soft", "accent-soft-foreground"])
@@ -342,7 +335,6 @@ describe("STRATA_THEME", () => {
       expect(STRATA_THEME.palette[name], name).toEqual(STACKRA_THEME.palette[name]);
   });
 
-  // @covers sta-3192:FR-009
   it("lays the sidebar on the ground and keeps the other regions", () => {
     const { regions } = STRATA_THEME.layout;
     expect(regions["sidebar"]).toBe("background");
@@ -353,17 +345,14 @@ describe("STRATA_THEME", () => {
     expect(regions["chart-single"]).toBe("accent");
   });
 
-  // @covers sta-3192:SC-001 sta-3192:AC-005 sta-3192:P-005
   it("meets every pair of STRATA_CONTRAST_PAIRS in both schemes, as painted", () => {
     expect(checkTheme(STRATA_THEME, STRATA_CONTRAST_PAIRS)).toEqual([]);
   });
 
-  // @covers sta-3192:SC-001 sta-3192:AC-005
   it("meets the default pairs every theme is held to", () => {
     expect(checkTheme(STRATA_THEME)).toEqual([]);
   });
 
-  // @covers sta-3192:P-005
   it("names, for each text and mark the theme draws, the pair over every ground it sits on", () => {
     for (const ground of GROUNDS) {
       for (const fg of ["foreground", "muted", "label-foreground", "link", "danger", "success"])
@@ -381,7 +370,6 @@ describe("STRATA_THEME", () => {
         expect(pairRatio(STRATA_THEME, { fg, bg, min: 0 }, mode), `${fg} on ${bg}`).toBeDefined();
   });
 
-  // @covers sta-3192:SC-001 sta-3192:P-005
   it("draws the ratios ADR 0537 decision 3 records", () => {
     near(range("foreground", "light"), [16.79, 19.47]);
     near(range("foreground", "dark"), [16.69, 18.69]);
@@ -411,7 +399,6 @@ describe("STRATA_THEME", () => {
     expect(ratio("field-border", "surface-tertiary", "dark")).toBeGreaterThanOrEqual(3);
   });
 
-  // @covers sta-3192:FR-009 sta-3192:P-005
   it("draws the status colours as text where they hold 4.5:1 and as marks where they hold 3:1", () => {
     // ADR 0537 decision 3: warning is 4.43:1 on surface-tertiary in light and is never used there as text.
     expect(ratio("warning", "surface-tertiary", "light")).toBeCloseTo(4.43, 1);
@@ -423,13 +410,11 @@ describe("STRATA_THEME", () => {
     ).toBe(false);
   });
 
-  // @covers sta-3192:FR-009
   it("darkens the dark backdrop below a black page", () => {
     expect(STRATA_THEME.colors.backdrop.dark).toBe("oklch(0 0 0 / 0.7)");
     expect(STRATA_THEME.colors.backdrop.light).toBe(STACKRA_THEME.colors.backdrop.light);
   });
 
-  // @covers sta-3192:FR-009 sta-3192:AC-005
   it("sets corners through radius.steps: 4px controls and tags, 8px containers, round avatars", () => {
     expect(STRATA_THEME.radius.base).toBe("0.25rem");
     expect(STRATA_THEME.radius.field).toBe("var(--radius)");
@@ -448,7 +433,6 @@ describe("STRATA_THEME", () => {
     expect(tokens["avatar"]).toBe(9999);
   });
 
-  // @covers sta-3192:FR-009 sta-3192:AC-005
   it("sets the sizes through the height tokens: 28, 32 and 40px controls, 32px rows, a 48px header", () => {
     const { layout, animation } = STRATA_THEME;
     expect(layout.controlHeight).toEqual({
@@ -468,7 +452,6 @@ describe("STRATA_THEME", () => {
     expect(layout.spacing).toBe(STACKRA_THEME.layout.spacing);
   });
 
-  // @covers sta-3192:FR-009 sta-3192:AC-005
   it("sets the type scale: 14/20 reading, 13/20 interface, 12/16 captions, a 24 to 13px heading ladder", () => {
     expect(style("body")).toEqual(["14px", "1.4286", 400, "0em", "sans"]);
     expect(style("small")).toEqual(["13px", "1.5385", 400, "0em", "sans"]);
@@ -494,7 +477,6 @@ describe("STRATA_THEME", () => {
     expect(STRATA_THEME.typeScale.weights).toEqual(STACKRA_THEME.typeScale.weights);
   });
 
-  // @covers sta-3192:FR-009
   it("sets the Arabic twins one pixel and 0.2 of line height above the Latin style (ADR 0303 decision 9)", () => {
     for (const name of ["body", "small", "caption", "h1", "h2", "h3", "h4", "h5", "h6"]) {
       const latin = STRATA_THEME.typography[name];
@@ -515,7 +497,6 @@ describe("STRATA_THEME", () => {
     }
   });
 
-  // @covers sta-3192:FR-009 sta-3192:P-005
   it("moves in 120 to 160ms on ease-out, and leaves loops, delays and counts as they are", () => {
     const changed: Record<string, string> = {
       instant: "120ms",
@@ -542,7 +523,6 @@ describe("STRATA_THEME", () => {
       expect(easing).toBe("ease-out");
   });
 
-  // @covers sta-3192:FR-009 sta-3192:P-005
   it("settles every spring in 120 to 170ms without a bounce", () => {
     const names = Object.keys(STRATA_THEME.animation.springs);
     expect(names).toEqual(Object.keys(STACKRA_THEME.animation.springs));
@@ -561,7 +541,6 @@ describe("STRATA_THEME", () => {
     }
   });
 
-  // @covers sta-3192:FR-009
   it("draws materials flat: no rim, no specular and no inner depth", () => {
     for (const level of ["ultra-thin", "glass", "glass-clear"] as const) {
       const token = STRATA_THEME.materials.levels[level];
@@ -573,7 +552,6 @@ describe("STRATA_THEME", () => {
     expect(STRATA_THEME.materials.defaultMode).toBe("solid");
   });
 
-  // @covers sta-3192:FR-009
   it("draws surfaces as a ring with no drop shadow, and overlays with one ring and one soft shadow", () => {
     const { shadows } = STRATA_THEME;
     expect(shadows.surface.light).toBe("0px 0px 0px 1px oklch(0.91 0.004 100)");
@@ -585,7 +563,6 @@ describe("STRATA_THEME", () => {
     expect(shadows.floating).toEqual(shadows.overlay);
   });
 
-  // @covers sta-3192:FR-009
   it("keeps the stackra theme's fonts, spacing and haptics", () => {
     expect(STRATA_THEME.fontFamily).toEqual(STACKRA_THEME.fontFamily);
     expect(STRATA_THEME.spacing).toEqual(STACKRA_THEME.spacing);
@@ -594,7 +571,6 @@ describe("STRATA_THEME", () => {
   });
 });
 
-// @covers sta-3192:FR-009 sta-3192:AC-005
 describe("themes/strata/web.css", () => {
   it("matches the committed stylesheet byte for byte", async () => {
     await expect(web).toMatchFileSnapshot("../../../../assets/public/themes/strata/web.css");
@@ -626,7 +602,6 @@ describe("themes/strata/web.css", () => {
   });
 });
 
-// @covers sta-3192:FR-011 sta-3192:AC-006 sta-3192:P-006
 describe("STRATA_NATIVE_THEME", () => {
   it("is the strata theme in name and takes its colours, corners and motion", () => {
     expect(STRATA_NATIVE_THEME.name).toBe("strata");

@@ -18,7 +18,7 @@
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-176
-// @covers sta-3125:FR-010 sta-3125:P-010
+// Traces to STA-3125 (ADR 0317, amendment of 2026-12-03).
 import { act, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 

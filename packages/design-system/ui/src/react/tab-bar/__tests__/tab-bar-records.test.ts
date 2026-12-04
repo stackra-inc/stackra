@@ -9,7 +9,7 @@
  * Runtime: node
  * Governing contract: ADR 0317 (as amended on 2026-12-03); ADR 0022 (test placement); STA-3125.
  */
-// @covers sta-3125:FR-009 sta-3125:AC-010 sta-3125:P-009
+// Traces to STA-3125 (ADR 0317, amendment of 2026-12-03).
 // @vitest-environment node
 import { readdirSync, readFileSync } from "node:fs";
 

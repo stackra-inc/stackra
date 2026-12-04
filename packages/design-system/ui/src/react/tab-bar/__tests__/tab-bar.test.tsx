@@ -13,6 +13,7 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371; STA-3125.
  */
 // @vitest-environment jsdom
+// Traces to STA-3125 (ADR 0317, amendment of 2026-12-03).
 import { fireEvent, isInaccessible, render, screen } from "@testing-library/react";
 
 import { TabBar } from "#react/tab-bar/tab-bar";
@@ -50,7 +51,6 @@ describe("TabBar (web)", () => {
     expect(more).toHaveBeenCalledOnce();
   });
 
-  // @covers sta-3125:FR-001 sta-3125:FR-005 sta-3125:AC-001 sta-3125:P-001 sta-3125:P-005
   it("is a floating pill with the tab-bar role and no top rule when no variant is given", () => {
     render(<TabBar label="Main" items={ITEMS} />);
     const bar = screen.getByRole("navigation", { name: "Main" });
@@ -61,7 +61,6 @@ describe("TabBar (web)", () => {
     expect(bar.classList.contains("border-separator")).toBe(false);
   });
 
-  // @covers sta-3125:FR-001 sta-3125:AC-002 sta-3125:P-001
   it("keeps the earlier full-width bar with its top rule for variant docked", () => {
     render(<TabBar label="Main" variant="docked" position="fixed" items={ITEMS} />);
     const bar = screen.getByRole("navigation", { name: "Main" });
@@ -72,7 +71,6 @@ describe("TabBar (web)", () => {
     expect(bar.classList.contains("rounded-[var(--radius-pill)]")).toBe(false);
   });
 
-  // @covers sta-3125:FR-002
   it("pins a fixed pill to the viewport and keeps a static one in the flow", () => {
     const { rerender } = render(<TabBar label="Main" items={ITEMS} />);
     const fixed = screen.getByRole("navigation", { name: "Main" });
@@ -88,7 +86,6 @@ describe("TabBar (web)", () => {
     expect(flow.classList.contains("md:hidden")).toBe(false);
   });
 
-  // @covers sta-3125:FR-003 sta-3125:AC-005 sta-3125:P-003
   it("puts only the current floating tab on an accent-soft lozenge, its label semibold", () => {
     render(<TabBar label="Main" position="static" items={ITEMS} />);
     const links = screen.getAllByRole("link");
@@ -108,7 +105,7 @@ describe("TabBar (web)", () => {
     expect(orders.lastElementChild?.classList.contains("font-medium")).toBe(true);
   });
 
-  // The computed focus ring, hover fill and forced-colours border are the e2e test's (FR-006).
+  // The computed focus ring, hover fill and forced-colours border are the e2e test's (ADR 0317, amendment of 2026-12-03).
   it("draws the focus ring, the hover fill and the forced-colours border on the lozenge", () => {
     render(<TabBar label="Main" position="static" items={ITEMS} />);
     const home = screen.getByRole("link", { name: "Home" });
@@ -126,7 +123,6 @@ describe("TabBar (web)", () => {
     expect(resting?.classList.contains("group-data-[pressed]:bg-default")).toBe(true);
   });
 
-  // @covers sta-3125:AC-005 sta-3125:NFR-002
   it.each(VARIANTS)("draws no tab and no label muted in %s", (variant) => {
     const { container } = render(
       <TabBar label="Main" variant={variant} position="static" items={ITEMS} />,
@@ -134,7 +130,6 @@ describe("TabBar (web)", () => {
     expect(container.innerHTML).not.toContain("text-muted");
   });
 
-  // @covers sta-3125:FR-005 sta-3125:P-005
   it.each(VARIANTS)("asks for the role on the bar alone and draws no blur in %s", (variant) => {
     const { container } = render(
       <TabBar label="Main" variant={variant} position="static" items={ITEMS} />,
@@ -147,7 +142,6 @@ describe("TabBar (web)", () => {
     expect(container.innerHTML).not.toContain("backdrop");
   });
 
-  // @covers sta-3125:FR-004 sta-3125:P-004
   it("draws a 24 px icon over a --text-3xs label in each floating tab", () => {
     render(<TabBar label="Main" position="static" items={ITEMS} />);
     for (const link of screen.getAllByRole("link")) {
@@ -160,7 +154,6 @@ describe("TabBar (web)", () => {
     }
   });
 
-  // @covers sta-3125:FR-007 sta-3125:AC-006 sta-3125:P-007
   it.each(VARIANTS)("follows a fixed %s bar with one hidden block only", (variant) => {
     const { container, rerender } = render(
       <TabBar label="Main" variant={variant} position="fixed" items={ITEMS} />,
@@ -178,7 +171,6 @@ describe("TabBar (web)", () => {
     expect(container.querySelectorAll(":scope > [aria-hidden]")).toHaveLength(0);
   });
 
-  // @covers sta-3125:FR-007
   it("sizes the hidden block to the pill, or to the docked bar", () => {
     const { container, rerender } = render(<TabBar label="Main" items={ITEMS} />);
     const floating = container.querySelector(":scope > [aria-hidden]");
@@ -188,7 +180,6 @@ describe("TabBar (web)", () => {
     expect(docked?.className).toContain("h-[calc(var(--spacing)*14+var(--safe-area-bottom))]");
   });
 
-  // @covers sta-3125:FR-008
   it.each(VARIANTS)("names each tab by its label, then its badge, in %s", (variant) => {
     render(<TabBar label="Main" variant={variant} position="static" items={ITEMS} />);
     expect(screen.getByRole("link", { name: "Orders, 3" })).toBeTruthy();

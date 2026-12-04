@@ -17,7 +17,8 @@
  *          placement); owner request 2026-10-29 (STA-1371).
  */
 // @vitest-environment jsdom
-// @covers sta-350:FR-158 sta-3192:FR-002 sta-3192:P-002
+// @covers sta-350:FR-158
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { BreakpointState } from "#contracts/types/breakpoint-state.type";

@@ -10,9 +10,9 @@
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement).
  */
-// @covers sta-3065:AC-003 sta-3065:P-003
+// Traces to STA-3065 (ADR 0307 decision 18, as amended on 2026-12-03).
 // @vitest-environment jsdom
-// @covers sta-3192:FR-002 sta-3192:P-002
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { render, screen } from "@testing-library/react";
 
 import type { DesignSystemState } from "#contracts/types/design-system-state.type";

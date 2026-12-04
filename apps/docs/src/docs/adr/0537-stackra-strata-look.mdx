@@ -3,10 +3,10 @@ title: "0537 — Stackra's look is Strata: lines, one warm signal, square geomet
 description: "Proposed · 2026-12-03"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0537 (Proposed 2026-12-03, STA-3192), the owner's choice of Strata as the look of the Stackra component library: six rules, the colour, shape, type and motion values, the line look for components, the new palette roles, the theme switch `layout.look`, the delivery as a theme in @stackra/tokens and its timing (0.34 opt-in, 0.35 default, 0.36 classic removed); it amends ADR 0463 decision 1, ADR 0520 decision 3 and, for the line look, ADR 0319 decision 2. Boundary: decision text only; the code is STA-3193 to STA-3200 in packages/design-system/tokens and packages/design-system/ui, the spec is .agents/specs/sta-3192-strata-look/. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0302, 0303, 0319, 0340, 0463, 0501, 0502, 0520; figentra/brand .workflow/rules.md §31, §39, §40. */}
+{/* Stackra file contract. Purpose: ADR 0537 (Proposed 2026-12-03, STA-3192), the owner's choice of Strata as the look of the Stackra component library: six rules, the colour, shape, type and motion values, the line look for components, the new palette roles, the theme switch `layout.look`, the delivery as a theme in @stackra/tokens and its timing (0.34 opt-in, 0.35 default, 0.36 classic removed); it amends ADR 0463 decision 1, ADR 0520 decision 3 and, for the line look, ADR 0319 decision 2. Boundary: decision text only; the code is STA-3193 to STA-3200 in packages/design-system/tokens and packages/design-system/ui; the plan of each step is its Linear issue. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0302, 0303, 0319, 0340, 0463, 0501, 0502, 0520; figentra/brand .workflow/rules.md §31, §39, §40. */}
 
 <Note>
-  Proposed on 2026-12-03 (STA-3192); the owner accepts it with the STA-3192 spec. Amends
+  Proposed on 2026-12-03 (STA-3192); the owner accepts it under STA-3192. Amends
   [0463](/adr/0463-stackra-brand-neutral-steel-accent) decision 1 (focus and the soft accent are
   steel), [0520](/adr/0520-stackra-champagne-core-for-the-engine) decision 3 (the core stays out of
   product UI controls) and, for themes with the line look only,
@@ -52,7 +52,7 @@ for every brand, table cells with no type), which the port fixes at source.
   Noted 2026-12-03 (STA-3194): the rule `.button--core` reads `var(--action, var(--core-strong,
   var(--accent)))` (decision 2) is written only for a theme whose palette defines all four action
   roles. A theme with none, the stackra theme included, keeps the rule it had, and `defineTheme`
-  refuses a partial set. See amendment (h) of the STA-3192 spec.
+  refuses a partial set. Recorded under STA-3194.
 </Note>
 
 2. **Colour.** The notes, then Strata's values by role. Values not listed keep the stackra theme's (status colours, `accent` and its
@@ -300,7 +300,7 @@ Nine steps, one Linear issue each, children of STA-3171. The issue numbers are n
 
 | Step | Issue    | What                                                                                                                 | Release      |
 | ---- | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 1    | STA-3192 | This decision record, the brand amendments, and the spec, plan and tasks                                             | none         |
+| 1    | STA-3192 | This decision record and the brand amendments                                                                        | none         |
 | 2    | STA-3193 | Neutral hooks in the components: stat, KPI and sidebar slots, avatar shape, badge dot, table cell types, tab variant | 0.34         |
 | 3    | STA-3194 | `layout.look` in the theme schema, off by default; the action roles fallback; 44 px under a coarse pointer           | 0.34         |
 | 4    | STA-3196 | The Strata theme, opt-in: values, contrast pairs, native, the playground pick                                        | 0.34         |
@@ -319,5 +319,4 @@ owner has seen Strata running in the playground.
 [0520](/adr/0520-stackra-champagne-core-for-the-engine) decision 3 (the core inside product UI) and, for themes with
 the line look, [0319](/adr/0319-stackra-brand-steel-blue-accent-and-glass-buttons) decision 2. Sources: the owner's
 decisions of 2026-12-03 (Linear STA-3171 and STA-3192); the design kit repository's `theme-lab/` (`strata.css`,
-`README.md` and the posters) at `5e9015f`; figentra/brand `.workflow/rules.md` §31, §39 and §40; the spec
-`.agents/specs/sta-3192-strata-look/`.
+`README.md` and the posters) at `5e9015f`; figentra/brand `.workflow/rules.md` §31, §39 and §40.

@@ -346,7 +346,7 @@ const withLook = (look: unknown): unknown => ({
   layout: { ...STACKRA_THEME.layout, look },
 });
 
-// @covers sta-3192:FR-005 sta-3192:P-003
+// Traces to STA-3194 (ADR 0537, the look switch).
 describe("defineTheme layout.look", () => {
   it("accepts a theme that leaves look out, unchanged, which is the filled look", () => {
     expect("look" in STACKRA_THEME.layout).toBe(false);
@@ -381,7 +381,6 @@ const withAction = (roles: readonly string[]): unknown => ({
   },
 });
 
-// @covers sta-3192:FR-008
 describe("defineTheme action roles", () => {
   it.each([
     ["none of them", []],

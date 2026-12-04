@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the theme `themes/strata/native.css` is rendered from (ADR 0537 decision 9, STA-3192 FR-011): Strata's
+ * Purpose: the theme `themes/strata/native.css` is rendered from (ADR 0537 decision 9, STA-3196): Strata's
  *          colours, corners and motion on native, with the stackra theme's native type sizes, control heights and 44px
  *          touch target, because 13px text and 32px controls are too small on a phone. It is the stackra theme with
  *          Strata's colour roles, palette, shadows, radii, motion, springs and materials, and Strata's region tokens (the

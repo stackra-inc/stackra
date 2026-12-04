@@ -415,7 +415,7 @@ const layerOf = (theme: Theme) =>
 const coreRuleOf = (theme: Theme) =>
   layerOf(theme).split("  .button--core {\n")[1]?.split("\n  }\n")[0] ?? "";
 
-// @covers sta-3192:FR-008
+// Traces to STA-3194 (ADR 0537, the look switch).
 describe("renderWebCss, the action roles of the core button", () => {
   it("reads each action role first, then the core, then the accent, for a theme that defines all four", () => {
     expect(coreRuleOf(withAction(ACTION))).toBe(
@@ -464,7 +464,6 @@ const FIELDS = [
   ".combo-box__input-group",
 ];
 
-// @covers sta-3192:FR-007 sta-3192:AC-004
 describe("renderWebCss, the coarse pointer", () => {
   const line = { ...STACKRA_THEME.layout, look: "line" as const };
   const short = {
@@ -510,7 +509,6 @@ describe("renderWebCss, the coarse pointer", () => {
  */
 const STACKRA_0_33_1_SHA256 = "84d53fc13b79ffd2863b63b03083d8d4f0b1cf41f1c201777a19a0b7028ad8fa";
 
-// @covers sta-3192:AC-003 sta-3192:P-004 sta-3192:SC-002
 describe("renderWebCss, the stackra stylesheet against 0.33.1", () => {
   it("is 0.33.1's stylesheet, byte for byte, once the coarse-pointer block is taken out", () => {
     const block = `  @media (pointer: coarse) {\n${coarseBlockOf(STACKRA_THEME)}\n  }\n`;

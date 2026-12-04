@@ -14,7 +14,7 @@ import { themeLookOf } from "#core/functions/theme-look-of.function";
 const withLook = (look: unknown): Theme =>
   ({ ...STACKRA_THEME, layout: { ...STACKRA_THEME.layout, look } }) as Theme;
 
-// @covers sta-3192:FR-005 sta-3192:P-003
+// Traces to STA-3194 (ADR 0537, the look switch).
 describe("themeLookOf", () => {
   it("is filled for a theme that leaves look out", () => {
     expect("look" in STACKRA_THEME.layout).toBe(false);

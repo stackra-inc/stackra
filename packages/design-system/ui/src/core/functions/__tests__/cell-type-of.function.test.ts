@@ -6,7 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0505; ADR 0022 (test placement); STA-3193.
  */
-// @covers sta-3192:FR-004 sta-3192:P-002
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { RuleFieldType } from "#contracts/enums/rule-field-type.enum";
 import { cellTypeOf } from "#core/functions/cell-type-of.function";
 

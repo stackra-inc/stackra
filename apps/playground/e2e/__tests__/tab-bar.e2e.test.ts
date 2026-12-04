@@ -9,13 +9,13 @@
  *          the solid, frosted, glass and liquid materials, light and dark, English and Arabic.
  * Boundary: the production build under `vite preview`; Chromium only. Chromium cannot emulate a safe-area inset, so
  *           the inset is 0 here and the pill's bottom offset is its 20 px floor; the inset path is checked by hand in
- *           Safari on the iOS 26.5 simulator (SC-004).
+ *           Safari on the iOS 26.5 simulator (STA-3125).
  * Runtime: node
  * Governing contract: ADR 0302 (decision 5); ADR 0317 (as amended on 2026-12-03); ADR 0320 (decisions 4 and 8); ADR
  *          0060 (light, dark, RTL); ADR 0182 (test tiers); ADR 0022 (test placement); WCAG 2.2 SC 1.3.1, 2.5.8 and
  *          4.1.2; STA-3125.
  */
-// @covers sta-3125:FR-002 sta-3125:FR-006 sta-3125:FR-008 sta-3125:AC-003 sta-3125:AC-004 sta-3125:AC-007 sta-3125:AC-008 sta-3125:AC-009 sta-3125:P-002 sta-3125:P-006 sta-3125:P-008 sta-3125:NFR-001 sta-3125:SC-002
+// Traces to STA-3125 (ADR 0317, amendment of 2026-12-03).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { MaterialMode } from "@stackra/tokens/contracts";
 

@@ -13,7 +13,7 @@
  * Governing contract: ADR 0022 (amendment of 2026-11-09: package e2e); ADR 0302; ADR 0307 (decision 18, as amended on
  *          2026-12-03, STA-3119); STA-3065; STA-3110.
  */
-// @covers sta-3065:FR-001 sta-3065:FR-002 sta-3065:AC-001 sta-3065:AC-002 sta-3065:P-001 sta-3065:P-002
+// Traces to STA-3065 (ADR 0307 decision 18, as amended on 2026-12-03).
 import { expect, test } from "@stackra/testing/e2e";
 
 /** The band widths under test; from 36rem (576px) a band is one row when its tiles' minimum widths fit. */

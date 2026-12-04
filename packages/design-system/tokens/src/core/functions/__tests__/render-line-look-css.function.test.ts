@@ -29,7 +29,7 @@ const parts = (css: string) => {
   return { before, layer, after };
 };
 
-// @covers sta-3192:FR-006
+// Traces to STA-3194 (ADR 0537, the look switch).
 describe("renderLineLookCss", () => {
   it.each([
     ["no look", STACKRA_THEME],
@@ -41,7 +41,6 @@ describe("renderLineLookCss", () => {
   });
 });
 
-// @covers sta-3192:FR-006
 describe("renderWebCss and the look", () => {
   it("writes the same stylesheet for a theme with no look and one that says filled", () => {
     expect(renderWebCss(FILLED)).toBe(renderWebCss(STACKRA_THEME));

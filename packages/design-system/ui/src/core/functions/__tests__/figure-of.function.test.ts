@@ -6,7 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0307 (decision 15); ADR 0022 (test placement); STA-3065.
  */
-// @covers sta-3065:AC-003 sta-3065:P-003
+// Traces to STA-3065 (ADR 0307 decision 18, as amended on 2026-12-03).
 import { figureOf } from "#core/functions/figure-of.function";
 
 describe("figureOf", () => {

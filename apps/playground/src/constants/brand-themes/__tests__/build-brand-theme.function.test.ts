@@ -44,7 +44,7 @@ describe("buildBrandTheme", () => {
     expect(checkTheme(buildBrandTheme(preset?.layer)).map(({ detail }) => detail)).toEqual([]);
   });
 
-  // @covers sta-3192:FR-009 sta-3192:AC-005
+  // Traces to STA-3196 (ADR 0537, the Strata theme).
   describe("the Strata pick", () => {
     const strata = BRAND_THEMES.find(({ id }) => id === "strata");
     const theme = buildBrandTheme(strata?.layer);
