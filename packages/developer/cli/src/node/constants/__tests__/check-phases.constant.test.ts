@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of the `stackra check` phases: their order, and how the tool phases read their tool's output
  *          (oxfmt, cspell, gitleaks, oxlint, turbo typecheck and test) with the tool replaced, plus
- *          "skipped (not installed)" when it cannot start.
+ *          "skipped (not installed)" when it cannot start. oxfmt's exit 2 (a file it could not parse) fails the format
+ *          phase instead of passing it (review L4).
  * Boundary: test only; `runCaptured` is replaced, so no tool runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0282 (decision 3); ADR 0022 (test placement).
@@ -99,6 +100,27 @@ describe("check phases", () => {
       "--list-different",
     ]);
     expect(await FORMAT_PHASE.run(runIn(undefined, { files: [] }))).toEqual({ findings: [] });
+  });
+
+  it("format fails on oxfmt's exit 2, a file it could not parse, keeping the files it listed (L4)", async () => {
+    tool.outputs = [
+      {
+        code: 2,
+        stdout: "b.ts",
+        stderr:
+          "  x Unexpected token\nError occurred when checking code style in the above files.\n",
+      },
+    ];
+    const { findings } = await FORMAT_PHASE.run(runIn());
+    expect(findings.map((f) => [f.path, f.rule, f.severity])).toEqual([
+      ["b.ts", "format", "error"],
+      [".", "exit", "error"],
+    ]);
+    expect(findings[1]?.message).toBe(
+      "oxfmt exited 2: Error occurred when checking code style in the above files.",
+    );
+    tool.outputs = [{ code: 1, stdout: "", stderr: "Failed to load configuration file.\n" }];
+    expect((await FORMAT_PHASE.run(runIn())).findings.map((f) => f.rule)).toEqual(["exit"]);
   });
 
   it("spelling reads cspell's issue lines", async () => {
