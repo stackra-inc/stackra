@@ -1,41 +1,41 @@
 /**
  * Stackra file contract:
- * Purpose: `probeOwnership(root)`, the file-reading side of the probe routes rule (`probeOwnerOf`): it reads the app's
- *          services in the app's own declared order and the root runway's `probes.service`, then asks the rule
- *          whether the service at `root` owns `GET /healthz` and `GET /readyz`. The declared order is
- *          `pnpm-workspace.yaml`'s `packages` list, entry by entry, each glob's folders in name order, keeping each
- *          folder that `isEncoreMember` accepts (a `defineService` member without an authored `src/main.ts`) and
- *          dropping a repeat; a package, an app or a worker never owns the probes. `generate` sets the member IR's
- *          `probes` from `owns` (the Encore API emitter then writes the two routes) and refuses a full run on `errors`.
- * Boundary: reads only: the repository root's `pnpm-workspace.yaml` and `runway.yaml` (the nearest folder above the
- *           member holding `pnpm-workspace.yaml`, as `encoreApp` and `readRunwayConfig` find it) and each candidate's
- *           package.json and `stackra.config.ts`. Globs are literal segments and `*` (the forms a workspace file
- *           uses); a `!` entry is skipped, not subtracted. With no workspace file above the member the app is the
- *           member alone, which then owns the probes. Runway's own schema checks `probes.service`'s shape at
+ * Purpose: `probeOwnership(root)`, the file-reading side of the probe routes rule (`probeOwnerOf`): whether the service
+ *          at `root` serves its app's `GET /healthz` and `GET /readyz`. A standalone service (no host `encore.app` above
+ *          it, `encoreHostOf`) always does. A member of a host app does when it is the host's first member
+ *          (`encoreHostMembers`, by path) or the member the root runway's `probes.service` names. With `probes.service`
+ *          set, every host app in the repository is found (`hostAppsUnder`) so the key is checked against all of
+ *          their members. A folder that is not a runtime service member (`isEncoreMember`: a package, an app, a
+ *          worker, a v2 service with an authored `src/main.ts`) never owns the probes. `generate` sets the member IR's
+ *          `probes` from `owns` and refuses a full run on `errors`.
+ * Boundary: reads only: the root `runway.yaml` (beside `pnpm-workspace.yaml`, `repositoryRootOf`), the host apps'
+ *           folders and each candidate's package.json and `stackra.config.ts`. The host-app walk skips `node_modules`,
+ *           dot folders, the runtime's `encore.gen` and gen's `stackra-encore`, stops at each package (members do not
+ *           nest) and at each host app (apps do not nest). Runway's schema checks `probes.service`'s spelling at
  *           `stackra validate`; here a value that is not a string counts as unset.
  * Runtime: node
- * Governing contract: ADR 0091 (amendment of 2026-12-05: the probe routes); ADR 0296 (the root runway, `probes`);
- *                     STA-3274.
+ * Governing contract: ADR 0091 (amendment of 2026-12-05: the probe routes, one owner per app); ADR 0296 (the root
+ *                     runway, `probes`); STA-3274.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 import { parse } from "yaml";
 
+import { ENCORE_SERVICES_DIR } from "#core/constants/encore-services-dir.constant";
 import { folderKey } from "#core/functions/folder-key.function";
 import { probeOwnerOf } from "#core/functions/probe-owner-of.function";
 import type { GenError } from "#core/types/gen-error.type";
+import { encoreHostMembers } from "#node/functions/encore-host-members.function";
+import { encoreHostOf } from "#node/functions/encore-host-of.function";
 import { isEncoreMember } from "#node/functions/is-encore-member.function";
 import { repositoryRootOf } from "#node/functions/repository-root-of.function";
 
-/** The workspace file that declares the app's members, and the root runway beside it (`repositoryRootOf` finds both). */
-const WORKSPACE_FILE = "pnpm-workspace.yaml";
+/** The root runway file, beside the workspace file. */
 const RUNWAY_FILE = "runway.yaml";
 
-/** The parsed YAML document at `file`, or undefined when the file is missing. */
-function yamlAt(file: string): unknown {
-  return existsSync(file) ? (parse(readFileSync(file, "utf8")) as unknown) : undefined;
-}
+/** Folders the host-app walk never enters. */
+const SKIPPED = new Set(["node_modules", "encore.gen", ENCORE_SERVICES_DIR]);
 
 /** `value[key]` when `value` is a mapping, else undefined. */
 function field(value: unknown, key: string): unknown {
@@ -45,58 +45,44 @@ function field(value: unknown, key: string): unknown {
 }
 
 /**
- * The absolute folders one workspace glob matches under `repository`, each `*` segment's folders in name order (dot
- * folders and `node_modules` skipped).
+ * A member folder as the rule sees it: its folder relative to `base` (the identity, readable in a refusal) and its
+ * member key.
  */
-function foldersOf(repository: string, glob: string): string[] {
-  let folders = [repository];
-  for (const segment of glob.split("/").filter((part) => part !== "" && part !== ".")) {
-    folders = folders.flatMap((folder) => {
-      if (segment !== "*") return existsSync(join(folder, segment)) ? [join(folder, segment)] : [];
-      if (!existsSync(folder)) return [];
-      return (
-        readdirSync(folder, { withFileTypes: true })
-          .filter(
-            (entry) =>
-              entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules",
-          )
-          .map((entry) => entry.name)
-          // oxlint-disable-next-line unicorn/no-array-sort -- sorts names mapped here, held by nothing else; toSorted is ES2023 and the base lib is ES2022
-          .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
-          .map((name) => join(folder, name))
-      );
-    });
-  }
-  return folders;
+const memberOf =
+  (base: string) =>
+  (folder: string): { readonly path: string; readonly key: string } => ({
+    path: relative(base, folder) || ".",
+    key: folderKey(basename(folder)),
+  });
+
+/**
+ * Every host app under `repository`: a folder holding an `encore.app` that is not a member's own (no
+ * `stackra.config.ts` beside it), found without entering packages or other host apps.
+ */
+function hostAppsUnder(repository: string): string[] {
+  const hosts: string[] = [];
+  const walk = (folder: string): void => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith(".") || SKIPPED.has(entry.name)) continue;
+      const path = join(folder, entry.name);
+      if (existsSync(join(path, "encore.app")) && !existsSync(join(path, "stackra.config.ts"))) {
+        hosts.push(path);
+        continue;
+      }
+      if (existsSync(join(path, "package.json"))) continue;
+      walk(path);
+    }
+  };
+  walk(repository);
+  return hosts;
 }
 
 /**
- * The service member keys of the app at `repository`, in the order its workspace file declares them.
+ * Whether the service at `root` owns its app's probe routes, and the refusals of an unusable `probes.service`.
  *
- * @param repository - the folder holding `pnpm-workspace.yaml`.
- */
-function declaredServices(repository: string): string[] {
-  const packages = field(yamlAt(join(repository, WORKSPACE_FILE)), "packages");
-  const globs = Array.isArray(packages)
-    ? packages.filter((glob): glob is string => typeof glob === "string" && !glob.startsWith("!"))
-    : [];
-  const seen = new Set<string>();
-  const services: string[] = [];
-  for (const folder of globs.flatMap((glob) => foldersOf(repository, glob))) {
-    if (seen.has(folder)) continue;
-    seen.add(folder);
-    if (existsSync(join(folder, "package.json")) && isEncoreMember(folder))
-      services.push(folderKey(basename(folder)));
-  }
-  return services;
-}
-
-/**
- * Whether the service at `root` owns the app's probe routes, and the refusal of an unknown `probes.service`.
- *
- * @param root - the member root (a service).
+ * @param root - the member root.
  * @example
- * probeOwnership("/repo/services/billing"); // { owner: "stock", owns: false, errors: [] }
+ * probeOwnership("/repo/services/billing"); // { owner: "/repo/services/billing", owns: true, errors: [] }
  */
 export function probeOwnership(root: string): {
   readonly owner?: string;
@@ -104,15 +90,27 @@ export function probeOwnership(root: string): {
   readonly errors: readonly GenError[];
 } {
   const member = resolve(root);
-  const key = folderKey(basename(member));
+  if (!isEncoreMember(member)) return { owns: false, errors: [] };
   const repository = repositoryRootOf(member);
-  if (repository === undefined) return { owner: key, owns: true, errors: [] };
-  const runway = join(repository, RUNWAY_FILE);
-  const named = field(field(yamlAt(runway), "probes"), "service");
+  const host = encoreHostOf(member, repository);
+  const runway = repository === undefined ? undefined : join(repository, RUNWAY_FILE);
+  const document =
+    runway !== undefined && existsSync(runway)
+      ? (parse(readFileSync(runway, "utf8")) as unknown)
+      : undefined;
+  const named = field(field(document, "probes"), "service");
+  const toMember = memberOf(repository ?? dirname(member));
   return probeOwnerOf({
-    member: key,
-    services: declaredServices(repository),
-    ...(typeof named === "string" ? { named } : {}),
-    runway: relative(member, runway),
+    member: toMember(member),
+    ...(host === undefined ? {} : { app: encoreHostMembers(host).map(toMember) }),
+    ...(typeof named === "string" && repository !== undefined
+      ? {
+          named,
+          hostMembers: hostAppsUnder(repository).flatMap((app) =>
+            encoreHostMembers(app).map(toMember),
+          ),
+        }
+      : {}),
+    runway: runway === undefined ? RUNWAY_FILE : relative(member, runway),
   });
 }

@@ -28,13 +28,14 @@
  *                     runway's engine block is removed in 0.34.0, no grace period).
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 
 import { RUNWAY_ENGINE_BLOCK_REMOVED } from "#core/constants/runway-engine-block-removed.constant";
 import { emitEncoreApp } from "#core/functions/emit-encore-app.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import { encoreHostDependencies } from "#node/functions/encore-host-dependencies.function";
+import { encoreHostOf } from "#node/functions/encore-host-of.function";
 import { encoreHostPaths } from "#node/functions/encore-host-paths.function";
 import { repositoryRootOf } from "#node/functions/repository-root-of.function";
 
@@ -83,16 +84,6 @@ function yamlHas(source: string, path: readonly string[]): boolean {
   return false;
 }
 
-/** The nearest folder above `root` and below `repository` that holds an `encore.app`: the existing app, or undefined. */
-function hostOf(root: string, repository: string | undefined): string | undefined {
-  if (repository === undefined || repository === root) return undefined;
-  for (let directory = dirname(root); directory !== repository; directory = dirname(directory)) {
-    if (existsSync(join(directory, ENCORE_APP))) return directory;
-    if (dirname(directory) === directory) return undefined;
-  }
-  return undefined;
-}
-
 /**
  * The Encore app file of the member at `root` and the refusals around it.
  *
@@ -107,7 +98,7 @@ export function encoreApp(
   service: boolean,
 ): { readonly errors: GenError[]; readonly files: GeneratedFile[]; readonly host?: string } {
   const repository = repositoryRootOf(root);
-  const host = hostOf(root, repository);
+  const host = encoreHostOf(root, repository);
   const errors = (repository === undefined || repository === root ? [] : [repository])
     .map((folder) => join(folder, ENCORE_APP))
     .filter((file) => existsSync(file))

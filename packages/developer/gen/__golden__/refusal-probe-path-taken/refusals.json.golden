@@ -1,0 +1,8 @@
+[
+  {
+    "member": "services/shop",
+    "code": "probe_path_taken",
+    "file": "../plain/api.ts",
+    "subject": "plain/api.ts"
+  }
+]

@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
- * Purpose: tests of `probeOwnership`, the file-reading side of the probe routes rule, on a workspace written to a
- *          temporary folder: a one-service app's service owns `/healthz` and `/readyz`; in a several-service app the
- *          first service in `pnpm-workspace.yaml`'s declared order owns them (declared order, not name order, and
- *          never a package, an app or a service with an authored `src/main.ts`); the root runway's `probes.service`
- *          hands them to the service it names; a `probes.service` that names no service is refused as
- *          `probe_service_unknown` with the root runway's path, relative to the member.
+ * Purpose: tests of `probeOwnership`, the file-reading side of the per-app probe routes rule, on a workspace written to
+ *          a temporary folder: two standalone services each own their probes; in a host app (`services/encore.app`)
+ *          only the first member by path does, and a standalone service declared beside it still owns its own; the
+ *          root runway's `probes.service` hands a host app's routes to the member it names; a key that is no host-app
+ *          member is refused as `probe_service_unknown` with the root runway's path, relative to the member; a worker,
+ *          a package and a v2 service never own them.
  * Boundary: test only; writes a throwaway workspace under the system temp folder, removed after each case.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-12-05: the probe routes); ADR 0296 (the
@@ -24,6 +24,7 @@ let root = "";
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "stackra-probe-ownership-"));
+  write("pnpm-workspace.yaml", 'packages:\n  - "services/**"\n  - "workers/*"\n');
 });
 
 afterEach(() => {
@@ -36,12 +37,7 @@ function write(path: string, content: string): void {
   writeFileSync(join(root, path), content);
 }
 
-/** The workspace file, declaring `globs` in that order. */
-function workspace(...globs: string[]): void {
-  write("pnpm-workspace.yaml", `packages:\n${globs.map((glob) => `  - "${glob}"`).join("\n")}\n`);
-}
-
-/** A member at `folder` whose `stackra.config.ts` calls `call` (`defineService`, `definePackage`, `defineApp`). */
+/** A member at `folder` whose `stackra.config.ts` calls `call` (`defineService`, `defineWorker`, `definePackage`). */
 function member(folder: string, call = "defineService"): void {
   write(
     `${folder}/package.json`,
@@ -53,53 +49,67 @@ function member(folder: string, call = "defineService"): void {
   );
 }
 
-/** Whether the member at `folder` owns the probe routes, and the refusal codes of its run. */
+/** A host app at `folder`: its `encore.app` and package.json. */
+function host(folder: string): void {
+  write(`${folder}/encore.app`, '{ "id": "", "lang": "typescript" }\n');
+  write(`${folder}/package.json`, JSON.stringify({ name: "@probe/host", version: "0.0.0" }));
+}
+
+/** Whether the member at `folder` owns its app's probe routes, and the refusal codes of its run. */
 function ownership(folder: string): { owns: boolean; codes: string[] } {
   const found = probeOwnership(join(root, folder));
   return { owns: found.owns, codes: found.errors.map((error) => error.code) };
 }
 
 describe(probeOwnership, () => {
-  it("gives the probe routes to the only service of a one-service app", () => {
-    workspace("services/*");
+  it("gives each of two standalone services its own probe routes", () => {
     member("services/shop");
+    member("services/billing");
     expect(ownership("services/shop")).toEqual({ owns: true, codes: [] });
+    expect(ownership("services/billing")).toEqual({ owns: true, codes: [] });
   });
 
-  it("gives them to the first service in the declared order, never to a package, an app or a v2 service", () => {
-    // `zeta` is declared before the glob, so it comes first although `alpha` sorts first by name. The package and the
-    // app are declared before both, and the v2 service (authored src/main.ts) is no runtime service yet.
-    workspace("packages/*", "apps/*", "services/legacy", "services/zeta", "services/*");
-    member("packages/kit", "definePackage");
-    member("apps/web", "defineApp");
-    member("services/legacy");
-    write("services/legacy/src/main.ts", "export {};\n");
-    member("services/zeta");
-    member("services/alpha");
-    expect(ownership("services/zeta")).toEqual({ owns: true, codes: [] });
-    expect(ownership("services/alpha")).toEqual({ owns: false, codes: [] });
+  it("gives a host app's routes to its first member only, and a standalone service beside it its own", () => {
+    // `services/aaa` sorts (and is declared) before the host app's members, and is standalone.
+    member("services/aaa");
+    host("services/academy");
+    member("services/academy/sales");
+    member("services/academy/stock");
+    expect(ownership("services/aaa")).toEqual({ owns: true, codes: [] });
+    expect(ownership("services/academy/sales")).toEqual({ owns: true, codes: [] });
+    expect(ownership("services/academy/stock")).toEqual({ owns: false, codes: [] });
   });
 
-  it("gives them to the service the root runway names in probes.service", () => {
-    workspace("services/*");
-    member("services/alpha");
-    member("services/beta");
-    write("runway.yaml", "version: 3\nprobes:\n  service: beta\n");
-    expect(ownership("services/alpha")).toEqual({ owns: false, codes: [] });
-    expect(ownership("services/beta")).toEqual({ owns: true, codes: [] });
+  it("gives a host app's routes to the member the root runway names in probes.service", () => {
+    host("services/academy");
+    member("services/academy/sales");
+    member("services/academy/stock");
+    write("runway.yaml", "version: 3\nprobes:\n  service: stock\n");
+    expect(ownership("services/academy/sales")).toEqual({ owns: false, codes: [] });
+    expect(ownership("services/academy/stock")).toEqual({ owns: true, codes: [] });
   });
 
-  it("refuses a probes.service that names no service of the app, pointing at the root runway", () => {
-    workspace("services/*");
-    member("services/alpha");
-    member("services/beta");
-    write("runway.yaml", "version: 3\nprobes:\n  service: gateway\n");
-    const found = probeOwnership(join(root, "services/alpha"));
+  it("refuses a probes.service that names no host-app member, pointing at the root runway", () => {
+    member("services/shop");
+    host("services/academy");
+    member("services/academy/sales");
+    write("runway.yaml", "version: 3\nprobes:\n  service: shop\n");
+    const found = probeOwnership(join(root, "services/academy/sales"));
     expect(found.owns).toBe(false);
     expect(found.errors.map((error) => [error.code, error.file, error.subject])).toEqual([
-      ["probe_service_unknown", "../../runway.yaml", "probes.service"],
+      ["probe_service_unknown", "../../../runway.yaml", "probes.service"],
     ]);
-    expect(found.errors[0]?.message).toContain("names `gateway`");
-    expect(found.errors[0]?.fix).toContain("one of alpha, beta");
+    expect(found.errors[0]?.fix).toContain("a host-app member (sales)");
+    expect(ownership("services/shop").codes).toEqual(["probe_service_unknown"]);
+  });
+
+  it("never gives the routes to a worker, a package or a v2 service", () => {
+    member("workers/edge", "defineWorker");
+    member("services/kit", "definePackage");
+    member("services/legacy");
+    write("services/legacy/src/main.ts", "export {};\n");
+    expect(ownership("workers/edge")).toEqual({ owns: false, codes: [] });
+    expect(ownership("services/kit")).toEqual({ owns: false, codes: [] });
+    expect(ownership("services/legacy")).toEqual({ owns: false, codes: [] });
   });
 });

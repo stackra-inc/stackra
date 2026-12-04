@@ -60,8 +60,8 @@ export interface MemberIR {
   };
 
   /**
-   * True for the one service of the app that serves the probe routes, `GET /healthz` and `GET /readyz` (`PROBE_PATHS`):
-   * the only service of a one-service app, else the first in the app's declared order or the one the root runway's
+   * True for the service that serves its app's probe routes, `GET /healthz` and `GET /readyz` (`PROBE_PATHS`): every
+   * standalone service (its own app), and inside a host app its first member or the one the root runway's
    * `probes.service` names (`probeOwnerOf`, read by `probeOwnership` in `generate`). The Encore API emitter then writes
    * one raw public endpoint per path, answered by `app.probe`. Absent for every other member and in an IR built by
    * hand (STA-3274).
