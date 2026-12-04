@@ -30,7 +30,10 @@
  *           `encore_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
  *           imports, its `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` files are committed, so `--check`
  *           fails on a missing one as on a changed one, and a file left in `stackra-encore/` that this run did not
- *           produce is deleted (reported by `--check`); git ignoring one of them is the warning `encore_output_ignored`.
+ *           produce is deleted (reported by `--check`) when its header says gen wrote it; any other file there is kept
+ *           and named in the warning `generated_folder_authored_file` (plan item V2: gen deletes only what it wrote, so
+ *           the runtime's `.encore/` identity folder is never touched); git ignoring one of them is the warning
+ *           `encore_output_ignored`.
  *           A service's full run also refuses a job queue its `runway.yaml` leaves out of an environment
  *           (`queue_unprovisioned`, STA-1727).
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
@@ -232,17 +235,46 @@ function isGeneratedApp(content: string): boolean {
   }
 }
 
+/** How far into a file gen looks for its notice: the header, never the whole file. */
+const NOTICE_WINDOW = 2048;
+
+/** Whether the file at `path` is one gen wrote: its header carries `GENERATED_NOTICE`. */
+function writtenByGen(path: string): boolean {
+  return readFileSync(path, "utf8").slice(0, NOTICE_WINDOW).includes(GENERATED_NOTICE);
+}
+
 /**
  * The generated files a member of an existing Encore app no longer has, deleted unless `check`: a file in
- * `stackra-encore/` this run did not produce, and the member-root `encore.app` an earlier run wrote (the app's own
- * `encore.app` is the only one now).
+ * `stackra-encore/` this run did not produce whose header says gen wrote it, and the member-root `encore.app` an
+ * earlier run wrote (its shape says so; the app's own `encore.app` is the only one now). Any other file there is the
+ * person's: it is kept and named in a warning (plan item V2, A6: gen deletes only what it wrote). Nothing outside
+ * those two places is looked at, so the runtime's local identity folder (`.encore/`) is never touched.
  */
-function staleEncore(root: string, files: readonly GeneratedFile[], check: boolean): string[] {
+function staleEncore(
+  root: string,
+  files: readonly GeneratedFile[],
+  check: boolean,
+): { readonly stale: string[]; readonly warnings: GenError[] } {
   const kept = new Set(files.map((file) => file.path));
-  const stale = filesUnder(join(root, ENCORE_SERVICES_DIR), root).filter((path) => !kept.has(path));
-  if (existsSync(join(root, "encore.app"))) stale.push("encore.app");
+  const leftovers = filesUnder(join(root, ENCORE_SERVICES_DIR), root).filter(
+    (path) => !kept.has(path),
+  );
+  const stale = leftovers.filter((path) => writtenByGen(join(root, path)));
+  const app = join(root, "encore.app");
+  if (existsSync(app) && isGeneratedApp(readFileSync(app, "utf8"))) stale.push("encore.app");
   if (!check) for (const path of stale) rmSync(join(root, path));
-  return stale;
+  const warnings = leftovers
+    .filter((path) => !stale.includes(path))
+    .map((path): GenError => ({
+      ...refusal(
+        "generated_folder_authored_file",
+        path,
+        `${path} sits in a folder gen writes, but gen did not write it, so gen keeps it`,
+        `move ${path} out of ${ENCORE_SERVICES_DIR}/ (gen owns that folder), or delete it if it is a leftover`,
+      ),
+      severity: "warning",
+    }));
+  return { stale, warnings };
 }
 
 /**
@@ -515,9 +547,12 @@ export async function generate(
   const compiledWarnings = [...warnings, ...(migrations.warnings ?? [])];
   if (errors.length > 0) return { errors, warnings: compiledWarnings, files: [], changed: partial };
   result = { ...result, files };
+  // The host member's leftovers: gen's own are deleted (unless `check`), anything else is kept and warned (V2).
+  const leftovers = host ? staleEncore(root, result.files, check) : { stale: [], warnings: [] };
   // A listener of a contract-only producer's event that the producer's contract does not subscribe (STA-1910).
   const reported = [
     ...compiledWarnings,
+    ...leftovers.warnings,
     ...(options.pass === undefined ? checkSubscriptions(ir) : []),
     ...(host
       ? encoreOutputIgnored(
@@ -534,7 +569,7 @@ export async function generate(
       ...new Set([
         ...partial,
         ...write(root, result.files, check, committedIn(host)),
-        ...(host ? staleEncore(root, result.files, check) : []),
+        ...leftovers.stale,
         ...staleMigrations(
           root,
           result.files,
