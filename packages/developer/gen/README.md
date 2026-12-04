@@ -867,10 +867,46 @@ On an app's browser with the panel, gen writes `registerResources({ "<module>.<m
 `resourceLabelKeys`, the `<module>::resources.<model>.<part>.<path>` keys the resource pages derive (title, columns,
 filters, entries, sections, fields, steps; not relations or actions), for the catalogues.
 
+### The probe routes (STA-3274)
+
+Every app answers `GET /healthz` and `GET /readyz`: one service of the app gets two more raw endpoints in its
+`stackra-encore/<member>/api.ts`, `probeHealthz` and `probeReadyz` (`expose: true`, `auth: false`, in raw and typed
+mode alike), which write the answer of the server app's own probe (`app.probe`, `answerProbe` of `@stackra/app`) as JSON
+with `Cache-Control: no-store`:
+
+| Route          | 200                                     | 503                                          |
+| -------------- | --------------------------------------- | -------------------------------------------- |
+| `GET /healthz` | `{"status":"up"}`                       | `{"status":"draining"}`, once a drain starts |
+| `GET /readyz`  | each health check's status by name, none `down` | the same body, when one is `down` (or a drain started) |
+
+A probe runs outside `answerCall`, `handlers.run` and the request guards, so a draining app still answers its
+liveness probe and no guard refuses the platform's checker. `/readyz` is the exact path runway's verify polls after a
+deploy (`<origin>/readyz`).
+
+Paths are app-wide to the service runtime, so exactly one service owns the two routes (`probeOwnerOf`, read by
+`probeOwnership`):
+
+1. an app with one service: that service;
+2. several services: the first service in the app's declared order, which is `pnpm-workspace.yaml`'s `packages`
+   list entry by entry, each glob's folders in name order (a package, an app, a worker or a v2 service with an
+   authored `src/main.ts` never counts);
+3. the root runway's `probes.service` names another service by its member key:
+
+```yaml
+# runway.yaml (root)
+probes:
+  service: billing
+```
+
+A `probes.service` that names no service of the app is refused on every service's run, with nothing written:
+`probe_service_unknown`, naming the services the app does have. A service whose own action, query or controller sits on
+`/healthz` or `/readyz` collides with the probe route in the owner; give the route another path.
+
 ## Call options from a request (design, ADR 0472)
 
 A service gets `.stackra/encore/<member>/encore.service.ts` (`export default new Service("<member>")`, so the folder
-is one Encore service) and, when it has an own action or query with an endpoint, `.stackra/encore/<member>/api.ts`:
+is one Encore service) and, when it has an own action or query with an endpoint or owns the app's probe routes (see
+"The probe routes" above), `.stackra/encore/<member>/api.ts`:
 one `api.raw()` per such manifest entry (and one per own `Controller`, method `*`, its `path`), named by its
 camel-cased key and version (`shop.order.cancel@1` is `shopOrderCancelV1`), with the entry's derived `method` and
 `path`, `expose: true` and `auth: false` to Encore (STA-2577). Every adapter is raw and calls the one helper,
