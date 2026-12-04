@@ -40,7 +40,8 @@ const AFTER_AMOUNT = new RegExp(
 /** The width of one character in em. */
 function widthOf(character: string): number {
   if (/\p{Nd}/u.test(character)) return DIGIT;
-  if (/[​-‏⁠﻿]/u.test(character)) return 0;
+  // Written as escapes: the zero-width and bidi marks are invisible, so a literal class could not be read or reviewed.
+  if (/[\u200B-\u200F\u2060\uFEFF]/u.test(character)) return 0;
   if (/[\s.,٫٬'’:·]/u.test(character)) return SEPARATOR;
   if (/[%٪‰]/u.test(character)) return PERCENT;
   if (/\p{Lu}/u.test(character)) return UPPER;
