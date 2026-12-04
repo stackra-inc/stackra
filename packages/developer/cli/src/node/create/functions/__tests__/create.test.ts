@@ -4,18 +4,22 @@
  *          its `exclude` globs, the
  *          rename list and the catalog pin apply, the starter's own files never reach the app, a malformed manifest or
  *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the
- *          spelling list learns the app's words; the gen tree groups by member and kind; a starter's files describe the
+ *          spelling list learns the app's words; the package answers land in package.json in the formatter's order with
+ *          the matching licence file, and every repository form is read or refused; the gen tree groups by member and kind; a starter's files describe the
  *          doctor workspace of the app they make.
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0515; STA-1952 spec FR-006, FR-007, FR-010 and FR-015; STA-2859.
+ * Governing contract: ADR 0022; ADR 0515; STA-1952 spec FR-006, FR-007, FR-010 and FR-015; STA-2859;
+ *                     STA-2877 plan items A14, A16 and A22.
  */
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 
 import { test } from "@stackra/testing";
 
+import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
+import { repositoryFields } from "#node/create/functions/repository-fields.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
 import { starterWorkspace } from "#node/create/functions/starter-workspace.function";
@@ -284,6 +288,113 @@ test("a malformed manifest, an unknown profile and a missing overlay are refused
     () => starterFiles(broken, options),
     /overlay runway\.yaml: the starter has no starter\/minimal\/runway\.yaml/,
   );
+});
+
+/** A minimal profile's root package.json, as the starter ships it. */
+const MINIMAL_PACKAGE = `${JSON.stringify(
+  {
+    name: "shop",
+    version: "0.0.0",
+    private: true,
+    description: "A Stackra app: one pnpm and Turborepo workspace with one service.",
+    license: "UNLICENSED",
+    type: "module",
+    scripts: { dev: "stackra dev" },
+  },
+  null,
+  2,
+)}\n`;
+
+test("the package answers land in package.json in the formatter's order, with the licence file (A22)", () => {
+  const files = new Map([["package.json", encoder.encode(MINIMAL_PACKAGE)]]);
+  const out = appMetadata(files, {
+    name: "shop",
+    description: "Orders and stock for the shop",
+    license: "MIT",
+    author: "Jane Doe <jane@example.com> (https://jane.example.com)",
+    repository: "acme",
+    year: 2026,
+  });
+  const manifest = JSON.parse(read(out, "package.json")) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(manifest), [
+    "name",
+    "version",
+    "private",
+    "description",
+    "homepage",
+    "bugs",
+    "license",
+    "author",
+    "repository",
+    "type",
+    "scripts",
+  ]);
+  assert.equal(manifest["description"], "Orders and stock for the shop");
+  assert.equal(manifest["license"], "MIT");
+  assert.equal(manifest["author"], "Jane Doe <jane@example.com> (https://jane.example.com)");
+  assert.deepEqual(manifest["repository"], {
+    type: "git",
+    url: "git+https://github.com/acme/shop.git",
+  });
+  assert.equal(manifest["homepage"], "https://github.com/acme/shop#readme");
+  assert.deepEqual(manifest["bugs"], { url: "https://github.com/acme/shop/issues" });
+  assert.match(read(out, "LICENSE"), /^MIT License\n\nCopyright \(c\) 2026 Jane Doe\n/);
+  assert.match(read(out, "package.json"), /\n$/);
+  // ISC with no author names the app's authors as the holder.
+  const isc = appMetadata(files, { name: "shop", license: "ISC", year: 2026 });
+  assert.match(read(isc, "LICENSE"), /^ISC License\n\nCopyright \(c\) 2026 the shop authors\n/);
+});
+
+test("the starter's own licence keeps its file; another licence replaces it; no answer changes nothing", () => {
+  const mit = new Map([
+    ["package.json", encoder.encode(MINIMAL_PACKAGE.replace("UNLICENSED", "MIT"))],
+    ["LICENSE", encoder.encode("MIT License\n\nCopyright (c) 2025 The template's holder\n")],
+  ]);
+  const kept = appMetadata(mit, { name: "shop", license: "MIT", year: 2026 });
+  assert.equal(read(kept, "LICENSE"), "MIT License\n\nCopyright (c) 2025 The template's holder\n");
+  assert.equal(read(kept, "package.json"), read(mit, "package.json"));
+  const closed = appMetadata(mit, { name: "shop", license: "UNLICENSED", year: 2026 });
+  assert.equal(closed.has("LICENSE"), false);
+  assert.equal(JSON.parse(read(closed, "package.json")).license, "UNLICENSED");
+  // Empty answers and the starter's licence leave the bytes as the starter shipped them.
+  const minimal = new Map([["package.json", encoder.encode(MINIMAL_PACKAGE)]]);
+  const same = appMetadata(minimal, {
+    name: "shop",
+    license: "UNLICENSED",
+    author: "",
+    repository: " ",
+    year: 2026,
+  });
+  assert.equal(read(same, "package.json"), MINIMAL_PACKAGE);
+  assert.equal(same.has("LICENSE"), false);
+});
+
+/** The three fields a GitHub repository answer fills. */
+const github = (owner: string, repo: string) => ({
+  repository: { type: "git", url: `git+https://github.com/${owner}/${repo}.git` },
+  homepage: `https://github.com/${owner}/${repo}#readme`,
+  bugs: { url: `https://github.com/${owner}/${repo}/issues` },
+});
+
+test("repositoryFields reads a handle, owner/repo and git URLs, and refuses anything else", () => {
+  assert.deepEqual(repositoryFields("acme", "shop"), github("acme", "shop"));
+  assert.deepEqual(repositoryFields("@acme-labs", "shop"), github("acme-labs", "shop"));
+  assert.deepEqual(repositoryFields("acme/store.web", "shop"), github("acme", "store.web"));
+  assert.deepEqual(repositoryFields("github:acme/store", "shop"), github("acme", "store"));
+  assert.deepEqual(
+    repositoryFields("https://github.com/acme/store.git", "shop"),
+    github("acme", "store"),
+  );
+  assert.deepEqual(
+    repositoryFields("git@github.com:acme/store.git", "shop"),
+    github("acme", "store"),
+  );
+  // Another host: the repository only, because its page and issue addresses cannot be derived.
+  assert.deepEqual(repositoryFields("https://gitlab.com/acme/store.git", "shop"), {
+    repository: { type: "git", url: "https://gitlab.com/acme/store.git" },
+  });
+  assert.throws(() => repositoryFields("not a repository", "shop"), /GitHub handle/);
+  assert.throws(() => repositoryFields("-acme", "shop"), /GitHub handle/);
 });
 
 test("a starter's files describe the app's doctor workspace", () => {

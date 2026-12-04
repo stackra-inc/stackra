@@ -1,0 +1,133 @@
+/**
+ * Stackra file contract:
+ * Purpose: `appMetadata(files, answers)`, a new app's files with `stackra create`'s package answers written in: the
+ *          root `package.json` gets `description`, `license`, `author`, and `repository`, `homepage` and `bugs`
+ *          (`repositoryFields`), each placed where the formatter's package order puts it; a licence other than the
+ *          starter's replaces the root licence file (the SPDX text for MIT or ISC, with the year and the author or
+ *          "the <name> authors" as holder; none for `UNLICENSED`). The starter's own licence answer leaves its file
+ *          untouched, so a profile that ships a licence keeps it word for word.
+ * Boundary: pure; returns a new map. Changes only the root `package.json` and the root licence file; members keep
+ *           their own `license`. A starter without a root `package.json` is returned as it is.
+ * Runtime: node
+ * Governing contract: STA-2877 plan item A22 (lesson L30) and loop-1 step 9; the member-runway and package.json
+ *                     report of 2026-12-04, sections B3, B4 and B6.
+ */
+import { LICENCE_TEXTS } from "#node/create/constants/licence-texts.constant";
+import { repositoryFields } from "#node/create/functions/repository-fields.function";
+import type { AppMetadata } from "#node/create/types/app-metadata.type";
+
+/** The root licence file names a starter may ship; a new licence replaces whichever it has. */
+const LICENCE_FILES = [
+  "LICENSE",
+  "LICENSE.md",
+  "LICENSE.txt",
+  "LICENCE",
+  "LICENCE.md",
+  "LICENCE.txt",
+];
+
+/**
+ * The leading keys of a package.json in the order the formatter (oxfmt's package sort) keeps them; a new key goes
+ * right after the nearest earlier one the file has, so the file is already in order without the install's format step.
+ */
+const ORDER = [
+  "name",
+  "version",
+  "private",
+  "description",
+  "keywords",
+  "homepage",
+  "bugs",
+  "license",
+  "author",
+  "contributors",
+  "repository",
+  "funding",
+  "type",
+];
+
+const decoder = new TextDecoder();
+const encoder = new TextEncoder();
+
+/** `manifest` with `fields` set: an existing key keeps its place, a new one goes where `ORDER` puts it. */
+function withFields(
+  manifest: Readonly<Record<string, unknown>>,
+  fields: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const entries = Object.entries(manifest);
+  // In ORDER, so a chain of new keys (homepage, then bugs) finds the one before it already placed.
+  // oxlint-disable-next-line unicorn/no-array-sort -- sorts a fresh array of keys nothing else holds; toSorted is ES2023 and the base lib is ES2022
+  const keys = Object.keys(fields).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  for (const key of keys) {
+    const value = fields[key];
+    const at = entries.findIndex(([existing]) => existing === key);
+    if (at >= 0) {
+      entries[at] = [key, value];
+      continue;
+    }
+    const after = ORDER.slice(0, Math.max(ORDER.indexOf(key), 0))
+      .map((earlier) => entries.findIndex(([existing]) => existing === earlier))
+      .reduce((last, index) => Math.max(last, index), -1);
+    entries.splice(after + 1, 0, [key, value]);
+  }
+  return Object.fromEntries(entries);
+}
+
+/** The copyright holder in an author string: `Jane Doe <jane@example.com> (https://jane.dev)` gives `Jane Doe`. */
+const holderOf = (author: string): string =>
+  author
+    .replaceAll(/<[^>]*>|\([^)]*\)/g, "")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+
+/**
+ * The files with the package answers written in.
+ *
+ * @param files - the app's files by POSIX path, as `starterFiles` returns them.
+ * @param answers - the name, the answers and the copyright year.
+ * @throws Error when the repository answer is not one `repositoryFields` accepts.
+ * @example
+ * appMetadata(files, { name: "shop", license: "MIT", author: "Jane Doe <jane@example.com>", repository: "acme", year: 2026 });
+ * // package.json: license MIT, author, repository/homepage/bugs on github.com/acme/shop; LICENSE: MIT, 2026 Jane Doe
+ */
+export function appMetadata(
+  files: ReadonlyMap<string, Uint8Array>,
+  answers: AppMetadata,
+): Map<string, Uint8Array> {
+  const out = new Map(files);
+  const bytes = files.get("package.json");
+  if (bytes === undefined) return out;
+  const manifest = JSON.parse(decoder.decode(bytes)) as Record<string, unknown>;
+  const starterLicence = typeof manifest["license"] === "string" ? manifest["license"] : undefined;
+  const description = answers.description?.trim() ?? "";
+  const author = answers.author?.trim() ?? "";
+  const repository = answers.repository?.trim() ?? "";
+  // Only a licence other than the starter's changes anything: the starter's own answer keeps its file as shipped.
+  const license =
+    answers.license !== undefined && answers.license !== starterLicence
+      ? answers.license
+      : undefined;
+
+  const fields: Record<string, unknown> = {
+    ...(description === "" ? {} : { description }),
+    ...(license === undefined ? {} : { license }),
+    ...(author === "" ? {} : { author }),
+    ...(repository === "" ? {} : repositoryFields(repository, answers.name)),
+  };
+  if (Object.keys(fields).length > 0)
+    out.set(
+      "package.json",
+      encoder.encode(`${JSON.stringify(withFields(manifest, fields), null, 2)}\n`),
+    );
+
+  if (license !== undefined) {
+    for (const file of LICENCE_FILES) out.delete(file);
+    const text = Object.hasOwn(LICENCE_TEXTS, license)
+      ? LICENCE_TEXTS[license as keyof typeof LICENCE_TEXTS]
+      : undefined;
+    // With no author the holder is still a true statement, and the developer can name themselves later.
+    const holder = holderOf(author) || `the ${answers.name} authors`;
+    if (text !== undefined) out.set("LICENSE", encoder.encode(text(answers.year, holder)));
+  }
+  return out;
+}

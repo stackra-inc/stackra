@@ -2,9 +2,11 @@
  * Stackra file contract:
  * Purpose: `CreateCommand`, `stackra create <directory>` (also `npx @stackra/cli create <directory>`), the `laravel
  *          new` of Stackra: shows the banner, refuses a folder that is not empty, asks the name, npm scope, edition
- *          and package manager (each also a flag; `--yes` takes every default; without a terminal nothing is asked),
- *          fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's version, or `--starter
- *          <dir|tgz>`), runs the doctor for what the profile needs, writes the profile's files under the chosen
+ *          and package manager, fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's
+ *          version, or `--starter <dir|tgz>`), then asks the description, licence, author and repository with the
+ *          starter's own values as defaults and writes them into the root `package.json` (with `homepage` and `bugs`
+ *          derived from a GitHub repository) and the licence file (each question also a flag; `--yes` takes every
+ *          default; without a terminal nothing is asked and nothing is required), runs the doctor for what the profile needs, writes the profile's files under the chosen
  *          names, starts the git repository BEFORE the install (so the install's hook step finds `.git` and the app
  *          has its git hooks on day one; when the install left none, it runs the app's own `lefthook install`),
  *          installs, formats what it wrote with the app's own `format` script (a renamed name must not break a
@@ -16,7 +18,8 @@
  * Runtime: node
  * Governing contract: ADR 0515; STA-1952 spec User Story 1, FR-001 to FR-013; STA-1730 (the console create flow);
  *                     STA-2877 plan items A27 (`git init` before the install, lessons L52, L82 and L128) and
- *                     A13 (`create` formats what it writes, lesson L21).
+ *                     A13 (`create` formats what it writes, lesson L21); A22 and loop-1 step 9 (the licence,
+ *                     description, author and repository questions, lesson L30).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -25,9 +28,11 @@ import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { tarballSpecs } from "@stackra/console/node";
 import { Str } from "@stackra/validation";
 
+import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
+import { repositoryFields } from "#node/create/functions/repository-fields.function";
 import { rootScripts } from "#node/create/functions/root-scripts.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
@@ -43,6 +48,16 @@ const NAME = /^[a-z0-9][a-z0-9-._~]*$/;
 
 /** An npm scope. */
 const SCOPE = /^@[a-z0-9][a-z0-9-._~]*$/;
+
+/** The licences `create` offers: private (no licence file) or an open licence it writes the text of. */
+const LICENCES = [
+  { value: "UNLICENSED", hint: "private: all rights reserved, no licence file" },
+  { value: "MIT", hint: "open: writes LICENSE" },
+  { value: "ISC", hint: "open: writes LICENSE" },
+];
+
+/** One line of text: a description or an author. */
+const LINE = /^[^\n\r]*$/;
 
 /** The published starter. */
 const STARTER = "@stackra/starter";
@@ -77,6 +92,37 @@ export class CreateCommand extends Command({
   @Option({ description: "The npm scope of its members, @kebab (default: @<name>)" })
   @Str({ pattern: SCOPE })
   scope?: string;
+
+  /** The one-line description for the root `package.json`. */
+  @Option({
+    description: "A one-line description for package.json (default: the starter's)",
+  })
+  @Str({ pattern: LINE })
+  description?: string;
+
+  /** The licence, an SPDX id. */
+  @Option({
+    description:
+      "The licence: UNLICENSED (private, no licence file), MIT or ISC, written to package.json and LICENSE (default: the starter's; UNLICENSED for minimal)",
+  })
+  @Str({ pattern: /^(UNLICENSED|MIT|ISC)$/ })
+  license?: string;
+
+  /** The author for the root `package.json`. */
+  @Option({
+    description:
+      "The author for package.json and the licence's copyright line, Name <email> (default: none)",
+  })
+  @Str({ pattern: LINE })
+  author?: string;
+
+  /** The repository: a GitHub handle, `owner/repo` or a URL. */
+  @Option({
+    description:
+      "The repository: a GitHub handle (the repository is <handle>/<name>), owner/repo or a git URL; fills repository, homepage and bugs (default: none)",
+  })
+  @Str
+  repository?: string;
 
   /** The edition to create, `free` or `pro`. */
   @Option({ description: "free, or pro with STACKRA_LICENCE_TOKEN set" })
@@ -195,7 +241,7 @@ export class CreateCommand extends Command({
     const starter = await io.output.task("Fetching the starter", () =>
       this.readStarter(cwd, version),
     );
-    const files = starterFiles(starter, {
+    const written = starterFiles(starter, {
       profile: this.profile,
       name,
       scope,
@@ -203,6 +249,68 @@ export class CreateCommand extends Command({
       ...(this.tarballs === undefined
         ? {}
         : { tarballs: tarballSpecs(resolve(cwd, this.tarballs)) }),
+    });
+
+    // The package questions come after the fetch, so each default is what the starter's profile already says: an
+    // answer of Enter (or `--yes`, or no terminal) keeps the file as the starter shipped it.
+    const current = this.rootManifest(written);
+    const starterDescription =
+      typeof current["description"] === "string" ? current["description"] : "";
+    const starterLicence =
+      typeof current["license"] === "string" ? current["license"] : "UNLICENSED";
+    const description = await ask(this.description, starterDescription, () =>
+      io.prompt.text({
+        message: "Describe the app in one line",
+        default: starterDescription,
+        validate: (value) => (LINE.test(value) ? undefined : "Use one line"),
+        option: "description",
+      }),
+    );
+    const license = await ask(this.license, starterLicence, () =>
+      io.prompt.select({
+        message: "Which licence?",
+        default: starterLicence,
+        choices: [
+          ...(LICENCES.some(({ value }) => value === starterLicence)
+            ? []
+            : [{ value: starterLicence, hint: "the starter's" }]),
+          ...LICENCES,
+        ],
+        option: "license",
+      }),
+    );
+    const author = await ask(this.author, "", () =>
+      io.prompt.text({
+        message: "Who is the author? (Name <email>; empty for none)",
+        default: "",
+        validate: (value) => (LINE.test(value) ? undefined : "Use one line"),
+        option: "author",
+      }),
+    );
+    const repository = await ask(this.repository, "", () =>
+      io.prompt.text({
+        message:
+          "Where will the code live? (a GitHub handle, owner/repo or a git URL; empty for none)",
+        default: "",
+        validate: (value) => {
+          if (value.trim() === "") return undefined;
+          try {
+            repositoryFields(value, name);
+            return undefined;
+          } catch (error) {
+            return error instanceof Error ? error.message : String(error);
+          }
+        },
+        option: "repository",
+      }),
+    );
+    const files = appMetadata(written, {
+      name,
+      ...(description === starterDescription ? {} : { description }),
+      license,
+      author,
+      repository,
+      year: new Date().getFullYear(),
     });
 
     if (this.doctor) {
@@ -324,6 +432,7 @@ export class CreateCommand extends Command({
       directory,
       name,
       scope,
+      license,
       edition,
       profile: this.profile,
       files: files.size,
@@ -331,6 +440,19 @@ export class CreateCommand extends Command({
       git: gitStarted,
       hooks,
     };
+  }
+
+  /** The root `package.json` of the files `starterFiles` returned, or an empty object without one. */
+  private rootManifest(files: ReadonlyMap<string, Uint8Array>): Readonly<Record<string, unknown>> {
+    const bytes = files.get("package.json");
+    if (bytes === undefined) return {};
+    try {
+      const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+      return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+    } catch {
+      // The install refuses a broken package.json and names it; the questions just take no default from it.
+      return {};
+    }
   }
 
   /** The starter: `--starter`, else the registry's at the CLI's version, else its latest. */

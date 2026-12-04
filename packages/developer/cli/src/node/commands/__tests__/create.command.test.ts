@@ -3,12 +3,21 @@
  * Purpose: unit tests of `CreateCommand` on the console: its steps run through the process port as tasks, gen's summary
  *          is drawn as a tree, and a failed step stops the run and shows the tail of its output; the repository starts
  *          before the install, so the app has its git hooks after `create` (A27); the app's own formatter runs over
- *          what `create` wrote (A13).
+ *          what `create` wrote (A13); the package questions answer from flags, from prompts, or from their defaults in a
+ *          run with no terminal (A22).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27 and A13.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13 and A22.
  */
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -94,6 +103,21 @@ const hooksOf = () =>
     .filter((file) => !file.endsWith(".sample"))
     .sort();
 
+/** The created app's root package.json. */
+const manifestOf = () =>
+  JSON.parse(readFileSync(join(root, "app", "package.json"), "utf8")) as Record<string, unknown>;
+
+/** Only the files: no install, no repository, no doctor. */
+const filesOnly = [
+  "create",
+  "app",
+  "--starter",
+  "starter",
+  "--no-doctor",
+  "--no-install",
+  "--no-git",
+];
+
 describe("CreateCommand", () => {
   it("runs install, gen, type-check and tests as process steps and draws gen's files as a tree", async () => {
     const process = new MemoryProcessRunnerDriver()
@@ -172,6 +196,71 @@ describe("CreateCommand", () => {
     });
     expect(bare.exitCode).toBe(0);
     expect(bare.stdout).toMatch(/pnpm install[\s\S]*pnpm run format[\s\S]*pnpm exec stackra gen/);
+  });
+
+  it("writes the package answers given as flags into package.json and LICENSE (A22)", async () => {
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [
+        ...filesOnly,
+        "--yes",
+        "--description",
+        "Orders and stock",
+        "--license",
+        "MIT",
+        "--author",
+        "Jane Doe <jane@example.com>",
+        "--repository",
+        "acme/shop",
+      ],
+      { cwd: root },
+    );
+    expect(result.exitCode).toBe(0);
+    // The stub starter renames nothing, so the name stays the starter's.
+    expect(manifestOf()).toMatchObject({
+      name: "acme",
+      description: "Orders and stock",
+      license: "MIT",
+      author: "Jane Doe <jane@example.com>",
+      repository: { type: "git", url: "git+https://github.com/acme/shop.git" },
+      homepage: "https://github.com/acme/shop#readme",
+      bugs: { url: "https://github.com/acme/shop/issues" },
+    });
+    expect(readFileSync(join(root, "app", "LICENSE"), "utf8")).toMatch(
+      /Copyright \(c\) \d{4} Jane Doe/,
+    );
+  });
+
+  it("asks nothing it requires in a run with no terminal: each question takes its default (A22)", async () => {
+    const result = await runCommandForTest([CreateCommand], filesOnly, { cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(manifestOf()).toEqual({ name: "acme", license: "UNLICENSED" });
+    expect(existsSync(join(root, "app", "LICENSE"))).toBe(false);
+  });
+
+  it("asks the package questions after the starter's, in a terminal (A22)", async () => {
+    const result = await runCommandForTest([CreateCommand], filesOnly, {
+      cwd: root,
+      answers: ["shop", "@acme", "free", "pnpm", "A shop", "ISC", "", "acme"],
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.asked).toEqual([
+      "What is the app called?",
+      "Which npm scope do its members use?",
+      "Which edition?",
+      "Which package manager?",
+      "Describe the app in one line",
+      "Which licence?",
+      "Who is the author? (Name <email>; empty for none)",
+      "Where will the code live? (a GitHub handle, owner/repo or a git URL; empty for none)",
+    ]);
+    expect(manifestOf()).toMatchObject({
+      description: "A shop",
+      license: "ISC",
+      homepage: "https://github.com/acme/shop#readme",
+    });
+    expect(manifestOf()).not.toHaveProperty("author");
+    expect(readFileSync(join(root, "app", "LICENSE"), "utf8")).toMatch(/the shop authors/);
   });
 
   it("starts the repository before the install, so the install's hook step finds .git (A27, L128)", async () => {
