@@ -8,8 +8,6 @@ Linear: STA-
 `chore-lane` label instead. CI fails when the branch is not Linear-named (`figentra/sta-n-<slug>`, from the
 issue's "Copy git branch name") or when neither the title nor the branch names an STA key. -->
 
-Spec: <!-- .agents/specs/sta-n-<slug>/, or "none" (chore and bug lanes) -->
-
 Lane: <!-- full | lite | bug | chore (ADR 0120) --> · Change risk: <!-- R0 | R1 | R2 | R3; R3 and design PRs need the owner's approval -->
 
 ## Verification

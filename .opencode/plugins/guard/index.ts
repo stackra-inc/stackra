@@ -1,9 +1,11 @@
 /**
  * Stackra file contract:
- * Purpose: the Stackra guard plugin for OpenCode: applies decide.ts to every read, edit and shell call, ask as deny.
+ * Purpose: the Stackra guard plugin for OpenCode: applies decide.ts to every read, edit and shell call, ask as deny;
+ *          a grep or glob is also judged by the folder it searches and grep's file filter (`decideSearch`).
  * Boundary: wires the decisions into the plugin hooks; the decisions live in decide.ts.
  * Runtime: node
- * Governing contract: ADR 0293 (agent permission tiers and executor pushes); ADR 0066 (unattended OpenCode).
+ * Governing contract: ADR 0293 (agent permission tiers and executor pushes); ADR 0066 (unattended OpenCode);
+ *                     STA-3268 (the searched folder, as Flow's plugin read it).
  */
 // Stackra guard plugin (OpenCode v2 plugin API: https://opencode.ai/v2/docs/build/plugins).
 // Applies the permission tiers shared with the Claude hooks (.agents/hooks/_rules.mjs, ADR 0293) with ask as deny,
@@ -13,7 +15,14 @@
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
-import { decideEdit, decidePath, decideShell, type GuardContext } from "./decide.ts";
+import {
+  decideEdit,
+  decidePath,
+  decideSearch,
+  decideShell,
+  type GuardContext,
+  type SearchArgs,
+} from "./decide.ts";
 
 /** Main checkout = `git rev-parse --git-dir` equals `--git-common-dir`; a linked worktree's git-dir differs. */
 function inMainCheckout(cwd: string): boolean {
@@ -47,6 +56,8 @@ interface PermissionEvaluation {
   resources: readonly string[];
   effect: "allow" | "ask" | "deny";
   message?: string;
+  /** The tool's arguments; a grep or glob carries its searched folder (`path`) and grep its filter (`include`). */
+  metadata?: SearchArgs;
 }
 interface ShellCreateBefore {
   command: string;
@@ -76,7 +87,7 @@ export default {
     // 1. Permission layer: deny before a prompt or an auto-approve (--auto) can let it through.
     await ctx.permission.hook("evaluate", (e) => {
       for (const r of e.resources) {
-        const d =
+        let d =
           e.action === "shell"
             ? decideShell(r, root)
             : e.action === "edit"
@@ -84,6 +95,9 @@ export default {
               : ["read", "glob", "grep"].includes(e.action)
                 ? decidePath(r, root)
                 : { kind: "allow" as const };
+        // A grep or glob is also judged by the folder it searches and its filter, not by its pattern alone.
+        if (d.kind === "allow" && (e.action === "grep" || e.action === "glob"))
+          d = decideSearch(e.action, r, e.metadata, root);
         if (d.kind === "deny") {
           e.effect = "deny";
           e.message = d.reason;

@@ -305,12 +305,42 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob",
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" PreToolUse",
-            "timeout": 5
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.agents/hooks/guard.mjs"],
+            "timeout": 5,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "command": "command node \"$CLAUDE_PROJECT_DIR/.agents/hooks/guard.mjs\" || exit 2",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/guard-bash.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Glob|Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/guard-paths.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
           }
         ]
       }
@@ -321,7 +351,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" PostToolUse",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/post-write-checks.mjs\"",
             "timeout": 10
           }
         ]
@@ -332,7 +362,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" UserPromptSubmit",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/prompt-hints.mjs\"",
             "timeout": 5
           }
         ]
@@ -343,7 +373,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/fflow-guard.mjs\" SessionStart",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/session-context.mjs\"",
             "timeout": 12
           }
         ]

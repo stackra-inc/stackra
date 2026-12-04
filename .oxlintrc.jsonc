@@ -42,9 +42,6 @@
     ".claude/skills/**",
     // a copy of .agents/hooks linked by `stackra agents sync`; the source is linted (rule-gap N-1)
     ".claude/hooks/**",
-    // the guard bundle and its OpenCode plugin, a build of Figentra Flow's guard kept byte for byte (STA-2941)
-    ".agents/hooks/fflow-guard.mjs",
-    ".opencode/plugins/fflow-guard.mjs",
     // private owner-only notes submodule (STA-178); never part of this repo's checks
     ".notes/**",
   ],

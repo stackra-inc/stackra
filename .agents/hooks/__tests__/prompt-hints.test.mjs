@@ -45,8 +45,8 @@ const cases = [
   ["can we use prisma here", "MikroORM"],
   ["where should this new package live", "workspace-layout.md"],
   ["can a package import from another package's src", "turbo boundaries"],
-  ["I want to add support for CSV export", "/speckit.clarify"],
-  ["implement the invite flow", "/speckit.clarify"],
+  ["I want to add support for CSV export", "answered questionnaire and a plan"],
+  ["implement the invite flow", "answered questionnaire and a plan"],
 ];
 
 for (const [prompt, marker] of cases)
@@ -91,6 +91,7 @@ test("the word spec alone does not fire the no-.spec test hint", () => {
   assert.ok(!hintsFor("update the spec for contracts").includes("__tests__/"));
 });
 
-test("a /speckit command is not nudged back to clarify", () => {
-  assert.ok(!hintsFor("/speckit.plan implement the invite flow").includes("/speckit.clarify"));
+test("the feature hint names no retired spec-kit command or spec folder", () => {
+  const ctx = hintsFor("implement the invite flow");
+  assert.ok(!/speckit|\.agents\/specs/.test(ctx), ctx);
 });

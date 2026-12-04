@@ -13,7 +13,8 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { decideEdit, decidePath, decideShell } from "../decide.ts";
+import { decideEdit, decidePath, decideSearch, decideShell } from "../decide.ts";
+import plugin from "../index.ts";
 import { UNATTENDED_HINT, decideBash } from "../../../../.agents/hooks/_rules.mjs";
 
 const kind = (c: string) => decideShell(c).kind;
@@ -1138,4 +1139,53 @@ test("deploys are denied in OpenCode, production and staging alike", () => {
     "pnpm bot:gh -- workflow run deploy-static.yml -f environment=staging",
   ])
     assert.equal(kind(c), "deny", c);
+});
+
+// The guard-swap review's four probes (M2): each searches a secret file or the inbox through the folder argument with
+// a harmless pattern. Flow's plugin refused all four; the pattern alone does not show the folder.
+const SEARCH_PROBES: ["grep" | "glob", string, { path?: string; include?: string }][] = [
+  ["grep", "TOKEN", { path: "apps/api/.dev.vars" }],
+  ["grep", "BEGIN", { path: join(homedir(), "Secrets-inbox") }],
+  ["glob", "*", { path: join(homedir(), "Secrets-inbox") }],
+  ["grep", "KEY", { path: "deploy", include: "*.pem" }],
+];
+
+test("grep and glob are judged by the folder they search and grep's filter", () => {
+  for (const [action, pattern, args] of SEARCH_PROBES) {
+    assert.equal(decidePath(pattern).kind, "allow", `${pattern} alone passes as a path`);
+    assert.equal(
+      decideSearch(action, pattern, args).kind,
+      "deny",
+      `${action} ${pattern} in ${JSON.stringify(args)}`,
+    );
+  }
+  assert.equal(decideSearch("grep", "TODO", { path: "packages", include: "*.ts" }).kind, "allow");
+  assert.equal(decideSearch("glob", "**/*.ts", { path: "packages" }).kind, "allow");
+  assert.equal(decideSearch("glob", "**/.env", undefined).kind, "deny");
+  assert.equal(decideSearch("grep", "x", { path: 7, include: ["*.pem"] }).kind, "allow");
+});
+
+test("the plugin's permission hook denies the four probes through the evaluation's metadata", async () => {
+  let evaluate: ((e: Record<string, unknown>) => void) | undefined;
+  await plugin.setup({
+    location: { directory: process.cwd() },
+    permission: {
+      hook: async (_name: string, cb: (e: never) => void) => void (evaluate = cb as never),
+    },
+    shell: { hook: async () => undefined },
+  } as never);
+  assert.ok(evaluate, "the plugin registers its evaluate hook");
+  for (const [action, pattern, metadata] of SEARCH_PROBES) {
+    const e: Record<string, unknown> = { action, resources: [pattern], effect: "allow", metadata };
+    evaluate(e);
+    assert.equal(e.effect, "deny", `${action} ${pattern} in ${JSON.stringify(metadata)}`);
+  }
+  const fine: Record<string, unknown> = {
+    action: "grep",
+    resources: ["TODO"],
+    effect: "allow",
+    metadata: { path: "packages" },
+  };
+  evaluate(fine);
+  assert.equal(fine.effect, "allow");
 });
