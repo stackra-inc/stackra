@@ -18,8 +18,8 @@ export const TOOLCHAIN_PINS = {
   infisical: "0.44.2",
   /** `mise.toml` `shfmt`: `pnpm format:check` (and so `pnpm verify`) runs it over the shell scripts. */
   shfmt: "3.14.1",
-  /** `aqua:encoredev/encore` in every product's `mise.toml`; core pins no Encore CLI of its own. */
-  encore: "1.58.8",
+  /** The engine version, equal to the CLI's `ENGINE_VERSION` and the root package.json `stackra.engine`. */
+  encore: "1.58.10",
   /** The `@playwright/test` catalogue entry in `pnpm-workspace.yaml`. */
   playwright: "1.64.1",
   // shortcut: not verified against the mise releases from this workstation; confirm on the first image build.
