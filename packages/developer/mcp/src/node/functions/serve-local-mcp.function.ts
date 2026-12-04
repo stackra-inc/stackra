@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
  *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
- *          `validate` and `verify`) and every tool of the engine's local tools server, proxied under a fixed name
- *          prefix; `resources/list`, `resources/templates/list` and `resources/read` with `stackra://guidelines`, the
- *          manifests and the rules and skills of `@stackra/skills`; and `prompts/list` and `prompts/get` with the
- *          `LOCAL_PROMPTS` recipes (STA-2919). Resolves when the client disconnects.
+ *          `validate` and `verify`) and every tool of the engine's local tools server, proxied as `runtime_<name>`
+ *          (the engine's own name after the prefix); `resources/list`, `resources/templates/list` and
+ *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
+ *          `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
+ *          Resolves when the client disconnects.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
  *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
@@ -37,8 +38,12 @@ import type { CommandOutcome } from "#node/types/command-outcome.type";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
 import type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.type";
 
-/** The name prefix of a proxied engine tool; kept as it is, since clients call tools by it. */
-const ENCORE = "encore_";
+/**
+ * The name prefix of a proxied engine tool: `runtime_<name>` in `tools/list`, forwarded as `<name>`. It names no engine
+ * (users and agents see only Stackra), and no old-prefix alias is kept: clients discover tools by name when they
+ * connect, so the listed name is the only one a call needs.
+ */
+const RUNTIME = "runtime_";
 
 /** The most output one tool result carries; the tail is kept, where failures are. */
 const OUTPUT_LIMIT = 20_000;
@@ -108,14 +113,17 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
         isError: exitCode !== 0,
       };
     }
-    if (name.startsWith(ENCORE)) {
+    if (name.startsWith(RUNTIME)) {
       const peer = await upstream;
       if (peer === null)
         throw new McpProtocolError(
           -32_602,
           `Unknown tool: ${name} (the engine's local tools server is not running)`,
         );
-      return peer.request("tools/call", { name: name.slice(ENCORE.length), arguments: args ?? {} });
+      return peer.request("tools/call", {
+        name: name.slice(RUNTIME.length),
+        arguments: args ?? {},
+      });
     }
     switch (name) {
       case "manifest": {
@@ -195,7 +203,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
                 inputSchema: tool.inputSchema,
                 annotations: { readOnlyHint: tool.readOnly },
               })),
-              ...(await upstreamTools).map((tool) => ({ ...tool, name: `${ENCORE}${tool.name}` })),
+              ...(await upstreamTools).map((tool) => ({ ...tool, name: `${RUNTIME}${tool.name}` })),
             ],
           };
         }

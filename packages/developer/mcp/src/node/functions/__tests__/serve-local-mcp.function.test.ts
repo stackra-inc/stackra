@@ -1,16 +1,17 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `serveLocalMcp`: the handshake answers the client's protocol revision; `tools/list` holds the
- *          local tools and the engine's tools under their prefix; `manifest` reads the committed manifests; `new`,
- *          `gen`, `validate` and `verify` run through the given CLI runner (the CLI's gates), with a failing exit
- *          marked as an error; invalid arguments are refused before anything runs; an engine tool call is forwarded
- *          unprefixed; the server resolves when the client disconnects; command tools (STA-1966) are served with
- *          their own schema and handler, their `--json` document as the structured result; resources
- *          (`stackra://guidelines`, the manifests, the rules and skills) and prompts (`add-feature`, `fix-gen-drift`,
- *          `explain-refusal`) answer over the protocol, with the MCP error codes for an unknown URI, prompt or argument
- *          (STA-2919); the skill set is loaded on the first resource or prompt request only, once, and a failed load
- *          answers -32603 and is retried by the next request; no text the server serves (tool descriptions, every
- *          resource, every prompt) names the engine (owner ruling of 2026-12-04).
+ *          local tools and the engine's tools as `runtime_<name>` (no alias for the old prefix); `manifest` reads the
+ *          committed manifests; `new`, `gen`, `validate` and `verify` run through the given CLI runner (the CLI's
+ *          gates), with a failing exit marked as an error; invalid arguments are refused before anything runs; an
+ *          engine tool call is forwarded under the engine's own name; the server resolves when the client disconnects;
+ *          command tools (STA-1966) are served with their own schema and handler, their `--json` document as the
+ *          structured result; resources (`stackra://guidelines`, the manifests, the rules and skills) and prompts
+ *          (`add-feature`, `fix-gen-drift`, `explain-refusal`) answer over the protocol, with the MCP error codes for
+ *          an unknown URI, prompt or argument (STA-2919); the skill set is loaded on the first resource or prompt
+ *          request only, once, and a failed load answers -32603 and is retried by the next request; no text the server
+ *          serves (tool names and descriptions, every resource, every prompt) names the engine (owner ruling of
+ *          2026-12-04).
  * Boundary: test only; in-memory streams, a fake runner, a fake engine tools peer and a throwaway repository in the
  *           OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real loader unless a test overrides it
  *           once.
@@ -103,6 +104,30 @@ function start(
   });
   const client = connectMcp(toClient, toServer);
   return { client, served, disconnect: () => toServer.end() };
+}
+
+/**
+ * A fake engine tools server: one tool, `call_endpoint`, whose call answers its own request as JSON. `handle` is the
+ * spy behind it, to see what reached the engine.
+ */
+function fakeEngineTools() {
+  const handle = vi.fn(async (method: string, params: unknown) =>
+    method === "tools/list"
+      ? {
+          tools: [
+            {
+              name: "call_endpoint",
+              description: "Call an endpoint",
+              inputSchema: { type: "object" },
+            },
+          ],
+        }
+      : { content: [{ type: "text", text: JSON.stringify(params) }] },
+  );
+  const toEngine = new PassThrough();
+  const fromEngine = new PassThrough();
+  connectMcp(toEngine, fromEngine, handle);
+  return { peer: connectMcp(fromEngine, toEngine), handle };
 }
 
 /** The text of a tool result. */
@@ -212,41 +237,25 @@ describe("serveLocalMcp", () => {
       code: -32_602,
     });
     await expect(
-      client.request("tools/call", { name: "encore_call_endpoint" }),
+      client.request("tools/call", { name: "runtime_call_endpoint" }),
     ).rejects.toMatchObject({ code: -32_602 });
     expect(run).not.toHaveBeenCalled();
     disconnect();
   });
 
-  it("proxies the engine's tools under their prefix and forwards calls unprefixed", async () => {
-    const upstreamHandle = vi.fn(async (method: string, params: unknown) =>
-      method === "tools/list"
-        ? {
-            tools: [
-              {
-                name: "call_endpoint",
-                description: "Call an endpoint",
-                inputSchema: { type: "object" },
-              },
-            ],
-          }
-        : { content: [{ type: "text", text: JSON.stringify(params) }] },
-    );
-    const toEncore = new PassThrough();
-    const fromEncore = new PassThrough();
-    connectMcp(toEncore, fromEncore, upstreamHandle);
-    const encore = connectMcp(fromEncore, toEncore);
+  it("proxies the engine's tools as runtime_<name> and forwards calls under the engine's own name", async () => {
+    const { peer: engine, handle } = fakeEngineTools();
 
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), encore);
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), engine);
     const { tools } = (await client.request("tools/list")) as { tools: { name: string }[] };
     expect(tools.at(-1)).toEqual({
-      name: "encore_call_endpoint",
+      name: "runtime_call_endpoint",
       description: "Call an endpoint",
       inputSchema: { type: "object" },
     });
 
     const called = await client.request("tools/call", {
-      name: "encore_call_endpoint",
+      name: "runtime_call_endpoint",
       arguments: { service: "commerce" },
     });
     expect(JSON.parse(textOf(called))).toEqual({
@@ -254,9 +263,16 @@ describe("serveLocalMcp", () => {
       arguments: { service: "commerce" },
     });
 
+    // No alias: the old engine-named prefix is an unknown tool, and nothing reaches the engine.
+    handle.mockClear();
+    await expect(
+      client.request("tools/call", { name: "encore_call_endpoint", arguments: {} }),
+    ).rejects.toMatchObject({ code: -32_602, message: "Unknown tool: encore_call_endpoint" });
+    expect(handle).not.toHaveBeenCalled();
+
     disconnect();
     await served;
-    await expect(encore.closed).resolves.toBeUndefined();
+    await expect(engine.closed).resolves.toBeUndefined();
   });
 
   it("serves command tools with their own schema and handler, replacing a built-in of the same name", async () => {
@@ -506,10 +522,12 @@ describe("serveLocalMcp", () => {
   });
 
   // Owner ruling of 2026-12-04: users and agents see only Stackra, never the engine underneath. Everything the server
-  // serves from its own text and the shipped skill set is read here; the engine's own tools are not proxied
-  // (`encore: null`), since their names and descriptions come from the engine, not from Stackra.
-  it("names no engine in any text it serves: tools, resources and prompts", async () => {
-    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), null, [], null);
+  // serves from its own text and the shipped skill set is read here, with an engine tools server proxied so the
+  // proxied tool names are checked too. The fake engine's own descriptions name no engine; a real engine's
+  // descriptions are its own text, passed through as they are.
+  it("names no engine in any text or tool name it serves: tools, resources and prompts", async () => {
+    const { peer: engine } = fakeEngineTools();
+    const { client, served, disconnect } = start(vi.fn<StackraRunner>(), engine, [], null);
     const answers: [string, unknown][] = [];
     const ask = async (method: string, params?: unknown) => {
       const answer = await client.request(method, params);
@@ -538,13 +556,18 @@ describe("serveLocalMcp", () => {
       for (const args of promptArgs[prompt.name] ?? [{}])
         await ask("prompts/get", { name: prompt.name, arguments: args });
 
-    // Every listed skill and rule was read, so the check covers the whole shipped set, not a sample.
+    // Every listed skill and rule was read, so the check covers the whole shipped set, not a sample; and the proxied
+    // tool is listed, so its served name is part of what the check reads.
     expect(resources.length).toBeGreaterThan(10);
+    const listed = answers.find(([request]) => request.startsWith("tools/list"))?.[1] as {
+      tools: { name: string }[];
+    };
+    expect(listed.tools.map((tool) => tool.name)).toContain("runtime_call_endpoint");
     expect(prompts.map((prompt) => prompt.name)).toEqual(Object.keys(promptArgs));
-    const engine = /.{0,40}encore.{0,40}/gi;
+    const engineName = /.{0,40}encore.{0,40}/gi;
     expect(
       answers.flatMap(([request, answer]) =>
-        [...JSON.stringify(answer).matchAll(engine)].map((match) => `${request}: ${match[0]}`),
+        [...JSON.stringify(answer).matchAll(engineName)].map((match) => `${request}: ${match[0]}`),
       ),
     ).toEqual([]);
 

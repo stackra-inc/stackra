@@ -17,3 +17,9 @@ recipe quotes the last 20 000). `ServeLocalMcpOptions` takes an optional `skills
 read through a symbolic link, and one above 5 MB is refused; an unreadable manifest leaves only its own member out of
 `resources/list`. No served text names the engine underneath. The package now depends on `@stackra/skills` and no
 longer on `@stackra/runway`, which nothing in it imports any more.
+
+Breaking for anyone who calls a proxied tool by name: the engine's local tools are now listed and called as
+`runtime_<name>` instead of `encore_<name>` (for example `encore_call_endpoint` is now `runtime_call_endpoint`, and every
+other proxied tool `encore_x` is now `runtime_x`), so no tool name names the engine. The proxy forwards `runtime_x` to
+the engine as `x`. No alias is kept: `encore_x` is an unknown tool. MCP clients discover tools by name when they
+connect, so a client picks the new names up on its next connection.

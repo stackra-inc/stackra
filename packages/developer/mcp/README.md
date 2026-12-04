@@ -59,17 +59,18 @@ process.exitCode = await execWithSecrets(argv); // or { secretsDir: "/path/to/fi
 
 `serveLocalMcp` speaks MCP over stdio (newline-delimited JSON-RPC 2.0) and offers:
 
-| Tool       | Does                                                                      |
-| ---------- | ------------------------------------------------------------------------- |
-| `manifest` | reads the committed `stackra.manifest.json` files, by member and section  |
-| `new`      | `stackra new <kind> <name> [flags]`                                       |
-| `gen`      | `stackra gen` (`--check` with `check: true`)                              |
-| `validate` | `stackra validate`                                                        |
-| `verify`   | `stackra verify`                                                          |
-| `encore_*` | every tool of the engine's local tools server, proxied                    |
+| Tool        | Does                                                                     |
+| ----------- | ------------------------------------------------------------------------ |
+| `manifest`  | reads the committed `stackra.manifest.json` files, by member and section |
+| `new`       | `stackra new <kind> <name> [flags]`                                      |
+| `gen`       | `stackra gen` (`--check` with `check: true`)                             |
+| `validate`  | `stackra validate`                                                       |
+| `verify`    | `stackra verify`                                                         |
+| `runtime_*` | every tool of the engine's local tools server, proxied                   |
 
-Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the CLI passes
-its command core, and the default spawns `stackra`.
+A proxied tool is listed as `runtime_<name>` and forwarded to the engine's tools server as `<name>`; no other prefix
+is accepted. Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the
+CLI passes its command core, and the default spawns `stackra`.
 
 The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
 from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway
