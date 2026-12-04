@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of the server `createApp`: the app carries the member key and the bound classes by kind, `run`
  *          gives each call a request container, `drain` waits for calls in flight and then refuses new ones, `close`
- *          drains and shuts the container down once, the generated boot gets the ready container and a
+ *          drains and shuts the container down once, a failing generated boot aborts its signal and closes the
+ *          container before the rejection, the generated boot gets the ready container and a
  *          signal that only `close` aborts (no url: the boot uses its Encore database's), SIGTERM closes and exits 0 (1 after reporting a failed
  *          shutdown), `guard` runs the contributed `RequestGuard`s by order and stops at the first refusal, and
  *          `/readyz` runs the given indicators and every bound `HealthIndicator`, failing with the down one named; with
@@ -261,10 +262,20 @@ describe("createApp (server)", () => {
     });
   });
 
-  it("rejects when the boot fails", async () => {
+  it("rejects when the boot fails, aborting its signal and closing the container first", async () => {
+    let signal: AbortSignal | undefined;
     await expect(
-      createApp(OrdersModule, { wiring, boot: () => Promise.reject(new Error("no database")) }),
+      createApp(OrdersModule, {
+        wiring,
+        boot: (_container, options) => {
+          signal = options.signal;
+          return Promise.reject(new Error("no database"));
+        },
+      }),
     ).rejects.toThrow("no database");
+    // The pool and every disposable are released before the rejection fails the process (review L2).
+    expect(LedgerService.closed).toBe(1);
+    expect(signal?.aborted).toBe(true);
   });
 
   it("closes and exits 0 on SIGTERM, and stops listening once closed", async () => {

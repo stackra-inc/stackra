@@ -8,7 +8,7 @@
  * Boundary: reads `process.env` and `PLATFORM_ENVIRONMENT_HOST` only, and only through the reader; throws the reader's
  *           `ConfigInvalidError` (a typo, `dev` or `test` on a deployed platform or on a platform that is no developer
  *           machine, a platform that reports nothing).
- *           Internal: not exported from the entry.
+ *           Exported from `./server` (V7), so a service's generated boot asks the same reader before it seeds in dev.
  * Runtime: node
  * Governing contract: ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only); ADR 0206
  *                     (amendment of 2026-11-26: the dev issuer); STA-2844; STA-2795.
