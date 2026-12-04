@@ -152,6 +152,14 @@ words:
   - promptable
   - scim
   - trgm
+  # The self-hosted OTLP collector Runway provisions (ruling 7); gen's tracing header names it.
+  - signoz
+  # Code identifiers already used across packages: the @mikro-orm `inversedBy` (`mikro` is listed above),
+  # vitest's `unstubAllGlobals`, the engine's `sqldb` module and the generated `preflights` comment.
+  - inversed
+  - unstub
+  - sqldb
+  - preflights
 overrides:
   # The agent guard (the template's, kept byte for byte) and its tests: the shell commands, git settings and tool
   # names it judges, and the broken spellings its tests try on it (`eploy`, `veri`). The template's own list plus

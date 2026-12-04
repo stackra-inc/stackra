@@ -15,8 +15,9 @@
  *          `HasEncryptedFields`; stackra-262) and the outbox writer among its subscribers, then the outbox writer as the
  *          native-write watcher (`connectNativeWriteWatcher`, so a native `CrudService` write reaches the change log;
  *          STA-2047),
- *          under `stackra dev` the seeded dev user's owner-at-root snapshot (`seedDevOwner` for `devSignInUser`, when
- *          the service runs `@stackra/iam` and `@stackra/app`; STA-2810),
+ *          under `stackra dev` every module's seeders (`runDevSeeders` over `#stackra/seeders`, imported only then, when
+ *          `seedsAtBoot`: a database, `@stackra/app` and a seeder; V7), then the seeded dev user's owner-at-root
+ *          snapshot (`seedDevOwner` for `devSignInUser`, when the service runs `@stackra/iam` and `@stackra/app`; STA-2810),
  *          `segments.connect(container)`, `AutomationService#connect` (so a published automation's principal is checked
  *          against its scope, ADR 0495, when the service runs `@stackra/workflow`), `QueueWorkerService#connect` (so a
  *          job a generated Encore subscription delivers, or `queue:work` reserves, runs through the pipeline, when the
@@ -33,6 +34,10 @@
  *           `@stackra/outbox`, `@stackra/segments`, `@stackra/events`, `@stackra/workflow`, `@stackra/queue`); nothing to connect means no file. The connection
  *           strings are the runtime's (Encore's database, and `DATABASE_REPLICA_URLS` when the runtime provides
  *           one; runway does not set it for `readReplica` yet: Runway plan PR 10/11, STA-2001), never logged; `@stackra/app/server` calls `boot` once it hands the entry its container.
+ *           The dev seeding runs only when the one environment reader (`runningEnvironment`) answers `dev`, and
+ *           `runDevSeeders` refuses any other answer, so `test`, `preview`, `staging` and `production` never seed at
+ *           boot; the seed entry passes `seed: false`, since `stackra db seed` runs the seeders it was asked for. A
+ *           failing seeder rejects `boot`, which fails the process with the seeder's name.
  * Runtime: isomorphic
  * Governing contract: ADR 0014 (decision 5: the runtime provides the connection); ADR 0078 (the outbox relay); ADR
  *                     0332 (segments); ADR 0295 (decision 8: boot order belongs to the runtime); ADR 0134 (2026-10-24
@@ -40,13 +45,15 @@
  *                     container is ready before anything resolves from it); ADR 0260 (decision 4: typed subscribers
  *                     and relays receive only once connected); ADR 0465 (decision 5: the model encryption path); ADR 0238 (the
  *                     service's own database, stackra-250); ADR 0473 (decision 2: the pool); ADR 0057 (decision 6: read replicas); ADR 0315 (decision 1: a
- *                     query with `cache.invalidateOn` is live, its refresh sent after commit).
+ *                     query with `cache.invalidateOn` is live, its refresh sent after commit); the loop 1 amendment of 2026-12-04 (A7 and
+ *                     V7: module seeds run in-process at boot in `dev`).
  */
 import type { StackraManifest } from "@stackra/contracts";
 
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { hasEncryptedFields } from "#core/functions/has-encrypted-fields.function";
 import { inboxProducersOf } from "#core/functions/inbox-producers-of.function";
+import { seedsAtBoot } from "#core/functions/seeds-at-boot.function";
 import { traitSubscribers } from "#core/functions/trait-subscribers.function";
 import { usesDatabase } from "#core/functions/uses-database.function";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -139,6 +146,8 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
   // Under `stackra dev` the workspace's seeded dev user holds owner at the root, in the service's own snapshot store, so
   // its dev token reaches the actions the bound AccessControl decides; nowhere else is there a dev user (STA-2810).
   const devRole = database && uses("@stackra/iam") && uses("@stackra/app");
+  // Under `stackra dev` every module's seeders run once the database is connected (V7); the list is #stackra/seeders.
+  const seeds = database && seedsAtBoot(ir);
   if (
     !database &&
     !outbox &&
@@ -159,7 +168,10 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     imports.push(
       `import { ${[...(policies ? ["connectPolicies"] : []), ...(devRole ? ["seedDevOwner"] : [])].join(", ")} } from "@stackra/iam";`,
     );
-  if (devRole) imports.push('import { devSignInUser } from "@stackra/app/server";');
+  if (devRole || seeds)
+    imports.push(
+      `import { ${[...(devRole ? ["devSignInUser"] : []), ...(seeds ? ["runningEnvironment"] : [])].join(", ")} } from "@stackra/app/server";`,
+    );
   if (policies) steps.push("  connectPolicies(container);");
   if (extensions) {
     imports.push('import { connectExtensions } from "@stackra/actions";');
@@ -170,7 +182,7 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
       'import { HoldRegistry, SequenceTimeZone } from "@stackra/database/contracts";',
       // The trait subscribers' names (Tree, ValidateOnFlush) sort after StampSubscriber, so appending keeps the order.
       `import { ${["AppendOnlySubscriber", "connectHoldRegistry", ...(outbox ? ["connectNativeWriteWatcher"] : []), "connectSequenceTimeZone", "connectVisibilityFilter", "DatabaseConfig", "HoldSubscriber", "StampSubscriber", ...traits].join(", ")} } from "@stackra/database";`,
-      'import { databaseUrl, PostgresDatabaseDriver } from "@stackra/database/node";',
+      `import { databaseUrl, PostgresDatabaseDriver${seeds ? ", runDevSeeders" : ""} } from "@stackra/database/node";`,
     );
     if (encrypted)
       imports.push(
@@ -199,6 +211,21 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     // A native CrudService write (increment, soft delete, restore, repath, purge) fires no ORM event, so the writer
     // hears of it through the watcher, or search, segments and change consumers keep stale rows (STA-2047).
     if (outbox) steps.push("  connectNativeWriteWatcher(container.get(OutboxWriterService));");
+    // Seeds first, so the dev owner's snapshot finds the scope root a seeder made (V7, then STA-2810).
+    if (seeds)
+      steps.push(
+        "  // stackra dev only (V7): every module's seeders, in dependency order, now that the engine has applied the",
+        "  // migrations and the database is connected. The environment is the one reader's and runDevSeeders refuses any",
+        "  // other, so test, preview, staging and production never seed here; the list is imported only in dev, so a",
+        "  // deployment never loads a seeder. A failing seeder rejects boot with its name. The seed entry passes seed: false.",
+        "  if (options.seed !== false) {",
+        "    const environment = runningEnvironment();",
+        '    if (environment === "dev") {',
+        '      const { seeders } = await import("#stackra/seeders");',
+        `      await runDevSeeders({ container, member: ${JSON.stringify(ir.member)}, seeders, environment });`,
+        "    }",
+        "  }",
+      );
     if (devRole)
       steps.push(
         "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
@@ -315,7 +342,8 @@ export function emitBoot(ir: MemberIR, built?: StackraManifest): string | undefi
     "/** Connects the legal holds and the database, then the services that resolve classes from the container (the bus and inbox until shutdown), then the relay. */",
     "export async function boot(",
     "  container: Container,",
-    "  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean },",
+    // `seed` exists only where boot seeds, so the seed entry's `seed: false` type-checks exactly there (V7).
+    `  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean${seeds ? "; readonly seed?: boolean" : ""} },`,
     "): Promise<void> {",
     "  if (options.signal.aborted) return;",
     ...steps,

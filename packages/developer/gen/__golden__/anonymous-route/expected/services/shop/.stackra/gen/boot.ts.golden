@@ -11,12 +11,13 @@ import { EventBus } from "@stackra/events";
 import { HoldRegistry, SequenceTimeZone } from "@stackra/database/contracts";
 import { InboxService, OutboxRelayService, OutboxWriterService } from "@stackra/outbox/node";
 import { QueueWorkerService } from "@stackra/queue/node";
-import { databaseUrl, PostgresDatabaseDriver } from "@stackra/database/node";
+import { databaseUrl, PostgresDatabaseDriver, runDevSeeders } from "@stackra/database/node";
+import { runningEnvironment } from "@stackra/app/server";
 
 /** Connects the legal holds and the database, then the services that resolve classes from the container (the bus and inbox until shutdown), then the relay. */
 export async function boot(
   container: Container,
-  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean },
+  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean; readonly seed?: boolean },
 ): Promise<void> {
   if (options.signal.aborted) return;
   connectHoldRegistry(container.has(HoldRegistry) ? container.get(HoldRegistry) : undefined);
@@ -37,6 +38,17 @@ export async function boot(
     subscribers: [new HoldSubscriber(), new StampSubscriber(), new AppendOnlySubscriber(), container.get(OutboxWriterService)],
   });
   connectNativeWriteWatcher(container.get(OutboxWriterService));
+  // stackra dev only (V7): every module's seeders, in dependency order, now that the engine has applied the
+  // migrations and the database is connected. The environment is the one reader's and runDevSeeders refuses any
+  // other, so test, preview, staging and production never seed here; the list is imported only in dev, so a
+  // deployment never loads a seeder. A failing seeder rejects boot with its name. The seed entry passes seed: false.
+  if (options.seed !== false) {
+    const environment = runningEnvironment();
+    if (environment === "dev") {
+      const { seeders } = await import("#stackra/seeders");
+      await runDevSeeders({ container, member: "shop", seeders, environment });
+    }
+  }
   container.get(QueueWorkerService).connect(container);
   const bus = container.get(EventBus);
   bus.connect(container);

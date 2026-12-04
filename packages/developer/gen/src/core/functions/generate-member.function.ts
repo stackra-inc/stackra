@@ -3,7 +3,8 @@
  * Purpose: `generateMember`, gen-core's whole output for one member as a pure function of what discovery read: the
  *          committed `stackra.manifest.json` (and `openapi.json` for a service or app with endpoints), one schemas
  *          file and one entity file per module, the wiring, the member module when none is authored, the
- *          registrations, a service's boot and inbound webhook route, the cross-app inbox (`#stackra/inbox` and its
+ *          registrations, a service's boot, its dev seed list (`#stackra/seeders`, V7), its tracer binding
+ *          (`#stackra/tracing`, when its runway names a collector; A8) and inbound webhook route, the cross-app inbox (`#stackra/inbox` and its
  *          Encore `api.raw` adapter, for a listener of a contract-only producer's event) and relay configuration
  *          (`#stackra/events-relay`, for a runway `events` block; STA-1910), a service's Encore service declaration and its `api()` endpoints per action and query (STA-2063), its Encore CronJobs, its Encore database (stackra-250), its Encore secrets, cache and buckets (STA-2935), its HTTP adapter
  *          (CORS preflights and headers, STA-1385), broker-delivered
@@ -115,6 +116,7 @@ import { emitCommands } from "#core/functions/emit-commands.function";
 import { emitConsoleEntry } from "#core/functions/emit-console-entry.function";
 import { emitReports } from "#core/functions/emit-reports.function";
 import { emitSearchQueries } from "#core/functions/emit-search-queries.function";
+import { emitSeeders } from "#core/functions/emit-seeders.function";
 import { emitRegistrations } from "#core/functions/emit-registrations.function";
 import { emitResources } from "#core/functions/emit-resources.function";
 import { emitPackageRoutes } from "#core/functions/emit-package-routes.function";
@@ -126,6 +128,7 @@ import { emitExpoConfig } from "#core/functions/emit-expo-config.function";
 import { emitSdks } from "#core/functions/emit-sdks.function";
 import { emitSettings } from "#core/functions/emit-settings.function";
 import { emitToolConfigs } from "#core/functions/emit-tool-configs.function";
+import { emitTracing } from "#core/functions/emit-tracing.function";
 import { emitUiFacade } from "#core/functions/emit-ui-facade.function";
 import { emitWebhooks } from "#core/functions/emit-webhooks.function";
 import { emitWiring } from "#core/functions/emit-wiring.function";
@@ -315,6 +318,9 @@ export function generateMember(
     [".stackra/gen/events-relay.ts", emitEventsRelay(ir)],
     // Runway's config values per environment, which the entries hand bootApp (ADR 0296, STA-2798).
     [".stackra/gen/runway-config.ts", emitRunwayConfig(ir)],
+    // The dev boot's seed list (V7) and the tracer binding the server entry wraps the wiring in (A8).
+    [".stackra/gen/seeders.ts", emitSeeders(ir)],
+    [".stackra/gen/tracing.ts", emitTracing(ir)],
     [".stackra/gen/prefixes.ts", emitPrefixes(manifest)],
     [".stackra/gen/i18n.ts", emitI18n(ir)?.content],
     [".stackra/gen/client-tools.ts", clientTools.content],

@@ -81,6 +81,9 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "contracts-only-host", base: "service", members: ["services/shop"] },
   // A port injected from `<package>/contracts` keeps the package hosted: its memory driver binds the port.
   { name: "contracts-port-host", base: "service", members: ["services/shop"] },
+  // A runway that names an OTLP collector for production gets `#stackra/tracing`, and the server entry wraps its wiring
+  // with `withTracing`: the logger's `otlp` Tracer driver, the service named after its member (A8).
+  { name: "otlp-tracing", base: "contracts-port-host", members: ["services/shop"] },
   // An anonymous-only action still gets its route, served with `auth: false` (STA-2578).
   { name: "anonymous-route", base: "service", members: ["services/shop"] },
   // Typed Encore endpoints behind the app's own auth handler (STA-2934): api<Input, Output>() typed by wire types from
