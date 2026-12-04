@@ -3,7 +3,8 @@
  * Purpose: the tracing of @golden/service-shop: binds the Tracer port to the otlp driver over the generated wiring.
  * Boundary: the collector is runway's `config.logger.otlp.endpoint` of the running environment (set in: production;
  *           the default backend is the self-hosted signoz collector Runway provisions); an environment without one
- *           sends nothing. Names only, never a host or a secret value.
+ *           falls back to `OTEL_EXPORTER_OTLP_ENDPOINT`, and with neither sends nothing. Names only, never a host
+ *           or a secret value.
  * Runtime: isomorphic
  */
 import { SecretStore } from "@stackra/config/contracts";

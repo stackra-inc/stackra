@@ -314,6 +314,16 @@
   "roles": [],
   "env": [
     {
+      "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "logger.otlp",
+      "class": "OtlpConfig",
+      "field": "endpoint",
+      "from": "@stackra/logger"
+    },
+    {
       "name": "STACKRA_SHOP_GATEWAY",
       "kind": "config",
       "type": "enum",

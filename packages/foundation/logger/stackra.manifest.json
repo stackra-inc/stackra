@@ -157,6 +157,17 @@
       "from": "@stackra/logger"
     }
   ],
+  "env": [
+    {
+      "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "logger.otlp",
+      "class": "OtlpConfig",
+      "field": "endpoint"
+    }
+  ],
   "schemas": {
     "logger.LogLevel": {
       "type": "string",

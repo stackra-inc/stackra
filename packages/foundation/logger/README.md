@@ -86,6 +86,11 @@ batch size, the flush interval and the queue bound; the collector's headers are 
 (`OTEL_EXPORTER_OTLP_HEADERS`, `k=v,k2=v2`). A failed send drops its batch and the oldest records go first past
 `maxQueue`; both are counted in `dropped`. Call `flush()` before a process or a Worker request ends; shutdown flushes.
 
+The collector is runway's `config.logger.otlp.endpoint` of the running environment. When runway sets none,
+`OtlpConfig` falls back to the standard OpenTelemetry `OTEL_EXPORTER_OTLP_ENDPOINT` variable; a runway value always
+wins over it, and with neither the drivers send nothing. No other OpenTelemetry variable is read: the headers stay
+the secret named above.
+
 The same `OtlpConfig` and collector take the other two signals (ADR 0184 decision 1), through one shared batching
 sender (`fetch` only, no OpenTelemetry SDK):
 

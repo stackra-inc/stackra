@@ -5,7 +5,8 @@
  *          driver `@stackra/logger`'s manifest lists for `otlp`, with its tokens, lazily imported, and a config override
  *          naming the service after its manifest member; the server entry hands `createApp` `withTracing(wiring)`. No
  *          host, URL or secret value is ever written; no file without the configuration, without the declared
- *          packages, for a package, or when the manifest lists no such driver; a service's own OTLP override is kept.
+ *          packages, for a package, or when the manifest lists no such driver; a service's own OTLP override is kept;
+ *          the header names the logger's fallback endpoint variable when its manifest lists one.
  * Boundary: test only; runs on the IR fixtures with a hand-built logger manifest.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0184 (decision 1); ADR 0173; the loop 1 amendment of 2026-12-04
@@ -46,6 +47,17 @@ const LOGGER: MemberIR["dependencies"][number] = {
     config: [
       { key: "logger.logging", class: "LoggingConfig", from: "@stackra/logger" },
       { key: "logger.otlp", class: "OtlpConfig", from: "@stackra/logger" },
+    ],
+    env: [
+      {
+        name: "OTEL_EXPORTER_OTLP_ENDPOINT",
+        kind: "config",
+        type: "string",
+        required: false,
+        config: "logger.otlp",
+        class: "OtlpConfig",
+        field: "endpoint",
+      },
     ],
   } as unknown as MemberIR["dependencies"][number]["manifest"],
 };
@@ -114,11 +126,32 @@ describe("emitTracing", () => {
     expect(tracing).not.toMatch(/https?:\/\//);
     expect(tracing).not.toContain("example.test");
     expect(tracing).not.toMatch(/endpoint\s*[:=]/);
-    // The environments that send are named for the reader; dev, which sets no endpoint, sends nothing.
+    // The environments runway points at a collector are named for the reader; dev, which sets none, is not.
     // The docblock wraps its lines; read it as one line.
     const prose = tracing.replaceAll(/\s*\n\s*\*\s*/g, " ");
     expect(prose).toContain("set in: production, staging;");
     expect(prose).toContain("self-hosted signoz collector");
+  });
+
+  it("names the logger's fallback variable from its manifest, and says nothing is sent without one", () => {
+    // The committed logger lists OTEL_EXPORTER_OTLP_ENDPOINT as the endpoint's variable: named, never valued.
+    const prose = (emitTracing(traced(ASKED)) ?? "").replaceAll(/\s*\n\s*\*\s*/g, " ");
+    expect(prose).toContain(
+      "an environment without one falls back to `OTEL_EXPORTER_OTLP_ENDPOINT`, and with neither sends nothing.",
+    );
+    // An older logger whose manifest lists no such row: the header promises no fallback.
+    const manifest = { ...(LOGGER.manifest as object), env: [] };
+    const older = traced(ASKED);
+    const without = emitTracing({
+      ...older,
+      dependencies: [
+        ...COMMERCE_IR.dependencies,
+        { ...LOGGER, manifest: manifest as unknown as typeof LOGGER.manifest },
+      ],
+    });
+    const olderProse = (without ?? "").replaceAll(/\s*\n\s*\*\s*/g, " ");
+    expect(olderProse).toContain("an environment without one sends nothing.");
+    expect(olderProse).not.toContain("OTEL_EXPORTER_OTLP_ENDPOINT");
   });
 
   it("keeps a service's own OTLP config override instead of writing one", () => {

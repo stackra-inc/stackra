@@ -9,9 +9,11 @@
  * Boundary: pure. Written only when the app's configuration asks for tracing: a service that declares
  *           `@stackra/logger` (and the `@stackra/config`, `@stackra/container` and `@stackra/contracts` the file
  *           imports) and whose runway sets `config.logger.otlp.endpoint` in at least one environment. The endpoint,
- *           the sample ratio and any other value stay runway's, per environment, applied by `bootApp`; an environment
- *           that sets no endpoint (`dev`, unless its runway sets one) sends nothing, since the exporter queues nothing
- *           without one. No host, URL or secret value is written: the collector's headers are a secret by name
+ *           the sample ratio and any other value stay runway's, per environment, applied by `bootApp`; in an environment
+ *           whose runway sets no endpoint (`dev`, unless its runway sets one) the logger falls back to the variable
+ *           its manifest's `env` row names for the endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`), and with neither sends
+ *           nothing, since the exporter queues nothing without one; the header says which, naming the variable only.
+ *           No host, URL or secret value is written: the collector's headers are a secret by name
  *           (`OtlpConfig.headersSecret`). The default collector is the self-hosted one Runway provisions (ruling 7),
  *           named in a comment, never addressed.
  * Runtime: isomorphic
@@ -90,6 +92,15 @@ export function emitTracing(ir: MemberIR): string | undefined {
     return undefined;
   const environments = tracedEnvironments(ir, config.key);
   if (environments.length === 0) return undefined;
+  // The variable the logger falls back to where runway sets no endpoint, as its manifest's `env` row names it
+  // (`OTEL_EXPORTER_OTLP_ENDPOINT`); an older logger lists none, and then an environment without runway's sends nothing.
+  const fallback = (
+    (manifest?.["env"] ?? []) as readonly { name?: unknown; config?: unknown; field?: unknown }[]
+  ).find((row) => row.config === config.key && row.field === "endpoint")?.name;
+  const without =
+    typeof fallback === "string"
+      ? `an environment without one falls back to \`${fallback}\`, and with neither sends nothing`
+      : "an environment without one sends nothing";
   const configClass: ClassRef = { name: config.class, from: config.from };
   // A service that overrides the config itself names its own service; its override row is already in the wiring.
   const overridden = ir.classes.some(
@@ -119,7 +130,7 @@ export function emitTracing(ir: MemberIR): string | undefined {
     boundary:
       `the collector is runway's \`config.${config.key}.endpoint\` of the running environment (set in: ` +
       `${environments.join(", ")}; the default backend is the self-hosted ${TRACING_DEFAULTS.collector} collector ` +
-      "Runway provisions); an environment without one sends nothing. Names only, never a host or a secret value.",
+      `Runway provisions); ${without}. Names only, never a host or a secret value.`,
     runtime: "isomorphic",
   });
   return [

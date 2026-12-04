@@ -47,7 +47,8 @@ export class OtlpOptions extends Schema {
 
   /**
    * The collector's base URL (`https://otlp.example.test`); logs, spans and metrics go to `<endpoint>/v1/logs`,
-   * `/v1/traces` and `/v1/metrics`. Empty sends nothing.
+   * `/v1/traces` and `/v1/metrics`. Runway's value wins; with none, `OtlpConfig` reads `OTEL_EXPORTER_OTLP_ENDPOINT`.
+   * Empty sends nothing.
    */
   endpoint = "";
 
