@@ -361,6 +361,24 @@ test("the package answers land in package.json in the formatter's order, with th
   assert.match(read(isc, "LICENSE"), /^ISC License\n\nCopyright \(c\) 2026 the shop authors\n/);
 });
 
+test("a Figentra product (scope @figentra) gets no stackra.scope, so `stackra new` keeps ADR 0349's names (L9)", () => {
+  const pinned = new Map([
+    [
+      "package.json",
+      encoder.encode(
+        MINIMAL_PACKAGE.replace('"type"', '"stackra": { "encore": "1.58.10" },\n  "type"'),
+      ),
+    ],
+  ]);
+  const product = appMetadata(pinned, { name: "velora", scope: "@figentra", year: 2026 });
+  // The starter's stackra block is kept as it was, with no scope: `memberNaming` then takes the runway's product key
+  // and names a new service `@figentra/<key>-service-<name>`, not `@figentra/service-<name>`.
+  assert.deepEqual(JSON.parse(read(product, "package.json")).stackra, { encore: "1.58.10" });
+  // Any other scope is still written.
+  const other = appMetadata(pinned, { name: "shop", scope: "@acme", year: 2026 });
+  assert.equal(JSON.parse(read(other, "package.json")).stackra.scope, "@acme");
+});
+
 test("the starter's own licence keeps its file; another licence replaces it; no answer changes nothing", () => {
   const mit = new Map([
     ["package.json", encoder.encode(MINIMAL_PACKAGE.replace("UNLICENSED", "MIT"))],

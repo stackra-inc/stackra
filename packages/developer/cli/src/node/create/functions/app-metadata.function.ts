@@ -3,7 +3,9 @@
  * Purpose: `appMetadata(files, answers)`, a new app's files with `stackra create`'s package answers written in: the
  *          root `package.json` gets `description`, `license`, `author`, and `repository`, `homepage` and `bugs`
  *          (`repositoryFields`), each placed where the formatter's package order puts it, and the app's npm scope
- *          as `stackra.scope` (read by `stackra new`, plan item A15); a licence other than the
+ *          as `stackra.scope` (read by `stackra new`, plan item A15), except `@figentra`: a Figentra product keeps ADR
+ *          0349's `@figentra/<key>-<kind>-<name>` member names, which `stackra new` derives from the runway's product
+ *          key only when no `stackra.scope` is set (create review L9); a licence other than the
  *          starter's replaces the root licence file (the SPDX text for MIT or ISC, with the year and the author or
  *          "the <name> authors" as holder; none for `UNLICENSED`) and makes the root `NOTICE` name the new licence
  *          instead of MIT. The starter's own licence answer keeps its file, unless an author was given for an open
@@ -20,6 +22,9 @@
 import { LICENCE_TEXTS } from "#node/create/constants/licence-texts.constant";
 import { repositoryFields } from "#node/create/functions/repository-fields.function";
 import type { AppMetadata } from "#node/create/types/app-metadata.type";
+
+/** Figentra's own npm scope: its products name members by product key (ADR 0349), so it is never `stackra.scope`. */
+const FIGENTRA_SCOPE = "@figentra";
 
 /** The root licence file names a starter may ship; a new licence replaces whichever it has. */
 const LICENCE_FILES = [
@@ -148,8 +153,10 @@ export function appMetadata(
     ...(author === "" ? {} : { author }),
     ...(repository === "" ? {} : repositoryFields(repository, answers.name)),
   };
-  // The scope joins the `stackra` block the starter ships (its other keys, such as the engine pin, stay first).
-  if (answers.scope !== undefined) {
+  // The scope joins the `stackra` block the starter ships (its other keys, such as the engine pin, stay first). Not
+  // `@figentra`: with it set, `stackra new` would name `@figentra/service-x` instead of ADR 0349's
+  // `@figentra/<key>-service-x`, which it takes from the runway's product key when no scope is set (review L9).
+  if (answers.scope !== undefined && answers.scope !== FIGENTRA_SCOPE) {
     const stackra = manifest["stackra"];
     fields["stackra"] = {
       ...(typeof stackra === "object" && stackra !== null ? stackra : {}),
