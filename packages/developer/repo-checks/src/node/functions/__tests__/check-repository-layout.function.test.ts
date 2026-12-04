@@ -1,11 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `checkRepositoryLayout`: a repository that matches its template passes; a root src/, a script
- *          folder, an undeclared apps/ or extra entry, a tools/ without README, a missing required entry, an unknown
- *          preset and a path with the retired Flow name are each one finding; declarations and members pass.
+ *          folder, an undeclared apps/ or extra entry, a tools/ without README, a missing README.md or AGENTS.md, an
+ *          unknown template and a path with the retired Flow name are each one finding; declarations and members pass;
+ *          `.agents/` and `docs/` are optional, since a new app may have neither (A19, A61).
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0526; ADR 0528; ADR 0529 (decision 5); ADR 0022 (test placement).
+ * Governing contract: ADR 0526; ADR 0528; ADR 0529 (decision 5); ADR 0022 (test placement); the owner's ruling of
+ *                     2026-12-04 that Flow and the spec gate are retired (loop 1 amendment, items A19 and A61).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -74,18 +76,23 @@ describe("checkRepositoryLayout", () => {
     expect(checkRepositoryLayout({ ...BASE, entries, toolsReadme: true })).toEqual([]);
   });
 
-  /** The agent folder holds the configuration, so it is required (STA-2941). */
-  it("reports a missing .agents/", () => {
-    const entries = BASE.entries.filter((name) => name !== ".agents");
-    expect(checkRepositoryLayout({ ...BASE, entries })).toEqual([
-      ".agents: missing; the stackra template has it (ADR 0526)",
-    ]);
+  /**
+   * A new app may have no agent setup and no docs folder: the `minimal` and `internal` starter profiles ship no
+   * `docs/`, and an app may drop `.agents/` (A19, A61). Both stay allowed, so a repository that has them still passes.
+   */
+  it("does not require .agents/ or docs/", () => {
+    const entries = BASE.entries.filter((name) => name !== ".agents" && name !== "docs");
+    expect(checkRepositoryLayout({ ...BASE, entries })).toEqual([]);
   });
 
-  /** The required entries and the preset come from the template. */
-  it("reports a missing docs/ and an unknown preset", () => {
-    const entries = BASE.entries.filter((name) => name !== "docs");
-    expect(checkRepositoryLayout({ ...BASE, entries })).toHaveLength(1);
+  /** README.md and AGENTS.md are what every profile ships at the root, so they stay required. */
+  it("reports a missing README.md or AGENTS.md and an unknown template", () => {
+    for (const missing of ["README.md", "AGENTS.md"]) {
+      const entries = BASE.entries.filter((name) => name !== missing);
+      expect(checkRepositoryLayout({ ...BASE, entries })).toEqual([
+        `${missing}: missing; the stackra template has it (ADR 0526)`,
+      ]);
+    }
     expect(checkRepositoryLayout({ ...BASE, preset: "other" })).toHaveLength(1);
   });
 

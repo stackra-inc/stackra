@@ -16,6 +16,7 @@ export { BASE_LANGUAGES } from "#node/constants/base-languages.constant";
 export { CATEGORIES } from "#node/constants/categories.constant";
 export { CATEGORY_NAMES } from "#node/constants/category-names.constant";
 export { CONSTITUTION_PATHS } from "#node/constants/constitution-paths.constant";
+export { DEFAULT_LAYOUT_TEMPLATE } from "#node/constants/default-layout-template.constant";
 export { DEPENDENCY_FIELDS } from "#node/constants/dependency-fields.constant";
 export { ENCORE_GEN_PATHS } from "#node/constants/encore-gen-paths.constant";
 export { ENTRIES } from "#node/constants/entries.constant";

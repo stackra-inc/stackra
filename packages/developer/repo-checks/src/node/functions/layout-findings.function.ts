@@ -1,21 +1,23 @@
 /**
  * Stackra file contract:
  * Purpose: `layoutFindings(context)`, the layout phase of `stackra validate --repository`: reads the template from
- *          `.agents/agents.yaml`'s `template` (STA-2941), else, in a repository still on Figentra Flow, from
- *          flow.config.json's preset (a preset folder by its `preset.yml` id, `presetTemplateKey`), the member folders from
- *          pnpm-workspace.yaml and the declared differences from package.json `stackra.layout.allow` and
- *          `stackra.layout.banned`, then runs `checkRepositoryLayout`.
- * Boundary: reads those files; returns findings and never prints.
+ *          `.agents/agents.yaml`'s `template` (STA-2941), else holds the repository to `DEFAULT_LAYOUT_TEMPLATE` (an
+ *          app `stackra create` wrote has no `agents.yaml`), the member folders from pnpm-workspace.yaml and the
+ *          declared differences from package.json `stackra.layout.allow` and `stackra.layout.banned`, then runs
+ *          `checkRepositoryLayout`.
+ * Boundary: reads those files; returns findings and never prints. It never reads flow.config.json: Flow is retired,
+ *           and its preset no longer picks the template (A61).
  * Runtime: node
- * Governing contract: ADR 0526 (decision 4); ADR 0528 (decision 2); STA-2941.
+ * Governing contract: ADR 0526 (decision 4); ADR 0528 (decision 2); STA-2941; the owner's ruling of 2026-12-04 that
+ *                     Flow and the spec gate are retired (loop 1 amendment, items A19 and A61).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parse } from "yaml";
 
+import { DEFAULT_LAYOUT_TEMPLATE } from "#node/constants/default-layout-template.constant";
 import { checkRepositoryLayout } from "#node/functions/check-repository-layout.function";
-import { presetTemplateKey } from "#node/functions/preset-template-key.function";
 import type { RawFinding } from "#node/types/raw-finding.type";
 import type { RepoContext } from "#node/types/repo-context.type";
 
@@ -41,8 +43,6 @@ const readJson = (path: string): Record<string, unknown> =>
 export function layoutFindings(context: RepoContext): RawFinding[] {
   const { root, files } = context;
   const agents = readYaml(join(root, ".agents/agents.yaml"));
-  const flow = readJson(join(root, "flow.config.json"));
-  const legacy = typeof flow["preset"] === "string" ? flow["preset"] : "neutral";
   const manifest = readJson(join(root, "package.json"));
   const workspace = join(root, "pnpm-workspace.yaml");
   const globs = existsSync(workspace)
@@ -54,8 +54,8 @@ export function layoutFindings(context: RepoContext): RawFinding[] {
   return checkRepositoryLayout({
     entries: [...new Set(files.map((file) => file.split("/")[0] ?? file))],
     paths: files,
-    preset:
-      typeof agents["template"] === "string" ? agents["template"] : presetTemplateKey(root, legacy),
+    // A repository names its template in `.agents/agents.yaml`; one that names none is a Stackra app.
+    preset: typeof agents["template"] === "string" ? agents["template"] : DEFAULT_LAYOUT_TEMPLATE,
     members: globs.map((glob) => glob.split("/")[0] ?? glob).filter((name) => name !== "apps"),
     allow: stackra.layout?.allow ?? {},
     banned: stackra.layout?.banned ?? [],
