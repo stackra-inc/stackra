@@ -7,8 +7,9 @@
  *          reader of the variable (a configuration class, a generated relay table) sees the deployment, never an unset
  *          `dev`. A deployed Encore service cannot set the variable itself (Encore Cloud has no plain environment
  *          variables), so without this it read as `dev` and kept dev-only drivers (STA-2844).
- * Boundary: throws `ConfigInvalidError` from the reader (a typo, `dev` or `test` on a deployed platform, a platform
- *           that reports nothing and no variable), which fails the process at import. Writes only
+ * Boundary: throws `ConfigInvalidError` from the reader (a typo, `dev` or `test` on a deployed platform or on a
+ *           platform that is no developer machine, a platform that reports nothing and no variable), which fails the
+ *           process at import. Writes only
  *           `STACKRA_ENVIRONMENT`, and only in `env`.
  * Runtime: node
  * Governing contract: ADR 0014 (decision 5); ADR 0091 and 0124 (Encore stays in the generated app); ADR 0296

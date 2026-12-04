@@ -133,8 +133,14 @@ export const serverEnv = (raw: unknown) =>
 - On a deployed platform unset is derived: `production` for type `production`, `preview` for `ephemeral`, else the
   platform's name when it is `preview`, `staging` or `production`, else `staging`. `dev` or `test` declared there is
   refused, and so is a value the platform's type or name contradicts.
-- A self-hosted image without infra metadata (empty name, cloud `local`) is not a developer machine: unset is refused,
-  so it fails closed instead of running as `dev`.
+- A platform that is no developer machine and no known deployment (a self-hosted image without infra metadata: empty
+  name, cloud `local`) refuses an unset variable, so it fails closed instead of running as `dev`, and refuses a declared
+  `dev` or `test` too, so a variable copied from a laptop cannot make it run as dev. It says to set `preview`, `staging`
+  or `production`. An image that was started with `dev` or `test` stops booting until it sets one of those.
+- A developer machine is decided by exactly this, and nothing else: the platform's cloud is `local` and its name is
+  `local` (type `development`, `test` or empty; `production` and `ephemeral` types are deployments), or its name and type
+  are both `test`. The three values come from the platform's own metadata, so they are only as trustworthy as whatever
+  writes them: a writer of that metadata (Runway, an infra config) must never give a deployment those values.
 
 ```ts
 import { isDeployedEnvironment, readEnvironment } from "@stackra/config";
