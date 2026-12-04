@@ -1,5 +1,5 @@
-# Golden fixture root runway whose `probes.service` names no service of the app (the app's one service is `shop`):
-# the shop is refused probe_service_unknown and nothing is written (STA-3274).
+# Golden fixture root runway whose `probes.service` names no member of a host app (the shop is a standalone service,
+# which always serves its own probes): the shop is refused probe_service_unknown and nothing is written (STA-3274).
 version: 3
 environments: {}
 probes:

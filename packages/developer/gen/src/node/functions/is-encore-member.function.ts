@@ -3,7 +3,7 @@
  * Purpose: `isEncoreMember(folder)`, whether a folder is a Stackra service member that gen turns into service runtime
  *          services: it has a `stackra.config.ts`, no authored `src/main.ts` (a v2 service is no runtime service yet,
  *          STA-344) and its layout is a service. Shared by `encoreHostMembers` (the members of an existing app) and
- *          `probeOwnership` (the app's services in declared order, which pick the probe routes' owner).
+ *          `probeOwnership` (only a runtime service member can serve its app's probe routes).
  * Boundary: reads only (`readMemberFacts`: package.json and `stackra.config.ts`, never run). A folder whose
  *           package.json has no name is no member, so it answers false instead of throwing.
  * Runtime: node

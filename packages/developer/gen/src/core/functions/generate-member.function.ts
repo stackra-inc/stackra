@@ -62,6 +62,7 @@ import type { StackraManifest } from "@stackra/contracts";
 import { buildManifest } from "#core/functions/build-manifest.function";
 import { checkConventions } from "#core/functions/check-conventions.function";
 import { checkEncoreEndpoints } from "#core/functions/check-encore-endpoints.function";
+import { checkProbePaths } from "#core/functions/check-probe-paths.function";
 import { checkEndpoints } from "#core/functions/check-endpoints.function";
 import { checkBlindIndexes } from "#core/functions/check-blind-indexes.function";
 import { checkEncryptedFields } from "#core/functions/check-encrypted-fields.function";
@@ -223,6 +224,8 @@ export function generateMember(
     ...checkEndpoints(ir, manifest),
     // The `encore.endpoints` section and, in typed mode, what a typed Encore endpoint cannot carry (STA-2934).
     ...checkEncoreEndpoints(ir, manifest),
+    // The probe owner's own route on /healthz or /readyz, where gen writes the probe routes (STA-3274).
+    ...checkProbePaths(ir, manifest),
     ...checkSemanticSearch(ir),
     ...checkSearchableDrift(ir),
     ...checkEncryptedFields(ir),
