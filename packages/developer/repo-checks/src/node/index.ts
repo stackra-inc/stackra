@@ -26,6 +26,7 @@ export { FORBIDDEN_DEPENDENCIES } from "#node/constants/forbidden-dependencies.c
 export { FORBIDDEN_FILES } from "#node/constants/forbidden-files.constant";
 export { KIND_FOLDERS } from "#node/constants/kind-folders.constant";
 export { LANG_FILE_PATTERN } from "#node/constants/lang-file-pattern.constant";
+export { LAYOUT_REQUIRED } from "#node/constants/layout-required.constant";
 export { LAYOUT_TEMPLATES } from "#node/constants/layout-templates.constant";
 export { MANIFEST_CONTRACT_TEST } from "#node/constants/manifest-contract-test.constant";
 export { MEMBER_METADATA } from "#node/constants/member-metadata.constant";

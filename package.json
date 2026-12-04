@@ -83,6 +83,10 @@
   "stackra": {
     "encore": "1.58.8",
     "layout": {
+      "required": [
+        ".agents",
+        "docs"
+      ],
       "allow": {
         ".gitmodules": "the private .notes submodule",
         ".notes": "the private owner-only notes submodule",

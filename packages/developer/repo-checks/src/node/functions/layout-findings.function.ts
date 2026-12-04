@@ -3,7 +3,8 @@
  * Purpose: `layoutFindings(context)`, the layout phase of `stackra validate --repository`: reads the template from
  *          `.agents/agents.yaml`'s `template` (STA-2941), else holds the repository to `DEFAULT_LAYOUT_TEMPLATE` (an
  *          app `stackra create` wrote has no `agents.yaml`), the member folders from pnpm-workspace.yaml and the
- *          declared differences from package.json `stackra.layout.allow` and `stackra.layout.banned`, then runs
+ *          declared differences from package.json `stackra.layout.allow`, `stackra.layout.banned` and
+ *          `stackra.layout.required` (a list of root entries; anything that is not a string is ignored), then runs
  *          `checkRepositoryLayout`.
  * Boundary: reads those files; returns findings and never prints. It never reads flow.config.json: Flow is retired,
  *           and its preset no longer picks the template (A61).
@@ -49,7 +50,7 @@ export function layoutFindings(context: RepoContext): RawFinding[] {
     ? ((parse(readFileSync(workspace, "utf8")) as { packages?: string[] } | null)?.packages ?? [])
     : [];
   const stackra = (manifest["stackra"] ?? {}) as {
-    layout?: { allow?: Record<string, string>; banned?: string[] };
+    layout?: { allow?: Record<string, string>; banned?: string[]; required?: string[] };
   };
   return checkRepositoryLayout({
     entries: [...new Set(files.map((file) => file.split("/")[0] ?? file))],
@@ -59,6 +60,9 @@ export function layoutFindings(context: RepoContext): RawFinding[] {
     members: globs.map((glob) => glob.split("/")[0] ?? glob).filter((name) => name !== "apps"),
     allow: stackra.layout?.allow ?? {},
     banned: stackra.layout?.banned ?? [],
+    required: Array.isArray(stackra.layout?.required)
+      ? stackra.layout.required.filter((name) => typeof name === "string")
+      : [],
     toolsReadme: files.includes("tools/README.md"),
   }).map((text) => ({ rule: "layout", dir: "", text }));
 }

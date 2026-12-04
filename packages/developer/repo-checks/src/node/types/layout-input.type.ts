@@ -4,7 +4,7 @@
  *          member folders and the differences it declares.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0526 (decision 4).
+ * Governing contract: ADR 0526 (decisions 2 and 4); STA-3268 (`required`, review finding L4).
  */
 
 /** One repository, as the layout check sees it. */
@@ -23,6 +23,9 @@ export type LayoutInput = {
 
   /** package.json `stackra.layout.allow`: an extra root entry and the reason it is there. */
   readonly allow: Readonly<Record<string, string>>;
+
+  /** package.json `stackra.layout.required`: root entries this repository requires of itself beyond its template's. */
+  readonly required?: readonly string[];
 
   /** package.json `stackra.layout.banned`: retired names no path may carry, compared without case. */
   readonly banned: readonly string[];

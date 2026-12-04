@@ -36,8 +36,24 @@ const ASSETS_NOT_NEUTRAL =
 describe("layoutFindings", () => {
   it("reads the template from .agents/agents.yaml", () => {
     const root = repository({ ".agents/agents.yaml": "template: neutral\n" });
-    const files = [...FILES, ".agents/agents.yaml"];
+    const files = [...FILES, ".agents/agents.yaml", "docs/index.md"];
     expect(layoutFindings({ root, files }).map((f) => f.text)).toEqual([ASSETS_NOT_NEUTRAL]);
+  });
+
+  // L4: the neutral template still requires `docs/`, and package.json `stackra.layout.required` adds entries.
+  it("reads the template's required entries and the repository's own", () => {
+    const neutral = repository({ ".agents/agents.yaml": "template: neutral\n" });
+    expect(
+      layoutFindings({ root: neutral, files: [...FILES, ".agents/agents.yaml"] }).map(
+        (f) => f.text,
+      ),
+    ).toEqual(["docs: missing; the neutral template has it (ADR 0526)", ASSETS_NOT_NEUTRAL]);
+    const own = repository({
+      "package.json": JSON.stringify({ stackra: { layout: { required: ["docs", 7] } } }),
+    });
+    expect(layoutFindings({ root: own, files: FILES }).map((f) => f.text)).toEqual([
+      "docs: missing; this repository requires it (package.json stackra.layout.required)",
+    ]);
   });
 
   // A created app has no .agents/agents.yaml: it is a Stackra app, so the stackra template is its default.
