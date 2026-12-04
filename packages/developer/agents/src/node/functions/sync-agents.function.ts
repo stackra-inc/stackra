@@ -7,12 +7,17 @@
  *          `reviewer: true` agents; `CLAUDE.md` imports `AGENTS.md`; `.mcp.json` is rendered from `.mcp.yaml`; and,
  *          when their folders exist, Cursor's `.cursor/rules/<rule>.mdc` from `.agents/rules/` and Codex's
  *          `.codex/config.toml` from `.mcp.yaml`. Every generated file carries a marker naming its source.
+ *          Where an assistant is set up (`.claude/` or `.opencode/`), it also delivers the agent guard to
+ *          `.agents/hooks/guard.mjs` (`deliverGuard`) and, for Claude Code, holds `.claude/settings.json` to the kit's
+ *          floor of deny and ask rules and the guard's hook (`applySettingsFloor`, which only adds).
  * Boundary: writes only the files and links it generates; a real file in their place that it did not generate is a
  *           conflict and is never overwritten. With `check` it writes nothing and reports drift (a missing `.mcp.json`
  *           is not drift: it is gitignored). An assistant is projected only when its folder exists. An invalid agent or
  *           models file is broken, never skipped.
  * Runtime: node
- * Governing contract: ADR 0282 (decisions 9 and 10); STA-2098 (H6); STA-2941 (ported from Figentra Flow 0.11.0).
+ * Governing contract: ADR 0282 (decisions 9 and 10); STA-2098 (H6); STA-2941 (ported from Figentra Flow 0.11.0);
+ *                     ADR 0293 and loop 1 step 6 (STA-3268: the guard reaches an app through agents sync, which never
+ *                     loosens its permission lists).
  */
 import {
   existsSync,
@@ -41,6 +46,8 @@ import { reviewerModule } from "#core/functions/reviewer-module.function";
 import type { AgentSource } from "#core/types/agent-source.type";
 import type { ModelMap } from "#core/types/model-map.type";
 import type { AgentProjection } from "#core/types/agent-projection.type";
+import { applySettingsFloor } from "#node/functions/apply-settings-floor.function";
+import { deliverGuard } from "#node/functions/deliver-guard.function";
 
 /** Where every source lives. */
 const SOURCE = ".agents";
@@ -229,6 +236,10 @@ export function syncAgents(
     if (typeof read === "string") out.broken.push(`${SOURCE}/agents/${entry}: ${read}`);
     else agents.push({ entry, ...read });
   }
+  // The guard goes where any assistant would run it, before the links, so `.claude/hooks/` links it too.
+  if (existsSync(join(root, ".claude")) || existsSync(join(root, ".opencode")))
+    deliverGuard(root, check, out);
+  if (existsSync(join(root, ".claude"))) applySettingsFloor(root, check, out);
   // Before the links, so the hooks folder links the list too.
   if (existsSync(join(root, SOURCE, "hooks")) && agents.length > 0)
     write(

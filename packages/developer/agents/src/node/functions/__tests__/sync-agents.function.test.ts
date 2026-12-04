@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `syncAgents`: from `.agents/` it writes each assistant's agents, links skills, hooks and
  *          templates, the reviewer list, `CLAUDE.md`, `.mcp.json` and, where their folders exist, Cursor rules and
- *          Codex's config; `check` reports drift and writes nothing; a hand-written file is a conflict; a removed
+ *          Codex's config (the agent guard and the settings floor have their own file,
+ *          deliver-guard.function.test.ts); `check` reports drift and writes nothing; a hand-written file is a conflict; a removed
  *          source prunes its output; a broken source or models file is reported.
  * Boundary: test only; writes small repositories under the OS temp directory.
  * Runtime: node (vitest)
@@ -42,7 +43,7 @@ const SOURCES = {
   ".agents/agents/reviewer.md":
     "---\ndescription: Reviews.\ntier: executor\nreviewer: true\ntools: [Read]\n---\n# reviewer\n",
   ".agents/skills/tdd/SKILL.md": "---\nname: tdd\n---\n",
-  ".agents/hooks/guard.mjs": "export {};\n",
+  ".agents/hooks/hint.mjs": "export {};\n",
   ".agents/templates/spec-template.md": "# [FEATURE]\n",
   ".agents/rules/secrets.md":
     "---\ntitle: Secrets\nalways: true\ndescription: No values.\n---\n# Secrets\n",
@@ -62,7 +63,9 @@ describe("syncAgents", () => {
     expect(first.conflict).toEqual([]);
     expect(first.written.sort()).toEqual([
       ".agents/hooks/_reviewer-agents.mjs",
+      ".agents/hooks/guard.mjs",
       ".claude/agents/reviewer.md",
+      ".claude/settings.json",
       ".codex/config.toml",
       ".cursor/rules/secrets.mdc",
       ".mcp.json",
@@ -72,6 +75,7 @@ describe("syncAgents", () => {
     expect(first.linked.sort()).toEqual([
       ".claude/hooks/_reviewer-agents.mjs",
       ".claude/hooks/guard.mjs",
+      ".claude/hooks/hint.mjs",
       ".claude/skills/tdd",
       ".claude/templates/spec-template.md",
       ".opencode/templates/spec-template.md",

@@ -45,6 +45,22 @@ from `.mcp.yaml`; and, where the folders exist, `.cursor/rules/<rule>.mdc` from 
 `.codex/config.toml` from `.mcp.yaml`. Each generated file names its source; a hand-written file in its place is a
 conflict and is never overwritten.
 
+## The agent guard and the settings floor
+
+Where an assistant is set up (`.claude/` or `.opencode/`), sync also delivers the agent guard, the PreToolUse hook that
+refuses an agent's dangerous commands and writes to the hook and settings files. Its one source is this package's
+`assets/hooks/guard.mjs`, with its node:test suite beside it in `assets/hooks/__tests__/`.
+
+- Sync copies it byte for byte to `.agents/hooks/guard.mjs`, the path the hook runs. It is a copy, not a path into
+  `node_modules`: the hook must run before any install (a fresh clone has no `node_modules`, and a hook whose file is
+  missing blocks every call), and the guard refuses an agent's write under `.agents/hooks/` but not under
+  `node_modules`.
+- The copy is replaced only when it is a guard an earlier release shipped. Any other file there is a conflict, never
+  overwritten. `check` fails while the copy is missing, older or changed.
+- For Claude Code, sync holds `.claude/settings.json` to `assets/claude/required-settings.yaml`: it adds the guard's
+  hook group and any missing `deny` or `ask` rule. It never removes or reorders a rule and never adds an `allow` rule;
+  `check` names what is missing. A settings file that is not a JSON object is broken and left alone.
+
 ## Example
 
 ```ts

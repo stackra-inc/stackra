@@ -27,6 +27,12 @@ rule, tier, lane or plan gate back here.
 - `.` stays pure: no `node:*` import outside `src/node/`.
 - Sync never overwrites a file it did not generate and never writes a user-level file; `check` writes nothing.
 - No secret value: Codex's config copies `.mcp.yaml`'s `$VAR` placeholders as they are.
+- `assets/hooks/guard.mjs` is the agent guard's one source. Its rules change only by the owner's decision, with its
+  tests in the same change; then update `GUARD_SHA256` and append the new hash to `SHIPPED_GUARD_SHA256` (never drop
+  one, or sync reports an older app copy as a conflict).
+- The settings floor (`assets/claude/required-settings.yaml`) and `mergeClaudeSettings` only add: never an `allow`
+  rule, never a removed or reordered `deny` or `ask` rule. The tests in `merge-claude-settings.function.test.ts` hold
+  this; do not weaken them.
 
 ## PII
 

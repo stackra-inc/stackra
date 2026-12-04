@@ -18,6 +18,10 @@
     "packages/*/*/src/node/entities.gen.ts",
     // the reviewer list `stackra agents sync` writes from .agents/agents; `stackra agents check` pins its bytes
     ".agents/hooks/_reviewer-agents.mjs",
+    // the agent guard, the template's PR 78 file kept byte for byte (its SHA-256 is GUARD_SHA256 in @stackra/agents):
+    // the asset and the copy `stackra agents sync` delivers, which `stackra agents check` pins (STA-3268)
+    "packages/developer/agents/assets/hooks/guard.mjs",
+    ".agents/hooks/guard.mjs",
     "**/dist/**",
     // Expo: generated native projects and the CLI cache
     "**/ios/**",
