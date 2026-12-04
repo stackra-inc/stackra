@@ -13,6 +13,9 @@ import { z } from "zod";
 /** The shipped `OtlpConfig$`. */
 export const OTLP_CONFIG_SCHEMA = z.object({
   endpoint: z.union([z.literal(""), z.url()]).default(""),
+  // Ambient (`OTEL_EXPORTER_OTLP_ENDPOINT`): not checked here, so a malformed value never fails boot;
+  // `collectorEndpoint` ignores one with a warning.
+  fallbackEndpoint: z.string().default(""),
   serviceName: z.string().default(""),
   headersSecret: z
     .string()

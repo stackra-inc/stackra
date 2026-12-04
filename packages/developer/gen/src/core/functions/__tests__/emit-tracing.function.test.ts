@@ -51,12 +51,12 @@ const LOGGER: MemberIR["dependencies"][number] = {
     env: [
       {
         name: "OTEL_EXPORTER_OTLP_ENDPOINT",
-        kind: "config",
+        kind: "public",
         type: "string",
         required: false,
         config: "logger.otlp",
         class: "OtlpConfig",
-        field: "endpoint",
+        field: "fallbackEndpoint",
       },
     ],
   } as unknown as MemberIR["dependencies"][number]["manifest"],

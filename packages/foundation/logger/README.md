@@ -87,9 +87,11 @@ batch size, the flush interval and the queue bound; the collector's headers are 
 `maxQueue`; both are counted in `dropped`. Call `flush()` before a process or a Worker request ends; shutdown flushes.
 
 The collector is runway's `config.logger.otlp.endpoint` of the running environment. When runway sets none,
-`OtlpConfig` falls back to the standard OpenTelemetry `OTEL_EXPORTER_OTLP_ENDPOINT` variable; a runway value always
-wins over it, and with neither the drivers send nothing. No other OpenTelemetry variable is read: the headers stay
-the secret named above.
+`OtlpConfig` falls back to the standard OpenTelemetry `OTEL_EXPORTER_OTLP_ENDPOINT` variable (its `fallbackEndpoint`);
+a runway value always wins over it, and with neither the drivers send nothing. The variable is ambient: a value that
+is not a URL is ignored with one warning naming the variable, and boot goes on, while a malformed runway `endpoint`
+still fails boot. It is not a secret, so the manifest lists it as a `public` row and `runway secrets sync` never asks
+for it. No other OpenTelemetry variable is read: the headers stay the secret named above.
 
 The same `OtlpConfig` and collector take the other two signals (ADR 0184 decision 1), through one shared batching
 sender (`fetch` only, no OpenTelemetry SDK):

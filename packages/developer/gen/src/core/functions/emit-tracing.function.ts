@@ -9,10 +9,11 @@
  * Boundary: pure. Written only when the app's configuration asks for tracing: a service that declares
  *           `@stackra/logger` (and the `@stackra/config`, `@stackra/container` and `@stackra/contracts` the file
  *           imports) and whose runway sets `config.logger.otlp.endpoint` in at least one environment. The endpoint,
- *           the sample ratio and any other value stay runway's, per environment, applied by `bootApp`; in an environment
- *           whose runway sets no endpoint (`dev`, unless its runway sets one) the logger falls back to the variable
- *           its manifest's `env` row names for the endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`), and with neither sends
- *           nothing, since the exporter queues nothing without one; the header says which, naming the variable only.
+ *           the sample ratio and any other value stay runway's, per environment, applied by `bootApp`; in an
+ *           environment whose runway sets no endpoint (`dev`, unless its runway sets one) the logger falls back to the
+ *           variable its manifest's `env` row names for `fallbackEndpoint` (`OTEL_EXPORTER_OTLP_ENDPOINT`, ignored
+ *           when not a URL), and with neither sends nothing, since the exporter queues nothing without one; the header
+ *           says which, naming the variable only.
  *           No host, URL or secret value is written: the collector's headers are a secret by name
  *           (`OtlpConfig.headersSecret`). The default collector is the self-hosted one Runway provisions (ruling 7),
  *           named in a comment, never addressed.
@@ -93,10 +94,11 @@ export function emitTracing(ir: MemberIR): string | undefined {
   const environments = tracedEnvironments(ir, config.key);
   if (environments.length === 0) return undefined;
   // The variable the logger falls back to where runway sets no endpoint, as its manifest's `env` row names it
-  // (`OTEL_EXPORTER_OTLP_ENDPOINT`); an older logger lists none, and then an environment without runway's sends nothing.
+  // (`fallbackEndpoint`, read from `OTEL_EXPORTER_OTLP_ENDPOINT`); an older logger lists none, and then an
+  // environment without runway's endpoint sends nothing.
   const fallback = (
     (manifest?.["env"] ?? []) as readonly { name?: unknown; config?: unknown; field?: unknown }[]
-  ).find((row) => row.config === config.key && row.field === "endpoint")?.name;
+  ).find((row) => row.config === config.key && row.field === "fallbackEndpoint")?.name;
   const without =
     typeof fallback === "string"
       ? `an environment without one falls back to \`${fallback}\`, and with neither sends nothing`

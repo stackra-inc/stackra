@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `envOf`, the `env` manifest section (ADR 0173 amendment 2026-11-04, decision 2): one row per environment
  *          variable the member's own configuration classes declare (`Config({ schema, env })` names and the schema's
- *          `@Secret` fields), with its kind (`secret`, `public` for a `VITE_`, `EXPO_PUBLIC_` or `RENDERER_VITE_` name,
+ *          `@Secret` fields), with its kind (`secret`; `public` for a `VITE_`, `EXPO_PUBLIC_` or `RENDERER_VITE_`
+ *          name, or an ambient non-secret fallback of `AMBIENT_ENV_NAMES`, which runway's secret sync skips;
  *          `config` otherwise), its type and rules, whether it is required, the per-environment refused prefixes and
  *          environments of a secret, and the config key and class that declare it. A service also takes the rows of
  *          every hosted package and an app only their `public` rows, marked `from`; a worker takes none. A row names
@@ -19,6 +20,7 @@
  */
 import type { Json } from "@stackra/contracts";
 
+import { AMBIENT_ENV_NAMES } from "#core/constants/ambient-env-names.constant";
 import { configKeyOf } from "#core/functions/config-key-of.function";
 import type { FieldIR } from "#core/types/field-ir.type";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -73,7 +75,8 @@ export function envOf(ir: MemberIR): Entry[] {
       const field = shape?.fields.find((candidate) => candidate.name === fieldName);
       rows.push({
         name,
-        kind: PUBLIC.test(name) ? "public" : "config",
+        // An ambient fallback (`AMBIENT_ENV_NAMES`) is no secret either, so runway's secret sync skips it too.
+        kind: PUBLIC.test(name) || AMBIENT_ENV_NAMES.has(name) ? "public" : "config",
         ...(field === undefined ? {} : factsOf(field)),
         ...owner,
         field: fieldName,

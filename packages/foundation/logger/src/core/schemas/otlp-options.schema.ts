@@ -47,10 +47,17 @@ export class OtlpOptions extends Schema {
 
   /**
    * The collector's base URL (`https://otlp.example.test`); logs, spans and metrics go to `<endpoint>/v1/logs`,
-   * `/v1/traces` and `/v1/metrics`. Runway's value wins; with none, `OtlpConfig` reads `OTEL_EXPORTER_OTLP_ENDPOINT`.
-   * Empty sends nothing.
+   * `/v1/traces` and `/v1/metrics`. Runway sets it; a malformed value fails boot. Empty falls back to
+   * `fallbackEndpoint`.
    */
   endpoint = "";
+
+  /**
+   * The collector when runway sets no `endpoint`: `OtlpConfig` reads it from the standard
+   * `OTEL_EXPORTER_OTLP_ENDPOINT` variable. Ambient, so unchecked here: a value that is not a URL is ignored with one
+   * warning (`collectorEndpoint`), never a boot failure. Runway never sets it. Empty with no `endpoint` sends nothing.
+   */
+  fallbackEndpoint = "";
 
   /** The `service.name` resource attribute of every record, span and metric; empty leaves it out. */
   serviceName = "";
