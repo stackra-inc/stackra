@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `readSurface`: a shell surface with its packages and the local gateway port, and the
- *          refusals (no runway, unknown surface, no shell, no packages).
+ * Purpose: unit tests of `readSurface`: a shell surface with its packages and the local gateway port, a surface on a
+ *          Stackra line with no packages and its `delivery`, and the refusals (no runway, unknown surface, no shell, no
+ *          packages on a product line, an unknown delivery).
  * Boundary: test only; writes a root runway into a temporary folder.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0436 (decision 6); app-shells section 8.2.
+ * Governing contract: ADR 0022 (test placement); ADR 0436 (decision 6); app-shells section 8.2; ADR 0441 and 0515
+ *                     (2026-12-04: a Stackra line needs no packages; `delivery: edge | static`).
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,6 +32,17 @@ surfaces:
   site:
     shell: os/landing@1
     content: assets/landing
+  admin:
+    shell: stackra/console@0
+    delivery: static
+  edge:
+    shell: stackra/console@0
+    delivery: edge
+    packages:
+      - "@acme/console-extras"
+  odd:
+    shell: stackra/console@0
+    delivery: ftp
 environments:
   dev:
     infra:
@@ -67,6 +80,27 @@ describe("readSurface", () => {
       product: "acme",
       content: "assets/landing",
     });
+  });
+
+  it("reads a surface on a Stackra line with no packages and its static delivery", () => {
+    writeFileSync(join(root, "runway.yaml"), RUNWAY);
+    // The stackra/console line draws the app's generated bundle; the surface needs no packages (ADR 0515).
+    expect(readSurface(root, "admin")).toEqual({
+      shell: { owner: "stackra", name: "console", line: 0 },
+      packages: [],
+      gatewayPort: 4000,
+      product: "acme",
+      delivery: "static",
+    });
+    expect(readSurface(root, "edge")).toMatchObject({
+      packages: ["@acme/console-extras"],
+      delivery: "edge",
+    });
+  });
+
+  it("refuses a delivery other than edge or static", () => {
+    writeFileSync(join(root, "runway.yaml"), RUNWAY);
+    expect(() => readSurface(root, "odd")).toThrow(/delivery: ftp.*edge or static/);
   });
 
   it("refuses a missing runway, an unknown surface, a surface without shell or packages", () => {
