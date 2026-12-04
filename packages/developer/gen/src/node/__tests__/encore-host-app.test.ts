@@ -6,7 +6,9 @@
  *          `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` output is committed, so `--check` reports a missing
  *          file there, a changed one, a leftover in `stackra-encore/` and a drifted tsconfig block, and a write run
  *          restores them and deletes the leftover gen wrote (its header says so) while an authored file there is kept
- *          and warned as `generated_folder_authored_file`, and the runtime's `.encore/` folders survive (plan item V2); an `encore.app` an earlier run wrote at the member root is reported
+ *          and warned as `generated_folder_authored_file`, and the runtime's `.encore/` folders survive (plan item V2);
+ *          a link there (to a file, to a folder, or broken) and a file that only quotes gen's notice below its header
+ *          are kept and warned too, never followed, read or a crash (review M4, L1); an `encore.app` an earlier run wrote at the member root is reported
  *          and deleted, an authored one is `service_app_nested`; a runtime dependency the app's package.json leaves out
  *          is `host_app_dependency_missing`; git ignoring the committed output is the warning
  *          `runtime_output_ignored`.
@@ -20,10 +22,12 @@ import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -200,4 +204,36 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
     writeFileSync(join(workspace, ".gitignore"), "node_modules/\n");
     expect((await generate(root)).warnings ?? []).toEqual([]);
   });
+
+  it(
+    "keeps a link (to a file, to a folder, broken) and a file quoting the notice in the generated folder, and warns",
+    { timeout: 180_000 },
+    async () => {
+      const root = hostedShop();
+      expect((await generate(root)).errors).toEqual([]);
+      const folder = join(root, "stackra-encore/shop");
+      symlinkSync(join(root, "stackra-encore/shop/api.ts"), join(folder, "to-file.ts"));
+      symlinkSync(join(root, "src"), join(folder, "to-folder"));
+      symlinkSync(join(root, "no-such-file.ts"), join(folder, "broken.ts"));
+      // The notice only in the body, not in the opening comment: an authored file.
+      writeFileSync(
+        join(folder, "quoted.ts"),
+        `/** Mine. */\n\n\n// copied text: ${GENERATED_NOTICE}\nexport const quoted = 1;\n`,
+      );
+      const kept = ["broken.ts", "quoted.ts", "to-file.ts", "to-folder"];
+      const run = await generate(root);
+      expect(run.errors).toEqual([]);
+      expect(
+        (run.warnings ?? [])
+          .filter((warning) => warning.code === "generated_folder_authored_file")
+          .map((warning) => warning.file)
+          .sort(),
+      ).toEqual(kept.map((name) => `stackra-encore/shop/${name}`));
+      for (const name of kept) expect(lstatSync(join(folder, name))).toBeDefined();
+      expect(lstatSync(join(folder, "to-folder")).isSymbolicLink()).toBe(true);
+      // Nothing behind a link is touched: the linked folder and file are still there.
+      expect(existsSync(join(root, "src/node"))).toBe(true);
+      expect(existsSync(join(root, "stackra-encore/shop/api.ts"))).toBe(true);
+    },
+  );
 });

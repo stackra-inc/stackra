@@ -61,7 +61,18 @@
  *                     (the compiled migrations, and the 2026-10-23 note: the SHA-256 lock); ADR 0514 (amendment of
  *                     2026-11-09: the docs member); STA-2160 (frozen migrations).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { StackraManifest } from "@stackra/contracts";
@@ -235,20 +246,55 @@ function isGeneratedApp(content: string): boolean {
   }
 }
 
-/** How far into a file gen looks for its notice: the header, never the whole file. */
+/** How many bytes of a file gen reads to find its notice: the header only, never the whole file (a binary or a big one). */
 const NOTICE_WINDOW = 2048;
 
-/** Whether the file at `path` is one gen wrote: its header carries `GENERATED_NOTICE`. */
+/** How many opening lines may hold the notice: gen writes it on line 1 (`// …`) or line 2 (` * …` under `/**`). */
+const NOTICE_LINES = 3;
+
+/** A comment line that opens with the notice, as gen's headers write it (`// `, `/* `, ` * ` or `# ` before it). */
+const NOTICE_LINE = new RegExp(
+  `^\\s*(?:\\/\\/|\\/\\*+|\\*|#)\\s*${GENERATED_NOTICE.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+);
+
+/** Whether `path` is a regular file, by `lstat`: a link (to a file or a folder, or broken) or a device is not. */
+function isRegularFile(path: string): boolean {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the regular file at `path` is one gen wrote: one of its first lines is a comment that opens with
+ * `GENERATED_NOTICE`, as gen's headers do. A file that only quotes the notice elsewhere is the person's. Reads at
+ * most `NOTICE_WINDOW` bytes; a file that cannot be read is the person's, never a crash.
+ */
 function writtenByGen(path: string): boolean {
-  return readFileSync(path, "utf8").slice(0, NOTICE_WINDOW).includes(GENERATED_NOTICE);
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r");
+    const buffer = Buffer.alloc(NOTICE_WINDOW);
+    const head = buffer.subarray(0, readSync(fd, buffer, 0, NOTICE_WINDOW, 0)).toString("utf8");
+    return head
+      .split("\n")
+      .slice(0, NOTICE_LINES)
+      .some((line) => NOTICE_LINE.test(line));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
 }
 
 /**
  * The generated files a member of an existing Encore app no longer has, deleted unless `check`: a file in
  * `stackra-encore/` this run did not produce whose header says gen wrote it, and the member-root `encore.app` an
  * earlier run wrote (its shape says so; the app's own `encore.app` is the only one now). Any other file there is the
- * person's: it is kept and named in a warning (plan item V2, A6: gen deletes only what it wrote). Nothing outside
- * those two places is looked at, so the runtime's local identity folder (`.encore/`) is never touched.
+ * person's: it is kept and named in a warning (plan item V2, A6: gen deletes only what it wrote), and so is a link or
+ * any other non-regular entry, which is never read or followed. Nothing outside those two places is looked at, so the
+ * runtime's local identity folder (`.encore/`) is never touched.
  */
 function staleEncore(
   root: string,
@@ -259,9 +305,12 @@ function staleEncore(
   const leftovers = filesUnder(join(root, ENCORE_SERVICES_DIR), root).filter(
     (path) => !kept.has(path),
   );
-  const stale = leftovers.filter((path) => writtenByGen(join(root, path)));
+  // `lstat` first: a link or another non-regular entry is the person's, kept and warned, and never read (M4).
+  const stale = leftovers.filter(
+    (path) => isRegularFile(join(root, path)) && writtenByGen(join(root, path)),
+  );
   const app = join(root, "encore.app");
-  if (existsSync(app) && isGeneratedApp(readFileSync(app, "utf8"))) stale.push("encore.app");
+  if (isRegularFile(app) && isGeneratedApp(readFileSync(app, "utf8"))) stale.push("encore.app");
   if (!check) for (const path of stale) rmSync(join(root, path));
   const warnings = leftovers
     .filter((path) => !stale.includes(path))
@@ -269,7 +318,9 @@ function staleEncore(
       ...refusal(
         "generated_folder_authored_file",
         path,
-        `${path} sits in a folder gen writes, but gen did not write it, so gen keeps it`,
+        isRegularFile(join(root, path))
+          ? `${path} sits in a folder gen writes, but gen did not write it, so gen keeps it`
+          : `${path} is a link or another non-regular entry in a folder gen writes; gen never writes one, so it keeps it`,
         `move ${path} out of gen's service-runtime folder (gen owns it), or delete it if it is a leftover`,
       ),
       severity: "warning",

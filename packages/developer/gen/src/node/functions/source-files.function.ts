@@ -2,11 +2,12 @@
  * Stackra file contract:
  * Purpose: `sourceFiles`, the `.ts` and `.tsx` files under a folder, sorted, for discovery's text readers.
  * Boundary: reads the file tree only; skips `node_modules`, `dist`, dot folders (`.stackra`), declaration files and any
- *           folder named in `skip` (`__tests__`). Shared by `readI18nReferences` and `readAnchors`.
+ *           folder named in `skip` (`__tests__`), and a link that is broken or points at a folder (a link to a file is
+ *           read through). Shared by `readI18nReferences` and `readAnchors`.
  * Runtime: node
- * Governing contract: ADR 0268 (R15); ADR 0490 (decision 1); STA-1298; STA-1631.
+ * Governing contract: ADR 0268 (R15); ADR 0490 (decision 1); STA-1298; STA-1631; plan item V2 (review M4).
  */
-import { readdirSync } from "node:fs";
+import { readdirSync, statSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -17,6 +18,20 @@ import { join } from "node:path";
  * @example
  * sourceFiles("apps/console", ["__tests__"]); // ["apps/console/src/main.ts", ...]
  */
+/**
+ * Whether `entry` is a file gen can read: a regular file, or a link whose target is one. A broken link, a link to a
+ * folder and any other entry are left out, so a scan never crashes on them (review M4 of plan item V2).
+ */
+function readable(folder: string, entry: Dirent): boolean {
+  if (entry.isFile()) return true;
+  if (!entry.isSymbolicLink()) return false;
+  try {
+    return statSync(join(folder, entry.name)).isFile();
+  } catch {
+    return false;
+  }
+}
+
 export function sourceFiles(folder: string, skip: readonly string[] = []): string[] {
   return (
     readdirSync(folder, { withFileTypes: true })
@@ -30,7 +45,9 @@ export function sourceFiles(folder: string, skip: readonly string[] = []): strin
             skip.includes(entry.name)
             ? []
             : sourceFiles(join(folder, entry.name), skip);
-        return /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")
+        return /\.tsx?$/.test(entry.name) &&
+          !entry.name.endsWith(".d.ts") &&
+          readable(folder, entry)
           ? [join(folder, entry.name)]
           : [];
       })
