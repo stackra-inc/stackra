@@ -18,7 +18,8 @@ describe("figureOf", () => {
   it("does the same for a currency written after its amount, with or without bidi marks", () => {
     expect(figureOf("4,106,489.85 د.إ.").text).toBe("4,106,489.85 د.إ.");
     expect(figureOf("‏4,106,489.85 د.إ.‏").text).toBe("‏4,106,489.85 د.إ.‏");
-    expect(figureOf("12 km").text).toBe("12 km");
+    // A unit after an amount is not a currency, so its no-break space stays (as the next case also holds).
+    expect(figureOf("12\u00A0km").text).toBe("12\u00A0km");
   });
 
   it("converts only the space beside a currency: a unit, a word or a percent sign keeps its no-break space", () => {

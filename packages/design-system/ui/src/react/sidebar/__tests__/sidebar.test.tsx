@@ -426,8 +426,10 @@ describe("Sidebar (web)", () => {
   it("marks the monogram of an entry with no icon in the rail with the same slot", () => {
     render(<Sidebar items={ITEMS} isCollapsed />);
     const nav = screen.getByRole("navigation");
-    const slots = nav.querySelectorAll('[data-slot="sidebar-menu-icon"]');
-    expect(slots).toHaveLength(3);
-    expect(slots[2]?.textContent).not.toBe("");
+    const slots = [...nav.querySelectorAll('[data-slot="sidebar-menu-icon"]')];
+    // The rail flattens Settings into its two children, Profile and Billing, which have no icon: each is drawn as a
+    // monogram inside the same slot, after the two icons of Home and Orders.
+    expect(slots).toHaveLength(4);
+    expect(slots.map((slot) => slot.textContent)).toEqual(["", "", "P", "B"]);
   });
 });
