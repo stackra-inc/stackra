@@ -7,7 +7,9 @@
  *          those manifests, in rounds (the refused members and the client consumers) until a round writes nothing. `--manifests`
  *          runs pass 1 alone (the bootstrap). `--check` writes nothing and fails on a refusal or a stale file, which
  *          is the CI gate. At a workspace root with a root runway it also writes Claude's `.claude/launch.json`
- *          and VS Code's `dev: …` tasks from the runways (`writeLaunchFiles`); `--check` fails when one is stale.
+ *          and VS Code's `dev: …` tasks from the runways (`writeLaunchFiles`); `--check` fails when one is stale. After
+ *          the members it writes the bundle of each surface on a Stackra shell line from the services' manifests
+ *          (`writeSurfaceBundles`, ADR 0515), never under `--check` (the bundle is never committed).
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
  *           print, with every member's warnings (a member that passes too) and an `N warning(s) in M member(s)` line;
  *           exits 1 when any member is not clean, and a warning never changes the exit code. At a workspace root a
@@ -20,6 +22,7 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { writeSurfaceBundles } from "#node/dev-surface/functions/write-surface-bundles.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { writeLaunchFiles } from "#node/launch-config/functions/write-launch-files.function";
 import { runGen } from "#node/functions/run-gen.function";
@@ -121,7 +124,15 @@ export const GEN_COMMAND: CliCommand = {
           );
         if (options.check === true && failed.length === 0)
           io.out(`gen --check: ${roots.length} member(s) up to date\n`);
-        return failed.length === 0 && !launchStale ? 0 : 1;
+        // The console of a Stackra line reads the manifests pass 2 just wrote (ADR 0515 decision 3).
+        const bundles =
+          workspace && options.check !== true
+            ? writeSurfaceBundles(cwd, false)
+            : { files: [], errors: [] };
+        for (const { file, status } of bundles.files)
+          if (status === "written") io.out(`gen: wrote ${file}\n`);
+        for (const error of bundles.errors) io.err(`${error}\n`);
+        return failed.length === 0 && !launchStale && bundles.errors.length === 0 ? 0 : 1;
       }
       pending = next;
     }

@@ -100,6 +100,7 @@ describe("@stackra/gen", () => {
       "emitSchemas",
       "emitSdks",
       "emitSettings",
+      "emitSurfaceBundle",
       "emitToolConfigs",
       "emitUiFacade",
       "emitWebhooks",

@@ -98,6 +98,7 @@ export { emitSettings } from "#core/functions/emit-settings.function";
 export { settingsKeyOf } from "#core/functions/settings-key-of.function";
 export { settingsOf } from "#core/functions/settings-of.function";
 export { settingTypeOf } from "#core/functions/setting-type-of.function";
+export { emitSurfaceBundle } from "#core/functions/emit-surface-bundle.function";
 export { emitToolConfigs } from "#core/functions/emit-tool-configs.function";
 export { emitUiFacade } from "#core/functions/emit-ui-facade.function";
 export { emitWebhooks } from "#core/functions/emit-webhooks.function";
