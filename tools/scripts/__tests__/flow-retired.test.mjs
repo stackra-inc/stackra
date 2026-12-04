@@ -8,7 +8,7 @@
  * Boundary: test only; reads the repository's tracked files. `.agents/hooks/` is left out: its Flow guard is replaced
  *   by the owner's patch of the repository-gating files, which carries its own tests.
  * Runtime: node (node --test, in `pnpm validate`)
- * Governing contract: the owner's ruling of 2026-12-04 (Flow retired, spec gate removed); STA-2877; ADR 0362 (the
+ * Governing contract: the owner's ruling of 2026-12-04 (Flow retired, spec gate removed); STA-3268; ADR 0362 (the
  *   rule, now written only).
  * Secrets: none.
  */

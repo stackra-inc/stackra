@@ -79,6 +79,8 @@ words:
   - licence
   - licences
   - normalised
+  - parameterise
+  - serialise
   # Tools, services, file names and formats the docs, configs and tests name.
   - academorix
   - adrs
@@ -135,6 +137,20 @@ words:
   - worktrees
   - xlarge
   - zizmor
+  # Terms the roadmap names: libraries, Postgres extensions and the code-generation vocabulary.
+  - citext
+  - codegen
+  - crockford
+  - dedup
+  - docblocked
+  - docblocks
+  - laravel
+  - mikro
+  - npflared
+  - pgcrypto
+  - promptable
+  - scim
+  - trgm
 overrides:
   # The agent guard (the template's, kept byte for byte) and its tests: the shell commands, git settings and tool
   # names it judges, and the broken spellings its tests try on it (`eploy`, `veri`). The template's own list plus
