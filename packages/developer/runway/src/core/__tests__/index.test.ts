@@ -67,6 +67,7 @@ describe("@stackra/runway", () => {
       "RunwaySmokeFailedError",
       "RunwayUnresolvedError",
       "RunwayValueSource",
+      "STACKRA_LINE_OWNER",
       "SentryProjects",
       "SmokeDriver",
       "TIER_SIZES",

@@ -216,6 +216,57 @@ describe("buildProduct", () => {
     expect(existsSync(join(product, ".stackra/mobile"))).toBe(false);
   });
 
+  it("builds a Stackra line's console from the installed line and gen's entry, with no packages", async () => {
+    // A created app (ADR 0515): one surface on stackra/console@0, the line installed, gen's bundle entry written.
+    put(
+      join(product, "runway.yaml"),
+      "version: 3\nproject: acme\nproduct:\n  key: acme\nsurfaces:\n  console:\n    shell: stackra/console@0\n    delivery: static\n  landing:\n    shell: os/landing@1\n    content: assets/landing\nenvironments: {}\n",
+    );
+    const line = join(product, "node_modules/@stackra/stackra-console");
+    put(join(line, "package.json"), { name: "@stackra/stackra-console", version: "0.34.0" });
+    put(join(line, "dist/import-map.json"), { imports: { react: "assets/react.js" } });
+    const entry = "// gen's entry\nexport default async function register(): Promise<void> {}\n";
+    put(join(product, ".stackra/surfaces/console/bundle-entry.ts"), entry);
+    const build = await buildProduct({
+      repository: product,
+      scope: "@acme",
+      sha: SHA,
+      bundle: bundler,
+      surfacesOnly: true,
+      surfaces: ["console"],
+    });
+    expect(build.surfaces["console"]?.shell).toMatchObject({
+      package: "@stackra/stackra-console",
+      version: "0.34.0",
+      importMap: ["react"],
+    });
+    expect(build.surfaces["console"]?.bundle?.entry).toBe("console.js");
+    // Only the named surface is built, and gen's entry is never overwritten.
+    expect(Object.keys(build.surfaces)).toEqual(["console"]);
+    expect(readFileSync(join(product, ".stackra/surfaces/console/bundle-entry.ts"), "utf8")).toBe(
+      entry,
+    );
+  });
+
+  it("refuses a Stackra line's surface before gen has written its entry", async () => {
+    put(
+      join(product, "runway.yaml"),
+      "version: 3\nproject: acme\nsurfaces:\n  console:\n    shell: stackra/console@0\nenvironments: {}\n",
+    );
+    const line = join(product, "node_modules/@stackra/stackra-console");
+    put(join(line, "package.json"), { name: "@stackra/stackra-console", version: "0.34.0" });
+    put(join(line, "dist/import-map.json"), { imports: {} });
+    await expect(
+      buildProduct({
+        repository: product,
+        scope: "@acme",
+        sha: SHA,
+        bundle: bundler,
+        surfacesOnly: true,
+      }),
+    ).rejects.toThrow(/run stackra gen at the app root first/);
+  });
+
   it("refuses academy's wallet flag, which the line does not offer", async () => {
     writeProduct(
       product,

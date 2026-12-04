@@ -29,6 +29,14 @@ export type ProductBuildRequest = {
   readonly surfacesOnly?: boolean;
   /** Plan the bundles and record the EAS builds instead of starting them; local outputs are still written. */
   readonly dryRun?: boolean;
+  /** Build only these web surfaces (`stackra dev --surface console`); every surface when absent. */
+  readonly surfaces?: readonly string[];
+  /**
+   * The release of a `stackra/*` line to fetch when the app has not installed it: core releases in lockstep, so the
+   * caller passes its own `@stackra/runway` version (ADR 0481 amendment of 2026-12-04). An installed
+   * `@stackra/<owner>-<name>` is used as it is.
+   */
+  readonly stackraVersion?: string;
   /** The command runner; `runProgram` when absent. */
   readonly run?: CommandRunner;
 };

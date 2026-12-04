@@ -29,6 +29,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 import { SHELL_LINE_SCHEMA } from "#core/constants/shell-line-schema.constant";
+import { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { DeployStep } from "#core/types/deploy-step.type";
@@ -143,7 +144,7 @@ export async function checkoutLine(request: LineCheckoutRequest): Promise<LineCh
   const [owner = "", rest = ""] = request.line.split("/");
   const [name = "", major = ""] = rest.split("@");
   // One scope per owner: Stackra's own lines are always `@stackra` (`stackra/console@0` is @stackra/stackra-console).
-  const scope = owner === "stackra" ? "@stackra" : request.scope;
+  const scope = owner === STACKRA_LINE_OWNER.owner ? STACKRA_LINE_OWNER.scope : request.scope;
   const packageName = `${scope}/${owner}-${name}`;
   if (request.version !== undefined && request.version.split(/[.-]/)[0] !== major)
     throw new RunwayInvalidError("template line", [

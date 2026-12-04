@@ -7,7 +7,10 @@
  *          - per mobile app: runs the mobile job (the template line checked out, the app's config and capability flags
  *            written, the product packages built in), with the EAS build;
  *          - writes the build manifest (`dist/product/build.json`).
- *          `surfacesOnly` builds the web surfaces and lists the mobile apps as skipped (dev and preview).
+ *          `surfacesOnly` builds the web surfaces and lists the mobile apps as skipped (dev and preview); `surfaces`
+ *          builds only the ones named. A surface on a Stackra line (`stackra/console@0`) is checked out from the app's
+ *          installed `@stackra/stackra-<name>` (else the registry at `stackraVersion`) and bundles the entry gen wrote
+ *          from the services' resources (`emitSurfaceBundle`), even with no packages; Runway never overwrites it.
  *          A dry run plans the bundles and records the EAS builds and the mobile checkout's install instead of
  *          running them; the checkouts, the generated config and the manifest are still written, so the outputs can
  *          be checked.
@@ -16,11 +19,13 @@
  *           `ops` has no shell of a product's: its `contributes` is written as a declarative bundle (the
  *           contributions file and its manifest), with no bundler, and only when the surface bundles would be.
  * Runtime: node
- * Governing contract: ADR 0436 (decisions 2 and 4); ADR 0439 (decisions 2 and 3); ADR 0441 (decision 3); ADR 0481.
+ * Governing contract: ADR 0436 (decisions 2 and 4); ADR 0439 (decisions 2 and 3); ADR 0441 (decision 3); ADR 0481;
+ *                     ADR 0515 (decisions 3 and 4) and the 0436, 0441, 0481 amendments of 2026-12-04.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
+import { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import type { DeployStep } from "#core/types/deploy-step.type";
@@ -78,8 +83,26 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
       : real;
   const version = sha.slice(0, 12);
   const workspace = workspacePackages(repository);
-  const source = (line: string): LineSource => {
+  const source = (line: string): LineSource & { readonly version?: string } => {
     const { owner, name } = partsOf(line);
+    if (owner === STACKRA_LINE_OWNER.owner) {
+      // The line the app installs is the one its core release ships (lockstep); else the registry at that version.
+      const installed = join(
+        repository,
+        "node_modules",
+        STACKRA_LINE_OWNER.scope,
+        `${owner}-${name}`,
+      );
+      return {
+        scope: STACKRA_LINE_OWNER.scope,
+        cwd: repository,
+        ...(existsSync(join(installed, "package.json"))
+          ? { local: installed }
+          : request.stackraVersion === undefined
+            ? {}
+            : { version: request.stackraVersion }),
+      };
+    }
     return {
       scope: request.scope,
       cwd: repository,
@@ -93,7 +116,16 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
   const surfaces: Mutable<ProductBuild["surfaces"]> = {};
   for (const [surface, entry] of Object.entries(root.surfaces ?? {})) {
     if (surface === "ops" || entry === undefined || !("shell" in entry)) continue;
+    if (request.surfaces !== undefined && !request.surfaces.includes(surface)) continue;
     const at = `surfaces.${surface}`;
+    // A Stackra line's entry is gen's (`.stackra/surfaces/<surface>/bundle-entry.ts`), written from the services.
+    const stackraLine = partsOf(entry.shell).owner === STACKRA_LINE_OWNER.owner;
+    const genEntry = join(repository, PRODUCT_BUILD_SETTINGS.entryFile(surface));
+    if (stackraLine && !existsSync(genEntry))
+      issues.push({
+        path: at,
+        message: `No ${PRODUCT_BUILD_SETTINGS.entryFile(surface)}: run stackra gen at the app root first`,
+      });
     const entries = (entry.packages ?? []).flatMap((name, index) => {
       const pkg = workspace.get(name);
       const file = pkg === undefined ? undefined : exportSourceOf(pkg, `./${surface}`);
@@ -107,7 +139,8 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
         });
       return file === undefined ? [] : [{ name, file }];
     });
-    if (entries.length > 0 && request.dryRun !== true && request.bundle === undefined)
+    const bundled = entries.length > 0 || stackraLine;
+    if (bundled && request.dryRun !== true && request.bundle === undefined)
       issues.push({ path: at, message: "A surface with packages needs a bundler to build it" });
 
     const dir = join(repository, PRODUCT_BUILD_SETTINGS.lineDir(surface));
@@ -132,31 +165,32 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
         : [];
 
     let bundle: BundleManifest | undefined;
-    if (entries.length > 0) {
+    if (bundled) {
       const entryFile = join(repository, PRODUCT_BUILD_SETTINGS.entryFile(surface));
       mkdirSync(dirname(entryFile), { recursive: true });
-      writeFileSync(
-        entryFile,
-        [
-          "// Written by Runway's product build from the root runway's packages; never committed.",
-          ...entries.map(
-            ({ file }, index) =>
-              `import * as p${index} from ${JSON.stringify(relative(dirname(entryFile), file).replace(/^(?!\.)/, "./"))};`,
-          ),
-          "",
-          "type Register = (shell: unknown) => unknown;",
-          `const modules: readonly { readonly register?: unknown; readonly default?: unknown }[] = [${entries.map((_, index) => `p${index}`).join(", ")}];`,
-          "",
-          "/** Registers every product package's entry into the shell, in runway order. */",
-          "export default async function register(shell: unknown): Promise<void> {",
-          "  for (const module of modules) {",
-          "    const entry = module.register ?? module.default;",
-          '    if (typeof entry === "function") await (entry as Register)(shell);',
-          "  }",
-          "}",
-          "",
-        ].join("\n"),
-      );
+      if (!stackraLine)
+        writeFileSync(
+          entryFile,
+          [
+            "// Written by Runway's product build from the root runway's packages; never committed.",
+            ...entries.map(
+              ({ file }, index) =>
+                `import * as p${index} from ${JSON.stringify(relative(dirname(entryFile), file).replace(/^(?!\.)/, "./"))};`,
+            ),
+            "",
+            "type Register = (shell: unknown) => unknown;",
+            `const modules: readonly { readonly register?: unknown; readonly default?: unknown }[] = [${entries.map((_, index) => `p${index}`).join(", ")}];`,
+            "",
+            "/** Registers every product package's entry into the shell, in runway order. */",
+            "export default async function register(shell: unknown): Promise<void> {",
+            "  for (const module of modules) {",
+            "    const entry = module.register ?? module.default;",
+            '    if (typeof entry === "function") await (entry as Register)(shell);',
+            "  }",
+            "}",
+            "",
+          ].join("\n"),
+        );
       const outDir = join(repository, EDGE_PUBLISH_SETTINGS.bundleDir, surface, version);
       if (request.dryRun !== true && request.bundle !== undefined && issues.length === 0) {
         rmSync(join(repository, EDGE_PUBLISH_SETTINGS.bundleDir, surface), {
