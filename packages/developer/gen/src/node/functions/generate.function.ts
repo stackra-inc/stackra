@@ -36,11 +36,13 @@
  *           `runtime_output_ignored`.
  *           A service's full run also refuses a job queue its `runway.yaml` leaves out of an environment
  *           (`queue_unprovisioned`, STA-1727).
- *           Exactly one service of the app owns the probe routes (`GET /healthz`, `GET /readyz`; `probeOwnership`:
- *           the only service, else the first in `pnpm-workspace.yaml`'s declared order, or the one the root runway's
- *           `probes.service` names): its IR gets `probes: true`, so its Encore API file writes the two endpoints; a
- *           service's full run refuses a `probes.service` that names no service of the app (`probe_service_unknown`,
- *           STA-3274).
+ *           Each app's probe routes (`GET /healthz`, `GET /readyz`; `probeOwnership`) have one owner: a standalone
+ *           service always owns its own; inside a host app, the first member, or the one the root runway's
+ *           `probes.service` names. The owner's IR gets `probes: true`, so its Encore API file writes the two
+ *           endpoints. A service's full run refuses a `probes.service` that names no single host-app member
+ *           (`probe_service_unknown`, `probe_service_ambiguous`), and the owner's run refuses another route of its
+ *           host app on a probe path (`probe_path_taken`, `probePathsInHost`; its own routes are `checkProbePaths`'),
+ *           STA-3274.
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
  *           stackra-248) and removes any `.sql` file there it did not produce; `--check` reports a stale, missing or
  *           leftover one. It locks them in the `migrations` section of `stackra.manifest.json` (each id and SHA-256,
@@ -106,6 +108,7 @@ import { discoverMember } from "#node/functions/discover-member.function";
 import { encoreApp } from "#node/functions/encore-app.function";
 import { encoreOutputIgnored } from "#node/functions/encore-output-ignored.function";
 import { probeOwnership } from "#node/functions/probe-ownership.function";
+import { probePathsInHost } from "#node/functions/probe-paths-in-host.function";
 import { filesUnder } from "#node/functions/files-under.function";
 import { generateDocsSite } from "#node/functions/generate-docs-site.function";
 import { hasE2ePages } from "#node/functions/has-e2e-pages.function";
@@ -521,6 +524,10 @@ export async function generate(
     ...queues,
     // A root runway `probes.service` that names no service of the app: no service would answer /readyz (STA-3274).
     ...(encoreService ? (probes.found?.errors ?? []) : []),
+    // Another route of the host app on /healthz or /readyz, beside the owner's probe routes (STA-3274).
+    ...(host && encore.host !== undefined && probes.found?.owns === true
+      ? probePathsInHost(root, encore.host)
+      : []),
   ];
   // A service's manifest takes this run's migration lock, in apply order; with no migration it has no section.
   const manifestFiles =
