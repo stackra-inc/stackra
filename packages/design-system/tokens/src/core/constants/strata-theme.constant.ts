@@ -9,7 +9,9 @@
  *          is derived from its oklch value (`oklchToHex`), never typed, so the two cannot disagree.
  * Boundary: data only, and opt-in: an app imports `themes/strata/web.css` or builds on `STRATA_THEME`; the stackra theme
  *          is unchanged (ADR 0537 decision 10, 0.34). It is written as a full theme, not as a patch over
- *          `STACKRA_THEME`, so the 0.35 release can move these values into the default theme without a loop. What
+ *          `STACKRA_THEME`, so the 0.35 release can move these values into the default theme without a loop; the
+ *          blocks both themes hold at one value are neutral constants each imports (`SHARED_THEME_BLOCKS`,
+ *          `accessibilityModes`), never the other theme. What
  *          ADR 0537 leaves out keeps the stackra theme's value (status colours, the steel accent and its hover and
  *          pressed steps, the link's achromatic reading, the champagne core of ADR 0520, the banners, the charts, the
  *          fonts, the spacing and the haptics); the theme's test holds each of those to the stackra theme. The theme
@@ -24,16 +26,16 @@
  *          (decisions 8 and 9).
  */
 import type { ColorToken } from "#contracts/types/color-token.type";
-import { FIELD_BORDER_WIDTH } from "#core/constants/field-border-width.constant";
+import { SHARED_THEME_BLOCKS as SHARED } from "#core/constants/shared-theme-blocks.constant";
+import { accessibilityModes } from "#core/functions/accessibility-modes.function";
 import { defineTheme } from "#core/functions/define-theme.function";
+import { oklchColour as color } from "#core/functions/oklch-colour.function";
 import { oklchToHex } from "#core/functions/oklch-to-hex.function";
 
-const color = (light: string, dark: string): ColorToken => ({
-  light,
-  dark,
-  hexLight: oklchToHex(light),
-  hexDark: oklchToHex(dark),
-});
+// What ADR 0537 leaves at the stackra theme's values comes from SHARED_THEME_BLOCKS and `accessibilityModes`, which
+// both themes import (palette head and tail, the champagne core, status colours, fonts, the display style, the type
+// scale, the layout frame, spacing, radius, motion cues, haptics, materials, icon stroke); this file never imports
+// `STACKRA_THEME`.
 
 /** A colour that is solid in light and clear in dark: the dark field takes the ground it sits on. */
 const clearInDark = (light: string): ColorToken => ({
@@ -44,18 +46,13 @@ const clearInDark = (light: string): ColorToken => ({
 });
 
 const WHITE = "oklch(1 0 0)";
-const GRAPHITE_700 = "oklch(0.38 0.009 248)";
 const INK_VALUE = "oklch(0.158 0.005 248)";
 
 // Strata's text: ink in light, a warm paper at hue 122 in dark (ADR 0537 decision 2).
 const FOREGROUND = color(INK_VALUE, "oklch(0.96 0.004 122)");
-// The stackra theme's paper and ink, for the roles ADR 0537 leaves at their values (the steel accent's label, the core's
-// label, the signal): they sit on the steel and the champagne, not on Strata's ground.
-const INK = color(INK_VALUE, INK_VALUE);
-const PAPER = color("oklch(0.972 0.004 122)", "oklch(0.972 0.004 122)");
+// The stackra theme's paper on ink, for the roles ADR 0537 leaves at their values (the steel accent's label): it sits on
+// the steel, not on Strata's ground.
 const INVERSE = color("oklch(0.972 0.004 122)", INK_VALUE);
-const STACKRA_FOREGROUND = color(INK_VALUE, "oklch(0.972 0.004 122)");
-const ON_STATUS = color("oklch(1 0 0)", INK_VALUE);
 // The warm greys (decision 2): light surfaces at hue 100, dark ones at hue 95 stepping 0.1, 0.14 and 0.18 above true
 // black, so champagne reads as the same family.
 const SURFACE_TERTIARY = color("oklch(0.95 0.003 100)", "oklch(0.18 0.004 95)");
@@ -65,7 +62,11 @@ const LABEL = color("oklch(0.5 0.01 250)", "oklch(0.61 0.006 95)");
 // ADR 0463: the steel accent stays for the accent status tone and the progress dots.
 const ACCENT = color("oklch(0.546 0.03 252)", "oklch(0.77 0.03 252)");
 // ADR 0520: `focus` is the champagne core's strong step (#5E4608 in light, #E2D8AF in dark), unchanged.
-const CORE_STRONG = color("oklch(0.41 0.08 85)", "oklch(0.88 0.055 96)");
+const CORE_STRONG = SHARED.corePalette["core-strong"];
+// The material levels drawn flat: a rim, an inner depth or a specular of zero in both schemes.
+const FLAT = { light: 0, dark: 0 } as const;
+// ADR 0320's levels as the stackra theme sets them (MATERIAL_LEVELS), which Strata draws flat below.
+const LEVELS = SHARED.materials.levels;
 
 // One spring per settling time (critically damped, damping ratio 1.003 and 1.007: no overshoot). `springCurve` settles
 // them in 140 and 160ms, the durations of ADR 0537 decision 6 for a small and a larger move.
@@ -97,12 +98,7 @@ export const STRATA_THEME = defineTheme({
     "default-foreground": FOREGROUND,
     accent: ACCENT,
     "accent-foreground": INVERSE,
-    success: color("oklch(0.5 0.13 135)", "oklch(0.72 0.15 135)"),
-    "success-foreground": ON_STATUS,
-    warning: color("oklch(0.55 0.15 47)", "oklch(0.72 0.17 47)"),
-    "warning-foreground": ON_STATUS,
-    danger: color("oklch(0.45 0.17 24)", "oklch(0.66 0.2 22)"),
-    "danger-foreground": ON_STATUS,
+    ...SHARED.statusColours,
     // A hairline field on the ground: white in light and clear in dark, where it takes the surface under it.
     "field-background": clearInDark(WHITE),
     "field-foreground": FOREGROUND,
@@ -121,23 +117,7 @@ export const STRATA_THEME = defineTheme({
     backdrop: color("oklch(0.158 0.005 248 / 0.4)", "oklch(0 0 0 / 0.7)"),
   },
   palette: {
-    amber: color("oklch(0.83 0.15 82)", "oklch(0.83 0.15 82)"),
-    ink: INK,
-    paper: PAPER,
-    white: color(WHITE, WHITE),
-    steel: color("oklch(0.931 0.012 248)", "oklch(0.931 0.012 248)"),
-    "steel-deep": color("oklch(0.24 0.015 248.4)", "oklch(0.24 0.015 248.4)"),
-    "stk-tile": color("oklch(1 0 89.9)", "oklch(0.234 0.007 258.4)"),
-    "stk-tile-line": color("oklch(0.839 0.007 124.5)", "oklch(0.35 0.009 248.1)"),
-    "stk-ink": color("oklch(0.24 0.015 248.4)", "oklch(0.931 0.012 248)"),
-    "graphite-100": color("oklch(0.925 0.006 248)", "oklch(0.925 0.006 248)"),
-    "graphite-200": color("oklch(0.87 0.007 248)", "oklch(0.87 0.007 248)"),
-    "graphite-300": color("oklch(0.8 0.008 248)", "oklch(0.8 0.008 248)"),
-    "graphite-700": color(GRAPHITE_700, GRAPHITE_700),
-    "graphite-800": color("oklch(0.3 0.009 248)", "oklch(0.3 0.009 248)"),
-    "graphite-900": color("oklch(0.265 0.008 248)", "oklch(0.265 0.008 248)"),
-    "accent-hover": color("oklch(0.5 0.03 252)", "oklch(0.72 0.03 252)"),
-    "accent-pressed": color("oklch(0.45 0.03 252)", "oklch(0.67 0.03 252)"),
+    ...SHARED.brandPalette,
     // The soft accent is a neutral surface grey with the foreground on it, not steel (ADR 0537 decision 2): the selected
     // row, the quiet button and the tray read it.
     "accent-soft": color("oklch(0.965 0.004 100)", "oklch(0.14 0.003 95)"),
@@ -150,52 +130,17 @@ export const STRATA_THEME = defineTheme({
     "action-pressed": color("oklch(0.34 0.006 248)", "oklch(0.78 0.052 96)"),
     "action-foreground": color("oklch(0.985 0.002 100)", "oklch(0 0 0)"),
     // ADR 0520 (brand rules §39): the six core roles are never retuned; `core` is for large display text and art only.
-    core: color("oklch(0.63 0.085 85)", "oklch(0.88 0.055 96)"),
-    "core-strong": CORE_STRONG,
-    "core-hover": color("oklch(0.37 0.074 85)", "oklch(0.83 0.055 96)"),
-    "core-pressed": color("oklch(0.33 0.066 85)", "oklch(0.78 0.052 96)"),
-    "core-soft": color("oklch(0.95 0.02 85)", "oklch(0.29 0.02 96)"),
-    "core-foreground": INVERSE,
-    signal: STACKRA_FOREGROUND,
-    "signal-foreground": INVERSE,
-    "amber-strong": color("oklch(0.47 0.095 75)", "oklch(0.83 0.15 82)"),
-    "warning-hover": color("oklch(0.5 0.15 47)", "oklch(0.67 0.17 47)"),
-    "banner-sandbox": color("oklch(0.5 0.08 190)", "oklch(0.72 0.11 190)"),
-    "banner-sandbox-foreground": ON_STATUS,
-    "banner-staging": color("oklch(0.5 0.16 300)", "oklch(0.72 0.13 300)"),
-    "banner-staging-foreground": ON_STATUS,
-    "banner-acting-as": color("oklch(0.5 0.17 350)", "oklch(0.72 0.15 350)"),
-    "banner-acting-as-foreground": ON_STATUS,
-    "chart-1": color("oklch(0.5 0.13 252)", "oklch(0.7 0.12 252)"),
-    "chart-2": color("oklch(0.64 0.11 185)", "oklch(0.86 0.11 185)"),
-    "chart-3": color("oklch(0.4 0.15 300)", "oklch(0.6 0.17 300)"),
-    "chart-4": color("oklch(0.65 0.15 55)", "oklch(0.8 0.14 60)"),
-    "chart-5": color("oklch(0.54 0.18 355)", "oklch(0.68 0.17 355)"),
-    "tamo-glow-start": color("oklch(0.915 0.04 188.7)", "oklch(0.423 0.073 192.1)"),
-    "tamo-glow-mid": color("oklch(0.661 0.114 191.8)", "oklch(0.661 0.114 191.8)"),
-    "tamo-glow-end": color("oklch(0.423 0.073 192.1)", "oklch(0.756 0.116 191.4)"),
-    "tamo-shimmer": color("oklch(0.986 0.008 186.9)", "oklch(0.756 0.116 191.4)"),
-    "tamo-mark": color("oklch(0.661 0.114 191.8)", "oklch(0.661 0.114 191.8)"),
-    "tamo-mark-eyes": color("oklch(0.229 0.03 191.6)", "oklch(0.229 0.03 191.6)"),
-    "tamo-name": color("oklch(0.423 0.073 192.1)", "oklch(0.756 0.116 191.4)"),
+    ...SHARED.corePalette,
+    // The signal, the amber and warning steps, the banners, the chart set and Tamo keep the stackra theme's values.
+    ...SHARED.paletteRoles,
   },
-  fontFamily: {
-    sans: '"Geist", ui-sans-serif, system-ui, sans-serif',
-    mono: '"Geist Mono", ui-monospace, "SFMono-Regular", "Menlo", monospace',
-    arabic: '"IBM Plex Sans Arabic", "Geist", system-ui, "Segoe UI", "Tahoma", sans-serif',
-  },
+  fontFamily: SHARED.fontFamily,
   // ADR 0537 decision 4: interface text 13/20, reading text 14/20, captions 12/16, headings 24, 20, 16, 14, 13 and 13px.
   // The Arabic twins are one pixel and 0.2 of line height above their Latin style (ADR 0303 decision 9). `display` is
   // the marketing size and stays the stackra theme's, and the `label` style is the mono label (11px, uppercase at
   // 0.04em, which the line look's rules set).
   typography: {
-    display: {
-      weight: 600,
-      size: "56px",
-      lineHeight: "1.05",
-      family: "display",
-      letterSpacing: "-0.035em",
-    },
+    display: SHARED.displayText,
     h1: {
       weight: 600,
       size: "24px",
@@ -336,34 +281,11 @@ export const STRATA_THEME = defineTheme({
   // the line look sets in mono. The interface steps (13px) are drawn by the line look's component rules, not by moving
   // the scale, so a utility keeps its meaning.
   typeScale: {
+    ...SHARED.typeScale,
     sizes: {
-      "3xs": { size: "0.625rem", lineHeight: "1.4" },
-      "2xs": { size: "0.6875rem", lineHeight: "1.4" },
-      xs: { size: "0.75rem", lineHeight: "1.3333" },
-      code: { size: "0.8125rem", lineHeight: "1.5" },
-      sm: { size: "0.875rem", lineHeight: "1.4286" },
-      base: { size: "1rem", lineHeight: "1.5" },
-      lg: { size: "1.125rem", lineHeight: "1.5556" },
-      xl: { size: "1.25rem", lineHeight: "1.4" },
-      "2xl": { size: "1.5rem", lineHeight: "1.3333" },
-      "3xl": { size: "1.875rem", lineHeight: "1.2" },
-      "4xl": { size: "2.25rem", lineHeight: "1.1111" },
-      "5xl": { size: "3rem", lineHeight: "1" },
-      "6xl": { size: "3.75rem", lineHeight: "1" },
+      ...SHARED.typeScale.sizes,
       metric: { size: "1.25rem", lineHeight: "1.4", weight: 500, tracking: "-0.02em" },
     },
-    weights: { light: 300, normal: 400, medium: 500, semibold: 600, bold: 700 },
-    tracking: {
-      tighter: "-0.05em",
-      tight: "-0.025em",
-      normal: "0em",
-      wide: "0.025em",
-      wider: "0.05em",
-      widest: "0.1em",
-    },
-    leading: { tight: "1.25", snug: "1.375", normal: "1.5", relaxed: "1.625", loose: "2" },
-    numeric: "tabular-nums",
-    arabic: { scale: 1, leading: 0 },
   },
   layout: {
     // The line look (ADR 0537 decision 5): the theme stylesheet writes the line rules, which are empty until steps 5 and 6.
@@ -375,98 +297,36 @@ export const STRATA_THEME = defineTheme({
       md: "calc(var(--spacing) * 8)",
       lg: "calc(var(--spacing) * 10)",
     },
-    iconSize: { sm: "1rem", md: "1.25rem", lg: "1.5rem" },
-    touchTarget: "24px",
-    page: { padding: "1.5rem", gutter: "1rem", contentMaxWidth: "80rem" },
-    breakpoints: { sm: "40rem", md: "48rem", lg: "64rem", xl: "80rem", "2xl": "96rem" },
-    borderWidth: "1px",
-    fieldBorderWidth: FIELD_BORDER_WIDTH,
-    cornerShape: "round",
-    vibrant: false,
-    cursor: "pointer",
-    // The shimmer is a gradient and ADR 0537 rule 6 admits none; the prototype left it as it was, so it stays until the
-    // owner says (open question of STA-3196).
-    skeleton: "shimmer",
-    animations: true,
-    focusRing: { width: "2px", offset: "2px", style: "solid" },
-    state: { hover: "0.08", press: "0.12", focus: "0.12", selected: "0.16", drag: "0.16" },
+    // The skeleton stays the shimmer (a gradient, which ADR 0537 rule 6 admits none of) until the owner says (open
+    // question of STA-3196); LAYOUT_FRAME holds it with the rest of the shared frame.
+    ...SHARED.layoutFrame,
     opacity: { disabled: "0.45", dimmed: "0.5", muted: "0.6", subtle: "0.4" },
     sizes: {
       // A table header and a table row 32px, the app header 48px (decision 4).
       "table-header": "calc(var(--spacing) * 8)",
       "app-header": "calc(var(--spacing) * 12)",
-      "icon-tile": "calc(var(--spacing) * 9)",
-      "step-indicator": "calc(var(--spacing) * 8)",
-      "timeline-marker": "calc(var(--spacing) * 8)",
-      "action-bar": "calc(var(--spacing) * 11)",
-      readout: "8.75rem",
-      "drawer-sm": "25rem",
-      "drawer-md": "35rem",
-      "drawer-lg": "45rem",
-      "dialog-sm": "20rem",
-      "dialog-md": "28rem",
-      "dialog-lg": "36rem",
-      "dialog-max-height": "30rem",
-      panel: "22rem",
+      ...SHARED.panelSizes,
     },
-    zIndex: {
-      behind: "-1",
-      pinned: "2",
-      raised: "10",
-      sticky: "20",
-      dock: "30",
-      float: "40",
-      overlay: "50",
-      toast: "60",
-      tooltip: "70",
-    },
+    zIndex: SHARED.zIndex,
     // The derived tokens the library computes on the root. The sidebar sits on the ground (decision 5), and the selection
     // is a neutral surface with the foreground on it (decision 2); the rest are the stackra theme's.
     regions: {
       sidebar: "background",
       "sidebar-foreground": "foreground",
-      tray: "surface-secondary",
-      "tray-body": "surface",
-      scrim: "backdrop",
-      "level-0": "background",
-      "level-1": "surface",
-      "level-2": "surface-secondary",
-      "level-3": "surface-tertiary",
-      "level-4": "overlay",
+      ...SHARED.levelRegions,
       selection: "surface-secondary",
       "selection-foreground": "foreground",
       "chart-single": "accent",
     },
   },
   locale: { mirrorIcons: true, digits: "latn" },
-  spacing: {
-    "1": "4px",
-    "2": "8px",
-    "3": "12px",
-    "4": "16px",
-    "5": "20px",
-    "6": "24px",
-    "8": "32px",
-    "10": "40px",
-    "12": "48px",
-    "16": "64px",
-    "18": "72px",
-    "20": "80px",
-  },
+  spacing: SHARED.spacing,
   // Corners (decision 4): controls and tooltips follow the field radius (4px) and containers twice it (8px), both the
   // renderer's own roles; chips and badges are 4px square tags (the small 2px size is the line look's rule); avatars stay
   // round, which is the default pill.
   radius: {
-    base: "0.25rem",
-    field: "var(--radius)",
-    steps: {
-      sm: "2px",
-      lg: "6px",
-      full: "9999px",
-      "app-tile": "21.875%",
-      chip: "4px",
-      badge: "4px",
-    },
+    ...SHARED.radius,
+    steps: { ...SHARED.radius.steps, chip: "4px", badge: "4px" },
   },
   // Surfaces are a one-pixel ring and no drop shadow; only overlays carry one soft shadow (decisions 2 and 5).
   shadows: {
@@ -491,14 +351,7 @@ export const STRATA_THEME = defineTheme({
     base: { duration: "160ms", easing: "ease-out" },
     slow: { duration: "160ms", easing: "ease-out" },
     indicator: { duration: "160ms", easing: "ease-out" },
-    blink: { duration: "1000ms", easing: "steps(1)" },
-    floor: { duration: "80ms", easing: "steps(1)" },
-    pulse: { duration: "1200ms", easing: "ease-in-out" },
-    emphasis: { duration: "600ms", easing: "ease-in-out" },
-    hold: { duration: "1500ms", easing: "linear" },
-    "hover-open": { duration: "500ms", easing: "linear" },
-    "hover-close": { duration: "200ms", easing: "linear" },
-    count: { duration: "900ms", easing: "ease-out" },
+    ...SHARED.motionCues,
     reveal: { duration: "160ms", easing: "ease-out" },
     stagger: { duration: "40ms", easing: "linear" },
     slower: { duration: "160ms", easing: "ease-out" },
@@ -531,96 +384,25 @@ export const STRATA_THEME = defineTheme({
     pressScale: 1,
     enterDistance: "8px",
   },
-  haptics: {
-    selection: "selection",
-    light: "impact-light",
-    impact: "impact-light",
-    medium: "impact-medium",
-    rigid: "impact-rigid",
-    success: "notification-success",
-    warning: "notification-warning",
-    error: "notification-error",
-  },
+  haptics: SHARED.haptics,
   // ADR 0501, accessibility modes, as the stackra theme sets them; the focus ring in more contrast is Strata's text.
-  accessibility: {
-    contrast: {
-      muted: color("oklch(0.36 0.01 250)", "oklch(0.86 0.006 250)"),
-      "field-placeholder": color("oklch(0.36 0.01 250)", "oklch(0.86 0.006 250)"),
-      "field-border": color("oklch(0.3 0.008 250)", "oklch(0.86 0.006 250)"),
-      border: color("oklch(0.3 0.008 250)", "oklch(0.86 0.006 250)"),
-      separator: color("oklch(0.45 0.008 250)", "oklch(0.7 0.008 250)"),
-      focus: FOREGROUND,
-    },
-    textScales: { large: 1.125, larger: 1.25, largest: 1.5 },
-    chartSafe: [
-      color("oklch(0.532 0.131 244)", "oklch(0.735 0.117 236.2)"),
-      color("oklch(0.6 0.13 70)", "oklch(0.753 0.158 76.8)"),
-      color("oklch(0.55 0.115 165.5)", "oklch(0.62 0.13 165.5)"),
-      color("oklch(0.56 0.13 346.3)", "oklch(0.679 0.118 346.3)"),
-      color("oklch(0.58 0.17 45)", "oklch(0.902 0.172 105)"),
-    ],
-  },
+  accessibility: accessibilityModes(FOREGROUND),
   // ADR 0320's levels as the stackra theme sets them, drawn flat: no rim, no specular and no inner depth (the plan's
   // "material rim and specular 0"). The levels stay the opt-in glass for a product that asks for it; product UI is solid.
   materials: {
+    ...SHARED.materials,
+    // Each level keeps its fill, blur and saturation; the rim, the specular and the inner depth are zero (FLAT).
     levels: {
-      "ultra-thin": {
-        fill: { light: 0.4, dark: 0.45 },
-        blur: "8px",
-        saturation: 1.8,
-        edge: { light: 0.08, dark: 0.1 },
-        rim: { light: 0, dark: 0 },
-        vibrancy: ["glyph"],
-      },
-      thin: {
-        fill: { light: 0.6, dark: 0.62 },
-        blur: "12px",
-        saturation: 1.6,
-        vibrancy: ["glyph"],
-      },
-      regular: {
-        fill: { light: 0.78, dark: 0.8 },
-        blur: "20px",
-        saturation: 1.6,
-        elevation: "raised",
-        vibrancy: ["primary", "glyph"],
-      },
-      thick: {
-        fill: { light: 0.9, dark: 0.92 },
-        blur: "28px",
-        saturation: 1.4,
-        elevation: "raised",
-        vibrancy: ["primary", "secondary", "tertiary", "glyph"],
-      },
+      ...LEVELS,
+      "ultra-thin": { ...LEVELS["ultra-thin"], rim: FLAT },
       glass: {
-        fill: { light: 0.78, dark: 0.8 },
-        blur: "24px",
-        saturation: 1.8,
-        tint: 0.04,
-        brightness: 1.04,
-        edge: { light: 0.08, dark: 0.14 },
-        rim: { light: 0, dark: 0 },
+        ...LEVELS.glass,
+        rim: FLAT,
         specular: 0,
-        innerDepth: { y: "1px", blur: "2px", alpha: { light: 0, dark: 0 } },
-        elevation: "floating",
-        vibrancy: ["primary", "glyph"],
+        innerDepth: { y: "1px", blur: "2px", alpha: FLAT },
       },
-      "glass-clear": {
-        fill: { light: 0, dark: 0 },
-        blur: "6px",
-        saturation: 1.8,
-        tintSource: "none",
-        edge: { light: 0.14, dark: 0.14 },
-        rim: { light: 0, dark: 0 },
-        specular: 0,
-        dim: 0.35,
-        vibrancy: ["glyph", "on-media"],
-      },
+      "glass-clear": { ...LEVELS["glass-clear"], rim: FLAT, specular: 0 },
     },
-    edge: { light: 0.1, dark: 0.12 },
-    highlight: { light: 0.7, dark: 0.09 },
-    family: "studio",
-    defaultMode: "solid",
   },
-  iconStroke: { "400": 1.5, "500": 1.75, "600": 2, "700": 2 },
+  iconStroke: SHARED.iconStroke,
 });
