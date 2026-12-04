@@ -14,11 +14,12 @@
  *          `runtime_output_ignored`.
  *          Each case's workspace is removed after it, so no case leaves a file behind, the dangling `broken.ts` link
  *          among them (`stackra validate` crashed with ENOENT on it when it ran after the tests, STA-3274).
- * Boundary: test only; copies the golden inputs to a fresh `mkdtempSync` folder under `.cache/encore-host-app/`
- *           (gitignored; under gen, not the system temp folder, so the copy still resolves types through gen's own
- *           `node_modules`) and runs gen there; the ignore case runs `git init` in its own copy. The folder is
- *           cleared before the first case and every workspace is removed after its case, the repository's temp-folder
- *           pattern (`mkdtempSync` with `afterEach` and `rmSync`).
+ * Boundary: test only; copies the golden inputs to a fresh `mkdtempSync` workspace inside this run's own
+ *           `mkdtempSync` folder under `.cache/encore-host-app/` (gitignored; under gen, not the system temp folder, so
+ *           the copy still resolves types through gen's own `node_modules`) and runs gen there; the ignore case runs
+ *           `git init` in its own copy. Every workspace is removed after its case and the run's folder after the last
+ *           case, the repository's temp-folder pattern (`mkdtempSync` with `afterEach` and `rmSync`). Nothing outside
+ *           this run's folder is touched, so two runs on one checkout never delete each other's workspaces.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-11-30); ADR 0294 (decision 22: `--check`);
  *                     STA-2932; plan item V2 (A6).
@@ -39,7 +40,7 @@ import {
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeAll, describe, expect, it } from "@stackra/testing";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "@stackra/testing";
 
 import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { generate } from "#node/functions/generate.function";
@@ -48,17 +49,24 @@ import { generate } from "#node/functions/generate.function";
 const GOLDEN = fileURLToPath(new URL("../../../__golden__/", import.meta.url));
 const CACHE = fileURLToPath(new URL("../../../.cache/encore-host-app/", import.meta.url));
 
+/** This run's own folder under `CACHE` (`beforeAll`), so a second run on the checkout never shares it. */
+let runFolder = "";
+
 /** The workspaces the running case wrote, each removed after it (`afterEach` below). */
 const workspaces: string[] = [];
 
-// A run stopped half-way (or one from before this cleanup) may have left workspaces: start from an empty folder.
 beforeAll(() => {
-  rmSync(CACHE, { recursive: true, force: true });
+  mkdirSync(CACHE, { recursive: true });
+  runFolder = mkdtempSync(join(CACHE, "run-"));
 });
 
-// Every case removes what it wrote, its links included, so nothing under `.cache/` outlives the run.
+// Every case removes what it wrote, its links included, so nothing of this run outlives it.
 afterEach(() => {
   for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
+});
+
+afterAll(() => {
+  rmSync(runFolder, { recursive: true, force: true });
 });
 
 /** Every file under `root`, relative and `/`-separated. */
@@ -87,9 +95,8 @@ function copyInput(fixture: string, target: string): void {
 
 /** A fresh workspace with the shop inside the existing app `services/`; returns the shop's root. */
 function hostedShop(): string {
-  mkdirSync(CACHE, { recursive: true });
-  // A fresh folder per call, so cases never share one; recorded for the `afterEach` removal.
-  const workspace = mkdtempSync(join(CACHE, "workspace-"));
+  // A fresh folder per call inside this run's, so cases never share one; recorded for the `afterEach` removal.
+  const workspace = mkdtempSync(join(runFolder, "workspace-"));
   workspaces.push(workspace);
   copyInput("service", workspace);
   copyInput("encore-host-app", workspace);
@@ -257,6 +264,6 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
   // Runs last (vitest keeps a file's order): every earlier case's workspace, the dangling link among them, is gone, so
   // a `stackra validate` after the tests walks no broken link (STA-3274).
   it("leaves no workspace of an earlier case behind", () => {
-    expect(existsSync(CACHE) ? readdirSync(CACHE) : []).toEqual([]);
+    expect(readdirSync(runFolder)).toEqual([]);
   });
 });
