@@ -3,7 +3,7 @@
  * Purpose: hold `stackra create`'s pure parts to their contract: a profile writes only its paths and overlays, less
  *          its `exclude` globs, the
  *          rename list and the catalog pin apply, the starter's own files never reach the app, a malformed manifest or
- *          an unknown profile is refused; the gen tree groups by member and kind; a starter's files describe the
+ *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the gen tree groups by member and kind; a starter's files describe the
  *          doctor workspace of the app they make.
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
@@ -108,6 +108,49 @@ test("the rename list, the catalog pin and the registry line apply; binary files
     files.get("services/example/assets/logo.png"),
     new Uint8Array([137, 80, 78, 71, 0, 1, 2]),
   );
+});
+
+test("the rename is one pass: a name or scope that holds the placeholder comes out as itself (A14, L23)", () => {
+  // The template's own rule list: most specific first, and a last rule that turns every other `acme` into the key.
+  const manifest = `version: 1
+rename:
+  - from: "@figentra/acme-"
+    to: "{scope}/"
+  - from: "@acme/"
+    to: "{scope}/"
+  - from: acme-platform
+    to: "{name}"
+  - from: acme
+    to: "{key}"
+profiles:
+  minimal:
+    include: ["**"]
+`;
+  const files = starter({
+    "stackra.starter.yaml": manifest,
+    "README.md":
+      "# acme-platform\n\nTeam @acme/platform-team owns @figentra/acme-service-example (key acme).\n",
+  });
+  for (const [name, scope, key] of [
+    ["acme2-shop", "@acme2-shop", "acme2shop"],
+    ["acme2-shop", "@acme-labs", "acme2shop"],
+    ["9-acme-9", "@acme9", "9acme9"],
+  ] as const) {
+    const out = starterFiles(files, { ...options, name, scope });
+    assert.equal(JSON.parse(read(out, "package.json")).name, name);
+    assert.equal(
+      JSON.parse(read(out, "services/example/package.json")).name,
+      `${scope}/service-example`,
+    );
+    assert.match(
+      read(out, "runway.yaml"),
+      new RegExp(`project: ${name}\\nproduct:\\n {2}key: ${key}\\n`),
+    );
+    assert.equal(
+      read(out, "README.md"),
+      `# ${name}\n\nTeam ${scope}/platform-team owns ${scope}/service-example (key ${key}).\n`,
+    );
+  }
 });
 
 test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () => {
