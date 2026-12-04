@@ -123,6 +123,40 @@ describe("checkoutLine", () => {
     expect(existsSync(into)).toBe(false);
   });
 
+  it("checks a Stackra line out of @stackra at the exact pinned version", async () => {
+    const run = registry(["0.33.1", "0.34.0", "0.35.0"]);
+    const checkout = await checkoutLine({
+      line: "stackra/console@0",
+      scope: "@figentra",
+      into: join(root, "console"),
+      version: "0.34.0",
+      dryRun: true,
+      run,
+    });
+    expect(checkout.package).toBe("@stackra/stackra-console");
+    expect(checkout.version).toBe("0.34.0");
+    await expect(
+      checkoutLine({
+        line: "stackra/console@0",
+        scope: "@stackra",
+        into: join(root, "a"),
+        version: "0.9.9",
+        dryRun: true,
+        run,
+      }),
+    ).rejects.toThrow(RunwayUnresolvedError);
+    await expect(
+      checkoutLine({
+        line: "stackra/console@0",
+        scope: "@stackra",
+        into: join(root, "b"),
+        version: "1.0.0",
+        dryRun: true,
+        run,
+      }),
+    ).rejects.toThrow(RunwayInvalidError);
+  });
+
   it("copies a local checkout without its installs and native projects", async () => {
     const local = join(root, "os-mobile");
     for (const folder of ["node_modules/expo", "ios", "src/ios"])

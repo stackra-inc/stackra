@@ -2221,6 +2221,12 @@
         "content": {
           "$ref": "#/$defs/assetPath",
           "description": "A landing site's seed experience documents, imported once (ADR 0440)."
+        },
+        "delivery": {
+          "type": "string",
+          "enum": ["edge", "static"],
+          "description": "How the surface is served outside dev: from the edge (the default), or as a static site with its startup record beside it (ADR 0441, amended 2026-12-04).",
+          "examples": ["static"]
         }
       }
     },

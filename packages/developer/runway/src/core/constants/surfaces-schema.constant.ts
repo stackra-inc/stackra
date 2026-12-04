@@ -2,13 +2,15 @@
  * Stackra file contract:
  * Purpose: `SURFACES_SCHEMA`, the root runway's `surfaces`: per web surface (console, landing, till, portal, …) the
  *          shell line, an optional preset, the product packages it loads, its host or hosts (one canonical) and, for
- *          a landing site, the seed `content` under `assets/`; and `ops`, which holds only the product's declarative
- *          `contributes`.
+ *          a landing site, the seed `content` under `assets/`, and how it is delivered outside `dev` (`edge`, the
+ *          platform's edge Worker, or `static`, a static site with its startup record beside it); and `ops`, which
+ *          holds only the product's declarative `contributes`.
  * Boundary: internal; the root runway schema composes it. Strict per surface, so an unknown key fails. `ops` has no
  *           shell, packages or host: the OS ships the one ops console (D1) and a product only contributes to it.
  *           Building, publishing and the `host:` rows are the publish step's.
  * Runtime: isomorphic
- * Governing contract: ADR 0441 (decision 3), ADR 0436, ADR 0437 (D2: canonical host), app-shells sections 8.2 and
+ * Governing contract: ADR 0441 (decision 3; amendment of 2026-12-04: `delivery`, a Stackra line's surface may name
+ *                     no packages), ADR 0436, ADR 0437 (D2: canonical host), ADR 0515, app-shells sections 8.2 and
  *                     16 point 7.
  */
 import { z } from "zod";
@@ -35,6 +37,8 @@ const SURFACE = z.strictObject({
     )
     .optional(),
   content: ASSET_PATH_SCHEMA.optional(),
+  // ADR 0441 amendment of 2026-12-04: absent means the edge, as before; `static` is the self-host default (ADR 0515).
+  delivery: z.enum(["edge", "static"]).optional(),
 });
 
 /** Surface key to surface; `ops` holds only `contributes`. */
