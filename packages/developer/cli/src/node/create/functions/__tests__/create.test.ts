@@ -3,7 +3,8 @@
  * Purpose: hold `stackra create`'s pure parts to their contract: a profile writes only its paths and overlays, less
  *          its `exclude` globs, the
  *          rename list and the catalog pin apply, the starter's own files never reach the app, a malformed manifest or
- *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the gen tree groups by member and kind; a starter's files describe the
+ *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the
+ *          spelling list learns the app's words; the gen tree groups by member and kind; a starter's files describe the
  *          doctor workspace of the app they make.
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
@@ -151,6 +152,57 @@ profiles:
       `# ${name}\n\nTeam ${scope}/platform-team owns ${scope}/service-example (key ${key}).\n`,
     );
   }
+});
+
+test("the spelling list knows the app's name, key and a scope that is no dictionary word (A16, L22)", () => {
+  const cspell = [
+    "# the app's spelling",
+    'version: "0.2"',
+    "words:",
+    "  # Stackra vocabulary.",
+    "  - stackra",
+    "  # This app's name.",
+    "  - acme",
+    "  - acme-platform",
+    "  # This app's words.",
+    "  - allkeys",
+    "",
+  ].join("\n");
+  const manifest = MANIFEST.replace(
+    '  - from: "key: acme"\n    to: "key: {key}"\n',
+    '  - from: acme\n    to: "{key}"\n',
+  );
+  const files = starterFiles(
+    starter({ "stackra.starter.yaml": manifest, "cspell.config.yaml": cspell }),
+    { ...options, name: "northwind-field-ops", scope: "@zylo-k9" },
+  );
+  assert.equal(
+    read(files, "cspell.config.yaml"),
+    [
+      "# the app's spelling",
+      'version: "0.2"',
+      "words:",
+      "  # Stackra vocabulary.",
+      "  - stackra",
+      "  # This app's name.",
+      "  - northwindfieldops",
+      "  - northwind-field-ops",
+      "  - zylo-k9",
+      "  # This app's words.",
+      "  - allkeys",
+      "",
+    ].join("\n"),
+  );
+  // A scope the list already holds, in any case, is not added twice; a starter without the list is left alone.
+  const again = starterFiles(
+    starter({
+      "stackra.starter.yaml": manifest,
+      "cspell.config.yaml": cspell.replace("allkeys", "Zylo-K9"),
+    }),
+    { ...options, name: "northwind-field-ops", scope: "@zylo-k9" },
+  );
+  assert.equal(read(again, "cspell.config.yaml").match(/zylo-k9/gi)?.length, 1);
+  assert.equal(starterFiles(starter(), options).has("cspell.config.yaml"), false);
 });
 
 test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () => {
