@@ -576,11 +576,14 @@ Metro config sets `babelTransformerPath` to `@stackra/gen/metro-transformer`.
 
 ## Encore jobs and queues
 
-A service's full run writes `encore.app` at the member root, `{ "id": "", "lang": "typescript" }`, gitignored; the
+A service's full run writes `encore.app` at the member root, `{ "id": <app id>, "lang": "typescript" }`, gitignored; the
 Encore app root is the member, the generated services stay in `.stackra/encore/<svc>/` (ADR 0091 decision 2, amended
-2026-11-09). Gen reads no app id from the root runway: its engine block is removed in 0.34.0, and the id stays empty
-until a deploy writes the configured one into the commit it pushes. Any run refuses an `encore.app` at the repository root
-(`encore_app_stray`, ADR 0029): gen writes the only one (STA-1322).
+2026-11-09). The id is the root runway's
+`providers.encore.app` (the `runway.yaml` beside `pnpm-workspace.yaml`); without it gen refuses with
+`service_app_missing` rather than invent one. Any run refuses an `encore.app` at the repository root
+(`service_app_stray`, ADR 0029): gen writes the only one (STA-1322). The two codes were `encore_app_missing` and
+`encore_app_stray` before 0.34.0 (deprecated names: match both for one release); their text no longer names the
+runtime's vendor (plan item A48).
 
 ### A member of an existing Encore app
 
@@ -588,7 +591,7 @@ A service whose folder sits inside an existing Encore app, an `encore.app` in a 
 repository root (for example `services/encore.app` with members under `services/`), is a service of that app (ADR 0091,
 amendment of 2026-11-30; STA-2932). Its full run then:
 
-- writes no `encore.app`: the app's own file is the only one. A member-root
+- writes no `encore.app` and needs no `providers.encore.app`: the app's own file is the only one. A member-root
   `encore.app` an earlier run wrote is deleted (`--check` reports it); an authored one is refused as
   `encore_app_nested`.
 - writes the app's `tsconfig.json` block of `compilerOptions.paths` between two `// stackra gen:` comment lines: every

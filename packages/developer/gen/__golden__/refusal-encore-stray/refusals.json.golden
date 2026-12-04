@@ -1,7 +1,7 @@
 [
   {
     "member": "services/shop",
-    "code": "encore_app_stray",
+    "code": "service_app_stray",
     "file": "../../encore.app",
     "subject": "../../encore.app"
   }
