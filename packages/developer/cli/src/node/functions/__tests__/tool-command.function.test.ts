@@ -119,7 +119,7 @@ describe("toolCommand", () => {
     const { io, output } = captureIo();
     expect(await toolCommand("build", "Build").run({ ...context(), io })).toBe(0);
     expect(spawn).not.toHaveBeenCalled();
-    expect(output()).toContain("Encore builds a service at deploy");
+    expect(output()).toContain("the engine builds a service at deploy");
   });
 
   it("stops before the tool when gen refuses", async () => {
@@ -194,12 +194,18 @@ describe("toolCommand", () => {
     writeFileSync(join(root, ".stackra", "dev", "infra.json"), '{ "lane": 0, "optIn": [] }');
     writeFileSync(
       join(root, ".stackra", "dev-secrets.json"),
-      '{ "CACHE_VALKEY_URL": "redis://127.0.0.1:7000" }',
+      // A dev value cannot switch the engine's telemetry back on: the engine's own variables win.
+      '{ "CACHE_VALKEY_URL": "redis://127.0.0.1:7000", "DISABLE_ENCORE_TELEMETRY": "0" }',
     );
     writeFileSync(join(member, "stackra.config.ts"), "export default defineService({});\n");
     writeFileSync(
       join(member, "stackra.manifest.json"),
-      JSON.stringify({ env: [{ name: "CACHE_VALKEY_URL", kind: "secret", required: false }] }),
+      JSON.stringify({
+        env: [
+          { name: "CACHE_VALKEY_URL", kind: "secret", required: false },
+          { name: "DISABLE_ENCORE_TELEMETRY", kind: "secret", required: false },
+        ],
+      }),
     );
     expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: member })).toBe(0);
     expect(spawn).toHaveBeenCalledWith(

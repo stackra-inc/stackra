@@ -30,7 +30,11 @@ export class EngineVersionMismatchError extends Error {
   constructor(expected: string, actual: string, source: string) {
     super(
       `this Stackra runs engine ${expected} exactly, but ${source} is ${actual}: ` +
-        `make it ${expected}, or use the Stackra release that pins ${actual}`,
+        // The old key is fixed by moving to the new one, not by editing it in place.
+        (source.includes("stackra.encore")
+          ? `set stackra.engine to ${expected} and remove stackra.encore, `
+          : `make it ${expected}, `) +
+        `or use the Stackra release that pins ${actual}`,
     );
     this.name = "EngineVersionMismatchError";
     this.expected = expected;

@@ -3,8 +3,8 @@
  * Purpose: unit tests of `EncorePrepareCommand`: in a service folder it pins `encore.dev` to the default catalog's
  *          version, writes tsconfig `paths` from `imports` with no `baseUrl` (keeping the header comments, above the
  *          object or inside its braces), and a second
- *          run changes nothing; the root package.json's neutral `stackra.engine` key wins over the deprecated
- *          `stackra.encore` and the catalog (amendment items A49 and A56).
+ *          run changes nothing; the root package.json's neutral `stackra.engine` key wins over the catalog, the
+ *          deprecated `stackra.encore` still works, and two root keys that disagree are refused (STA-3270).
  * Boundary: test only; writes a temporary workspace.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (decision 2, amendment of 2026-11-09).
@@ -136,7 +136,7 @@ describe("EncorePrepareCommand", () => {
     );
   });
 
-  it("pins the version of the root's stackra.engine key, ahead of stackra.encore and the catalog", async () => {
+  it("pins the version of the root's stackra.engine key, ahead of the catalog, and refuses two keys that disagree", async () => {
     root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
     const service = join(root, "services/billing");
     mkdirSync(service, { recursive: true });
@@ -157,8 +157,19 @@ describe("EncorePrepareCommand", () => {
         }
       ).dependencies["encore.dev"];
 
-    pin({ engine: "1.58.10", encore: "1.58.9" });
+    pin({ engine: "1.58.10" });
     await runCommandForTest([EncorePrepareCommand], ["encore:prepare"], { cwd: service });
+    expect(pinned()).toBe("1.58.10");
+    // Two keys that disagree are refused, and the service is left as it was.
+    pin({ engine: "1.58.11", encore: "1.58.9" });
+    const refused = await runCommandForTest([EncorePrepareCommand], ["encore:prepare"], {
+      cwd: service,
+    });
+    expect(refused.exitCode).not.toBe(0);
+    // The error box wraps the line, so only its start is matched.
+    expect(`${refused.stdout}${refused.stderr}`).toMatch(
+      /stackra\.engine to 1\.58\.11 and stackra\.encore to/,
+    );
     expect(pinned()).toBe("1.58.10");
     // The deprecated key still works for one release.
     pin({ encore: "1.58.9" });

@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `prepareEncoreService(service, root)`, the fix-up for the two rules `stackra validate --repository` holds a
  *          service to for Encore to build its app at the member root: `dependencies.encore.dev` becomes the reference
- *          literal version (the root package.json's neutral `stackra.engine` key first, `appEnginePin`, then
- *          `encoreReferenceVersion`: the deprecated `stackra.encore` key, else the default catalog), and tsconfig.json gets `paths` with each package.json `imports`
+ *          literal version (`encoreReferenceVersion`, the shared resolver: the root package.json's neutral
+ *          `stackra.engine`, else the deprecated `stackra.encore`, else the default catalog), and tsconfig.json gets `paths` with each package.json `imports`
  *          key and its first target (`pathsOfImports`: Encore reads no further), resolved from the tsconfig's own
  *          folder (no `baseUrl`, which TypeScript 7 removed; an existing one is deleted). Encore's own
  *          `"~encore/*": ["./encore.gen/*"]` (`ENCORE_GEN_PATHS`) is kept when the tsconfig has it (STA-2934).
@@ -24,26 +24,23 @@ import {
   readJsonc,
 } from "@stackra/repo-checks/node";
 
-import { appEnginePin } from "#node/engine/functions/app-engine-pin.function";
-
 /**
  * Prepare one service for Encore.
  *
  * @param service - the service member directory.
  * @param root - the workspace root, whose package.json (`stackra.engine`, or the deprecated `stackra.encore`) or
  *               `pnpm-workspace.yaml` names the version.
- * @throws Error when neither names an `encore.dev` version, or the service has no package.json.
+ * @throws Error when nothing names an engine version, when the two root keys disagree, or when the service has no
+ *         package.json.
  * @example
  * prepareEncoreService("/repo/services/orders", "/repo"); // ["package.json", "tsconfig.json"]
  */
 export function prepareEncoreService(service: string, root: string): readonly string[] {
   const maybe = (name: string): string | undefined =>
     existsSync(join(root, name)) ? readFileSync(join(root, name), "utf8") : undefined;
-  // The neutral key wins when both are set (amendment items A49 class 2 and A56); `stackra.encore` is read for one
-  // more release through `encoreReferenceVersion`, which also falls back to the default catalog.
-  const version =
-    appEnginePin(maybe("package.json"))?.version ??
-    encoreReferenceVersion(maybe("package.json"), maybe("pnpm-workspace.yaml"));
+  // The same resolver `validate --repository` uses, so the two commands never disagree; it refuses two root keys
+  // that name different versions.
+  const version = encoreReferenceVersion(maybe("package.json"), maybe("pnpm-workspace.yaml"));
   if (version === undefined)
     throw new Error(
       "no engine reference version: set the root package.json stackra.engine (or the default catalog's encore.dev)",

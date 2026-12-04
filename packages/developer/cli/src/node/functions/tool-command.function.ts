@@ -31,6 +31,7 @@ import { watchDocsSite } from "@stackra/gen/node";
 import { devInfraEnv } from "#node/dev-infra/functions/dev-infra-env.function";
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
 import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
+import { ENGINE_ENV } from "#node/engine/constants/engine-env.constant";
 import { checkAppEnginePin } from "#node/engine/functions/check-app-engine-pin.function";
 import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
@@ -113,13 +114,13 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         return 0;
       }
       if (task === "build" && member.layout === "service") {
-        io.out(`nothing to build in ${cwd}: Encore builds a service at deploy\n`);
+        io.out(`nothing to build in ${cwd}: the engine builds a service at deploy\n`);
         return 0;
       }
       // A service's dev run uses the pinned engine: refuse an app pinned to another version before anything starts,
       // then deliver it (a verified download on first use, the cache afterwards) so `resolveTool` finds it (V6, R16).
       if (task === "dev" && member.layout === "service") {
-        const deprecation = checkAppEnginePin(workspaceRoot(cwd));
+        const deprecation = checkAppEnginePin(workspaceRoot(cwd), undefined, cwd);
         if (deprecation !== undefined) io.err(`${deprecation}\n`);
         await deliverEngine({ log: (line) => io.err(`${line}\n`) });
       }
@@ -157,7 +158,12 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         const secrets = devSecretEnv(cwd);
         const infra = devInfraEnv(cwd, { ...process.env, ...tool.env, ...secrets });
         const issuer = await devIssuerEnv(cwd, member.layout, { ...process.env, ...tool.env });
-        return runProcess({ ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer } }, io);
+        // The engine's own variables (telemetry off) go last, so no dev value can switch them back.
+        const engine = member.layout === "service" ? ENGINE_ENV : {};
+        return runProcess(
+          { ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer, ...engine } },
+          io,
+        );
       }
       return runProcess(tool, io);
     },

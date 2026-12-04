@@ -66,6 +66,7 @@ export { checkMemberFiles } from "#node/functions/check-member-files.function";
 export { checkMemberMetadata } from "#node/functions/check-member-metadata.function";
 export { catalogEncoreVersion } from "#node/functions/catalog-encore-version.function";
 export { encoreReferenceVersion } from "#node/functions/encore-reference-version.function";
+export { engineReferencePin } from "#node/functions/engine-reference-pin.function";
 export { checkEncoreService } from "#node/functions/check-encore-service.function";
 export { pathsOfImports } from "#node/functions/paths-of-imports.function";
 export { checkMember } from "#node/functions/check-member.function";

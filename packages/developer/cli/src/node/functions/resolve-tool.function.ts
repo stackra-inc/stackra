@@ -169,7 +169,7 @@ export function resolveTool(
         // The engine's `run` in the member root, where encore.app is; it discovers the services gen wrote beside it.
         // Always the delivered, pinned engine with telemetry off, never a program on PATH (`engineRun`, V6).
         if (!existsSync(join(root, ENCORE_SERVICES_DIR)))
-          return refuse(`gen has not written the Encore services (${ENCORE_SERVICES_DIR})`);
+          return refuse(`gen has not written the service's engine app (${ENCORE_SERVICES_DIR})`);
         return engineRun(["run"], root);
       }
       if (layout !== "app") return refuse(`a ${layout} has nothing to serve`);
