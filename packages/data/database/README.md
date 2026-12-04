@@ -437,6 +437,14 @@ source is unchanged is skipped, so a seeder upserts by its `static ids`; `--agai
 same step after its records. No tenant is opened yet: a tenant-owned write is refused by row-level security until
 seeding runs inside the tenant's isolation context.
 
+Under `stackra dev` the same seeders also run at boot. Gen writes `#stackra/seeders`, the same list in the same order,
+and the service's boot imports it only when the running environment is `dev`, after the database connects (the engine
+has applied the migrations by then). `runDevSeeders` runs the `minimal` profile through `runSeeders`, prints one line per
+seeder (`ran` or `skipped ... (unchanged)`) and records `boot` as who ran it. A second boot skips every unchanged seeder
+and writes nothing. A failing seeder stops boot with an error that names it. In any other environment `runDevSeeders`
+refuses before it reads the ledger, so `test`, `preview`, `staging` and `production` never seed at boot; seed those with
+`stackra db seed --env <name>`. The seed entry passes boot `seed: false`, so the command runs only what it was asked for.
+
 ## Record visibility
 
 A declaring model's reads carry visibility conditions on top of row-level security, never instead of it (ADR 0333
