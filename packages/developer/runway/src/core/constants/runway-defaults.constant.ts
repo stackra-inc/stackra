@@ -7,13 +7,20 @@
  *          carries the same values as its `default`s, held to this table by a test. A template that writes the
  *          defaults out can test its file against this table, so the two cannot drift.
  * Boundary: data only. Values are self-hosted and need no vendor account: services go to `compose` (owner ruling 2),
- *           never to the engine's cloud, which has no preset. A default that changes what Runway already does
- *           for an absent key is not added: `tier` equals `environmentSizesOf`'s own fallback, and `deploy.on`, `ttl`
- *           and `data` are not read by Runway's code yet. An app's own facts (project, region, domain zone) have a
- *           level and no value. No engine block: the engine app key is retired in 0.34.0.
+ *           never to the engine's cloud, which has no preset. `tier` equals `environmentSizesOf`'s own fallback, and
+ *           `deploy.on`, `ttl` and `data` are not read by Runway's code yet, so those change nothing. Three dev
+ *           values DO change what an app that omits them gets (behaviour change in 0.34.0): `lanes.portStep` is now
+ *           100 where the readers fell back to 0 (so worktree ports move and the port check now covers lanes above
+ *           0), and `infra.gateway.port` 4000 and `dashboard` 9400 are now reserved (a member on either port fails
+ *           the port check). To keep the old behaviour, write `lanes: { portStep: 0 }` and move a member off 4000
+ *           and 9400 (or set the gateway ports to the ones it really uses). An app's own facts (project, region,
+ *           domain zone) have a level and no value. No engine block: it is removed in 0.34.0.
  * Runtime: isomorphic
  * Governing contract: ADR 0296; ADR 0170 (the environments); plan A42 (rulings 1 and 2 of 2026-12-04).
  */
+import { DEFAULT_HOSTING_PRESET } from "#core/constants/default-hosting-preset.constant";
+import { HOSTING_PRESETS } from "#core/constants/hosting-presets.constant";
+import { DeployKind } from "#core/enums/deploy-kind.enum";
 import { RunwayKeyLevel } from "#core/enums/runway-key-level.enum";
 import type { RunwayDefault } from "#core/types/runway-default.type";
 
@@ -39,7 +46,7 @@ export const RUNWAY_DEFAULTS: readonly RunwayDefault[] = Object.freeze([
   { path: ["project"], level: RunwayKeyLevel.Must },
   { path: ["product", "key"], level: RunwayKeyLevel.Recommended },
   // Self-hosting first (owner ruling 2); the engine's cloud is no preset (0.34.0).
-  { path: ["hosting"], level: RunwayKeyLevel.Recommended, value: "compose" },
+  { path: ["hosting"], level: RunwayKeyLevel.Recommended, value: DEFAULT_HOSTING_PRESET },
   // The engine's local API and its dev dashboard, as `stackra dev` serves them.
   ...each(["dev"], ["infra", "gateway", "port"], RunwayKeyLevel.Recommended, 4000),
   ...each(["dev"], ["infra", "gateway", "dashboard"], RunwayKeyLevel.Recommended, 9400),
@@ -49,7 +56,7 @@ export const RUNWAY_DEFAULTS: readonly RunwayDefault[] = Object.freeze([
   ...DEPLOYED.map((name) => ({
     path: ["environments", name, "destinations", "services"],
     level: RunwayKeyLevel.Must,
-    value: "compose",
+    value: HOSTING_PRESETS[DEFAULT_HOSTING_PRESET][DeployKind.Services],
     fromHosting: true as const,
   })),
   // The size each environment runs at: what `environmentSizesOf` already assumes when it is absent.

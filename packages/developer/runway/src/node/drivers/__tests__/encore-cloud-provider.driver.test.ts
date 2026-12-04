@@ -5,7 +5,7 @@
  *          when the target names an origin, polling with backoff while Encore builds (up on 2xx; down with the last
  *          answer once `encore.readyTimeoutMinutes` passes; never throws); rollback
  *          force-pushes the earlier commit; a dedicated tenant deploys from its own branch; a missing branch and a bad
- *          app id are refused. The app id comes from the configuration's environment variable
+ *          app id are refused, on use and never at construction (a bad value stops no other provider). The app id comes from the configuration's environment variable
  *          (`ENGINE_APP_VARIABLE`), never from the runway file (its engine block is removed in 0.34.0); unset, the
  *          driver is refused naming the variable.
  * Boundary: test only; the command runner and fetch are fakes, nothing runs.
@@ -165,8 +165,13 @@ describe("EncoreCloudProviderDriver", () => {
     const [target] = deployTargets(root, "staging") as [DeployTarget];
     const driver = encore(fakeRunner(null).run);
     expect(() => driver.plan(target, SHA)).toThrow(RunwayInvalidError);
-    expect(() => buildConfig(RunwayConfig, { values: { encoreApp: "Acme App" } })).toThrow();
-    expect(() => new EncoreCloudProviderDriver(buildConfig(RunwayConfig))).toThrow(TypeError);
+    const bad = new EncoreCloudProviderDriver(
+      buildConfig(RunwayConfig, { values: { encoreApp: "Acme App" } }),
+    );
+    expect(() => bad.plan(ksa, SHA)).toThrow(TypeError);
+    expect(() => new EncoreCloudProviderDriver(buildConfig(RunwayConfig)).plan(ksa, SHA)).toThrow(
+      TypeError,
+    );
   });
 
   it("takes the app id from the environment variable, and refuses naming it when unset", () => {
@@ -174,11 +179,14 @@ describe("EncoreCloudProviderDriver", () => {
       buildConfig(RunwayConfig, { env: { [ENGINE_APP_VARIABLE]: "acme-env" } }),
     );
     expect(JSON.stringify(driver.plan(ksa, SHA))).toContain("encore://acme-env");
-    expect(() => new EncoreCloudProviderDriver(buildConfig(RunwayConfig, { env: {} }))).toThrow(
+    // Built without an id, it refuses on use only, naming the variable: other providers' deploys go on.
+    const unset = new EncoreCloudProviderDriver(buildConfig(RunwayConfig, { env: {} }));
+    expect(() => unset.plan(ksa, SHA)).toThrow(ENGINE_APP_VARIABLE);
+    expect(() => unset.plan(ksa, SHA)).not.toThrow(/providers\.encore/);
+    const invalid = buildConfig(RunwayConfig, { env: { [ENGINE_APP_VARIABLE]: "Not An Id" } });
+    expect(() => new EncoreCloudProviderDriver(invalid)).not.toThrow();
+    expect(() => new EncoreCloudProviderDriver(invalid).plan(ksa, SHA)).toThrow(
       ENGINE_APP_VARIABLE,
-    );
-    expect(() => new EncoreCloudProviderDriver(buildConfig(RunwayConfig, { env: {} }))).not.toThrow(
-      /providers\.encore/,
     );
   });
 });

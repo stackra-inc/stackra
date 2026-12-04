@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `RunwayConfig$`, the shipped schema of `RunwayOptions`: the Encore Cloud app id and working tree and the
- *          mobile and docs app folders, defaulted.
+ * Purpose: `RunwayConfig$`, the shipped schema of `RunwayOptions`: the engine-cloud app id, AWS link and working
+ *          tree, and the mobile and docs app folders, defaulted.
  * Boundary: authored until gen compiles `RunwayOptions` into `#stackra/schemas` (STA-339); mirrors the shape field
  *           for field, so `.parse({})` gives the defaults. A folder is relative and never climbs out of the repository.
  * Runtime: isomorphic
@@ -20,10 +20,15 @@ const FOLDER = z
 // shortcut: authored until gen compiles this package's RunwayOptions into #stackra/schemas; replace with STA-339.
 /** The shipped `RunwayConfig$`. */
 export const RunwayConfig$ = z.object({
-  encoreApp: z
+  // Any string: the engine-cloud driver checks the id when it is used, so a bad value refuses that destination only
+  // and never stops the configuration every other provider shares.
+  encoreApp: z.string().default(""),
+  // The engine-cloud AWS link: an AWS account id (12 digits) or a `ref:<path>`, and the role's external id.
+  encoreAwsAccountId: z
     .string()
-    .regex(/^(|[a-z0-9][a-z0-9-]*)$/, "Expected empty or an Encore Cloud app id")
+    .regex(/^(|\d{12}|ref:[\w.-]+)$/, "Expected empty, a 12-digit AWS account id or ref:<path>")
     .default(""),
+  encoreExternalId: z.string().default(""),
   encoreCwd: FOLDER.default(""),
   easProjectDir: FOLDER.default("apps/mobile"),
   mintlifyProjectDir: FOLDER.default("apps/docs"),

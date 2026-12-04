@@ -20,7 +20,9 @@ import { describe, expect, it } from "@stackra/testing";
 import { parse } from "yaml";
 
 import { RunwayValueSource } from "#core/enums/runway-value-source.enum";
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { mergeRunwayLayers } from "#core/functions/merge-runway-layers.function";
+import { parseRunway } from "#core/functions/parse-runway.function";
 import { resolveRootRunway } from "#core/functions/resolve-root-runway.function";
 
 /** The template's shipped root runways, by fixture name. */
@@ -202,6 +204,12 @@ describe("resolveRootRunway", () => {
     });
     expect(resolved.value).toMatchObject({ hosting: "aws-ecs" });
     expect(environmentsOf(resolved)["production"]?.["destinations"]).toBeUndefined();
+  });
+
+  it("makes no environment for a root with no environments key, so the schema still refuses it", () => {
+    const resolved = resolveRootRunway({ version: 3, project: "shop" });
+    expect(resolved.value).toEqual({ version: 3, project: "shop", hosting: "compose" });
+    expect(() => parseRunway("root", resolved.value)).toThrow(RunwayInvalidError);
   });
 
   it("returns a document that is not a mapping unchanged", () => {

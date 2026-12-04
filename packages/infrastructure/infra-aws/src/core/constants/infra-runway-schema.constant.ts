@@ -2,13 +2,13 @@
  * Stackra file contract:
  * Purpose: `INFRA_RUNWAY_SCHEMA`, the parts of an already parsed root runway that the AWS foundation reads, checked
  *          strictly: the project, `providers.aws` (region, accounts, required tags, budgets, the backup vault lock),
- *          the GitHub repository,
- *          the Encore Cloud account link, the regions, and per environment its regions, services destination, Encore
+ *          the GitHub repository, the regions, and per environment its regions, services destination, Encore
  *          account, database backups, static egress addresses, bucket defaults and the file disk (`filesystem.disk`; media stores through it since ADR 0465). Every other key passes through untouched.
  * Boundary: internal; `parseInfraRunway` is its only reader. `@stackra/runway` owns the root schema, whose provider
  *           blocks stay open; this schema narrows only what infra-aws reads, so a misspelt budget or account fails
  *           here before any Pulumi program runs. An account id must be a quoted string: YAML would read an unquoted
- *           one as a number and drop its leading zeros.
+ *           one as a number and drop its leading zeros. The engine-cloud account link is not runway data since
+ *           0.34.0: `awsBaselineConfig` takes it from `RunwayConfig`.
  * Runtime: isomorphic
  * Governing contract: ADR 0171 (`ref:` values from the stacks repository), ADR 0172 (accounts, region, budgets, tags),
  *                     ADR 0186 (backups), ADR 0296 (root runway), ADR 0353 (residency), ADR 0402 (egress, jurisdiction),
@@ -141,12 +141,7 @@ export const INFRA_RUNWAY_SCHEMA = z.looseObject({
       backupLock: BACKUP_LOCK.optional(),
     }),
     github: z.looseObject({ org: GITHUB_NAME.optional(), repo: GITHUB_NAME.optional() }).optional(),
-    encore: z
-      .looseObject({
-        awsAccountId: ACCOUNT.optional(),
-        externalId: z.string().min(1).optional(),
-      })
-      .optional(),
+    // No engine block: removed from the runway file in 0.34.0; the engine-cloud link is `RunwayConfig`'s.
   }),
   regions: z
     .record(

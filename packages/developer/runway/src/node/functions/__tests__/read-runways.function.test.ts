@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { readRunways } from "#node/functions/read-runways.function";
 
 let repository: string;
@@ -35,7 +36,7 @@ function put(path: string, text: string): void {
 
 describe("readRunways", () => {
   it("reads the root runway and every member runway with its member root", () => {
-    put("runway.yaml", "version: 3\nproject: acme\n");
+    put("runway.yaml", "version: 3\nproject: acme\nenvironments: {}\n");
     put("services/api/runway.yaml", "secrets:\n  - STRIPE_SECRET_KEY\n");
     put("workers/edge/runway.yaml", "secrets: []\n");
     put("apps/console/package.json", "{}");
@@ -82,6 +83,16 @@ describe("readRunways", () => {
       { name: "API_ORIGIN", kind: "config" },
       { name: "STRIPE_SECRET_KEY", environments: ["production"] },
     ]);
+  });
+
+  it("refuses a root that still holds the removed engine block, as parseRunway does", () => {
+    put(
+      "runway.yaml",
+      'version: 3\nproject: acme\nproviders:\n  encore:\n    app: ""\nenvironments: {}\n',
+    );
+
+    expect(() => readRunways(repository)).toThrow(RunwayInvalidError);
+    expect(() => readRunways(repository)).toThrow(/runway_engine_block_removed/);
   });
 
   it("fails without a root runway", () => {

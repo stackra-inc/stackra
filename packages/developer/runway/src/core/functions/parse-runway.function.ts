@@ -17,6 +17,7 @@ import { RUNWAY_SCHEMAS } from "#core/constants/runway-schemas.constant";
 import type { RunwayKind } from "#core/enums/runway-kind.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { checkHosts } from "#core/functions/check-hosts.function";
+import { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
 import { issuesOf } from "#core/functions/issues-of.function";
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { RunwayDocument } from "#core/types/runway-document.type";
@@ -62,13 +63,4 @@ export function parseRunway<K extends RunwayKind>(
       );
   }
   return result.data as RunwayDocument[K];
-}
-
-/** Whether a root document still holds `providers.encore`, in any form (an empty block too). */
-function holdsEngineBlock(document: unknown): boolean {
-  const providers =
-    typeof document === "object" && document !== null
-      ? (document as Record<string, unknown>)["providers"]
-      : undefined;
-  return typeof providers === "object" && providers !== null && "encore" in providers;
 }

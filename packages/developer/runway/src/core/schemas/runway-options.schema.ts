@@ -16,7 +16,13 @@ export class RunwayOptions extends Schema {
   /** The engine-cloud app id the `encore-cloud` provider pushes to, from `ENGINE_APP_VARIABLE`; empty until set. */
   encoreApp = "";
 
-  /** The git working tree that holds the commits Encore Cloud receives; empty means the current folder. */
+  /** The engine cloud's AWS account id (`ref:<path>` or literal), from `ENGINE_LINK_VARIABLES`; empty until set. */
+  encoreAwsAccountId = "";
+
+  /** The external id of the engine cloud's role, from `ENGINE_LINK_VARIABLES`; empty until set. */
+  encoreExternalId = "";
+
+  /** The git working tree that holds the commits the engine's cloud receives; empty means the current folder. */
   encoreCwd = "";
 
   /** The mobile app's folder, where the `eas` provider runs. */

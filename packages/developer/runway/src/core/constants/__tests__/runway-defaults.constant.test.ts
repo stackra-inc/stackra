@@ -3,7 +3,8 @@
  * Purpose: unit tests of `RUNWAY_DEFAULTS` (plan item A42, the owner's direction of 2026-12-04): the one table of
  *          root defaults is what the published root schema says: `hosting.default`, `environments.default` (the
  *          four environments as the loader fills them), the `required` list of must-have top keys, and a
- *          "Must have" or "Recommended" mark at the start of the description of every key the table levels. It
+ *          "Must have" or "Recommended" mark at the start of the description of every key the table levels, whose
+ *          prose names the same default values. It
  *          also holds the self-host rule: no row reaches a vendor's cloud or names the retired engine app key.
  * Boundary: test only; reads the published `schema/root.json` of this package, writes nothing.
  * Runtime: node (vitest)
@@ -65,6 +66,12 @@ describe("RUNWAY_DEFAULTS", () => {
     }
   });
 
+  it("states in each levelled key's description the same default values as the table", () => {
+    // The prose repeats the defaults for the reader; this holds it to the table, value by value.
+    for (const row of RUNWAY_DEFAULTS.filter(({ value }) => value !== undefined))
+      expect(describedBy(row.path)?.description, row.path.join(".")).toContain(String(row.value));
+  });
+
   it("lists the must-have top keys as required", () => {
     const must = RUNWAY_DEFAULTS.filter(
       ({ path, level }) => path.length === 1 && level === RunwayKeyLevel.Must,
@@ -75,6 +82,7 @@ describe("RUNWAY_DEFAULTS", () => {
   it("reaches no vendor's cloud and names no retired key", () => {
     const text = JSON.stringify(RUNWAY_DEFAULTS);
     expect(text).not.toMatch(/encore|aws|gcp|cloudflare|account/);
-    expect(schema.properties?.["providers"]?.properties?.["encore"]).toBeUndefined();
+    // The removed block is published only as a refusal.
+    expect(schema.properties?.["providers"]?.properties?.["encore"]).toMatchObject({ not: {} });
   });
 });

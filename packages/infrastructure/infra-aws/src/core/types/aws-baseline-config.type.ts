@@ -67,6 +67,6 @@ export type AwsBaselineConfig = {
   readonly jurisdiction: string | null;
   /** The repository whose deploy job may assume the environment's infra role, or `null`. */
   readonly github: { readonly org: string; readonly repo: string } | null;
-  /** The Encore Cloud account link, or `null` when the services destination is not `encore-cloud`. */
+  /** The engine-cloud account link (from `RunwayConfig`), or `null` when services do not ship to the engine's cloud. */
   readonly encore: { readonly accountId: string; readonly externalId: string } | null;
 };

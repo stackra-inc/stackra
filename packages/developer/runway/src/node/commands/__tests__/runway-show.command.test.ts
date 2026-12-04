@@ -285,6 +285,21 @@ describe("runway show", () => {
     expect(run.stderr).toContain("drop --member");
   });
 
+  it("names a missing root runway and refuses a member path outside the member roots", async () => {
+    const empty = mkdtempSync(join(tmpdir(), "runway-show-"));
+    writeFileSync(join(empty, "pnpm-workspace.yaml"), "packages: []\n");
+    const missing = await show(empty, "--resolved");
+    expect(missing.exitCode).not.toBe(0);
+    expect(missing.stderr).toContain("No runway.yaml in");
+    expect(missing.stderr).not.toContain("ENOENT");
+    const folder = repository("version: 3\nproject: shop\nenvironments: {}\n");
+    for (const member of ["../x", "services/../../x", "lib/x", ".."]) {
+      const run = await show(folder, "--member", member);
+      expect(run.exitCode).not.toBe(0);
+      expect(run.stderr).toContain("is not a member");
+    }
+  });
+
   it("fails on an unknown member and on a root Runway refuses", async () => {
     const unknown = await show(
       repository("version: 3\nproject: shop\nenvironments: {}\n"),

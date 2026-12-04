@@ -11,8 +11,10 @@
  * Boundary: pure; a parsed YAML value in, the merged value, the preset and every value's source out. It checks
  *           nothing: the loaders pass `value` to `parseRunway`, which refuses a bad file, a bad `hosting` included.
  *           A value the file sets always wins, and an environment with its own `destinations` gets none from the
- *           preset, so today's full-form files keep every value they set (the defaults added equal what Runway
- *           already assumed for an absent key).
+ *           preset, so today's full-form files keep every value they set. Most defaults added equal what Runway
+ *           already assumed for an absent key; the dev `lanes.portStep` (100, was 0) and the reserved gateway ports
+ *           (4000 and 9400) do not: see `RUNWAY_DEFAULTS` for the change and how to keep the old values. A root with
+ *           no `environments` key gets no environment from the layers, so the schema still refuses it.
  * Runtime: isomorphic
  * Governing contract: ADR 0296; ADR 0352 (decision 1); plan A42 (layers 1 to 4; rulings 1 and 2 of 2026-12-04).
  */
@@ -84,8 +86,12 @@ export function resolveRootRunway(document: unknown): ResolvedRunway {
   if (!isMapping(document)) return { value: document, hosting, entries: [] };
   const environments = isMapping(document["environments"]) ? document["environments"] : {};
   const written = Object.keys(environments);
+  // No `environments` key at all: no environment is made, so the schema still refuses the file (it is required).
   // No environment named: Runway's four. Some named: exactly those, so a full-form file gains no environment.
-  const scope = new Set<string>(written.length === 0 ? Enum.values(RunwayEnvironment) : written);
+  const present = "environments" in document;
+  const scope = new Set<string>(
+    !present ? [] : written.length === 0 ? Enum.values(RunwayEnvironment) : written,
+  );
   // Every environment in scope, in ADR 0170's order (an empty one too), so the result reads dev to production.
   const preset: Record<string, unknown> = {};
   for (const name of Enum.values(RunwayEnvironment).filter((key) => scope.has(key))) {
@@ -100,7 +106,7 @@ export function resolveRootRunway(document: unknown): ResolvedRunway {
   }
   const { value, entries } = mergeRunwayLayers([
     { value: builtIn(scope), source: RunwayValueSource.BuiltIn },
-    { value: { environments: preset }, source: RunwayValueSource.Preset },
+    { value: present ? { environments: preset } : {}, source: RunwayValueSource.Preset },
     { value: document, source: RunwayValueSource.Root },
   ]);
   return { value, hosting, entries };

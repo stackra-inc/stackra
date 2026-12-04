@@ -277,6 +277,9 @@ describe("runway validate (the self-hosted default, plan A42)", () => {
     );
 
     expect(exitCode).toBe(1);
-    expect(output).toContain("runway.yaml: providers.encore: runway_engine_block_removed");
+    // Every reader refuses the block first (readRunways too), so it is one error naming the file and the key.
+    expect(output).toContain(
+      "runway.yaml is invalid: providers.encore: runway_engine_block_removed",
+    );
   });
 });

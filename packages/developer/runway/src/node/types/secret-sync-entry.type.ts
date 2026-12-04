@@ -22,8 +22,10 @@ export type SecretSyncEntry = {
   readonly scope: string | null;
 
   /**
-   * Who writes them: `encore` (the sync, `encore secret set`), `cloudflare-workers` (the Workers provider at deploy),
-   * `eas` (not yet: STA-2009) or `none` (no runtime takes a secret from this member).
+   * Who writes them: `encore` (the sync, `encore secret set`, only where the environment's services ship to the
+   * engine's cloud), `self-hosted` (a service on a self-hosted destination: not synced until the Compose target
+   * lands), `cloudflare-workers` (the Workers provider at deploy), `eas` (not yet: STA-2009) or `none` (no runtime
+   * takes a secret from this member).
    */
-  readonly writer: "encore" | "cloudflare-workers" | "eas" | "none";
+  readonly writer: "encore" | "self-hosted" | "cloudflare-workers" | "eas" | "none";
 };

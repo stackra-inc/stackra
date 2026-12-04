@@ -256,6 +256,24 @@
       "config": "runway",
       "class": "RunwayConfig",
       "field": "encoreApp"
+    },
+    {
+      "name": "STACKRA_RUNWAY_ENCORE_AWS_ACCOUNT_ID",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "runway",
+      "class": "RunwayConfig",
+      "field": "encoreAwsAccountId"
+    },
+    {
+      "name": "STACKRA_RUNWAY_ENCORE_EXTERNAL_ID",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "runway",
+      "class": "RunwayConfig",
+      "field": "encoreExternalId"
     }
   ],
   "commands": [

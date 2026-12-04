@@ -38,8 +38,10 @@ function isMapping(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The YAML document at `file` under `repository`, or a `RunwayInvalidError` naming it. */
+/** The YAML document at `file` under `repository`; a missing file or bad YAML is an error naming it. */
 function readYaml(repository: string, file: string): unknown {
+  if (!existsSync(join(repository, file)))
+    throw new RunwayUnresolvedError(`No ${file} in ${repository}: run this inside a Stackra app`);
   try {
     return parse(readFileSync(join(repository, file), "utf8"));
   } catch (error) {
@@ -76,8 +78,25 @@ function withSchemaDefaults(
   return out;
 }
 
-/** The member folder `name` names: `services/orders`, or a bare `orders` found under exactly one member root. */
+/** A member folder's own name: letters, digits, dots, dashes and underscores, never `.` or `..`. */
+const MEMBER_NAME = /^(?!\.{1,2}$)[\w.-]+$/;
+
+/**
+ * The member folder `name` names: `services/orders`, or a bare `orders` found under exactly one member root. Only a
+ * folder directly under a member root is looked at, so `--member` never reads a file outside the repository.
+ */
 function memberFolder(repository: string, name: string): string {
+  const [first, second, ...rest] = name.split("/");
+  const valid =
+    second === undefined
+      ? MEMBER_NAME.test(name)
+      : rest.length === 0 &&
+        (MEMBER_ROOTS as readonly string[]).includes(first ?? "") &&
+        MEMBER_NAME.test(second);
+  if (!valid)
+    throw new RunwayUnresolvedError(
+      `${name} is not a member: name a folder under ${MEMBER_ROOTS.join(", ")} (services/orders) or its bare name`,
+    );
   const candidates = name.includes("/") ? [name] : MEMBER_ROOTS.map((root) => `${root}/${name}`);
   const found = candidates.filter((folder) => existsSync(join(repository, folder, "runway.yaml")));
   if (found.length === 1 && found[0] !== undefined) return found[0];

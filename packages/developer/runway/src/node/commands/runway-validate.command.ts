@@ -7,8 +7,8 @@
  *          environment (`checkActionStores` against its generated manifest, STA-2798) and, in every file, the `config`
  *          blocks against the fields only the runtime may set (`checkRuntimeOnlyConfig` over `runtimeOnlyFieldsOf`, the
  *          `env` rows of the manifests the files configure, STA-2844). Each finding is one line,
- *          `<file>: <path>: <message>`; it exits 1 on any. Deprecated keys (the retired engine app key among them),
- *          unused cloud opt-ins and destinations whose driver is planned but not released (`plannedDestinations`:
+ *          `<file>: <path>: <message>`; it exits 1 on any, the engine block removed in 0.34.0 among them
+ *          (`runway_engine_block_removed`, from `parseRunway`). Deprecated keys, unused cloud opt-ins and destinations whose driver is planned but not released (`plannedDestinations`:
  *          the self-hosted `compose` default, plan A42) are warnings, not findings. `stackra validate --repository`
  *          runs the same checks.
  * Boundary: reads the runway files and the `stackra.manifest.json` files they configure; changes nothing.

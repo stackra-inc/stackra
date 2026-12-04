@@ -152,8 +152,10 @@ export const ROOT_RUNWAY_SCHEMA = z
             state: OPEN_OBJECT_SCHEMA.optional(),
           })
           .optional(),
-        // The engine block is removed in 0.34.0 (owner, 2026-12-04: "hard remove now"): not typed or published, and
-        // `parseRunway` refuses a root that still holds it (`ENGINE_BLOCK_REMOVED`), before this schema's issues.
+        // The engine block is removed in 0.34.0 (owner, 2026-12-04: "hard remove now"). `never` refuses it here and
+        // in the published schema (`"not": {}`, so an editor flags it); `parseRunway` reports it as the one specific
+        // issue (`ENGINE_BLOCK_REMOVED`) instead of this schema's own, never letting it through as another vendor.
+        encore: z.never().optional(),
         cloudflare: z
           .looseObject({
             accountId: VALUE.optional(),

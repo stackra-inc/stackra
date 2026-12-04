@@ -139,7 +139,10 @@ export function checkEnv(root: string): EnvFinding[] {
             where,
             message: `has no sops scope in ${environment}: name the \`project\` in the root runway.yaml`,
           });
-        else if (!codeNames.has(name) && entry.writer === "encore")
+        else if (
+          !codeNames.has(name) &&
+          (entry.writer === "encore" || entry.writer === "self-hosted")
+        )
           findings.push({
             level: "warning",
             name,

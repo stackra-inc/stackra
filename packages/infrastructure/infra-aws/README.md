@@ -99,9 +99,6 @@ providers:
         nonprod: ref:aws.budgets.nonprod
         prod: ref:aws.budgets.prod
     requiredTags: [env, service, tenant]
-  encore:
-    awsAccountId: ref:encore.awsAccountId # from Encore Cloud's AWS connection
-    externalId: ref:encore.externalId
   github:
     org: acme
     repo: acme-platform
@@ -121,6 +118,10 @@ environments:
 regions:
   uae: { cloud: aws, location: me-central-1, jurisdiction: ae }
 ```
+
+The runway file has no engine block (removed in 0.34.0). An environment whose services ship to the engine's cloud
+takes its AWS link from the Runway configuration (`RunwayConfig.encoreAwsAccountId` and `encoreExternalId`, `ref:`
+values), which the stack program passes as `awsBaselineConfig`'s fourth argument.
 
 `retentionDays` past 35 is refused unless the environment states `cryptoShredded: true` (ADR 0188 decision 3: a backup
 must not outlive an erasure, or erasure must destroy the data key that reads it).

@@ -135,7 +135,10 @@ export function awsBaseline(
           prefix,
           {
             encore: {
-              accountId: accountId(config.encore.accountId, "providers.encore.awsAccountId"),
+              accountId: accountId(
+                config.encore.accountId,
+                "encoreAwsAccountId (Runway configuration)",
+              ),
               externalId: resolveRef(config.encore.externalId),
             },
             roleName: roleName(project, environment, "encore"),

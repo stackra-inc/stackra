@@ -8,7 +8,7 @@
  *          minimal service runway pass the check every loader makes; the one-line `hosting` preset lists exactly the
  *          presets Runway has (`HostingPreset`, no destination without a driver plan), and a short root that selects
  *          one passes while an unknown preset is refused. The engine block (`providers.encore`) is removed in 0.34.0
- *          (owner: "hard remove now"): no schema lists it, and a root that holds it, empty or filled, is refused
+ *          (owner: "hard remove now"): the schemas list it only as refused (`"not": {}`), and a root that holds it, empty or filled, is refused
  *          with one specific issue (`runway_engine_block_removed`); the template's roots pass once it is deleted. A
  *          root that writes every default out passes too.
  * Boundary: test only; reads the shipped files and the template fixtures beside it (its files at 20a177a). Byte equality is out of reach: `z.toJSONSchema` cannot write the
@@ -213,10 +213,17 @@ describe("runwayJsonSchema", () => {
     ).toThrow(RunwayInvalidError);
   });
 
-  it("lists no engine block, and refuses a root that holds one with the specific issue", () => {
-    expect(providerKeys(shipped(RunwayKind.Root))).not.toContain("encore");
-    expect(providerKeys(runwayJsonSchema(RunwayKind.Root))).not.toContain("encore");
-    expect(providerKeys(shipped(RunwayKind.Root))).toContain("aws");
+  it("publishes the engine block as refused, and refuses a root that holds one with the specific issue", () => {
+    // Published as a refusal (`"not": {}`), so an editor flags the block; never as another vendor's open object.
+    const published = (
+      shipped(RunwayKind.Root)["properties"] as Record<
+        string,
+        { properties?: Record<string, unknown> }
+      >
+    )["providers"]?.properties?.["encore"];
+    expect(published).toMatchObject({ not: {} });
+    expect(JSON.stringify(published)).not.toMatch(/app|awsAccountId/);
+    expect(providerKeys(runwayJsonSchema(RunwayKind.Root))).toContain("aws");
     for (const block of [{ app: "" }, { app: "acme-platform" }, {}, null]) {
       const legacy = {
         version: 3,

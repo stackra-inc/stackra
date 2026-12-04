@@ -3,7 +3,9 @@
  * Purpose: unit tests of the secret sync (STA-606): `secretSyncPlan` gives each member its names, sops scope and
  *          writer; `readMemberSecrets` reads only in CI, only from the job's environment, returns only the declared
  *          names and fails on a missing one; `syncSecrets` writes each service secret into Encore with the value on
- *          stdin, reads everything before it writes, and its dry run reads nothing. The app it writes into is
+ *          stdin, reads everything before it writes, and its dry run reads nothing. Only an environment whose services
+ *          ship to `encore-cloud` uses that writer; a self-hosted one is `self-hosted`, and its sync refuses in
+ *          neutral words (it arrives with the Compose target), naming neither the variable nor the engine. The app it writes into is
  *          `RunwayConfig.encoreApp` from the job's environment (`ENGINE_APP_VARIABLE`), never the runway file, whose
  *          engine block is removed in 0.34.0; unset, the sync refuses naming the variable. Canary values prove no value
  *          reaches an argument, a printed line or an error.
@@ -34,7 +36,14 @@ const CANARIES = { STRIPE_SECRET_KEY: "canary-stripe-7f3a", MAIL_TOKEN: "canary-
 const RUNWAYS: DeployRunways = {
   root: {
     project: "acme",
-    environments: { staging: { encore: { environment: "staging-eu" } }, production: {} },
+    environments: {
+      staging: {
+        destinations: { services: "encore-cloud" },
+        encore: { environment: "staging-eu" },
+      },
+      production: { destinations: { services: "encore-cloud" } },
+      preview: { destinations: { services: "compose" } },
+    },
     providers: {
       github: { org: "acme", repo: "platform" },
     },
@@ -438,6 +447,35 @@ describe("syncSecrets (the app id, 0.34.0)", () => {
         env: { ...CANARIES },
       }),
     ).rejects.toThrow(ENGINE_APP_VARIABLE);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("syncSecrets (a self-hosted destination)", () => {
+  it("plans the service secrets as self-hosted and refuses the sync in neutral words", async () => {
+    expect(
+      secretSyncPlan("preview", RUNWAYS)
+        .filter(({ folder }) => folder.startsWith("services/"))
+        .map(({ writer }) => writer),
+    ).toEqual(["self-hosted", "self-hosted"]);
+    const { run, calls } = recorder();
+    const lines: string[] = [];
+    const message = await rejection(
+      syncSecrets({
+        environment: "preview",
+        runways: RUNWAYS,
+        repository: repository(true),
+        dryRun: false,
+        log: (line) => lines.push(line),
+        run,
+        ci: true,
+        env: { ...CANARIES },
+      }),
+    );
+    expect(message).toContain("self-hosted secret sync arrives with the Compose target");
+    expect(`${message}\n${lines.join("\n")}`).not.toMatch(
+      new RegExp(`${ENGINE_APP_VARIABLE}|encore`, "i"),
+    );
     expect(calls).toEqual([]);
   });
 });

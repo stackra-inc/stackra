@@ -89,10 +89,8 @@ export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
   /** The clock the poll's timeout reads; a test replaces it. */
   now: () => number = () => Date.now();
 
-  /** The engine-cloud app id, from the configuration (never the runway file). */
-  private readonly app: string;
-
-  private readonly remote: string;
+  /** The engine-cloud app id as configured (never the runway file); checked on first use, not at construction. */
+  private readonly configuredApp: string;
 
   private readonly cwd: string | undefined;
 
@@ -100,19 +98,33 @@ export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
    * @param config - holds the engine-cloud app id (`encoreApp`, from `ENGINE_APP_VARIABLE`; the runway file's
    *                 engine block is removed in 0.34.0) and the git working tree that holds the commits
    *                 (`encoreCwd`; the current folder when empty).
-   * @throws TypeError when the app id is unset or not one.
+   * Never throws: an unset or invalid id refuses only when this provider is used (`app`), so a bad value stops
+   * an engine-cloud target and no other provider's deploy.
    */
   constructor(config: RunwayConfig) {
     super();
-    if (!APP.test(config.encoreApp))
-      throw new TypeError(
-        config.encoreApp === ""
-          ? `No engine-cloud app id: set ${ENGINE_APP_VARIABLE}`
-          : `"${config.encoreApp}" is not an engine-cloud app id: fix ${ENGINE_APP_VARIABLE}`,
-      );
-    this.app = config.encoreApp;
-    this.remote = `encore://${config.encoreApp}`;
+    this.configuredApp = config.encoreApp;
     this.cwd = config.encoreCwd || undefined;
+  }
+
+  /**
+   * The checked app id.
+   *
+   * @throws TypeError when the app id is unset or not one, naming its variable.
+   */
+  private get app(): string {
+    if (!APP.test(this.configuredApp))
+      throw new TypeError(
+        this.configuredApp === ""
+          ? `No engine-cloud app id: set ${ENGINE_APP_VARIABLE}`
+          : `"${this.configuredApp}" is not an engine-cloud app id: fix ${ENGINE_APP_VARIABLE}`,
+      );
+    return this.configuredApp;
+  }
+
+  /** The app's push remote; refuses as `app` does. */
+  private get remote(): string {
+    return `encore://${this.app}`;
   }
 
   /** The push of `sha` to the target's branch. */
