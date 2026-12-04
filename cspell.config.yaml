@@ -2,12 +2,9 @@
 version: "0.2"
 language: en
 ignorePaths:
-  # First rendered by Figentra Flow (retired in 0.34.0) and not yet spell-checked as hand-kept sources; the two
-  # workflows go with the owner's patch that removes Flow's repository files.
+  # First rendered by Figentra Flow (retired in 0.34.0) and not yet spell-checked as hand-kept sources.
   - ".agents/agents/**"
   - ".agents/rules/**"
-  - .github/workflows/fflow-approve.yml
-  - .github/workflows/fflow-baseline.yml
   - "**/node_modules/**"
   - "**/dist/**"
   - "**/.turbo/**"
@@ -145,6 +142,10 @@ words:
   - docblocked
   - docblocks
   - laravel
+  - heredocs
+  - labelable
+  - lockfiles
+  - posthog
   - mikro
   - npflared
   - pgcrypto
@@ -162,6 +163,10 @@ overrides:
       - ".agents/hooks/guard.mjs"
       - ".agents/hooks/__tests__/guard.test.mjs"
       - ".agents/hooks/__tests__/guard-corpus.mjs"
+      # Core's own guards and their tests judge the same shell vocabulary.
+      - ".agents/hooks/*.mjs"
+      - ".agents/hooks/__tests__/*.mjs"
+      - ".opencode/plugins/**"
       - "**/cspell.config.yaml"
     words:
       - argjson
@@ -260,3 +265,20 @@ overrides:
       - yash
       - zdot
       - ZDOTDIR
+      - avze
+      - cmdline
+      - DYLD
+      - fsmonitor
+      - heredocs
+      - inbo
+      - LESSOPEN
+      - libexec
+      - MANPAGER
+      - mergetool
+      - nesac
+      - osxkeychain
+      - pgrep
+      - shellcheck
+      - shellenv
+      - tcsh
+      - xonsh
