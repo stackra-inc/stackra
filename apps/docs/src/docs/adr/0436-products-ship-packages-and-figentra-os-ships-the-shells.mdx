@@ -1,10 +1,16 @@
 ---
 title: "0436 — Products ship packages; Figentra OS ships the shells"
-description: "Proposed · 2026-10-26"
+description: "Accepted 2026-12-04 by the owner · 2026-10-26 · amended 2026-12-04 (Stackra shell lines)"
 ---
 
 <Note>
-  Proposed (STA-666). Amends [0052](/adr/0052-console-is-a-vite-react-spa) and
+  Accepted 2026-12-04 by the owner, with the amendment of 2026-12-04 below (Stackra's own shell
+  lines, free components only in them, `delivery`, lockstep versions). The starter that turns the
+  console line on is [0515](/adr/0515-stackra-create-and-the-published-starter).
+</Note>
+
+<Note>
+  Originally proposed (STA-666). Amends [0052](/adr/0052-console-is-a-vite-react-spa) and
   [0063](/adr/0063-cloudflare-hosts-web-surfaces) (who owns and deploys the console),
   [0164](/adr/0164-console-panels-are-resources-rendered-by-the-panel-package) (where a product's
   panels render), [0310](/adr/0310-stackra-ui-pro-private-heroui-pro-wrappers) (Pro in the shells)
@@ -152,6 +158,48 @@ check, first-paint and offline rules, a health-gated canary and a hardened ops c
 - planned — Runway refuses an ops contribution that ships a component instead of a declaration, and holds every ops
   publish for a second reviewer.
 - planned — the canary promoter reads the bundle's error rate before it moves the pointer.
+
+## Amendment 2026-12-04: Stackra ships a console line of its own
+
+**Context.** A created app had an `apps/console` placeholder that drew an empty page, while this ADR gives the shells
+to Figentra OS, whose console line is proprietary and published under a restricted scope, so an outside app could not
+use it. The owner deleted the placeholder (2026-12-04) and ordered a console shell in Stackra itself, ported from the
+generic parts of the OS console (owner decisions D2 to D9 of 2026-12-04, recorded in
+`stackra-example/reports/console-shell-design-2026-12-04.md`).
+
+**Decision.**
+
+1. **Stackra ships shell lines too.** Decision 1 holds for Figentra's products. Beside the OS lines, Stackra core ships
+   lines of its own under the owner `stackra`: the first is `stackra/console@0`, the package
+   `@stackra/stackra-console` (the rule of [0481](/adr/0481-template-lines-release-as-registry-packages-and-runway-checks-them-out)
+   decision 1), MIT like every `@stackra/*` package, in core's `templates/console`. It carries no product identity:
+   names, hosts, themes and packages come from the startup record.
+2. **Free components only in a Stackra line.** Decision 12 does not apply to a Stackra line: it imports no HeroUI Pro
+   and no `@stackra-pro/*` package ([0469](/adr/0469-stackra-ships-no-heroui-pro-free-heroui-and-stackras-own-components-only)),
+   and the shell serves no Pro chunk. Figentra OS may add Pro in its own build on top of the Stackra line.
+3. **Content without app code.** A console on a Stackra line needs no app member: gen writes the surface's bundle from
+   the services' recorded resources and the surface's `packages` (`.stackra/surfaces/<surface>/`), and the shell
+   registers the panel's resource pages and draws the navigation from them.
+4. **Delivery.** A surface states how it is served: `delivery: edge` (the default, decisions 4 and 7, through the edge
+   Worker) or `delivery: static` (a complete static site per surface: the shell's `dist/`, the bundle and an
+   `index.html` holding the import map, the `modulepreload` links and the startup record, which any static host or the
+   self-hosted container serves). Existing product runways keep `edge`.
+5. **Lockstep versions.** A `stackra/*` line is released with every core release in the changesets group of
+   `@stackra/*` and resolves to the exact version of the product's pinned `@stackra/runway`, never "the highest 0.x",
+   so a shell never runs ahead of the bundle built against it. Decision 5's single line holds per owner.
+6. **Local development without flags.** Decision 6 holds; for a `stackra/*` line `stackra dev` serves the installed
+   line itself (no `--os`, no `--shell-origin`) and prints the console URL.
+7. **Sign-in.** The line ships a sign-in slot and no identity of its own. In development the CLI opens the console with
+   a one-time code on the loopback address only, never under `--tunnel`. An environment other than `dev` refuses to
+   deploy a console surface until the app names an identity provider.
+
+**Enforcement.**
+
+- active — `@stackra/stackra-console`'s own test (`src/__tests__/free-components.test.ts`) fails on a HeroUI Pro or
+  `@stackra-pro/*` import or dependency.
+- planned — the root runway schema accepts `delivery: edge | static`, and Runway resolves a `stackra/*` line to the
+  pinned version (core 0.34.0, A50).
+- planned — Runway refuses to deploy a console surface outside `dev` with no identity provider.
 
 ## Supersedes and sources
 

@@ -1,12 +1,17 @@
 ---
 title: "0481 — Template lines release as registry packages, and Runway checks them out by line"
-description: "Proposed · 2026-10-29"
+description: "Accepted 2026-12-04 by the owner · 2026-10-29 · amended 2026-12-04 (exact versions for Stackra lines)"
 ---
+
+<Note>
+  Accepted 2026-12-04 by the owner, with the amendment of 2026-12-04 below (a `stackra/*` line
+  resolves to an exact version; a local line for any owner).
+</Note>
 
 {/* Stackra file contract: Purpose: the decision record that a shell or mobile template line a product's root runway names (`<owner>/<name>@<major>`) is released as an npm package on the Stackra registry, `<scope>/<owner>-<name>`, whose major is the line, and that Runway resolves and checks out the highest release of that major for the mobile job and the shell publish. Boundary: decision text only; the code is @stackra/runway `checkoutLine` and `shellReleaseOf` (STA-1603) and the lines are figentra/os apps/mobile, apps/console and apps/landing (STA-1602). Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0436, 0439, 0440, 0441, 0352. */}
 
 <Note>
-  Proposed (STA-1603, epic STA-1601). Builds on
+  Originally proposed (STA-1603, epic STA-1601). Builds on
   [0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells),
   [0439](/adr/0439-mobile-apps-from-one-os-template-with-capability-flags) and
   [0441](/adr/0441-product-repository-layout-assets-tree-and-root-runway-surfaces) decision 3 (the
@@ -79,6 +84,29 @@ fetched a line. Two release mechanisms were weighed:
 - planned — the OS release workflow publishes each line and fails when a package's major differs from the line its
   README names.
 - planned — the validator refuses a `@figentra/*` dependency in `@stackra/runway` (0441).
+
+## Amendment 2026-12-04: exact versions for `stackra/*` lines, a local line for any owner
+
+**Context.** Core releases its own line, `stackra/console@0` (`@stackra/stackra-console`), with every core release
+([0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells) amendment of 2026-12-04). Its major stays 0
+until core's 1.0, so "the highest release of the major" would run a shell ahead of the bundle a product built.
+
+**Decision.**
+
+1. **Exact resolution for lockstep lines.** A line released in lockstep with `@stackra/*` resolves to one exact version
+   (`LineCheckoutRequest.version`): the version of the product's pinned `@stackra/runway`. Decision 3's "highest
+   release of the major" holds for every other line.
+2. **A local line for any owner.** `LineSource.local` is no longer only `<os>/apps/<name>`: a local checkout is read at
+   `templates/<name>` first, then `apps/<name>`, for any owner.
+3. **A Stackra line release** holds `dist/` with `dist/shell.json` and `dist/import-map.json` exactly as decision 2
+   says; it is published by the normal core release, never by a workflow of its own.
+
+**Enforcement.**
+
+- active — `@stackra/stackra-console`'s `shellBuild` writes `dist/shell.json` and `dist/import-map.json` and fails a
+  build that lost a shared entry (its tests).
+- planned — `checkoutLine` takes `version` and refuses a release that is not that version (A50, routed to Runway's
+  owner).
 
 ## Supersedes and sources
 

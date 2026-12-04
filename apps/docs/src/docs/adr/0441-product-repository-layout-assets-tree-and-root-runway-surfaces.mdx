@@ -1,10 +1,15 @@
 ---
 title: "0441 — Product repository layout: the assets tree, root runway surfaces and the brand kit in CI"
-description: "Proposed · 2026-10-26 · amended 2026-11-10 (apps→templates, owner 2026-11-10)"
+description: "Accepted 2026-12-04 by the owner · 2026-10-26 · amended 2026-11-10 (apps→templates) and 2026-12-04 (Stackra lines, delivery)"
 ---
 
 <Note>
-  Proposed (STA-666). Amends
+  Accepted 2026-12-04 by the owner, with the amendment of 2026-12-04 below (core's own `templates/<surface>` lines,
+  `surfaces.<surface>.delivery`, one scope per line owner).
+</Note>
+
+<Note>
+  Originally proposed (STA-666). Amends
   [0340](/adr/0340-one-token-engine-stackra-tokens-grows-layers-policy-checks-and-native-palettes-brand-kits-are-figentra-os-tooling)
   decisions 10 and 11 (the generic generator becomes `@stackra/brand-kit` and runs in CI; Figentra's
   parent kit stays OS tooling; where a product's brand sources sit) and
@@ -112,6 +117,39 @@ moves to Stackra and Figentra keeps only its own kit.
 - planned — a repository check fails when generated brand outputs are committed (the kit's asset manifest lists them).
 - planned — the product template's scaffold check fails when an `assets/` folder lacks its `README.md`.
 - planned — the validator refuses a `@figentra/*` dependency in `@stackra/brand-kit` and in `@stackra/runway`.
+
+## Amendment 2026-12-04: core's lines, `delivery`, and the scope of a line
+
+**Context.** Core now ships a shell line of its own, `stackra/console@0`
+([0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells) amendment of 2026-12-04), and a created
+app turns it on with one root runway entry.
+
+**Decision.**
+
+1. **Core's lines live under `templates/<surface>`**, as the OS's do since the amendment of 2026-11-10: core's
+   `templates/console` is `@stackra/stackra-console`. Core's member-name check reads `templates/<surface>` as
+   `@stackra/stackra-<surface>`, and a line folder is deployed like an app (`tier:app`). Core's placeholder
+   `apps/console` is deleted.
+2. **A surface may name no packages.** For a `stackra/*` line the bundle comes from the services' recorded resources,
+   so `surfaces.<surface>` needs only `shell`; `packages` adds extra pages, widgets and slot fills.
+3. **`delivery`.** `surfaces.<surface>.delivery` is `edge` (the default) or `static`. The starter writes:
+
+   ```yaml
+   surfaces:
+     console:
+       shell: stackra/console@0
+       delivery: static
+   ```
+
+4. **One scope per line owner.** Decision 5 holds: Runway names no owner's scope. A `stackra/*` line is always in
+   `@stackra`, whatever the product's own scope; another owner's line keeps the scope rule of the CLI (`--scope`, then
+   `STACKRA_LINE_SCOPE`, then the product packages' scope).
+
+**Enforcement.**
+
+- active — `lineScope` answers `@stackra` for a `stackra/*` line (`@stackra/cli`, its test beside it).
+- planned — the root runway schema accepts `delivery` and a surface without `packages`; core's repo checks read
+  `templates/<surface>` (A50, routed to their owners).
 
 ## Supersedes and sources
 

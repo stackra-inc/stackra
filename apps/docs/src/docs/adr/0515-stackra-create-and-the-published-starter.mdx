@@ -1,0 +1,75 @@
+---
+title: "0515 — `stackra create` and the published starter: services first, no `apps/` folder, the console from a line"
+description: "Accepted 2026-12-04 by the owner · 2026-12-04"
+---
+
+{/* Stackra file contract: Purpose: the decision record of what `stackra create` lays out from the published starter: services and packages only, no `apps/` folder in any profile, and the web console turned on by one root runway surface on a shell line. Boundary: decision text only; the code is @stackra/cli `create` and the starter template repository, the console line is ADR 0436 (amendment of 2026-12-04). Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0436, 0441, 0469, 0481. */}
+
+<Note>
+  Accepted 2026-12-04 by the owner (owner decisions D1 to D10 of 2026-12-04, A50 of the 2026-12-04
+  plan). Builds on [0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells),
+  [0441](/adr/0441-product-repository-layout-assets-tree-and-root-runway-surfaces) and
+  [0481](/adr/0481-template-lines-release-as-registry-packages-and-runway-checks-them-out), each as
+  amended on 2026-12-04.
+</Note>
+
+## Context
+
+`stackra create` lays out an app from the published starter template, in one of three profiles: `minimal`,
+`internal` and `full`. Until 2026-12-04 `minimal` and `internal` carried an `apps/console` member: a header, an empty
+navigation and one page that said no resources were registered. Every part of it was generic, it was a second copy of
+what a shell line is for, and it could not show the app's own content. The owner ordered it deleted on 2026-12-04 and
+asked for a console shell instead. Two ways were weighed: a shell library that gen copies into every app as a Vite
+app of its own (each app then installs React, Vite and Tailwind and owns a console build), and a shell line that the
+app names and never holds. The second matches [0436](/adr/0436-products-ship-packages-and-figentra-os-ships-the-shells)
+and [0481](/adr/0481-template-lines-release-as-registry-packages-and-runway-checks-them-out).
+
+## Decision
+
+1. **No `apps/` folder in any profile.** A created app holds services, packages and assets. An app member is added
+   later, by the developer, only when no shell fits (0436 decision 3).
+2. **The console is a surface on a line.** `minimal` and `internal` write one root runway entry, on by default:
+
+   ```yaml
+   surfaces:
+     console:
+       shell: stackra/console@0
+       delivery: static
+   ```
+
+   Deleting the entry turns the console off. `full` keeps `os/console@3`, Figentra's product shape, until the OS
+   console is rebuilt on the Stackra line.
+
+3. **No console source in the app.** gen writes the console bundle from the services' recorded resources and the
+   surface's `packages` into `.stackra/surfaces/console/` (never committed). Names, logo, theme, locales,
+   navigation order and extra pages are configuration (the brand kit, the surface's locales, each resource's
+   `navigation` options, a package with a `./console` export), never a copy of the shell.
+4. **`stackra dev` serves it.** At the app root, `stackra dev` starts the services and the console line and prints the
+   console URL; no flag names a shell origin or a checkout.
+5. **Sign-in.** The line ships a sign-in slot. In development the CLI opens the console with a one-time code on the
+   loopback address only and never under `--tunnel`. Outside `dev` the console surface is refused at deploy until the
+   app names an identity provider. The first-admin page is a separate item.
+6. **Until the line is released** (core 0.34.0) the starter says plainly that there is no web console yet, and how to
+   reach the API meanwhile.
+
+## Consequences
+
+- A created app is smaller and its console upgrades with core: a new `@stackra/*` release brings the matching shell.
+- The template no longer proves a web app member builds; core's own tests of the line and the create smoke do.
+- The console shows what the services declare: a service with no `Resource` gives an empty console, so the starter's
+  example service declares one.
+- Static delivery needs the API reachable from the console's origin; same-origin proxying and the content-security
+  policy for a static host are the self-host targets' to settle.
+
+## Enforcement
+
+- active in the template repository — its overlay tests hold `minimal` and `internal` without `apps/` (T0 of A50;
+  not checked from core).
+- planned — the create smoke opens the console URL of a created app and finds the example's resource page (STA-2829).
+- planned — Runway refuses to deploy a console surface outside `dev` without an identity provider.
+
+## Supersedes and sources
+
+`Supersedes: none`. It supersedes the starter answers 43 and R12(a) ("keep `apps/console` until the line ships").
+Sources: `stackra-example/reports/console-shell-design-2026-12-04.md` (sections 5 to 8) and the owner decisions D1 to
+D10 of 2026-12-04.
