@@ -3,7 +3,8 @@
  * Purpose: unit tests of `EncorePrepareCommand`: in a service folder it pins `encore.dev` to the default catalog's
  *          version, writes tsconfig `paths` from `imports` with no `baseUrl` (keeping the header comments, above the
  *          object or inside its braces), and a second
- *          run changes nothing.
+ *          run changes nothing; the root package.json's neutral `stackra.engine` key wins over the deprecated
+ *          `stackra.encore` and the catalog (amendment items A49 and A56).
  * Boundary: test only; writes a temporary workspace.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (decision 2, amendment of 2026-11-09).
@@ -133,5 +134,35 @@ describe("EncorePrepareCommand", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  it("pins the version of the root's stackra.engine key, ahead of stackra.encore and the catalog", async () => {
+    root = mkdtempSync(join(tmpdir(), "stackra-cli-encore-"));
+    const service = join(root, "services/billing");
+    mkdirSync(service, { recursive: true });
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "catalog:\n  encore.dev: 1.58.8\n");
+    const pin = (stackra: Record<string, string>): void =>
+      writeFileSync(join(root, "package.json"), JSON.stringify({ name: "root", stackra }));
+    writeFileSync(
+      join(service, "package.json"),
+      JSON.stringify({
+        name: "@figentra/service-billing",
+        dependencies: { "encore.dev": "1.58.8" },
+      }),
+    );
+    const pinned = (): string | undefined =>
+      (
+        JSON.parse(readFileSync(join(service, "package.json"), "utf8")) as {
+          dependencies: Record<string, string>;
+        }
+      ).dependencies["encore.dev"];
+
+    pin({ engine: "1.58.10", encore: "1.58.9" });
+    await runCommandForTest([EncorePrepareCommand], ["encore:prepare"], { cwd: service });
+    expect(pinned()).toBe("1.58.10");
+    // The deprecated key still works for one release.
+    pin({ encore: "1.58.9" });
+    await runCommandForTest([EncorePrepareCommand], ["encore:prepare"], { cwd: service });
+    expect(pinned()).toBe("1.58.9");
   });
 });

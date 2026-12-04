@@ -236,6 +236,16 @@
       "entry": "node"
     },
     {
+      "name": "engine:fetch",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "EngineFetchCommand",
+      "file": "src/node/commands/engine-fetch.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "ls",
       "aliases": [],
       "hidden": false,

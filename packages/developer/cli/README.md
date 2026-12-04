@@ -62,6 +62,7 @@ and `yaml`.
 | `stackra publish [--dry-run]`                             | check the member's `stackra.kind` and name, then `pnpm publish` to the Stackra registry                                                   |
 | `stackra testbed <verb>`                                  | the shared test boxes: `run`, `status`, `unlock`, `ip`, `ssh`, `sync`, `scale`, `image` (below)                                           |
 | `stackra consumer-gate --core --checkout --product --out` | run a consumer product's services against a core tree: link or pack core, gen, typecheck, test; summaries under `--out` (below)           |
+| `stackra engine fetch`                                    | download and verify the pinned engine into the user cache, for offline work (below)                                                      |
 | `stackra doctor`                                          | fresh-machine checklist: toolchain, install, CLIs, agent sync, sops with its Google login; finds tools without `which` (Windows too)                                                 |
 | `stackra eas-preflight check\|record`                     | before a local EAS build: clean tree, deployed sha, free disk; `record` logs the build id                                                 |
 | `stackra structure [--write-docs]`                        | print or write the generated repository structure standards page                                                                          |
@@ -357,6 +358,33 @@ instead. A full rebuild records its cursor in `search.indexes`, so a stopped one
 prints each index's state (`valid`, `invalid` after a facet change, `rebuilding`), document count, resume cursor and
 last rebuild (`searchStatus` of `@stackra/search/node`). Both connect with `directDatabaseUrl()` of `@stackra/database/node`: the member's
 `DATABASE_DIRECT_URL`, else its `DATABASE_URL` (ADR 0473).
+
+## The engine
+
+Stackra runs one engine, at one exact version (`ENGINE_VERSION`, 1.58.10), from a per-user cache shared by every
+project: `~/.cache/stackra/engine/<version>/` (`$XDG_CACHE_HOME/stackra/engine/<version>/` when that is set). It
+never runs an engine found on `PATH` or installed through mise, so the engine no longer belongs in `mise.toml`.
+
+- **Delivery.** `stackra dev` in a service, and `stackra engine fetch` ahead of time, download the vendor's official
+  release archive for macOS or Linux (arm64 or x64; WSL2 counts as Linux), check its SHA-256 against the table pinned
+  in the CLI's source (`ENGINE_CHECKSUMS`), unpack it into a fresh folder, ask it its version, and only then move it
+  into place. A failed checksum deletes the download and names both hashes; nothing from it is unpacked or run. A
+  download that stops half way resumes on the next run; two runs at once download once.
+- **Offline.** Run `stackra engine fetch` while connected; afterwards nothing needs the network. With an empty cache
+  and no network, the command says so and names this step. `STACKRA_ENGINE_HOST` points the download at a mirror that
+  serves the same file names; the pinned checksums still decide what is accepted.
+- **The pin.** A created app may name the version in its root `package.json` as `stackra.engine` (the key
+  `stackra.encore` still works for this release and is deprecated: rename it). A different version there, or an engine
+  that reports another version, is refused with both versions named, before the engine starts.
+- **Network use.** Telemetry is off: every engine process gets the vendor's documented switch. While it runs, the
+  engine asks its vendor about new releases (about once an hour) and has no switch for that; if the answer demands an
+  upgrade, it may try its vendor's installer and stop. That installer never touches Stackra's copy: run
+  `stackra engine fetch` again and report the stop.
+- **Development override.** `STACKRA_ENGINE_BINARY=<absolute path>` runs that binary instead, with a warning on
+  every run, and only at the pinned version.
+- **Doctor** reports the delivered engine (ready, not downloaded yet, or a download that will resume), the app's pin,
+  every other engine it finds on the machine (information: Stackra never runs them, but all engines on a machine share
+  one daemon), and the program holding the daemon's port 9500 when it is not Stackra's engine.
 
 ## Operator bootstrap
 
