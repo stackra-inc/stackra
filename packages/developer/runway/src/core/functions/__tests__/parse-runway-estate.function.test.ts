@@ -6,7 +6,8 @@
  *          without a priority, a proxied TXT and a name under no zone; `providers.aws.account` and
  *          `providers.gcp.project` are opt-ins that default to false, and `providers.gcp.apis` takes only unique
  *          `*.googleapis.com` names. `checkEnvironmentRegion` asks a product's staging and production for a region,
- *          asks a ksa environment for the GCP project, and skips a runway without `product`; `deprecatedFields` names
+ *          asks a ksa environment for the GCP project, and skips a runway without `product` and a self-hosted
+ *          environment (only `compose` destinations, plan A42); `deprecatedFields` names
  *          `providers.aws.region`, `providers.aws.accounts`, an environment's `cloud`, `providers.infisical` and
  *          `secrets.defaultPath`; `unusedCloudOptIns` names an
  *          AWS account no me or eu environment uses.
@@ -150,6 +151,19 @@ describe("checkEnvironmentRegion", () => {
     ]);
     const { product: _product, ...core } = missing;
     expect(checkEnvironmentRegion(parseRunway("root", core))).toEqual([]);
+  });
+
+  it("asks no region of a self-hosted environment, which needs no vendor account", () => {
+    const selfHosted = root({
+      environments: {
+        staging: { destinations: { services: "compose" } },
+        production: { destinations: { services: "compose", web: "cloudflare-workers" } },
+      },
+    });
+    // Staging ships only to its own host; production also reaches a cloud, so it still needs a region.
+    expect(checkEnvironmentRegion(parseRunway("root", selfHosted)).map(({ path }) => path)).toEqual(
+      ["environments.production.region"],
+    );
   });
 
   it("asks a ksa environment for the product's GCP project", () => {

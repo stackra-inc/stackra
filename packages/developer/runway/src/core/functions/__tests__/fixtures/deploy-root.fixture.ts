@@ -16,7 +16,6 @@ export const DEPLOY_ROOT: RootRunway = parseRunway("root", {
   providers: {
     aws: { accounts: { nonprod: "ref:aws.accounts.nonprod" } },
     gcp: { projects: { ksa: "ref:gcp.projects.ksa", firm: "ref:gcp.projects.firm" } },
-    encore: { app: "acme" },
   },
   regions: {
     uae: { cloud: "aws", location: "me-central-1", jurisdiction: "ae" },

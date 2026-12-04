@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `readRunways`: the root runway and every member runway under `apps/`, `services/` and
  *          `workers/`, each with its member root, parsed as plain YAML; a member folder without a runway and a
- *          missing member root are skipped; a missing root runway fails.
+ *          missing member root are skipped; a missing root runway fails. The root takes Runway's built-in defaults
+ *          (plan item A42: all four environments when it names none), as `readRunway` gives it; a member runway is
+ *          returned as written.
  * Boundary: test only; writes a throwaway repository in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0170; ADR 0296; ADR 0284.
@@ -40,7 +42,23 @@ describe("readRunways", () => {
 
     const runways = readRunways(repository);
 
-    expect(runways.root).toEqual({ version: 3, project: "acme" });
+    // Runway's defaults for a root that names no environment (A42): all four, self-hosted; the file's own keys
+    // are unchanged.
+    expect(runways.root).toMatchObject({
+      version: 3,
+      project: "acme",
+      hosting: "compose",
+      environments: {
+        dev: { infra: { gateway: { port: 4000, dashboard: 9400 } }, lanes: { portStep: 100 } },
+        production: { destinations: { services: "compose" }, tier: "launch" },
+      },
+    });
+    expect(Object.keys(runways.root.environments ?? {})).toEqual([
+      "dev",
+      "preview",
+      "staging",
+      "production",
+    ]);
     expect(runways.members).toEqual([
       { member: "api", folder: "services", runway: { secrets: ["STRIPE_SECRET_KEY"] } },
       { member: "edge", folder: "workers", runway: { secrets: [] } },

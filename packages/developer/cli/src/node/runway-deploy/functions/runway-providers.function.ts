@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `runwayProviders(root, cwd, members)`, the providers `stackra deploy` and `stackra promote` ship through:
- *          `encore-cloud` (only when the root runway names an Encore app), `eas`, `mintlify` and `cloudflare-workers`
+ *          `encore-cloud` (only when the root still names an Encore app: the key retired in 0.34.0, read for one
+ *          release), `eas`, `mintlify` and `cloudflare-workers`
  *          (limited to `members` when any are named). With `secrets.sync: on-deploy` the Workers provider gets the
  *          repository's runways (`readRunways`), so a Worker's declared secrets are read, in a proved CI job, from the
  *          sops scope the secrets-decrypt action put in this process's environment (ADR 0525).
@@ -31,7 +32,10 @@ export function runwayProviders(
   cwd: string,
   members: readonly string[] = [],
 ): RunwayProvider[] {
-  const encoreApp = root.providers?.encore?.app;
+  // The engine app key is retired in 0.34.0 and no longer typed; an existing app's block is still read, for one
+  // release, so a root that opted into the engine's cloud keeps deploying there. A non-string is no key.
+  const legacy = root.providers?.["encore"]?.["app"];
+  const encoreApp = typeof legacy === "string" ? legacy : undefined;
   const config = buildConfig(RunwayConfig, {
     values: encoreApp === undefined ? {} : { encoreApp },
   });

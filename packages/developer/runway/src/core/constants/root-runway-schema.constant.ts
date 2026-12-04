@@ -18,6 +18,10 @@
  *           `providers.infisical` (now untyped, an open provider) and `secrets.defaultPath`, replaced by sops (ADR 0525).
  *           `providers.aws.account` and `providers.gcp.project` are the opt-ins figentra/infra vends a product's one
  *           account and one project from (both default false), and `providers.gcp.apis` the services it enables.
+ *           `hosting` is the one-line hosting preset (`HostingPreset`, plan item A42): the loaders apply it, and the
+ *           built-in defaults, before this schema checks the file (`resolveRootRunway`), so it is only typed here.
+ *           The engine block under `providers` is removed in 0.34.0 (owner: "hard remove now"): not typed here, and
+ *           `parseRunway` refuses a root that holds it with one specific issue (`ENGINE_BLOCK_REMOVED`).
  * Runtime: isomorphic
  * Governing contract: ADR 0296; ADR 0493 (resources, workloads, limits, uses); (decision 2 and its 2026-10-24 note), ADR 0168 (decisions 1 to 3 and 6), ADR 0171
  *                     (`ref:` values), ADR 0173 (secret names only), ADR 0237 (gateway secret names), ADR 0335 (decision 2: product), ADR 0354
@@ -42,6 +46,7 @@ import { SURFACES_SCHEMA } from "#core/constants/surfaces-schema.constant";
 import { TARGETS_SCHEMA } from "#core/constants/targets-schema.constant";
 import { ZONE_SCHEMA } from "#core/constants/zone-schema.constant";
 import { WORKLOAD_SCHEMA } from "#core/constants/workload-schema.constant";
+import { HostingPreset } from "#core/enums/hosting-preset.enum";
 import { ResourceKind } from "#core/enums/resource-kind.enum";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 
@@ -95,6 +100,8 @@ export const ROOT_RUNWAY_SCHEMA = z
     version: z.literal(3),
     project: z.string().regex(/^[a-z][a-z0-9-]*$/, "Expected a lower-case project name"),
     product: PRODUCT_SCHEMA.optional(),
+    // Where a deployed environment without its own `destinations` sends its services; absent means `compose`.
+    hosting: z.enum(Enum.values(HostingPreset) as [HostingPreset, ...HostingPreset[]]).optional(),
     surfaces: SURFACES_SCHEMA.optional(),
     mobile: z
       .record(
@@ -145,7 +152,8 @@ export const ROOT_RUNWAY_SCHEMA = z
             state: OPEN_OBJECT_SCHEMA.optional(),
           })
           .optional(),
-        encore: z.looseObject({ app: z.string().optional() }).optional(),
+        // The engine block is removed in 0.34.0 (owner, 2026-12-04: "hard remove now"): not typed or published, and
+        // `parseRunway` refuses a root that still holds it (`ENGINE_BLOCK_REMOVED`), before this schema's issues.
         cloudflare: z
           .looseObject({
             accountId: VALUE.optional(),

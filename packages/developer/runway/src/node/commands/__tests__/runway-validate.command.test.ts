@@ -7,6 +7,9 @@
  *          committed manifest binds the action stores fails, one line per environment and field, while a deployed
  *          environment keeps them in memory, and passes once the root's defaults select durable stores; a service with
  *          no manifest is not checked, and a runway block that names the stores' environment is refused as runtime-only.
+ *          The self-hosted default (plan A42): a root that names no environment passes with no vendor account, one
+ *          warning per environment that ships to the planned `compose` destination; a root that still holds the
+ *          engine block removed in 0.34.0 fails with `runway_engine_block_removed`.
  * Boundary: test only; builds repositories in a temporary folder, with an installed package's manifest under the
  *           member's `node_modules`.
  * Runtime: node (vitest)
@@ -251,5 +254,29 @@ describe("runway validate (action stores, STA-2798)", () => {
     expect(run.stderr).toContain(
       "services/orders/runway.yaml: environments.production.config.actions.stores.environment: is read from STACKRA_ENVIRONMENT",
     );
+  });
+});
+
+describe("runway validate (the self-hosted default, plan A42)", () => {
+  it("passes a root with no environment and no vendor account, warning about compose", async () => {
+    const { exitCode, output } = await runStores(
+      "version: 3\nproject: acme-platform\nproduct:\n  key: acme\nenvironments: {}\n",
+    );
+
+    expect(exitCode).toBe(0);
+    for (const environment of ["preview", "staging", "production"])
+      expect(output).toContain(
+        `runway.yaml: environments.${environment}.destinations.services: compose is self-hosting on one Docker host`,
+      );
+    expect(output).not.toContain(".region");
+  });
+
+  it("fails a root that still holds the engine block, with the specific issue", async () => {
+    const { exitCode, output } = await runStores(
+      'version: 3\nproject: acme-platform\nproviders:\n  encore:\n    app: ""\nenvironments: {}\n',
+    );
+
+    expect(exitCode).toBe(1);
+    expect(output).toContain("runway.yaml: providers.encore: runway_engine_block_removed");
   });
 });

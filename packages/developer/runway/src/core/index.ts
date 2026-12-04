@@ -11,7 +11,14 @@
  *          `APPROVED_POSTGRES_EXTENSIONS`, ADR 0160) with the extensions a server must hold and the script that creates them
  *          (`plannedExtensions`, `createExtensionsScript`, ADR 0160 note of 2026-11-26), the `SmokeDriver` port of the smoke
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
- *          STA-2786), their enums, errors and types.
+ *          STA-2786), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
+ *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
+ *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
+ *          refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code `runway_engine_block_removed`,
+ *          for the CLI's checks to share), the
+ *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), their enums,
+ *          errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -21,6 +28,9 @@ export { RunwayConfig } from "#config/runway.config";
 export { APPROVED_POSTGRES_EXTENSIONS } from "#core/constants/approved-postgres-extensions.constant";
 export { RunwayConfig$ } from "#core/constants/runway-config-schema.constant";
 export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
+export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
+export { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
+export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { AppleCapability } from "#core/enums/apple-capability.enum";
@@ -28,6 +38,7 @@ export { CacheEviction } from "#core/enums/cache-eviction.enum";
 export { CacheMode } from "#core/enums/cache-mode.enum";
 export { DeployKind } from "#core/enums/deploy-kind.enum";
 export { EnvironmentTier } from "#core/enums/environment-tier.enum";
+export { HostingPreset } from "#core/enums/hosting-preset.enum";
 export { GoogleProjectState } from "#core/enums/google-project-state.enum";
 export { OnboardStepState } from "#core/enums/onboard-step-state.enum";
 export { PostgresExtension } from "#core/enums/postgres-extension.enum";
@@ -38,7 +49,9 @@ export { RequirementEngine } from "#core/enums/requirement-engine.enum";
 export { RunwayCloud } from "#core/enums/runway-cloud.enum";
 export { RegionKey } from "#core/enums/region-key.enum";
 export { RunwayEnvironment } from "#core/enums/runway-environment.enum";
+export { RunwayKeyLevel } from "#core/enums/runway-key-level.enum";
 export { RunwayKind } from "#core/enums/runway-kind.enum";
+export { RunwayValueSource } from "#core/enums/runway-value-source.enum";
 export { WorkerPreset } from "#core/enums/worker-preset.enum";
 export { WorkerVersionProof } from "#core/enums/worker-version-proof.enum";
 export { TopologyMode } from "#core/enums/topology-mode.enum";
@@ -61,6 +74,7 @@ export { checkRequires } from "#core/functions/check-requires.function";
 export { checkRuntimeOnlyConfig } from "#core/functions/check-runtime-only-config.function";
 export { checkRegions } from "#core/functions/check-regions.function";
 export { checkZoneOwners } from "#core/functions/check-zone-owners.function";
+export { compareWithDefaults } from "#core/functions/compare-with-defaults.function";
 export { createExtensionsScript } from "#core/functions/create-extensions-script.function";
 export { deploy } from "#core/functions/deploy.function";
 export { deployTargets } from "#core/functions/deploy-targets.function";
@@ -68,6 +82,7 @@ export { devComposeOf } from "#core/functions/dev-compose-of.function";
 export { devPorts } from "#core/functions/dev-ports.function";
 export { mobileIdsOf } from "#core/functions/mobile-ids-of.function";
 export { parseRunway } from "#core/functions/parse-runway.function";
+export { plannedDestinations } from "#core/functions/planned-destinations.function";
 export { plannedExtensions } from "#core/functions/planned-extensions.function";
 export { poolMaxOf } from "#core/functions/pool-max-of.function";
 export { previewDatabaseOf } from "#core/functions/preview-database-of.function";
@@ -75,6 +90,9 @@ export { previewSeedStep } from "#core/functions/preview-seed-step.function";
 export { productOf } from "#core/functions/product-of.function";
 export { promote } from "#core/functions/promote.function";
 export { regionsOf } from "#core/functions/regions-of.function";
+export { renderResolvedRunway } from "#core/functions/render-resolved-runway.function";
+export { resolveMemberRunway } from "#core/functions/resolve-member-runway.function";
+export { resolveRootRunway } from "#core/functions/resolve-root-runway.function";
 export { rollback } from "#core/functions/rollback.function";
 export { runtimeOnlyFields } from "#core/functions/runtime-only-fields.function";
 export { diffWorkerSettings } from "#core/functions/diff-worker-settings.function";
@@ -97,6 +115,7 @@ export { SmokeDriver } from "#core/ports/smoke-driver.port";
 export { VaultWriter } from "#core/ports/vault-writer.port";
 export type { AppRunway } from "#core/types/app-runway.type";
 export type { AppleBundle } from "#core/types/apple-bundle.type";
+export type { DefaultsDiff } from "#core/types/defaults-diff.type";
 export type { DeployLock } from "#core/types/deploy-lock.type";
 export type { DeployRecord } from "#core/types/deploy-record.type";
 export type { DeployResult } from "#core/types/deploy-result.type";
@@ -125,8 +144,11 @@ export type { PortIssue } from "#core/types/port-issue.type";
 export type { PreviewDatabase } from "#core/types/preview-database.type";
 export type { Product } from "#core/types/product.type";
 export type { RegionIssue } from "#core/types/region-issue.type";
+export type { ResolvedEntry } from "#core/types/resolved-entry.type";
+export type { ResolvedRunway } from "#core/types/resolved-runway.type";
 export type { ZoneOwnerIssue } from "#core/types/zone-owner-issue.type";
 export type { RootRunway } from "#core/types/root-runway.type";
+export type { RunwayDefault } from "#core/types/runway-default.type";
 export type { RunwayDocument } from "#core/types/runway-document.type";
 export type { RunwayFacts } from "#core/types/runway-facts.type";
 export type { RunwayIssue } from "#core/types/runway-issue.type";

@@ -1,0 +1,43 @@
+# Stackra file contract:
+# Purpose: test fixture: a root runway that writes out every default of Runway's table
+#          (`RUNWAY_DEFAULTS`) for all four environments, as a created app's root does (the owner's
+#          direction of 2026-12-04). `resolveRootRunway` must resolve it exactly like the same root
+#          with `environments: {}`, so writing the defaults out changes nothing.
+# Boundary: fixture only; no secret value, no account, no region and no domain (those are the
+#           app's own facts and have no default).
+# Runtime: node (vitest)
+# Governing contract: ADR 0296; ADR 0170 (the environments); plan A42.
+version: 3
+project: acme-platform
+product:
+  key: acme
+# Self-hosting on one Docker host; no vendor account needed.
+hosting: compose
+environments:
+  dev:
+    infra:
+      gateway:
+        port: 4000
+        dashboard: 9400
+    lanes:
+      portStep: 100
+  preview:
+    destinations:
+      services: compose
+    tier: staging
+    deploy:
+      on: pull-request
+    ttl: 7d
+    data: synthetic
+  staging:
+    destinations:
+      services: compose
+    tier: staging
+    deploy:
+      on: merge-to-main
+  production:
+    destinations:
+      services: compose
+    tier: launch
+    deploy:
+      on: promote
