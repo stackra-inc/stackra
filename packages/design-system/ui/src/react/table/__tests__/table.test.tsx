@@ -432,6 +432,21 @@ describe("Table (web)", () => {
     );
   });
 
+  it("marks an unknown column type as text and a fixed column's cells not at all, together", () => {
+    const typed = [
+      { id: "customer", label: "Customer", type: "currency" },
+      { id: "total", label: "Total", type: "number" },
+    ] as const;
+    render(<Table {...baseProps} columns={typed} fixedColumns={["total"]} />);
+    const grid = screen.getByRole("grid", { name: "Orders" });
+    const row = within(grid).getAllByRole("row")[1];
+    const kinds = [...(row?.querySelectorAll("[data-slot='table-cell']") ?? [])].map((cell) =>
+      cell.getAttribute("data-type"),
+    );
+    // `currency` is not a value kind of the data family, so its cells read `text`; the fixed column stays unmarked.
+    expect(kinds).toEqual(["text", null]);
+  });
+
   it("marks no cell of a fixed column", () => {
     render(<Table {...baseProps} fixedColumns={["total"]} />);
     const grid = screen.getByRole("grid", { name: "Orders" });

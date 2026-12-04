@@ -12,10 +12,10 @@
  *            figure can be wider than its room). Outside a band it is drawn exactly as it was (its steps, its text,
  *            its classes). A number is formatted in the `DesignSystemProvider`'s locale and the i18n digits setting
  *            (`useNumerals`), or the browser's without one. A drill-down makes the whole tile one button; a number
- *            counts up with `NumberTicker` at the motion level in force (still under `none`). The label and the
- *            figure carry the `data-slot` names `stat-label` and `stat-value` so a theme can restyle them without a
- *            fragile selector; the label's slot replaces HeroUI Typography's own `typography`, which no style of
- *            HeroUI or this library reads.
+ *            counts up with `NumberTicker` at the motion level in force (still under `none`). The label carries
+ *            `data-stat-part="label"` beside HeroUI Typography's own `data-slot="typography"`, which it keeps so a
+ *            caller's selector still matches, and the figure `data-slot="stat-value"`, so a theme can restyle them
+ *            without a fragile selector.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0307 (decision 15); owner decision 6 of STA-350
  *          (thin wrappers); STA-3065; ADR 0537 (the hooks the line look selects); STA-3193.
@@ -97,7 +97,8 @@ export function Stat({
           : undefined
       }
     >
-      <Text type="small" tone="muted" data-slot="stat-label">
+      {/* `data-stat-part`, not `data-slot`: HeroUI's Text keeps its own `typography` slot, which callers may select. */}
+      <Text type="small" tone="muted" data-stat-part="label">
         {label}
       </Text>
       <div className="flex flex-wrap items-center gap-2">

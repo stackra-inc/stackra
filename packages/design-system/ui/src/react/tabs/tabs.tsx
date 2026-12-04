@@ -19,7 +19,8 @@
  *           The root always carries `data-variant`: the variant asked for (`steps` included), `primary` when none was
  *           (HeroUI's default). HeroUI draws `primary` with no modifier class and `secondary` as `.tabs--secondary`; it
  *           is this wrapper drawing `steps` on `secondary` that makes two looks share one class, so a theme tells them
- *           apart by the attribute.
+ *           apart by the attribute. A caller's own `data-variant` is written over, so the attribute always names the
+ *           look drawn.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (UI contract, HeroUI v3 on web); ADR 0313 (decisions 1, 2, 5);
  *          WAI-ARIA 1.2 tabs pattern; owner decision 6 of STA-350 (thin wrappers); STA-1371 (wave C); ADR 0537 (the

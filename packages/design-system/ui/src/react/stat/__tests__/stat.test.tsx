@@ -4,8 +4,9 @@
  *          a string as given, and draws the badge only when it has one; that outside a `KpiGroup` band it draws exactly
  *          what it always did (classes, text, no-break space, a missing value); that inside a band it fits its
  *          figure, breaking only between a currency and its amount; and that it names its label and figure with the
- *          hooks a theme selects, in the plain tile and in the pressable one, without changing the classes it
- *          already drew (STA-3193).
+ *          hooks a theme selects (`data-stat-part="label"`, beside HeroUI's own `typography` slot, and
+ *          `data-slot="stat-value"`), in the plain tile and in the pressable one, without changing the classes or
+ *          the slot it already drew (STA-3193).
  * Boundary: jsdom with real HeroUI; the locale comes from the design system's context.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement).
@@ -60,11 +61,12 @@ describe("Stat (web)", () => {
   });
 
   it("outside a band draws a number and a missing value as it always did", () => {
+    // Motion off, as in the first test: at the full level the ticker counts up from 0 and the text is mid-count.
     const { container } = render(
-      <>
+      <DesignSystemContext value={{ locale: "en-US", resolvedMotion: "none" } as DesignSystemState}>
         <Stat label="Orders" value={17_281} />
         <Stat label="None" value={null as unknown as string} />
-      </>,
+      </DesignSystemContext>,
     );
     expect(container.textContent).toBe("Orders17,28117,281None");
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
@@ -156,26 +158,29 @@ describe("Stat (web)", () => {
     expect(screen.getByText("+5%")).toBeTruthy();
   });
 
-  it("names the label and the figure with the slots a theme selects, keeping the classes it drew", () => {
+  it("names the label and the figure with the hooks a theme selects, keeping the classes it drew", () => {
     const { container } = render(<Stat label="Redeemed" value="−40" />);
-    const label = container.querySelector('[data-slot="stat-label"]');
+    const label = container.querySelector('[data-stat-part="label"]');
     const value = container.querySelector('[data-slot="stat-value"]');
-    expect(container.querySelectorAll('[data-slot="stat-label"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-stat-part="label"]')).toHaveLength(1);
     expect(container.querySelectorAll('[data-slot="stat-value"]')).toHaveLength(1);
     expect(label?.textContent).toBe("Redeemed");
     expect(value?.textContent).toBe("−40");
-    // The label is still HeroUI's small body text and the figure still has its own classes: only the slot name is new.
+    // The label is still HeroUI's small body text, with HeroUI's own slot, so a caller's `[data-slot="typography"]`
+    // still matches it; the figure still has its own classes. Only the hook attributes are new.
+    expect(label?.getAttribute("data-slot")).toBe("typography");
     expect(label?.getAttribute("data-type")).toBe("body-sm");
     expect(label?.classList.contains("typography")).toBe(true);
     expect(value?.classList.contains("tabular-nums")).toBe(true);
     expect(value?.classList.contains("font-semibold")).toBe(true);
   });
 
-  it("keeps both slots when the whole tile is one button", () => {
+  it("keeps both hooks when the whole tile is one button", () => {
     const { container } = render(<Stat label="Orders" value="2,140" onPress={() => {}} />);
     const button = screen.getByRole("button");
-    expect(button.querySelector('[data-slot="stat-label"]')?.textContent).toBe("Orders");
+    expect(button.querySelector('[data-stat-part="label"]')?.textContent).toBe("Orders");
     expect(button.querySelector('[data-slot="stat-value"]')?.textContent).toBe("2,140");
-    expect(container.querySelectorAll("[data-slot^='stat-']")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-slot^='stat-']")).toHaveLength(1);
+    expect(container.querySelectorAll("[data-stat-part]")).toHaveLength(1);
   });
 });
