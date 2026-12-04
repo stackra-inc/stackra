@@ -101,6 +101,9 @@ describe("serviceTemplate", () => {
     for (const data of [false, true])
       for (const file of serviceTemplate({ ...OPTIONS, data }))
         expect(file.content, file.path).not.toMatch(/Owner: release-operations/);
+    // The secrets marker of the house header stays on the two config files that carried it.
+    for (const path of ["tsconfig.json", "turbo.jsonc"])
+      expect(content(false, path)).toContain("// Secrets: forbidden");
   });
 
   it("writes no tool config and no test:int without --data", () => {
