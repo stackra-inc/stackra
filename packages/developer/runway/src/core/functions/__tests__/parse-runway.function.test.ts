@@ -11,8 +11,8 @@
  *          the Postgres action stores by name; a var reference names
  *          exactly one origin; the npm provider's registry is an https URL ending in / and its scope an npm scope;
  *          a version other than 3, a misspelt environment, a duplicated secret and an inverted
- *          instance range fail with their paths. The root's `probes` block names the service that serves the health
- *          probes by its member key; it is closed, and a key that is not a member key's spelling is refused (STA-3274).
+ *          instance range fail with their paths. The root's `probes` block names the host-app member that serves the
+ *          health probes by its snake-case member key; it is closed, and any other spelling is refused (STA-3274).
  * Boundary: test only; the fixtures mirror the template's `runway.yaml` files, trimmed.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0296 (decisions 1, 2
@@ -362,6 +362,13 @@ describe("parseRunway", () => {
     expect(
       issuePaths(() => parseRunway("root", { ...ROOT, probes: { service: "Billing Service" } })),
     ).toEqual(["probes.service"]);
+    // A member key is snake case, as gen derives it from the folder: a kebab key would pass here and fail in gen.
+    expect(
+      issuePaths(() => parseRunway("root", { ...ROOT, probes: { service: "payments-ledger" } })),
+    ).toEqual(["probes.service"]);
+    expect(
+      parseRunway("root", { ...ROOT, probes: { service: "payments_ledger" } }).probes?.service,
+    ).toBe("payments_ledger");
     // A member runway names no probe service: the block is the root's.
     expect(() => parseRunway("service", { ...COMMERCE, probes: { service: "commerce" } })).toThrow(
       RunwayInvalidError,
