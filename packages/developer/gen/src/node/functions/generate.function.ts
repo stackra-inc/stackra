@@ -22,8 +22,9 @@
  *           ADR 0514 amendment of 2026-11-09, a docs member (`"stackra": { "kind": "docs" }`, the second input) take
  *           the docs-site run instead (`generateDocsSite`, STA-1316): it has no module graph, writes only
  *           `.stackra/site/`, and its manifest pass writes nothing. A service's full run also writes
- *           `encore.app` at the member root from the root runway's `providers.encore.app` (`encore_app_missing` without
- *           it), and any run refuses an `encore.app` at the repository root (`encore_app_stray`, STA-1322).
+ *           `encore.app` at the member root with an empty id (a root runway that still carries the engine block
+ *           removed in 0.34.0 is `runway_engine_block_removed`, V13), and any run refuses an `encore.app` at the
+ *           repository root (`service_app_stray`, STA-1322).
  *           A service inside an existing Encore app (an `encore.app` between it and the repository root, STA-2932) is
  *           that app's service: it gets no `encore.app` (a leftover one of gen's is deleted, any other is refused as
  *           `encore_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
@@ -343,8 +344,8 @@ export async function generate(
   // An authored root tool config is never overwritten. One that merges the generated config is kept (and the vitest
   // shim is not written); any other is refused (STA-1296, STA-1297; every generated tool config since STA-1306). A
   // code hatch outside the closed set or without its `Reason:` header is refused too.
-  // The Encore app file of a service, from the root runway's `providers.encore.app`; a stray encore.app at the repository root
-  // is refused (STA-1322).
+  // The Encore app file of a service, with an empty id; a root runway still carrying the removed engine block and a
+  // stray encore.app at the repository root are refused (STA-1322, V13).
   // A v2 service (authored src/main.ts, STA-344) is not an Encore app yet, so it gets no encore.app.
   // Inside an existing Encore app (STA-2932) the member is that app's service: no encore.app of its own, the app's
   // tsconfig.json `paths` block instead, and its Encore output committed.

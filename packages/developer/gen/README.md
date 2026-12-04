@@ -576,14 +576,21 @@ Metro config sets `babelTransformerPath` to `@stackra/gen/metro-transformer`.
 
 ## Encore jobs and queues
 
-A service's full run writes `encore.app` at the member root, `{ "id": <app id>, "lang": "typescript" }`, gitignored; the
+A service's full run writes `encore.app` at the member root, `{ "id": "", "lang": "typescript" }`, gitignored; the
 Encore app root is the member, the generated services stay in `.stackra/encore/<svc>/` (ADR 0091 decision 2, amended
-2026-11-09). The id is the root runway's
-`providers.encore.app` (the `runway.yaml` beside `pnpm-workspace.yaml`); without it gen refuses with
-`service_app_missing` rather than invent one. Any run refuses an `encore.app` at the repository root
-(`service_app_stray`, ADR 0029): gen writes the only one (STA-1322). The two codes were `encore_app_missing` and
-`encore_app_stray` before 0.34.0 (deprecated names: match both for one release); their text no longer names the
-runtime's vendor (plan item A48).
+2026-11-09). The id is always empty: the runtime runs locally with no hosted link and keeps its own random local
+identity in the member's gitignored `.encore/` folder, which gen never touches (plan items V13 and V2). Gen reads
+nothing from the root runway for it.
+
+**Removed in 0.34.0 (BREAKING):** the engine block in the runway file is removed; delete `providers.encore` when
+upgrading. A root runway (the `runway.yaml` beside `pnpm-workspace.yaml`) that still carries the block, empty or
+filled, is refused with one error, `runway_engine_block_removed`, by gen (for every service), by `stackra validate`
+(its config phase and `--repository`) and by the `stackra dev` pre-flight. `service_app_missing` (`encore_app_missing`
+before 0.34.0) is gone with the block.
+
+Any run refuses an `encore.app` at the repository root (`service_app_stray`, ADR 0029): gen writes the only one
+(STA-1322). The code was `encore_app_stray` before 0.34.0 (deprecated name: match both for one release); its text no
+longer names the runtime's vendor (plan item A48).
 
 ### A member of an existing Encore app
 
@@ -591,7 +598,7 @@ A service whose folder sits inside an existing Encore app, an `encore.app` in a 
 repository root (for example `services/encore.app` with members under `services/`), is a service of that app (ADR 0091,
 amendment of 2026-11-30; STA-2932). Its full run then:
 
-- writes no `encore.app` and needs no `providers.encore.app`: the app's own file is the only one. A member-root
+- writes no `encore.app` of its own: the app's own file is the only one. A member-root
   `encore.app` an earlier run wrote is deleted (`--check` reports it); an authored one is refused as
   `encore_app_nested`.
 - writes the app's `tsconfig.json` block of `compilerOptions.paths` between two `// stackra gen:` comment lines: every

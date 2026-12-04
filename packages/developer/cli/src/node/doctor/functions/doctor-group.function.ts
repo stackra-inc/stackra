@@ -21,6 +21,7 @@ const GROUPS: Readonly<Record<string, DoctorGroup>> = {
   "Xcode command-line tools": "Tools",
   "iOS simulator": "Tools",
   "pnpm install done": "Repo",
+  "root runway current": "Repo",
   "agents:check clean": "Repo",
   ".mcp.json present": "Repo",
   "secrets checkout": "Repo",

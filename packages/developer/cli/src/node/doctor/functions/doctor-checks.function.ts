@@ -9,7 +9,10 @@
  *          and no agents:check. The engine is not a tool on PATH: `engineDoctorResults` reports the delivered copy.
  *          A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
  *          works), and every fix names generic steps, never one organisation's tools, repositories or paths. No row
- *          names the service runtime's vendor (plan item A48).
+ *          names the service runtime's vendor (plan item A48). A root runway that still carries the `providers.encore`
+ *          block 0.34.0 removed adds the failing row `root runway current` with gen's own refusal
+ *          (`RUNWAY_ENGINE_BLOCK_REMOVED`), quick included, so `stackra dev` stops before it starts (V13); no row is
+ *          added without the block, and no value of the block is read.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `xcode-select
  *           -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes hosts (`deps.probe`, `probeHosts` by
  *           default) and tries to bind ports; installs and changes nothing. Secrets: forbidden: output is parsed,
@@ -17,13 +20,15 @@
  *           shown.
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
- *                     STA-2859; plan item A48 (2026-12-04 amendment, step B).
+ *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
+
+import { RUNWAY_ENGINE_BLOCK_REMOVED } from "@stackra/gen";
 
 import { DOCTOR_HOSTS } from "#node/doctor/constants/doctor-hosts.constant";
 import { awsIdentityOk } from "#node/doctor/functions/aws-identity-ok.function";
@@ -41,6 +46,7 @@ import type { DoctorNeed } from "#node/doctor/types/doctor-need.type";
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
 import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
 import type { HostProbe } from "#node/doctor/types/host-probe.type";
+import { hasRunwayEngineBlock } from "#node/functions/has-runway-engine-block.function";
 import { registryOrigin } from "#node/functions/registry-origin.function";
 
 /** The service runtime's local API and its development dashboard (internal name; never printed). */
@@ -109,6 +115,15 @@ export async function doctorChecks(
       run: ["mise", "install"],
     });
   }
+
+  // The runway's removed engine block stops `stackra dev` before it starts, with gen's own refusal text (V13).
+  if (hasRunwayEngineBlock(workspace.runway))
+    add({
+      name: "root runway current",
+      status: "fail",
+      detail: `${RUNWAY_ENGINE_BLOCK_REMOVED.code}: ${RUNWAY_ENGINE_BLOCK_REMOVED.message}`,
+      fix: RUNWAY_ENGINE_BLOCK_REMOVED.fix,
+    });
 
   if (needs.has("services")) {
     const r = sh("docker", ["info", "--format", "json"]);

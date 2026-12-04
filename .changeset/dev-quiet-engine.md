@@ -13,7 +13,7 @@ output. The refusal before gen ran, the "cannot start" message, the doctor rows 
 `encore CLI`; the `mise tools` row lists the runtime's mise key as `service runtime`) and gen's `wrote` lines (the
 runtime's generated files are one count line) use neutral names.
 
-Gen's refusals `encore_app_missing` and `encore_app_stray` are renamed `service_app_missing` and `service_app_stray`,
-and their text and the `cron_job_collision` message no longer name the runtime's vendor. Compatibility: a script
-that matches the printed codes must match the new names; nothing in core matched the old ones. The runway key
-`providers.encore.app`, the `encore.app` file and the generated folder keep their names.
+Gen's refusal `encore_app_stray` is renamed `service_app_stray`, and its text and the `cron_job_collision` message no
+longer name the runtime's vendor. Compatibility: a script that matches the printed code must match the new name;
+nothing in core matched the old one. The `encore.app` file and the generated folder keep their names. (The other
+refusal, `encore_app_missing`, is removed with the runway's engine block: see `runway-engine-block-removed`.)

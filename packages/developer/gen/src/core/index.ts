@@ -35,6 +35,7 @@ export { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
 export { SCOPE_OWNER_TRAITS } from "#core/constants/scope-owner-traits.constant";
 export { TRAIT_COLUMNS } from "#core/constants/trait-columns.constant";
 export { PUBLIC_ID_PREFIXES } from "#core/constants/public-id-prefixes.constant";
+export { RUNWAY_ENGINE_BLOCK_REMOVED } from "#core/constants/runway-engine-block-removed.constant";
 export { TYPECHECK_TSCONFIG } from "#core/constants/typecheck-tsconfig.constant";
 export { actionKey } from "#core/functions/action-key.function";
 export { additionsOf } from "#core/functions/additions-of.function";
