@@ -14,7 +14,8 @@
  *          gen derives and writes them, the vitest configs (unit and int) included.
  * Boundary: pure; returns text and writes nothing. The area is the author's choice, passed in, never defaulted.
  *           Every `src/` file is create-only: `NEW_COMMAND` skips them under `--over`, so modules, the root module and
- *           tests are never touched.
+ *           tests are never touched. No generated header names an owner team (A37): the house header has no
+ *           `Owner:` field.
  * Runtime: node
  * Governing contract: ADR 0294 (rule R12); ADR 0295 (decisions 1, 5 and 9); ADR 0296 (decision 1: runway v3); ADR
  *                     0305 (rule 15); ADR 0091 and 0124 (Encore is generated); ADR 0282 (consequences); ADR 0349
@@ -226,7 +227,6 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
       path: "tsconfig.json",
       content: [
         "// TypeScript project for this member: extends exactly one @stackra/typescript-config preset and sets nothing else.",
-        "// Owner: release-operations · Secrets: forbidden",
         '{ "extends": "@stackra/typescript-config/service" }',
         "",
       ].join("\n"),
@@ -235,7 +235,6 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
       path: "turbo.jsonc",
       content: [
         "// Turborepo package configuration: extends the root turbo.jsonc and declares this member's tags.",
-        "// Owner: release-operations · Secrets: forbidden",
         `{ "$schema": "https://turborepo.dev/schema.json", "extends": ["//"], "tags": ${JSON.stringify(turboTagsFor(stackra))} }`,
         "",
       ].join("\n"),

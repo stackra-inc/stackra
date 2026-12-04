@@ -7,7 +7,8 @@
  *          held byte for byte to `fixtures/service-runway.fixture.yaml`, the minimal file the template ships at
  *          `services/example/runway.yaml` (A55): the editor schema line, `version`, `environments: {}` and a
  *          commented example, with no empty `requires` or `secrets`. A change to what `stackra new service` writes
- *          fails here until the fixture, and the template's copy, change with it.
+ *          fails here until the fixture, and the template's copy, change with it. No generated file names an owner
+ *          team in its header (A37): the house header has no `Owner:` field.
  * Boundary: test only; pure, apart from reading the fixture file beside it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (rule R12); ADR 0295 (no authored tool config); STA-1819;
@@ -94,6 +95,12 @@ describe("serviceTemplate", () => {
     expect(runway.split("\n")[0]).toBe(
       "# yaml-language-server: $schema=../../node_modules/@stackra/runway/schema/service.json",
     );
+  });
+
+  it("names no owner team in any generated file's header (A37)", () => {
+    for (const data of [false, true])
+      for (const file of serviceTemplate({ ...OPTIONS, data }))
+        expect(file.content, file.path).not.toMatch(/Owner: release-operations/);
   });
 
   it("writes no tool config and no test:int without --data", () => {
