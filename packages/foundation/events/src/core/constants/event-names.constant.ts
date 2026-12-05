@@ -1,7 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: `EVENT_NAMES`, the integration events this process can write and read, both ways: the wire name of each
- *          class for the writers, and the class of each wire name for the inbox that rebuilds a received event.
+ *          class for the writers, and the class of each wire name for the inbox that rebuilds a received event. When one
+ *          process hosts a producer and a consumer of the same event (members of one host app in one image, STA-3273),
+ *          the consumer's generated mirror (`eventRef`, from `#stackra/clients/<service>`) shares the producer's wire
+ *          name: it is kept in `mirrors`, so the inbox rebuilds it too and the consumer's listeners hear the event.
  * Boundary: process-wide: written by `registerEventNames` (gen's entry, with the locked wire names) and by the outbox's
  *           `eventName` for a class written before any registration (with its written name), read by the outbox's
  *           writers and inbox. Lives here, below @stackra/actions, so a package below the outbox registers its
@@ -21,4 +24,7 @@ export const EVENT_NAMES = Object.freeze({
 
   /** Event class to wire name. */
   names: new Map<AnyClass<Event>, string>(),
+
+  /** Wire name to the consumed mirrors that share it with the class in `byName` (one process, both members). */
+  mirrors: new Map<string, AnyClass<Event>[]>(),
 });
