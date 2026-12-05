@@ -19,6 +19,6 @@ export class CloudSpeechRefusedError extends Refusal({
   kind: ErrorKind.Forbidden,
   retryable: false,
 }) {
-  /** Why: `minor`. */
+  /** Why the session was refused: `minor`, for a person handled as a minor. */
   reason?: string;
 }
