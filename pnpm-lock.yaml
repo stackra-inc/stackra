@@ -4837,6 +4837,9 @@ importers:
       '@stackra/app':
         specifier: workspace:*
         version: link:../../runtime/app
+      '@stackra/brand-kit':
+        specifier: workspace:*
+        version: link:../brand-kit
       '@stackra/config':
         specifier: workspace:*
         version: link:../../foundation/config

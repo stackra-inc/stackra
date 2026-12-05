@@ -10,6 +10,9 @@
  *          through the `eas` driver to TestFlight and the Play internal track, and holds an Android build back while
  *          Play has no release yet (the first upload is by hand).
  *          A dry run records every upload, KV write and submission instead of making it.
+ *          Before anything leaves, the app asset kit's gate runs from the sources in `assets/brand/`
+ *          (`brandReleaseIssues`): any store submission refuses a Stackra placeholder in a required mobile slot, and a
+ *          production publish of web surfaces one in a required web slot (ADR 0441 as amended, decision D6).
  * Boundary: reads `dist/product/build.json` (from `buildProduct`), so a deploy ships exactly what was built. Writes
  *           through the KV writer and runs `wrangler` and `eas` only. Importing the landing seeds into experience is
  *           not wired yet (no import endpoint): the documents are listed for that step. Store accounts are checked
@@ -24,6 +27,7 @@ import { dirname, join, resolve } from "node:path";
 import { buildConfig } from "@stackra/config";
 
 import { RunwayConfig } from "#config/runway.config";
+import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { DeployStep } from "#core/types/deploy-step.type";
@@ -31,6 +35,7 @@ import type { RunwayIssue } from "#core/types/runway-issue.type";
 import { PRODUCT_BUILD_SETTINGS } from "#node/constants/product-build-settings.constant";
 import { DryRunEdgeKvDriver } from "#node/drivers/dry-run-edge-kv.driver";
 import { EasProviderDriver } from "#node/drivers/eas-provider.driver";
+import { brandReleaseIssues } from "#node/functions/brand-release-issues.function";
 import { dryRunCommand } from "#node/functions/dry-run-command.function";
 import { publishProduct } from "#node/functions/publish-product.function";
 import { readRunway } from "#node/functions/read-runway.function";
@@ -44,8 +49,9 @@ import type { ProductPublishResult } from "#node/types/product-publish-result.ty
  * Deploys the built product.
  *
  * @throws RunwayUnresolvedError when there is no build manifest, or the environment's approval was not given.
- * @throws RunwayInvalidError naming every mobile app without the store accounts its platforms need, and every publish
- *         problem (`publishProduct`'s), before anything is uploaded or written.
+ * @throws RunwayInvalidError naming every mobile app without the store accounts its platforms need, every Stackra
+ *         placeholder or missing required brand slot the release would ship, and every publish problem
+ *         (`publishProduct`'s), before anything is uploaded or written.
  * @example
  * await deployProduct({ repository: ".", environment: "staging", kv, assets, served: ["console@3"], canaryScopes });
  */
@@ -81,6 +87,16 @@ export async function deployProduct(request: ProductDeployRequest): Promise<Prod
         issues.push({ path: `mobile.${app}.stores`, message: `No account publishes to ${store}` });
   }
   if (issues.length > 0) throw new RunwayInvalidError("runway.yaml", issues);
+  // The app asset kit's gate (ADR 0441 as amended, decision D6), decided from the sources in assets/brand/: every store
+  // submission is store-bound whatever the environment, so it checks the mobile slots; a production publish of web
+  // surfaces checks the web slots. Both run before anything is uploaded or submitted.
+  const brand = [
+    ...(apps.length > 0 ? await brandReleaseIssues(repository, ["mobile"]) : []),
+    ...(request.environment === RunwayEnvironment.Production && request.mobileOnly !== true
+      ? await brandReleaseIssues(repository, ["web"])
+      : []),
+  ];
+  if (brand.length > 0) throw new RunwayInvalidError("assets/brand/brand.yaml", brand);
 
   const kv = request.dryRun === true ? new DryRunEdgeKvDriver() : request.kv;
   if (kv === undefined && request.mobileOnly !== true)

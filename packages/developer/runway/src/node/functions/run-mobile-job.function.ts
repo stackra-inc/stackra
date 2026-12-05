@@ -8,8 +8,8 @@
  *          copied in), writes its `eas.json` profiles with the product's exact toolchain pins (the build profile and
  *          channel are the environment's `mobile.channel`, else the app's `eas.channel`), installs the
  *          checkout's dependencies when it has none (EAS loads the config plugins from them), and starts the build
- *          through the `eas` provider on the app's EAS channel. A production build refuses while the app asset kit's
- *          manifest still lists files made from Stackra placeholders (`brandPlaceholderIssues`). With `line`, it
+ *          through the `eas` provider on the app's EAS channel. A production build refuses while a required mobile
+ *          slot is still made from a Stackra placeholder (`brandReleaseIssues`, from the sources). With `line`, it
  *          first checks the app's template line out into `templateDir` (`checkoutLine`, a git checkout of the
  *          release) and commits the written config there, so EAS builds exactly that commit.
  * Boundary: reads the root runway, the record file, `mise.toml`, the app's Firebase config files and the template's
@@ -31,13 +31,14 @@ import { buildConfig } from "@stackra/config";
 
 import { RunwayConfig } from "#config/runway.config";
 import { DeployKind } from "#core/enums/deploy-kind.enum";
+import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { DeployTarget } from "#core/types/deploy-target.type";
 import type { RunwayIssue } from "#core/types/runway-issue.type";
 import { APPLE_GUIDELINE_CHECKS } from "#node/constants/apple-guideline-checks.constant";
 import { APPLE_GUIDELINE_RECORD } from "#node/constants/apple-guideline-record.constant";
-import { brandPlaceholderIssues } from "#node/functions/brand-placeholder-issues.function";
+import { brandReleaseIssues } from "#node/functions/brand-release-issues.function";
 import { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.constant";
 import { MOBILE_DEV_SETTINGS } from "#node/constants/mobile-dev-settings.constant";
 import { MOBILE_ONBOARD_SETTINGS } from "#node/constants/mobile-onboard-settings.constant";
@@ -158,8 +159,12 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
     });
   }
   if (issues.length > 0) throw new RunwayInvalidError("runway.yaml", issues);
-  // A production build (what the stores receive) refuses the Stackra placeholders (ADR 0441 as amended, decision D6).
-  const brand = brandPlaceholderIssues(repository, request.environment);
+  // A production build (what the stores receive) refuses the Stackra placeholders in the mobile slots, decided from
+  // the sources in assets/brand/ (ADR 0441 as amended, decision D6). Store submission checks again (deployProduct).
+  const brand =
+    request.environment === RunwayEnvironment.Production
+      ? await brandReleaseIssues(repository, ["mobile"])
+      : [];
   if (brand.length > 0) throw new RunwayInvalidError("assets/brand/brand.yaml", brand);
 
   const managedApple = stores.some(

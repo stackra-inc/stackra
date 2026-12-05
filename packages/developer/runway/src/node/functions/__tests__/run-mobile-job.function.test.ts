@@ -6,7 +6,7 @@
  *          refused until 4.2.6 and 4.3 are recorded as passed; an unknown app, a missing store account, a mode the app
  *          does not offer and a variant of an app without white-label are refused; with `line`, the job checks the
  *          template line out from a local source, commits the written config and builds that commit, all through a
- *          dry-run runner; and a production build of an app whose asset manifest still lists Stackra placeholders is
+ *          dry-run runner; and a production build of an app whose brand sources are still the Stackra placeholders is
  *          refused before any command runs (the app asset kit's gate), while a staging build of it goes ahead.
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
@@ -23,6 +23,7 @@ import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { dryRunCommand } from "#node/functions/dry-run-command.function";
 import { runMobileJob } from "#node/functions/run-mobile-job.function";
+import { writeBrandSources } from "#node/functions/__tests__/fixtures/brand-sources.fixture";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { MobileJobRequest } from "#node/types/mobile-job-request.type";
 import type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
@@ -320,15 +321,10 @@ describe("runMobileJob", () => {
     expect(await issuePaths(runMobileJob(job))).toEqual(["sha"]);
   });
 
-  it("refuses a production build while the app asset kit lists Stackra placeholders", async () => {
-    mkdirSync(join(repository, "assets/brand"), { recursive: true });
-    mkdirSync(join(repository, ".stackra/brand/app"), { recursive: true });
-    writeFileSync(join(repository, "assets/brand/brand.yaml"), "version: 1\n");
-    writeFileSync(
-      join(repository, ".stackra/brand/app/asset-manifest.json"),
-      JSON.stringify({ files: [{ path: "icons/ios/app-icon-1024.png", placeholder: true }] }),
-    );
-    expect(await issuePaths(runMobileJob(request()))).toEqual(["assets/brand/brand.yaml"]);
+  it("refuses a production build while a required mobile slot is a Stackra placeholder", async () => {
+    // The sources decide (the placeholders a created app ships), not a local manifest.
+    writeBrandSources(repository, ["repository", "email"]);
+    expect(await issuePaths(runMobileJob(request()))).toContain("assets/brand/mark.svg + colors");
     expect(calls).toEqual([]);
     await runMobileJob(request({ environment: "staging" }));
     expect(calls.some((call) => call.startsWith("eas build"))).toBe(true);

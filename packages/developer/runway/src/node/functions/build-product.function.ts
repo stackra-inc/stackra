@@ -7,6 +7,8 @@
  *          - per mobile app: runs the mobile job (the template line checked out, the app's config and capability flags
  *            written, the product packages built in), with the EAS build;
  *          - writes the build manifest (`dist/product/build.json`).
+ *          A production build of web surfaces first refuses the Stackra placeholders in the required web slots
+ *          (`brandReleaseIssues`, the app asset kit's gate); each mobile app's job checks its own.
  *          `surfacesOnly` builds the web surfaces and lists the mobile apps as skipped (dev and preview); `surfaces`
  *          builds only the ones named. A surface on a Stackra line (`stackra/console@0`) is checked out from the app's
  *          installed `@stackra/stackra-<name>` (else the registry at `stackraVersion`) and bundles the entry gen wrote
@@ -38,6 +40,7 @@ import { checkoutLine } from "#node/functions/checkout-line.function";
 import { dryRunCommand } from "#node/functions/dry-run-command.function";
 import { readRunway } from "#node/functions/read-runway.function";
 import { runProgram } from "#node/functions/run-program.function";
+import { brandReleaseIssues } from "#node/functions/brand-release-issues.function";
 import { runMobileJob } from "#node/functions/run-mobile-job.function";
 import { exportSourceOf } from "#node/functions/export-source-of.function";
 import { workspacePackages } from "#node/functions/workspace-packages.function";
@@ -113,6 +116,23 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
   };
 
   const issues: RunwayIssue[] = [];
+  // A production build of web surfaces refuses the Stackra placeholders in the required web slots, decided from the
+  // sources in assets/brand/ (ADR 0441 as amended, decision D6); mobile apps are checked by their own job.
+  const webSurfaces = Object.entries(root.surfaces ?? {}).filter(
+    ([surface, entry]) =>
+      surface !== "ops" &&
+      entry !== undefined &&
+      "shell" in entry &&
+      (request.surfaces === undefined || request.surfaces.includes(surface)),
+  );
+  if (
+    (request.environment ?? RunwayEnvironment.Production) === RunwayEnvironment.Production &&
+    webSurfaces.length > 0
+  ) {
+    const brand = await brandReleaseIssues(repository, ["web"]);
+    // Refused before any bundle is built, so a refused release leaves nothing behind.
+    if (brand.length > 0) throw new RunwayInvalidError("assets/brand/brand.yaml", brand);
+  }
   const surfaces: Mutable<ProductBuild["surfaces"]> = {};
   for (const [surface, entry] of Object.entries(root.surfaces ?? {})) {
     if (surface === "ops" || entry === undefined || !("shell" in entry)) continue;

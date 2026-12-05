@@ -2,11 +2,14 @@
  * Stackra file contract:
  * Purpose: unit tests of `deployProduct`'s mobile path: `mobileOnly` publishes no surface and needs no KV writer, each
  *          build goes through the `eas` driver's submit, and an Android build is held back while Play has no release
- *          (the first upload is by hand) while iOS still submits.
+ *          (the first upload is by hand) while iOS still submits; and a build whose brand sources are still the Stackra
+ *          placeholders is never submitted, whatever the environment (a staging build deployed to the stores is the
+ *          case the app asset kit's gate must close).
  * Boundary: test only; a temporary product repository with a build manifest, a fake command runner and the memory
  *           Play driver, so nothing reaches EAS or a store.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0482 (decision 8); spec sta-1623.
+ * Governing contract: ADR 0022 (test placement); ADR 0482 (decision 8); spec sta-1623; ADR 0441 (as amended: the app
+ *                     asset kit, decision D6).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +20,8 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { PRODUCT_BUILD_SETTINGS } from "#node/constants/product-build-settings.constant";
 import { MemoryPlayConsoleDriver } from "#node/drivers/memory-play-console.driver";
 import { deployProduct } from "#node/functions/deploy-product.function";
+import { writeBrandSources } from "#node/functions/__tests__/fixtures/brand-sources.fixture";
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
 
@@ -128,5 +133,26 @@ describe("deployProduct mobile only", () => {
 
     expect(deploy.submitted).toEqual({ staff: ["build-ios"] });
     expect(deploy.held?.["staff"]).toContain("no Play release yet");
+  });
+
+  it("never submits a build whose brand sources are still the Stackra placeholders", async () => {
+    writeBrandSources(repository, ["repository", "email"]);
+    const play = new MemoryPlayConsoleDriver();
+    play.apps.set(PACKAGE, { hasRelease: true });
+    for (const environment of ["staging", "production"] as const)
+      await expect(
+        deployProduct({
+          repository,
+          environment,
+          assets: { bucket: "", origin: "" },
+          served: [],
+          stores: { staff: STORES },
+          mobileOnly: true,
+          approved: true,
+          play,
+          run,
+        }),
+      ).rejects.toThrow(RunwayInvalidError);
+    expect(calls.filter((call) => call.startsWith("eas submit"))).toEqual([]);
   });
 });

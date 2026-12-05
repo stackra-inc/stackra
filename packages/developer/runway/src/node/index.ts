@@ -7,7 +7,7 @@
  *          destination's own CLI (`encore-cloud`, `eas`, `mintlify` for a docs site, STA-1316, `cloudflare-workers`, STA-1921) with the command runner they share (ADR 0352 decision 3),
  *          the `neon` driver of the `PreviewDatabaseBrancher` port (ADR 0238 decision 1),
  *          and the mobile job (`runMobileJob`, `capabilityConfig`, ADR 0439; `startWhiteLabelJob` for the OS event) with its types,
- *          the app asset kit's production gate (`brandPlaceholderIssues`), the brand step
+ *          the app asset kit's production gate (`brandReleaseIssues`), the brand step
  *          (`runBrandStep`, `committedBrandOutputs`) and the store-screenshot capture job (`screenshotCaptureJob`,
  *          `runScreenshotCapture`, ADR 0441 as amended: D17, D19), the smoke step after a preview deploy (`smokePreview`, with the
  *          `PlaywrightSmokeDriver`, `MaestroSmokeDriver` and placeholder `ElectronSmokeDriver`) and the mobile launch
@@ -103,7 +103,7 @@ export { releaseOf } from "#node/functions/release-of.function";
 export { renderShellPage } from "#node/functions/render-shell-page.function";
 export { runProgram } from "#node/functions/run-program.function";
 export { runBrandStep } from "#node/functions/run-brand-step.function";
-export { brandPlaceholderIssues } from "#node/functions/brand-placeholder-issues.function";
+export { brandReleaseIssues } from "#node/functions/brand-release-issues.function";
 export { runLaunchCheck } from "#node/functions/run-launch-check.function";
 export { runMobileJob } from "#node/functions/run-mobile-job.function";
 export { startWhiteLabelJob } from "#node/functions/start-white-label-job.function";

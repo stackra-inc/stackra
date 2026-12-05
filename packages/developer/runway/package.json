@@ -89,6 +89,7 @@
   },
   "dependencies": {
     "@stackra/app": "workspace:*",
+    "@stackra/brand-kit": "workspace:*",
     "@stackra/config": "workspace:*",
     "@stackra/console": "workspace:*",
     "@stackra/container": "workspace:*",
