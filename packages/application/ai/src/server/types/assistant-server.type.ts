@@ -1,0 +1,34 @@
+/**
+ * Stackra file contract:
+ * Purpose: `AssistantServer`, what `createAssistantServer` returns: `accept` for a WebSocket, `sse` for the
+ *          server-sent-events fallback (the stream `GET` and each write `POST`), and `mintTicket` for the host's
+ *          ticket endpoint.
+ * Boundary: a type only. The host owns its HTTP routes and socket library and calls these; the server owns the
+ *           envelope, the thread log and the runs.
+ * Runtime: isomorphic
+ * Governing contract: ADR 0538 (decisions 11, 13 and 28, amendment of 2026-12-05).
+ */
+import type { AssistantCaller } from "#server/types/assistant-caller.type";
+import type { AssistantConnection } from "#server/types/assistant-connection.type";
+import type { AssistantHandshake } from "#server/types/assistant-handshake.type";
+import type { AssistantSocket } from "#server/types/assistant-socket.type";
+
+/** The assistant server. */
+export interface AssistantServer {
+  /** Accepts one socket; the host feeds the returned connection each inbound frame. */
+  readonly accept: (socket: AssistantSocket, handshake: AssistantHandshake) => AssistantConnection;
+
+  /**
+   * Serves the SSE fallback: a `GET` (with `threadId` and `after` in the query, the ticket in `x-assistant-ticket`)
+   * answers the event stream; a `POST` of one client message, naming its stream in `x-assistant-stream`, writes.
+   */
+  readonly sse: (request: Request, handshake: AssistantHandshake) => Promise<Response>;
+
+  /**
+   * Mints a sign-in ticket for `caller` and one thread (`null` for a new one): single use, valid 60 seconds. The host
+   * serves it from its own authenticated endpoint.
+   *
+   * @throws RangeError when the server was built without a ticket key.
+   */
+  readonly mintTicket: (caller: AssistantCaller, threadId: string | null) => Promise<string>;
+}

@@ -87,6 +87,7 @@ describe("@stackra/ai", () => {
       "MemoryConversationStoreDriver",
       "MemoryPageReaderDriver",
       "MemoryRunStoreDriver",
+      "MemoryThreadStoreDriver",
       "ModelProviders",
       "PageContext",
       "PageContextModal",

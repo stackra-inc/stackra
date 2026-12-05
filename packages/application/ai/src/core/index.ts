@@ -32,6 +32,7 @@ export { InjectionGuardrailDriver } from "#core/drivers/injection-guardrail.driv
 export { MemoryConversationStoreDriver } from "#core/drivers/memory-conversation-store.driver";
 export { MemoryPageReaderDriver } from "#core/drivers/memory-page-reader.driver";
 export { MemoryRunStoreDriver } from "#core/drivers/memory-run-store.driver";
+export { MemoryThreadStoreDriver } from "#core/drivers/memory-thread-store.driver";
 export { PatternGuardrailDriver } from "#core/drivers/pattern-guardrail.driver";
 export { PiiGuardrailDriver } from "#core/drivers/pii-guardrail.driver";
 export { ActionPermission } from "#core/enums/action-permission.enum";

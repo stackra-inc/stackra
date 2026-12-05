@@ -91,6 +91,10 @@ DOM) and `./hooks` (React, no DOM); never add a dependency on `@stackra/experien
   without it. Migration 0004 (`pending_surface_id`, `pending_tool`, `pending_expires_at`) widens `ck_runs_status` and
   `ck_tool_calls_outcome`.
 - Only add a symbol a consumer imports today (the template, a package, or the registry row).
+- Assistant server (ADR 0538 decision 28): `./server` builds on `AgentRuntime` (no second loop) and imports no
+  `database`, `model` or `ui`. A thread is a conversation (its id, its owner). Every `chunk` and `state` is stored in
+  the `ThreadStore` before it is broadcast; no message text, ticket or secret is ever logged; a cookie connection must
+  come from an allowed origin, any other signs in with the single-use ticket in its first `hello`.
 - Assistant kit (ADR 0538): `./client` and `./hooks` never import the DOM, `@stackra/ui` or the core entry; every
   sequenced message passes the transport's `SeqGate`; no transport queues a write while not open; no provider is
   named in client code. New kit names are neutral (`Assistant*`, `Ai*`), never `Tamo*`.
