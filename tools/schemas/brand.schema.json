@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://static.stackra.figentra.com/schemas/brand.json",
+  "$comment": "Stackra file contract: Purpose: the shape of an app's assets/brand/brand.yaml, the app asset kit's one declaration: the product name, the square mark, the optional one-colour mark, the horizontal logo, two colours (plus optional backgrounds and toolbar colour), per-slot overrides, the composition padding and the slot families the repository ships. Boundary: shape only; `stackra assets`, `stackra gen`, `stackra doctor`, `stackra validate` and Runway's production gate read the file (parseBrandYaml in @stackra/brand-kit checks the same shape, plus the 3:1 contrast of colors.onBrand on colors.brand, unique targets and short names of at most 12 characters, which JSON Schema cannot state). Shipped as @stackra/brand-kit/schema/brand.json, a byte copy. Runtime: node (editors and validators). Governing contract: ADR 0441 (as amended 2026-12-05: the app asset kit, decisions D1 and D2).",
+  "title": "brand.yaml (app asset kit)",
+  "description": "An app's brand sources: Stackra makes every icon, splash screen, favicon, web manifest, social image, README banner and email logo from this file and the files it names. Paths are relative to assets/brand/. Made files go to .stackra/brand/app/ and are never committed, except the README banners and the social preview (.github/assets/app/). `stackra assets list` shows every slot, its size and whether it is still the Stackra placeholder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "mark", "colors", "targets"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional: the schema reference `stackra validate` reads (`@stackra/brand-kit/schema/brand.json`). Editors use the `# yaml-language-server: $schema=` comment instead.",
+      "examples": ["@stackra/brand-kit/schema/brand.json"]
+    },
+    "version": {
+      "const": 1,
+      "description": "Must have: the file format version."
+    },
+    "name": {
+      "type": "object",
+      "description": "Must have: the product name per locale, on the home screen and in the web manifest. English is required.",
+      "required": ["en"],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Must have: the English name."
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "examples": [
+        {
+          "en": "Acme",
+          "ar": "أكمي"
+        }
+      ]
+    },
+    "shortName": {
+      "type": "object",
+      "description": "Recommended: the name under an installed icon, at most 12 characters per locale. Default: name.",
+      "required": ["en"],
+      "properties": {
+        "en": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Must have: the English name."
+        }
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "examples": [
+        {
+          "en": "Acme"
+        }
+      ]
+    },
+    "mark": {
+      "type": "string",
+      "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+      "description": "Must have: the square symbol every icon is made from: an SVG without live text, art centred, or a PNG of at least 1024 x 1024. Until you replace the Stackra placeholder, `stackra doctor` warns and a production release refuses to go out.",
+      "examples": ["mark.svg"]
+    },
+    "markMono": {
+      "type": "string",
+      "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+      "description": "Optional: a one-colour mark for Android themed icons, the notification icon and the monochrome web icon (only its shape is used). Default: mark.",
+      "examples": ["mark.mono.png"]
+    },
+    "logo": {
+      "type": "object",
+      "description": "Recommended: the horizontal logo (mark plus name) for the README banner, the email logo, the social image and a docs site.",
+      "additionalProperties": false,
+      "required": ["light"],
+      "properties": {
+        "light": {
+          "type": "string",
+          "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+          "description": "Must have: the logo for light backgrounds.",
+          "examples": ["logo.svg"]
+        },
+        "dark": {
+          "type": "string",
+          "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+          "description": "Optional: the logo for dark backgrounds. Default: light.",
+          "examples": ["logo.dark.svg"]
+        }
+      }
+    },
+    "colors": {
+      "type": "object",
+      "description": "Must have: the colours every composed slot uses, as #RRGGBB.",
+      "additionalProperties": false,
+      "required": ["brand", "onBrand"],
+      "properties": {
+        "brand": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Must have: the app icon background and the Android adaptive background; opaque.",
+          "examples": ["#1C1E21"]
+        },
+        "onBrand": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Must have: the mark's colour on brand; checked for at least 3:1 contrast against brand.",
+          "examples": ["#E2E9F0"]
+        },
+        "background": {
+          "type": "object",
+          "description": "Recommended: the splash and manifest background, light and dark. Default: #F5F6F3 and #0B0D0F.",
+          "additionalProperties": false,
+          "required": ["light", "dark"],
+          "properties": {
+            "light": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "description": "Must have: the light background.",
+              "examples": ["#F5F6F3"]
+            },
+            "dark": {
+              "type": "string",
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "description": "Must have: the dark background.",
+              "examples": ["#0B0D0F"]
+            }
+          }
+        },
+        "theme": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Recommended: the browser toolbar colour (the manifest's theme_color). Default: brand.",
+          "examples": ["#1C1E21"]
+        }
+      }
+    },
+    "overrides": {
+      "type": "object",
+      "description": "Optional: finished files that replace a composed slot. Leave a key out to have Stackra compose the slot from mark and colors.",
+      "additionalProperties": false,
+      "properties": {
+        "appIcon": {
+          "type": "string",
+          "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+          "description": "Optional: a finished 1024 x 1024 app icon (opaque, square corners) instead of mark on colors.brand.",
+          "examples": ["app-icon.png"]
+        },
+        "iosIconComposer": {
+          "type": "string",
+          "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+          "description": "Optional: an Icon Composer .icon folder for iOS's layered icon; copied as it is, never generated.",
+          "examples": ["app-icon.icon"]
+        },
+        "social": {
+          "type": "string",
+          "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+          "description": "Optional: a finished 1200 x 630 social image instead of the composed card (the logo on the light background).",
+          "examples": ["social.png"]
+        },
+        "splash": {
+          "type": "string",
+          "pattern": "^(?!.*(?:^|\\/)\\.\\.(?:\\/|$))[A-Za-z0-9_][A-Za-z0-9._/-]*$",
+          "description": "Optional: the splash art instead of mark; centred, the platform adds the background.",
+          "examples": ["splash.svg"]
+        }
+      }
+    },
+    "padding": {
+      "type": "object",
+      "description": "Optional: where the mark sits inside composed images, as a share of the canvas side. The defaults follow the platform safe zones.",
+      "additionalProperties": false,
+      "properties": {
+        "appIcon": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Optional: app icons. Default: 0.6.",
+          "default": 0.6
+        },
+        "adaptive": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Optional: Android adaptive, maskable and monochrome icons (inside 66 of 108 dp and the 40 % radius circle). Default: 0.55.",
+          "default": 0.55
+        },
+        "splash": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Optional: the splash image. Default: 0.4.",
+          "default": 0.4
+        }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "description": "Must have: the slot families this repository ships. repository: README banner and GitHub social preview; email: the email logo; web: favicons, the web manifest and its icons, the Open Graph image, the docs logo; mobile: iOS and Android icons, splash, notification icon and store art; desktop: macOS, Windows and Linux icons. Each family is listed once.",
+      "items": {
+        "type": "string",
+        "enum": ["repository", "email", "web", "mobile", "desktop"]
+      },
+      "examples": [["repository", "email"]]
+    }
+  }
+}

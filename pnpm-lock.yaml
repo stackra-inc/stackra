@@ -4361,6 +4361,12 @@ importers:
       '@stackra/tokens':
         specifier: workspace:*
         version: link:../../design-system/tokens
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@stackra/testing':
         specifier: workspace:*
@@ -4404,6 +4410,9 @@ importers:
       '@stackra/app':
         specifier: workspace:*
         version: link:../../runtime/app
+      '@stackra/brand-kit':
+        specifier: workspace:*
+        version: link:../brand-kit
       '@stackra/config':
         specifier: workspace:*
         version: link:../../foundation/config

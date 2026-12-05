@@ -2,7 +2,7 @@
   "name": "@stackra/brand-kit",
   "version": "0.33.1",
   "private": false,
-  "description": "Stackra brand kit: the generic brand generator that reads <repo>/assets/brand/kit.json and writes tokens, HeroUI CSS, app and adaptive icons, splash screens, favicons, the web manifest and store-screenshot frames, with a deterministic --check and an asset manifest of every generated file",
+  "description": "Stackra brand kit: the generic brand generator that reads <repo>/assets/brand/kit.json and writes tokens, HeroUI CSS, app and adaptive icons, splash screens, favicons, the web manifest and store-screenshot frames, with a deterministic --check and an asset manifest of every generated file; and the app asset kit: an app's assets/brand/brand.yaml, the slot catalogue, the Stackra placeholders and their hash list, and every slot rendered from one mark, one logo and two colours",
   "keywords": [
     "app-icons",
     "asset-generation",
@@ -29,6 +29,8 @@
   "files": [
     "dist",
     "src",
+    "schema",
+    "placeholders",
     "stackra.manifest.json",
     "README.md",
     "CHANGELOG.md",
@@ -69,7 +71,9 @@
       "@stackra/source": "./src/contracts/index.ts",
       "types": "./dist/contracts.d.mts",
       "default": "./dist/contracts.mjs"
-    }
+    },
+    "./schema/*.json": "./schema/*.json",
+    "./placeholders/*": "./placeholders/*"
   },
   "publishConfig": {
     "access": "public",
@@ -89,7 +93,9 @@
     "@resvg/resvg-wasm": "catalog:",
     "@stackra/contracts": "workspace:*",
     "@stackra/support": "workspace:*",
-    "@stackra/tokens": "workspace:*"
+    "@stackra/tokens": "workspace:*",
+    "yaml": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@stackra/testing": "workspace:*",
