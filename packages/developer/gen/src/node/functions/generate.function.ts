@@ -132,6 +132,7 @@ import { compileMigrations } from "#node/functions/compile-migrations.function";
 import { discoverMember } from "#node/functions/discover-member.function";
 import { encoreApp } from "#node/functions/encore-app.function";
 import { encoreOutputIgnored } from "#node/functions/encore-output-ignored.function";
+import { encoreBundleOf } from "#node/functions/encore-bundle-of.function";
 import { probeOwnership } from "#node/functions/probe-ownership.function";
 import { probePathsInHost } from "#node/functions/probe-paths-in-host.function";
 import { filesUnder } from "#node/functions/files-under.function";
@@ -424,15 +425,19 @@ export async function generate(
   // Whether this service owns the app's probe routes, read once, from the first discovery (STA-3274). A v2 service
   // (authored src/main.ts) is no runtime service, so it never owns them; nor does any other layout.
   // A holder, not a `let`: the closure fills it, and the refusals below read it after discovery ran.
-  const probes: { found?: ReturnType<typeof probeOwnership> } = {};
+  const probes: { found?: ReturnType<typeof probeOwnership>; bundle?: readonly string[] } = {};
   const discover = async () => {
     const found = await discoverMember(
       root,
       options.backend === undefined ? {} : { backend: options.backend },
     );
-    if (probes.found === undefined && found.layout === "service" && found.authoredMain !== true)
+    if (probes.found === undefined && found.layout === "service" && found.authoredMain !== true) {
       probes.found = probeOwnership(root);
-    const owned = probes.found?.owns === true ? { ...found, probes: true as const } : found;
+      probes.bundle = encoreBundleOf(root);
+    }
+    // The members its image bundles, which its server entry hands createApp (STA-3273, round 6).
+    const bundled = probes.bundle === undefined ? found : { ...found, bundle: probes.bundle };
+    const owned = probes.found?.owns === true ? { ...bundled, probes: true as const } : bundled;
     return trees === undefined ? owned : { ...owned, resourceTrees: trees };
   };
   const manifestPath = join(root, MANIFEST_FILE);

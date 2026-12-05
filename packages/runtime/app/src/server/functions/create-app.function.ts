@@ -68,6 +68,7 @@ import { DrainTimeoutError } from "#server/errors/drain-timeout.error";
 import { NotReadyError } from "#server/errors/not-ready.error";
 import type { ServerApp } from "#server/types/server-app.type";
 import { ServiceNotHostedError } from "#server/errors/service-not-hosted.error";
+import { checkHostedServices } from "#server/functions/check-hosted-services.function";
 import { isHostedService } from "#server/functions/is-hosted-service.function";
 import type { ServerAppOptions } from "#server/types/server-app-options.type";
 import type { ServerHandlers } from "#server/types/server-handlers.type";
@@ -82,13 +83,16 @@ const DEADLINE = Symbol("drain deadline");
  * Boots `root` and returns its server app.
  *
  * @throws ConfigInvalidError or UnresolvedPortError (as a rejection) when boot fails, ConfigInvalidError too when the
- *         running environment cannot be read (a typo, `dev` on a deployed platform).
+ *         running environment cannot be read (a typo, `dev` on a deployed platform) or `STACKRA_HOSTED_SERVICES` cannot
+ *         stand (`checkHostedServices`).
  * @example
  * export const app = await createApp(CommerceModule, { wiring, boot });
  */
 export async function createApp(root: ModuleClass, options: ServerAppOptions): Promise<ServerApp> {
   // A process that does not host this member (`STACKRA_HOSTED_SERVICES`, a self-hosted target's one process per member)
-  // boots nothing for it: no container, no database connection, no scheduler, no queue worker (STA-3273).
+  // boots nothing for it: no container, no database connection, no scheduler, no queue worker (STA-3273). A list this
+  // image cannot honour (a name it does not bundle; unset on a self-hosted image of several members) refuses to start.
+  checkHostedServices(options.wiring.member, options.bundle);
   if (!isHostedService(options.wiring.member)) return unhostedApp(options.wiring.member);
   const environment = runningEnvironment();
   const { container, reporter, wiring } = await bootApp(options.wiring, {

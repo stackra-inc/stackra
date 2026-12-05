@@ -59,6 +59,8 @@ export { correlationIdOf } from "#server/functions/correlation-id-of.function";
 export { corsHeaders } from "#server/functions/cors-headers.function";
 export { createApp } from "#server/functions/create-app.function";
 export { isHostedService } from "#server/functions/is-hosted-service.function";
+export { checkHostedServices } from "#server/functions/check-hosted-services.function";
+export { hostedServicesOf } from "#server/functions/hosted-services-of.function";
 export { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
 export { devSignInScope } from "#server/functions/dev-sign-in-scope.function";
 export { devSignInUser } from "#server/functions/dev-sign-in-user.function";

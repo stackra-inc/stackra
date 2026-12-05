@@ -112,6 +112,9 @@ describe("emitEncoreEvents", () => {
     expect(content).toContain('import type { BrokerMessage } from "./broker-message";');
     expect(content).not.toContain("@stackra/queue/contracts");
     expect(content).not.toMatch(/topic: \w+ \}/);
+    // only a process that hosts the member registers its topics, so no event fans out to another member (STA-3273)
+    expect(content).toContain('import { isHostedService } from "@stackra/app/server";');
+    expect(content).toContain('if (isHostedService("commerce"))\n  registerBrokerTopics([');
   });
 
   it("subscribes a relay service to every integration topic of the product", () => {
