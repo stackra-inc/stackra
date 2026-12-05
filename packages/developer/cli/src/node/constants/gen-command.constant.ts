@@ -9,7 +9,8 @@
  *          is the CI gate. At a workspace root with a root runway it also writes Claude's `.claude/launch.json`
  *          and VS Code's `dev: …` tasks from the runways (`writeLaunchFiles`), and the app's CI workflow from the root
  *          runway's `ci` block (`writeCiWorkflows`, STA-3278: never over a hand-written file, nothing once the app
- *          ejected); `--check` fails when one is stale or the `ci` block is invalid. After
+ *          ejected or keeps its gate in another workflow); `--check` fails when one is stale, the `ci` block is
+ *          invalid, or a marker-less file still holds the Quality Gate. After
  *          the members it writes the bundle of each surface on a Stackra shell line from the services' manifests
  *          (`writeSurfaceBundles`, ADR 0515), never under `--check` (the bundle is never committed).
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
@@ -105,12 +106,27 @@ export const GEN_COMMAND: CliCommand = {
         io.err(
           `gen: warning: ${file} is hand-written, so gen leaves it alone; delete it to adopt the generated Quality Gate, or set ci.eject: true in runway.yaml to keep it\n`,
         );
+      if (status === "hand-written-gate")
+        io.err(
+          `gen: ${file} holds a hand-written Quality Gate (no generated first line), so nothing checks it against runway.yaml; gen --check and stackra validate fail until you delete it and run stackra gen, or set ci.eject: true in runway.yaml\n`,
+        );
+      if (status === "gate-elsewhere")
+        io.err(
+          `gen: wrote no ${file}: the Quality Gate is in ${message ?? "another workflow"}; set ci.eject: true in runway.yaml to keep it there, or move it out and run stackra gen\n`,
+        );
       if (status === "invalid")
         io.err(`gen: ${message ?? "runway.yaml: the ci block is invalid"}\n`);
     }
     const launchStale =
       launch.some(({ status }) => status === "stale") ||
-      ci.some(({ status }) => status === "stale" || status === "invalid");
+      ci.some(
+        ({ status }) =>
+          status === "stale" ||
+          status === "invalid" ||
+          // A hand-written gate cannot be written over, so only the check fails on it (a write run must not stop
+          // `stackra create` for an app whose starter still ships one).
+          (status === "hand-written-gate" && options.check === true),
+      );
 
     // Pass 1: every manifest. Alone (--manifests) it reports its refusals; otherwise pass 2 reports them.
     if (options.check !== true) {

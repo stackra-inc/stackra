@@ -201,12 +201,19 @@ describe("GEN_COMMAND", () => {
     const first = captureIo();
     expect(await GEN_COMMAND.run(context({}, first.io))).toBe(0);
     expect(first.output()).toContain("gen: wrote .github/workflows/ci.yml\n");
-    expect(readFileSync(workflow, "utf8")).toContain("    branches: [trunk]\n");
+    expect(readFileSync(workflow, "utf8")).toContain('    branches: ["trunk"]\n');
 
     writeFileSync(workflow, `${readFileSync(workflow, "utf8")}# a hand edit\n`);
     const check = captureIo();
     expect(await GEN_COMMAND.run(context({ check: true }, check.io))).toBe(1);
     expect(check.output()).toContain("stale: .github/workflows/ci.yml\n");
+
+    // The marker removed, the gate kept: the check fails, a write run reports it and leaves the file (review M1).
+    writeFileSync(workflow, readFileSync(workflow, "utf8").split("\n").slice(1).join("\n"));
+    const gate = captureIo();
+    expect(await GEN_COMMAND.run(context({ check: true }, gate.io))).toBe(1);
+    expect(gate.output()).toContain("holds a hand-written Quality Gate");
+    expect(await GEN_COMMAND.run(context({}, captureIo().io))).toBe(0);
   });
 
   it("refuses an unknown backend", async () => {

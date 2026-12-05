@@ -5,7 +5,9 @@
  *          a file without the generated marker is hand-written and never overwritten; an ejected app gets nothing
  *          written or compared; a `ci` block the schema refuses is one `invalid` state. `ciWorkflowFindings` turns
  *          those into the errors and the warning that `stackra validate` and the `config` phase report, and finds
- *          nothing without a root runway.
+ *          nothing without a root runway. From the review of STA-3278: a marker-less file that still holds the
+ *          `Quality Gate` job is an error, never overwritten, unless the app ejects (M1); a missing file whose gate
+ *          another workflow holds is not written and only warns (M3); `allowSkip` must name real phases (L4).
  * Boundary: writes fixture repositories into temp directories; reads nothing of this checkout.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (tests live in tests folders); ADR 0352 (amendment 2026-12-05); STA-3278.
@@ -92,6 +94,62 @@ describe("writeCiWorkflows", () => {
     expect(state).toMatchObject({ file: "runway.yaml", status: "invalid" });
     expect(state?.message).toContain("ci.setup.0.uses");
     expect(existsSync(join(root, WORKFLOW))).toBe(false);
+  });
+});
+
+describe("the review's cases (STA-3278)", () => {
+  it("fails a generated file whose marker was removed while it still holds the gate, and never overwrites it", () => {
+    const root = app(MINIMAL);
+    writeCiWorkflows(root, false);
+    // A pull request deletes the marker line and weakens the gate's command, leaving runway.yaml alone.
+    const weakened = readFileSync(join(root, WORKFLOW), "utf8")
+      .split("\n")
+      .slice(1)
+      .join("\n")
+      .replace("pnpm exec stackra check --format github", "true # pnpm exec stackra check");
+    writeFileSync(join(root, WORKFLOW), weakened);
+    expect(writeCiWorkflows(root, true)).toEqual([{ file: WORKFLOW, status: "hand-written-gate" }]);
+    expect(writeCiWorkflows(root, false)).toEqual([
+      { file: WORKFLOW, status: "hand-written-gate" },
+    ]);
+    expect(readFileSync(join(root, WORKFLOW), "utf8")).toBe(weakened);
+    expect(ciWorkflowFindings(root)).toEqual([
+      expect.objectContaining({ rule: "ci-workflow-hand-written-gate", severity: "error" }),
+    ]);
+    // The opt-out is a reviewed runway change.
+    writeFileSync(join(root, "runway.yaml"), `${MINIMAL}ci:\n  eject: true\n`);
+    expect(ciWorkflowFindings(root)).toEqual([]);
+  });
+
+  it("writes no second gate when another workflow holds it, and only warns", () => {
+    const quality =
+      "name: Quality\non: push\njobs:\n  gate:\n    name: Quality Gate\n    runs-on: ubuntu-24.04\n";
+    const root = app(MINIMAL, { ".github/workflows/quality.yml": quality });
+    const elsewhere = {
+      file: WORKFLOW,
+      status: "gate-elsewhere",
+      message: ".github/workflows/quality.yml",
+    };
+    expect(writeCiWorkflows(root, true)).toEqual([elsewhere]);
+    expect(writeCiWorkflows(root, false)).toEqual([elsewhere]);
+    expect(existsSync(join(root, WORKFLOW))).toBe(false);
+    expect(ciWorkflowFindings(root)).toEqual([
+      expect.objectContaining({ rule: "ci-workflow-gate-elsewhere", severity: "warning" }),
+    ]);
+    // Another workflow without the gate does not count.
+    const other = app(MINIMAL, {
+      ".github/workflows/deploy.yml": "name: Deploy\non: push\njobs:\n  ship:\n    name: Ship\n",
+    });
+    expect(writeCiWorkflows(other, true)).toEqual([{ file: WORKFLOW, status: "stale" }]);
+  });
+
+  it("refuses an allowSkip phase stackra check does not have", () => {
+    const [state] = writeCiWorkflows(app(`${MINIMAL}ci:\n  allowSkip: [migration]\n`), true);
+    expect(state).toMatchObject({ file: "runway.yaml", status: "invalid" });
+    expect(state?.message).toContain("ci.allowSkip: no such stackra check phase: migration");
+    expect(writeCiWorkflows(app(`${MINIMAL}ci:\n  allowSkip: [migrations]\n`), true)).toEqual([
+      { file: WORKFLOW, status: "stale" },
+    ]);
   });
 });
 
