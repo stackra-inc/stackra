@@ -1054,6 +1054,14 @@
     }
   ],
   "schemas": {
+    "ai.AssistantClientState": {
+      "type": "string",
+      "enum": ["idle", "connecting", "streaming", "waiting_decision", "offline", "error", "closed"]
+    },
+    "ai.TransportStatus": {
+      "type": "string",
+      "enum": ["connecting", "open", "reconnecting", "offline", "closed"]
+    },
     "ai.A2aDirection": {
       "type": "string",
       "enum": ["inbound", "outbound"]
@@ -1133,6 +1141,58 @@
     "ai.ToolCallOutcome": {
       "type": "string",
       "enum": ["ok", "refused", "approval_required", "proposed", "client_tool"]
+    },
+    "ai.AskMode": {
+      "type": "string",
+      "enum": ["single", "multiple", "yes_no", "text"]
+    },
+    "ai.AssistantMode": {
+      "type": "string",
+      "enum": ["ask", "act", "plan", "build"]
+    },
+    "ai.AssistantPartType": {
+      "type": "string",
+      "enum": [
+        "text",
+        "reasoning",
+        "source-url",
+        "source-document",
+        "file",
+        "tool-*",
+        "tool-approval-request",
+        "step-start",
+        "finish",
+        "error",
+        "data-blocks",
+        "data-ask",
+        "data-scope",
+        "data-run-event"
+      ]
+    },
+    "ai.AssistantRefusal": {
+      "type": "string",
+      "enum": [
+        "unauthenticated",
+        "forbidden",
+        "thread_not_found",
+        "replay_gone",
+        "disabled",
+        "invalid_message",
+        "busy",
+        "rate_limited",
+        "over_budget",
+        "decision_expired",
+        "decision_used",
+        "mode_not_offered"
+      ]
+    },
+    "ai.DecisionChoice": {
+      "type": "string",
+      "enum": ["approve", "change", "reject"]
+    },
+    "ai.DecisionKind": {
+      "type": "string",
+      "enum": ["approval", "ask", "plan", "budget", "named_approval"]
     },
     "ai.ActionPermission": {
       "type": "string",
@@ -1285,6 +1345,12 @@
       "type": "object",
       "required": ["app", "route", "params"],
       "properties": {
+        "v": {
+          "type": "integer"
+        },
+        "locale": {
+          "type": "string"
+        },
         "app": {
           "type": "string"
         },
