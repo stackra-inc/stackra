@@ -1998,6 +1998,11 @@
         "title": "LocaleSwitcher (i18n)",
         "description": "The language field bound to the app's active locale, switching and remembering the choice.",
         "keywords": "language, locale, switcher, translation, right-to-left"
+      },
+      "assistant_widget": {
+        "title": "Assistant widget",
+        "description": "The web assistant: a launcher, a side panel, the conversation, the composer and its state line.",
+        "keywords": "ai, assistant, chat, widget, copilot, blocks"
       }
     }
   },
@@ -5931,6 +5936,11 @@
         }
       },
       "i18n_locale_switcher": {
+        "basics": {
+          "title": "Basics"
+        }
+      },
+      "assistant_widget": {
         "basics": {
           "title": "Basics"
         }
@@ -10017,6 +10027,14 @@
           "what": "The i18n module's binding of the locale switcher to the active locale and the remembered choice.",
           "when": "In the header, the account menu or a settings page, wherever people pick the app's language.",
           "rtl": "Switching to Arabic turns the whole app right to left, and each language is named in itself."
+        },
+        "assistant_widget": {
+          "headline": "The assistant, ready for any page.",
+          "intro": "A launcher opens a side panel with the conversation, the composer and a state line; answers stream in with their steps and sources, and the product's own name and starters come from its configuration.",
+          "tags": "Blocks · Streaming · Configuration",
+          "what": "The cross-module assistant of @stackra/blocks, on the @stackra/ai hooks and the chat parts.",
+          "when": "Wherever a product offers its assistant on the web: a help panel, a shop assistant or a back-office copilot.",
+          "rtl": "The launcher and the panel sit at the reading end, and every answer keeps its own direction."
         }
       }
     }

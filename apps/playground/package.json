@@ -55,11 +55,13 @@
     "clean": "rm -rf dist coverage .turbo test-results playwright-report"
   },
   "dependencies": {
+    "@ai-sdk/react": "catalog:frontend",
     "@heroui/react": "catalog:frontend",
     "@heroui/styles": "catalog:frontend",
     "@internationalized/date": "catalog:frontend",
     "@stackra/ai": "workspace:*",
     "@stackra/app": "workspace:*",
+    "@stackra/blocks": "workspace:*",
     "@stackra/config": "workspace:*",
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",

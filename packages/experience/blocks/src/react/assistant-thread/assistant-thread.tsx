@@ -1,0 +1,91 @@
+/**
+ * Stackra file contract:
+ * Purpose: `AssistantThread`, the conversation: each message as a `ChatMessage` (the person's at the reading end, the
+ *          assistant's beside its mark, named by the product's name), its parts in order, a "Thinking…" stand-in while
+ *          the answer has not started, and the failed answer in words; with no message yet, the greeting and the page's
+ *          starter questions, which send when chosen.
+ * Boundary: a block under `AssistantProvider`; `useChat` owns the messages (ADR 0538 decision 15), and the thread only
+ *           draws them. `MessageScroller` keeps the newest answer in view and counts what arrives while the person
+ *           reads back. A stream error the client raised for a skipped frame (`part_not_shown`) says so, never
+ *           silently (ADR 0538, amendment of 2026-12-05).
+ * Runtime: browser
+ * Governing contract: ADR 0538 (decisions 15, 31 and 32, amendment of 2026-12-05); WCAG 2.2 SC 1.3.1, 4.1.3.
+ */
+import { useAssistant } from "@stackra/ai/hooks";
+import { ChatMessage, MessageScroller, PromptSuggestions, TamoMark } from "@stackra/ui/react";
+import type { ReactElement } from "react";
+
+import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { AssistantParts } from "#react/assistant-thread/assistant-parts";
+import type { AssistantThreadProps } from "#react/assistant-thread/assistant-thread.props";
+import { useAssistantIdentity } from "#react/hooks/use-assistant-identity";
+
+/** K: the assistant words. */
+const K = BLOCKS_KEYS.blocks.assistant;
+
+/** The error text the client streams for a frame it could not show. */
+const NOT_SHOWN = "part_not_shown";
+
+/** The assistant's conversation. */
+export function AssistantThread({ className }: AssistantThreadProps): ReactElement {
+  const { messages, status, error, send } = useAssistant();
+  const { name, greeting, starters, t } = useAssistantIdentity();
+  const root = ["grid min-h-0 content-start gap-3", className].filter(Boolean).join(" ");
+  const failure =
+    error === undefined ? null : (
+      <p role="alert" data-slot="assistant-thread-error" className="m-0 text-sm text-danger">
+        {t(error.message === NOT_SHOWN ? K.part_not_shown : K.answer_error)}
+      </p>
+    );
+  if (messages.length === 0)
+    return (
+      <div data-slot="assistant-thread" data-empty="" className={root}>
+        <p dir="auto" data-slot="assistant-greeting" className="m-0 text-sm text-muted">
+          {greeting ?? t(K.empty, { name })}
+        </p>
+        {starters.length === 0 ? null : (
+          <PromptSuggestions
+            label={t(K.starters)}
+            suggestions={starters.map((starter) => ({ id: starter.id, title: starter.prompt }))}
+            onSelect={(suggestion) => void send({ text: suggestion.prompt ?? suggestion.title })}
+            isDisabled={status !== "ready"}
+          />
+        )}
+        {failure}
+      </div>
+    );
+  const last = messages.at(-1);
+  // The answer has been asked for and nothing has streamed yet: a "Thinking…" stand-in holds its place.
+  const isWaiting = status === "submitted" && last?.role === "user";
+  const avatar = <TamoMark size="md" />;
+  return (
+    <div data-slot="assistant-thread" className={root}>
+      <MessageScroller label={name}>
+        {messages.map((message) => {
+          const isAssistant = message.role !== "user";
+          return (
+            <ChatMessage
+              key={message.id}
+              from={isAssistant ? "assistant" : "user"}
+              authorLabel={isAssistant ? name : t(K.you)}
+              avatar={isAssistant ? avatar : undefined}
+              isLoading={isAssistant && message.parts.length === 0}
+            >
+              <AssistantParts parts={message.parts} />
+            </ChatMessage>
+          );
+        })}
+        {isWaiting ? (
+          <ChatMessage
+            key="waiting"
+            from="assistant"
+            authorLabel={name}
+            avatar={avatar}
+            isLoading
+          />
+        ) : null}
+      </MessageScroller>
+      {failure}
+    </div>
+  );
+}

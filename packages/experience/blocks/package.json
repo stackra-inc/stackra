@@ -1,0 +1,151 @@
+{
+  "name": "@stackra/blocks",
+  "version": "0.33.1",
+  "private": false,
+  "description": "Stackra cross-module blocks (ADR 0538 decision 32, amending ADR 0504 decision 1): in ./answer (no React) the answer catalogue v1 as Block classes of kind answer, answerBlocks() and the AnswerValidator driver over validateDocument that the assistant server binds; in ./assistant the web assistant widget on @stackra/ui and the @stackra/ai hooks: AssistantWidget, AssistantLauncher, AssistantPanel, AssistantThread, AssistantComposer and AssistantStatus",
+  "keywords": [
+    "ai",
+    "assistant",
+    "blocks",
+    "chat",
+    "experience",
+    "stackra",
+    "widget"
+  ],
+  "homepage": "https://github.com/figentra/stackra/tree/main/packages/experience/blocks#readme",
+  "bugs": {
+    "url": "https://github.com/figentra/stackra/issues"
+  },
+  "license": "MIT",
+  "author": "Figentra (https://figentra.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/figentra/stackra.git",
+    "directory": "packages/experience/blocks"
+  },
+  "files": [
+    "dist",
+    "src",
+    "assets",
+    "stackra.manifest.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#answer/*": [
+      "./src/answer/*",
+      "./src/answer/*.ts",
+      "./src/answer/*/index.ts"
+    ],
+    "#core/*": [
+      "./src/core/*",
+      "./src/core/*.ts",
+      "./src/core/*/index.ts"
+    ],
+    "#react/*": [
+      "./src/react/*",
+      "./src/react/*.ts",
+      "./src/react/*.tsx",
+      "./src/react/*/index.ts"
+    ],
+    "#stackra/*": [
+      "./.stackra/gen/*",
+      "./.stackra/gen/*.ts",
+      "./.stackra/gen/*.tsx",
+      "./.stackra/gen/*/index.ts"
+    ]
+  },
+  "exports": {
+    "./answer": {
+      "@stackra/source": "./src/answer/index.ts",
+      "types": "./dist/answer.d.mts",
+      "default": "./dist/answer.mjs"
+    },
+    "./assistant": {
+      "@stackra/source": "./src/react/index.ts",
+      "types": "./dist/assistant.d.mts",
+      "default": "./dist/assistant.mjs"
+    },
+    "./assets/*": "./assets/*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "clean": "rm -rf dist coverage .turbo"
+  },
+  "dependencies": {
+    "@stackra/ai": "workspace:*",
+    "@stackra/container": "workspace:*",
+    "@stackra/contracts": "workspace:*",
+    "@stackra/experience": "workspace:*",
+    "@stackra/i18n": "workspace:*",
+    "@stackra/ui": "workspace:*",
+    "@stackra/validation": "workspace:*",
+    "ai": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ai-sdk/react": "catalog:frontend",
+    "@stackra/config": "workspace:*",
+    "@stackra/testing": "workspace:*",
+    "@stackra/tsdown-config": "workspace:*",
+    "@stackra/typescript-config": "workspace:*",
+    "@stackra/vitest-config": "workspace:*",
+    "@testing-library/dom": "catalog:frontend",
+    "@testing-library/react": "catalog:frontend",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:frontend",
+    "@types/react-dom": "catalog:frontend",
+    "@vitest/coverage-v8": "catalog:quality",
+    "jsdom": "catalog:frontend",
+    "oxfmt": "catalog:quality",
+    "oxlint": "catalog:quality",
+    "react": "catalog:frontend",
+    "react-aria-components": "catalog:frontend",
+    "react-dom": "catalog:frontend",
+    "tsdown": "catalog:build",
+    "typescript": "catalog:build",
+    "vitest": "catalog:quality"
+  },
+  "peerDependencies": {
+    "@ai-sdk/react": "catalog:frontend",
+    "react": "catalog:frontend",
+    "react-aria-components": "catalog:frontend"
+  },
+  "peerDependenciesMeta": {
+    "@ai-sdk/react": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-aria-components": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "stackra": {
+    "kind": "package",
+    "tier": "lib",
+    "category": "experience",
+    "runtimes": [
+      "isomorphic",
+      "browser"
+    ],
+    "summary": "Use it to put the assistant on a web page (AssistantWidget) and to check and draw answer documents (answerBlocks, the AnswerValidator driver)."
+  }
+}

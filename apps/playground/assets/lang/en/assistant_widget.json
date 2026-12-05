@@ -1,0 +1,12 @@
+{
+  "basics": {
+    "name": "Sage",
+    "greeting": "Hi. Ask me about your orders.",
+    "starter_late": "Which orders are late?",
+    "starter_refund": "Refund order 1042",
+    "disclosure": "Sage can be wrong. Check before you act.",
+    "reasoning": "Read today's orders and their shipping dates",
+    "answer": "Two orders are late: 1042 ships tomorrow and 1043 waits for stock.",
+    "source": "Orders board"
+  }
+}

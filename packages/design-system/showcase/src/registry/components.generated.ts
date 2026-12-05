@@ -1471,6 +1471,29 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
     status: "new",
   },
   FREE_AI_MARK,
+  // KIT_ASSISTANT_WIDGET: @stackra/blocks, from its showcase/assistant-widget.json
+  {
+    slug: "assistant-widget",
+    tier: "free",
+    category: "ai",
+    platforms: ["react"],
+    packageName: "@stackra/blocks",
+    exportName: "AssistantWidget",
+    parts: [
+      "AssistantWidget",
+      "AssistantLauncher",
+      "AssistantPanel",
+      "AssistantThread",
+      "AssistantComposer",
+      "AssistantStatus",
+    ],
+    hero: {},
+    examples: [{ id: "basics", card: true, minHeight: 560 }],
+    related: ["free/chat-surface", "free/prompt-input", "free/message-scroller"],
+    tokens: ["color.surface", "color.accent-soft"],
+    keywords: ["ai", "assistant", "chat", "widget", "copilot", "kit", "blocks"],
+    status: "new",
+  },
   FREE_CHAT_MESSAGE,
   // KIT_CHAT_SURFACE: @stackra/ai, from its showcase/chat-surface.json
   {

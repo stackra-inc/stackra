@@ -19506,6 +19506,30 @@
   },
   {
     "category": "ai",
+    "description": "The web assistant: a launcher, a side panel, the conversation, the composer and its state line.",
+    "headings": ["Basics"],
+    "key": "free/assistant-widget",
+    "keywords": ["ai", "assistant", "chat", "widget", "copilot", "kit", "blocks"],
+    "lang": "en",
+    "platforms": ["react"],
+    "propNames": [],
+    "tier": "free",
+    "title": "Assistant widget"
+  },
+  {
+    "category": "ai",
+    "description": "المساعد على الويب: زر فتح ولوحة جانبية والمحادثة وحقل الكتابة وسطر الحالة.",
+    "headings": ["الأساسيات"],
+    "key": "free/assistant-widget",
+    "keywords": ["ذكاء اصطناعي", "مساعد", "محادثة", "أداة", "كتل"],
+    "lang": "ar",
+    "platforms": ["react"],
+    "propNames": [],
+    "tier": "free",
+    "title": "أداة المساعد"
+  },
+  {
+    "category": "ai",
     "description": "One turn of a chat: the person's bubble, or the assistant's answer beside its avatar.",
     "headings": ["Conversation", "Thinking"],
     "key": "free/chat-message",

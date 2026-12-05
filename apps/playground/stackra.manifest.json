@@ -2827,6 +2827,11 @@
       "file": "src/routes/aspect-ratio/aspect-ratio.route.ts"
     },
     {
+      "key": "assistant_widget",
+      "class": "AssistantWidgetRoute",
+      "file": "src/routes/assistant-widget/assistant-widget.route.ts"
+    },
+    {
       "key": "attachment_card",
       "class": "AttachmentCardRoute",
       "file": "src/routes/attachment-card/attachment-card.route.ts"
