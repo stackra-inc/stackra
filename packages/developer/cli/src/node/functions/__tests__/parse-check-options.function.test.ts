@@ -13,7 +13,7 @@ import { CliUsageError } from "#node/errors/cli-usage.error";
 import { parseCheckOptions } from "#node/functions/parse-check-options.function";
 
 describe("parseCheckOptions", () => {
-  it("runs every phase except the opt-in test phase, as text, without fixing", () => {
+  it("runs every phase except the opt-in test tiers, as text, without fixing", () => {
     const options = parseCheckOptions({}, {});
     expect(options.phases).toEqual([
       "config",
@@ -27,6 +27,11 @@ describe("parseCheckOptions", () => {
       "gen",
       "typecheck",
       "catalogues",
+      "commits",
+      "tiers",
+      "deps",
+      "build",
+      "migrations",
     ]);
     expect(options).toMatchObject({
       fix: false,
@@ -38,7 +43,7 @@ describe("parseCheckOptions", () => {
     expect(parseCheckOptions({ "keep-going": true }, {}).keepGoing).toBe(true);
   });
 
-  it("keeps phase order for --only, drops --skip, and adds test on request", () => {
+  it("keeps phase order for --only, drops --skip, and adds both test tiers on request", () => {
     expect(parseCheckOptions({ only: "lint,format" }, {}).phases).toEqual(["format", "lint"]);
     expect(parseCheckOptions({ skip: "secrets,spelling", "with-tests": true }, {}).phases).toEqual([
       "config",
@@ -50,9 +55,23 @@ describe("parseCheckOptions", () => {
       "gen",
       "typecheck",
       "catalogues",
+      "commits",
+      "tiers",
+      "deps",
+      "build",
+      "migrations",
       "test",
+      "test-int",
     ]);
     expect(parseCheckOptions({ only: "test" }, {}).phases).toEqual(["test"]);
+    expect(parseCheckOptions({ only: "test-int" }, {}).phases).toEqual(["test-int"]);
+    // Without --with-tests neither tier runs (STA-3278: the integration tier is opt-in like the unit tier).
+    expect(parseCheckOptions({}, {}).phases).not.toContain("test-int");
+    expect(parseCheckOptions({ only: "build", "with-tests": true }, {}).phases).toEqual([
+      "build",
+      "test",
+      "test-int",
+    ]);
   });
 
   // The `spec` phase is retired (2026-12-04); for one release its name is accepted and selects or skips nothing.

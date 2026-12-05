@@ -61,7 +61,9 @@ describe("check --list", () => {
       name: string;
     }[];
     expect(plain.map((step) => step.name)).toEqual(
-      CHECK_PHASES.map((phase) => phase.name).filter((name) => name !== "test"),
+      CHECK_PHASES.map((phase) => phase.name).filter(
+        (name) => name !== "test" && name !== "test-int",
+      ),
     );
     expect(runCheck).not.toHaveBeenCalled();
   });

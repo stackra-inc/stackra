@@ -1,11 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: `SECRETS_PHASE`, phase 4 of `stackra check`: gitleaks over the git history (since `--base` when given), with
- *          the repository's `.gitleaks.toml` when it has one; one finding per leak, redacted.
+ * Purpose: `SECRETS_PHASE`, phase 4 of `stackra check`: gitleaks over the git history of the checked-out commit
+ *          (`--log-opts HEAD`; `<base>..HEAD` when `--base` is given), with the repository's `.gitleaks.toml` when it has
+ *          one; one finding per leak, redacted. Without a range gitleaks walks every local and remote branch; HEAD keeps
+ *          a terminal run to the branch, as CI's, which is what the template's `preview-gate.mjs` passed.
  * Boundary: starts gitleaks with a JSON report in a temporary folder; skipped when gitleaks is not installed. A secret
  *           value never reaches the output: gitleaks runs with `--redact` and only the rule and location are kept.
  * Runtime: node
- * Governing contract: ADR 0009; ADR 0019 (supply-chain hardening).
+ * Governing contract: ADR 0009; ADR 0019 (supply-chain hardening); the CI/CD ownership design of 2026-12-04 (STA-3278).
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,7 +48,9 @@ export const SECRETS_PHASE: CheckPhase = {
           "--report-path",
           report,
           ...(existsSync(join(root, ".gitleaks.toml")) ? ["--config", ".gitleaks.toml"] : []),
-          ...(base === undefined ? [] : ["--log-opts", `${base}..HEAD`]),
+          // The checked-out history only, never every branch of the clone (STA-3278: as the template's gate did).
+          "--log-opts",
+          base === undefined ? "HEAD" : `${base}..HEAD`,
           ".",
         ],
         root,
