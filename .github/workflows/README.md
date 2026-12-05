@@ -24,9 +24,12 @@
 - No token is a repository secret: a job reads the scope it needs with the shared `secrets-decrypt` action, signing
   in to the self-hosted vault (`https://vault.figentra.com`) as itself over GitHub OIDC
   ([ADR 0525](../../apps/docs/src/docs/adr/0525-secrets-sops-and-cloud-kms-replace-infisical.mdx), amendment
-  2026-12-05). Every call passes `identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}` (and, in a workflow that runs on
-  pull requests, `pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}`). Each GitHub environment has its own vault
-  identity, listed in `.github/actions/secrets-decrypt/identities.json`: pull requests and main read `ci-build` only;
+  2026-12-05). Every call passes `identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}`; a workflow that runs on pull
+  requests adds `pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}`, and one that can be dispatched on a branch
+  adds `branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}`. Each GitHub environment has its own vault
+  identity, bound to the repository's immutable OIDC subject (`sub_claim_prefix` from
+  `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`) and listed in
+  `.github/actions/secrets-decrypt/identities.json`: pull requests, branches and main read `ci-build` only;
   `docs`, `static` and `observability` read `ci-deploy`; only `production`, `registry` and `release` read
   `ci-production`.
 - `stackra validate --repository` (rule `workflow-triggers`, STA-256) refuses a paid job (a macOS, Windows or larger

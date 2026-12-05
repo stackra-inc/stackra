@@ -54,6 +54,7 @@ jobs:
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
           scope: ci/build
           names: UNIWIND_AUTH_TOKEN
 
@@ -61,6 +62,7 @@ jobs:
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
           scope: ci/build/turbo
 
       # Uniwind Pro's CI licence has a monthly download quota: its postinstall reuses a tarball from UNIWIND_CACHE_DIR

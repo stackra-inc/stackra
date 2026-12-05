@@ -4,15 +4,23 @@
     "Purpose: every vault machine identity CI needs (ADR 0525, amendment 2026-12-05), one entry per identity, for the",
     "         main session or the owner to create on https://vault.figentra.com (Figentra organisation) and then to set",
     "         each identity's id on the GitHub variable `githubVariable` names. Machine-readable on purpose.",
-    "Model: one identity per (repository, GitHub environment), plus one for main-branch jobs without an environment",
-    "       and one for pull requests. Infisical OIDC auth matches `boundSubject` as ONE value (exact, or a picomatch",
-    "       glob; it is not comma-split: backend identity-oidc-auth-service.ts on main, v0.167.23 not re-read), so an",
-    "       identity that needs two exact subjects is split in two. No wildcard is used anywhere.",
+    "Subjects: all three repositories use GitHub's IMMUTABLE subject format (use_immutable_subject: true), so every",
+    "       boundSubject starts with the repository's sub_claim_prefix from",
+    "       `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`, e.g.",
+    "       repo:stackra-inc@277548342/stackra@1425140001, then :environment:<env>, :ref:refs/heads/main or",
+    "       :pull_request. Never the default repo:<owner>/<repo> form: that subject would never match.",
+    "Model: one identity per (repository, GitHub environment), plus per repository one for main-branch jobs without",
+    "       an environment, one for pull requests and one for other branches. Infisical OIDC auth matches",
+    "       `boundSubject` as ONE value (exact, or a picomatch glob; it is not comma-split: backend",
+    "       identity-oidc-auth-service.ts on main, v0.167.23 not re-read), so two subjects mean two identities. Every",
+    "       subject is exact except the branch identities' `:ref:refs/heads/*`, a glob on purpose (subjectIsGlob).",
     "Access: the built-in project role `viewer` (read-only) on each listed project; no other project. Pull requests",
-    "        read ci-build only. ci-production is read only by the production-class environments (production,",
+    "        and other branches read ci-build only. ci-production is read only by the production-class environments (production,",
     "        registry, release: protected, main only, owner-approved). No CI identity reads agents, ci-infra or a",
     "        product runtime project. A job whose environment has no INFISICAL_IDENTITY_ID of its own falls back to the",
     "        repository's (main) identity, whose subject does not match, so the login is refused (fail closed).",
+    "Pending: figentra/os (platform/os) also calls secrets-decrypt, but the bot account cannot see that repository,",
+    "        so its prefix is unknown and no identity is listed for it yet.",
     "Not needed today: core environments env-sync, linear-sync, staging, store, store-production and testbed read no",
     "        scope through the action (linear-sync still reads GitHub secrets; testbed uses INFISICAL_GATE_*), and",
     "        stackra-inc/stackra-pro calls no secrets-decrypt at origin/main. Add an entry when one starts to.",
@@ -31,7 +39,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:pull_request",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:pull_request",
       "boundClaims": {},
       "projects": [
         {
@@ -54,7 +62,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:ref:refs/heads/main",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:ref:refs/heads/main",
       "boundClaims": {},
       "projects": [
         {
@@ -71,13 +79,38 @@
       "readers": "ci.yml nightly and dispatch, heartbeats.yml, testbed-fallback.yml (main, no environment)"
     },
     {
+      "name": "gh-stackra-branch",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:ref:refs/heads/*",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_BRANCH_IDENTITY_ID",
+        "level": "repository",
+        "repository": "stackra-inc/stackra",
+        "environment": null
+      },
+      "subjectIsGlob": true,
+      "globNote": "On purpose: one glob for every branch. Infisical matches with picomatch (bash: true), where * also spans /, so fix/x and integrate/y match; main matches too, harmlessly (ci-build only, the same as main's own identity).",
+      "readers": "ci.yml, heartbeats.yml, testbed-fallback.yml, runway-smoke.yml dispatched on a branch other than main"
+    },
+    {
       "name": "gh-stackra-release-pr",
       "repository": "stackra-inc/stackra",
       "auth": "oidc",
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:environment:release-pr",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:environment:release-pr",
       "boundClaims": {},
       "projects": [
         {
@@ -100,7 +133,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:environment:docs",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:environment:docs",
       "boundClaims": {},
       "projects": [
         {
@@ -127,7 +160,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:environment:static",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:environment:static",
       "boundClaims": {},
       "projects": [
         {
@@ -154,7 +187,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:environment:observability",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:environment:observability",
       "boundClaims": {},
       "projects": [
         {
@@ -177,7 +210,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:environment:release",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:environment:release",
       "boundClaims": {},
       "projects": [
         {
@@ -204,7 +237,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:environment:registry",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:environment:registry",
       "boundClaims": {},
       "projects": [
         {
@@ -231,7 +264,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra:environment:production",
+      "boundSubject": "repo:stackra-inc@277548342/stackra@1425140001:environment:production",
       "boundClaims": {},
       "projects": [
         {
@@ -254,7 +287,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra-template:pull_request",
+      "boundSubject": "repo:stackra-inc@277548342/stackra-template@1429126259:pull_request",
       "boundClaims": {},
       "projects": [
         {
@@ -277,7 +310,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra-template:ref:refs/heads/main",
+      "boundSubject": "repo:stackra-inc@277548342/stackra-template@1429126259:ref:refs/heads/main",
       "boundClaims": {},
       "projects": [
         {
@@ -294,13 +327,38 @@
       "readers": "ci.yml registry-auth (push to main)"
     },
     {
+      "name": "gh-stackra-template-branch",
+      "repository": "stackra-inc/stackra-template",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc@277548342/stackra-template@1429126259:ref:refs/heads/*",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_BRANCH_IDENTITY_ID",
+        "level": "repository",
+        "repository": "stackra-inc/stackra-template",
+        "environment": null
+      },
+      "subjectIsGlob": true,
+      "globNote": "On purpose: one glob for every branch. Infisical matches with picomatch (bash: true), where * also spans /, so fix/x and integrate/y match; main matches too, harmlessly (ci-build only, the same as main's own identity).",
+      "readers": "jobs without an environment dispatched on a branch other than main"
+    },
+    {
       "name": "gh-stackra-template-dev",
       "repository": "stackra-inc/stackra-template",
       "auth": "oidc",
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra-template:environment:dev",
+      "boundSubject": "repo:stackra-inc@277548342/stackra-template@1429126259:environment:dev",
       "boundClaims": {},
       "projects": [
         {
@@ -327,7 +385,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra-template:environment:staging",
+      "boundSubject": "repo:stackra-inc@277548342/stackra-template@1429126259:environment:staging",
       "boundClaims": {},
       "projects": [
         {
@@ -354,7 +412,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra-template:environment:production",
+      "boundSubject": "repo:stackra-inc@277548342/stackra-template@1429126259:environment:production",
       "boundClaims": {},
       "projects": [
         {
@@ -381,7 +439,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:stackra-inc/stackra-template:environment:release",
+      "boundSubject": "repo:stackra-inc@277548342/stackra-template@1429126259:environment:release",
       "boundClaims": {},
       "projects": [
         {
@@ -404,7 +462,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra/figentra:pull_request",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:pull_request",
       "boundClaims": {},
       "projects": [
         {
@@ -427,7 +485,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra/figentra:ref:refs/heads/main",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:ref:refs/heads/main",
       "boundClaims": {},
       "projects": [
         {
@@ -444,13 +502,38 @@
       "readers": "ci.yml registry-auth (push to main)"
     },
     {
+      "name": "gh-figentra-branch",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:ref:refs/heads/*",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_BRANCH_IDENTITY_ID",
+        "level": "repository",
+        "repository": "figentra/figentra",
+        "environment": null
+      },
+      "subjectIsGlob": true,
+      "globNote": "On purpose: one glob for every branch. Infisical matches with picomatch (bash: true), where * also spans /, so fix/x and integrate/y match; main matches too, harmlessly (ci-build only, the same as main's own identity).",
+      "readers": "jobs without an environment dispatched on a branch other than main"
+    },
+    {
       "name": "gh-figentra-dev",
       "repository": "figentra/figentra",
       "auth": "oidc",
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra/figentra:environment:dev",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:environment:dev",
       "boundClaims": {},
       "projects": [
         {
@@ -477,7 +560,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra/figentra:environment:staging",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:environment:staging",
       "boundClaims": {},
       "projects": [
         {
@@ -504,7 +587,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra/figentra:environment:registry",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:environment:registry",
       "boundClaims": {},
       "projects": [
         {
@@ -531,7 +614,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra/figentra:environment:production",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:environment:production",
       "boundClaims": {},
       "projects": [
         {
@@ -558,7 +641,7 @@
       "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
       "boundIssuer": "https://token.actions.githubusercontent.com",
       "boundAudiences": "https://vault.figentra.com",
-      "boundSubject": "repo:figentra/figentra:environment:release",
+      "boundSubject": "repo:figentra@314302700/figentra@1435864013:environment:release",
       "boundClaims": {},
       "projects": [
         {

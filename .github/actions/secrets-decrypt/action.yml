@@ -7,7 +7,8 @@
 #          out, so the callers kept their lines; they add only `identity-id` (composite actions cannot read `vars`).
 # Boundary: no GitHub secret and no third-party action: fetch-from-vault.mjs uses node builtins only. Which job may
 #           read which project is the vault's: each GitHub environment (and the repository, for jobs without one) has
-#           its own machine identity, bound to that environment's exact OIDC subject, with the built-in viewer role on
+#           its own machine identity, bound to that environment's exact OIDC subject (the repository's immutable
+#           `sub_claim_prefix`, `repo:<owner>@<id>/<repo>@<id>`), with the built-in viewer role on
 #           only the projects that environment needs (identities.json beside this file). Pull requests read ci-build
 #           only, only the protected production environments read ci-production, and no CI identity reads agents.
 #           Values are never echoed. The job needs `permissions: id-token: write`.
@@ -38,6 +39,13 @@ inputs:
       The identity for a pull request's OIDC subject (`repo:<owner>/<repo>:pull_request`), which may read ci-build
       only. Pass `${{ vars.INFISICAL_PR_IDENTITY_ID }}` in workflows that run on pull requests; ignored for any other
       subject. Falls back to the job's INFISICAL_PR_IDENTITY_ID environment variable.
+    required: false
+    default: ""
+  branch-identity-id:
+    description: >-
+      The identity for a branch other than main without an environment (`…:ref:refs/heads/<branch>`, a dispatch on a
+      branch), which may read ci-build only. Pass `${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}` in workflows that can be
+      dispatched on a branch; ignored for any other subject. Falls back to the job's INFISICAL_BRANCH_IDENTITY_ID.
     required: false
     default: ""
   vault-url:
@@ -74,6 +82,7 @@ runs:
         NAMES: ${{ inputs.names }}
         IDENTITY_ID: ${{ inputs.identity-id }}
         PR_IDENTITY_ID: ${{ inputs.pr-identity-id }}
+        BRANCH_IDENTITY_ID: ${{ inputs.branch-identity-id }}
         VAULT_URL: ${{ inputs.vault-url }}
       run: |
         set -euo pipefail
@@ -93,4 +102,7 @@ runs:
           echo "::error title=secrets-decrypt::no node >= 20 on PATH and none from mise"
           exit 1
         fi
+        # A runner behind a proxy: node's fetch honours HTTP(S)_PROXY and NO_PROXY when this is set (node >= 24.5;
+        # an older node ignores it and connects directly).
+        if [ -n "${HTTPS_PROXY:-${https_proxy:-${HTTP_PROXY:-${http_proxy:-}}}}" ]; then export NODE_USE_ENV_PROXY=1; fi
         "$node_bin" "$GITHUB_ACTION_PATH/fetch-from-vault.mjs"

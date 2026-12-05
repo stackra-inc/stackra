@@ -32,6 +32,15 @@ const ACTION = join(ROOT, ".github/actions/secrets-decrypt");
 /** The fake value the vault folder holds. */
 const VALUE = "s3cr3t-value-3262";
 
+/** stackra-inc/stackra's immutable OIDC subject prefix (`sub_claim_prefix`). */
+const PREFIX = "repo:stackra-inc@277548342/stackra@1425140001";
+
+/** A value holding `%`, which a mask command must escape as `%25`. */
+const PERCENT = "50%off-3262";
+
+/** A multi-line value (a PEM-like key), masked line by line and whole. */
+const MULTILINE = "-----BEGIN KEY-----\nline-two-3262\n-----END KEY-----";
+
 /** What the fake vault saw, per run. */
 interface Seen {
   logins: { identityId: string; jwt: string }[];
@@ -43,7 +52,7 @@ let server: ReturnType<typeof createServer>;
 let base = "";
 let seen: Seen = { logins: [], reads: [], audiences: [] };
 /** The subject the fake GitHub OIDC endpoint puts in its token. */
-let subject = "repo:stackra-inc/stackra:ref:refs/heads/main";
+let subject = `${PREFIX}:ref:refs/heads/main`;
 /** When true, the fake vault refuses every login. */
 let refuseLogin = false;
 
@@ -84,7 +93,11 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   if (url.pathname === "/api/v3/secrets/raw" && request.method === "GET") {
     seen.reads.push(url.searchParams);
     return json(200, {
-      secrets: [{ secretKey: "STACKRA_REGISTRY_TOKEN", secretValue: VALUE }],
+      secrets: [
+        { secretKey: "STACKRA_REGISTRY_TOKEN", secretValue: VALUE },
+        { secretKey: "PERCENT_VALUE", secretValue: PERCENT },
+        { secretKey: "MULTILINE_VALUE", secretValue: MULTILINE },
+      ],
       imports: [
         {
           secretPath: "/ci",
@@ -131,6 +144,7 @@ async function runStep(inputs: Readonly<Record<string, string>>) {
     names: "",
     "identity-id": "",
     "pr-identity-id": "",
+    "branch-identity-id": "",
     "vault-url": base,
     ...inputs,
   };
@@ -163,7 +177,7 @@ async function runStep(inputs: Readonly<Record<string, string>>) {
 
 describe("secrets-decrypt action against the vault", () => {
   it("logs in as the job's identity, reads the mapped folder and exports masked values", async () => {
-    subject = "repo:stackra-inc/stackra:ref:refs/heads/main";
+    subject = `${PREFIX}:ref:refs/heads/main`;
     refuseLogin = false;
     const result = await runStep({
       scope: "ci/build/registry",
@@ -189,15 +203,17 @@ describe("secrets-decrypt action against the vault", () => {
   });
 
   it("exports the whole folder, imports included, when no names are given", async () => {
-    subject = "repo:stackra-inc/stackra:environment:static";
+    subject = `${PREFIX}:environment:static`;
     const result = await runStep({ scope: "ci/build/turbo", "identity-id": "static-id" });
     expect(result.status).toBe(0);
     expect(seen.reads[0]?.get("secretPath")).toBe("/ci/turbo");
-    expect(result.output).toContain("exported 2: IMPORTED_NAME, STACKRA_REGISTRY_TOKEN");
+    expect(result.output).toContain(
+      "exported 4: IMPORTED_NAME, MULTILINE_VALUE, PERCENT_VALUE, STACKRA_REGISTRY_TOKEN",
+    );
   });
 
   it("uses the PR identity only for a pull request's subject", async () => {
-    subject = "repo:stackra-inc/stackra:pull_request";
+    subject = `${PREFIX}:pull_request`;
     const result = await runStep({
       scope: "ci/build",
       names: "STACKRA_REGISTRY_TOKEN",
@@ -208,8 +224,54 @@ describe("secrets-decrypt action against the vault", () => {
     expect(seen.logins.map((login) => login.identityId)).toEqual(["pr-id"]);
   });
 
+  it("uses the branch identity only for a branch other than main", async () => {
+    const inputs = {
+      scope: "ci/build",
+      names: "STACKRA_REGISTRY_TOKEN",
+      "identity-id": "main-id",
+      "branch-identity-id": "branch-id",
+    };
+    subject = `${PREFIX}:ref:refs/heads/fix/ci-secrets-vault`;
+    expect((await runStep(inputs)).status).toBe(0);
+    expect(seen.logins.map((login) => login.identityId)).toEqual(["branch-id"]);
+    subject = `${PREFIX}:ref:refs/heads/main`;
+    expect((await runStep(inputs)).status).toBe(0);
+    expect(seen.logins.map((login) => login.identityId)).toEqual(["main-id"]);
+    subject = `${PREFIX}:environment:static`;
+    expect((await runStep(inputs)).status).toBe(0);
+    expect(seen.logins.map((login) => login.identityId)).toEqual(["main-id"]);
+  });
+
+  it("escapes % in a mask, as @actions/core does, and exports the value unchanged", async () => {
+    subject = `${PREFIX}:ref:refs/heads/main`;
+    const result = await runStep({
+      scope: "ci/build",
+      names: "PERCENT_VALUE",
+      "identity-id": "main-id",
+    });
+    expect(result.status).toBe(0);
+    expect(result.output).toContain("::add-mask::50%25off-3262");
+    expect(result.output).not.toContain("::add-mask::50%off-3262");
+    expect(result.githubEnv).toMatch(/^PERCENT_VALUE<<(vault_[0-9a-f]{32})\n50%off-3262\n\1\n$/);
+  });
+
+  it("masks a multi-line value line by line and whole, and exports it whole", async () => {
+    subject = `${PREFIX}:ref:refs/heads/main`;
+    const result = await runStep({
+      scope: "ci/build",
+      names: "MULTILINE_VALUE",
+      "identity-id": "main-id",
+    });
+    expect(result.status).toBe(0);
+    for (const line of MULTILINE.split("\n"))
+      expect(result.output).toContain(`::add-mask::${line}\n`);
+    expect(result.output).toContain(`::add-mask::${MULTILINE.replaceAll("\n", "%0A")}\n`);
+    expect(result.githubEnv).toContain(`MULTILINE_VALUE<<`);
+    expect(result.githubEnv).toContain(`\n${MULTILINE}\n`);
+  });
+
   it("refuses a name the folder does not hold, exporting nothing", async () => {
-    subject = "repo:stackra-inc/stackra:ref:refs/heads/main";
+    subject = `${PREFIX}:ref:refs/heads/main`;
     const result = await runStep({
       scope: "ci/build",
       names: "NOT_THERE",
@@ -226,7 +288,7 @@ describe("secrets-decrypt action against the vault", () => {
     refuseLogin = false;
     expect(result.status).toBe(1);
     expect(result.output).toContain(
-      "vault login refused for subject repo:stackra-inc/stackra:ref:refs/heads/main",
+      `vault login refused for subject ${PREFIX}:ref:refs/heads/main`,
     );
     expect(seen.reads).toHaveLength(0);
     expect(result.githubEnv).toBe("");
@@ -254,10 +316,36 @@ describe("secrets-decrypt action against the vault", () => {
   });
 });
 
+describe("escapeData and chooseIdentity", () => {
+  it("escapes like @actions/core and picks the identity by subject", async () => {
+    const { vaultFetch: module } = (await import(
+      pathToFileURL(join(ACTION, "fetch-from-vault.mjs")).href
+    )) as {
+      vaultFetch: {
+        escapeData: (value: string) => string;
+        chooseIdentity: (subject: string, env: Record<string, string>) => { identityId: string };
+      };
+    };
+    expect(module.escapeData("a%b\r\nc")).toBe("a%25b%0D%0Ac");
+    const env = { IDENTITY_ID: "m", PR_IDENTITY_ID: "p", BRANCH_IDENTITY_ID: "b" };
+    expect(module.chooseIdentity(`${PREFIX}:pull_request`, env).identityId).toBe("p");
+    expect(module.chooseIdentity(`${PREFIX}:ref:refs/heads/x/y`, env).identityId).toBe("b");
+    expect(module.chooseIdentity(`${PREFIX}:ref:refs/heads/main`, env).identityId).toBe("m");
+    expect(module.chooseIdentity(`${PREFIX}:environment:release`, env).identityId).toBe("m");
+    expect(
+      module.chooseIdentity(`${PREFIX}:ref:refs/heads/x`, { IDENTITY_ID: "m" }).identityId,
+    ).toBe("m");
+  });
+});
+
 describe("resolveScope", () => {
   it("maps every kind of scope through scopes.json", async () => {
-    const module = (await import(pathToFileURL(join(ACTION, "fetch-from-vault.mjs")).href)) as {
-      resolveScope: (table: unknown, scope: string) => Record<string, string> | undefined;
+    const { vaultFetch: module } = (await import(
+      pathToFileURL(join(ACTION, "fetch-from-vault.mjs")).href
+    )) as {
+      vaultFetch: {
+        resolveScope: (table: unknown, scope: string) => Record<string, string> | undefined;
+      };
     };
     const table = JSON.parse(readFileSync(join(ACTION, "scopes.json"), "utf8")) as unknown;
     expect(module.resolveScope(table, "ci/deploy/release")).toEqual({

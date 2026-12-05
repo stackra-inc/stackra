@@ -15,9 +15,11 @@
  *           value-free annotation.
  * Inputs (environment): SCOPE, NAMES (comma-separated, optional), IDENTITY_ID (falls back to INFISICAL_IDENTITY_ID),
  *           PR_IDENTITY_ID (falls back to INFISICAL_PR_IDENTITY_ID; used only when the OIDC subject is a pull
- *           request's), VAULT_URL (falls back to scopes.json `domain`), and the runner's GITHUB_ENV,
- *           ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN (present when the job grants
- *           `id-token: write`).
+ *           request's), BRANCH_IDENTITY_ID (falls back to INFISICAL_BRANCH_IDENTITY_ID; used only when the subject
+ *           is a branch other than main, `…:ref:refs/heads/<branch>`), VAULT_URL (falls back to scopes.json
+ *           `domain`), and the runner's GITHUB_ENV, ACTIONS_ID_TOKEN_REQUEST_URL and ACTIONS_ID_TOKEN_REQUEST_TOKEN
+ *           (present when the job grants `id-token: write`). HTTPS_PROXY is honoured through NODE_USE_ENV_PROXY,
+ *           which the action sets (node >= 24.5 reads it; older nodes connect directly).
  * Runtime: node >= 20 (GitHub-hosted runners ship it; the action falls back to mise for the repository's pin)
  * Governing contract: ADR 0525 amendment 2026-12-05; ADR 0512 (one project per reader); ADR 0257 (nobody reads a
  *                     value); ADR 0019 (no unpinned third-party code in CI); STA-3262.
@@ -46,11 +48,27 @@ function fail(message) {
   process.exit(1);
 }
 
-/** Masks one value in the runner log, line by line, so a multi-line key is masked whole. */
+/**
+ * Escapes a workflow-command value exactly as `@actions/core` does (`escapeData`): `%` first, then CR and LF, so
+ * the runner reads the value back whole and a `%0A` inside a secret is not taken for a newline.
+ *
+ * @example
+ * escapeData("50%\nx"); // "50%25%0Ax"
+ */
+function escapeData(value) {
+  return String(value).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+}
+
+/**
+ * Masks one value in the runner log: each non-blank line on its own (a log line never spans two) and the whole
+ * value, every one escaped, so a multi-line key or a value holding `%` is masked as it is printed.
+ */
 function mask(value) {
-  for (const line of String(value).split(/\r?\n/)) {
-    if (line.trim() !== "") process.stdout.write(`::add-mask::${line}\n`);
-  }
+  const text = String(value);
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+  for (const line of lines) process.stdout.write(`::add-mask::${escapeData(line)}\n`);
+  if (lines.length > 1 && text.trim() !== "")
+    process.stdout.write(`::add-mask::${escapeData(text)}\n`);
 }
 
 /** The scope table beside this file (scopes.json), shared with the owner's SOPS import script. */
@@ -66,7 +84,7 @@ function loadTable() {
  * resolveScope(table, "ci/build/turbo"); // { project: "ci-build", environment: "prod", path: "/ci/turbo" }
  * resolveScope(table, "products/figentra/production"); // { project: "figentra-prod", environment: "prod", path: "/runtime" }
  */
-export function resolveScope(table, scope) {
+function resolveScope(table, scope) {
   const exact = table.scopes[scope];
   if (exact !== undefined) return { ...exact };
   // Retired prefixes are checked before the products pattern, so a deleted product names its reason.
@@ -128,6 +146,27 @@ function subjectOf(jwt) {
   }
 }
 
+/**
+ * Chooses the identity id for a token subject: `…:pull_request` uses the PR identity, `…:ref:refs/heads/<branch>`
+ * other than main the branch identity, each only when given; anything else, and a missing PR or branch identity,
+ * the main identity (whose subject then does not match a PR or branch token, so the login is refused).
+ *
+ * @example
+ * chooseIdentity("repo:o@1/r@2:pull_request", { PR_IDENTITY_ID: "p", IDENTITY_ID: "m" }); // { identityId: "p", … }
+ */
+function chooseIdentity(subject, env) {
+  const pick = (input, fallback) => (env[input] || env[fallback] || "").trim();
+  const pr = pick("PR_IDENTITY_ID", "INFISICAL_PR_IDENTITY_ID");
+  const branch = pick("BRANCH_IDENTITY_ID", "INFISICAL_BRANCH_IDENTITY_ID");
+  const fallback = pick("IDENTITY_ID", "INFISICAL_IDENTITY_ID");
+  if (subject.endsWith(":pull_request") && pr !== "")
+    return { identityId: pr, source: "pr-identity-id" };
+  const onBranch =
+    /:ref:refs\/heads\/.+$/.test(subject) && !subject.endsWith(":ref:refs/heads/main");
+  if (onBranch && branch !== "") return { identityId: branch, source: "branch-identity-id" };
+  return { identityId: fallback, source: "identity-id" };
+}
+
 async function main() {
   const env = process.env;
   const scope = (env.SCOPE ?? "").trim();
@@ -161,13 +200,11 @@ async function main() {
   if (typeof jwt !== "string" || jwt === "") fail("GitHub OIDC answered no token");
   mask(jwt);
 
-  // 2. Which identity: a pull request's subject uses the PR identity when one is given; everything else uses the
-  //    identity of the job's environment (or the repository's, for a job without an environment).
+  // 2. Which identity, by the token's subject: a pull request's uses the PR identity and a branch other than main
+  //    the branch identity (both read ci-build only), when given; everything else (main, any environment) uses
+  //    the identity of the job's environment, or the repository's main identity for a job without one.
   const subject = subjectOf(jwt);
-  const prIdentity = (env.PR_IDENTITY_ID || env.INFISICAL_PR_IDENTITY_ID || "").trim();
-  const mainIdentity = (env.IDENTITY_ID || env.INFISICAL_IDENTITY_ID || "").trim();
-  const usePr = subject.endsWith(":pull_request") && prIdentity !== "";
-  const identityId = usePr ? prIdentity : mainIdentity;
+  const { identityId, source } = chooseIdentity(subject, env);
   if (identityId === "") {
     fail(
       `no vault identity for subject ${subject || "(unknown)"}: pass identity-id: \${{ vars.INFISICAL_IDENTITY_ID }}` +
@@ -177,9 +214,7 @@ async function main() {
   process.stdout.write(
     `secrets-decrypt: ${scope} -> ${target.project}/${target.environment}${target.path}\n`,
   );
-  process.stdout.write(
-    `secrets-decrypt: subject ${subject}, identity from ${usePr ? "pr-identity-id" : "identity-id"}\n`,
-  );
+  process.stdout.write(`secrets-decrypt: subject ${subject}, identity from ${source}\n`);
 
   // 3. OIDC login: the identity's boundSubject, boundAudiences and boundIssuer decide; nothing else is sent.
   const login = await call(
@@ -201,6 +236,8 @@ async function main() {
   mask(accessToken);
 
   // 4. One folder, references expanded and imports included; the project is named by slug (no ids in git).
+  // TODO(STA-3262): move to GET /api/v4/secrets once the vault's version is confirmed to serve it; v3 raw is
+  // what v0.167.23 documents and what the import script writes through.
   const query = new URLSearchParams({
     workspaceSlug: target.project,
     environment: target.environment,
@@ -244,19 +281,25 @@ async function main() {
   if (names.length === 0)
     fail(`${target.project}/${target.environment}${target.path} holds no secret`);
 
-  // 5. Export, exactly as runway's exportToGithubEnv: SCREAMING_SNAKE names, a random delimiter per value.
+  // 5. Export, exactly as runway's exportToGithubEnv: SCREAMING_SNAKE names, a random delimiter per value. Every
+  //    name and value is checked first, so a refusal leaves GITHUB_ENV untouched rather than half written.
   const exported = names.toSorted();
-  for (const name of exported) {
-    if (!NAME.test(name)) fail(`not SCREAMING_SNAKE: ${name}`);
+  const bad = exported.filter((name) => !NAME.test(name));
+  if (bad.length > 0) fail(`not SCREAMING_SNAKE: ${bad.join(", ")}`);
+  const blocks = exported.map((name) => {
     const value = values.get(name);
     const delimiter = `vault_${randomUUID().replaceAll("-", "")}`;
     if (value.includes(delimiter)) fail(`${name}: the value holds the export delimiter`);
-    appendFileSync(envFile, `${name}<<${delimiter}\n${value}\n${delimiter}\n`);
-  }
+    return `${name}<<${delimiter}\n${value}\n${delimiter}\n`;
+  });
+  appendFileSync(envFile, blocks.join(""));
   process.stdout.write(`secrets-decrypt: exported ${exported.length}: ${exported.join(", ")}\n`);
 }
 
-// Run only as a script, so a test can import resolveScope without a job.
+/** The pure parts, for the action's test (one export per file); the script itself exports nothing else. */
+export const vaultFetch = { chooseIdentity, escapeData, resolveScope };
+
+// Run only as a script, so a test can import vaultFetch without a job.
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   await main();
 }
