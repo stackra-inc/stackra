@@ -407,6 +407,17 @@ rules change, and one fix lands:
    `hosted_services`) or a database per container is the next step. The image is about 920 MB, since
    `@stackra/scheduler` imports gen's cron-name helpers at run time.
 
+7. **Round 5: one process per member.** The Compose target builds one image per service member with the engine's
+   build-time selection (`encore build docker --services <member>`), which trims the runtime config and gateway to that
+   member but still bundles every member's code. So each process is told which member it hosts
+   (`STACKRA_HOSTED_SERVICES`): `createApp` boots only that member, and gen's `database.ts`, `cron.ts` and `queues.ts`
+   leave the others alone. Each member's queue names carry its key (`STACKRA_QUEUE_NAMESPACE`) as a second line of
+   defence. The cron-name helpers moved to `@stackra/support`, and the lockfile subset leaves out unreached optional
+   peers, so the image no longer carries gen, a compiler or a test runner: 725 MB per member, down from 919 MB. On
+   Compose with two replicas per member, the digest cron fired once per minute, its own worker ran each job, and each
+   run wrote one row (the proof report has the minutes). A tenant user's call is still refused (a served call gets no
+   scope from the token).
+
 ## Supersedes and sources
 
 Supersedes: [0041](/adr/0041-decorated-controllers-and-build-time-generator) (decisions 1, 3 to 7 restated; output moves from
