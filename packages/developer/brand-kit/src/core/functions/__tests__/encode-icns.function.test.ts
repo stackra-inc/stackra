@@ -1,15 +1,16 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `encodeIcns`, `pngSize` and `contrastRatio`: the `.icns` header and each element's OSType,
- *          big-endian length (header included) and bytes; a bad OSType refused; a PNG's IHDR size read and a non-PNG
- *          refused; WCAG contrast at its ends.
+ * Purpose: unit tests of `encodeIcns`, `pngSize` and the WCAG check brand.yaml uses (`contrastRatio` of
+ *          @stackra/tokens): the `.icns` header and each element's OSType, big-endian length (header included) and
+ *          bytes; a bad OSType refused; a PNG's IHDR size read and a non-PNG refused; WCAG contrast at its ends and
+ *          for the Stackra tile colours.
  * Boundary: test only; no renderer.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0441 (as amended: the app asset kit, decisions D9 and D10).
  */
 import { describe, expect, it } from "@stackra/testing";
 
-import { contrastRatio } from "#core/functions/contrast-ratio.function";
+import { contrastRatio } from "@stackra/tokens";
 import { encodeIcns } from "#core/functions/encode-icns.function";
 import { pngSize } from "#core/functions/png-size.function";
 

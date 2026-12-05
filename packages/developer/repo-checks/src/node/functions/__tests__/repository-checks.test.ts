@@ -475,6 +475,7 @@ test("checkJsonConfigs: a JSONC-capable *.json config is a finding; MUST_STAY_JS
       "docs/content/meta.json",
       "docs/content/guides/advanced/meta.json",
       "packages/developer/gen/schema/docs.json",
+      "packages/developer/brand-kit/schema/brand.json",
       ".claude/settings.json",
       ".changeset/config.json",
       "assets/landing/index.json",

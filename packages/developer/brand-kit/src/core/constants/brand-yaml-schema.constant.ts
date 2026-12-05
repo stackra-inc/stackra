@@ -12,10 +12,13 @@
 import { z } from "zod";
 
 import { AssetFamily } from "#contracts/enums/asset-family.enum";
-import { contrastRatio } from "#core/functions/contrast-ratio.function";
+import { contrastRatio } from "@stackra/tokens";
+
+/** The `#RRGGBB` shape. */
+const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 /** A `#RRGGBB` colour. */
-const COLOR = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Expected a #RRGGBB colour");
+const COLOR = z.string().regex(HEX, "Expected a #RRGGBB colour");
 
 /** A file under `assets/brand/`: relative, `/`-separated, no `..` segment and no hidden first segment. */
 const FILE = z
@@ -65,17 +68,36 @@ export const BRAND_YAML_SCHEMA = z
     targets: z.array(z.enum(Object.values(AssetFamily) as [AssetFamily, ...AssetFamily[]])),
   })
   // Icons put `onBrand` art on `brand`: below 3:1 (WCAG non-text contrast) the mark is hard to see.
-  .refine((value) => contrastRatio(value.colors.brand, value.colors.onBrand) >= 3, {
-    path: ["colors", "onBrand"],
-    message: "colors.onBrand needs at least 3:1 contrast against colors.brand",
-  })
+  // `@stackra/tokens`' WCAG ratio. zod runs refinements even when a colour failed its own check, and the ratio throws
+  // on anything but #RRGGBB, so a malformed colour passes here and is reported once, by its own key.
+  .refine(
+    (value) =>
+      !HEX.test(value.colors?.brand ?? "") ||
+      !HEX.test(value.colors?.onBrand ?? "") ||
+      contrastRatio(value.colors.brand, value.colors.onBrand) >= 3,
+    {
+      path: ["colors", "onBrand"],
+      message: "colors.onBrand needs at least 3:1 contrast against colors.brand",
+    },
+  )
+  // The refinements below guard their own shapes for the same reason: a bad value is reported by its key, once.
   // A family listed twice is a typo; the slot table would not change, so it is refused rather than ignored.
-  .refine((value) => new Set(value.targets).size === value.targets.length, {
-    path: ["targets"],
-    message: "targets lists a family twice",
-  })
+  .refine(
+    (value) =>
+      !Array.isArray(value.targets) || new Set(value.targets).size === value.targets.length,
+    {
+      path: ["targets"],
+      message: "targets lists a family twice",
+    },
+  )
   // The short name sits under the icon, where about twelve characters fit.
-  .refine((value) => Object.values(value.shortName ?? {}).every((text) => [...text].length <= 12), {
-    path: ["shortName"],
-    message: "shortName is at most 12 characters per locale",
-  });
+  .refine(
+    (value) =>
+      Object.values(value.shortName ?? {}).every(
+        (text) => typeof text !== "string" || [...text].length <= 12,
+      ),
+    {
+      path: ["shortName"],
+      message: "shortName is at most 12 characters per locale",
+    },
+  );

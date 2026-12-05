@@ -7,7 +7,7 @@
  * Governing contract: the JSON vs JSONC rule (STA-299); ADR 0294 (R10); ADR 0305 (rule 1); ADR 0296; ADR 0002
  *                     (2026-10-27 amendment, the docs layout sweep stackra-177); ADR 0514 (amendment of 2026-11-09: a docs
  *                     member's meta.json); the owner's ruling of 2026-12-04 that Flow is retired (its entries are
- *                     deprecated for one release).
+ *                     deprecated for one release); ADR 0441 (as amended: the app asset kit's brand.yaml schema).
  */
 
 /**
@@ -84,6 +84,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
   [
     /^packages\/developer\/runway\/schema\/[\w-]+\.json$/,
     "runway JSON Schemas: shipped as @stackra/runway/schema/<kind>.json for editors and validators",
+  ],
+  [
+    /^packages\/developer\/brand-kit\/schema\/[\w-]+\.json$/,
+    "the app asset kit's JSON Schema (brand.yaml): shipped as @stackra/brand-kit/schema/brand.json for editors and validators",
   ],
   [
     /^packages\/developer\/gen\/schema\/[\w-]+\.json$/,

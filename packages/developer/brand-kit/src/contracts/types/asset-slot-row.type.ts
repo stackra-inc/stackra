@@ -26,10 +26,10 @@ export interface AssetSlotRow {
   /** The slot's label. */
   readonly label: string;
 
-  /** Its family. */
+  /** The family `brand.yaml` declares for this slot. */
   readonly family: AssetFamily;
 
-  /** Its platform. */
+  /** The platform that reads the slot (`iOS`, `Web`, …). */
   readonly platform: string;
 
   /** Binary or store. */

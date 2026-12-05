@@ -11,7 +11,7 @@
 import { Enum } from "@stackra/contracts";
 
 /**
- * Slot families.
+ * The slot families a `brand.yaml` can name in `targets`.
  *
  * @example
  * const shipsMobile = declaration.targets.includes(AssetFamily.Mobile);

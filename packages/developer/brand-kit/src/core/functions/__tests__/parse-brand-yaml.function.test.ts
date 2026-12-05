@@ -51,6 +51,10 @@ describe("parseBrandYaml", () => {
       "mark: Expected a path inside assets/brand/",
     ]);
     expect(problems("a: [")[0]).toMatch(/^not YAML: /);
+    // Malformed values never crash a refinement; each is reported once, by its own key.
+    expect(problems(brandYaml(["web"]).replace("targets: [web]", "targets: web"))).toEqual([
+      "targets: Invalid input: expected array, received string",
+    ]);
   });
 });
 

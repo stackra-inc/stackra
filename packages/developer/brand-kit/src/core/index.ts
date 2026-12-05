@@ -25,7 +25,6 @@ export { assetReport } from "#core/functions/asset-report.function";
 export { brandKitInput } from "#core/functions/brand-kit-input.function";
 export { checkKitFiles } from "#core/functions/check-kit-files.function";
 export { createResvgRenderer } from "#core/functions/create-resvg-renderer.function";
-export { contrastRatio } from "#core/functions/contrast-ratio.function";
 export { encodeIcns } from "#core/functions/encode-icns.function";
 export { encodeIco } from "#core/functions/encode-ico.function";
 export { generateBrand } from "#core/functions/generate-brand.function";

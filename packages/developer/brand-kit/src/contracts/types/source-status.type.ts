@@ -16,7 +16,7 @@ import type { SourceRole } from "#contracts/types/source-role.type";
  * const mark: SourceStatus = { role: "mark", file: "assets/brand/mark.svg", state: SlotState.Placeholder };
  */
 export interface SourceStatus {
-  /** The role. */
+  /** The source role that was resolved. */
   readonly role: SourceRole;
 
   /** The repository-relative file it reads, or `brand.yaml` for the colours; absent when nothing is declared. */
