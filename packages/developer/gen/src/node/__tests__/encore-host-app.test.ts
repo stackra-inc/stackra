@@ -17,9 +17,10 @@
  * Boundary: test only; copies the golden inputs to a fresh `mkdtempSync` workspace inside this run's own
  *           `mkdtempSync` folder under `.cache/encore-host-app/` (gitignored; under gen, not the system temp folder, so
  *           the copy still resolves types through gen's own `node_modules`) and runs gen there; the ignore case runs
- *           `git init` in its own copy. Every workspace is removed after its case and the run's folder after the last
- *           case, the repository's temp-folder pattern (`mkdtempSync` with `afterEach` and `rmSync`). Nothing outside
- *           this run's folder is touched, so two runs on one checkout never delete each other's workspaces.
+ *           `git init` in its own copy. A `run-*` folder older than an hour (a killed run's) is removed at the start. Every
+ *           workspace is removed after its case and the run's folder after the last
+ *           case, the repository's temp-folder pattern (`mkdtempSync` with `afterEach` and `rmSync`). Nothing else
+ *           outside this run's folder is touched, so a live concurrent run's workspaces are never deleted.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-11-30); ADR 0294 (decision 22: `--check`);
  *                     STA-2932; plan item V2 (A6).
@@ -55,8 +56,25 @@ let runFolder = "";
 /** The workspaces the running case wrote, each removed after it (`afterEach` below). */
 const workspaces: string[] = [];
 
+/**
+ * How old a `run-*` folder must be before a new run removes it: a run killed before `afterAll` leaves its folder (and the
+ * dangling link one case writes), and an hour is far past any live run's length, so a concurrent run's folder is never
+ * touched.
+ */
+const STALE_RUN_MS = 60 * 60 * 1000;
+
 beforeAll(() => {
   mkdirSync(CACHE, { recursive: true });
+  // Clear the folders of killed runs (older than STALE_RUN_MS), never one a concurrent run is still using.
+  for (const entry of readdirSync(CACHE, { withFileTypes: true })) {
+    const path = join(CACHE, entry.name);
+    if (
+      entry.isDirectory() &&
+      entry.name.startsWith("run-") &&
+      Date.now() - lstatSync(path).mtimeMs > STALE_RUN_MS
+    )
+      rmSync(path, { recursive: true, force: true });
+  }
   runFolder = mkdtempSync(join(CACHE, "run-"));
 });
 
