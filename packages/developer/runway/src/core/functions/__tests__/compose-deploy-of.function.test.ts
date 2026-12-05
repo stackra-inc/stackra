@@ -69,9 +69,13 @@ describe("composeDeployOf", () => {
       STACKRA_SCHEDULER: "in-process",
       STACKRA_QUEUE_WORKER: "in-process",
       STACKRA_QUEUE_NAMESPACE: "catalogue",
+      STACKRA_HOSTED_SERVICES: "catalogue",
     });
     expect(channels?.environment).not.toHaveProperty("STACKRA_SCHEDULER");
-    expect(channels?.environment).toMatchObject({ STACKRA_QUEUE_NAMESPACE: "channels" });
+    expect(channels?.environment).toMatchObject({
+      STACKRA_QUEUE_NAMESPACE: "channels",
+      STACKRA_HOSTED_SERVICES: "channels",
+    });
     // The probe routes' owner is checked on /readyz, the other member on the engine's own health route.
     expect(JSON.stringify(channels?.healthcheck)).toContain("/readyz");
     expect(JSON.stringify(catalogue?.healthcheck)).toContain("/__encore/healthz");
