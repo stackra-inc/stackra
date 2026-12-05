@@ -7,7 +7,8 @@ Purpose: the package's reader guide: the `stackra` binary, its commands (gen's t
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0294; ADR 0260; ADR 0349 (member names); ADR 0453 (add,
-                    publish); amendment 2026-12-04 item A45 (the front door); STA-3294 question 8 (`stackra refusals`).
+                    publish); amendment 2026-12-04 item A45 (the front door); STA-3294 question 8 (`stackra refusals`)
+                    and question 7 (`stackra make`).
 -->
 
 The `stackra` binary (ADR 0083, ADR 0282 decision 3). It runs gen, runs each member's tools against the configs gen
@@ -25,6 +26,7 @@ and `yaml`.
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
+| `stackra make <module\|model\|action\|query> <name>`       | one module, model, action or query in a service (`--member`, `--module`, `--field`, `--dry-run`), then gen over it; see below              |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
 | `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
@@ -345,6 +347,42 @@ example module (`src/modules/notes/`: model, migration, a PGlite unit test, one 
 `--repo <path>` names the workspace for every kind; a service written into a folder with no `pnpm-workspace.yaml` also
 writes a minimal workspace root (`package.json`, `pnpm-workspace.yaml` with the catalogs it names and `stackra` pinned to
 this CLI's version, and an `.npmrc` for the Stackra registry, no token). An existing root is never overwritten.
+
+## Generators: `stackra make`
+
+`stackra make` writes one module, model, action or query into a service member and then runs gen over that member.
+It is the same implementation as the `generate_module`, `generate_model`, `generate_action` and `generate_query` tools
+of `stackra mcp` (`runGenerator` of `@stackra/mcp`), given gen's own table naming, an in-process gen run and the
+published refusal catalogue, so a person and an assistant get the same files and the same refusals.
+
+```bash
+stackra make module notes --member example --description "Notes a user writes."
+stackra make model Note --member example --module notes --prefix not --field title:string:120 --field body:string:2000?
+stackra make action note.create --member example --module notes --field title:string:120
+stackra make query note.get --member example --module notes --dry-run
+```
+
+| Kind     | `<name>`                     | Writes                                                                                                       |
+| -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `module` | a kebab-case folder          | `src/modules/<name>/README.md`; gen derives the module from its folder, so no module class is written        |
+| `model`  | a PascalCase class           | `models/<name>.model.ts` and the module's next `NNNN-create-<table>.migration.ts` (`--prefix`, `--tenancy`) |
+| `action` | the key `<resource>.<verb>`  | the action, its input and output shapes, and `access/<resource>.permissions.ts` when the resource has none   |
+| `query`  | the key `<resource>.<verb>`  | the query, its input and output shapes, and the permissions class when missing                               |
+
+A `--field` is `<name>:<type>[:<max>][?]` (string, integer, decimal, boolean or date; `?` makes it optional). A model
+is tenant-owned (`BelongsToTenant`) when the service uses `@stackra/tenancy` and global otherwise, unless `--tenancy`
+says. The input of `get`, `update` and `delete` gets the `<resource>Id` route parameter, typed with the model's prefix
+when the module has the model. Everything gen derives (key prefix, permission, risk, route) is left to gen.
+
+Refusals, each decided before the first write so a refused call leaves the repository as it was: `invalid_input` (a
+name in the wrong casing, an unknown field type), `member_unknown` (it names the services there are), `not_a_service`,
+`file_exists` (nothing is ever overwritten), `path_escape` (a member, folder or permissions class that is a symbolic
+link, or that resolves outside the repository), `permission_missing` (the resource's permissions class lacks the static
+the call needs; the refusal names the line to add) and `write_failed`. Writes open each file with exclusive create.
+`--dry-run` prints the plan and a creation diff per file and runs no gen; `--json` answers the result as its data. The
+result also notes a package the generated files import that the service does not declare (it never edits
+`package.json`). It exits 1 on a refusal or when gen does not pass, with gen's output and each code it printed
+explained from the catalogue.
 
 ## Settings packs
 
