@@ -46,12 +46,18 @@ describe("databaseRolesSqlOf", () => {
     );
     // never to the app role
     expect(sql).not.toContain('TO "stackra_app" WITH INHERIT');
+    // CREATEROLE for the migration role on Postgres 16 and later only, after its NOCREATEROLE
+    const grant = `SELECT 'ALTER ROLE "stackra_migrator" WITH CREATEROLE' WHERE current_setting('server_version_num')::int >= 160000\\gexec`;
+    expect(sql).toContain(grant);
+    expect(sql.indexOf(grant)).toBeGreaterThan(
+      sql.indexOf('ALTER ROLE "stackra_migrator" WITH LOGIN'),
+    );
   });
 
   it("makes each database once, owned by the migration role, with the app role's row grants", () => {
     const sql = databaseRolesSqlOf(["channels", "orders"]);
     // the two login roles and the system-access role, once each, before any database
-    expect(sql.match(/CREATE ROLE/g)).toHaveLength(3);
+    expect(sql.match(/'CREATE ROLE/g)).toHaveLength(3);
     expect(sql.indexOf('CREATE ROLE "stackra_app"')).toBeLessThan(sql.indexOf("CREATE DATABASE"));
     for (const name of ["channels", "orders"]) {
       expect(sql).toContain(`'CREATE DATABASE "${name}" OWNER "stackra_migrator"'`);
