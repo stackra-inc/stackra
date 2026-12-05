@@ -291,7 +291,8 @@ configuration; a host overrides `CorsConfig` or `CsrfConfig` in `src/overrides/a
 | ------------ | ------------------ | ----------------------------------------------- | ---------------------------------------------- |
 | `CorsConfig` | `allowedOrigins`   | `[]` (env `STACKRA_CORS_ALLOWED_ORIGINS`, JSON) | exact app origins, no wildcard                 |
 | `CorsConfig` | `allowedMethods`   | `GET HEAD POST PUT PATCH DELETE`                | a preflight's `Access-Control-Allow-Methods`   |
-| `CorsConfig` | `allowedHeaders`   | `content-type authorization x-stackra-csrf`     | a preflight's `Access-Control-Allow-Headers`   |
+| `CorsConfig` | `allowedHeaders`   | `content-type authorization x-stackra-csrf x-scope-path` | a preflight's `Access-Control-Allow-Headers` (`x-scope-path` is grant-checked, STA-3274) |
+| `CorsConfig` | `exposedHeaders`   | `stackra-scope`                                 | an answer's `Access-Control-Expose-Headers` (where a served call ran) |
 | `CorsConfig` | `allowCredentials` | `true`                                          | the BFF cookie travels                         |
 | `CorsConfig` | `maxAgeSeconds`    | `600`                                           | preflight cache                                |
 | `CsrfConfig` | `protectedMethods` | `POST PUT PATCH DELETE`                         | what both guards check                         |

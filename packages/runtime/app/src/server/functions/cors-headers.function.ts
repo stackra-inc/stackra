@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `corsHeaders`, the CORS answer headers for one request under `CorsConfig`: on an allowed origin, the
  *          origin echoed, credentials when on, and, for a preflight (`OPTIONS` with
- *          `Access-Control-Request-Method`), the allowed methods, request headers and max-age.
+ *          `Access-Control-Request-Method`), the allowed methods, request headers and max-age; for any other request,
+ *          the response headers the page may read (`exposedHeaders`, `Stackra-Scope` by default, STA-3274).
  * Boundary: pure; it answers headers, never a `Response`, so the generated adapter adds them to every answer and
  *           answers a preflight with 204 and them. A disallowed origin, or a preflight for a method not allowed, gets
  *           only `Vary: Origin`, so the browser blocks it. Refusing the request itself is `OriginGuard`'s job.
@@ -31,6 +32,9 @@ export function corsHeaders(request: Request, config: CorsConfig): Headers {
     headers.set("access-control-allow-methods", config.allowedMethods.join(", "));
     headers.set("access-control-allow-headers", config.allowedHeaders.join(", "));
     headers.set("access-control-max-age", String(config.maxAgeSeconds));
+  } else if (config.exposedHeaders.length > 0) {
+    // an actual answer: the headers the page may read; a preflight's answer is never read by the page
+    headers.set("access-control-expose-headers", config.exposedHeaders.join(", "));
   }
   return headers;
 }
