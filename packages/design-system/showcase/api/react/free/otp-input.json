@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "139bc7b89234216d",
+    "hash": "093ab39f01862e02",
     "heroDoc": "vendor/heroui/react/input-otp.json",
     "propsFiles": ["ui/src/react/otp-input/otp-input.props.ts"]
   },
@@ -27,6 +27,7 @@
       "name": "OtpInput",
       "props": [
         {
+          "default": "6",
           "description": "How many digits; defaults to 6.",
           "name": "length",
           "required": false,

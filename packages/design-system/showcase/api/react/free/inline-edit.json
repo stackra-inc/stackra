@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "48139fe94f48b9d5",
+    "hash": "eb53f380c8f9dc4c",
     "propsFiles": ["ui/src/react/inline-edit/inline-edit.props.ts"]
   },
   "importLine": "import { InlineEdit } from \"@stackra/ui/react\";",
@@ -33,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Edit\"",
           "description": "The spoken name of the read-mode value, which opens the editor. Defaults to the `ui` catalogue's \"Edit\".",
           "name": "editLabel",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Save\"",
           "description": "The spoken name of the save button. Defaults to the `ui` catalogue's \"Save\".",
           "name": "saveLabel",
           "required": false,
@@ -47,6 +49,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Cancel\"",
           "description": "The spoken name of the cancel button. Defaults to the `ui` catalogue's \"Cancel\".",
           "name": "cancelLabel",
           "required": false,

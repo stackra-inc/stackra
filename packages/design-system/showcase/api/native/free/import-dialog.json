@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6353eb08147e51b6",
+    "hash": "92f7420da3210c59",
     "propsFiles": ["ui/src/native/import-dialog/import-dialog.props.ts"]
   },
   "importLine": "import { ImportDialog } from \"@stackra/ui/native\";",
@@ -47,6 +47,7 @@
           "type": "readonly ImportField[]"
         },
         {
+          "default": "CSV and Excel (`.csv`, `.xlsx`, `.xls`)",
           "description": "The extensions or MIME types taken. Defaults to CSV and Excel (`.csv`, `.xlsx`, `.xls`).",
           "name": "acceptedFileTypes",
           "required": false,
@@ -68,6 +69,7 @@
           "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
         },
         {
+          "default": "the catalogue's \"Import\"",
           "description": "The dialog's title; defaults to the catalogue's \"Import\".",
           "name": "title",
           "required": false,

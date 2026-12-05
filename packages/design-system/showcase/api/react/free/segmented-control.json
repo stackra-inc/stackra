@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "15c09484bba0efae",
+    "hash": "3db84d81c02a28dd",
     "propsFiles": ["ui/src/react/segmented-control/segmented-control.props.ts"]
   },
   "importLine": "import { SegmentedControl } from \"@stackra/ui/react\";",
@@ -70,6 +70,7 @@
           "type": "string"
         },
         {
+          "default": "the first item's",
           "description": "The key chosen at the start, for an uncontrolled row. Defaults to the first item's.",
           "name": "defaultSelectedKey",
           "replaces": "defaultValue",

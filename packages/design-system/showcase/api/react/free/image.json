@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bbb99e0071abb77c",
+    "hash": "d068171333000d8d",
     "propsFiles": ["ui/src/react/image/image.props.ts"]
   },
   "importLine": "import { Image } from \"@stackra/ui/react\";",
@@ -10,6 +10,7 @@
       "name": "Image",
       "props": [
         {
+          "default": "16 / 9",
           "description": "Width over height; defaults to 16 / 9.",
           "name": "aspectRatio",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "string"
         },
         {
+          "default": "the image icon, or the broken-image icon after an error",
           "description": "The icon drawn with no image or a broken one. Defaults to the image icon, or the broken-image icon after an error.",
           "name": "fallback",
           "required": false,
@@ -64,7 +66,7 @@
           "name": "fit",
           "required": false,
           "source": "stackra",
-          "type": "\"cover\" | \"contain\""
+          "type": "\"contain\" | \"cover\""
         },
         {
           "description": "Styles the root.",

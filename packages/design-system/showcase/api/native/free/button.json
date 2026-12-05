@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "663c5f7c97acc6cd",
+    "hash": "fc1730fbfe17f402",
     "heroDoc": "vendor/heroui/native/button.json",
     "propsFiles": ["ui/src/native/button/button.props.ts"]
   },
@@ -56,7 +56,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "default",
@@ -154,6 +154,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

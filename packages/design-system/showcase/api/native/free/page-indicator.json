@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a405f61b1c3112c9",
+    "hash": "296f8f6ea33f9c2a",
     "propsFiles": ["ui/src/native/page-indicator/page-indicator.props.ts"]
   },
   "importLine": "import { PageIndicator } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "number"
         },
         {
+          "default": "the catalogue's \"Pages\"",
           "description": "The group's name. Defaults to the catalogue's \"Pages\".",
           "name": "label",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Page 2 of 5\"",
           "description": "Names a page's dot from its 1-based number and the count. Defaults to the catalogue's \"Page 2 of 5\".",
           "name": "getPageLabel",
           "required": false,

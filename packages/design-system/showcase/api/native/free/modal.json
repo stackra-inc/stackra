@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2e42891146b1e5a2",
+    "hash": "9efc98c222789cec",
     "heroDoc": "vendor/heroui/native/dialog.json",
     "propsFiles": [
       "ui/src/native/modal/modal-close.props.ts",
@@ -15,6 +15,7 @@
     {
       "events": [
         {
+          "default": "Mod+Enter",
           "description": "The modal's primary action, run by `confirmShortcut` (Mod+Enter by default) while this is the topmost overlay, so\na person confirms without reaching for the mouse. Page shortcuts pause while any modal is open (ADR 0508).",
           "name": "onConfirm",
           "required": false,
@@ -55,11 +56,12 @@
           "type": "\"sm\" | \"md\" | \"lg\" | \"full\""
         },
         {
+          "default": "auto",
           "description": "The dialog's vertical place on the screen. `auto`, the default, is the runtime's choice (centred, or at the bottom\non a narrow web screen). It is `position` and not `placement`, which ADR 0312 keeps for `Placement`.",
           "name": "position",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"top\" | \"bottom\" | \"auto\""
+          "type": "\"auto\" | \"bottom\" | \"top\" | \"center\""
         },
         {
           "description": "How the dialog enters: `slide-up`, `stick-top` (flush with the top) or `slide-side` (from the inline-end side, full\nheight). Left out, it keeps the runtime's own entrance. A reduced motion level fades it instead.",
@@ -85,6 +87,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
           "name": "isDismissable",
           "required": false,
@@ -120,6 +123,7 @@
           "type": "PopupDialogContentAnimation"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the dialog content.\n- `undefined` (default): renders `Dialog.ContentBackground`, whose\n  content is decided by the active library theme\n- custom node: replaces the default layer entirely (wrap content in\n  `Dialog.ContentBackground` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,
@@ -271,7 +275,7 @@
           "name": "closeButton",
           "required": false,
           "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"both\" | \"esc\""
+          "type": "\"none\" | \"icon\" | \"both\" | \"esc\""
         },
         {
           "description": "Animation configuration for scale and highlight feedback",
@@ -289,6 +293,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
           "name": "background",
           "required": false,
@@ -368,7 +373,7 @@
           "name": "variant",
           "required": false,
           "source": "heroui",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\""
+          "type": "\"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\""
         },
         {
           "description": "",
@@ -467,11 +472,12 @@
           "type": "ReactNode"
         },
         {
+          "default": "2: the page keeps its own `h1`, and the overlay's title is a section of it",
           "description": "The title's level in the outline, 1 to 6. Defaults to 2: the page keeps its own `h1`, and the overlay's title is a\nsection of it. React Native has no heading level, so native accepts and ignores it.",
           "name": "level",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "description": "Additional CSS class for the title",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9538c0a75b3ecaf4",
+    "hash": "41ba9ad2529f3f7d",
     "propsFiles": ["ui/src/react/app-shell/app-shell.props.ts"]
   },
   "importLine": "import { AppShell } from \"@stackra/ui/react\";",
@@ -40,6 +40,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "`md` and TwoColumnLayout to `lg`",
           "description": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
           "name": "collapseBelow",
           "required": false,
@@ -68,6 +69,7 @@
           "type": "boolean"
         },
         {
+          "default": "the `ui` catalogue's phrase in the active locale",
           "description": "The text of the skip link. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "skipLabel",
           "required": false,
@@ -75,11 +77,12 @@
           "type": "string"
         },
         {
+          "default": "flush",
           "description": "The frame: `flush` (the default) draws the page straight on the background; `inset` draws the header and page as\na rounded card on the app's background, clear of the edges, the look a split `SidePanel` beside it matches.",
           "name": "frame",
           "required": false,
           "source": "stackra",
-          "type": "\"flush\" | \"inset\""
+          "type": "\"inset\" | \"flush\""
         },
         {
           "default": "main-content",

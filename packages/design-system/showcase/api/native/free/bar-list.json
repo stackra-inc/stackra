@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "44a26a36dbf91487",
+    "hash": "64bde84ce54bfdf6",
     "propsFiles": ["ui/src/native/bar-list/bar-list.props.ts"]
   },
   "importLine": "import { BarList } from \"@stackra/ui/native\";",
@@ -31,6 +31,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "the largest value",
           "description": "The value of a full bar; defaults to the largest value.",
           "name": "max",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "number"
         },
         {
+          "default": "descending",
           "description": "`descending` (the default) ranks the rows by value; `none` keeps the order given.",
           "name": "sort",
           "required": false,

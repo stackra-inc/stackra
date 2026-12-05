@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "139bc7b89234216d",
+    "hash": "093ab39f01862e02",
     "propsFiles": ["ui/src/native/otp-input/otp-input.props.ts"]
   },
   "importLine": "import { OtpInput } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
       "name": "OtpInput",
       "props": [
         {
+          "default": "6",
           "description": "How many digits; defaults to 6.",
           "name": "length",
           "required": false,

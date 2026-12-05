@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a1f7fdb36ca291cc",
+    "hash": "504cb8eb7bdb34c2",
     "propsFiles": ["ui/src/native/box-plot-chart/box-plot-chart.props.ts"]
   },
   "importLine": "import { BoxPlotChart } from \"@stackra/ui/native\";",
@@ -31,6 +31,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "accent",
           "description": "`accent` steps (the default) or the `categorical` set.",
           "name": "palette",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
+          "default": "240",
           "description": "The plot's height in pixels; 240 by default.",
           "name": "height",
           "required": false,
@@ -45,6 +47,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "Draws the value axis; on by default, since a box is read against it.",
           "name": "showValueAxis",
           "required": false,
@@ -52,6 +55,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Shows the pointed or pressed box's summary; on by default.",
           "name": "showTooltip",
           "required": false,

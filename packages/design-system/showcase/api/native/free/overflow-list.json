@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0d82dff2e35f7503",
+    "hash": "d0ca3f6d310cc921",
     "propsFiles": ["ui/src/native/overflow-list/overflow-list.props.ts"]
   },
   "importLine": "import { OverflowList } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "readonly TagItem[]"
         },
         {
+          "default": "3",
           "description": "How many chips show while the list is folded; the rest become one \"+N more\" button. Defaults to 3.",
           "name": "maxVisible",
           "required": false,
@@ -32,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "false",
           "description": "True to start expanded. Defaults to false.",
           "name": "defaultExpanded",
           "required": false,
@@ -52,7 +54,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "Used to reference react managed views from native code.",

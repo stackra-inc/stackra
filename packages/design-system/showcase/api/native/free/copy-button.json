@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0319a3c065fc1c3e",
+    "hash": "cca83552fd784dc1",
     "propsFiles": ["ui/src/native/copy-button/copy-button.props.ts"]
   },
   "importLine": "import { CopyButton } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
           "type": "string"
         },
         {
+          "default": "\"Copy\"",
           "description": "The accessible name before the copy, for example \"Copy order number\". Defaults to \"Copy\".",
           "name": "label",
           "required": false,
@@ -33,26 +34,12 @@
           "type": "string"
         },
         {
+          "default": "\"Copied\"",
           "description": "The name and announcement once copied. Defaults to \"Copied\".",
           "name": "copiedLabel",
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "default": "primary",
-          "description": "The emphasis and colour of the button. Defaults to `primary`.",
-          "name": "variant",
-          "required": false,
-          "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
-        },
-        {
-          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "default": "md",
@@ -63,19 +50,27 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
+          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "default": "primary",
+          "description": "The emphasis and colour of the button. Defaults to `primary`.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+        },
+        {
           "default": "default",
           "description": "The corner: the theme's own (`default`) or a full pill (`pill`). Defaults to `default`.",
           "name": "shape",
           "required": false,
           "source": "stackra",
           "type": "\"default\" | \"pill\""
-        },
-        {
-          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
-          "name": "action",
-          "required": false,
-          "source": "stackra",
-          "type": "ShortcutAction"
         },
         {
           "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
@@ -93,6 +88,13 @@
           "type": "string"
         },
         {
+          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "ShortcutAction"
+        },
+        {
           "description": "Animation configuration for scale and highlight feedback",
           "name": "animation",
           "required": false,
@@ -108,6 +110,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

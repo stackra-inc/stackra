@@ -1,9 +1,9 @@
 {
   "generatedFrom": {
-    "hash": "b8b15ded8affc51f",
+    "hash": "26dc36231a2de2f3",
     "propsFiles": ["ui/src/react/rich-text-editor/rich-text-editor.props.ts"]
   },
-  "importLine": "import { RichTextEditor } from \"@stackra/ui/react\";",
+  "importLine": "import { RichTextEditor } from \"@stackra/ui/rich-text\";",
   "key": "free/rich-text-editor",
   "parts": [
     {
@@ -19,6 +19,7 @@
       "name": "RichTextEditor",
       "props": [
         {
+          "default": "JSON",
           "description": "The form `onChange` reports and a form submits: the document JSON (default) or its HTML.",
           "name": "format",
           "required": false,

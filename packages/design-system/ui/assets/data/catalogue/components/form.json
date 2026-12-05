@@ -1,0 +1,433 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/form/form.props.ts"]
+      },
+      "importLine": "import { Form } from \"@stackra/ui/native\";",
+      "key": "free/form",
+      "parts": [
+        {
+          "name": "Form",
+          "props": [
+            {
+              "description": "The fields and the submit button.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The schema form from `useSchemaForm`, provided to the `Field.*` parts inside.",
+              "name": "form",
+              "required": false,
+              "source": "stackra",
+              "type": "SchemaFormHandle<T>"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": [
+          "ui/src/react/form/form.props.ts",
+          "ui/src/react/form/tamo-form-fill.props.ts"
+        ]
+      },
+      "importLine": "import { Form } from \"@stackra/ui/react\";",
+      "key": "free/form",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called on each key press in the form, before the form's own handling; calling `preventDefault` skips that.",
+              "name": "onKeyDown",
+              "required": false,
+              "source": "stackra",
+              "type": "KeyboardEventHandler<HTMLFormElement>"
+            },
+            {
+              "description": "Handler called when the form validation fails. By default, the first invalid field will be focused. Use `preventDefault()` to customize focus behavior.",
+              "name": "onInvalid",
+              "required": false,
+              "source": "heroui",
+              "type": "(event: FormEvent<HTMLFormElement>) => void"
+            },
+            {
+              "description": "Handler called when the form is reset.",
+              "name": "onReset",
+              "required": false,
+              "source": "heroui",
+              "type": "(event: FormEvent<HTMLFormElement>) => void"
+            },
+            {
+              "description": "Handler called when the form is submitted.",
+              "name": "onSubmit",
+              "required": false,
+              "source": "heroui",
+              "type": "(event: FormEvent<HTMLFormElement>) => void"
+            }
+          ],
+          "extends": "Form",
+          "name": "Form",
+          "props": [
+            {
+              "description": "The fields and the submit button.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "false, the browser's own behaviour",
+              "description": "True to submit on Cmd or Ctrl plus Enter, and to stop Enter alone submitting from a text box (a long form is too\neasy to send by accident). Defaults to false, the browser's own behaviour.",
+              "name": "isSubmitOnModEnter",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "mod+enter",
+              "description": "The binding that submits the form while focus is inside it, registered with the shortcut registry so the cheat\nsheet lists it and a person can remap it (ADR 0508). Defaults to `mod+enter` when `isSubmitOnModEnter`, else none;\n`false` registers none.",
+              "name": "submitShortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string | false"
+            },
+            {
+              "description": "The schema form from `useSchemaForm`, provided to the `Field.*` parts inside.",
+              "name": "form",
+              "required": false,
+              "source": "stackra",
+              "type": "SchemaFormHandle<T>"
+            },
+            {
+              "description": "Where a valid submit posts its values, such as a route's `useSubmit()`; needs `form`.",
+              "name": "submit",
+              "required": false,
+              "source": "stackra",
+              "type": "(values: Readonly<Record<string, unknown>>) => Promise<void>"
+            },
+            {
+              "description": "False to leave out Tamo's \"Fill from text\" (offered with `form`, the AI module installed and Tamo on for the\nscreen, ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The fields Tamo may fill from text; left out, the form's plain text inputs and areas.",
+              "name": "aiFields",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly TamoFieldHint[]"
+            },
+            {
+              "description": "The URL to submit the form data to.",
+              "name": "action",
+              "required": false,
+              "source": "heroui",
+              "type": "string | ((formData: FormData) => void | Promise<void>)"
+            },
+            {
+              "description": "Accessibility label for the form.",
+              "name": "aria-label",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "ID of element that labels the form. Creates a form landmark when provided.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "default": "'react-aria-Form'",
+              "description": "Tailwind CSS classes applied to the form element.",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "The encoding type for form data submission.",
+              "name": "encType",
+              "required": false,
+              "source": "heroui",
+              "type": "\"application/x-www-form-urlencoded\" | \"multipart/form-data\" | \"text/plain\""
+            },
+            {
+              "description": "The HTTP method to use when submitting the form.",
+              "name": "method",
+              "required": false,
+              "source": "heroui",
+              "type": "\"dialog\" | \"get\" | \"post\""
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.",
+              "name": "render",
+              "required": false,
+              "source": "heroui",
+              "type": "DOMRenderFunction<\"form\", undefined>"
+            },
+            {
+              "description": "Where to display the response after submitting the form.",
+              "name": "target",
+              "required": false,
+              "source": "heroui",
+              "type": "\"_self\" | \"_blank\" | \"_parent\" | \"_top\""
+            },
+            {
+              "default": "'native'",
+              "description": "Whether to use native HTML validation or ARIA validation. 'native' blocks form submission, 'aria' displays errors in realtime.",
+              "name": "validationBehavior",
+              "required": false,
+              "source": "heroui",
+              "type": "\"native\" | \"aria\""
+            },
+            {
+              "description": "Server-side validation errors mapped by field name. Displayed immediately and cleared when user modifies the field.",
+              "name": "validationErrors",
+              "required": false,
+              "source": "heroui",
+              "type": "ValidationErrors"
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Controls whether inputted text is automatically capitalized and, if so, in what manner.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/autocapitalize).",
+              "name": "autoCapitalize",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"none\" | \"off\" | \"on\" | \"sentences\" | \"words\" | \"characters\""
+            },
+            {
+              "default": "Indicates whether input elements can have their values automatically completed by the browser",
+              "description": "Indicates whether input elements can by default have their values automatically completed by\nthe browser. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/form#autocomplete).",
+              "name": "autoComplete",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"off\" | \"on\""
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLFormElement>"
+            },
+            {
+              "description": "An ARIA role override to apply to the form element.",
+              "name": "role",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"presentation\" | \"search\""
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called with the names Tamo filled, or an empty list once the person kept or undid them.",
+              "name": "onReview",
+              "required": true,
+              "source": "stackra",
+              "type": "(names: readonly string[]) => void"
+            }
+          ],
+          "name": "TamoFormFill",
+          "props": [
+            {
+              "description": "The slot `useTamo` returned for the form.",
+              "name": "slot",
+              "required": true,
+              "source": "stackra",
+              "type": "TamoSlot"
+            },
+            {
+              "description": "The form whose fields Tamo fills from the text.",
+              "name": "form",
+              "required": true,
+              "source": "stackra",
+              "type": "SchemaFormHandle<T>"
+            },
+            {
+              "description": "The fields Tamo may fill; left out, the form's plain text inputs and areas, named by their labels.",
+              "name": "fields",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly TamoFieldHint[]"
+            },
+            {
+              "description": "The names awaiting the person's check.",
+              "name": "pending",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly string[]"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "Collects fields, validates them and submits.",
+  "file": "components/form.json",
+  "guidance": {
+    "rtl": "Labels, fields and errors align to the start.",
+    "what": "A container that validates and submits fields.",
+    "when": "Use it for any set of fields that submits together."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/form"
+  },
+  "imports": {
+    "native": "import { Form } from \"@stackra/ui/native\";",
+    "react": "import { Form } from \"@stackra/ui/react\";"
+  },
+  "key": "free/form",
+  "keywords": ["form", "submit", "validation"],
+  "name": "Form",
+  "parts": ["Form"],
+  "platforms": ["react", "native"],
+  "related": ["free/form-field", "free/form-section", "free/input-group"],
+  "slug": "form",
+  "title": "Form",
+  "tokens": ["color.field", "radius.field", "color.focus"]
+}

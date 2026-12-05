@@ -1,0 +1,190 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/conversation-list/conversation-list.props.ts"]
+      },
+      "importLine": "import { ConversationList } from \"@stackra/ui/native\";",
+      "key": "free/conversation-list",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with a conversation's id when it is chosen.",
+              "name": "onSelect",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the id and the new state when Pin or Unpin is chosen; the menu offers it only when set.",
+              "name": "onPinChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string, isPinned: boolean) => void"
+            },
+            {
+              "description": "Called with the id when Rename is chosen; the menu offers it only when set.",
+              "name": "onRename",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the id when Delete is chosen; the menu offers it only when set.",
+              "name": "onDelete",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "ConversationList",
+          "props": [
+            {
+              "description": "The past conversations, in any order; the list groups them by day and puts pinned ones first.",
+              "name": "conversations",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ConversationSummary[]"
+            },
+            {
+              "description": "The id of the conversation that is open, drawn selected.",
+              "name": "selectedId",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "default": "the catalogue's \"Conversations\"",
+              "description": "The list's accessible name. Defaults to the catalogue's \"Conversations\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the moment the list mounted",
+              "description": "\"Now\", for a fixed point in a test or a demo; defaults to the moment the list mounted.",
+              "name": "now",
+              "required": false,
+              "source": "stackra",
+              "type": "Date"
+            },
+            {
+              "description": "Styles the list.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/conversation-list/conversation-list.props.ts"]
+      },
+      "importLine": "import { ConversationList } from \"@stackra/ui/react\";",
+      "key": "free/conversation-list",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with a conversation's id when it is chosen.",
+              "name": "onSelect",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the id and the new state when Pin or Unpin is chosen; the menu offers it only when set.",
+              "name": "onPinChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string, isPinned: boolean) => void"
+            },
+            {
+              "description": "Called with the id when Rename is chosen; the menu offers it only when set.",
+              "name": "onRename",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the id when Delete is chosen; the menu offers it only when set.",
+              "name": "onDelete",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "ConversationList",
+          "props": [
+            {
+              "description": "The past conversations, in any order; the list groups them by day and puts pinned ones first.",
+              "name": "conversations",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ConversationSummary[]"
+            },
+            {
+              "description": "The id of the conversation that is open, drawn selected.",
+              "name": "selectedId",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "default": "the catalogue's \"Conversations\"",
+              "description": "The list's accessible name. Defaults to the catalogue's \"Conversations\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the moment the list mounted",
+              "description": "\"Now\", for a fixed point in a test or a demo; defaults to the moment the list mounted.",
+              "name": "now",
+              "required": false,
+              "source": "stackra",
+              "type": "Date"
+            },
+            {
+              "description": "Styles the list.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "Past AI conversations grouped by day, with pin, rename and delete.",
+  "file": "components/conversation-list.json",
+  "guidance": {
+    "rtl": "Rows, times and the menu button mirror in Arabic; arrow keys follow the reading direction.",
+    "what": "A list of past AI conversations, grouped by when they last changed.",
+    "when": "In the side panel of an assistant, a support inbox or a shopping helper."
+  },
+  "imports": {
+    "native": "import { ConversationList } from \"@stackra/ui/native\";",
+    "react": "import { ConversationList } from \"@stackra/ui/react\";"
+  },
+  "key": "free/conversation-list",
+  "keywords": ["ai", "chat", "history", "conversations", "threads", "sidebar"],
+  "name": "ConversationList",
+  "parts": ["ConversationList"],
+  "platforms": ["react", "native"],
+  "related": ["free/listbox", "free/action-menu", "free/empty-state"],
+  "slug": "conversation-list",
+  "status": "new",
+  "title": "Conversation list",
+  "tokens": ["color.accent", "color.surface", "color.focus"]
+}

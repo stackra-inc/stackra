@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6fbd7c9895dec6ee",
+    "hash": "e3aecf5a7f341462",
     "propsFiles": ["ui/src/react/section/section.props.ts"]
   },
   "importLine": "import { Section } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "readonly MenuLeafItem[]"
         },
         {
+          "default": "the `ui` catalogue's phrase in the active locale",
           "description": "The accessible name of the ActionMenu button the overflowing actions go in. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "moreActionsLabel",
           "required": false,
@@ -49,7 +50,7 @@
           "name": "headingLevel",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",

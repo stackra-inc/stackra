@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "062b28248bb54d60",
+    "hash": "e0b8cd3b3b0e5ce7",
     "heroDoc": "vendor/heroui/native/surface.json",
     "propsFiles": ["ui/src/native/surface/surface.props.ts"]
   },
@@ -43,6 +43,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the surface content.\n- `undefined` (default): renders `Surface.Background` for non-transparent\n  variants when the active library theme registers default background\n  content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Surface.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer\n\nNot injected when `asChild` is `true` — the Slot pattern requires a\nsingle child; render `Surface.Background` inside your child instead.",
           "name": "background",
           "required": false,

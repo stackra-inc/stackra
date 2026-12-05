@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e75ca1496c1e24db",
+    "hash": "ebf16290f102c26c",
     "propsFiles": ["ui/src/native/carousel/carousel.props.ts"]
   },
   "importLine": "import { Carousel } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "Shows the page dots; on by default.",
           "name": "showDots",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Shows the previous and next buttons; on by default.",
           "name": "showArrows",
           "required": false,

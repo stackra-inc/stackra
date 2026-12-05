@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "20de9c7c54b05849",
+    "hash": "87fddcecef869eea",
     "propsFiles": [
       "ui/src/react/side-panel/side-panel-body.props.ts",
       "ui/src/react/side-panel/side-panel-footer.props.ts",
@@ -71,6 +71,7 @@
           "type": "number"
         },
         {
+          "default": "attached",
           "description": "The look: `attached` (the default), a column joined to the page by a border; `split`, the page and the panel\nas two rounded cards on the app's background with a gap around and between them.",
           "name": "variant",
           "required": false,
@@ -78,6 +79,7 @@
           "type": "\"split\" | \"attached\""
         },
         {
+          "default": "432",
           "description": "The open panel's starting width in pixels. Defaults to 432 (27 rem).",
           "name": "defaultWidth",
           "required": false,
@@ -85,6 +87,7 @@
           "type": "number"
         },
         {
+          "default": "320",
           "description": "The narrowest width a resize reaches, in pixels. Defaults to 320 (20 rem).",
           "name": "minWidth",
           "required": false,
@@ -92,6 +95,7 @@
           "type": "number"
         },
         {
+          "default": "half the window's width",
           "description": "The widest width a resize reaches, in pixels. Defaults to half the window's width.",
           "name": "maxWidth",
           "required": false,
@@ -114,6 +118,7 @@
           "type": "false | \"sm\" | \"md\" | \"lg\" | \"xl\""
         },
         {
+          "default": "true",
           "description": "True, the default, to move focus into the panel when it opens: to the element inside marked `data-autofocus`,\nelse the panel itself. False leaves focus where it is.",
           "name": "isFocusOnOpen",
           "required": false,
@@ -311,6 +316,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "true",
           "description": "True, the default, to draw the expand button (hidden while the panel is a drawer).",
           "name": "isExpandable",
           "required": false,
@@ -318,6 +324,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "True, the default, to draw the close button.",
           "name": "isClosable",
           "required": false,

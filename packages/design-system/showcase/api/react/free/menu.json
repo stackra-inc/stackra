@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "107bab64299b55fd",
+    "hash": "0ebd1196d5a2a67e",
     "heroDoc": "vendor/heroui/react/dropdown.json",
     "propsFiles": ["ui/src/react/menu/menu-body.props.ts", "ui/src/react/menu/menu.props.ts"]
   },
@@ -49,11 +49,12 @@
           "type": "readonly MenuSection[]"
         },
         {
+          "default": "none",
           "description": "What choosing an action does: just run it (`none`, the default), or also keep it chosen, one per section\n(`single`) or any number (`multiple`). A chosen action shows a mark and is reported in `onChange`.",
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The keys of the chosen actions, for a controlled menu; pair it with `onChange`.",
@@ -88,7 +89,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -96,7 +97,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "Additional CSS classes",
@@ -153,7 +154,7 @@
           "name": "selectionMode",
           "required": true,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The chosen keys across all sections.",
@@ -210,7 +211,7 @@
           "name": "defaultSelectedKeys",
           "required": false,
           "source": "react-aria",
-          "type": "Iterable<Key> | \"all\""
+          "type": "\"all\" | Iterable<Key>"
         },
         {
           "description": "Values that should invalidate the item cache when using dynamic collections.",

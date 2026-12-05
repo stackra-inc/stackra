@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "62e85694735034c9",
+    "hash": "7e7b914991d059d6",
     "propsFiles": ["ui/src/native/calendar-heatmap/calendar-heatmap.props.ts"]
   },
   "importLine": "import { CalendarHeatmap } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "readonly CalendarValue[]"
         },
         {
+          "default": "the earliest value's day",
           "description": "The first day shown (`YYYY-MM-DD`); the earliest value's day by default.",
           "name": "start",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "string"
         },
         {
+          "default": "the latest value's day",
           "description": "The last day shown; the latest value's day by default.",
           "name": "end",
           "required": false,
@@ -38,6 +40,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -45,13 +48,15 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "the first step of the accent ramp",
           "description": "The colour the shades are mixed from; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"danger\" | \"accent\" | \"success\" | \"warning\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+          "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
         },
         {
+          "default": "the locale's",
           "description": "The first day of each week column, 0 (Sunday) to 6 (Saturday); the locale's by default.",
           "name": "weekStart",
           "required": false,
@@ -59,6 +64,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "Shows the \"Less … More\" scale; on by default.",
           "name": "showLegend",
           "required": false,

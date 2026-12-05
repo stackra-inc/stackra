@@ -1,0 +1,152 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/rule-builder/rule-builder.props.ts"]
+      },
+      "importLine": "import { RuleBuilder } from \"@stackra/ui/native\";",
+      "key": "free/rule-builder",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new rule after each edit.",
+              "name": "onChange",
+              "required": true,
+              "source": "stackra",
+              "type": "(value: RuleGroup) => void"
+            }
+          ],
+          "name": "RuleBuilder",
+          "props": [
+            {
+              "description": "The fields a condition can test.",
+              "name": "fields",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly RuleField[]"
+            },
+            {
+              "description": "The rule being edited.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "RuleGroup"
+            },
+            {
+              "description": "The builder's accessible name, such as \"Discount applies when\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to show the rule but refuse edits.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/rule-builder/rule-builder.props.ts"]
+      },
+      "importLine": "import { RuleBuilder } from \"@stackra/ui/react\";",
+      "key": "free/rule-builder",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new rule after each edit.",
+              "name": "onChange",
+              "required": true,
+              "source": "stackra",
+              "type": "(value: RuleGroup) => void"
+            }
+          ],
+          "name": "RuleBuilder",
+          "props": [
+            {
+              "description": "The fields a condition can test.",
+              "name": "fields",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly RuleField[]"
+            },
+            {
+              "description": "The rule being edited.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "RuleGroup"
+            },
+            {
+              "description": "The builder's accessible name, such as \"Discount applies when\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to show the rule but refuse edits.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "Let people write their own rules in plain words: when all, or any, of these conditions hold.",
+  "file": "components/rule-builder.json",
+  "guidance": {
+    "rtl": "The sentence reads from the right in Arabic; nested groups indent toward the end.",
+    "what": "An editor for conditions and groups.",
+    "when": "Use it for automations, segments and filters people define themselves."
+  },
+  "imports": {
+    "native": "import { RuleBuilder } from \"@stackra/ui/native\";",
+    "react": "import { RuleBuilder } from \"@stackra/ui/react\";"
+  },
+  "key": "free/rule-builder",
+  "keywords": [
+    "rule builder",
+    "conditions",
+    "query builder",
+    "segment",
+    "automation",
+    "if",
+    "rules"
+  ],
+  "name": "RuleBuilder",
+  "parts": ["RuleBuilder"],
+  "platforms": ["react", "native"],
+  "related": ["free/filter-bar", "free/select", "free/form"],
+  "slug": "rule-builder",
+  "status": "new",
+  "title": "Rule builder",
+  "tokens": ["color.separator", "color.muted"]
+}

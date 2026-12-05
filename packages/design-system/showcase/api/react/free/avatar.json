@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "88723ab6ec6dc99b",
+    "hash": "51b75dbe43d96e99",
     "heroDoc": "vendor/heroui/react/avatar.json",
     "propsFiles": ["ui/src/react/avatar/avatar.props.ts"]
   },
@@ -48,7 +48,7 @@
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "default": "default",

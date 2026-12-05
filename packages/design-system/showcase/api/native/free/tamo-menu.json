@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a7475d3d1f084e6b",
+    "hash": "985c98a212c8c497",
     "propsFiles": ["ui/src/native/tamo-menu/tamo-menu.props.ts"]
   },
   "importLine": "import { TamoMenu } from \"@stackra/ui/native\";",
@@ -19,6 +19,7 @@
       "name": "TamoMenu",
       "props": [
         {
+          "default": "every `TamoActionKind`",
           "description": "The built-in actions offered, in order. Defaults to every `TamoActionKind`.",
           "name": "kinds",
           "required": false,
@@ -47,6 +48,7 @@
           "type": "string"
         },
         {
+          "default": "\"Ask Tamo\"",
           "description": "The trigger's words and name. Defaults to \"Ask Tamo\".",
           "name": "label",
           "required": false,
@@ -72,7 +74,7 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
         },
         {
           "description": "Classes added to the root.",

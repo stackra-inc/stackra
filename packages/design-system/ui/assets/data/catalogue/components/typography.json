@@ -1,0 +1,301 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/text/text.props.ts"]
+      },
+      "importLine": "import { Text } from \"@stackra/ui/native\";",
+      "key": "free/typography",
+      "parts": [
+        {
+          "extends": "Text",
+          "name": "Text",
+          "props": [
+            {
+              "default": "body",
+              "description": "The text style from the theme's type scale. Defaults to `body`.",
+              "name": "type",
+              "required": false,
+              "source": "stackra",
+              "type": "\"body\" | \"small\" | \"caption\""
+            },
+            {
+              "description": "The text to show; it may hold inline elements and nested Text.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "default",
+              "description": "The colour of the text: `muted` for secondary copy, a status tone for meaning, `core` for the brand's engine colour\n(large headings take `core`, small text `core-strong`). Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "default": "start",
+              "description": "The horizontal alignment; `start` and `end` follow the text direction, `justify` is iOS-only on native. Defaults to `start`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\" | \"justify\""
+            },
+            {
+              "description": "True to cut the text to one line with an ellipsis; assistive technology still reads all of it.",
+              "name": "isTruncated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The BCP 47 language of this text when it differs from the screen's, for example `ar` inside an English page.",
+              "name": "lang",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<TextStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Font weight override. When set, overrides the weight implied by `type`.",
+              "name": "weight",
+              "required": false,
+              "source": "heroui",
+              "type": "\"bold\" | \"medium\" | \"normal\" | \"semibold\""
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "All standard React Native `Text` props are supported",
+              "name": "...TextProps",
+              "required": false,
+              "source": "heroui",
+              "type": "TextProps"
+            },
+            {
+              "description": "",
+              "name": "...TextPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "TextPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...TextPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TextPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/text/text.props.ts"]
+      },
+      "importLine": "import { Text } from \"@stackra/ui/react\";",
+      "key": "free/typography",
+      "parts": [
+        {
+          "extends": "Text",
+          "name": "Text",
+          "props": [
+            {
+              "default": "body",
+              "description": "The text style from the theme's type scale. Defaults to `body`.",
+              "name": "type",
+              "required": false,
+              "source": "stackra",
+              "type": "\"body\" | \"small\" | \"caption\""
+            },
+            {
+              "description": "The text to show; it may hold inline elements and nested Text.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "default",
+              "description": "The colour of the text: `muted` for secondary copy, a status tone for meaning, `core` for the brand's engine colour\n(large headings take `core`, small text `core-strong`). Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "default": "start",
+              "description": "The horizontal alignment; `start` and `end` follow the text direction, `justify` is iOS-only on native. Defaults to `start`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\" | \"justify\""
+            },
+            {
+              "description": "True to cut the text to one line with an ellipsis; assistive technology still reads all of it.",
+              "name": "isTruncated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The BCP 47 language of this text when it differs from the screen's, for example `ar` inside an English page.",
+              "name": "lang",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "p",
+              "description": "The element drawn: `p` (the default) for a paragraph, `span` inside a sentence or a row, `div` for a block.",
+              "name": "elementType",
+              "required": false,
+              "source": "stackra",
+              "type": "\"div\" | \"p\" | \"span\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Custom render function from React Aria.",
+              "name": "render",
+              "required": false,
+              "source": "heroui",
+              "type": "DOMRenderFunction<any, any>"
+            },
+            {
+              "description": "Font weight override.",
+              "name": "weight",
+              "required": false,
+              "source": "heroui",
+              "type": "\"bold\" | \"medium\" | \"normal\" | \"semibold\""
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "foundations",
+  "description": "Headings and text in the system type scale.",
+  "file": "components/typography.json",
+  "guidance": {
+    "rtl": "Arabic never gets letter spacing, so letters stay joined; alignment is start, not left.",
+    "what": "Headings and text in the system scale.",
+    "when": "Use it for every heading and paragraph."
+  },
+  "heroui": {
+    "native": "https://www.heroui.com/docs/native/components/text",
+    "react": "https://www.heroui.com/docs/react/components/text"
+  },
+  "imports": {
+    "native": "import { Text } from \"@stackra/ui/native\";",
+    "react": "import { Text } from \"@stackra/ui/react\";"
+  },
+  "key": "free/typography",
+  "keywords": ["text", "heading", "font"],
+  "name": "Text",
+  "parts": ["Text"],
+  "platforms": ["react", "native"],
+  "related": ["free/reveal", "free/icon", "free/foundations"],
+  "slug": "typography",
+  "title": "Typography",
+  "tokens": ["color.accent", "color.background", "radius.base", "motion.duration"]
+}

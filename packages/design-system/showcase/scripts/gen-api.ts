@@ -3,10 +3,11 @@
  * Purpose: `genApi`: one `ApiDoc` per component folder and platform of @stackra/ui (parts from the
  *          sibling `*.props.ts` files in registry order, props, events, render props, animation tables, hooks and
  *          slots, HeroUI's own text filled in from `vendor/heroui*`), plus `api/index.json` and the English `api::`
- *          catalogue seed (`assets/lang/en/api.json`).
+ *          catalogue seed (`assets/lang/en/api.json`). An entry reads its `folders` (default `[slug]`), so one doc
+ *          can gather several folders and a folder can feed several entries (STA-3297).
  * Boundary: pure over the files it reads; gen.ts writes (or `--check`s) what it returns. No new dependency.
  * Runtime: node
- * Governing contract: showcase redesign spec (2026-10-27) sections 7.1 and 7.2.
+ * Governing contract: showcase redesign spec (2026-10-27) sections 7.1 and 7.2; STA-3297 (entries read by folder).
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import { join, relative } from "node:path";
 import { importLine } from "../src/registry/import-line.function.ts";
 import { langSegment } from "../src/registry/lang-segment.function.ts";
 import type { ApiDoc } from "../src/types/api-doc.type.ts";
+import type { ApiHook } from "../src/types/api-hook.type.ts";
 import type { ApiPart } from "../src/types/api-part.type.ts";
 import type { ApiProp } from "../src/types/api-prop.type.ts";
 import type { ComponentEntry } from "../src/types/component-entry.type.ts";
@@ -120,7 +122,40 @@ function seedLang(
   }
 }
 
-/** Builds every ApiDoc. `showcase` is the package root (its parent holds ui), `entries` the registry. */
+/** One folder's props files read for one platform, before they are named as parts. */
+interface FolderRead {
+  /** The folder, `src/<platform>/<folder>/`. */
+  readonly folder: string;
+  /** The folder's main file: `<folder>.props.ts`, else its first file. */
+  readonly mainFile: string;
+  /** True when the folder has a `<folder>.props.ts`; without one no file is the main part. */
+  readonly hasMainFile: boolean;
+  /** Every props or returns file of the folder that holds an exported `*Props`/`*Returns` type. */
+  readonly read: readonly ({ readonly file: string } & NonNullable<
+    ReturnType<PropsReader["read"]>
+  >)[];
+  /** Every file of the folder, for `generatedFrom`. */
+  readonly files: readonly PropsFile[];
+}
+
+/**
+ * The folders an entry's API is read from: its `folders`, or its slug. The first is the main one (STA-3297).
+ *
+ * @param entry - the registry entry.
+ * @returns the folder names, main first.
+ */
+function foldersOf(entry: ComponentEntry): readonly string[] {
+  return entry.folders ?? [entry.slug];
+}
+
+/**
+ * Builds every ApiDoc. `showcase` is the package root (its parent holds ui), `entries` the registry.
+ *
+ * An entry's doc is read from its folders (`foldersOf`), so one entry can gather several folders (the keyboard
+ * shortcuts) and a folder can feed several entries (SavedViews). A folder no entry reads still gets a doc of its own,
+ * keyed by the folder, as before; the catalogue check decides whether that is allowed (an exported folder must feed an
+ * entry, STA-3297).
+ */
 export function genApi(showcase: string, entries: readonly ComponentEntry[]): ApiOutput {
   const ds = join(showcase, "..");
   const vendor = join(showcase, "vendor");
@@ -139,49 +174,129 @@ export function genApi(showcase: string, entries: readonly ComponentEntry[]): Ap
       all.filter((f) => f.pkg === "ui").map((f) => f.file),
     ),
   };
+  // `<pkg>/<platform>/<folder>` -> its files, in listing order
   const groups = new Map<string, PropsFile[]>();
   for (const file of all) {
     const id = `${file.pkg}/${file.platform}/${file.slug}`;
     groups.set(id, [...(groups.get(id) ?? []), file]);
   }
-  for (const group of groups.values()) {
-    const [first] = group;
-    if (!first) continue;
-    const { pkg, platform, slug } = first;
-    const [tier, packageName] = PACKAGES[pkg];
-    const key = `${tier}/${slug}`;
-    const entry = entries.find((candidate) => candidate.tier === tier && candidate.slug === slug);
-    if (!entry) warnings.push(`${key}: props folder without a registry entry`);
-    const reader = readers[pkg];
-    const mainFile = (group.find((f) => f.file.endsWith(`/${slug}.props.ts`)) ?? first).file;
+
+  /** Reads one folder group once; the same folder may feed several entries. */
+  const cache = new Map<string, FolderRead>();
+  const readFolder = (id: string): FolderRead | undefined => {
+    const group = groups.get(id);
+    const [first] = group ?? [];
+    if (!group || !first) return undefined;
+    const cached = cache.get(id);
+    if (cached) return cached;
+    const reader = readers[first.pkg];
+    const own = group.find((f) => f.file.endsWith(`/${first.slug}.props.ts`));
+    const mainFile = (own ?? first).file;
     const read = group.flatMap((f) => {
-      const result = reader.read(f.file, platform);
+      const result = reader.read(f.file, first.platform);
       return result ? [{ file: f.file, ...result }] : [];
     });
-    const main =
+    const folder: FolderRead = {
+      folder: first.slug,
+      mainFile,
+      hasMainFile: own !== undefined,
+      read,
+      files: group,
+    };
+    cache.set(id, folder);
+    return folder;
+  };
+
+  // The docs to build: one per entry and platform that has a folder there, then one per folder no entry reads.
+  const owned = new Set<string>();
+  const jobs: {
+    key: string;
+    slug: string;
+    tier: string;
+    packageName: string;
+    platform: Platform;
+    entry?: ComponentEntry;
+    folders: FolderRead[];
+  }[] = [];
+  for (const entry of entries) {
+    if (entry.packageName !== PACKAGES.ui[1]) continue;
+    for (const platform of ["react", "native"] as const) {
+      const folders = foldersOf(entry).flatMap((folder) => {
+        const id = `ui/${platform}/${folder}`;
+        const read = readFolder(id);
+        if (read) owned.add(id);
+        return read ? [read] : [];
+      });
+      if (folders.length > 0)
+        jobs.push({
+          key: `${entry.tier}/${entry.slug}`,
+          slug: entry.slug,
+          tier: entry.tier,
+          packageName: entry.packageName,
+          platform,
+          entry,
+          folders,
+        });
+    }
+  }
+  for (const [id, group] of groups) {
+    const [first] = group;
+    if (!first || owned.has(id)) continue;
+    const folder = readFolder(id);
+    if (!folder) continue;
+    const [tier, packageName] = PACKAGES[first.pkg];
+    warnings.push(`${tier}/${first.slug}: props folder without a registry entry`);
+    jobs.push({
+      key: `${tier}/${first.slug}`,
+      slug: first.slug,
+      tier,
+      packageName,
+      platform: first.platform,
+      folders: [folder],
+    });
+  }
+
+  for (const { key, slug, tier, packageName, platform, entry, folders } of jobs) {
+    const reader = readers.ui;
+    // Naming (STA-3297): a folder's main file is `<folder>.props.ts`. In the entry's main folder it is the export
+    // (`Button`); in a further folder it is named after its own type (`ShortcutHintProps` -> `ShortcutHint`). Every
+    // other file is a part of that name (`Dropdown.Item`). A folder with no main file has no main part: its files are
+    // named from the entry's export alone, so `field-select.props.ts` is `Field.Select`, not `Field`.
+    // a folder no entry reads is named after its main type (`StateLayoutProps` -> `StateLayout`), as before
+    const [primary] = folders;
+    const exportName =
       entry?.exportName ??
-      read.find((r) => r.file === mainFile)?.typeName.replace(/Props$/, "") ??
+      primary?.read.find((r) => r.file === primary.mainFile)?.typeName.replace(/Props$/, "") ??
       slug;
+    const mainOf = (folder: FolderRead, isPrimary: boolean): string | undefined => {
+      if (!folder.hasMainFile) return undefined;
+      if (isPrimary) return exportName;
+      return folder.read.find((r) => r.file === folder.mainFile)?.typeName.replace(/Props$/, "");
+    };
+    const main = exportName;
     const link = entry?.hero[platform];
     const hero = link ? readHero(vendor, "heroui", platform, link.slug) : undefined;
 
     const built = new Map<string, ApiPart>();
-    // a `*.returns.ts` types a hook's return value: the hook is listed under Hooks, not as a part
-    const ownHooks = read
-      .filter(({ file }) => file.endsWith(".returns.ts"))
-      .map(({ target, props }) => ({
-        name: main,
-        signature: `${main}(): ${target}`,
-        returns: props,
-      }));
-    for (const { file, typeName, props, omitted } of read) {
-      if (file.endsWith(".returns.ts")) continue;
-      const isMain = file === mainFile;
-      const name = isMain ? main : partName(typeName, main);
-      const heroPart =
-        hero?.doc.parts.find((part) => part.name === name) ??
-        (isMain ? hero?.doc.parts[0] : undefined);
-      built.set(name, buildPart(name, props, omitted, heroPart));
+    const ownHooks: ApiHook[] = [];
+    for (const [position, folder] of folders.entries()) {
+      const folderMain = mainOf(folder, position === 0);
+      // the base other parts are named from: the folder's main part, else the entry's export
+      const base = folderMain ?? exportName;
+      // a `*.returns.ts` types a hook's return value: the hook is listed under Hooks, not as a part
+      for (const { file, target, props } of folder.read) {
+        if (file.endsWith(".returns.ts"))
+          ownHooks.push({ name: base, signature: `${base}(): ${target}`, returns: props });
+      }
+      for (const { file, typeName, props, omitted } of folder.read) {
+        if (file.endsWith(".returns.ts")) continue;
+        const isMain = folderMain !== undefined && file === folder.mainFile;
+        const name = isMain ? folderMain : partName(typeName, base);
+        const heroPart =
+          hero?.doc.parts.find((part) => part.name === name) ??
+          (isMain && position === 0 ? hero?.doc.parts[0] : undefined);
+        built.set(name, buildPart(name, props, omitted, heroPart));
+      }
     }
     const parts: ApiPart[] = [];
     for (const name of new Set([...(entry?.parts ?? []), main, ...[...built.keys()].toSorted()])) {
@@ -193,7 +308,7 @@ export function genApi(showcase: string, entries: readonly ComponentEntry[]): Ap
         parts.push({ name, props: [] });
       }
     }
-    const indexFile = join(ds, pkg, "src", platform, "index.ts");
+    const indexFile = join(ds, "ui", "src", platform, "index.ts");
     const entryIndex = existsSync(indexFile) ? readFileSync(indexFile, "utf8") : "";
     // a HeroUI hook is listed only when our entry re-exports it
     const hooks = [
@@ -212,7 +327,9 @@ export function genApi(showcase: string, entries: readonly ComponentEntry[]): Ap
         ? isHeroRendered
           ? (hero?.doc.slots ?? [])
           : []
-        : read.flatMap(({ file }) => reader.classNameSlots(file));
+        : folders.flatMap((folder) =>
+            folder.read.flatMap(({ file }) => reader.classNameSlots(file)),
+          );
     const body = {
       parts,
       ...(hooks.length > 0 ? { hooks } : {}),
@@ -221,9 +338,16 @@ export function genApi(showcase: string, entries: readonly ComponentEntry[]): Ap
     const doc: ApiDoc = {
       key,
       platform,
-      importLine: importLine({ packageName, exportName: main }, platform),
+      importLine: importLine(
+        {
+          packageName,
+          exportName: main,
+          ...(entry?.entryPoints ? { entryPoints: entry.entryPoints } : {}),
+        },
+        platform,
+      ),
       generatedFrom: {
-        propsFiles: group.map((f) => relative(ds, f.file)),
+        propsFiles: folders.flatMap((folder) => folder.files.map((f) => relative(ds, f.file))),
         ...(hero ? { heroDoc: relative(showcase, hero.path) } : {}),
         hash: createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16),
       },

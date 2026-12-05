@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "31b1c1dfd4125d3b",
+    "hash": "7663a6b3c1b688f9",
     "propsFiles": ["ui/src/react/phone-field/phone-field.props.ts"]
   },
   "importLine": "import { PhoneField } from \"@stackra/ui/react\";",
@@ -19,6 +19,7 @@
       "name": "PhoneField",
       "props": [
         {
+          "default": "SA",
           "description": "The country the field starts on; defaults to `SA`. A market pack sets it.",
           "name": "defaultCountry",
           "required": false,
@@ -26,6 +27,7 @@
           "type": "string"
         },
         {
+          "default": "every country with a known dial code",
           "description": "The countries offered, as ISO codes; defaults to every country with a known dial code.",
           "name": "countries",
           "required": false,
@@ -33,6 +35,7 @@
           "type": "readonly string[]"
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width. Defaults to true.",
           "name": "isFullWidth",
           "required": false,

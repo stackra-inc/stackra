@@ -1,0 +1,147 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/scroll-area/scroll-area.props.ts"]
+      },
+      "importLine": "import { ScrollArea } from \"@stackra/ui/native\";",
+      "key": "free/scroll-area",
+      "parts": [
+        {
+          "name": "ScrollArea",
+          "props": [
+            {
+              "description": "The content that scrolls.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The region's name; a keyboard user tabs to it and scrolls with the arrow keys.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "vertical",
+              "description": "The direction it scrolls; defaults to `vertical`.",
+              "name": "orientation",
+              "required": false,
+              "source": "stackra",
+              "type": "\"horizontal\" | \"vertical\""
+            },
+            {
+              "description": "The most it grows, in pixels, before it scrolls (height when vertical, width when horizontal).",
+              "name": "maxSize",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "40",
+              "description": "The fade's depth in pixels; defaults to 40.",
+              "name": "fadeSize",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/scroll-area/scroll-area.props.ts"]
+      },
+      "importLine": "import { ScrollArea } from \"@stackra/ui/react\";",
+      "key": "free/scroll-area",
+      "parts": [
+        {
+          "name": "ScrollArea",
+          "props": [
+            {
+              "description": "The content that scrolls.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The region's name; a keyboard user tabs to it and scrolls with the arrow keys.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "vertical",
+              "description": "The direction it scrolls; defaults to `vertical`.",
+              "name": "orientation",
+              "required": false,
+              "source": "stackra",
+              "type": "\"horizontal\" | \"vertical\""
+            },
+            {
+              "description": "The most it grows, in pixels, before it scrolls (height when vertical, width when horizontal).",
+              "name": "maxSize",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "40",
+              "description": "The fade's depth in pixels; defaults to 40.",
+              "name": "fadeSize",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "layout",
+  "description": "A bounded region that scrolls, with faded edges while there is more to see.",
+  "file": "components/scroll-area.json",
+  "guidance": {
+    "rtl": "Horizontal content starts on the right in Arabic.",
+    "what": "A bounded region that scrolls, its edges fading.",
+    "when": "Use it for terms, logs and rows of chips that would push the page."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/scroll-shadow"
+  },
+  "imports": {
+    "native": "import { ScrollArea } from \"@stackra/ui/native\";",
+    "react": "import { ScrollArea } from \"@stackra/ui/react\";"
+  },
+  "key": "free/scroll-area",
+  "keywords": ["scroll area", "scroll shadow", "overflow", "fade", "scroller"],
+  "name": "ScrollArea",
+  "parts": ["ScrollArea"],
+  "platforms": ["react", "native"],
+  "related": ["free/carousel", "free/drawer", "free/surface"],
+  "slug": "scroll-area",
+  "status": "new",
+  "title": "Scroll area",
+  "tokens": ["color.background", "radius.container"]
+}

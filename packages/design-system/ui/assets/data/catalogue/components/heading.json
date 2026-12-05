@@ -1,0 +1,295 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/heading/heading.props.ts"]
+      },
+      "importLine": "import { Heading } from \"@stackra/ui/native\";",
+      "key": "free/heading",
+      "parts": [
+        {
+          "name": "Heading",
+          "props": [
+            {
+              "description": "The heading's place in the document outline, 1 to 6; required so every heading is placed on purpose.",
+              "name": "level",
+              "required": true,
+              "source": "stackra",
+              "type": "2 | 6 | 1 | 3 | 4 | 5"
+            },
+            {
+              "default": "h<level>",
+              "description": "The visual style when it must differ from the level's, for example a level-3 heading drawn as `h1`. Defaults to `h<level>`.",
+              "name": "type",
+              "required": false,
+              "source": "stackra",
+              "type": "\"h1\" | \"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\""
+            },
+            {
+              "description": "The text to show; it may hold inline elements and nested Text.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "default",
+              "description": "The colour of the text: `muted` for secondary copy, a status tone for meaning, `core` for the brand's engine colour\n(large headings take `core`, small text `core-strong`). Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "default": "start",
+              "description": "The horizontal alignment; `start` and `end` follow the text direction, `justify` is iOS-only on native. Defaults to `start`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\" | \"justify\""
+            },
+            {
+              "description": "True to cut the text to one line with an ellipsis; assistive technology still reads all of it.",
+              "name": "isTruncated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The BCP 47 language of this text when it differs from the screen's, for example `ar` inside an English page.",
+              "name": "lang",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<TextStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Font weight override. When set, overrides the weight implied by `type`.",
+              "name": "weight",
+              "required": false,
+              "source": "heroui",
+              "type": "\"bold\" | \"medium\" | \"normal\" | \"semibold\""
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...TextProps",
+              "required": false,
+              "source": "heroui",
+              "type": "TextProps"
+            },
+            {
+              "description": "",
+              "name": "...TextPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "TextPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...TextPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TextPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/heading/heading.props.ts"]
+      },
+      "importLine": "import { Heading } from \"@stackra/ui/react\";",
+      "key": "free/heading",
+      "parts": [
+        {
+          "name": "Heading",
+          "props": [
+            {
+              "description": "The heading's place in the document outline, 1 to 6; required so every heading is placed on purpose.",
+              "name": "level",
+              "required": true,
+              "source": "stackra",
+              "type": "2 | 6 | 1 | 3 | 4 | 5"
+            },
+            {
+              "default": "h<level>",
+              "description": "The visual style when it must differ from the level's, for example a level-3 heading drawn as `h1`. Defaults to `h<level>`.",
+              "name": "type",
+              "required": false,
+              "source": "stackra",
+              "type": "\"h1\" | \"h2\" | \"h3\" | \"h4\" | \"h5\" | \"h6\""
+            },
+            {
+              "description": "The text to show; it may hold inline elements and nested Text.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "default",
+              "description": "The colour of the text: `muted` for secondary copy, a status tone for meaning, `core` for the brand's engine colour\n(large headings take `core`, small text `core-strong`). Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "default": "start",
+              "description": "The horizontal alignment; `start` and `end` follow the text direction, `justify` is iOS-only on native. Defaults to `start`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\" | \"justify\""
+            },
+            {
+              "description": "True to cut the text to one line with an ellipsis; assistive technology still reads all of it.",
+              "name": "isTruncated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The BCP 47 language of this text when it differs from the screen's, for example `ar` inside an English page.",
+              "name": "lang",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "weight",
+              "required": false,
+              "source": "heroui",
+              "type": "\"bold\" | \"medium\" | \"normal\" | \"semibold\""
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "foundations",
+  "description": "A heading whose level places it in the outline and whose look can differ.",
+  "file": "components/heading.json",
+  "guidance": {
+    "rtl": "A heading aligns to the start, which is the right in Arabic.",
+    "what": "A heading from level 1 to 6, drawn in the type scale.",
+    "when": "Use it for every title of a page or a section; pick the level from the outline, then the type from the design."
+  },
+  "imports": {
+    "native": "import { Heading } from \"@stackra/ui/native\";",
+    "react": "import { Heading } from \"@stackra/ui/react\";"
+  },
+  "key": "free/heading",
+  "keywords": ["heading", "title", "h1", "outline", "level"],
+  "name": "Heading",
+  "parts": ["Heading"],
+  "platforms": ["react", "native"],
+  "related": ["free/typography", "free/foundations"],
+  "slug": "heading",
+  "status": "new",
+  "title": "Heading",
+  "tokens": ["color.foreground", "color.muted"]
+}

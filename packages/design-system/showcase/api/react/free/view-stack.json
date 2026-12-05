@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "604435a1ca1b04dd",
+    "hash": "a1741141871b7cf9",
     "propsFiles": [
       "ui/src/react/view-stack/view-stack-back.props.ts",
       "ui/src/react/view-stack/view-stack-view.props.ts",
@@ -42,7 +42,7 @@
           "name": "transition",
           "required": false,
           "source": "stackra",
-          "type": "\"push\" | \"none\" | \"push-parallax\" | \"from-top\" | \"fade\""
+          "type": "\"none\" | \"push\" | \"push-parallax\" | \"from-top\" | \"fade\""
         }
       ]
     },

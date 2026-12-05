@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b78c55da9358b96a",
+    "hash": "96d80c51aa3dc497",
     "heroDoc": "vendor/heroui/react/badge.json",
     "propsFiles": ["ui/src/react/badge/badge-anchor.props.ts", "ui/src/react/badge/badge.props.ts"]
   },
@@ -25,7 +25,7 @@
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "default": "primary",
@@ -33,7 +33,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\" | \"soft\""
+          "type": "\"primary\" | \"secondary\" | \"soft\""
         },
         {
           "default": "md",
@@ -48,7 +48,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top-end\" | \"top-start\" | \"bottom-end\" | \"bottom-start\""
+          "type": "\"bottom-end\" | \"bottom-start\" | \"top-end\" | \"top-start\""
         },
         {
           "description": "What assistive technology says, for example \"3 unread\"; without it the badge is hidden from it.",

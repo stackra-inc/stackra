@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bc9e49102d3ba880",
+    "hash": "8fe5e7ed8b3cd2f8",
     "heroDoc": "vendor/heroui/native/select.json",
     "propsFiles": ["ui/src/native/select/select.props.ts"]
   },
@@ -191,7 +191,7 @@
           "name": "presentation",
           "required": false,
           "source": "heroui",
-          "type": "\"dialog\" | \"popover\" | \"bottom-sheet\""
+          "type": "\"popover\" | \"dialog\" | \"bottom-sheet\""
         },
         {
           "description": "",

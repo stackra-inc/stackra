@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e44c7c0d4d34e15d",
+    "hash": "fdff11d51c96d13a",
     "propsFiles": ["ui/src/react/sortable-list/sortable-list.props.ts"]
   },
   "importLine": "import { SortableList } from \"@stackra/ui/react\";",
@@ -48,6 +48,7 @@
           "type": "string"
         },
         {
+          "default": "the label over the description",
           "description": "Draws a row's content beside its drag handle; defaults to the label over the description.",
           "name": "renderItem",
           "required": false,
@@ -101,7 +102,7 @@
           "name": "defaultSelectedKeys",
           "required": false,
           "source": "react-aria",
-          "type": "Iterable<Key> | \"all\""
+          "type": "\"all\" | Iterable<Key>"
         },
         {
           "description": "Values that should invalidate the item cache when using dynamic collections.",
@@ -191,7 +192,7 @@
           "name": "selectedKeys",
           "required": false,
           "source": "react-aria",
-          "type": "Iterable<Key> | \"all\""
+          "type": "\"all\" | Iterable<Key>"
         },
         {
           "default": "'toggle'",
@@ -206,7 +207,7 @@
           "name": "selectionMode",
           "required": false,
           "source": "react-aria",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "Whether selection should occur on press up instead of press down.",

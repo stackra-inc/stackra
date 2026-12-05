@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6836ba3ae766410a",
+    "hash": "e1bfd94648972499",
     "heroDoc": "vendor/heroui/react/date-field.json",
     "propsFiles": ["ui/src/react/date-field/date-field.props.ts"]
   },
@@ -61,9 +61,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
           "name": "isFullWidth",
           "replaces": "fullWidth",
@@ -220,6 +221,7 @@
           "type": "string"
         },
         {
+          "default": "this is `\"day\"` for dates, and `\"minute\"` for times",
           "description": "Determines the smallest unit that is displayed in the date picker. By default, this is `\"day\"`\nfor dates, and `\"minute\"` for times.",
           "name": "granularity",
           "required": false,
@@ -235,6 +237,7 @@
           "type": "boolean"
         },
         {
+          "default": "this is determined by the user's locale",
           "description": "Whether to display the time in 12 or 24 hour format. By default, this is determined by the\nuser's locale.",
           "name": "hourCycle",
           "required": false,
@@ -249,6 +252,7 @@
           "type": "string"
         },
         {
+          "default": "today's date at midnight",
           "description": "A placeholder date that influences the format of the placeholder shown when no value is\nselected. Defaults to today's date at midnight.",
           "name": "placeholderValue",
           "required": false,
@@ -270,6 +274,7 @@
           "type": "DOMRenderFunction<\"div\", DateFieldRenderProps>"
         },
         {
+          "default": "this is determined by the user's locale",
           "description": "Whether to always show leading zeros in the month, day, and hour fields.\nBy default, this is determined by the user's locale.",
           "name": "shouldForceLeadingZeros",
           "required": false,

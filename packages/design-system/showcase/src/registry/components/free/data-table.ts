@@ -3,7 +3,7 @@
  * Purpose: the registry entry of `free/data-table` (Data table).
  * Boundary: data only; its words live in `assets/lang/{en,ar}/showcase.json`, its API in the generated `api/`.
  * Runtime: isomorphic
- * Governing contract: showcase redesign spec (2026-10-27) section 2.1.
+ * Governing contract: showcase redesign spec (2026-10-27) section 2.1; STA-3297 (the column editor and saved views folders feed the API).
  */
 import type { ComponentEntry } from "#src/types/component-entry.type";
 
@@ -15,6 +15,8 @@ export const FREE_DATA_TABLE: ComponentEntry = {
   platforms: ["react", "native"],
   packageName: "@stackra/ui",
   exportName: "DataTable",
+  // the column editor and the saved views have their own folders
+  folders: ["data-table", "column-chooser", "saved-views"],
   parts: ["DataTable", "ColumnEditor", "SavedViews"],
   hero: {},
   examples: [

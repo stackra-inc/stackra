@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cfc761f9d3236698",
+    "hash": "3d2245ab6e6d5285",
     "heroDoc": "vendor/heroui/react/input-group.json",
     "propsFiles": ["ui/src/react/input-group/input-group.props.ts"]
   },
@@ -144,7 +144,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "default": "text",
@@ -152,9 +152,10 @@
           "name": "type",
           "required": false,
           "source": "stackra",
-          "type": "\"text\" | \"tel\" | \"url\" | \"email\" | \"password\""
+          "type": "\"text\" | \"email\" | \"password\" | \"tel\" | \"url\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
           "name": "isFullWidth",
           "replaces": "fullWidth",
@@ -251,7 +252,7 @@
           "name": "aria-autocomplete",
           "required": false,
           "source": "react-aria",
-          "type": "\"list\" | \"none\" | \"inline\" | \"both\""
+          "type": "\"none\" | \"list\" | \"inline\" | \"both\""
         },
         {
           "description": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
@@ -286,7 +287,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Defines a string value that labels the current element.",
@@ -336,7 +337,7 @@
           "name": "enterKeyHint",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"send\" | \"enter\" | \"done\" | \"go\" | \"next\" | \"previous\""
+          "type": "\"search\" | \"send\" | \"done\" | \"enter\" | \"go\" | \"next\" | \"previous\""
         },
         {
           "description": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
@@ -364,7 +365,7 @@
           "name": "inputMode",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"text\" | \"none\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\""
+          "type": "\"none\" | \"search\" | \"text\" | \"email\" | \"tel\" | \"url\" | \"numeric\" | \"decimal\""
         },
         {
           "description": "The maximum number of characters supported by the input. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefmaxlength).",

@@ -1,0 +1,158 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/comment-thread/comment-thread.props.ts"]
+      },
+      "importLine": "import { CommentThread } from \"@stackra/ui/native\";",
+      "key": "free/comment-thread",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the reply's text and the ids of the people it mentions.",
+              "name": "onReply",
+              "required": false,
+              "source": "stackra",
+              "type": "(body: string, mentions: readonly string[]) => void"
+            },
+            {
+              "description": "Called with the new resolved state; no resolve button without it.",
+              "name": "onResolvedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isResolved: boolean) => void"
+            }
+          ],
+          "name": "CommentThread",
+          "props": [
+            {
+              "description": "The comments to show, oldest first.",
+              "name": "comments",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly CommentItem[]"
+            },
+            {
+              "description": "The people `@` can mention.",
+              "name": "people",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly CommentPerson[]"
+            },
+            {
+              "description": "True when the thread is marked resolved.",
+              "name": "isResolved",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The thread's accessible name, such as \"Comments on line 3\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/comment-thread/comment-thread.props.ts"]
+      },
+      "importLine": "import { CommentThread } from \"@stackra/ui/react\";",
+      "key": "free/comment-thread",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the reply's text and the ids of the people it mentions.",
+              "name": "onReply",
+              "required": false,
+              "source": "stackra",
+              "type": "(body: string, mentions: readonly string[]) => void"
+            },
+            {
+              "description": "Called with the new resolved state; no resolve button without it.",
+              "name": "onResolvedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isResolved: boolean) => void"
+            }
+          ],
+          "name": "CommentThread",
+          "props": [
+            {
+              "description": "The comments to show, oldest first.",
+              "name": "comments",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly CommentItem[]"
+            },
+            {
+              "description": "The people `@` can mention.",
+              "name": "people",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly CommentPerson[]"
+            },
+            {
+              "description": "True when the thread is marked resolved.",
+              "name": "isResolved",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The thread's accessible name, such as \"Comments on line 3\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "Discuss a change where it happens: mention a teammate, reply, and mark it resolved.",
+  "file": "components/comment-thread.json",
+  "guidance": {
+    "rtl": "Avatars sit at the start, replies indent toward the end, and times read naturally in Arabic.",
+    "what": "A conversation attached to one item.",
+    "when": "Use it on orders, documents or changes that need a discussion and a decision."
+  },
+  "imports": {
+    "native": "import { CommentThread } from \"@stackra/ui/native\";",
+    "react": "import { CommentThread } from \"@stackra/ui/react\";"
+  },
+  "key": "free/comment-thread",
+  "keywords": ["comments", "discussion", "mentions", "resolve", "thread", "reply"],
+  "name": "CommentThread",
+  "parts": ["CommentThread"],
+  "platforms": ["react", "native"],
+  "related": ["free/avatar", "free/text-area", "free/notifications-panel"],
+  "slug": "comment-thread",
+  "status": "new",
+  "title": "Comment thread",
+  "tokens": ["color.accent-soft", "color.success", "color.muted"]
+}

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "980a13559f547a6d",
+    "hash": "21604c4877144790",
     "propsFiles": ["ui/src/native/navigation-header/navigation-header.props.ts"]
   },
   "importLine": "import { NavigationHeader } from \"@stackra/ui/native\";",
@@ -26,11 +26,12 @@
           "type": "ReactNode"
         },
         {
+          "default": "1",
           "description": "The title's place in the document outline, 1 to 6, on web. Defaults to 1; native has no levels and ignores it.",
           "name": "headingLevel",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "description": "True to draw the title large under the bar, which then holds only the back button and the slots.",
@@ -77,6 +78,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "true",
           "description": "True to pad the top by the status bar's safe-area inset. Defaults to true.",
           "name": "hasTopInset",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ed16c7063638ac8a",
+    "hash": "a0fcbc02eed38b3b",
     "propsFiles": ["ui/src/react/address-field/address-field.props.ts"]
   },
   "importLine": "import { AddressField } from \"@stackra/ui/react\";",
@@ -19,6 +19,7 @@
       "name": "AddressField",
       "props": [
         {
+          "default": "every country",
           "description": "The countries offered; defaults to every country.",
           "name": "countries",
           "required": false,
@@ -26,6 +27,7 @@
           "type": "readonly string[]"
         },
         {
+          "default": "SA",
           "description": "The country a new address starts on; defaults to `SA`.",
           "name": "defaultCountry",
           "required": false,

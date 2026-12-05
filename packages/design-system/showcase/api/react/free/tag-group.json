@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4d6f50365b67eaa0",
+    "hash": "c3235ecd0c3f7e14",
     "heroDoc": "vendor/heroui/react/tag-group.json",
     "propsFiles": ["ui/src/react/tag-group/tag-group.props.ts"]
   },
@@ -54,7 +54,7 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "default": "md",

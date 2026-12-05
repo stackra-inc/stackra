@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4549849494584a61",
+    "hash": "350fe45f83fd4051",
     "propsFiles": ["ui/src/react/props-playground/props-playground.props.ts"]
   },
   "importLine": "import { PropsPlayground } from \"@stackra/ui/react\";",
@@ -61,6 +61,7 @@
           "type": "readonly { readonly id: string; readonly label: string; readonly theme: Theme; }[]"
         },
         {
+          "default": "true",
           "description": "Shows the left-to-right and right-to-left switch for the preview. Defaults to true.",
           "name": "hasDirection",
           "required": false,
@@ -68,6 +69,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Reset\"",
           "description": "The reset button's words. Defaults to \"Reset\".",
           "name": "resetLabel",
           "required": false,

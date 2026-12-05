@@ -1,0 +1,144 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/chart-export/chart-export.props.ts"]
+      },
+      "importLine": "import { ChartExport } from \"@stackra/ui/native\";",
+      "key": "free/chart-export",
+      "parts": [
+        {
+          "name": "ChartExport",
+          "props": [
+            {
+              "description": "The chart to save: any chart of the kit.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The file name without its extension, such as \"sales-october\".",
+              "name": "fileName",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "all three (native leaves out SVG)",
+              "description": "The formats offered, in order; all three by default (native leaves out SVG).",
+              "name": "formats",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"svg\" | \"png\" | \"csv\")[]"
+            },
+            {
+              "description": "The raw numbers the CSV writes. On web the chart's own data table is written when it is left out; native offers\nCSV only with it.",
+              "name": "data",
+              "required": false,
+              "source": "stackra",
+              "type": "WidgetData"
+            },
+            {
+              "default": "\"Download chart\" on web and \"Share chart\" on native",
+              "description": "The button's accessible name; \"Download chart\" on web and \"Share chart\" on native by default.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/chart-export/chart-export.props.ts"]
+      },
+      "importLine": "import { ChartExport } from \"@stackra/ui/react\";",
+      "key": "free/chart-export",
+      "parts": [
+        {
+          "name": "ChartExport",
+          "props": [
+            {
+              "description": "The chart to save: any chart of the kit.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The file name without its extension, such as \"sales-october\".",
+              "name": "fileName",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "all three (native leaves out SVG)",
+              "description": "The formats offered, in order; all three by default (native leaves out SVG).",
+              "name": "formats",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"svg\" | \"png\" | \"csv\")[]"
+            },
+            {
+              "description": "The raw numbers the CSV writes. On web the chart's own data table is written when it is left out; native offers\nCSV only with it.",
+              "name": "data",
+              "required": false,
+              "source": "stackra",
+              "type": "WidgetData"
+            },
+            {
+              "default": "\"Download chart\" on web and \"Share chart\" on native",
+              "description": "The button's accessible name; \"Download chart\" on web and \"Share chart\" on native by default.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Save any chart as a picture, a drawing or its numbers, or share it from a phone.",
+  "file": "components/chart-export.json",
+  "guidance": {
+    "rtl": "The button sits at the reading end, on the left in Arabic.",
+    "what": "A download menu around any chart.",
+    "when": "Use it on reports and dashboards people share."
+  },
+  "imports": {
+    "native": "import { ChartExport } from \"@stackra/ui/native\";",
+    "react": "import { ChartExport } from \"@stackra/ui/react\";"
+  },
+  "key": "free/chart-export",
+  "keywords": ["export", "download", "png", "svg", "csv", "share", "save chart"],
+  "name": "ChartExport",
+  "parts": ["ChartExport"],
+  "platforms": ["react", "native"],
+  "related": ["free/widget-frame", "free/bar-chart", "free/export-dialog"],
+  "slug": "chart-export",
+  "status": "new",
+  "title": "Chart export",
+  "tokens": ["color.surface"]
+}

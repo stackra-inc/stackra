@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "98868e9133c68393",
+    "hash": "f13d7762020d33ea",
     "propsFiles": [
       "ui/src/native/scheduler/scheduler-event-chip.props.ts",
       "ui/src/native/scheduler/scheduler.props.ts"
@@ -57,6 +57,7 @@
           "type": "\"month\" | \"day\" | \"week\" | \"agenda\""
         },
         {
+          "default": "week",
           "description": "The starting view, for an uncontrolled one; `week` by default.",
           "name": "defaultView",
           "required": false,
@@ -71,6 +72,7 @@
           "type": "CalendarDate"
         },
         {
+          "default": "today",
           "description": "The starting day, for an uncontrolled one; today by default.",
           "name": "defaultDate",
           "required": false,
@@ -78,6 +80,7 @@
           "type": "CalendarDate"
         },
         {
+          "default": "0",
           "description": "The first hour of the time grid, 0 to 23; 0 by default.",
           "name": "startHour",
           "required": false,
@@ -85,6 +88,7 @@
           "type": "number"
         },
         {
+          "default": "24",
           "description": "The hour the time grid ends at, 1 to 24; 24 by default.",
           "name": "endHour",
           "required": false,
@@ -92,6 +96,7 @@
           "type": "number"
         },
         {
+          "default": "the device's",
           "description": "The IANA time zone the events are read in; the device's by default.",
           "name": "timeZone",
           "required": false,
@@ -99,6 +104,7 @@
           "type": "string"
         },
         {
+          "default": "the clock at mount",
           "description": "The moment taken as now, for the current-time line and Today; the clock at mount by default.",
           "name": "now",
           "required": false,

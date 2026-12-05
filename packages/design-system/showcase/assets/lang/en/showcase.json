@@ -1998,6 +1998,86 @@
         "title": "LocaleSwitcher (i18n)",
         "description": "The language field bound to the app's active locale, switching and remembering the choice.",
         "keywords": "language, locale, switcher, translation, right-to-left"
+      },
+      "approval_card": {
+        "title": "Approval card",
+        "description": "A tool call that waits for a person: what will run, its input and risk, and Approve or Deny.",
+        "keywords": "approval, approve, deny, tool call, human in the loop"
+      },
+      "chart_crosshair": {
+        "title": "Chart crosshair",
+        "description": "The scrubbing guide of a native chart: a band, a dashed line and a dot under the finger.",
+        "keywords": "crosshair, scrub, touch, chart guide"
+      },
+      "description": {
+        "title": "Description",
+        "description": "The muted help text under a field, tied to the control for assistive technology.",
+        "keywords": "description, help text, hint"
+      },
+      "field": {
+        "title": "Field",
+        "description": "Form fields bound by name: text, number, select, combo box, switch and setting rows in one table.",
+        "keywords": "field, bound field, form, name"
+      },
+      "field_error": {
+        "title": "Field error",
+        "description": "The message under a field, shown while the field is invalid.",
+        "keywords": "field error, validation, invalid, error message"
+      },
+      "file_name": {
+        "title": "File name",
+        "description": "A file name drawn so bidi cannot move its parts: the extension stays at the name's reading end.",
+        "keywords": "file name, extension, bidi"
+      },
+      "glass": {
+        "title": "Glass",
+        "description": "The native glass material: a surface, a group whose shapes merge, and the backdrop behind them.",
+        "keywords": "glass, liquid glass, material, blur"
+      },
+      "kpi_group": {
+        "title": "KPI group",
+        "description": "A dashboard band of KPIs on one card, named as a group, that wraps to fit its width.",
+        "keywords": "kpi group, metrics, dashboard band"
+      },
+      "label": {
+        "title": "Label",
+        "description": "The label that names a field, with its required, invalid and disabled states.",
+        "keywords": "label, field label, required"
+      },
+      "pdf_preview": {
+        "title": "PDF preview",
+        "description": "A PDF in the browser's own viewer, in a sandboxed frame, with a download button as the fallback.",
+        "keywords": "pdf, document, viewer, download"
+      },
+      "router_provider": {
+        "title": "Router provider",
+        "description": "Hands Link the app's navigate function, so a link reaches the app's router (React Aria's on web).",
+        "keywords": "router provider, navigation, navigate"
+      },
+      "skeleton_group": {
+        "title": "Skeleton group",
+        "description": "One loading state and one shimmer for the skeletons inside, with a status message.",
+        "keywords": "skeleton group, loading, shimmer, placeholder"
+      },
+      "slot_icon": {
+        "title": "Slot icon",
+        "description": "Draws what an icon slot holds: a name through Icon, an element as given.",
+        "keywords": "slot icon, icon slot, icon name"
+      },
+      "stat": {
+        "title": "Stat",
+        "description": "One headline figure with its label above and an optional badge, trend and previous value.",
+        "keywords": "stat, statistic, figure, metric"
+      },
+      "tamo_mark": {
+        "title": "Tamo mark",
+        "description": "Tamo's mark: its tile with the speech corner and two pill eyes that scan while it works.",
+        "keywords": "tamo mark, assistant, logo"
+      },
+      "theme_bars": {
+        "title": "Theme bars",
+        "description": "The status bar that follows the theme: light content over a dark background, dark over a light one.",
+        "keywords": "theme bars, status bar, theme"
       }
     }
   },
@@ -5933,6 +6013,86 @@
       "i18n_locale_switcher": {
         "basics": {
           "title": "Basics"
+        }
+      },
+      "approval_card": {
+        "usage": {
+          "title": "A waiting tool call"
+        }
+      },
+      "chart_crosshair": {
+        "usage": {
+          "title": "Scrubbing a line chart"
+        }
+      },
+      "description": {
+        "usage": {
+          "title": "A field with help text"
+        }
+      },
+      "field": {
+        "usage": {
+          "title": "Fields bound by name"
+        }
+      },
+      "field_error": {
+        "usage": {
+          "title": "An invalid field"
+        }
+      },
+      "file_name": {
+        "usage": {
+          "title": "An Arabic file name"
+        }
+      },
+      "glass": {
+        "usage": {
+          "title": "A glass surface"
+        }
+      },
+      "kpi_group": {
+        "usage": {
+          "title": "A band of KPIs"
+        }
+      },
+      "label": {
+        "usage": {
+          "title": "A labelled field"
+        }
+      },
+      "pdf_preview": {
+        "usage": {
+          "title": "A PDF in a frame"
+        }
+      },
+      "router_provider": {
+        "usage": {
+          "title": "Links that navigate"
+        }
+      },
+      "skeleton_group": {
+        "usage": {
+          "title": "A loading card"
+        }
+      },
+      "slot_icon": {
+        "usage": {
+          "title": "A name and an element"
+        }
+      },
+      "stat": {
+        "usage": {
+          "title": "A labelled figure"
+        }
+      },
+      "tamo_mark": {
+        "usage": {
+          "title": "The mark's states"
+        }
+      },
+      "theme_bars": {
+        "usage": {
+          "title": "A status bar on a dark brand"
         }
       }
     }
@@ -10017,6 +10177,134 @@
           "what": "The i18n module's binding of the locale switcher to the active locale and the remembered choice.",
           "when": "In the header, the account menu or a settings page, wherever people pick the app's language.",
           "rtl": "Switching to Arabic turns the whole app right to left, and each language is named in itself."
+        },
+        "approval_card": {
+          "headline": "The agent asks before it acts.",
+          "intro": "A person sees what will run and decides, and the answer stays on the record.",
+          "tags": "Risk · Input · Answer",
+          "what": "A card for one tool call that needs a person's yes or no.",
+          "when": "Use it in an assistant's conversation when a tool call needs approval.",
+          "rtl": "The card mirrors; the tool name, input and code keep their left-to-right order."
+        },
+        "chart_crosshair": {
+          "headline": "See the value under your finger.",
+          "intro": "While a finger rests on a chart, the crosshair marks the point it reads.",
+          "tags": "Band · Guide · Dot",
+          "what": "The touch indicator drawn inside a native chart.",
+          "when": "Use it inside a custom native chart that scrubs.",
+          "rtl": "The guide follows the finger; the chart's time axis keeps its own direction."
+        },
+        "description": {
+          "headline": "A short hint under the field.",
+          "intro": "The description tells a person what a field wants before they type.",
+          "tags": "Hint · Muted · Linked",
+          "what": "Help text for one field.",
+          "when": "Use it under a field whose purpose needs one more line.",
+          "rtl": "The text aligns to the start of the field."
+        },
+        "field": {
+          "headline": "Bind a field by its name.",
+          "intro": "Inside a form, a field reads and writes its value by name, with its label and error.",
+          "tags": "Bound · Labelled · Validated",
+          "what": "The table of form-bound fields.",
+          "when": "Use it inside a Form instead of wiring each input by hand.",
+          "rtl": "Labels, values and errors align to the start; numbers keep their own direction."
+        },
+        "field_error": {
+          "headline": "Say what is wrong, where it is wrong.",
+          "intro": "The error sits under the field it is about, and is read out with it.",
+          "tags": "Invalid · Linked · Announced",
+          "what": "The validation message of one field.",
+          "when": "Use it under a field that can be invalid.",
+          "rtl": "The message aligns to the start of the field."
+        },
+        "file_name": {
+          "headline": "A file name that reads right in any language.",
+          "intro": "An Arabic file name keeps its extension at the end it is read from.",
+          "tags": "Isolated · Extension · Truncated",
+          "what": "One file name, safe from bidi reordering.",
+          "when": "Use it wherever a file name is shown in running text or a list.",
+          "rtl": "The base follows its own direction and the extension stays at its reading end."
+        },
+        "glass": {
+          "headline": "Glass where the platform has it.",
+          "intro": "On Liquid Glass the surface is real glass; elsewhere a matching material.",
+          "tags": "Surface · Group · Backdrop",
+          "what": "The glass material primitives of native.",
+          "when": "Use it for floating controls and bars over content.",
+          "rtl": "The material does not mirror; its content follows the layout direction."
+        },
+        "kpi_group": {
+          "headline": "The headline numbers, side by side.",
+          "intro": "A band of KPIs reads as one summary, and wraps when the card is narrow.",
+          "tags": "Band · Dividers · Wraps",
+          "what": "A card that holds several KPIs.",
+          "when": "Use it at the top of a dashboard for three to six figures.",
+          "rtl": "The tiles flow from the right; each figure keeps its own direction."
+        },
+        "label": {
+          "headline": "Name every field.",
+          "intro": "The label names the field on screen and for assistive technology.",
+          "tags": "Required · Invalid · Disabled",
+          "what": "The name of one field.",
+          "when": "Use it above a control that has no label of its own.",
+          "rtl": "The label aligns to the start; the required mark sits at its end."
+        },
+        "pdf_preview": {
+          "headline": "Read the document in place.",
+          "intro": "The browser shows the PDF, and a download button covers a browser that cannot.",
+          "tags": "Sandboxed · Download · No library",
+          "what": "A preview of one PDF.",
+          "when": "Use it to show an invoice, a contract or a generated report.",
+          "rtl": "The frame mirrors with the page; the PDF keeps its own layout."
+        },
+        "router_provider": {
+          "headline": "Links that reach your router.",
+          "intro": "One provider at the root lets every Link navigate without the kit importing a router.",
+          "tags": "Navigate · Root · No router import",
+          "what": "The provider that connects links to navigation.",
+          "when": "Use it once at the root of the app.",
+          "rtl": "Direction does not apply; it renders nothing of its own."
+        },
+        "skeleton_group": {
+          "headline": "One shimmer for the whole block.",
+          "intro": "The skeletons inside load and sweep together, and the region says it is loading.",
+          "tags": "One sweep · Status · Shared state",
+          "what": "The loading state of a group of skeletons.",
+          "when": "Use it around the skeletons of one card or list.",
+          "rtl": "The sweep runs from the start edge."
+        },
+        "slot_icon": {
+          "headline": "One way to fill an icon slot.",
+          "intro": "A component's icon slot takes a name or an element, and SlotIcon draws either.",
+          "tags": "Name · Element · No wrapper",
+          "what": "The renderer of an icon slot.",
+          "when": "Use it inside your own component that offers an icon slot.",
+          "rtl": "An icon that means a direction mirrors; the rest keep their shape."
+        },
+        "stat": {
+          "headline": "One figure, clearly labelled.",
+          "intro": "A stat shows the number that matters with what it counts.",
+          "tags": "Label · Figure · Badge",
+          "what": "A single labelled figure.",
+          "when": "Use it in a widget or a tile for one number.",
+          "rtl": "The label aligns to the start; the figure keeps its own direction."
+        },
+        "tamo_mark": {
+          "headline": "Tamo, at a glance.",
+          "intro": "The mark shows where Tamo is and whether it is working.",
+          "tags": "Idle · Working · Error",
+          "what": "The assistant's mark.",
+          "when": "Use it wherever Tamo is offered or answering.",
+          "rtl": "The mark never mirrors; a logo keeps its shape."
+        },
+        "theme_bars": {
+          "headline": "A status bar that always reads.",
+          "intro": "The clock and icons switch with the brand and scheme, so they stay legible.",
+          "tags": "Light · Dark · Follows the theme",
+          "what": "The theme-aware status bar.",
+          "when": "Use it once per screen, or let the app shell mount it.",
+          "rtl": "Direction does not apply to the status bar."
         }
       }
     }

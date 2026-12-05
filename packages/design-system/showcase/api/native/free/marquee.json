@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4a8622ccb66568b6",
+    "hash": "58bac4177e396d63",
     "propsFiles": ["ui/src/native/marquee/marquee.props.ts"]
   },
   "importLine": "import { Marquee } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "40",
           "description": "Speed in pixels per second. Defaults to 40.",
           "name": "speed",
           "required": false,

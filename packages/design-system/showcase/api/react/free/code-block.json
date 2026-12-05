@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b203aaeecf3af541",
+    "hash": "8f455c89b882cfdf",
     "propsFiles": [
       "ui/src/react/code-block/code-block.props.ts",
       "ui/src/react/code-block/json-viewer.props.ts",
@@ -70,6 +70,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "Shows the copy button; on by default.",
           "name": "isCopyable",
           "required": false,
@@ -77,6 +78,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Copy\"",
           "description": "The copy button's accessible name; \"Copy\" by default.",
           "name": "copyLabel",
           "required": false,
@@ -98,6 +100,7 @@
           "type": "boolean"
         },
         {
+          "default": "30 `0` for all",
           "description": "The lines shown before a \"Show all N lines\" button (no inner scroll); 30 by default, `0` for all.",
           "name": "maxLines",
           "required": false,
@@ -138,6 +141,7 @@
           "type": "string"
         },
         {
+          "default": "1",
           "description": "How many levels start open; 1 by default.",
           "name": "defaultExpandDepth",
           "required": false,

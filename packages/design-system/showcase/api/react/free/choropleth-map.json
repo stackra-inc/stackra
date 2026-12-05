@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fc35b3d865e5643b",
+    "hash": "2532ab517228166d",
     "propsFiles": ["ui/src/react/choropleth-map/choropleth-map.props.ts"]
   },
   "importLine": "import { ChoroplethMap } from \"@stackra/ui/react\";",
@@ -24,6 +24,7 @@
           "type": "Readonly<Record<string, number>>"
         },
         {
+          "default": "id",
           "description": "The property that identifies a region in `values`; `id` by default.",
           "name": "idKey",
           "required": false,
@@ -31,6 +32,7 @@
           "type": "string"
         },
         {
+          "default": "name",
           "description": "The property that names a region; `name` by default.",
           "name": "nameKey",
           "required": false,
@@ -45,6 +47,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -52,13 +55,15 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "the first accent step",
           "description": "The colour the five shades are made from; the first accent step by default.",
           "name": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"danger\" | \"accent\" | \"success\" | \"warning\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+          "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
         },
         {
+          "default": "280",
           "description": "The map's height in pixels; 280 by default.",
           "name": "height",
           "required": false,

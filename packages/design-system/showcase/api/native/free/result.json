@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "edd353abefcd3b7f",
+    "hash": "e408375168fe9576",
     "propsFiles": ["ui/src/native/result/result.props.ts"]
   },
   "importLine": "import { Result } from \"@stackra/ui/native\";",
@@ -14,7 +14,7 @@
           "name": "status",
           "required": true,
           "source": "stackra",
-          "type": "\"info\" | \"success\" | \"error\" | \"pending\""
+          "type": "\"success\" | \"info\" | \"error\" | \"pending\""
         },
         {
           "description": "What is the matter, in a few words. Required: it is the heading a screen reader jumps to.",
@@ -49,7 +49,7 @@
           "name": "headingLevel",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "description": "Styles the root.",

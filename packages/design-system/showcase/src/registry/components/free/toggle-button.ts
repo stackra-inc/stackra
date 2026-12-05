@@ -16,6 +16,8 @@ export const FREE_TOGGLE_BUTTON: ComponentEntry = {
   platforms: ["react", "native"],
   packageName: "@stackra/ui",
   exportName: "ToggleButton",
+  // the group has its own folder on native (the web parts are HeroUI's, re-exported)
+  folders: ["toggle-button", "toggle-button-group"],
   parts: ["ToggleButton", "ToggleButtonGroup"],
   hero: {
     react: {

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3347c2ff4e7cd74e",
+    "hash": "005a6280dea8309a",
     "propsFiles": ["ui/src/react/aspect-ratio/aspect-ratio.props.ts"]
   },
   "importLine": "import { AspectRatio } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "1",
           "description": "Width divided by height, for example `16 / 9`, `4 / 3` or `1`. Defaults to 1.",
           "name": "ratio",
           "required": false,

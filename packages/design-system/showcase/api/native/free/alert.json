@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f04fdacb516dc710",
+    "hash": "d2345071fca019ac",
     "heroDoc": "vendor/heroui/native/alert.json",
     "propsFiles": ["ui/src/native/alert/alert.props.ts"]
   },
@@ -38,7 +38,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",
@@ -55,6 +55,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the alert surface.\n- `undefined` (default): renders `Alert.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Alert.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

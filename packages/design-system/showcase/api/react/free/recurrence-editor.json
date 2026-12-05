@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "685c8269aedac0fc",
+    "hash": "46bdbb8da3a25b1e",
     "propsFiles": ["ui/src/react/recurrence-editor/recurrence-editor.props.ts"]
   },
   "importLine": "import { RecurrenceEditor } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
           "type": "string"
         },
         {
+          "default": "every week on the start day's weekday",
           "description": "The rule at the start, for an uncontrolled editor. Defaults to every week on the start day's weekday.",
           "name": "defaultValue",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "string"
         },
         {
+          "default": "today",
           "description": "The first day (the event's `DTSTART`): it picks the default weekday, day of month and month. Defaults to today.",
           "name": "startDate",
           "required": false,
@@ -48,6 +50,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
+          "default": "the catalogue's",
           "description": "The group's name, for example \"Repeat\"; defaults to the catalogue's.",
           "name": "label",
           "required": false,

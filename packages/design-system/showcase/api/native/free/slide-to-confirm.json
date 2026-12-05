@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6d92d50f1a8eeed8",
+    "hash": "fcb1b89c8bdc4498",
     "propsFiles": ["ui/src/native/slide-to-confirm/slide-to-confirm.props.ts"]
   },
   "importLine": "import { SlideToConfirm } from \"@stackra/ui/native\";",
@@ -46,7 +46,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"primary\" | \"danger\""
+          "type": "\"danger\" | \"primary\""
         },
         {
           "description": "True to refuse sliding.",

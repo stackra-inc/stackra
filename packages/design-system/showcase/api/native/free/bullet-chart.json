@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1881fe0fa87d569a",
+    "hash": "15acf01d0eb9c17f",
     "propsFiles": ["ui/src/native/bullet-chart/bullet-chart.props.ts"]
   },
   "importLine": "import { BulletChart } from \"@stackra/ui/native\";",
@@ -31,11 +31,12 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "the first step of the accent ramp",
           "description": "The value bars' colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"danger\" | \"accent\" | \"success\" | \"warning\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+          "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
         },
         {
           "description": "",

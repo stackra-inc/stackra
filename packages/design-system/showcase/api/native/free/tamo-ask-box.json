@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e056fb6f657ecbbc",
+    "hash": "5ddb715c9611821e",
     "propsFiles": ["ui/src/native/tamo-ask-box/tamo-ask-box.props.ts"]
   },
   "importLine": "import { TamoAskBox } from \"@stackra/ui/native\";",
@@ -40,6 +40,7 @@
           "type": "(proposal: TProposal) => ReactNode"
         },
         {
+          "default": "\"Ask Tamo\"",
           "description": "The box's name. Defaults to \"Ask Tamo\".",
           "name": "label",
           "required": false,
@@ -47,6 +48,7 @@
           "type": "string"
         },
         {
+          "default": "\"Ask in your own words\"",
           "description": "The hint inside the empty box. Defaults to \"Ask in your own words\".",
           "name": "placeholder",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a1e4069dad363a3d",
+    "hash": "fe13f335b485c0b3",
     "propsFiles": ["ui/src/react/empty-state/empty-state.props.ts"]
   },
   "importLine": "import { EmptyState } from \"@stackra/ui/react\";",
@@ -50,7 +50,7 @@
           "name": "headingLevel",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "description": "",

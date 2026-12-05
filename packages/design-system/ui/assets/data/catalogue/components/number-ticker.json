@@ -1,0 +1,116 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/number-ticker/number-ticker.props.ts"]
+      },
+      "importLine": "import { NumberTicker } from \"@stackra/ui/native\";",
+      "key": "free/number-ticker",
+      "parts": [
+        {
+          "name": "NumberTicker",
+          "props": [
+            {
+              "description": "The number to show; a change counts from the number on screen to the new one.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "0",
+              "description": "The number the first count starts from. Defaults to 0.",
+              "name": "from",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "900",
+              "description": "How long a count takes, in milliseconds. Defaults to 900.",
+              "name": "duration",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "How the number is written (`Intl.NumberFormat` options), for example a currency or a fixed number of decimals.",
+              "name": "format",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/number-ticker/number-ticker.props.ts"]
+      },
+      "importLine": "import { NumberTicker } from \"@stackra/ui/react\";",
+      "key": "free/number-ticker",
+      "parts": [
+        {
+          "name": "NumberTicker",
+          "props": [
+            {
+              "description": "The number to show; a change counts from the number on screen to the new one.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "0",
+              "description": "The number the first count starts from. Defaults to 0.",
+              "name": "from",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "900",
+              "description": "How long a count takes, in milliseconds. Defaults to 900.",
+              "name": "duration",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "How the number is written (`Intl.NumberFormat` options), for example a currency or a fixed number of decimals.",
+              "name": "format",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A figure that counts up to its value, in your digits.",
+  "file": "components/number-ticker.json",
+  "guidance": {
+    "rtl": "It counts in Arabic-Indic digits when the locale uses them.",
+    "what": "An animated number.",
+    "when": "Use it on dashboards and landing pages to draw the eye to a key figure."
+  },
+  "imports": {
+    "native": "import { NumberTicker } from \"@stackra/ui/native\";",
+    "react": "import { NumberTicker } from \"@stackra/ui/react\";"
+  },
+  "key": "free/number-ticker",
+  "keywords": ["count up", "number animation", "counter", "odometer"],
+  "name": "NumberTicker",
+  "parts": ["NumberTicker"],
+  "platforms": ["react", "native"],
+  "related": ["free/sparkline"],
+  "slug": "number-ticker",
+  "status": "new",
+  "title": "Number ticker",
+  "tokens": []
+}

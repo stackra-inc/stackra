@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of gen-api over three fixtures (leaf, compound, pass-through) and its pure helpers.
+ * Purpose: unit tests of gen-api over three fixtures (leaf, compound, pass-through) and its pure helpers, plus an
+ *          entry that reads several folders, a folder two entries read, and an entry's own subpath (STA-3297).
  * Boundary: reads `fixtures/ds` only; writes nothing.
  * Runtime: node
  * Governing contract: showcase redesign spec (2026-10-27) section 7.2 and the WP2 acceptance row of section 10.
@@ -100,6 +101,41 @@ describe("genApi: pass-through", () => {
       entry("compound", "Compound", ["Compound", "Compound.Item", "Compound.Missing"]),
     ]);
     expect([...again.files]).toEqual([...output.files]);
+  });
+});
+
+describe("genApi: folders and entry points (STA-3297)", () => {
+  // `kit` gathers the leaf and compound folders; `pass` is read by two entries; `editor` has its own web subpath
+  const kit = {
+    ...entry("kit", "Leaf", ["Leaf", "Compound"]),
+    folders: ["leaf", "compound"],
+  } as ComponentEntry;
+  const first = { ...entry("first", "Pass", ["Pass"]), folders: ["pass"] } as ComponentEntry;
+  const second = { ...entry("second", "Pass", ["Pass"]), folders: ["pass"] } as ComponentEntry;
+  const editor = {
+    ...entry("leaf", "Leaf", ["Leaf"]),
+    entryPoints: { react: "rich-text" },
+  } as ComponentEntry;
+  const folded = genApi(join(ds, "showcase"), [kit, first, second]);
+  const of = (key: string): ApiDoc | undefined => folded.docs.find((d) => d.key === key);
+
+  it("gathers every folder an entry names into one doc, each folder's main part named after its type", () => {
+    expect(of("free/kit")?.parts.map((p) => p.name)).toEqual(["Leaf", "Compound", "Compound.Item"]);
+    expect(of("free/kit")?.generatedFrom.propsFiles).toHaveLength(3);
+    expect(of("free/leaf")).toBeUndefined();
+  });
+
+  it("lets two entries read one folder, and no longer warns about it", () => {
+    expect(of("free/first")?.parts[0]?.name).toBe("Pass");
+    expect(of("free/second")?.parts[0]?.name).toBe("Pass");
+    expect(folded.warnings.some((w) => w.includes("free/pass"))).toBe(false);
+  });
+
+  it("writes the entry's own subpath into the import line", () => {
+    const own = genApi(join(ds, "showcase"), [editor]);
+    expect(own.docs.find((d) => d.key === "free/leaf")?.importLine).toBe(
+      'import { Leaf } from "@stackra/ui/rich-text";',
+    );
   });
 });
 

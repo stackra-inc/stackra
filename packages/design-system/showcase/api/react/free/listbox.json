@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3fa6a908daed22b8",
+    "hash": "c4b24a3ab7b8f92e",
     "heroDoc": "vendor/heroui/react/list-box.json",
     "propsFiles": ["ui/src/react/listbox/listbox.props.ts"]
   },
@@ -34,6 +34,7 @@
           "type": "readonly ListboxSection[]"
         },
         {
+          "default": "single",
           "description": "`single` (the default) or `multiple`.",
           "name": "selectionMode",
           "required": false,

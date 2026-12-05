@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "43fbf656f9378b12",
+    "hash": "63dfbb5e505c697a",
     "heroDoc": "vendor/heroui/react/pagination.json",
     "propsFiles": ["ui/src/react/pagination/pagination.props.ts"]
   },
@@ -41,6 +41,7 @@
           "type": "number"
         },
         {
+          "default": "1",
           "description": "The starting page, for an uncontrolled pagination; defaults to 1.",
           "name": "defaultPage",
           "required": false,
@@ -55,6 +56,7 @@
           "type": "number"
         },
         {
+          "default": "the first of `pageSizes`, or 10",
           "description": "The starting records per page; defaults to the first of `pageSizes`, or 10.",
           "name": "defaultPageSize",
           "required": false,
@@ -76,6 +78,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "False to hide the \"1–10 of 240\" summary. Defaults to true.",
           "name": "hasSummary",
           "required": false,
@@ -83,6 +86,7 @@
           "type": "boolean"
         },
         {
+          "default": "1",
           "description": "Pages shown either side of the current one; defaults to 1.",
           "name": "siblings",
           "required": false,
@@ -90,6 +94,7 @@
           "type": "number"
         },
         {
+          "default": "the catalogue's \"Pagination\"",
           "description": "The landmark's name, for example \"Invoices pages\"; defaults to the catalogue's \"Pagination\".",
           "name": "label",
           "required": false,

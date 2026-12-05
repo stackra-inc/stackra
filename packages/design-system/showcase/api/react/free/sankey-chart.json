@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "449162e0645da6ad",
+    "hash": "fc44961dd4da4df2",
     "propsFiles": ["ui/src/react/sankey-chart/sankey-chart.props.ts"]
   },
   "importLine": "import { SankeyChart } from \"@stackra/ui/react\";",
@@ -31,6 +31,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "accent",
           "description": "`accent` steps (the default) or the `categorical` set, by node position.",
           "name": "palette",
           "required": false,
@@ -45,6 +47,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
+          "default": "280",
           "description": "The plot's height in pixels; 280 by default.",
           "name": "height",
           "required": false,

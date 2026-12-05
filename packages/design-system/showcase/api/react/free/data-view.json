@@ -1,12 +1,13 @@
 {
   "generatedFrom": {
-    "hash": "2fa4905088014543",
+    "hash": "c7cced67018d2d84",
     "propsFiles": [
       "ui/src/react/data-view/collection-filter-editor.props.ts",
       "ui/src/react/data-view/collection-sort-editor.props.ts",
       "ui/src/react/data-view/data-view-board.props.ts",
       "ui/src/react/data-view/data-view-cards.props.ts",
-      "ui/src/react/data-view/data-view.props.ts"
+      "ui/src/react/data-view/data-view.props.ts",
+      "ui/src/react/saved-views/saved-views.props.ts"
     ]
   },
   "importLine": "import { DataView } from \"@stackra/ui/react\";",
@@ -22,13 +23,6 @@
           "type": "(item: TItem) => void"
         },
         {
-          "description": "Web: saves the grid view's edited cells; given, the grid is offered. Its columns are the engine's.",
-          "name": "onGridSave",
-          "required": false,
-          "source": "stackra",
-          "type": "(changes: Readonly<Record<string, Readonly<Record<string, DataGridValue>>>>) => void | Promise<void>"
-        },
-        {
           "description": "Shares a saved view; given, the views menu has \"Share view\".",
           "name": "onShareView",
           "required": false,
@@ -36,6 +30,14 @@
           "type": "(view: CollectionView) => void"
         },
         {
+          "description": "Web: saves the grid view's edited cells; given, the grid is offered. Its columns are the engine's.",
+          "name": "onGridSave",
+          "required": false,
+          "source": "stackra",
+          "type": "(changes: Readonly<Record<string, Readonly<Record<string, DataGridValue>>>>) => void | Promise<void>"
+        },
+        {
+          "default": "the engine's own refresh in server mode, and no Refresh otherwise",
           "description": "Fetches the rows again; defaults to the engine's own refresh in server mode, and no Refresh otherwise.",
           "name": "onRefresh",
           "required": false,
@@ -81,19 +83,26 @@
           "type": "string"
         },
         {
-          "default": "none",
-          "description": "How many rows can be selected in the table. Defaults to `none`, or `multiple` with `bulkActions`.",
-          "name": "selectionMode",
-          "required": false,
-          "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
-        },
-        {
           "description": "What a list row shows.",
           "name": "list",
           "required": false,
           "source": "stackra",
           "type": "DataViewFields<TItem>"
+        },
+        {
+          "default": "none",
+          "description": "How many rows can be selected in the table. Defaults to `none`, or `multiple` with `bulkActions`.",
+          "name": "selectionMode",
+          "required": false,
+          "source": "stackra",
+          "type": "\"none\" | \"single\" | \"multiple\""
+        },
+        {
+          "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+          "name": "ai",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "The engine every view draws from (`useCollection`).",
@@ -131,13 +140,6 @@
           "type": "readonly ResourceAction[]"
         },
         {
-          "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
-          "name": "ai",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
           "description": "What a card shows.",
           "name": "cards",
           "required": false,
@@ -145,13 +147,15 @@
           "type": "DataViewFields<TItem>"
         },
         {
+          "default": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
           "description": "The views offered by the switcher, in order. Defaults to table, list and cards, with grid when `onGridSave` is\ngiven (web) and board when `board` is (web); native offers list and cards.",
           "name": "layouts",
           "required": false,
           "source": "stackra",
-          "type": "readonly (\"table\" | \"list\" | \"grid\" | \"cards\" | \"board\")[]"
+          "type": "readonly (\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\")[]"
         },
         {
+          "default": "list",
           "description": "The view a phone opens on when the engine was never switched: `list` (the default) or `cards`.",
           "name": "phoneLayout",
           "required": false,
@@ -159,6 +163,7 @@
           "type": "\"list\" | \"cards\""
         },
         {
+          "default": "the engine's",
           "description": "The export dialog's options; given, the toolbar has Export. The counts default to the engine's.",
           "name": "exportOptions",
           "required": false,
@@ -166,6 +171,7 @@
           "type": "Omit<ExportDialogContractProps, \"trigger\" | \"counts\"> & Partial<Pick<ExportDialogContractProps, \"counts\">>"
         },
         {
+          "default": "true on web",
           "description": "False to leave out the full-screen button. Defaults to true on web.",
           "name": "hasFullscreen",
           "required": false,
@@ -177,7 +183,7 @@
           "name": "renderLayout",
           "required": false,
           "source": "stackra",
-          "type": "Partial<Record<\"table\" | \"list\" | \"grid\" | \"cards\" | \"board\", () => ReactNode>>"
+          "type": "Partial<Record<\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\", () => ReactNode>>"
         },
         {
           "description": "",
@@ -194,6 +200,7 @@
           "type": "boolean"
         },
         {
+          "default": "a row's right-click (or Shift+F10) opens its actions",
           "description": "False to leave the browser's own menu on a right-click; by default a row's right-click (or Shift+F10) opens its actions.",
           "name": "hasContextMenu",
           "required": false,
@@ -236,6 +243,7 @@
           "type": "boolean"
         },
         {
+          "default": "600",
           "description": "The DataView's own width, in CSS pixels, under which the table view is drawn as cards (the engine's layout stays\n`table`, so a wider frame shows the table again). Defaults to 600; `null` keeps the table at any width.",
           "name": "cardsBelow",
           "required": false,
@@ -294,8 +302,83 @@
       ]
     },
     {
+      "events": [
+        {
+          "description": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
+          "name": "onShareView",
+          "required": false,
+          "source": "stackra",
+          "type": "(view: CollectionView) => void"
+        }
+      ],
       "name": "SavedViews",
-      "props": []
+      "props": [
+        {
+          "description": "The engine whose views are listed and changed.",
+          "name": "collection",
+          "required": true,
+          "source": "stackra",
+          "type": "CollectionController<TItem>"
+        },
+        {
+          "default": "the `ui` catalogue's \"Views\"",
+          "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "default": "menu",
+          "description": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only).",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"menu\" | \"tabs\" | \"chips\""
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
     },
     {
       "name": "CollectionFilterEditor",
@@ -425,6 +508,7 @@
           "type": "(item: TItem, column: TableColumn) => ReactNode"
         },
         {
+          "default": "cards",
           "description": "`cards` (the default) or `list`.",
           "name": "layout",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bd941d237746eadc",
+    "hash": "104c027163d49b9f",
     "propsFiles": ["ui/src/react/floating-panel/floating-panel.props.ts"]
   },
   "importLine": "import { FloatingPanel } from \"@stackra/ui/react\";",
@@ -33,6 +33,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "360",
           "description": "The starting width in pixels. Defaults to 360.",
           "name": "defaultWidth",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "number"
         },
         {
+          "default": "420",
           "description": "The starting height in pixels. Defaults to 420.",
           "name": "defaultHeight",
           "required": false,
@@ -47,6 +49,7 @@
           "type": "number"
         },
         {
+          "default": "240",
           "description": "The narrowest the panel resizes to, in pixels. Defaults to 240.",
           "name": "minWidth",
           "required": false,
@@ -54,6 +57,7 @@
           "type": "number"
         },
         {
+          "default": "160",
           "description": "The shortest the panel resizes to, in pixels. Defaults to 160.",
           "name": "minHeight",
           "required": false,

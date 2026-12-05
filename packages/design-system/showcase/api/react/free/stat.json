@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "79a77b4bf5633403",
+    "hash": "d2d3b974d975e869",
     "propsFiles": ["ui/src/react/stat/stat.props.ts"]
   },
   "importLine": "import { Stat } from \"@stackra/ui/react\";",
@@ -54,6 +54,7 @@
           "type": "number"
         },
         {
+          "default": "up",
           "description": "The direction that is better for the trend's colour; `up` by default.",
           "name": "better",
           "required": false,
@@ -82,6 +83,7 @@
           "type": "number"
         },
         {
+          "default": "\"Open Revenue\"",
           "description": "The drill-down button's description (\"Open Revenue\" by default); its name is what the tile shows.",
           "name": "pressLabel",
           "required": false,

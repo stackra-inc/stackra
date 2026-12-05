@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "04b16bef44110aa9",
+    "hash": "c3dbd360646db609",
     "propsFiles": ["ui/src/react/message-scroller/message-scroller.props.ts"]
   },
   "importLine": "import { MessageScroller } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "the catalogue's \"Conversation\"",
           "description": "The region's accessible name. Defaults to the catalogue's \"Conversation\".",
           "name": "label",
           "required": false,

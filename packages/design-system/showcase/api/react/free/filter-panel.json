@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9cd1fed65aa800ec",
+    "hash": "17135e0ee48746ef",
     "propsFiles": ["ui/src/react/filter-panel/filter-panel.props.ts"]
   },
   "importLine": "import { FilterPanel } from \"@stackra/ui/react\";",
@@ -32,6 +32,7 @@
           "type": "Readonly<Record<string, Readonly<Record<string, number>>>>"
         },
         {
+          "default": "the engine's `totalCount`",
           "description": "How many records match; it rolls to its new value when it changes. Defaults to the engine's `totalCount`.",
           "name": "resultCount",
           "required": false,

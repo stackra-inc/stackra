@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7e8af4a7919671dd",
+    "hash": "bfd11dbc2d48d4f0",
     "propsFiles": [
       "ui/src/react/media-player/media-player.props.ts",
       "ui/src/react/media-player/media-range.props.ts"
@@ -29,11 +29,12 @@
           "type": "string"
         },
         {
+          "default": "video",
           "description": "`video` (the default) or `audio`.",
           "name": "kind",
           "required": false,
           "source": "stackra",
-          "type": "\"audio\" | \"video\""
+          "type": "\"video\" | \"audio\""
         },
         {
           "description": "The player's accessible name, for example the video's title.",
@@ -57,6 +58,7 @@
           "type": "readonly MediaTrack[]"
         },
         {
+          "default": "0.5, 1, 1.25, 1.5 and 2",
           "description": "The speeds the speed menu offers; defaults to 0.5, 1, 1.25, 1.5 and 2.",
           "name": "playbackRates",
           "required": false,

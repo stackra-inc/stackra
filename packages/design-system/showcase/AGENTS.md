@@ -20,9 +20,18 @@ the `showcase` catalogues, the generated API docs and the search index. Member a
 
 ## Generated output
 
-`pnpm -F @stackra/showcase gen` writes `api/`, `search/index.json`, `assets/lang/en/api.json` and the mobile demo
-`.code.ts` files from the registry, the props files of `@stackra/ui` and `vendor/heroui*`; `gen:check` fails on drift.
+`pnpm -F @stackra/showcase gen` writes `api/`, `search/index.json`, `assets/lang/en/api.json`, the mobile demo
+`.code.ts` files and the component catalogue `@stackra/ui` ships (`ui/assets/data/catalogue`, STA-3297) from the
+registry, the props files of `@stackra/ui` and `vendor/heroui*`; `gen:check` fails on drift.
 Never edit them by hand: change the source and run gen. `vendor/` is HeroUI's docs data, copied byte for byte.
+
+## The catalogue check (STA-3297)
+
+`pnpm validate` (CI) runs `pnpm ui:catalogue:check`: `scripts/check-catalogue.ts` and `gen --check`. The check fails
+when a component folder `@stackra/ui` exports feeds no entry (add an entry, or name the folder in an entry's
+`folders`), when an entry's `platforms` differ from the entry barrels that export it (a web-only subpath goes in
+`entryPoints`, as `rich-text`), or when a prop of ours states a default in words the reader cannot turn into a
+structured default (add `@default`). `--registry <dir>` runs it over another folder of entry files.
 
 ## Rules
 

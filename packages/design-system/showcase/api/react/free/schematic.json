@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2e57e9f0e1ce5e90",
+    "hash": "744eb3362903464b",
     "propsFiles": [
       "ui/src/react/schematic/schematic-node.props.ts",
       "ui/src/react/schematic/schematic.props.ts"
@@ -34,6 +34,7 @@
           "type": "readonly SchematicLink[]"
         },
         {
+          "default": "true",
           "description": "Draws the pipes in on floor steps the first time the machine comes into view, at the `full` motion level. Defaults to true.",
           "name": "drawOnView",
           "required": false,

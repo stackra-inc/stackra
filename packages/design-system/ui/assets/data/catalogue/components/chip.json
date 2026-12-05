@@ -1,0 +1,427 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/chip/chip.props.ts"]
+      },
+      "importLine": "import { Chip } from \"@stackra/ui/native\";",
+      "key": "free/chip",
+      "parts": [
+        {
+          "extends": "Chip",
+          "name": "Chip",
+          "props": [
+            {
+              "description": "The visible text, usually a string; it is also what assistive technology reads.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "secondary",
+              "description": "The emphasis of the chip: filled, neutral, transparent or tinted. Defaults to `secondary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\" | \"tertiary\" | \"soft\""
+            },
+            {
+              "default": "md",
+              "description": "The padding and text size of the chip. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "default",
+              "description": "The colour role of the chip, a theme role such as `success`. Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "description": "An element drawn before the text, on the inline-start side: an icon name or any icon element, sized to the text.",
+              "name": "startIcon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "An element drawn after the text, on the inline-end side: an icon name or any icon element, sized to the text.",
+              "name": "endIcon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "default": "undefined",
+              "description": "Animation configuration. Use `\"disable-all\"` to disable all animations including children",
+              "name": "animation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"disable-all\""
+            },
+            {
+              "default": "undefined",
+              "description": "Background layer rendered behind the chip surface.\n- `undefined` (default): renders `Chip.Background` for the combinations\n  whose background uses the default color (secondary variant, or\n  primary / soft variants with `color=\"default\"`) when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Chip.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
+              "name": "background",
+              "required": false,
+              "source": "heroui",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Additional CSS classes to apply",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "heroui",
+              "type": "Ref<View>"
+            },
+            {
+              "description": "Either view styles or a function that receives a boolean reflecting whether\nthe component is currently pressed and returns view styles.",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle> | ((state: PressableStateCallbackType) => StyleProp<ViewStyle>)"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "All Pressable props are supported",
+              "name": "...PressableProps",
+              "required": false,
+              "source": "heroui",
+              "type": "PressableProps"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/chip/chip.props.ts"]
+      },
+      "importLine": "import { Chip } from \"@stackra/ui/react\";",
+      "key": "free/chip",
+      "parts": [
+        {
+          "extends": "Chip",
+          "name": "Chip",
+          "props": [
+            {
+              "description": "The visible text, usually a string; it is also what assistive technology reads.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "secondary",
+              "description": "The emphasis of the chip: filled, neutral, transparent or tinted. Defaults to `secondary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\" | \"tertiary\" | \"soft\""
+            },
+            {
+              "default": "md",
+              "description": "The padding and text size of the chip. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "default",
+              "description": "The colour role of the chip, a theme role such as `success`. Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "description": "An element drawn before the text, on the inline-start side: an icon name or any icon element, sized to the text.",
+              "name": "startIcon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "An element drawn after the text, on the inline-end side: an icon name or any icon element, sized to the text.",
+              "name": "endIcon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "Additional CSS classes for the root element",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n* You must render the expected element type (e.g. if `<button>` is expected, you cannot render an `<a>`).\n* Only a single root DOM element can be rendered (no fragments).\n* You must pass through props and ref to the underlying DOM element, merging with your own prop as appropriate.",
+              "name": "render",
+              "required": false,
+              "source": "heroui",
+              "type": "DOMRenderFunction<\"span\", undefined>"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLSpanElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Base chip container styles",
+          "name": ".chip"
+        },
+        {
+          "description": "Label text slot styles",
+          "name": ".chip__label"
+        },
+        {
+          "description": "Accent color variant",
+          "name": ".chip--accent"
+        },
+        {
+          "description": "Danger color variant",
+          "name": ".chip--danger"
+        },
+        {
+          "description": "Default color variant",
+          "name": ".chip--default"
+        },
+        {
+          "description": "Success color variant",
+          "name": ".chip--success"
+        },
+        {
+          "description": "Warning color variant",
+          "name": ".chip--warning"
+        },
+        {
+          "description": "Primary variant with filled background",
+          "name": ".chip--primary"
+        },
+        {
+          "description": "Secondary variant with border",
+          "name": ".chip--secondary"
+        },
+        {
+          "description": "Tertiary variant with transparent background",
+          "name": ".chip--tertiary"
+        },
+        {
+          "description": "Soft variant with lighter background",
+          "name": ".chip--soft"
+        },
+        {
+          "description": "Small size",
+          "name": ".chip--sm"
+        },
+        {
+          "description": "Medium size (default)",
+          "name": ".chip--md"
+        },
+        {
+          "description": "Large size",
+          "name": ".chip--lg"
+        },
+        {
+          "description": "Primary accent combination with filled background",
+          "name": ".chip--primary.chip--accent"
+        },
+        {
+          "description": "Primary success combination with filled background",
+          "name": ".chip--primary.chip--success"
+        },
+        {
+          "description": "Primary warning combination with filled background",
+          "name": ".chip--primary.chip--warning"
+        },
+        {
+          "description": "Primary danger combination with filled background",
+          "name": ".chip--primary.chip--danger"
+        },
+        {
+          "description": "Soft accent combination with lighter background",
+          "name": ".chip--accent.chip--soft"
+        },
+        {
+          "description": "Soft success combination with lighter background",
+          "name": ".chip--success.chip--soft"
+        },
+        {
+          "description": "Soft warning combination with lighter background",
+          "name": ".chip--warning.chip--soft"
+        },
+        {
+          "description": "Soft danger combination with lighter background",
+          "name": ".chip--danger.chip--soft"
+        }
+      ]
+    }
+  },
+  "category": "data_display",
+  "description": "A compact label for a tag, a filter or a status.",
+  "file": "components/chip.json",
+  "guidance": {
+    "rtl": "Start and end icons swap sides; the remove button stays at the end.",
+    "what": "A compact label for a tag, filter or status.",
+    "when": "Use it for short labels people scan or remove."
+  },
+  "heroui": {
+    "native": "https://www.heroui.com/docs/native/components/chip",
+    "react": "https://www.heroui.com/docs/react/components/chip"
+  },
+  "imports": {
+    "native": "import { Chip } from \"@stackra/ui/native\";",
+    "react": "import { Chip } from \"@stackra/ui/react\";"
+  },
+  "key": "free/chip",
+  "keywords": ["tag", "pill", "label"],
+  "name": "Chip",
+  "parts": ["Chip"],
+  "platforms": ["react", "native"],
+  "related": ["free/card", "free/data-table", "free/bulk-action-bar"],
+  "slug": "chip",
+  "title": "Chip",
+  "tokens": ["color.surface", "radius.base", "color.border"]
+}

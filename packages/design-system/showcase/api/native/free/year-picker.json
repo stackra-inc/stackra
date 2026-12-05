@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f9a4a354a6cb8811",
+    "hash": "22614942ff5aecfd",
     "propsFiles": ["ui/src/native/year-picker/year-picker.props.ts"]
   },
   "importLine": "import { YearPicker } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "number | null"
         },
         {
+          "default": "10 years before this one",
           "description": "The first year; defaults to 10 years before this one.",
           "name": "minYear",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "number"
         },
         {
+          "default": "10 years after this one",
           "description": "The last year; defaults to 10 years after this one.",
           "name": "maxYear",
           "required": false,

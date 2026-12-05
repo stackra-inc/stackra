@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "573a681d0346032e",
+    "hash": "16900323216c6c7d",
     "propsFiles": ["ui/src/native/rating/rating.props.ts"]
   },
   "importLine": "import { Rating } from \"@stackra/ui/native\";",
@@ -19,6 +19,7 @@
       "name": "Rating",
       "props": [
         {
+          "default": "5",
           "description": "How many stars; defaults to 5.",
           "name": "maxValue",
           "required": false,
@@ -34,6 +35,7 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
+          "default": "star",
           "description": "The icon drawn for each star, filled with the current colour; defaults to `star`.",
           "name": "icon",
           "required": false,

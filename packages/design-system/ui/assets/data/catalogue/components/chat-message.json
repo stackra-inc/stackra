@@ -1,0 +1,170 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/chat-message/chat-message.props.ts"]
+      },
+      "importLine": "import { ChatMessage } from \"@stackra/ui/native\";",
+      "key": "free/chat-message",
+      "parts": [
+        {
+          "name": "ChatMessage",
+          "props": [
+            {
+              "description": "Who wrote it: `user` draws a bubble at the reading end, `assistant` an unboxed body beside the avatar.",
+              "name": "from",
+              "required": true,
+              "source": "stackra",
+              "type": "\"user\" | \"assistant\""
+            },
+            {
+              "description": "The message: text, or rendered Markdown, media or a `Reasoning` block.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The assistant's avatar, usually an `Avatar`; drawn for the assistant only.",
+              "name": "avatar",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Files sent with the message, usually `AttachmentCard`s.",
+              "name": "attachments",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The row under the message, usually `MessageActions`.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True while the assistant has not written yet: a \"Thinking…\" shimmer stands in for the text.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the catalogue's \"You\" or \"Assistant\"",
+              "description": "The author's name read before the message. Defaults to the catalogue's \"You\" or \"Assistant\".",
+              "name": "authorLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/chat-message/chat-message.props.ts"]
+      },
+      "importLine": "import { ChatMessage } from \"@stackra/ui/react\";",
+      "key": "free/chat-message",
+      "parts": [
+        {
+          "name": "ChatMessage",
+          "props": [
+            {
+              "description": "Who wrote it: `user` draws a bubble at the reading end, `assistant` an unboxed body beside the avatar.",
+              "name": "from",
+              "required": true,
+              "source": "stackra",
+              "type": "\"user\" | \"assistant\""
+            },
+            {
+              "description": "The message: text, or rendered Markdown, media or a `Reasoning` block.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The assistant's avatar, usually an `Avatar`; drawn for the assistant only.",
+              "name": "avatar",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Files sent with the message, usually `AttachmentCard`s.",
+              "name": "attachments",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The row under the message, usually `MessageActions`.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True while the assistant has not written yet: a \"Thinking…\" shimmer stands in for the text.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the catalogue's \"You\" or \"Assistant\"",
+              "description": "The author's name read before the message. Defaults to the catalogue's \"You\" or \"Assistant\".",
+              "name": "authorLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "One turn of a chat: the person's bubble, or the assistant's answer beside its avatar.",
+  "file": "components/chat-message.json",
+  "guidance": {
+    "rtl": "The person's bubble sits on the left in Arabic.",
+    "what": "One turn of a conversation with an assistant.",
+    "when": "Use it for every message in an AI chat."
+  },
+  "imports": {
+    "native": "import { ChatMessage } from \"@stackra/ui/native\";",
+    "react": "import { ChatMessage } from \"@stackra/ui/react\";"
+  },
+  "key": "free/chat-message",
+  "keywords": ["ai", "chat", "message", "bubble", "assistant", "turn", "conversation"],
+  "name": "ChatMessage",
+  "parts": ["ChatMessage"],
+  "platforms": ["react", "native"],
+  "related": ["free/message-actions", "free/message-scroller", "free/prompt-input"],
+  "slug": "chat-message",
+  "status": "new",
+  "title": "Chat message",
+  "tokens": ["color.default", "color.foreground", "radius.container"]
+}

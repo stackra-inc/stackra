@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e64bcddef7775201",
+    "hash": "5550346de5b6752d",
     "propsFiles": ["ui/src/react/date-time-picker/date-time-picker.props.ts"]
   },
   "importLine": "import { DateTimePicker } from \"@stackra/ui/react\";",
@@ -66,9 +66,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -90,6 +91,7 @@
           "type": "CalendarDateTime"
         },
         {
+          "default": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,
@@ -97,6 +99,7 @@
           "type": "12 | 24"
         },
         {
+          "default": "gregory",
           "description": "The calendar the day is shown in; defaults to `gregory`. The value stays Gregorian.",
           "name": "calendar",
           "required": false,
@@ -104,6 +107,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
+          "default": "the `ui` catalogue's phrase",
           "description": "The spoken name of the button that opens the calendar; defaults to the `ui` catalogue's phrase.",
           "name": "calendarButtonLabel",
           "required": false,
@@ -286,9 +290,10 @@
           "name": "pageBehavior",
           "required": false,
           "source": "react-aria",
-          "type": "\"single\" | \"visible\""
+          "type": "\"visible\" | \"single\""
         },
         {
+          "default": "today's date at midnight",
           "description": "A placeholder date that influences the format of the placeholder shown when no value is\nselected. Defaults to today's date at midnight.",
           "name": "placeholderValue",
           "required": false,
@@ -318,6 +323,7 @@
           "type": "boolean | (() => boolean)"
         },
         {
+          "default": "this is determined by the user's locale",
           "description": "Whether to always show leading zeros in the month, day, and hour fields.\nBy default, this is determined by the user's locale.",
           "name": "shouldForceLeadingZeros",
           "required": false,

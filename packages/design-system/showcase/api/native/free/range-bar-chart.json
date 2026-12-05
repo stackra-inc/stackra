@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1ae55dabf819e066",
+    "hash": "9bad45abd4b04ad1",
     "propsFiles": ["ui/src/native/range-bar-chart/range-bar-chart.props.ts"]
   },
   "importLine": "import { RangeBarChart } from \"@stackra/ui/native\";",
@@ -59,6 +59,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "vertical",
           "description": "`vertical` bars stand on the category axis (the default); `horizontal` bars lie along it.",
           "name": "orientation",
           "required": false,
@@ -66,13 +67,15 @@
           "type": "\"horizontal\" | \"vertical\""
         },
         {
+          "default": "the first step of the accent ramp",
           "description": "The bars' colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"danger\" | \"accent\" | \"success\" | \"warning\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+          "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
         },
         {
+          "default": "none",
           "description": "Which bar carries the colour while the rest stand back in its soft tone: `none` (the default), `latest` or an index.",
           "name": "emphasis",
           "required": false,
@@ -80,6 +83,7 @@
           "type": "ChartEmphasis"
         },
         {
+          "default": "240",
           "description": "The plot's height in pixels; 240 by default.",
           "name": "height",
           "required": false,
@@ -87,6 +91,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "Draws the value axis; on by default, since a floating bar is read against it.",
           "name": "showValueAxis",
           "required": false,
@@ -94,6 +99,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Shows the pointed or pressed row's range; on by default.",
           "name": "showTooltip",
           "required": false,

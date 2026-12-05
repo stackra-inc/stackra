@@ -1,0 +1,206 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/share-button/share-button.props.ts"]
+      },
+      "importLine": "import { ShareButton } from \"@stackra/ui/native\";",
+      "key": "free/share-button",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called once something was shared: `shared` through the system share sheet, `copied` when the browser has none and\nthe link was copied instead (web only). Never called when the person closes the sheet.",
+              "name": "onShare",
+              "required": false,
+              "source": "stackra",
+              "type": "(outcome: \"shared\" | \"copied\") => void"
+            }
+          ],
+          "name": "ShareButton",
+          "props": [
+            {
+              "description": "The link to share, for example a product page.",
+              "name": "url",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The title the share sheet shows, for example the product's name.",
+              "name": "title",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A line shared with the link, for example \"Look at this abaya\".",
+              "name": "text",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Share\"",
+              "description": "The button's words and accessible name. Defaults to the catalogue's \"Share\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to draw only the share icon, named by `label`.",
+              "name": "isIconOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "secondary",
+              "description": "The button's emphasis. Defaults to `secondary`, or `ghost` when icon only.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "md",
+              "description": "The button's size. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to show the button but refuse sharing.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the button.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/share-button/share-button.props.ts"]
+      },
+      "importLine": "import { ShareButton } from \"@stackra/ui/react\";",
+      "key": "free/share-button",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called once something was shared: `shared` through the system share sheet, `copied` when the browser has none and\nthe link was copied instead (web only). Never called when the person closes the sheet.",
+              "name": "onShare",
+              "required": false,
+              "source": "stackra",
+              "type": "(outcome: \"shared\" | \"copied\") => void"
+            }
+          ],
+          "name": "ShareButton",
+          "props": [
+            {
+              "description": "The link to share, for example a product page.",
+              "name": "url",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The title the share sheet shows, for example the product's name.",
+              "name": "title",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A line shared with the link, for example \"Look at this abaya\".",
+              "name": "text",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Share\"",
+              "description": "The button's words and accessible name. Defaults to the catalogue's \"Share\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to draw only the share icon, named by `label`.",
+              "name": "isIconOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "secondary",
+              "description": "The button's emphasis. Defaults to `secondary`, or `ghost` when icon only.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "md",
+              "description": "The button's size. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to show the button but refuse sharing.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the button.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "actions",
+  "description": "Opens the system share sheet with a link, or copies the link where there is none.",
+  "file": "components/share-button.json",
+  "guidance": {
+    "rtl": "The icon sits at the start in Arabic; the link keeps its own direction.",
+    "what": "A button that shares a link, a title and a line of text.",
+    "when": "On products, orders, invoices and pages people send to others."
+  },
+  "imports": {
+    "native": "import { ShareButton } from \"@stackra/ui/native\";",
+    "react": "import { ShareButton } from \"@stackra/ui/react\";"
+  },
+  "key": "free/share-button",
+  "keywords": ["share", "link", "social", "send", "copy link", "copy"],
+  "name": "ShareButton",
+  "parts": ["ShareButton"],
+  "platforms": ["react", "native"],
+  "related": ["free/copy-button", "free/button", "free/icon-button"],
+  "slug": "share-button",
+  "status": "new",
+  "title": "Share button",
+  "tokens": ["color.success", "color.focus"]
+}

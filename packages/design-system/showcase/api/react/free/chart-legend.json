@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fd67cfde101607d6",
+    "hash": "8304dab83e61491f",
     "propsFiles": ["ui/src/react/chart-legend/chart-legend.props.ts"]
   },
   "importLine": "import { ChartLegend } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
           "type": "readonly ChartSeries[]"
         },
         {
+          "default": "accent",
           "description": "The palette the chart's series take by position; `accent` by default.",
           "name": "palette",
           "required": false,

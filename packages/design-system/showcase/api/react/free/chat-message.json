@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6921c71667fad6bf",
+    "hash": "61c139f243d1b218",
     "propsFiles": ["ui/src/react/chat-message/chat-message.props.ts"]
   },
   "importLine": "import { ChatMessage } from \"@stackra/ui/react\";",
@@ -52,6 +52,7 @@
           "type": "boolean"
         },
         {
+          "default": "the catalogue's \"You\" or \"Assistant\"",
           "description": "The author's name read before the message. Defaults to the catalogue's \"You\" or \"Assistant\".",
           "name": "authorLabel",
           "required": false,

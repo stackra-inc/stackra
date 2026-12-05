@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4939dff09c5117a5",
+    "hash": "4cc3c45479db5e59",
     "heroDoc": "vendor/heroui/native/alert.json",
     "propsFiles": ["ui/src/native/system-banner/system-banner.props.ts"]
   },
@@ -21,6 +21,7 @@
       "name": "SystemBanner",
       "props": [
         {
+          "default": "true",
           "description": "True, the default, to draw a dismiss button.",
           "name": "isDismissible",
           "required": false,
@@ -28,6 +29,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Dismiss message\"",
           "description": "The dismiss button's accessible name; defaults to \"Dismiss message\".",
           "name": "dismissLabel",
           "required": false,
@@ -61,7 +63,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",
@@ -78,6 +80,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the alert surface.\n- `undefined` (default): renders `Alert.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Alert.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "18a5c3449bc02c91",
+    "hash": "5858b80ef8108f37",
     "heroDoc": "vendor/heroui/react/button-group.json",
     "propsFiles": ["ui/src/react/split-button/split-button.props.ts"]
   },
@@ -89,7 +89,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "md",
@@ -132,7 +132,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -140,7 +140,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",

@@ -1,0 +1,163 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/result/result.props.ts"]
+      },
+      "importLine": "import { Result } from \"@stackra/ui/native\";",
+      "key": "free/result",
+      "parts": [
+        {
+          "name": "Result",
+          "props": [
+            {
+              "description": "`success`, `error`, `info` or `pending` (a spinner, announced politely).",
+              "name": "status",
+              "required": true,
+              "source": "stackra",
+              "type": "\"success\" | \"info\" | \"error\" | \"pending\""
+            },
+            {
+              "description": "What is the matter, in a few words. Required: it is the heading a screen reader jumps to.",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "One or two sentences: why it is so, and what to do next.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "An icon in place of the reason's or kind's own, or `false` for none.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "false | IconSlot"
+            },
+            {
+              "description": "Buttons or links for the reader's next step, drawn under the description in a wrapping row.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The title's place in the document outline, 1 to 6, so the page keeps one outline wherever this sits.",
+              "name": "headingLevel",
+              "required": false,
+              "source": "stackra",
+              "type": "2 | 6 | 1 | 3 | 4 | 5"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/result/result.props.ts"]
+      },
+      "importLine": "import { Result } from \"@stackra/ui/react\";",
+      "key": "free/result",
+      "parts": [
+        {
+          "name": "Result",
+          "props": [
+            {
+              "description": "`success`, `error`, `info` or `pending` (a spinner, announced politely).",
+              "name": "status",
+              "required": true,
+              "source": "stackra",
+              "type": "\"success\" | \"info\" | \"error\" | \"pending\""
+            },
+            {
+              "description": "What is the matter, in a few words. Required: it is the heading a screen reader jumps to.",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "One or two sentences: why it is so, and what to do next.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "An icon in place of the reason's or kind's own, or `false` for none.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "false | IconSlot"
+            },
+            {
+              "description": "Buttons or links for the reader's next step, drawn under the description in a wrapping row.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The title's place in the document outline, 1 to 6, so the page keeps one outline wherever this sits.",
+              "name": "headingLevel",
+              "required": false,
+              "source": "stackra",
+              "type": "2 | 6 | 1 | 3 | 4 | 5"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "feedback_and_status",
+  "description": "The outcome after an action: success, error, info or pending, with the next steps.",
+  "file": "components/result.json",
+  "guidance": {
+    "rtl": "Text and actions centre the same way in Arabic; the icon never mirrors.",
+    "what": "A centred outcome with an icon, a title, a line and actions.",
+    "when": "Use it at the end of a flow or in place of a panel's content."
+  },
+  "imports": {
+    "native": "import { Result } from \"@stackra/ui/native\";",
+    "react": "import { Result } from \"@stackra/ui/react\";"
+  },
+  "key": "free/result",
+  "keywords": [
+    "result",
+    "success page",
+    "outcome",
+    "confirmation",
+    "done",
+    "failed",
+    "pending",
+    "success"
+  ],
+  "name": "Result",
+  "parts": ["Result"],
+  "platforms": ["react", "native"],
+  "related": ["free/empty-state", "free/error-state", "free/toast"],
+  "slug": "result",
+  "status": "new",
+  "title": "Result",
+  "tokens": ["color.success", "color.danger", "color.accent-soft"]
+}

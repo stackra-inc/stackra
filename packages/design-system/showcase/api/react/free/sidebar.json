@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b08ded38beab326f",
+    "hash": "3a690f7ca553dfdf",
     "propsFiles": [
       "ui/src/react/sidebar/sidebar-content.props.ts",
       "ui/src/react/sidebar/sidebar-footer.props.ts",
@@ -55,6 +55,7 @@
           "type": "readonly NavigationItem[]"
         },
         {
+          "default": "sidebar",
           "description": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
           "name": "variant",
           "required": false,
@@ -62,11 +63,12 @@
           "type": "\"sidebar\" | \"inset\" | \"floating\""
         },
         {
+          "default": "icon",
           "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
           "name": "collapsible",
           "required": false,
           "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"offcanvas\""
+          "type": "\"none\" | \"icon\" | \"offcanvas\""
         },
         {
           "description": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
@@ -125,6 +127,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "false",
           "description": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
           "name": "defaultMobileOpen",
           "required": false,
@@ -148,6 +151,7 @@
           "type": "string | false"
         },
         {
+          "default": "false",
           "description": "True to show a collapsed rail in full while the pointer rests on it, over the page. Defaults to false.",
           "name": "isExpandOnHover",
           "required": false,
@@ -155,6 +159,7 @@
           "type": "boolean"
         },
         {
+          "default": "false",
           "description": "True to let the user drag (or arrow-key) the rail to set the width. Defaults to false.",
           "name": "isResizable",
           "required": false,
@@ -169,6 +174,7 @@
           "type": "number"
         },
         {
+          "default": "256",
           "description": "The starting expanded width in pixels. Defaults to 256 (16 rem).",
           "name": "defaultWidth",
           "required": false,
@@ -176,6 +182,7 @@
           "type": "number"
         },
         {
+          "default": "208",
           "description": "The narrowest width a drag reaches, in pixels. Defaults to 208.",
           "name": "minWidth",
           "required": false,
@@ -183,6 +190,7 @@
           "type": "number"
         },
         {
+          "default": "400",
           "description": "The widest width a drag reaches, in pixels. Defaults to 400.",
           "name": "maxWidth",
           "required": false,
@@ -288,6 +296,7 @@
       "name": "Sidebar.Provider",
       "props": [
         {
+          "default": "false",
           "description": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
           "name": "defaultMobileOpen",
           "required": false,
@@ -311,6 +320,7 @@
           "type": "string | false"
         },
         {
+          "default": "false",
           "description": "True to show a collapsed rail in full while the pointer rests on it, over the page. Defaults to false.",
           "name": "isExpandOnHover",
           "required": false,
@@ -318,6 +328,7 @@
           "type": "boolean"
         },
         {
+          "default": "false",
           "description": "True to let the user drag (or arrow-key) the rail to set the width. Defaults to false.",
           "name": "isResizable",
           "required": false,
@@ -332,6 +343,7 @@
           "type": "number"
         },
         {
+          "default": "256",
           "description": "The starting expanded width in pixels. Defaults to 256 (16 rem).",
           "name": "defaultWidth",
           "required": false,
@@ -339,6 +351,7 @@
           "type": "number"
         },
         {
+          "default": "208",
           "description": "The narrowest width a drag reaches, in pixels. Defaults to 208.",
           "name": "minWidth",
           "required": false,
@@ -346,6 +359,7 @@
           "type": "number"
         },
         {
+          "default": "400",
           "description": "The widest width a drag reaches, in pixels. Defaults to 400.",
           "name": "maxWidth",
           "required": false,
@@ -360,6 +374,7 @@
           "type": "string"
         },
         {
+          "default": "sidebar",
           "description": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
           "name": "variant",
           "required": false,
@@ -367,11 +382,12 @@
           "type": "\"sidebar\" | \"inset\" | \"floating\""
         },
         {
+          "default": "icon",
           "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
           "name": "collapsible",
           "required": false,
           "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"offcanvas\""
+          "type": "\"none\" | \"icon\" | \"offcanvas\""
         },
         {
           "description": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
@@ -608,6 +624,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "false",
           "description": "True to let the heading fold the group away. Defaults to false. In the rail a group is always open.",
           "name": "isCollapsible",
           "required": false,
@@ -622,6 +639,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "The starting open state of a folding group. Defaults to true.",
           "name": "defaultOpen",
           "required": false,
@@ -830,6 +848,7 @@
           "type": "boolean"
         },
         {
+          "default": "false, and to true when one of them is active",
           "description": "The starting state of the nested entries. Defaults to false, and to true when one of them is active.",
           "name": "defaultOpen",
           "required": false,
@@ -905,6 +924,7 @@
       "name": "Sidebar.MenuSkeleton",
       "props": [
         {
+          "default": "true",
           "description": "False to leave out the icon placeholder. Defaults to true.",
           "name": "hasIcon",
           "required": false,
@@ -1220,7 +1240,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "True to fill the width of the parent instead of the width of the content.",
@@ -1237,6 +1257,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Clear search\"",
           "description": "The spoken name of the clear button, for example \"Clear the order search\". Defaults to \"Clear search\".",
           "name": "clearLabel",
           "required": false,
@@ -1332,7 +1353,7 @@
           "name": "aria-autocomplete",
           "required": false,
           "source": "react-aria",
-          "type": "\"list\" | \"none\" | \"inline\" | \"both\""
+          "type": "\"none\" | \"list\" | \"inline\" | \"both\""
         },
         {
           "description": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
@@ -1367,7 +1388,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Defines a string value that labels the current element.",
@@ -1417,7 +1438,7 @@
           "name": "enterKeyHint",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"send\" | \"enter\" | \"done\" | \"go\" | \"next\" | \"previous\""
+          "type": "\"search\" | \"send\" | \"done\" | \"enter\" | \"go\" | \"next\" | \"previous\""
         },
         {
           "description": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
@@ -1445,7 +1466,7 @@
           "name": "inputMode",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"text\" | \"none\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\""
+          "type": "\"none\" | \"search\" | \"text\" | \"email\" | \"tel\" | \"url\" | \"numeric\" | \"decimal\""
         },
         {
           "description": "The maximum number of characters supported by the input. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefmaxlength).",
@@ -1509,7 +1530,7 @@
           "name": "type",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"text\" | (string & {}) | \"tel\" | \"url\" | \"email\" | \"password\""
+          "type": "\"search\" | (string & {}) | \"text\" | \"email\" | \"password\" | \"tel\" | \"url\""
         },
         {
           "description": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
@@ -1714,28 +1735,6 @@
           "type": "IconSlot"
         },
         {
-          "default": "primary",
-          "description": "The emphasis and colour of the button. Defaults to `primary`.",
-          "name": "variant",
-          "required": false,
-          "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
-        },
-        {
-          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",
-          "name": "isLoading",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
           "default": "md",
           "description": "The height, padding and text size. Defaults to `md`.",
           "name": "size",
@@ -1751,6 +1750,28 @@
           "type": "HTMLAttributeAnchorTarget"
         },
         {
+          "description": "Where it goes: the button is drawn as a link (`<a href>`) that navigates through the nearest `RouterProvider`.\nA disabled or loading one stays a button, which leaves the tab order.",
+          "name": "href",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "default": "primary",
+          "description": "The emphasis and colour of the button. Defaults to `primary`.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+        },
+        {
           "default": "default",
           "description": "The corner: the theme's own (`default`) or a full pill (`pill`). Defaults to `default`.",
           "name": "shape",
@@ -1759,18 +1780,11 @@
           "type": "\"default\" | \"pill\""
         },
         {
-          "description": "Where it goes: the button is drawn as a link (`<a href>`) that navigates through the nearest `RouterProvider`.\nA disabled or loading one stays a button, which leaves the tab order.",
-          "name": "href",
+          "description": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",
+          "name": "isLoading",
           "required": false,
           "source": "stackra",
-          "type": "string"
-        },
-        {
-          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
-          "name": "action",
-          "required": false,
-          "source": "stackra",
-          "type": "ShortcutAction"
+          "type": "boolean"
         },
         {
           "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
@@ -1788,6 +1802,13 @@
           "type": "string"
         },
         {
+          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "ShortcutAction"
+        },
+        {
           "description": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
           "name": "aria-controls",
           "required": false,
@@ -1799,7 +1820,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -1834,7 +1855,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

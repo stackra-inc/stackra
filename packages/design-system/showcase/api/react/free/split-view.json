@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "82d59f20817c5088",
+    "hash": "1c97d4eec71adbbe",
     "propsFiles": ["ui/src/react/split-view/split-view.props.ts"]
   },
   "importLine": "import { SplitView } from \"@stackra/ui/react\";",
@@ -54,6 +54,7 @@
           "type": "string"
         },
         {
+          "default": "320",
           "description": "The list pane's width when side by side, in points or CSS pixels. Defaults to 320.",
           "name": "primaryWidth",
           "required": false,
@@ -68,6 +69,7 @@
           "type": "boolean"
         },
         {
+          "default": "240",
           "description": "The narrowest list pane a resize reaches, in pixels. Defaults to 240.",
           "name": "minPrimaryWidth",
           "required": false,
@@ -75,6 +77,7 @@
           "type": "number"
         },
         {
+          "default": "560",
           "description": "The widest list pane a resize reaches, in pixels. Defaults to 560.",
           "name": "maxPrimaryWidth",
           "required": false,

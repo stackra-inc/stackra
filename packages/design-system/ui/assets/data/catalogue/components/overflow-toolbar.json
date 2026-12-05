@@ -1,0 +1,313 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/overflow-toolbar/overflow-toolbar.props.ts"]
+      },
+      "importLine": "import { OverflowToolbar } from \"@stackra/ui/native\";",
+      "key": "free/overflow-toolbar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the key of every action chosen, as a button or from the menu, after the action's own `onPress`.",
+              "name": "onAction",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "OverflowToolbar",
+          "props": [
+            {
+              "description": "The toolbar's accessible name, for example \"Order actions\".",
+              "name": "label",
+              "replaces": "accessibilityLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The actions in priority order: the first ones stay, the last ones overflow first.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Omit<MenuLeafItem, \"href\">[]"
+            },
+            {
+              "description": "The accessible name of the \"more\" button and its menu, for example \"More order actions\".",
+              "name": "moreLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "tertiary",
+              "description": "The emphasis of every shown button. Defaults to `tertiary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "md",
+              "description": "The size of every button. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/overflow-toolbar/overflow-toolbar.props.ts"]
+      },
+      "importLine": "import { OverflowToolbar } from \"@stackra/ui/react\";",
+      "key": "free/overflow-toolbar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the key of every action chosen, as a button or from the menu, after the action's own `onPress`.",
+              "name": "onAction",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "extends": "Toolbar",
+          "name": "OverflowToolbar",
+          "props": [
+            {
+              "description": "The toolbar's accessible name, for example \"Order actions\".",
+              "name": "label",
+              "replaces": "aria-label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The actions in priority order: the first ones stay, the last ones overflow first.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Omit<MenuLeafItem, \"href\">[]"
+            },
+            {
+              "description": "The accessible name of the \"more\" button and its menu, for example \"More order actions\".",
+              "name": "moreLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "tertiary",
+              "description": "The emphasis of every shown button. Defaults to `tertiary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "md",
+              "description": "The size of every button. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ],
+          "renderProps": [
+            {
+              "description": "The current orientation of the toolbar",
+              "name": "orientation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"horizontal\" | \"vertical\""
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Base container",
+          "name": ".toolbar"
+        },
+        {
+          "description": "Horizontal orientation (default)",
+          "name": ".toolbar--horizontal"
+        },
+        {
+          "description": "Vertical orientation",
+          "name": ".toolbar--vertical"
+        },
+        {
+          "description": "Attached variant with surface background and full rounding",
+          "name": ".toolbar--attached"
+        }
+      ]
+    }
+  },
+  "category": "actions",
+  "description": "A row of actions that moves what does not fit into a more menu.",
+  "file": "components/overflow-toolbar.json",
+  "guidance": {
+    "rtl": "The row fills from the start edge and the More menu sits at the end.",
+    "what": "A toolbar that moves what does not fit into a More menu.",
+    "when": "Use it above editors, records and tables with more actions than room."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/toolbar"
+  },
+  "imports": {
+    "native": "import { OverflowToolbar } from \"@stackra/ui/native\";",
+    "react": "import { OverflowToolbar } from \"@stackra/ui/react\";"
+  },
+  "key": "free/overflow-toolbar",
+  "keywords": ["toolbar", "overflow", "more actions", "responsive"],
+  "name": "OverflowToolbar",
+  "parts": ["OverflowToolbar"],
+  "platforms": ["react", "native"],
+  "related": ["free/action-menu", "free/button", "free/bulk-action-bar"],
+  "slug": "overflow-toolbar",
+  "title": "Overflow toolbar",
+  "tokens": ["color.accent", "radius.field", "motion.duration"]
+}

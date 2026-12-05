@@ -1,0 +1,800 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/combo-box/combo-box.props.ts"]
+      },
+      "importLine": "import { ComboBox } from \"@stackra/ui/native\";",
+      "key": "free/combo-box",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the text each time the user types, which is where an async ComboBox starts its search.",
+              "name": "onInputChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(text: string) => void"
+            },
+            {
+              "description": "Called when the user scrolls to the end of the list, to fetch the next page of choices.",
+              "name": "onLoadMore",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "replaces": "onValueChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string | null) => void"
+            },
+            {
+              "description": "Callback fired when the select open state changes",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "heroui",
+              "type": "(open: boolean) => void"
+            }
+          ],
+          "name": "ComboBox",
+          "props": [
+            {
+              "default": "This",
+              "description": "One choice at a time. This is the default.",
+              "name": "selectionMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"single\""
+            },
+            {
+              "description": "The choices that match the text; with `isServerFiltered` the app narrows them as the text changes.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SelectItem[]"
+            },
+            {
+              "description": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
+              "name": "placeholder",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to fill the width of the parent instead of the width of the content.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The text typed to filter the list, for a controlled search box; pair it with `onInputChange`.",
+              "name": "inputValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True when the app has already narrowed `items` to the text, so the field shows them all and filters nothing.",
+              "name": "isServerFiltered",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True while items load: a spinner shows under the list.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The spoken name of the spinner while items load, for example \"Loading more countries\"; without it the spinner is silent.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "What the list says when no choice matches, for example \"No results\"; without it the list stays closed.",
+              "name": "emptyMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Animation configuration for select root\n- `\"disable-all\"`: Disable all animations including children\n- `false` or `\"disabled\"`: Disable only root animations\n- `true` or `undefined`: Use default animations",
+              "name": "animation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"disable-all\""
+            },
+            {
+              "description": "",
+              "name": "asChild",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "Additional CSS classes for the select root",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "The open state of the select when initially rendered (uncontrolled)",
+              "name": "isDefaultOpen",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "The controlled open state of the select",
+              "name": "isOpen",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "default": "'popover'",
+              "description": "Presentation mode for the select content\n- 'popover': Default floating popover with positioning\n- 'bottom-sheet': Bottom sheet modal presentation\n- 'dialog': Modal dialog presentation",
+              "name": "presentation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"popover\" | \"dialog\" | \"bottom-sheet\""
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/combo-box/combo-box.props.ts"]
+      },
+      "importLine": "import { ComboBox } from \"@stackra/ui/react\";",
+      "key": "free/combo-box",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the text each time the user types, which is where an async ComboBox starts its search.",
+              "name": "onInputChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(text: string) => void"
+            },
+            {
+              "description": "Called when the user scrolls to the end of the list, to fetch the next page of choices.",
+              "name": "onLoadMore",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string | null) => void"
+            },
+            {
+              "description": "Handler called when the open state changes",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "heroui",
+              "type": "(isOpen: boolean, menuTrigger?: MenuTriggerAction | undefined) => void"
+            },
+            {
+              "deprecated": "deprecated",
+              "description": "Handler called when the selection changes",
+              "name": "onSelectionChange",
+              "required": false,
+              "source": "heroui",
+              "type": "(key: Key | null) => void"
+            },
+            {
+              "description": "Handler that is called when the element loses focus.",
+              "name": "onBlur",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<HTMLInputElement, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element receives focus.",
+              "name": "onFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<HTMLInputElement, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element's focus status changes.",
+              "name": "onFocusChange",
+              "required": false,
+              "source": "react-aria",
+              "type": "(isFocused: boolean) => void"
+            },
+            {
+              "description": "Handler that is called when a key is pressed.",
+              "name": "onKeyDown",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a key is released.",
+              "name": "onKeyUp",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            }
+          ],
+          "extends": "ComboBox",
+          "name": "ComboBox",
+          "props": [
+            {
+              "default": "This",
+              "description": "One choice at a time. This is the default.",
+              "name": "selectionMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"single\""
+            },
+            {
+              "description": "The choices that match the text; with `isServerFiltered` the app narrows them as the text changes.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SelectItem[]"
+            },
+            {
+              "description": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
+              "name": "placeholder",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to fill the width of the parent instead of the width of the content.",
+              "name": "isFullWidth",
+              "replaces": "fullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The text typed to filter the list, for a controlled search box; pair it with `onInputChange`.",
+              "name": "inputValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True when the app has already narrowed `items` to the text, so the field shows them all and filters nothing.",
+              "name": "isServerFiltered",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True while items load: a spinner shows under the list.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The spoken name of the spinner while items load, for example \"Loading more countries\"; without it the spinner is silent.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "What the list says when no choice matches, for example \"No results\"; without it the list stays closed.",
+              "name": "emptyMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Whether the ComboBox allows custom values not in the list",
+              "name": "allowsCustomValue",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether the ComboBox allows an empty collection",
+              "name": "allowsEmptyCollection",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether the element should receive focus on render",
+              "name": "autoFocus",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "default": "'react-aria-ComboBox'",
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "ClassNameOrFunction<ComboBoxRenderProps>"
+            },
+            {
+              "description": "Default input value (uncontrolled)",
+              "name": "defaultInputValue",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "deprecated": "deprecated",
+              "description": "Default selected key (uncontrolled)",
+              "name": "defaultSelectedKey",
+              "required": false,
+              "source": "heroui",
+              "type": "Key | null"
+            },
+            {
+              "description": "Keys of disabled items",
+              "name": "disabledKeys",
+              "required": false,
+              "source": "heroui",
+              "type": "Iterable<Key>"
+            },
+            {
+              "description": "The id of a `<form>` element to associate the input with",
+              "name": "form",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "default": "'key'",
+              "description": "Whether the text or key of the selected item is submitted as part of an HTML form. When `allowsCustomValue` is `true`, this option does not apply and the text is always submitted",
+              "name": "formValue",
+              "required": false,
+              "source": "heroui",
+              "type": "\"key\" | \"text\""
+            },
+            {
+              "default": "'input'",
+              "description": "The interaction required to display the ComboBox menu",
+              "name": "menuTrigger",
+              "required": false,
+              "source": "heroui",
+              "type": "\"focus\" | \"input\" | \"manual\""
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.",
+              "name": "render",
+              "required": false,
+              "source": "heroui",
+              "type": "DOMRenderFunction<\"div\", ComboBoxRenderProps>"
+            },
+            {
+              "deprecated": "deprecated",
+              "description": "Current selected key (controlled)",
+              "name": "selectedKey",
+              "required": false,
+              "source": "heroui",
+              "type": "Key | null"
+            },
+            {
+              "description": "Whether keyboard navigation is circular",
+              "name": "shouldFocusWrap",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "A function that returns an error message if a given value is invalid. Validation errors are displayed to the user when the form is submitted if `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid` prop instead",
+              "name": "validate",
+              "required": false,
+              "source": "heroui",
+              "type": "(value: ComboBoxValidationValue<\"single\">) => true | ValidationError | null"
+            },
+            {
+              "default": "'native'",
+              "description": "Whether to use native HTML form validation to prevent form submission when the value is missing or invalid, or mark the field as required or invalid via ARIA",
+              "name": "validationBehavior",
+              "required": false,
+              "source": "heroui",
+              "type": "\"native\" | \"aria\""
+            },
+            {
+              "default": "\"primary\"",
+              "description": "The variant of the combo box.",
+              "name": "variant",
+              "required": false,
+              "source": "heroui",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Defines a string value that labels the current element.",
+              "name": "aria-label",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that labels the current element.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The list of ComboBox items (uncontrolled).",
+              "name": "defaultItems",
+              "required": false,
+              "source": "react-aria",
+              "type": "Iterable<SelectItem>"
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+              "name": "slot",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | null"
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "StyleOrFunction<ComboBoxRenderProps>"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Base ComboBox container",
+          "name": ".combo-box"
+        },
+        {
+          "description": "Container for the input and trigger button",
+          "name": ".combo-box__input-group"
+        },
+        {
+          "description": "The button that triggers the popover",
+          "name": ".combo-box__trigger"
+        },
+        {
+          "description": "The popover container",
+          "name": ".combo-box__popover"
+        },
+        {
+          "description": "Invalid state",
+          "name": ".combo-box[data-invalid=\"true\"]"
+        },
+        {
+          "description": "Disabled ComboBox state",
+          "name": ".combo-box[data-disabled=\"true\"]"
+        },
+        {
+          "description": "Focused trigger state",
+          "name": ".combo-box__trigger[data-focus-visible=\"true\"]"
+        },
+        {
+          "description": "Disabled trigger state",
+          "name": ".combo-box__trigger[data-disabled=\"true\"]"
+        },
+        {
+          "description": "Open trigger state",
+          "name": ".combo-box__trigger[data-open=\"true\"]"
+        }
+      ]
+    }
+  },
+  "category": "selection",
+  "description": "A text field with a list of suggestions to choose from.",
+  "file": "components/combo-box.json",
+  "guidance": {
+    "rtl": "The trigger sits at the end; typed Arabic filters correctly.",
+    "what": "A text field with suggestions.",
+    "when": "Use it for long lists people search rather than scroll."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/combo-box"
+  },
+  "imports": {
+    "native": "import { ComboBox } from \"@stackra/ui/native\";",
+    "react": "import { ComboBox } from \"@stackra/ui/react\";"
+  },
+  "key": "free/combo-box",
+  "keywords": ["autocomplete", "typeahead", "search select"],
+  "name": "ComboBox",
+  "parts": ["ComboBox"],
+  "platforms": ["react", "native"],
+  "related": ["free/checkbox-group", "free/entity-picker", "free/checkbox"],
+  "slug": "combo-box",
+  "title": "Combo box",
+  "tokens": ["color.accent", "radius.field", "color.focus"]
+}

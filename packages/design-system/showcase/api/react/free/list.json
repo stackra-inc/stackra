@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2630a1427651d603",
+    "hash": "05e5e1ba6cd4f0a3",
     "heroDoc": "vendor/heroui/react/list-box.json",
     "propsFiles": ["ui/src/react/list/list-item.props.ts", "ui/src/react/list/list.props.ts"]
   },
@@ -50,6 +50,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "The rows fade in and rise into place as one block when the list mounts, inside the list's surface (`Reveal`, ADR 0329). Defaults\nto on; off, or under reduced motion, they show at once.",
           "name": "isAnimated",
           "required": false,
@@ -90,7 +91,7 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
@@ -227,6 +228,7 @@
           "type": "boolean"
         },
         {
+          "default": "the title text",
           "description": "The accessible name when the title is not a string; also what type-ahead matches. Defaults to the title text.",
           "name": "label",
           "required": false,

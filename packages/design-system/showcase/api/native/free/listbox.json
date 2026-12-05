@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3fa6a908daed22b8",
+    "hash": "c4b24a3ab7b8f92e",
     "propsFiles": ["ui/src/native/listbox/listbox.props.ts"]
   },
   "importLine": "import { Listbox } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "readonly ListboxSection[]"
         },
         {
+          "default": "single",
           "description": "`single` (the default) or `multiple`.",
           "name": "selectionMode",
           "required": false,

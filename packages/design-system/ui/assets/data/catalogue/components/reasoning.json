@@ -1,0 +1,160 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/reasoning/reasoning.props.ts"]
+      },
+      "importLine": "import { Reasoning } from \"@stackra/ui/native\";",
+      "key": "free/reasoning",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new state each time the trace opens or closes.",
+              "name": "onExpandedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isExpanded: boolean) => void"
+            }
+          ],
+          "name": "Reasoning",
+          "props": [
+            {
+              "description": "The steps, in order.",
+              "name": "steps",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ReasoningStep[]"
+            },
+            {
+              "default": "\"Thinking…\" while streaming, else \"Reasoning\"",
+              "description": "The trigger's words, such as \"Thought for 4s\". Defaults to \"Thinking…\" while streaming, else \"Reasoning\".",
+              "name": "summary",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True while the reasoning runs: the trigger shimmers.",
+              "name": "isStreaming",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True while open, for a controlled trace; pair it with `onExpandedChange`.",
+              "name": "isExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to start open, for an uncontrolled trace.",
+              "name": "defaultExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/reasoning/reasoning.props.ts"]
+      },
+      "importLine": "import { Reasoning } from \"@stackra/ui/react\";",
+      "key": "free/reasoning",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new state each time the trace opens or closes.",
+              "name": "onExpandedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isExpanded: boolean) => void"
+            }
+          ],
+          "name": "Reasoning",
+          "props": [
+            {
+              "description": "The steps, in order.",
+              "name": "steps",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ReasoningStep[]"
+            },
+            {
+              "default": "\"Thinking…\" while streaming, else \"Reasoning\"",
+              "description": "The trigger's words, such as \"Thought for 4s\". Defaults to \"Thinking…\" while streaming, else \"Reasoning\".",
+              "name": "summary",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True while the reasoning runs: the trigger shimmers.",
+              "name": "isStreaming",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True while open, for a controlled trace; pair it with `onExpandedChange`.",
+              "name": "isExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to start open, for an uncontrolled trace.",
+              "name": "defaultExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "The assistant's steps behind a quiet \"Thought for 4s\" toggle that shimmers while it runs.",
+  "file": "components/reasoning.json",
+  "guidance": {
+    "rtl": "The step line runs down the right side in Arabic.",
+    "what": "A folded list of the steps an assistant took.",
+    "when": "Use it above an answer that came from reasoning or tool calls."
+  },
+  "imports": {
+    "native": "import { Reasoning } from \"@stackra/ui/native\";",
+    "react": "import { Reasoning } from \"@stackra/ui/react\";"
+  },
+  "key": "free/reasoning",
+  "keywords": ["ai", "reasoning", "chain of thought", "agent steps", "thinking", "trace"],
+  "name": "Reasoning",
+  "parts": ["Reasoning"],
+  "platforms": ["react", "native"],
+  "related": ["free/chat-message", "free/shimmer", "free/disclosure"],
+  "slug": "reasoning",
+  "status": "new",
+  "title": "Reasoning",
+  "tokens": ["color.muted", "color.separator", "motion.duration"]
+}

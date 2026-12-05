@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6548b2cae57b0f56",
+    "hash": "e8ed4cadd6851835",
     "propsFiles": ["ui/src/native/model-picker/model-picker.props.ts"]
   },
   "importLine": "import { ModelPicker } from \"@stackra/ui/native\";",
@@ -40,6 +40,7 @@
           "type": "string | null"
         },
         {
+          "default": "the catalogue's \"Model\"",
           "description": "The field's name. Defaults to the catalogue's \"Model\".",
           "name": "label",
           "required": false,
@@ -47,6 +48,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "False to hide the label (it still names the field), for a compact picker in a composer. Defaults to true.",
           "name": "isLabelVisible",
           "required": false,

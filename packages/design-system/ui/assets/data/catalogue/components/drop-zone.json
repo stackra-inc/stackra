@@ -1,0 +1,216 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/drop-zone/drop-zone.props.ts"]
+      },
+      "importLine": "import { DropZone } from \"@stackra/ui/native\";",
+      "key": "free/drop-zone",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the files picked.",
+              "name": "onSelect",
+              "required": false,
+              "source": "stackra",
+              "type": "(files: readonly PickedFile[]) => void"
+            },
+            {
+              "description": "With `showPreviews`, called with every file the zone now holds, after a file is taken or removed.",
+              "name": "onFilesChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(files: readonly PickedFile[]) => void"
+            }
+          ],
+          "name": "DropZone",
+          "props": [
+            {
+              "default": "the `ui` catalogue's phrase",
+              "description": "The headline in the zone; defaults to the `ui` catalogue's phrase.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A line under it, for example the accepted types and size.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The MIME types or extensions accepted; all when empty.",
+              "name": "acceptedFileTypes",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "True to take more than one file.",
+              "name": "allowsMultiple",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse drops and picks.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to add a \"Take a photo\" button beside the file button (the camera on a phone, the webcam picker on web).",
+              "name": "allowsCamera",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Web: true to take files pasted anywhere on the page (a copied screenshot), not only while the zone has focus;\na paste into a text field is left to that field. Native has no file clipboard and ignores it.",
+              "name": "allowsPaste",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to keep the files taken and list them under the zone, an image as its thumbnail, each with a remove button.",
+              "name": "showPreviews",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/drop-zone/drop-zone.props.ts"]
+      },
+      "importLine": "import { DropZone } from \"@stackra/ui/react\";",
+      "key": "free/drop-zone",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the files dropped or picked.",
+              "name": "onSelect",
+              "required": false,
+              "source": "stackra",
+              "type": "(files: readonly File[]) => void"
+            },
+            {
+              "description": "With `showPreviews`, called with every file the zone now holds, after a file is taken or removed.",
+              "name": "onFilesChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(files: readonly File[]) => void"
+            }
+          ],
+          "name": "DropZone",
+          "props": [
+            {
+              "default": "the `ui` catalogue's phrase",
+              "description": "The headline in the zone; defaults to the `ui` catalogue's phrase.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A line under it, for example the accepted types and size.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The MIME types or extensions accepted; all when empty.",
+              "name": "acceptedFileTypes",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "True to take more than one file.",
+              "name": "allowsMultiple",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse drops and picks.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to add a \"Take a photo\" button beside the file button (the camera on a phone, the webcam picker on web).",
+              "name": "allowsCamera",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Web: true to take files pasted anywhere on the page (a copied screenshot), not only while the zone has focus;\na paste into a text field is left to that field. Native has no file clipboard and ignores it.",
+              "name": "allowsPaste",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to keep the files taken and list them under the zone, an image as its thumbnail, each with a remove button.",
+              "name": "showPreviews",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "A place to drop, paste, pick or photograph files, with previews.",
+  "file": "components/drop-zone.json",
+  "guidance": {
+    "rtl": "The icon and text centre the same in Arabic; file names keep their own direction.",
+    "what": "An area that accepts dropped, pasted, picked or photographed files.",
+    "when": "Use it wherever people attach invoices, images or spreadsheets."
+  },
+  "imports": {
+    "native": "import { DropZone } from \"@stackra/ui/native\";",
+    "react": "import { DropZone } from \"@stackra/ui/react\";"
+  },
+  "key": "free/drop-zone",
+  "keywords": ["upload", "files", "drag", "drop", "paste", "camera", "preview"],
+  "name": "DropZone",
+  "parts": ["DropZone"],
+  "platforms": ["react", "native"],
+  "related": ["free/file-trigger", "free/attachment-card"],
+  "slug": "drop-zone",
+  "status": "new",
+  "title": "Drop zone",
+  "tokens": ["color.accent-soft", "radius.surface"]
+}

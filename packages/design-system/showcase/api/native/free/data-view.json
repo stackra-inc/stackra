@@ -1,7 +1,10 @@
 {
   "generatedFrom": {
-    "hash": "ad4b0fbe67d37d8e",
-    "propsFiles": ["ui/src/native/data-view/data-view.props.ts"]
+    "hash": "395f84c055b0f540",
+    "propsFiles": [
+      "ui/src/native/data-view/data-view.props.ts",
+      "ui/src/native/saved-views/saved-views.props.ts"
+    ]
   },
   "importLine": "import { DataView } from \"@stackra/ui/native\";",
   "key": "free/data-view",
@@ -30,6 +33,7 @@
           "type": "(view: CollectionView) => void"
         },
         {
+          "default": "the engine's own refresh in server mode, and no Refresh otherwise",
           "description": "Fetches the rows again; defaults to the engine's own refresh in server mode, and no Refresh otherwise.",
           "name": "onRefresh",
           "required": false,
@@ -54,13 +58,15 @@
           "type": "CollectionController<TItem>"
         },
         {
+          "default": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
           "description": "The views offered by the switcher, in order. Defaults to table, list and cards, with grid when `onGridSave` is\ngiven (web) and board when `board` is (web); native offers list and cards.",
           "name": "layouts",
           "required": false,
           "source": "stackra",
-          "type": "readonly (\"table\" | \"list\" | \"grid\" | \"cards\" | \"board\")[]"
+          "type": "readonly (\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\")[]"
         },
         {
+          "default": "list",
           "description": "The view a phone opens on when the engine was never switched: `list` (the default) or `cards`.",
           "name": "phoneLayout",
           "required": false,
@@ -108,9 +114,10 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
+          "default": "the engine's",
           "description": "The export dialog's options; given, the toolbar has Export. The counts default to the engine's.",
           "name": "exportOptions",
           "required": false,
@@ -125,6 +132,7 @@
           "type": "Omit<ImportDialogContractProps, \"trigger\">"
         },
         {
+          "default": "true on web",
           "description": "False to leave out the full-screen button. Defaults to true on web.",
           "name": "hasFullscreen",
           "required": false,
@@ -136,7 +144,7 @@
           "name": "renderLayout",
           "required": false,
           "source": "stackra",
-          "type": "Partial<Record<\"table\" | \"list\" | \"grid\" | \"cards\" | \"board\", () => ReactNode>>"
+          "type": "Partial<Record<\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\", () => ReactNode>>"
         },
         {
           "description": "What shows when there are no rows at all.",
@@ -246,8 +254,132 @@
       ]
     },
     {
+      "events": [
+        {
+          "description": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
+          "name": "onShareView",
+          "required": false,
+          "source": "stackra",
+          "type": "(view: CollectionView) => void"
+        }
+      ],
       "name": "SavedViews",
-      "props": []
+      "props": [
+        {
+          "description": "The engine whose views are listed and changed.",
+          "name": "collection",
+          "required": true,
+          "source": "stackra",
+          "type": "CollectionController<TItem>"
+        },
+        {
+          "default": "the `ui` catalogue's \"Views\"",
+          "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "default": "menu",
+          "description": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only).",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"menu\" | \"tabs\" | \"chips\""
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
     }
   ],
   "platform": "native"

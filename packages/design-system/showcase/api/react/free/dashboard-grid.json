@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f1a64652719ecdc9",
+    "hash": "08ab6af815287f3b",
     "propsFiles": ["ui/src/react/dashboard-grid/dashboard-grid.props.ts"]
   },
   "importLine": "import { DashboardGrid } from \"@stackra/ui/react\";",
@@ -61,6 +61,7 @@
           "type": "DashboardLayoutPort"
         },
         {
+          "default": "false",
           "description": "Shows each tile's drag handle, move and size controls (web; native lists the tiles by name to reorder). Off by default.",
           "name": "isEditing",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cd978c31fd26d29b",
+    "hash": "7f0318a3e402af92",
     "propsFiles": [
       "ui/src/native/badge/badge-anchor.props.ts",
       "ui/src/native/badge/badge.props.ts"
@@ -26,7 +26,7 @@
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "default": "primary",
@@ -34,7 +34,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\" | \"soft\""
+          "type": "\"primary\" | \"secondary\" | \"soft\""
         },
         {
           "default": "md",
@@ -49,7 +49,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top-end\" | \"top-start\" | \"bottom-end\" | \"bottom-start\""
+          "type": "\"bottom-end\" | \"bottom-start\" | \"top-end\" | \"top-start\""
         },
         {
           "description": "What assistive technology says, for example \"3 unread\"; without it the badge is hidden from it.",
@@ -74,6 +74,7 @@
           "type": "\"disable-all\""
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the chip surface.\n- `undefined` (default): renders `Chip.Background` for the combinations\n  whose background uses the default color (secondary variant, or\n  primary / soft variants with `color=\"default\"`) when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Chip.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

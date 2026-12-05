@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a8b79ff050eaa6d4",
+    "hash": "9f86c6278514ac11",
     "propsFiles": ["ui/src/react/quantity-stepper/quantity-stepper.props.ts"]
   },
   "importLine": "import { QuantityStepper } from \"@stackra/ui/react\";",
@@ -41,6 +41,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The lowest count. Defaults to 0.",
           "name": "minValue",
           "required": false,
@@ -55,6 +56,7 @@
           "type": "number"
         },
         {
+          "default": "1",
           "description": "How much one press changes the count. Defaults to 1.",
           "name": "step",
           "required": false,
@@ -69,6 +71,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Increase\"",
           "description": "The accessible name of plus. Defaults to the catalogue's \"Increase\".",
           "name": "incrementLabel",
           "required": false,
@@ -76,6 +79,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Decrease\"",
           "description": "The accessible name of minus. Defaults to the catalogue's \"Decrease\".",
           "name": "decrementLabel",
           "required": false,
@@ -83,6 +87,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Remove\"",
           "description": "The accessible name of minus while it removes. Defaults to the catalogue's \"Remove\".",
           "name": "removeLabel",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6a7b529d67466199",
+    "hash": "1b116b25d23f7bcc",
     "propsFiles": ["ui/src/react/task-tray/task-tray.props.ts"]
   },
   "importLine": "import { TaskTray } from \"@stackra/ui/react\";",
@@ -54,6 +54,7 @@
           "type": "readonly TaskTrayTask[]"
         },
         {
+          "default": "the catalogue's \"Background tasks\"",
           "description": "The tray's name; defaults to the catalogue's \"Background tasks\".",
           "name": "label",
           "required": false,
@@ -68,6 +69,7 @@
           "type": "boolean"
         },
         {
+          "default": "false",
           "description": "Folded at the start, for an uncontrolled tray. Defaults to false.",
           "name": "defaultCollapsed",
           "required": false,
@@ -75,6 +77,7 @@
           "type": "boolean"
         },
         {
+          "default": "docked",
           "description": "`docked` (the default) pins it to the bottom end corner of the screen; `inline` leaves it in the flow.",
           "name": "placement",
           "required": false,

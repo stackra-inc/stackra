@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bcedf3a1fa3f91bc",
+    "hash": "4386ea6b3f14f9e5",
     "propsFiles": ["ui/src/native/checkbox-button-group/checkbox-button-group.props.ts"]
   },
   "importLine": "import { CheckboxButtonGroup } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
           "type": "readonly ChoiceItem[]"
         },
         {
+          "default": "vertical",
           "description": "`vertical` (the default) stacks the cards; `horizontal` puts them side by side and wraps.",
           "name": "orientation",
           "required": false,

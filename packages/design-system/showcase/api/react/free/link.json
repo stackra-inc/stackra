@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1322d4877149e3b5",
+    "hash": "9734a6cc0e360a2c",
     "heroDoc": "vendor/heroui/react/link.json",
     "propsFiles": ["ui/src/react/link/link.props.ts"]
   },
@@ -126,6 +126,7 @@
           "type": "string"
         },
         {
+          "default": "false",
           "description": "Whether the link is inert: not focusable, not pressable, announced as disabled. Defaults to false.",
           "name": "isDisabled",
           "required": false,
@@ -145,7 +146,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "When the underline shows: `always` (default; required inside running text) or `hover` (standalone links).",
@@ -163,6 +164,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's phrase in the active locale",
           "description": "What assistive technology hears for an external link. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "externalLabel",
           "required": false,
@@ -218,7 +220,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",

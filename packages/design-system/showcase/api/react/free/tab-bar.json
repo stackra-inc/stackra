@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "141f8f0c09f88d31",
+    "hash": "35d1366cb4c37f15",
     "propsFiles": ["ui/src/react/tab-bar/tab-bar.props.ts"]
   },
   "importLine": "import { TabBar } from \"@stackra/ui/react\";",
@@ -24,13 +24,15 @@
           "type": "string"
         },
         {
+          "default": "fixed",
           "description": "`fixed` (the default) pins it to the bottom of the viewport on small screens; `static` keeps it in the flow.",
           "name": "position",
           "required": false,
           "source": "stackra",
-          "type": "\"fixed\" | \"static\""
+          "type": "\"static\" | \"fixed\""
         },
         {
+          "default": "floating",
           "description": "`floating` (the default) is a pill clear of the screen edges, the current tab on a lozenge; `docked` is the\nfull-width bar with a top rule. Web only: the native TabBar takes no variant.",
           "name": "variant",
           "required": false,

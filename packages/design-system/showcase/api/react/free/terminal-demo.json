@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "aa3d50744c673cf5",
+    "hash": "912f2ea55c8ad998",
     "propsFiles": ["ui/src/react/terminal-demo/terminal-demo.props.ts"]
   },
   "importLine": "import { TerminalDemo } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "string"
         },
         {
+          "default": "\"Try it\"",
           "description": "The mono label in the top bar, and the region's spoken name. Defaults to \"Try it\".",
           "name": "label",
           "required": false,
@@ -38,13 +39,15 @@
           "type": "ReactNode"
         },
         {
+          "default": "view",
           "description": "When the session plays: once it scrolls into view (the default), at once, or `never` (the last frame only).",
           "name": "autoplay",
           "required": false,
           "source": "stackra",
-          "type": "\"always\" | \"in-view\" | \"never\""
+          "type": "\"in-view\" | \"always\" | \"never\""
         },
         {
+          "default": "The time between lines in milliseconds the theme's `floor` motion step",
           "description": "The time between lines in milliseconds, by default the theme's `floor` motion step.",
           "name": "stepMs",
           "required": false,
@@ -52,6 +55,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "Shows the copy button. Defaults to true.",
           "name": "isCopyable",
           "required": false,
@@ -59,6 +63,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Copy command\"",
           "description": "The copy button's spoken name. Defaults to \"Copy command\".",
           "name": "copyLabel",
           "required": false,

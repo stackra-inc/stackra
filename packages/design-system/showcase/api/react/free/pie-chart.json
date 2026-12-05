@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b75a37dce6b08b2e",
+    "hash": "174814d6cf237bd9",
     "propsFiles": ["ui/src/react/pie-chart/pie-chart.props.ts"]
   },
   "importLine": "import { PieChart } from \"@stackra/ui/react\";",
@@ -45,6 +45,7 @@
           "type": "string"
         },
         {
+          "default": "accent",
           "description": "The colours series take by position: `accent` steps (the default) or the `categorical` set.",
           "name": "palette",
           "required": false,
@@ -59,6 +60,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "240",
           "description": "The plot's height in pixels; 240 by default.",
           "name": "height",
           "required": false,
@@ -66,6 +68,7 @@
           "type": "number"
         },
         {
+          "default": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,
@@ -73,6 +76,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Shows the values of the pointed or pressed row; on by default.",
           "name": "showTooltip",
           "required": false,

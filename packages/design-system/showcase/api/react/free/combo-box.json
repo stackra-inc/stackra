@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "efdb3ab884ad999a",
+    "hash": "109905804245054e",
     "heroDoc": "vendor/heroui/react/combo-box.json",
     "propsFiles": ["ui/src/react/combo-box/combo-box.props.ts"]
   },
@@ -85,6 +85,7 @@
       "name": "ComboBox",
       "props": [
         {
+          "default": "This",
           "description": "One choice at a time. This is the default.",
           "name": "selectionMode",
           "required": false,
@@ -290,7 +291,7 @@
           "name": "menuTrigger",
           "required": false,
           "source": "heroui",
-          "type": "\"input\" | \"focus\" | \"manual\""
+          "type": "\"focus\" | \"input\" | \"manual\""
         },
         {
           "description": "Overrides the default DOM element with a custom render function.",
@@ -335,7 +336,7 @@
           "name": "variant",
           "required": false,
           "source": "heroui",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",

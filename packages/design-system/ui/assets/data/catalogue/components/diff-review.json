@@ -1,0 +1,144 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/diff-review/diff-review.props.ts"]
+      },
+      "importLine": "import { DiffReview } from \"@stackra/ui/native\";",
+      "key": "free/diff-review",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new decisions when the reviewer accepts or rejects a change.",
+              "name": "onDecisionsChange",
+              "required": true,
+              "source": "stackra",
+              "type": "(decisions: Readonly<Record<string, \"accepted\" | \"rejected\">>) => void"
+            },
+            {
+              "description": "Called with the decisions when the reviewer applies them.",
+              "name": "onApply",
+              "required": false,
+              "source": "stackra",
+              "type": "(decisions: Readonly<Record<string, \"accepted\" | \"rejected\">>) => void"
+            }
+          ],
+          "name": "DiffReview",
+          "props": [
+            {
+              "description": "The changes to review, in order.",
+              "name": "changes",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly DiffChange[]"
+            },
+            {
+              "description": "The reviewer decision for each change, by change id.",
+              "name": "decisions",
+              "required": true,
+              "source": "stackra",
+              "type": "Readonly<Record<string, \"accepted\" | \"rejected\">>"
+            },
+            {
+              "description": "The review's accessible name, such as \"Changes from the supplier feed\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/diff-review/diff-review.props.ts"]
+      },
+      "importLine": "import { DiffReview } from \"@stackra/ui/react\";",
+      "key": "free/diff-review",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new decisions when the reviewer accepts or rejects a change.",
+              "name": "onDecisionsChange",
+              "required": true,
+              "source": "stackra",
+              "type": "(decisions: Readonly<Record<string, \"accepted\" | \"rejected\">>) => void"
+            },
+            {
+              "description": "Called with the decisions when the reviewer applies them.",
+              "name": "onApply",
+              "required": false,
+              "source": "stackra",
+              "type": "(decisions: Readonly<Record<string, \"accepted\" | \"rejected\">>) => void"
+            }
+          ],
+          "name": "DiffReview",
+          "props": [
+            {
+              "description": "The changes to review, in order.",
+              "name": "changes",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly DiffChange[]"
+            },
+            {
+              "description": "The reviewer decision for each change, by change id.",
+              "name": "decisions",
+              "required": true,
+              "source": "stackra",
+              "type": "Readonly<Record<string, \"accepted\" | \"rejected\">>"
+            },
+            {
+              "description": "The review's accessible name, such as \"Changes from the supplier feed\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "Review every incoming change before it lands: before and after, accept or reject, then apply.",
+  "file": "components/diff-review.json",
+  "guidance": {
+    "rtl": "Before and after swap sides in Arabic; values keep their own direction.",
+    "what": "A list of proposed changes to review.",
+    "when": "Use it for imports, synced data and suggested edits that need a human yes."
+  },
+  "imports": {
+    "native": "import { DiffReview } from \"@stackra/ui/native\";",
+    "react": "import { DiffReview } from \"@stackra/ui/react\";"
+  },
+  "key": "free/diff-review",
+  "keywords": ["diff", "change set", "review", "approve", "before after", "sync"],
+  "name": "DiffReview",
+  "parts": ["DiffReview"],
+  "platforms": ["react", "native"],
+  "related": ["free/property-list", "free/save-bar"],
+  "slug": "diff-review",
+  "status": "new",
+  "title": "Diff review",
+  "tokens": ["color.success", "color.danger", "color.separator"]
+}

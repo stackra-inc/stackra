@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3346df9cc889538b",
+    "hash": "c8787ec2fd8a6d73",
     "heroDoc": "vendor/heroui/react/drawer.json",
     "propsFiles": [
       "ui/src/react/drawer/drawer-back.props.ts",
@@ -18,6 +18,7 @@
     {
       "events": [
         {
+          "default": "Mod+Enter",
           "description": "The drawer's primary action, run by `confirmShortcut` (Mod+Enter by default) while it is the topmost overlay. Page\nshortcuts pause while any drawer is open (ADR 0508). Web only today.",
           "name": "onConfirm",
           "required": false,
@@ -57,6 +58,7 @@
           "type": "readonly SnapPoint[]"
         },
         {
+          "default": "md",
           "description": "The width of a side drawer: `sm` 400, `md` 560 (the default), `lg` 720 or `full`, always capped to the screen less\nthe insets. A top or bottom drawer is the full width.",
           "name": "size",
           "required": false,
@@ -64,6 +66,7 @@
           "type": "\"sm\" | \"md\" | \"lg\" | \"full\""
         },
         {
+          "default": "true",
           "description": "True, the default, to float the drawer clear of the screen's edges with rounded corners; false to sit it flush\nagainst its edge.",
           "name": "inset",
           "required": false,
@@ -87,6 +90,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
           "name": "isDismissable",
           "required": false,
@@ -119,9 +123,10 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
+          "default": "false",
           "description": "True to let a side drawer's inner edge be dragged (or arrow-keyed) to set its width, from 320 px to the screen\nless the insets. Defaults to false. Ignored on the top and bottom edges.",
           "name": "isResizable",
           "required": false,
@@ -129,6 +134,7 @@
           "type": "boolean"
         },
         {
+          "default": "false",
           "description": "True to draw an expand button in `Drawer.Header` that moves a side drawer between its width and the full screen.\nDefaults to false. Ignored on the top and bottom edges.",
           "name": "isExpandable",
           "required": false,
@@ -228,11 +234,12 @@
       "name": "Drawer.Header",
       "props": [
         {
+          "default": "\"esc\"",
           "description": "The `closeButton` of the header's `Drawer.Close` when it sets none; `\"esc\"` by default.",
           "name": "closeButton",
           "required": false,
           "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"both\" | \"esc\""
+          "type": "\"none\" | \"icon\" | \"both\" | \"esc\""
         },
         {
           "description": "Header content",
@@ -270,6 +277,7 @@
       "name": "Drawer.Back",
       "props": [
         {
+          "default": "\"Back\" in the app's language",
           "description": "The accessible name; defaults to \"Back\" in the app's language.",
           "name": "label",
           "required": false,
@@ -289,11 +297,12 @@
           "type": "ReactNode"
         },
         {
+          "default": "2: the page keeps its own `h1`, and the overlay's title is a section of it",
           "description": "The title's level in the outline, 1 to 6. Defaults to 2: the page keeps its own `h1`, and the overlay's title is a\nsection of it. React Native has no heading level, so native accepts and ignores it.",
           "name": "level",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "default": "'react-aria-Heading'",
@@ -534,11 +543,12 @@
           "type": "boolean"
         },
         {
+          "default": "\"esc\"",
           "description": "How the control is drawn: `\"esc\"` (default) one button showing the Escape key cap, the close mark on a touch\nscreen; `\"icon\"` the close mark; `\"both\"` the key cap and the close mark in one button; `\"none\"` nothing.",
           "name": "closeButton",
           "required": false,
           "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"both\" | \"esc\""
+          "type": "\"none\" | \"icon\" | \"both\" | \"esc\""
         },
         {
           "default": "'react-aria-Button'",
@@ -560,7 +570,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -595,7 +605,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

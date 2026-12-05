@@ -1,0 +1,2373 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/sidebar/sidebar.props.ts"]
+      },
+      "importLine": "import { Sidebar } from \"@stackra/ui/native\";",
+      "key": "free/sidebar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new state each time the sidebar collapses or expands, from its toggle, its shortcut or the app.",
+              "name": "onCollapsedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isCollapsed: boolean) => void"
+            },
+            {
+              "description": "Called with the new state each time the phone drawer opens or closes.",
+              "name": "onMobileOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Sidebar",
+          "props": [
+            {
+              "description": "The places, in order: a top-level entry with `children` and no `href` is a labelled group, an entry with `href` and\n`children` opens a nested list. Left out, the sidebar draws the parts given as children.",
+              "name": "items",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly NavigationItem[]"
+            },
+            {
+              "default": "sidebar",
+              "description": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sidebar\" | \"inset\" | \"floating\""
+            },
+            {
+              "default": "icon",
+              "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
+              "name": "collapsible",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"icon\" | \"offcanvas\""
+            },
+            {
+              "description": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
+              "name": "isCollapsed",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting collapsed state, for an uncontrolled sidebar.",
+              "name": "defaultCollapsed",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether the phone drawer is open, for a controlled drawer; pair it with `onMobileOpenChange`.",
+              "name": "isMobileOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to draw a filter box above the `items`, which hides the places whose label does not match.",
+              "name": "isSearchable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True while the `items` load: placeholder rows stand in their place.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A node at the logical start of the bar, before its main content.",
+              "name": "startContent",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "A node at the logical end of the bar, after its main content.",
+              "name": "endContent",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Provider",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Header",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Content",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Group",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Menu",
+          "props": []
+        },
+        {
+          "name": "Sidebar.MenuItem",
+          "props": []
+        },
+        {
+          "name": "Sidebar.MenuSkeleton",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Separator",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Footer",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Search",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Rail",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Trigger",
+          "props": []
+        },
+        {
+          "name": "Sidebar.Inset",
+          "props": []
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": [
+          "ui/src/react/sidebar/sidebar-content.props.ts",
+          "ui/src/react/sidebar/sidebar-footer.props.ts",
+          "ui/src/react/sidebar/sidebar-group.props.ts",
+          "ui/src/react/sidebar/sidebar-header.props.ts",
+          "ui/src/react/sidebar/sidebar-inset.props.ts",
+          "ui/src/react/sidebar/sidebar-menu-item.props.ts",
+          "ui/src/react/sidebar/sidebar-menu-skeleton.props.ts",
+          "ui/src/react/sidebar/sidebar-menu.props.ts",
+          "ui/src/react/sidebar/sidebar-provider.props.ts",
+          "ui/src/react/sidebar/sidebar-rail.props.ts",
+          "ui/src/react/sidebar/sidebar-search.props.ts",
+          "ui/src/react/sidebar/sidebar-separator.props.ts",
+          "ui/src/react/sidebar/sidebar-trigger.props.ts",
+          "ui/src/react/sidebar/sidebar.props.ts"
+        ]
+      },
+      "importLine": "import { Sidebar } from \"@stackra/ui/react\";",
+      "key": "free/sidebar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new state each time the sidebar collapses or expands, from its toggle, its shortcut or the app.",
+              "name": "onCollapsedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isCollapsed: boolean) => void"
+            },
+            {
+              "description": "Called with the new state each time the phone drawer opens or closes.",
+              "name": "onMobileOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            },
+            {
+              "description": "Called with the new width in pixels after each resize.",
+              "name": "onWidthChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(width: number) => void"
+            }
+          ],
+          "name": "Sidebar",
+          "props": [
+            {
+              "description": "The places, in order: a top-level entry with `children` and no `href` is a labelled group, an entry with `href` and\n`children` opens a nested list. Left out, the sidebar draws the parts given as children.",
+              "name": "items",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly NavigationItem[]"
+            },
+            {
+              "default": "sidebar",
+              "description": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sidebar\" | \"inset\" | \"floating\""
+            },
+            {
+              "default": "icon",
+              "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
+              "name": "collapsible",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"icon\" | \"offcanvas\""
+            },
+            {
+              "description": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
+              "name": "isCollapsed",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting collapsed state, for an uncontrolled sidebar.",
+              "name": "defaultCollapsed",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether the phone drawer is open, for a controlled drawer; pair it with `onMobileOpenChange`.",
+              "name": "isMobileOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to draw a filter box above the `items`, which hides the places whose label does not match.",
+              "name": "isSearchable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True while the `items` load: placeholder rows stand in their place.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A node at the logical start of the bar, before its main content.",
+              "name": "startContent",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "A node at the logical end of the bar, after its main content.",
+              "name": "endContent",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "false",
+              "description": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
+              "name": "defaultMobileOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "md",
+              "description": "Below this breakpoint the sidebar is a drawer opened by `Sidebar.Trigger`; false keeps it in the page at every\nwidth. Defaults to `md` under a `SidebarProvider` and to false for a Sidebar drawn on its own.",
+              "name": "collapseBelow",
+              "required": false,
+              "source": "stackra",
+              "type": "false | \"sm\" | \"md\" | \"lg\" | \"xl\""
+            },
+            {
+              "default": "b",
+              "description": "The key that toggles the sidebar with Cmd (macOS) or Ctrl, or false for none. Defaults to `b`.",
+              "name": "keyboardShortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string | false"
+            },
+            {
+              "default": "false",
+              "description": "True to show a collapsed rail in full while the pointer rests on it, over the page. Defaults to false.",
+              "name": "isExpandOnHover",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "false",
+              "description": "True to let the user drag (or arrow-key) the rail to set the width. Defaults to false.",
+              "name": "isResizable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The expanded width in pixels, for a controlled width; pair it with `onWidthChange`.",
+              "name": "width",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "256",
+              "description": "The starting expanded width in pixels. Defaults to 256 (16 rem).",
+              "name": "defaultWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "208",
+              "description": "The narrowest width a drag reaches, in pixels. Defaults to 208.",
+              "name": "minWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "400",
+              "description": "The widest width a drag reaches, in pixels. Defaults to 400.",
+              "name": "maxWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "A key under which the collapsed state and the width are kept in the browser's local storage, so they survive a\nreload. Left out, nothing is stored.",
+              "name": "storageKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "False to leave out the collapse toggle and keep the sidebar open: the same as `collapsible=\"none\"`.",
+              "name": "isCollapsible",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The parts, when the sidebar is composed instead of drawn from `items`: Header, Content, Footer and Rail.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called with the new width in pixels after each resize.",
+              "name": "onWidthChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(width: number) => void"
+            },
+            {
+              "description": "Called with the new state each time the sidebar collapses or expands, from its toggle, its shortcut or the app.",
+              "name": "onCollapsedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isCollapsed: boolean) => void"
+            },
+            {
+              "description": "Called with the new state each time the phone drawer opens or closes.",
+              "name": "onMobileOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Sidebar.Provider",
+          "props": [
+            {
+              "default": "false",
+              "description": "The starting state of the phone drawer, for an uncontrolled drawer. Defaults to false.",
+              "name": "defaultMobileOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "md",
+              "description": "Below this breakpoint the sidebar is a drawer opened by `Sidebar.Trigger`; false keeps it in the page at every\nwidth. Defaults to `md` under a `SidebarProvider` and to false for a Sidebar drawn on its own.",
+              "name": "collapseBelow",
+              "required": false,
+              "source": "stackra",
+              "type": "false | \"sm\" | \"md\" | \"lg\" | \"xl\""
+            },
+            {
+              "default": "b",
+              "description": "The key that toggles the sidebar with Cmd (macOS) or Ctrl, or false for none. Defaults to `b`.",
+              "name": "keyboardShortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string | false"
+            },
+            {
+              "default": "false",
+              "description": "True to show a collapsed rail in full while the pointer rests on it, over the page. Defaults to false.",
+              "name": "isExpandOnHover",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "false",
+              "description": "True to let the user drag (or arrow-key) the rail to set the width. Defaults to false.",
+              "name": "isResizable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The expanded width in pixels, for a controlled width; pair it with `onWidthChange`.",
+              "name": "width",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "256",
+              "description": "The starting expanded width in pixels. Defaults to 256 (16 rem).",
+              "name": "defaultWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "208",
+              "description": "The narrowest width a drag reaches, in pixels. Defaults to 208.",
+              "name": "minWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "400",
+              "description": "The widest width a drag reaches, in pixels. Defaults to 400.",
+              "name": "maxWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "A key under which the collapsed state and the width are kept in the browser's local storage, so they survive a\nreload. Left out, nothing is stored.",
+              "name": "storageKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "sidebar",
+              "description": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sidebar\" | \"inset\" | \"floating\""
+            },
+            {
+              "default": "icon",
+              "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
+              "name": "collapsible",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"icon\" | \"offcanvas\""
+            },
+            {
+              "description": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",
+              "name": "isCollapsed",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting collapsed state, for an uncontrolled sidebar.",
+              "name": "defaultCollapsed",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether the phone drawer is open, for a controlled drawer; pair it with `onMobileOpenChange`.",
+              "name": "isMobileOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The layout: a `Sidebar` and the `Sidebar.Inset` beside it, with any `Sidebar.Trigger` placed anywhere inside.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Header",
+          "props": [
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "react-aria",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Content",
+          "props": [
+            {
+              "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "react-aria",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called with the new state each time a folding group opens or closes.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Sidebar.Group",
+          "props": [
+            {
+              "description": "The group's heading. In the icon rail it becomes a thin rule and stays the group's spoken name.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A control at the end of the heading row, for example an IconButton that adds a project. Hidden in the rail.",
+              "name": "action",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "false",
+              "description": "True to let the heading fold the group away. Defaults to false. In the rail a group is always open.",
+              "name": "isCollapsible",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether a folding group is open, for a controlled group; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "The starting open state of a folding group. Defaults to true.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The group's menus: usually one `Sidebar.Menu`.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Menu",
+          "props": [
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "react-aria",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLUListElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called when the entry is chosen, before `href` is followed.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the new state each time the nested entries are shown or hidden.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Sidebar.MenuItem",
+          "props": [
+            {
+              "description": "The text of the entry; also its spoken name, and its tooltip in the rail.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "An icon before the label: an icon name or any icon element. In the rail an entry without one shows a monogram.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "Where the entry leads, through the app's router (`RouterProvider`), or an absolute URL.",
+              "name": "href",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True for the place the user is on: drawn selected and announced with `aria-current=\"page\"`.",
+              "name": "isActive",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the entry but refuse it, by pointer, touch and keyboard.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "A count or short flag after the label; a dot on the icon in the rail. `0` and an empty string draw nothing.",
+              "name": "badge",
+              "required": false,
+              "source": "stackra",
+              "type": "string | number"
+            },
+            {
+              "description": "The key binding (`g o`, `mod+1`) that follows the row while it is mounted, drawn after the label (ADR 0508).",
+              "name": "shortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A control at the end of the row, for example an ActionMenu; it shows on hover and focus. Hidden in the rail.",
+              "name": "action",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Whether the nested entries are shown, for a controlled sub-menu; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "false, and to true when one of them is active",
+              "description": "The starting state of the nested entries. Defaults to false, and to true when one of them is active.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Nested `Sidebar.MenuItem`s: a sub-menu under this entry, drawn with an indent guide.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLLIElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            },
+            {
+              "description": "",
+              "name": "...LiHTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "LiHTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.MenuSkeleton",
+          "props": [
+            {
+              "default": "true",
+              "description": "False to leave out the icon placeholder. Defaults to true.",
+              "name": "hasIcon",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLLIElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            },
+            {
+              "description": "",
+              "name": "...LiHTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "LiHTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Separator",
+          "props": [
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLHRElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Footer",
+          "props": [
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "react-aria",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called with the text when the user submits it: Enter on web, the keyboard's search key on native.",
+              "name": "onSubmit",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            },
+            {
+              "description": "Called after the user clears the text with the clear button.",
+              "name": "onClear",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            },
+            {
+              "description": "Handler that is called when the input value is about to be modified. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/beforeinput_event).",
+              "name": "onBeforeInput",
+              "required": false,
+              "source": "react-aria",
+              "type": "FormEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when the element loses focus.",
+              "name": "onBlur",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<HTMLInputElement, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when a text composition system completes or cancels the current text\ncomposition session. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/compositionend_event).",
+              "name": "onCompositionEnd",
+              "required": false,
+              "source": "react-aria",
+              "type": "CompositionEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when a text composition system starts a new text composition session.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/compositionstart_event).",
+              "name": "onCompositionStart",
+              "required": false,
+              "source": "react-aria",
+              "type": "CompositionEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when a new character is received in the current text composition\nsession. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/compositionupdate_event).",
+              "name": "onCompositionUpdate",
+              "required": false,
+              "source": "react-aria",
+              "type": "CompositionEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when the user copies text. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/oncopy).",
+              "name": "onCopy",
+              "required": false,
+              "source": "react-aria",
+              "type": "ClipboardEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when the user cuts text. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/oncut).",
+              "name": "onCut",
+              "required": false,
+              "source": "react-aria",
+              "type": "ClipboardEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when the element receives focus.",
+              "name": "onFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<HTMLInputElement, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element's focus status changes.",
+              "name": "onFocusChange",
+              "required": false,
+              "source": "react-aria",
+              "type": "(isFocused: boolean) => void"
+            },
+            {
+              "description": "Handler that is called when the input value is modified. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/input_event).",
+              "name": "onInput",
+              "required": false,
+              "source": "react-aria",
+              "type": "FormEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when a key is pressed.",
+              "name": "onKeyDown",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a key is released.",
+              "name": "onKeyUp",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            },
+            {
+              "description": "Handler that is called when the user pastes text. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/onpaste).",
+              "name": "onPaste",
+              "required": false,
+              "source": "react-aria",
+              "type": "ClipboardEventHandler<HTMLInputElement>"
+            },
+            {
+              "description": "Handler that is called when text in the input is selected. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/API/Element/select_event).",
+              "name": "onSelect",
+              "required": false,
+              "source": "react-aria",
+              "type": "ReactEventHandler<HTMLInputElement>"
+            }
+          ],
+          "name": "Sidebar.Search",
+          "props": [
+            {
+              "description": "Text shown while the field is empty; it hints at what to search for and never replaces the label.",
+              "name": "placeholder",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The surface of the field: `primary` is the field colour, `secondary` the tinted one for use on a card.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "description": "True to fill the width of the parent instead of the width of the content.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True while a search runs: a spinner takes the place of the search icon and the field reports itself busy.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "\"Clear search\"",
+              "description": "The spoken name of the clear button, for example \"Clear the order search\". Defaults to \"Clear search\".",
+              "name": "clearLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A key binding that moves focus to the field from anywhere on the page (`/`), shown as a key hint. Web only (ADR 0508).",
+              "name": "shortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the currently active element when DOM focus is on a composite widget, textbox,\ngroup, or application.",
+              "name": "aria-activedescendant",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Indicates whether inputting text could trigger display of one or more predictions of the user's\nintended value for an input and specifies how predictions would be presented if they are made.",
+              "name": "aria-autocomplete",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"none\" | \"list\" | \"inline\" | \"both\""
+            },
+            {
+              "description": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
+              "name": "aria-controls",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element that provides an error message for the object.",
+              "name": "aria-errormessage",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Indicates the availability and type of interactive popup element, such as menu or dialog, that\ncan be triggered by an element.",
+              "name": "aria-haspopup",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
+            },
+            {
+              "description": "Defines a string value that labels the current element.",
+              "name": "aria-label",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that labels the current element.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Describes the type of autocomplete functionality the input should provide if any. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefautocomplete).",
+              "name": "autoComplete",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "An attribute that takes as its value a space-separated string that describes what, if any, type\nof autocomplete functionality the input should provide. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#autocomplete).",
+              "name": "autoCorrect",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Whether the element should receive focus on render.",
+              "name": "autoFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "default": "'react-aria-SearchField'",
+              "description": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "ClassNameOrFunction<SearchFieldRenderProps>"
+            },
+            {
+              "description": "An enumerated attribute that defines what action label or icon to preset for the enter key on\nvirtual keyboards. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/enterkeyhint).",
+              "name": "enterKeyHint",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"search\" | \"send\" | \"done\" | \"enter\" | \"go\" | \"next\" | \"previous\""
+            },
+            {
+              "description": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
+              "name": "excludeFromTabOrder",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "The `<form>` element to associate the input with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input#form).",
+              "name": "form",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Hints at the type of data that might be entered by the user while editing the element or its\ncontents. See\n[MDN](https://html.spec.whatwg.org/multipage/interaction.html#input-modalities:-the-inputmode-attribute).",
+              "name": "inputMode",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"none\" | \"search\" | \"text\" | \"email\" | \"tel\" | \"url\" | \"numeric\" | \"decimal\""
+            },
+            {
+              "description": "The maximum number of characters supported by the input. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefmaxlength).",
+              "name": "maxLength",
+              "required": false,
+              "source": "react-aria",
+              "type": "number"
+            },
+            {
+              "description": "The minimum number of characters required by the input. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefminlength).",
+              "name": "minLength",
+              "required": false,
+              "source": "react-aria",
+              "type": "number"
+            },
+            {
+              "description": "Regex pattern that the value of the input must match to be valid. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefpattern).",
+              "name": "pattern",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+              "name": "render",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMRenderFunction<\"div\", SearchFieldRenderProps>"
+            },
+            {
+              "description": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+              "name": "slot",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | null"
+            },
+            {
+              "description": "An enumerated attribute that defines whether the element may be checked for spelling errors.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/spellcheck).",
+              "name": "spellCheck",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "StyleOrFunction<SearchFieldRenderProps>"
+            },
+            {
+              "default": "'search'",
+              "description": "The type of input to render. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdeftype).",
+              "name": "type",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"search\" | (string & {}) | \"text\" | \"email\" | \"password\" | \"tel\" | \"url\""
+            },
+            {
+              "description": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
+              "name": "validate",
+              "required": false,
+              "source": "react-aria",
+              "type": "(value: string) => true | ValidationError | null"
+            },
+            {
+              "default": "'native'",
+              "description": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA.",
+              "name": "validationBehavior",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"native\" | \"aria\""
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Rail",
+          "props": [
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called when the button is pressed, by pointer, touch or keyboard.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Handler that is called when the element loses focus.",
+              "name": "onBlur",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<Element, Element>) => void"
+            },
+            {
+              "description": "**Not recommended – use `onPress` instead.** `onClick` is an alias for `onPress`\nprovided for compatibility with other libraries. `onPress` provides\nadditional event details for non-mouse interactions.",
+              "name": "onClick",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: MouseEvent<FocusableElement, MouseEvent>) => void"
+            },
+            {
+              "description": "Handler that is called when the element receives focus.",
+              "name": "onFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<Element, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element's focus status changes.",
+              "name": "onFocusChange",
+              "required": false,
+              "source": "react-aria",
+              "type": "(isFocused: boolean) => void"
+            },
+            {
+              "description": "Handler that is called when the hover state changes.",
+              "name": "onHoverChange",
+              "required": false,
+              "source": "react-aria",
+              "type": "(isHovering: boolean) => void"
+            },
+            {
+              "description": "Handler that is called when a hover interaction ends.",
+              "name": "onHoverEnd",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: HoverEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a hover interaction starts.",
+              "name": "onHoverStart",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: HoverEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a key is pressed.",
+              "name": "onKeyDown",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a key is released.",
+              "name": "onKeyUp",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            },
+            {
+              "description": "Handler that is called when the press state changes.",
+              "name": "onPressChange",
+              "required": false,
+              "source": "react-aria",
+              "type": "(isPressed: boolean) => void"
+            },
+            {
+              "description": "Handler that is called when a press interaction ends, either\nover the target or when the pointer leaves the target.",
+              "name": "onPressEnd",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: PressEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a press interaction starts.",
+              "name": "onPressStart",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: PressEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a press is released over the target, regardless of\nwhether it started on the target or not.",
+              "name": "onPressUp",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: PressEvent) => void"
+            }
+          ],
+          "name": "Sidebar.Trigger",
+          "props": [
+            {
+              "description": "The accessible name, read by screen readers in place of text; required because nothing else names it.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The icon the button shows: an icon name or any icon element.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "default": "md",
+              "description": "The height, padding and text size. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "The browsing context of the link (`_blank`); read only with `href`.",
+              "name": "target",
+              "required": false,
+              "source": "stackra",
+              "type": "HTMLAttributeAnchorTarget"
+            },
+            {
+              "description": "Where it goes: the button is drawn as a link (`<a href>`) that navigates through the nearest `RouterProvider`.\nA disabled or loading one stays a button, which leaves the tab order.",
+              "name": "href",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "primary",
+              "description": "The emphasis and colour of the button. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "default",
+              "description": "The corner: the theme's own (`default`) or a full pill (`pill`). Defaults to `default`.",
+              "name": "shape",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"pill\""
+            },
+            {
+              "description": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
+              "name": "shortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "keys:<binding>",
+              "description": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
+              "name": "shortcutId",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+              "name": "action",
+              "required": false,
+              "source": "stackra",
+              "type": "ShortcutAction"
+            },
+            {
+              "description": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
+              "name": "aria-controls",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Indicates whether this element represents the current item within a container or set of related\nelements.",
+              "name": "aria-current",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Indicates whether the element is disabled to users of assistive technology.",
+              "name": "aria-disabled",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean | \"true\" | \"false\""
+            },
+            {
+              "description": "Indicates whether the element, or another grouping element it controls, is currently expanded\nor collapsed.",
+              "name": "aria-expanded",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean | \"true\" | \"false\""
+            },
+            {
+              "description": "Indicates the availability and type of interactive popup element, such as menu or dialog, that\ncan be triggered by an element.",
+              "name": "aria-haspopup",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
+            },
+            {
+              "description": "Identifies the element (or elements) that labels the current element.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Indicates the current \"pressed\" state of toggle buttons.",
+              "name": "aria-pressed",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean | \"true\" | \"false\" | \"mixed\""
+            },
+            {
+              "description": "Whether the element should receive focus on render.",
+              "name": "autoFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "default": "'react-aria-Button'",
+              "description": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "ClassNameOrFunction<ButtonRenderProps>"
+            },
+            {
+              "description": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
+              "name": "excludeFromTabOrder",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "The `<form>` element to associate the button with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#form).",
+              "name": "form",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The URL that processes the information submitted by the button.\nOverrides the action attribute of the button's form owner.",
+              "name": "formAction",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | ((formData: FormData) => void | Promise<void>)"
+            },
+            {
+              "description": "Indicates how to encode the form data that is submitted.",
+              "name": "formEncType",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Indicates the HTTP method used to submit the form.",
+              "name": "formMethod",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Indicates that the form is not to be validated when it is submitted.",
+              "name": "formNoValidate",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "Overrides the target attribute of the button's form owner.",
+              "name": "formTarget",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Submitted as a pair with the button's value as part of the form data.",
+              "name": "name",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Whether to prevent focus from moving to the button when pressing it.\n\nCaution, this can make the button inaccessible and should only be used when alternative\nkeyboard interaction is provided, such as ComboBox's MenuTrigger or a NumberField's\nincrement/decrement control.",
+              "name": "preventFocusOnPress",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLButtonElement>"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+              "name": "render",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMRenderFunction<\"button\", ButtonRenderProps>"
+            },
+            {
+              "description": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+              "name": "slot",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | null"
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "StyleOrFunction<ButtonRenderProps>"
+            },
+            {
+              "default": "'button'",
+              "description": "The behavior of the button when used in an HTML form.",
+              "name": "type",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"button\" | \"submit\" | \"reset\""
+            },
+            {
+              "description": "The value associated with the button's name when it's submitted with the form data.",
+              "name": "value",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        },
+        {
+          "name": "Sidebar.Inset",
+          "props": [
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "react-aria",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "navigation",
+  "description": "A side navigation panel for an app.",
+  "file": "components/sidebar.json",
+  "guidance": {
+    "rtl": "It sits at the start edge, so it moves to the right in Arabic; the active bar, the rail's dots and the sub-menu guide follow, and the toggle's icon turns.",
+    "what": "A side navigation panel.",
+    "when": "Use it for apps with many sections."
+  },
+  "imports": {
+    "native": "import { Sidebar } from \"@stackra/ui/native\";",
+    "react": "import { Sidebar } from \"@stackra/ui/react\";"
+  },
+  "key": "free/sidebar",
+  "keywords": ["side nav", "menu", "drawer", "rail", "collapse", "app shell"],
+  "name": "Sidebar",
+  "parts": [
+    "Sidebar",
+    "Sidebar.Provider",
+    "Sidebar.Header",
+    "Sidebar.Content",
+    "Sidebar.Group",
+    "Sidebar.Menu",
+    "Sidebar.MenuItem",
+    "Sidebar.MenuSkeleton",
+    "Sidebar.Separator",
+    "Sidebar.Footer",
+    "Sidebar.Search",
+    "Sidebar.Rail",
+    "Sidebar.Trigger",
+    "Sidebar.Inset"
+  ],
+  "platforms": ["react", "native"],
+  "related": ["free/app-shell", "free/drawer", "free/navigation-list"],
+  "slug": "sidebar",
+  "title": "Sidebar",
+  "tokens": ["color.accent", "radius.field", "motion.duration"]
+}

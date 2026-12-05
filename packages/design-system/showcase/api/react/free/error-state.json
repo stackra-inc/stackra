@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "295b7225153e8180",
+    "hash": "ec7c45a132055700",
     "propsFiles": ["ui/src/react/error-state/error-state.props.ts"]
   },
   "importLine": "import { ErrorState } from \"@stackra/ui/react\";",
@@ -25,6 +25,7 @@
           "type": "unknown"
         },
         {
+          "default": "true outside production and false in production",
           "description": "Whether the error's message is shown. It defaults to true outside production and false in production, because a\nserver or driver message (a database or gateway error) is an internal the user must not read. An app whose error\ncarries text written for the user (a typed refusal's message) sets it to true.",
           "name": "isMessageShown",
           "required": false,
@@ -71,7 +72,7 @@
           "name": "headingLevel",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "description": "",

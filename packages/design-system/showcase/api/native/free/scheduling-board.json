@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a126897caf58c6e7",
+    "hash": "57d53b15c2bf394a",
     "propsFiles": [
       "ui/src/native/scheduling-board/scheduling-board-block.props.ts",
       "ui/src/native/scheduling-board/scheduling-board-lane.props.ts",
@@ -79,6 +79,7 @@
           "type": "\"timeline\" | \"day\" | \"week\""
         },
         {
+          "default": "day",
           "description": "The starting view, for an uncontrolled one; `day` by default.",
           "name": "defaultView",
           "required": false,
@@ -93,6 +94,7 @@
           "type": "CalendarDate"
         },
         {
+          "default": "today",
           "description": "The starting day, for an uncontrolled one; today by default.",
           "name": "defaultDate",
           "required": false,
@@ -100,6 +102,7 @@
           "type": "CalendarDate"
         },
         {
+          "default": "14",
           "description": "The days the timeline view spans, 1 to 62; 14 by default.",
           "name": "timelineDays",
           "required": false,
@@ -107,6 +110,7 @@
           "type": "number"
         },
         {
+          "default": "the device's",
           "description": "The IANA time zone of the node the board shows; the device's by default.",
           "name": "timeZone",
           "required": false,
@@ -114,6 +118,7 @@
           "type": "string"
         },
         {
+          "default": "15",
           "description": "The length of a slot in minutes, the step every drag snaps to: 5 to 60, a divisor of 60; 15 by default.",
           "name": "slotMinutes",
           "required": false,
@@ -121,6 +126,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The first hour the day and week views show, 0 to 23; 0 by default.",
           "name": "startHour",
           "required": false,
@@ -128,6 +134,7 @@
           "type": "number"
         },
         {
+          "default": "24",
           "description": "The hour the day and week views end at, 1 to 24; 24 by default.",
           "name": "endHour",
           "required": false,
@@ -149,6 +156,7 @@
           "type": "readonly SchedulingBoardDayMark[]"
         },
         {
+          "default": "Gregorian",
           "description": "The calendar the headers write dates in; `islamic-umalqura` for Hijri. Gregorian by default.",
           "name": "calendar",
           "required": false,
@@ -156,6 +164,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
+          "default": "the clock at mount",
           "description": "The moment taken as now, for the current-time line, Today and the past's shading; the clock at mount by default.",
           "name": "now",
           "required": false,
@@ -184,6 +193,7 @@
           "type": "(draft: SchedulingBoardDraft) => readonly SchedulingBoardConflict[]"
         },
         {
+          "default": "the title, the time, the fill and a hold's countdown",
           "description": "A block's content; the title, the time, the fill and a hold's countdown by default.",
           "name": "renderItem",
           "required": false,
@@ -219,6 +229,7 @@
       "name": "SchedulingBoard.Block",
       "props": [
         {
+          "default": "the title, the time, the fill and a hold's countdown",
           "description": "A block's content; the title, the time, the fill and a hold's countdown by default.",
           "name": "renderItem",
           "required": false,
@@ -317,6 +328,7 @@
       "name": "SchedulingBoard.Lane",
       "props": [
         {
+          "default": "the title, the time, the fill and a hold's countdown",
           "description": "A block's content; the title, the time, the fill and a hold's countdown by default.",
           "name": "renderItem",
           "required": false,

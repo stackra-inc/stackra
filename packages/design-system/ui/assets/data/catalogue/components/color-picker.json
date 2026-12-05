@@ -1,0 +1,247 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/color-picker/color-picker.props.ts"]
+      },
+      "importLine": "import { ColorPicker } from \"@stackra/ui/native\";",
+      "key": "free/color-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            }
+          ],
+          "name": "ColorPicker",
+          "props": [
+            {
+              "default": "the house set",
+              "description": "Ready-made colours, as `#rrggbb`; defaults to the house set.",
+              "name": "swatches",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/color-picker/color-picker.props.ts"]
+      },
+      "importLine": "import { ColorPicker } from \"@stackra/ui/react\";",
+      "key": "free/color-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            }
+          ],
+          "name": "ColorPicker",
+          "props": [
+            {
+              "default": "the house set",
+              "description": "Ready-made colours, as `#rrggbb`; defaults to the house set.",
+              "name": "swatches",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "A colour from an area, a hue, swatches or a typed hex code.",
+  "file": "components/color-picker.json",
+  "guidance": {
+    "rtl": "The hue strip and the hex code stay left to right; swatches flow from the start.",
+    "what": "A control for choosing one colour.",
+    "when": "Use it for brand colours, labels and theme settings."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/color-picker"
+  },
+  "imports": {
+    "native": "import { ColorPicker } from \"@stackra/ui/native\";",
+    "react": "import { ColorPicker } from \"@stackra/ui/react\";"
+  },
+  "key": "free/color-picker",
+  "keywords": ["colour", "color", "hex", "swatch"],
+  "name": "ColorPicker",
+  "parts": ["ColorPicker"],
+  "platforms": ["react", "native"],
+  "related": ["free/settings-cell"],
+  "slug": "color-picker",
+  "status": "new",
+  "title": "Colour picker",
+  "tokens": ["radius.field"]
+}

@@ -1,0 +1,148 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/toc-rail/toc-rail.props.ts"]
+      },
+      "importLine": "import { TocRail } from \"@stackra/ui/native\";",
+      "key": "free/toc-rail",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the id chosen; on web the page also scrolls to it.",
+              "name": "onSelect",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "TocRail",
+          "props": [
+            {
+              "description": "The entries of the table of contents, in page order.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TocItem[]"
+            },
+            {
+              "description": "The id of the section in view, for a controlled rail.",
+              "name": "activeId",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "rail",
+              "description": "`rail` (the default) is a list; `floating` is a button at the bottom end that opens it.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"floating\" | \"rail\""
+            },
+            {
+              "default": "\"On this page\"",
+              "description": "The navigation's name; \"On this page\" by default.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/toc-rail/toc-rail.props.ts"]
+      },
+      "importLine": "import { TocRail } from \"@stackra/ui/react\";",
+      "key": "free/toc-rail",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the id chosen; on web the page also scrolls to it.",
+              "name": "onSelect",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "TocRail",
+          "props": [
+            {
+              "description": "The entries of the table of contents, in page order.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TocItem[]"
+            },
+            {
+              "description": "The id of the section in view, for a controlled rail.",
+              "name": "activeId",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "rail",
+              "description": "`rail` (the default) is a list; `floating` is a button at the bottom end that opens it.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"floating\" | \"rail\""
+            },
+            {
+              "default": "\"On this page\"",
+              "description": "The navigation's name; \"On this page\" by default.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "navigation",
+  "description": "Help readers find their place in a long page: the section in view is always marked.",
+  "file": "components/toc-rail.json",
+  "guidance": {
+    "rtl": "The rail sits at the end side and its marker at the start edge of each link.",
+    "what": "A table of contents for the current page.",
+    "when": "Use it on long docs, policies and settings pages."
+  },
+  "imports": {
+    "native": "import { TocRail } from \"@stackra/ui/native\";",
+    "react": "import { TocRail } from \"@stackra/ui/react\";"
+  },
+  "key": "free/toc-rail",
+  "keywords": ["table of contents", "toc", "on this page", "scroll spy", "anchor"],
+  "name": "TocRail",
+  "parts": ["TocRail"],
+  "platforms": ["react", "native"],
+  "related": ["free/navigation-list", "free/breadcrumbs", "free/tabs"],
+  "slug": "toc-rail",
+  "status": "new",
+  "title": "Table of contents",
+  "tokens": ["color.accent", "color.separator", "color.muted"]
+}

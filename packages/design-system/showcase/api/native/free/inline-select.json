@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "008421c3d95a9416",
+    "hash": "ac87a938b66770a0",
     "propsFiles": ["ui/src/native/inline-select/inline-select.props.ts"]
   },
   "importLine": "import { InlineSelect } from \"@stackra/ui/native\";",
@@ -40,6 +40,7 @@
           "type": "string"
         },
         {
+          "default": "the first choice",
           "description": "The starting key, for an uncontrolled select; defaults to the first choice.",
           "name": "defaultValue",
           "required": false,

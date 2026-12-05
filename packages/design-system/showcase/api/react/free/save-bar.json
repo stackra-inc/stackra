@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3da1b1ea162174c3",
+    "hash": "040f8b3c605f17f3",
     "propsFiles": [
       "ui/src/react/save-bar/save-bar.props.ts",
       "ui/src/react/save-bar/save-status.props.ts"
@@ -57,6 +57,7 @@
           "type": "number"
         },
         {
+          "default": "the `ui` catalogue's \"Unsaved changes\"",
           "description": "The message, for example \"Unsaved product changes\". Defaults to the `ui` catalogue's \"Unsaved changes\".",
           "name": "message",
           "required": false,
@@ -64,6 +65,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Save\"",
           "description": "The text of the save button. Defaults to the `ui` catalogue's \"Save\".",
           "name": "saveLabel",
           "required": false,
@@ -71,6 +73,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Discard\"",
           "description": "The text of the discard button. Defaults to the `ui` catalogue's \"Discard\".",
           "name": "discardLabel",
           "required": false,
@@ -78,6 +81,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Unsaved changes\"",
           "description": "The spoken name of the bar. Defaults to the `ui` catalogue's \"Unsaved changes\".",
           "name": "label",
           "required": false,
@@ -146,6 +150,7 @@
           "type": "\"idle\" | \"saving\" | \"saved\" | \"failed\""
         },
         {
+          "default": "the `ui` catalogue's \"Saving\"",
           "description": "The text while saving. Defaults to the `ui` catalogue's \"Saving\".",
           "name": "savingLabel",
           "required": false,
@@ -153,6 +158,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"All changes saved\"",
           "description": "The text once saved, for example \"Saved at 14:05\". Defaults to the `ui` catalogue's \"All changes saved\".",
           "name": "savedLabel",
           "required": false,
@@ -160,6 +166,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Couldn't save\"",
           "description": "The text when the save failed. Defaults to the `ui` catalogue's \"Couldn't save\".",
           "name": "failedLabel",
           "required": false,

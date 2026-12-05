@@ -1,0 +1,432 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/segmented-control/segmented-control.props.ts"]
+      },
+      "importLine": "import { SegmentedControl } from \"@stackra/ui/native\";",
+      "key": "free/segmented-control",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new key each time the choice changes.",
+              "name": "onSelectionChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(key: string) => void"
+            }
+          ],
+          "name": "SegmentedControl",
+          "props": [
+            {
+              "default": "md",
+              "description": "The height and text size. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to stretch to the container, the segments sharing the width.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The choices, in reading order.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SegmentItem[]"
+            },
+            {
+              "description": "The chosen key, for a controlled row; pair it with `onSelectionChange`.",
+              "name": "selectedKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the first item's",
+              "description": "The key chosen at the start, for an uncontrolled row. Defaults to the first item's.",
+              "name": "defaultSelectedKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The spoken name of the group, for example \"Order view\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to refuse every choice.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "heroui",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/segmented-control/segmented-control.props.ts"]
+      },
+      "importLine": "import { SegmentedControl } from \"@stackra/ui/react\";",
+      "key": "free/segmented-control",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new key each time the choice changes.",
+              "name": "onSelectionChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(key: string) => void"
+            },
+            {
+              "description": "Handler that is called when the element loses focus.",
+              "name": "onBlur",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<Element, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element receives focus.",
+              "name": "onFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<Element, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element's focus status changes.",
+              "name": "onFocusChange",
+              "required": false,
+              "source": "react-aria",
+              "type": "(isFocused: boolean) => void"
+            }
+          ],
+          "name": "SegmentedControl",
+          "props": [
+            {
+              "default": "md",
+              "description": "The height and text size. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to stretch to the container, the segments sharing the width.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The choices, in reading order.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SegmentItem[]"
+            },
+            {
+              "description": "The chosen key, for a controlled row; pair it with `onSelectionChange`.",
+              "name": "selectedKey",
+              "replaces": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the first item's",
+              "description": "The key chosen at the start, for an uncontrolled row. Defaults to the first item's.",
+              "name": "defaultSelectedKey",
+              "replaces": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The spoken name of the group, for example \"Order view\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to refuse every choice.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element that provides an error message for the object.",
+              "name": "aria-errormessage",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Defines a string value that labels the current element.",
+              "name": "aria-label",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that labels the current element.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "default": "'react-aria-RadioGroup'",
+              "description": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "ClassNameOrFunction<RadioGroupRenderProps>"
+            },
+            {
+              "description": "The `<form>` element to associate the input with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input#form).",
+              "name": "form",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Whether the input value is invalid.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether the input can be selected but not changed by the user.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "Whether user input is required on the input before form submission.",
+              "name": "isRequired",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "The name of the input element, used when submitting an HTML form. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefname).",
+              "name": "name",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+              "name": "render",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMRenderFunction<\"div\", RadioGroupRenderProps>"
+            },
+            {
+              "description": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+              "name": "slot",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | null"
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "StyleOrFunction<RadioGroupRenderProps>"
+            },
+            {
+              "description": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
+              "name": "validate",
+              "required": false,
+              "source": "react-aria",
+              "type": "(value: string) => true | ValidationError | null"
+            },
+            {
+              "default": "'native'",
+              "description": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA.",
+              "name": "validationBehavior",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"native\" | \"aria\""
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "selection",
+  "description": "A few exclusive choices with a sliding thumb.",
+  "file": "components/segmented-control.json",
+  "guidance": {
+    "rtl": "Segments run from the right in Arabic and the thumb slides with them.",
+    "what": "A row of exclusive options.",
+    "when": "Use it to switch between two to five views of the same thing."
+  },
+  "imports": {
+    "native": "import { SegmentedControl } from \"@stackra/ui/native\";",
+    "react": "import { SegmentedControl } from \"@stackra/ui/react\";"
+  },
+  "key": "free/segmented-control",
+  "keywords": ["segmented", "toggle group", "switcher", "range"],
+  "name": "SegmentedControl",
+  "parts": ["SegmentedControl"],
+  "platforms": ["react", "native"],
+  "related": ["free/tabs", "free/radio-group", "free/toggle-button"],
+  "slug": "segmented-control",
+  "status": "new",
+  "title": "Segmented control",
+  "tokens": ["color.surface", "radius.full", "motion.duration"]
+}

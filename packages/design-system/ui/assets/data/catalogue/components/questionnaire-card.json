@@ -1,0 +1,174 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/questionnaire-card/questionnaire-card.props.ts"]
+      },
+      "importLine": "import { QuestionnaireCard } from \"@stackra/ui/native\";",
+      "key": "free/questionnaire-card",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the answers when the person sends them from the summary.",
+              "name": "onSubmit",
+              "required": true,
+              "source": "stackra",
+              "type": "(answers: Readonly<Record<string, string | readonly string[]>>) => void"
+            }
+          ],
+          "name": "QuestionnaireCard",
+          "props": [
+            {
+              "description": "The card's title, for example \"A few questions before I draft the offer\".",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A muted line under the title.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The questions, asked in this order, one per step; a summary of the answers follows the last.",
+              "name": "questions",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly QuestionnaireQuestion[]"
+            },
+            {
+              "description": "Answers to start from, for example the ones given last time.",
+              "name": "defaultAnswers",
+              "required": false,
+              "source": "stackra",
+              "type": "Readonly<Record<string, string | readonly string[]>>"
+            },
+            {
+              "default": "the catalogue's \"Send answers\"",
+              "description": "The send button's words. Defaults to the catalogue's \"Send answers\".",
+              "name": "submitLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
+              "name": "isSubmitting",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the card.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/questionnaire-card/questionnaire-card.props.ts"]
+      },
+      "importLine": "import { QuestionnaireCard } from \"@stackra/ui/react\";",
+      "key": "free/questionnaire-card",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the answers when the person sends them from the summary.",
+              "name": "onSubmit",
+              "required": true,
+              "source": "stackra",
+              "type": "(answers: Readonly<Record<string, string | readonly string[]>>) => void"
+            }
+          ],
+          "name": "QuestionnaireCard",
+          "props": [
+            {
+              "description": "The card's title, for example \"A few questions before I draft the offer\".",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A muted line under the title.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The questions, asked in this order, one per step; a summary of the answers follows the last.",
+              "name": "questions",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly QuestionnaireQuestion[]"
+            },
+            {
+              "description": "Answers to start from, for example the ones given last time.",
+              "name": "defaultAnswers",
+              "required": false,
+              "source": "stackra",
+              "type": "Readonly<Record<string, string | readonly string[]>>"
+            },
+            {
+              "default": "the catalogue's \"Send answers\"",
+              "description": "The send button's words. Defaults to the catalogue's \"Send answers\".",
+              "name": "submitLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
+              "name": "isSubmitting",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the card.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "An assistant asks a few questions, one at a time, then shows the answers to check and send.",
+  "file": "components/questionnaire-card.json",
+  "guidance": {
+    "rtl": "Back points to the right in Arabic, options and summaries read from the right, and the step count keeps its numbers.",
+    "what": "A card that asks single-choice, multiple-choice and free-text questions in steps, then summarises the answers.",
+    "when": "When an assistant needs two to five details before it drafts an offer, a report or a reply."
+  },
+  "imports": {
+    "native": "import { QuestionnaireCard } from \"@stackra/ui/native\";",
+    "react": "import { QuestionnaireCard } from \"@stackra/ui/react\";"
+  },
+  "key": "free/questionnaire-card",
+  "keywords": ["ai", "assistant", "questions", "survey", "wizard", "clarify", "form"],
+  "name": "QuestionnaireCard",
+  "parts": ["QuestionnaireCard"],
+  "platforms": ["react", "native"],
+  "related": ["free/ai-mark", "free/stepper", "free/radio-group"],
+  "slug": "questionnaire-card",
+  "status": "new",
+  "title": "Questionnaire card",
+  "tokens": ["color.surface", "color.accent", "color.focus"]
+}

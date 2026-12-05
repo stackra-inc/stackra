@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4975a3d19b13f3bc",
+    "hash": "58a085824b877d23",
     "propsFiles": ["ui/src/native/time-field/time-field.props.ts"]
   },
   "importLine": "import { TimeField } from \"@stackra/ui/native\";",
@@ -24,9 +24,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -34,6 +35,7 @@
           "type": "boolean"
         },
         {
+          "default": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,

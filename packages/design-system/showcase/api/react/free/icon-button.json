@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "531bdcac5e1881cb",
+    "hash": "6d3836ef25b91661",
     "propsFiles": ["ui/src/react/icon-button/icon-button.props.ts"]
   },
   "importLine": "import { IconButton } from \"@stackra/ui/react\";",
@@ -124,12 +124,12 @@
           "type": "string"
         },
         {
-          "default": "primary",
-          "description": "The emphasis and colour of the button. Defaults to `primary`.",
-          "name": "variant",
+          "default": "md",
+          "description": "The height, padding and text size. Defaults to `md`.",
+          "name": "size",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
           "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
@@ -139,19 +139,12 @@
           "type": "boolean"
         },
         {
-          "description": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",
-          "name": "isLoading",
+          "default": "primary",
+          "description": "The emphasis and colour of the button. Defaults to `primary`.",
+          "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "default": "md",
-          "description": "The height, padding and text size. Defaults to `md`.",
-          "name": "size",
-          "required": false,
-          "source": "stackra",
-          "type": "\"sm\" | \"md\" | \"lg\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "default",
@@ -162,11 +155,11 @@
           "type": "\"default\" | \"pill\""
         },
         {
-          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
-          "name": "action",
+          "description": "True while the action runs: presses are refused, a spinner replaces the start icon, focus stays.",
+          "name": "isLoading",
           "required": false,
           "source": "stackra",
-          "type": "ShortcutAction"
+          "type": "boolean"
         },
         {
           "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
@@ -182,6 +175,13 @@
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "ShortcutAction"
         },
         {
           "description": "The browsing context of the link (`_blank`); read only with `href`.",
@@ -209,7 +209,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -244,7 +244,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

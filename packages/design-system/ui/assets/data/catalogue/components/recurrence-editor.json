@@ -1,0 +1,180 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/recurrence-editor/recurrence-editor.props.ts"]
+      },
+      "importLine": "import { RecurrenceEditor } from \"@stackra/ui/native\";",
+      "key": "free/recurrence-editor",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new `RRULE` text on every change.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            }
+          ],
+          "name": "RecurrenceEditor",
+          "props": [
+            {
+              "description": "The rule, for example `FREQ=WEEKLY;BYDAY=SU,WE`, for a controlled editor; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "every week on the start day's weekday",
+              "description": "The rule at the start, for an uncontrolled editor. Defaults to every week on the start day's weekday.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "today",
+              "description": "The first day (the event's `DTSTART`): it picks the default weekday, day of month and month. Defaults to today.",
+              "name": "startDate",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar months count in: `islamic-umalqura` makes \"every month on the 1st\" the Hijri 1st (RFC 7529 `RSCALE`)\nand writes month names and the end date in Hijri. Defaults to `gregory`; a rule that names its own wins.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "default": "the catalogue's",
+              "description": "The group's name, for example \"Repeat\"; defaults to the catalogue's.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to show the rule but refuse changes.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/recurrence-editor/recurrence-editor.props.ts"]
+      },
+      "importLine": "import { RecurrenceEditor } from \"@stackra/ui/react\";",
+      "key": "free/recurrence-editor",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new `RRULE` text on every change.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            }
+          ],
+          "name": "RecurrenceEditor",
+          "props": [
+            {
+              "description": "The rule, for example `FREQ=WEEKLY;BYDAY=SU,WE`, for a controlled editor; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "every week on the start day's weekday",
+              "description": "The rule at the start, for an uncontrolled editor. Defaults to every week on the start day's weekday.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "today",
+              "description": "The first day (the event's `DTSTART`): it picks the default weekday, day of month and month. Defaults to today.",
+              "name": "startDate",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar months count in: `islamic-umalqura` makes \"every month on the 1st\" the Hijri 1st (RFC 7529 `RSCALE`)\nand writes month names and the end date in Hijri. Defaults to `gregory`; a rule that names its own wins.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "default": "the catalogue's",
+              "description": "The group's name, for example \"Repeat\"; defaults to the catalogue's.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to show the rule but refuse changes.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "date_and_time",
+  "description": "Builds a repeating rule (RRULE) from plain controls and says it in one sentence, in the Gregorian or Hijri calendar.",
+  "file": "components/recurrence-editor.json",
+  "guidance": {
+    "rtl": "The weekdays start on Sunday for Arabic and run from the right; the summary reads in Arabic with the customer's digits.",
+    "what": "Controls that build an RFC 5545 repeating rule, with a summary.",
+    "when": "For recurring events, subscriptions, reports and reminders."
+  },
+  "imports": {
+    "native": "import { RecurrenceEditor } from \"@stackra/ui/native\";",
+    "react": "import { RecurrenceEditor } from \"@stackra/ui/react\";"
+  },
+  "key": "free/recurrence-editor",
+  "keywords": ["recurrence", "repeat", "rrule", "schedule", "hijri", "calendar", "recurring"],
+  "name": "RecurrenceEditor",
+  "parts": ["RecurrenceEditor"],
+  "platforms": ["react", "native"],
+  "related": ["free/date-picker", "free/calendar", "free/toggle-button"],
+  "slug": "recurrence-editor",
+  "status": "new",
+  "title": "Recurrence editor",
+  "tokens": ["color.accent", "color.default", "radius.field"]
+}

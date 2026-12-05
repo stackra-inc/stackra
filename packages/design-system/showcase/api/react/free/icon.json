@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fd0635f3bd42111f",
+    "hash": "98dc99111a687d50",
     "propsFiles": ["ui/src/react/icon/icon.props.ts"]
   },
   "importLine": "import { Icon } from \"@stackra/ui/react\";",
@@ -28,7 +28,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"muted\""
+          "type": "\"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "What the icon means, read by screen readers. Left out or empty, the icon is decorative and hidden from them.",

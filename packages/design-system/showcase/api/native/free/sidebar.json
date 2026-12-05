@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "85a90780a1235042",
+    "hash": "f9a20aa156cf952a",
     "propsFiles": ["ui/src/native/sidebar/sidebar.props.ts"]
   },
   "importLine": "import { Sidebar } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "readonly NavigationItem[]"
         },
         {
+          "default": "sidebar",
           "description": "The look: `sidebar` (flush, the default), `floating` (an inset card) or `inset` (the content is the card).",
           "name": "variant",
           "required": false,
@@ -40,11 +41,12 @@
           "type": "\"sidebar\" | \"inset\" | \"floating\""
         },
         {
+          "default": "icon",
           "description": "How it collapses: `icon` (a rail of icons, the default), `offcanvas` (slides away) or `none`.",
           "name": "collapsible",
           "required": false,
           "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"offcanvas\""
+          "type": "\"none\" | \"icon\" | \"offcanvas\""
         },
         {
           "description": "The collapsed state, for a controlled sidebar; pair it with `onCollapsedChange`.",

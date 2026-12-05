@@ -1,0 +1,77 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/confirmation/confirmation-provider.props.ts"]
+      },
+      "importLine": "import { useConfirmation } from \"@stackra/ui/native\";",
+      "key": "free/use-confirmation",
+      "parts": [
+        {
+          "name": "useConfirmation",
+          "props": []
+        },
+        {
+          "name": "ConfirmationProvider",
+          "props": [
+            {
+              "description": "The app the provider wraps; any component below it can call `useConfirmation()`.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/confirmation/confirmation-provider.props.ts"]
+      },
+      "importLine": "import { useConfirmation } from \"@stackra/ui/react\";",
+      "key": "free/use-confirmation",
+      "parts": [
+        {
+          "name": "useConfirmation",
+          "props": []
+        },
+        {
+          "name": "ConfirmationProvider",
+          "props": [
+            {
+              "description": "The app the provider wraps; any component below it can call `useConfirmation()`.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "overlays",
+  "description": "A hook that asks for confirmation before an action.",
+  "file": "components/use-confirmation.json",
+  "guidance": {
+    "rtl": "The dialog it opens follows the reading order.",
+    "what": "A hook that asks for confirmation.",
+    "when": "Use it to guard destructive actions from any handler."
+  },
+  "imports": {
+    "native": "import { useConfirmation } from \"@stackra/ui/native\";",
+    "react": "import { useConfirmation } from \"@stackra/ui/react\";"
+  },
+  "key": "free/use-confirmation",
+  "keywords": ["confirm", "hook", "dialog"],
+  "name": "useConfirmation",
+  "parts": ["useConfirmation", "ConfirmationProvider"],
+  "platforms": ["react", "native"],
+  "related": ["free/tooltip", "free/route-overlay", "free/popover"],
+  "slug": "use-confirmation",
+  "title": "useConfirmation",
+  "tokens": ["color.overlay", "radius.base", "shadow.overlay"]
+}

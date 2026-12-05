@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2b52359366a1c20c",
+    "hash": "8b3714d15b4da891",
     "propsFiles": ["ui/src/react/heatmap-chart/heatmap-chart.props.ts"]
   },
   "importLine": "import { HeatmapChart } from \"@stackra/ui/react\";",
@@ -45,6 +45,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -52,13 +53,15 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "the first step of the accent ramp",
           "description": "The colour the shades are mixed from; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"danger\" | \"accent\" | \"success\" | \"warning\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+          "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
         },
         {
+          "default": "true",
           "description": "Shows the \"Less … More\" scale under the grid; on by default.",
           "name": "showLegend",
           "required": false,

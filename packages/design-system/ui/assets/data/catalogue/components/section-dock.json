@@ -1,0 +1,68 @@
+{
+  "api": {
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/section-dock/section-dock.props.ts"]
+      },
+      "importLine": "import { SectionDock } from \"@stackra/ui/react\";",
+      "key": "free/section-dock",
+      "parts": [
+        {
+          "name": "SectionDock",
+          "props": [
+            {
+              "description": "The navigation's spoken name, such as \"Sections\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The page's sections in reading order, each with the status line the dock shows while it is current.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SectionDockItem[]"
+            },
+            {
+              "description": "Styles the dock.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "layout",
+  "description": "A sticky bar of section links that follows the page and says what each section is doing.",
+  "file": "components/section-dock.json",
+  "guidance": {
+    "rtl": "Links and the status line follow the reading direction.",
+    "what": "A sticky bar of in-page links with a status line.",
+    "when": "At the bottom of a long blueprint page."
+  },
+  "imports": {
+    "react": "import { SectionDock } from \"@stackra/ui/react\";"
+  },
+  "key": "free/section-dock",
+  "keywords": [
+    "dock",
+    "scroll spy",
+    "section links",
+    "status line",
+    "in-page navigation",
+    "landing"
+  ],
+  "name": "SectionDock",
+  "parts": ["SectionDock"],
+  "platforms": ["react"],
+  "related": ["free/blueprint-section", "free/toc-rail"],
+  "slug": "section-dock",
+  "status": "new",
+  "title": "Section dock",
+  "tokens": ["blueprint.dock-height", "blueprint.rule", "color.accent", "font.mono"]
+}

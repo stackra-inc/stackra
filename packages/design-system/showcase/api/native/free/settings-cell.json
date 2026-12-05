@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5110d1787e2bf198",
+    "hash": "3da27365f0798f4e",
     "propsFiles": [
       "ui/src/native/settings-cell/settings-cell.props.ts",
       "ui/src/native/settings-cell/settings-color-cell.props.ts",
@@ -93,13 +93,6 @@
           "type": "boolean"
         },
         {
-          "description": "True to refuse change and show the disabled style.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
           "description": "What sits under the row, full width: the slider of a SettingsSliderCell, the swatches of a SettingsColorCell.",
           "name": "children",
           "required": false,
@@ -114,11 +107,11 @@
           "type": "string"
         },
         {
-          "description": "A line under the title; it describes the control.",
-          "name": "description",
+          "description": "True to refuse change and show the disabled style.",
+          "name": "isDisabled",
           "required": false,
           "source": "stackra",
-          "type": "string"
+          "type": "boolean"
         },
         {
           "description": "A leading icon from the house set.",
@@ -126,6 +119,13 @@
           "required": false,
           "source": "stackra",
           "type": "IconName"
+        },
+        {
+          "description": "A line under the title; it describes the control.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Styles the cell.",
@@ -170,13 +170,6 @@
           "type": "readonly SelectItem[]"
         },
         {
-          "description": "True to refuse change and show the disabled style.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
           "description": "What sits under the row, full width: the slider of a SettingsSliderCell, the swatches of a SettingsColorCell.",
           "name": "children",
           "required": false,
@@ -191,11 +184,11 @@
           "type": "string"
         },
         {
-          "description": "A line under the title; it describes the control.",
-          "name": "description",
+          "description": "True to refuse change and show the disabled style.",
+          "name": "isDisabled",
           "required": false,
           "source": "stackra",
-          "type": "string"
+          "type": "boolean"
         },
         {
           "description": "A leading icon from the house set.",
@@ -203,6 +196,13 @@
           "required": false,
           "source": "stackra",
           "type": "IconName"
+        },
+        {
+          "description": "A line under the title; it describes the control.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Styles the cell.",
@@ -240,6 +240,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The lowest value; defaults to 0.",
           "name": "minValue",
           "required": false,
@@ -247,6 +248,7 @@
           "type": "number"
         },
         {
+          "default": "100",
           "description": "The highest value; defaults to 100.",
           "name": "maxValue",
           "required": false,
@@ -254,6 +256,7 @@
           "type": "number"
         },
         {
+          "default": "1",
           "description": "The step; defaults to 1.",
           "name": "step",
           "required": false,
@@ -266,13 +269,6 @@
           "required": false,
           "source": "stackra",
           "type": "NumberFormatOptions"
-        },
-        {
-          "description": "True to refuse change and show the disabled style.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "What sits under the row, full width: the slider of a SettingsSliderCell, the swatches of a SettingsColorCell.",
@@ -289,11 +285,11 @@
           "type": "string"
         },
         {
-          "description": "A line under the title; it describes the control.",
-          "name": "description",
+          "description": "True to refuse change and show the disabled style.",
+          "name": "isDisabled",
           "required": false,
           "source": "stackra",
-          "type": "string"
+          "type": "boolean"
         },
         {
           "description": "A leading icon from the house set.",
@@ -301,6 +297,13 @@
           "required": false,
           "source": "stackra",
           "type": "IconName"
+        },
+        {
+          "description": "A line under the title; it describes the control.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Styles the cell.",
@@ -338,18 +341,12 @@
           "type": "string"
         },
         {
+          "default": "the house set",
           "description": "The colours offered, as `#rrggbb`; defaults to the house set.",
           "name": "swatches",
           "required": false,
           "source": "stackra",
           "type": "readonly string[]"
-        },
-        {
-          "description": "True to refuse change and show the disabled style.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "What sits under the row, full width: the slider of a SettingsSliderCell, the swatches of a SettingsColorCell.",
@@ -366,11 +363,11 @@
           "type": "string"
         },
         {
-          "description": "A line under the title; it describes the control.",
-          "name": "description",
+          "description": "True to refuse change and show the disabled style.",
+          "name": "isDisabled",
           "required": false,
           "source": "stackra",
-          "type": "string"
+          "type": "boolean"
         },
         {
           "description": "A leading icon from the house set.",
@@ -378,6 +375,13 @@
           "required": false,
           "source": "stackra",
           "type": "IconName"
+        },
+        {
+          "description": "A line under the title; it describes the control.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Styles the cell.",

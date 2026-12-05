@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e7b8665c354c111a",
+    "hash": "ac043ba5f9d0313d",
     "propsFiles": ["ui/src/native/tamo-draft-review/tamo-draft-review.props.ts"]
   },
   "importLine": "import { TamoDraftReview } from \"@stackra/ui/native\";",
@@ -58,9 +58,10 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
         },
         {
+          "default": "\"Tamo's draft\"",
           "description": "The heading; defaults to \"Tamo's draft\".",
           "name": "title",
           "required": false,

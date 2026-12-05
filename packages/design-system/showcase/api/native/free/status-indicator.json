@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cc7bce1751ac98d2",
+    "hash": "36957dd4eec8b267",
     "propsFiles": ["ui/src/native/status-indicator/status-indicator.props.ts"]
   },
   "importLine": "import { StatusIndicator } from \"@stackra/ui/native\";",
@@ -22,7 +22,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "An icon in place of the tone's shape.",

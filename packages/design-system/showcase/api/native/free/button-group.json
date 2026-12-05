@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3e0eeb0630149557",
+    "hash": "d87e6d5842ccd14f",
     "propsFiles": ["ui/src/native/button-group/button-group.props.ts"]
   },
   "importLine": "import { ButtonGroup } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "horizontal",
           "description": "`horizontal` (the default) or `vertical`.",
           "name": "orientation",
           "required": false,
@@ -43,7 +44,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "description": "True to disable every button.",

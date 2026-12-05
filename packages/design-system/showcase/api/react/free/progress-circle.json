@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c28fda792a86aa74",
+    "hash": "36b9986c786e229e",
     "heroDoc": "vendor/heroui/react/progress-circle.json",
     "propsFiles": ["ui/src/react/progress-circle/progress-circle.props.ts"]
   },
@@ -19,6 +19,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The value that means nothing done yet. Defaults to 0.",
           "name": "minValue",
           "required": false,
@@ -26,6 +27,7 @@
           "type": "number"
         },
         {
+          "default": "100",
           "description": "The value that means done. Defaults to 100.",
           "name": "maxValue",
           "required": false,
@@ -47,7 +49,7 @@
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "The accessible name, for example \"Uploading invoices\". Required: an unnamed progress bar is a barrier for a screen\nreader user. A bar can also show it, see `isLabelVisible`.",

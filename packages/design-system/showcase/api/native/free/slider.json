@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "23102f094e70d3d5",
+    "hash": "d39060a8473f6e3c",
     "propsFiles": ["ui/src/native/slider/slider.props.ts"]
   },
   "importLine": "import { Slider } from \"@stackra/ui/native\";",
@@ -19,6 +19,7 @@
       "name": "Slider",
       "props": [
         {
+          "default": "0",
           "description": "The lowest value; defaults to 0.",
           "name": "minValue",
           "required": false,
@@ -26,6 +27,7 @@
           "type": "number"
         },
         {
+          "default": "100",
           "description": "The highest value; defaults to 100.",
           "name": "maxValue",
           "required": false,
@@ -33,6 +35,7 @@
           "type": "number"
         },
         {
+          "default": "1",
           "description": "The step; defaults to 1.",
           "name": "step",
           "required": false,
@@ -54,6 +57,7 @@
           "type": "readonly SliderMark[]"
         },
         {
+          "default": "horizontal",
           "description": "`horizontal` (the default) or `vertical`, filling from the bottom.",
           "name": "orientation",
           "required": false,

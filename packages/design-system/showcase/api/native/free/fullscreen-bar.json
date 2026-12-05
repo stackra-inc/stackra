@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0c0407979d52cdec",
+    "hash": "7d55e461c85f4fbd",
     "propsFiles": ["ui/src/native/fullscreen-bar/fullscreen-bar.props.ts"]
   },
   "importLine": "import { FullscreenBar } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "the catalogue's \"Exit full screen\"",
           "description": "The exit button's accessible name; defaults to the catalogue's \"Exit full screen\".",
           "name": "exitLabel",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "string"
         },
         {
+          "default": "4000",
           "description": "Milliseconds without a touch, pointer move or key before the bar slides away; `false` keeps it. Defaults to\n4000. The bar never hides while it holds focus or the pointer.",
           "name": "autoHideMs",
           "required": false,

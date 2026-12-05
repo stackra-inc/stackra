@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "65498c98bdfbb2df",
+    "hash": "7ac6b4913325ef35",
     "propsFiles": ["ui/src/react/hover-card/hover-card.props.ts"]
   },
   "importLine": "import { HoverCard } from \"@stackra/ui/react\";",
@@ -31,6 +31,7 @@
           "type": "string"
         },
         {
+          "default": "500",
           "description": "Milliseconds of hover before the card opens (web); 500 by default.",
           "name": "openDelay",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "number"
         },
         {
+          "default": "200",
           "description": "Milliseconds after the pointer leaves before it closes (web); 200 by default.",
           "name": "closeDelay",
           "required": false,
@@ -49,7 +51,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -57,7 +59,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "",

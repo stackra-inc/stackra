@@ -1,0 +1,121 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/marquee/marquee.props.ts"]
+      },
+      "importLine": "import { Marquee } from \"@stackra/ui/native\";",
+      "key": "free/marquee",
+      "parts": [
+        {
+          "name": "Marquee",
+          "props": [
+            {
+              "description": "The items, in reading order, for example brand logos or short announcements.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What the strip is, for screen readers, for example \"Brands we carry\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "40",
+              "description": "Speed in pixels per second. Defaults to 40.",
+              "name": "speed",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/marquee/marquee.props.ts"]
+      },
+      "importLine": "import { Marquee } from \"@stackra/ui/react\";",
+      "key": "free/marquee",
+      "parts": [
+        {
+          "name": "Marquee",
+          "props": [
+            {
+              "description": "The items, in reading order, for example brand logos or short announcements.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What the strip is, for screen readers, for example \"Brands we carry\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "40",
+              "description": "Speed in pixels per second. Defaults to 40.",
+              "name": "speed",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A strip of logos or short news that scrolls on a loop and stops when people need it to.",
+  "file": "components/marquee.json",
+  "guidance": {
+    "rtl": "In Arabic the strip moves to the right, toward where reading starts.",
+    "what": "A strip whose content scrolls on a seamless loop.",
+    "when": "For partner logos, delivery notices and short offers that are fine to miss."
+  },
+  "imports": {
+    "native": "import { Marquee } from \"@stackra/ui/native\";",
+    "react": "import { Marquee } from \"@stackra/ui/react\";"
+  },
+  "key": "free/marquee",
+  "keywords": [
+    "marquee",
+    "ticker",
+    "logo strip",
+    "scrolling text",
+    "announcement bar",
+    "announcements"
+  ],
+  "name": "Marquee",
+  "parts": ["Marquee"],
+  "platforms": ["react", "native"],
+  "related": ["free/carousel", "free/system-banner", "free/thumbnail"],
+  "slug": "marquee",
+  "status": "new",
+  "title": "Marquee",
+  "tokens": ["motion.duration", "color.focus"]
+}

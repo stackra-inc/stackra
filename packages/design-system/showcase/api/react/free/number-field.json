@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d79bc9a3caa0671d",
+    "hash": "a7aa3fba76e14b68",
     "heroDoc": "vendor/heroui/react/number-field.json",
     "propsFiles": ["ui/src/react/number-field/number-field.props.ts"]
   },
@@ -131,9 +131,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
           "name": "isFullWidth",
           "replaces": "fullWidth",
@@ -156,6 +157,7 @@
           "type": "number"
         },
         {
+          "default": "1",
           "description": "How far one press of a stepper button, or an arrow key, moves the value. Defaults to 1.",
           "name": "step",
           "required": false,
@@ -170,6 +172,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "true",
           "description": "False to hide the increment and decrement buttons and keep the arrow keys. Defaults to true.",
           "name": "hasSteppers",
           "required": false,
@@ -177,6 +180,7 @@
           "type": "boolean"
         },
         {
+          "default": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the increment button, for example \"Add one seat\". Defaults to the `ui` catalogue's word in the active locale.",
           "name": "incrementLabel",
           "required": false,
@@ -184,6 +188,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the decrement button, for example \"Remove one seat\". Defaults to the `ui` catalogue's word in the active locale.",
           "name": "decrementLabel",
           "required": false,

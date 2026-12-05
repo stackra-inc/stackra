@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f09ff0deeb144176",
+    "hash": "59f1a378ce796380",
     "heroDoc": "vendor/heroui/native/avatar.json",
     "propsFiles": ["ui/src/native/avatar/avatar.props.ts"]
   },
@@ -48,7 +48,7 @@
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "default": "default",
@@ -89,6 +89,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the avatar content.\n- `undefined` (default): renders `Avatar.Background` for the\n  combinations whose background uses the default color (default\n  variant, or soft variant with `color=\"default\"`) when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Avatar.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

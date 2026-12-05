@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a017d224db256ec9",
+    "hash": "330fea2138b13efa",
     "propsFiles": ["ui/src/native/qr-code/qr-code.props.ts"]
   },
   "importLine": "import { QrCode } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "160",
           "description": "The side in pixels; defaults to 160.",
           "name": "size",
           "required": false,
@@ -31,6 +32,7 @@
           "type": "number"
         },
         {
+          "default": "M",
           "description": "Error correction: `L`, `M` (the default), `Q` or `H` (survives a logo or damage).",
           "name": "level",
           "required": false,

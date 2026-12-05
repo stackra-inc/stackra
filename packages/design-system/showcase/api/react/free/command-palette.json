@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4e09a0f264d55a3f",
+    "hash": "d2cadfe3d2322aa2",
     "propsFiles": ["ui/src/react/command-palette/command-palette.props.ts"]
   },
   "importLine": "import { CommandPalette } from \"@stackra/ui/react\";",
@@ -33,6 +33,7 @@
           "type": "readonly CommandSection[]"
         },
         {
+          "default": "\"Search commands\"",
           "description": "The search field's hint; \"Search commands\" by default.",
           "name": "placeholder",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "string"
         },
         {
+          "default": "k",
           "description": "The key that opens it: one letter means Cmd or Ctrl with it (`k`, the default), or a whole binding (`mod+shift+p`);\n`false` for none. On web it is registered with the shortcut registry (ADR 0508), so a person can remap it.",
           "name": "hotkey",
           "required": false,
@@ -47,6 +49,7 @@
           "type": "string | false"
         },
         {
+          "default": "true",
           "description": "False leaves out the \"Actions\" section, which lists every action the shortcut registry holds. Defaults to true.",
           "name": "hasRegisteredActions",
           "required": false,

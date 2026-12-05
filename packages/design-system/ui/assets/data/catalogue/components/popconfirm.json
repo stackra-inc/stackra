@@ -1,0 +1,264 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/popconfirm/popconfirm.props.ts"]
+      },
+      "importLine": "import { Popconfirm } from \"@stackra/ui/native\";",
+      "key": "free/popconfirm",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called on confirm. Return a promise to keep the question open with the confirm button pending until it settles:\nit closes when the promise resolves and stays open (to retry or cancel) when it rejects.",
+              "name": "onConfirm",
+              "required": false,
+              "source": "stackra",
+              "type": "() => unknown"
+            },
+            {
+              "description": "Called when the question is refused: the cancel button, Escape or a press outside.",
+              "name": "onCancel",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Popconfirm",
+          "props": [
+            {
+              "description": "The pressable that asks the question, usually a Button or IconButton with its own name.",
+              "name": "trigger",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
+            },
+            {
+              "description": "The question, worded as a decision (\"Delete this draft?\"); it names the popover.",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "One line on what confirming does, read out with the question.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Confirm\"",
+              "description": "The confirm button's words, for example \"Delete\". Defaults to the catalogue's \"Confirm\".",
+              "name": "confirmLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Cancel\"",
+              "description": "The cancel button's words. Defaults to the catalogue's \"Cancel\".",
+              "name": "cancelLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "default",
+              "description": "`danger` for a destructive confirm: the confirm button is red and focus starts on cancel. Defaults to `default`,\nwhere focus starts on confirm.",
+              "name": "tone",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"danger\""
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
+            },
+            {
+              "default": "center",
+              "description": "Where along that side it lines up with the trigger. Defaults to `center`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\""
+            },
+            {
+              "description": "Styles the popover's content.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/popconfirm/popconfirm.props.ts"]
+      },
+      "importLine": "import { Popconfirm } from \"@stackra/ui/react\";",
+      "key": "free/popconfirm",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called on confirm. Return a promise to keep the question open with the confirm button pending until it settles:\nit closes when the promise resolves and stays open (to retry or cancel) when it rejects.",
+              "name": "onConfirm",
+              "required": false,
+              "source": "stackra",
+              "type": "() => unknown"
+            },
+            {
+              "description": "Called when the question is refused: the cancel button, Escape or a press outside.",
+              "name": "onCancel",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Popconfirm",
+          "props": [
+            {
+              "description": "The pressable that asks the question, usually a Button or IconButton with its own name.",
+              "name": "trigger",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
+            },
+            {
+              "description": "The question, worded as a decision (\"Delete this draft?\"); it names the popover.",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "One line on what confirming does, read out with the question.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Confirm\"",
+              "description": "The confirm button's words, for example \"Delete\". Defaults to the catalogue's \"Confirm\".",
+              "name": "confirmLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Cancel\"",
+              "description": "The cancel button's words. Defaults to the catalogue's \"Cancel\".",
+              "name": "cancelLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "default",
+              "description": "`danger` for a destructive confirm: the confirm button is red and focus starts on cancel. Defaults to `default`,\nwhere focus starts on confirm.",
+              "name": "tone",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"danger\""
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
+            },
+            {
+              "default": "center",
+              "description": "Where along that side it lines up with the trigger. Defaults to `center`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\""
+            },
+            {
+              "description": "Styles the popover's content.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "overlays",
+  "description": "A small yes-or-no question beside the control that asked it, with a confirm that can wait for the server.",
+  "file": "components/popconfirm.json",
+  "guidance": {
+    "rtl": "The popover follows its trigger to the other side in Arabic, and the buttons keep their reading order with confirm at the end.",
+    "what": "A popover that asks one yes-or-no question about the control it is anchored to.",
+    "when": "Before a small, reversible-looking action that deserves a second look: deleting a draft, removing a row, refunding an order."
+  },
+  "imports": {
+    "native": "import { Popconfirm } from \"@stackra/ui/native\";",
+    "react": "import { Popconfirm } from \"@stackra/ui/react\";"
+  },
+  "key": "free/popconfirm",
+  "keywords": ["popconfirm", "confirm", "inline confirmation", "are you sure", "delete"],
+  "name": "Popconfirm",
+  "parts": ["Popconfirm"],
+  "platforms": ["react", "native"],
+  "related": ["free/popover", "free/alert-dialog", "free/button"],
+  "slug": "popconfirm",
+  "status": "new",
+  "title": "Popconfirm",
+  "tokens": ["color.overlay", "color.danger", "shadow.overlay"]
+}

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "47ad0c04038619ae",
+    "hash": "292db302f2e89ff2",
     "heroDoc": "vendor/heroui/native/menu.json",
     "propsFiles": ["ui/src/native/menu/menu.props.ts"]
   },
@@ -49,11 +49,12 @@
           "type": "readonly MenuSection[]"
         },
         {
+          "default": "none",
           "description": "What choosing an action does: just run it (`none`, the default), or also keep it chosen, one per section\n(`single`) or any number (`multiple`). A chosen action shows a mark and is reported in `onChange`.",
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The keys of the chosen actions, for a controlled menu; pair it with `onChange`.",
@@ -88,7 +89,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -96,7 +97,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "Animation configuration for menu root",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "39e27075897a3f46",
+    "hash": "b0169800ec11d2fc",
     "propsFiles": ["ui/src/native/network-graph/network-graph.props.ts"]
   },
   "importLine": "import { NetworkGraph } from \"@stackra/ui/native\";",
@@ -31,6 +31,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "accent",
           "description": "`accent` steps (the default) or the `categorical` set, by group or node position.",
           "name": "palette",
           "required": false,
@@ -45,6 +47,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
+          "default": "320",
           "description": "The plot's height in pixels; 320 by default.",
           "name": "height",
           "required": false,

@@ -1,0 +1,205 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/range-calendar/range-calendar.props.ts"]
+      },
+      "importLine": "import { RangeCalendar } from \"@stackra/ui/native\";",
+      "key": "free/range-calendar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with each complete range: both ends set, the start never after the end.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: DateRangeValue) => void"
+            }
+          ],
+          "name": "RangeCalendar",
+          "props": [
+            {
+              "description": "The range, for a controlled calendar.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The starting range, for an uncontrolled calendar.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The earliest day that can be picked.",
+              "name": "minValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "The latest day that can be picked.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "Whether a day is refused, for example a closed day.",
+              "name": "isDateUnavailable",
+              "required": false,
+              "source": "stackra",
+              "type": "(date: CalendarDate) => boolean"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar the grid is shown in; defaults to `gregory`. The value stays Gregorian.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "description": "The spoken name of the calendar.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to refuse every change.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/range-calendar/range-calendar.props.ts"]
+      },
+      "importLine": "import { RangeCalendar } from \"@stackra/ui/react\";",
+      "key": "free/range-calendar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with each complete range: both ends set, the start never after the end.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: DateRangeValue) => void"
+            }
+          ],
+          "name": "RangeCalendar",
+          "props": [
+            {
+              "description": "The range, for a controlled calendar.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The starting range, for an uncontrolled calendar.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The earliest day that can be picked.",
+              "name": "minValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "The latest day that can be picked.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "Whether a day is refused, for example a closed day.",
+              "name": "isDateUnavailable",
+              "required": false,
+              "source": "stackra",
+              "type": "(date: CalendarDate) => boolean"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar the grid is shown in; defaults to `gregory`. The value stays Gregorian.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "description": "The spoken name of the calendar.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to refuse every change.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the calendar.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "date_and_time",
+  "description": "A month grid on which a first and a last day make a range; Hijri on request.",
+  "file": "components/range-calendar.json",
+  "guidance": {
+    "rtl": "Weeks run from the right; previous and next arrows mirror.",
+    "what": "A calendar for picking a range of days.",
+    "when": "Use it inline for bookings, leave and report periods."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/range-calendar"
+  },
+  "imports": {
+    "native": "import { RangeCalendar } from \"@stackra/ui/native\";",
+    "react": "import { RangeCalendar } from \"@stackra/ui/react\";"
+  },
+  "key": "free/range-calendar",
+  "keywords": ["calendar", "range", "dates", "hijri"],
+  "name": "RangeCalendar",
+  "parts": ["RangeCalendar"],
+  "platforms": ["react", "native"],
+  "related": ["free/date-range-picker"],
+  "slug": "range-calendar",
+  "status": "new",
+  "title": "Range calendar",
+  "tokens": ["color.accent", "color.accent-soft"]
+}

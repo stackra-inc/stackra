@@ -1,0 +1,719 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/date-picker/date-picker.props.ts"]
+      },
+      "importLine": "import { DatePicker } from \"@stackra/ui/native\";",
+      "key": "free/date-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: CalendarDate | null) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "DatePicker",
+          "props": [
+            {
+              "default": "the `ui` catalogue's phrase in the active locale",
+              "description": "The spoken name of the button that opens the calendar, for example \"Choose the due date\". Defaults to the `ui` catalogue's phrase in the active locale.",
+              "name": "calendarButtonLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar the day is shown in: `islamic-umalqura` for the Hijri calendar a Saudi market pack sets. Defaults to\n`gregory`. The value stays a Gregorian `CalendarDate` either way.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "description": "One-day shortcuts beside the calendar (Today, Yesterday, Tomorrow, …); left out, none. Pass `DatePreset` for all.",
+              "name": "presets",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"today\" | \"yesterday\" | \"tomorrow\" | \"in_7_days\" | \"start_of_month\" | \"end_of_month\")[]"
+            },
+            {
+              "default": "today",
+              "description": "The day the presets count from; defaults to today.",
+              "name": "today",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "primary",
+              "description": "The look of the field: `primary` on the page, `secondary` on a tinted surface. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "default": "true",
+              "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The earliest day the field accepts; an earlier one is invalid and the calendar refuses it.",
+              "name": "minValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "The latest day the field accepts; a later one is invalid and the calendar refuses it.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "Whether a day is refused, for example a closed day; such a day shows as unavailable and is invalid when typed.",
+              "name": "isDateUnavailable",
+              "required": false,
+              "source": "stackra",
+              "type": "(date: CalendarDate) => boolean"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate | null"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate | null"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The field's accessible name when the label is not a string.",
+              "name": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root, as on web.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "A test ID forwarded to the native view.\nNote: on Android dialog presentation, the test ID is not forwarded.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...DateTimePickerProps",
+              "required": false,
+              "source": "heroui",
+              "type": "DateTimePickerProps"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": [
+          "ui/src/react/date-picker/date-picker.props.ts",
+          "ui/src/react/date-picker/tamo-date-ask.props.ts"
+        ]
+      },
+      "importLine": "import { DatePicker } from \"@stackra/ui/react\";",
+      "key": "free/date-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: CalendarDate | null) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            },
+            {
+              "description": "Handler that is called when the element loses focus.",
+              "name": "onBlur",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<Element, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element receives focus.",
+              "name": "onFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: FocusEvent<Element, Element>) => void"
+            },
+            {
+              "description": "Handler that is called when the element's focus status changes.",
+              "name": "onFocusChange",
+              "required": false,
+              "source": "react-aria",
+              "type": "(isFocused: boolean) => void"
+            },
+            {
+              "description": "Handler that is called when a key is pressed.",
+              "name": "onKeyDown",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            },
+            {
+              "description": "Handler that is called when a key is released.",
+              "name": "onKeyUp",
+              "required": false,
+              "source": "react-aria",
+              "type": "(e: KeyboardEvent) => void"
+            }
+          ],
+          "extends": "DatePicker",
+          "name": "DatePicker",
+          "props": [
+            {
+              "default": "the `ui` catalogue's phrase in the active locale",
+              "description": "The spoken name of the button that opens the calendar, for example \"Choose the due date\". Defaults to the `ui` catalogue's phrase in the active locale.",
+              "name": "calendarButtonLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar the day is shown in: `islamic-umalqura` for the Hijri calendar a Saudi market pack sets. Defaults to\n`gregory`. The value stays a Gregorian `CalendarDate` either way.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "description": "One-day shortcuts beside the calendar (Today, Yesterday, Tomorrow, …); left out, none. Pass `DatePreset` for all.",
+              "name": "presets",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"today\" | \"yesterday\" | \"tomorrow\" | \"in_7_days\" | \"start_of_month\" | \"end_of_month\")[]"
+            },
+            {
+              "default": "today",
+              "description": "The day the presets count from; defaults to today.",
+              "name": "today",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "primary",
+              "description": "The look of the field: `primary` on the page, `secondary` on a tinted surface. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "default": "true",
+              "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The earliest day the field accepts; an earlier one is invalid and the calendar refuses it.",
+              "name": "minValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "The latest day the field accepts; a later one is invalid and the calendar refuses it.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "Whether a day is refused, for example a closed day; such a day shows as unavailable and is invalid when typed.",
+              "name": "isDateUnavailable",
+              "required": false,
+              "source": "stackra",
+              "type": "(date: CalendarDate) => boolean"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate | null"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate | null"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.",
+              "name": "render",
+              "required": false,
+              "source": "heroui",
+              "type": "DOMRenderFunction<\"div\", DatePickerRenderProps>"
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Defines a string value that labels the current element.",
+              "name": "aria-label",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that labels the current element.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Describes the type of autocomplete functionality the input should provide if any. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefautocomplete).",
+              "name": "autoComplete",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Whether the element should receive focus on render.",
+              "name": "autoFocus",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "default": "'react-aria-DatePicker'",
+              "description": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "ClassNameOrFunction<DatePickerRenderProps>"
+            },
+            {
+              "description": "The day that starts the week.",
+              "name": "firstDayOfWeek",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"sun\" | \"mon\" | \"tue\" | \"wed\" | \"thu\" | \"fri\" | \"sat\""
+            },
+            {
+              "description": "The `<form>` element to associate the input with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input#form).",
+              "name": "form",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "default": "this is `\"day\"` for dates, and `\"minute\"` for times",
+              "description": "Determines the smallest unit that is displayed in the date picker. By default, this is `\"day\"`\nfor dates, and `\"minute\"` for times.",
+              "name": "granularity",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"day\" | \"hour\" | \"minute\" | \"second\""
+            },
+            {
+              "default": "false",
+              "description": "Whether to hide the time zone abbreviation.",
+              "name": "hideTimeZone",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "default": "this is determined by the user's locale",
+              "description": "Whether to display the time in 12 or 24 hour format. By default, this is determined by the\nuser's locale.",
+              "name": "hourCycle",
+              "required": false,
+              "source": "react-aria",
+              "type": "12 | 24"
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "default": "visible",
+              "description": "Controls the behavior of paging. Pagination either works by advancing the visible page by\nvisibleDuration (default) or one unit of visibleDuration.",
+              "name": "pageBehavior",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"visible\" | \"single\""
+            },
+            {
+              "default": "today's date at midnight",
+              "description": "A placeholder date that influences the format of the placeholder shown when no value is\nselected. Defaults to today's date at midnight.",
+              "name": "placeholderValue",
+              "required": false,
+              "source": "react-aria",
+              "type": "CalendarDate | null"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "default": "true",
+              "description": "Determines whether the date picker popover should close automatically when a date is selected.",
+              "name": "shouldCloseOnSelect",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean | (() => boolean)"
+            },
+            {
+              "default": "this is determined by the user's locale",
+              "description": "Whether to always show leading zeros in the month, day, and hour fields.\nBy default, this is determined by the user's locale.",
+              "name": "shouldForceLeadingZeros",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+              "name": "slot",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | null"
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "StyleOrFunction<DatePickerRenderProps>"
+            },
+            {
+              "description": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
+              "name": "validate",
+              "required": false,
+              "source": "react-aria",
+              "type": "(value: CalendarDate) => true | ValidationError | null"
+            },
+            {
+              "default": "'native'",
+              "description": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA.",
+              "name": "validationBehavior",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"native\" | \"aria\""
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called with the day, or the range's ends, once applied.",
+              "name": "onPick",
+              "required": true,
+              "source": "stackra",
+              "type": "(start: CalendarDate, end: CalendarDate | undefined) => void"
+            }
+          ],
+          "name": "TamoDateAsk",
+          "props": [
+            {
+              "description": "The slot `useTamo` returned for the date box.",
+              "name": "slot",
+              "required": true,
+              "source": "stackra",
+              "type": "TamoSlot"
+            },
+            {
+              "description": "True for a range (\"last month\").",
+              "name": "isRange",
+              "required": true,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The day words count from.",
+              "name": "today",
+              "required": true,
+              "source": "stackra",
+              "type": "CalendarDate"
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Root wrapper.",
+          "name": ".date-picker"
+        },
+        {
+          "description": "Trigger part that opens the popover.",
+          "name": ".date-picker__trigger"
+        },
+        {
+          "description": "Default/custom indicator slot.",
+          "name": ".date-picker__trigger-indicator"
+        },
+        {
+          "description": "Popover content wrapper.",
+          "name": ".date-picker__popover"
+        }
+      ]
+    }
+  },
+  "category": "date_and_time",
+  "description": "A date field with a calendar popover.",
+  "file": "components/date-picker.json",
+  "guidance": {
+    "rtl": "The calendar's weeks run from the right; previous and next arrows mirror.",
+    "what": "A date field with a calendar popover.",
+    "when": "Use it when people need to see the week or month to choose."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/date-picker"
+  },
+  "imports": {
+    "native": "import { DatePicker } from \"@stackra/ui/native\";",
+    "react": "import { DatePicker } from \"@stackra/ui/react\";"
+  },
+  "key": "free/date-picker",
+  "keywords": ["calendar", "date", "picker"],
+  "name": "DatePicker",
+  "parts": ["DatePicker"],
+  "platforms": ["react", "native"],
+  "related": ["free/date-field"],
+  "slug": "date-picker",
+  "title": "Date picker",
+  "tokens": ["color.accent", "radius.field", "color.surface"]
+}

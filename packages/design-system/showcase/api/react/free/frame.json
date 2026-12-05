@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "02688ec7fde41a7e",
+    "hash": "ec0189ed9b0352fc",
     "propsFiles": ["ui/src/react/frame/frame.props.ts"]
   },
   "importLine": "import { Frame } from \"@stackra/ui/react\";",
@@ -37,7 +37,7 @@
           "name": "bleed",
           "required": false,
           "source": "stackra",
-          "type": "\"bottom\" | \"end\" | \"none\" | \"bottom-end\""
+          "type": "\"none\" | \"bottom\" | \"end\" | \"bottom-end\""
         },
         {
           "description": "A pill switcher docked on the frame's bottom edge, such as a SegmentedControl of surfaces.",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "32943089990caabd",
+    "hash": "86a9e112df0d8e0c",
     "propsFiles": ["ui/src/native/chart-legend/chart-legend.props.ts"]
   },
   "importLine": "import { ChartLegend } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
           "type": "readonly ChartSeries[]"
         },
         {
+          "default": "accent",
           "description": "The palette the chart colours its series from; `accent` by default, as on the chart.",
           "name": "palette",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "06f68a9f14db406d",
+    "hash": "e4efd6dfa0287e98",
     "propsFiles": [
       "ui/src/react/data-grid/data-grid-editor.props.ts",
       "ui/src/react/data-grid/data-grid.props.ts"
@@ -71,6 +71,7 @@
           "type": "boolean"
         },
         {
+          "default": "sheet",
           "description": "`sheet`, the default, or `matrix`: number cells with a total per row and per column.",
           "name": "variant",
           "required": false,
@@ -78,6 +79,7 @@
           "type": "\"sheet\" | \"matrix\""
         },
         {
+          "default": "the engine's density",
           "description": "Web: the height of a row in CSS pixels; rows are virtualised at this height. Defaults to the engine's density.",
           "name": "rowHeight",
           "required": false,
@@ -93,6 +95,7 @@
           "type": "string"
         },
         {
+          "default": "false",
           "description": "Web: true to give each header a resize handle (drag it, or focus it and use the arrows, Home and End), drag to\nreorder, and the column menu. Defaults to false.",
           "name": "hasColumnTools",
           "required": false,

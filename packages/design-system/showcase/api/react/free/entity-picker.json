@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6a8b53c967c264dd",
+    "hash": "77ee022e802c3a97",
     "propsFiles": ["ui/src/react/entity-picker/entity-picker.props.ts"]
   },
   "importLine": "import { EntityPicker } from \"@stackra/ui/react\";",
@@ -76,6 +76,7 @@
       "name": "EntityPicker",
       "props": [
         {
+          "default": "This",
           "description": "One record at a time. This is the default.",
           "name": "selectionMode",
           "required": false,
@@ -112,6 +113,7 @@
           "type": "boolean"
         },
         {
+          "default": "250",
           "description": "How long, in milliseconds, the user must stop typing before a search starts. Defaults to 250.",
           "name": "debounceMs",
           "required": false,
@@ -222,7 +224,7 @@
           "name": "variant",
           "required": false,
           "source": "heroui",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -302,7 +304,7 @@
           "name": "menuTrigger",
           "required": false,
           "source": "react-aria",
-          "type": "\"input\" | \"focus\" | \"manual\""
+          "type": "\"focus\" | \"input\" | \"manual\""
         },
         {
           "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",

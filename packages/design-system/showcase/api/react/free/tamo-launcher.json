@@ -1,7 +1,10 @@
 {
   "generatedFrom": {
-    "hash": "7434b0dc41fa8d16",
-    "propsFiles": ["ui/src/react/tamo-launcher/tamo-launcher.props.ts"]
+    "hash": "2c9b7008f08c7aaf",
+    "propsFiles": [
+      "ui/src/react/tamo-launcher/tamo-launcher.props.ts",
+      "ui/src/react/tamo-panel/tamo-panel.props.ts"
+    ]
   },
   "importLine": "import { TamoLauncher } from \"@stackra/ui/react\";",
   "key": "free/tamo-launcher",
@@ -18,6 +21,7 @@
           "type": "string"
         },
         {
+          "default": "\"Ask Tamo\"",
           "description": "The launcher's words. Defaults to \"Ask Tamo\".",
           "name": "label",
           "required": false,
@@ -42,7 +46,15 @@
     },
     {
       "name": "TamoPanel",
-      "props": []
+      "props": [
+        {
+          "description": "Classes added to the panel's log.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
     }
   ],
   "platform": "react"

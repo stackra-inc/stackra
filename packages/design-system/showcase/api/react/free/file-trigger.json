@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "79e941dfd8899a78",
+    "hash": "138e1ea62c1f87f1",
     "propsFiles": [
       "ui/src/react/file-trigger/file-trigger.props.ts",
       "ui/src/react/file-trigger/upload-list.props.ts"
@@ -135,33 +135,11 @@
           "type": "boolean"
         },
         {
-          "default": "primary",
-          "description": "The emphasis and colour of the button. Defaults to `primary`.",
-          "name": "variant",
-          "required": false,
-          "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
-        },
-        {
-          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
           "description": "The visible label, usually a string; it is also the accessible name unless `label` is given.",
           "name": "children",
           "required": false,
           "source": "stackra",
           "type": "ReactNode"
-        },
-        {
-          "description": "The accessible name when it must differ from the visible label.",
-          "name": "label",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "default": "md",
@@ -172,11 +150,26 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
-          "description": "True to stretch the button to the full width of its container.",
-          "name": "isFullWidth",
+          "description": "The accessible name when it must differ from the visible label.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+          "name": "isDisabled",
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "default": "primary",
+          "description": "The emphasis and colour of the button. Defaults to `primary`.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "default",
@@ -187,11 +180,11 @@
           "type": "\"default\" | \"pill\""
         },
         {
-          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
-          "name": "action",
+          "description": "True to stretch the button to the full width of its container.",
+          "name": "isFullWidth",
           "required": false,
           "source": "stackra",
-          "type": "ShortcutAction"
+          "type": "boolean"
         },
         {
           "description": "An element drawn before the label, on the inline-start side: an icon name or any icon element.",
@@ -223,6 +216,13 @@
           "type": "string"
         },
         {
+          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "ShortcutAction"
+        },
+        {
           "description": "The browsing context of the link (`_blank`); read only with `href`.",
           "name": "target",
           "required": false,
@@ -248,7 +248,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -283,7 +283,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",
@@ -470,6 +470,7 @@
           "type": "readonly UploadItem[]"
         },
         {
+          "default": "\"Uploads\"",
           "description": "The list's accessible name. Defaults to \"Uploads\".",
           "name": "label",
           "replaces": "aria-label",

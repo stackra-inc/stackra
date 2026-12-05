@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6a1e008852d82cdd",
+    "hash": "8f19c4384f6553a7",
     "propsFiles": ["ui/src/react/mention-input/mention-input.props.ts"]
   },
   "importLine": "import { MentionInput } from \"@stackra/ui/react\";",
@@ -40,6 +40,7 @@
           "type": "string"
         },
         {
+          "default": "3",
           "description": "The number of lines the box shows. Defaults to 3.",
           "name": "rows",
           "required": false,
@@ -47,6 +48,7 @@
           "type": "number"
         },
         {
+          "default": "6",
           "description": "How many people the list shows at most. Defaults to 6.",
           "name": "maxSuggestions",
           "required": false,

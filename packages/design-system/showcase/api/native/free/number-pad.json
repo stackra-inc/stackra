@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "64b48bd376ecbb01",
+    "hash": "c07f369f76cb0048",
     "propsFiles": ["ui/src/native/number-pad/number-pad.props.ts"]
   },
   "importLine": "import { NumberPad } from \"@stackra/ui/native\";",
@@ -40,6 +40,7 @@
           "type": "string"
         },
         {
+          "default": "4",
           "description": "The most characters the value takes. In PIN mode it is the code's length and defaults to 4.",
           "name": "maxLength",
           "required": false,
@@ -68,6 +69,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Delete\"",
           "description": "The delete key's accessible name. Defaults to the catalogue's \"Delete\".",
           "name": "deleteLabel",
           "required": false,

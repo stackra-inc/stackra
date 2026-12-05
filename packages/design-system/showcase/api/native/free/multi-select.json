@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "571730cea45d1192",
+    "hash": "a6fb830f6ea1bfb8",
     "propsFiles": ["ui/src/native/multi-select/multi-select.props.ts"]
   },
   "importLine": "import { MultiSelect } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "boolean"
         },
         {
+          "default": "the `ui` catalogue's \"Remove {label}\"",
           "description": "The spoken name of a chip's remove button. Defaults to the `ui` catalogue's \"Remove {label}\".",
           "name": "removeLabel",
           "required": false,
@@ -47,6 +49,7 @@
           "type": "(label: string) => string"
         },
         {
+          "default": "the `ui` catalogue's words",
           "description": "What the list says when nothing matches the text. Defaults to the `ui` catalogue's words.",
           "name": "emptyMessage",
           "required": false,

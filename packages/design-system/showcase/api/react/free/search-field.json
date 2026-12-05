@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "24ae12095318e817",
+    "hash": "ca03fe9ec1f8c7a3",
     "heroDoc": "vendor/heroui/react/search-field.json",
     "propsFiles": ["ui/src/react/search-field/search-field.props.ts"]
   },
@@ -144,7 +144,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "True to fill the width of the parent instead of the width of the content.",
@@ -162,6 +162,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Clear search\"",
           "description": "The spoken name of the clear button, for example \"Clear the order search\". Defaults to \"Clear search\".",
           "name": "clearLabel",
           "required": false,
@@ -257,7 +258,7 @@
           "name": "aria-autocomplete",
           "required": false,
           "source": "react-aria",
-          "type": "\"list\" | \"none\" | \"inline\" | \"both\""
+          "type": "\"none\" | \"list\" | \"inline\" | \"both\""
         },
         {
           "description": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
@@ -292,7 +293,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Defines a string value that labels the current element.",
@@ -342,7 +343,7 @@
           "name": "enterKeyHint",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"send\" | \"enter\" | \"done\" | \"go\" | \"next\" | \"previous\""
+          "type": "\"search\" | \"send\" | \"done\" | \"enter\" | \"go\" | \"next\" | \"previous\""
         },
         {
           "description": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
@@ -370,7 +371,7 @@
           "name": "inputMode",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"text\" | \"none\" | \"tel\" | \"url\" | \"email\" | \"numeric\" | \"decimal\""
+          "type": "\"none\" | \"search\" | \"text\" | \"email\" | \"tel\" | \"url\" | \"numeric\" | \"decimal\""
         },
         {
           "description": "The maximum number of characters supported by the input. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefmaxlength).",
@@ -434,7 +435,7 @@
           "name": "type",
           "required": false,
           "source": "react-aria",
-          "type": "\"search\" | \"text\" | (string & {}) | \"tel\" | \"url\" | \"email\" | \"password\""
+          "type": "\"search\" | (string & {}) | \"text\" | \"email\" | \"password\" | \"tel\" | \"url\""
         },
         {
           "description": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",

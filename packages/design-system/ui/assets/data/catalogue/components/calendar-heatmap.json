@@ -1,0 +1,194 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/calendar-heatmap/calendar-heatmap.props.ts"]
+      },
+      "importLine": "import { CalendarHeatmap } from \"@stackra/ui/native\";",
+      "key": "free/calendar-heatmap",
+      "parts": [
+        {
+          "name": "CalendarHeatmap",
+          "props": [
+            {
+              "description": "The days' values; days without one stay empty.",
+              "name": "values",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly CalendarValue[]"
+            },
+            {
+              "default": "the earliest value's day",
+              "description": "The first day shown (`YYYY-MM-DD`); the earliest value's day by default.",
+              "name": "start",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the latest value's day",
+              "description": "The last day shown; the latest value's day by default.",
+              "name": "end",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The chart's accessible name, such as \"Orders per day, this year\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The colour the shades are mixed from; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "the locale's",
+              "description": "The first day of each week column, 0 (Sunday) to 6 (Saturday); the locale's by default.",
+              "name": "weekStart",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "Shows the \"Less … More\" scale; on by default.",
+              "name": "showLegend",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/calendar-heatmap/calendar-heatmap.props.ts"]
+      },
+      "importLine": "import { CalendarHeatmap } from \"@stackra/ui/react\";",
+      "key": "free/calendar-heatmap",
+      "parts": [
+        {
+          "name": "CalendarHeatmap",
+          "props": [
+            {
+              "description": "The days' values; days without one stay empty.",
+              "name": "values",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly CalendarValue[]"
+            },
+            {
+              "default": "the earliest value's day",
+              "description": "The first day shown (`YYYY-MM-DD`); the earliest value's day by default.",
+              "name": "start",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the latest value's day",
+              "description": "The last day shown; the latest value's day by default.",
+              "name": "end",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The chart's accessible name, such as \"Orders per day, this year\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The colour the shades are mixed from; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "the locale's",
+              "description": "The first day of each week column, 0 (Sunday) to 6 (Saturday); the locale's by default.",
+              "name": "weekStart",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "Shows the \"Less … More\" scale; on by default.",
+              "name": "showLegend",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Show a year of daily activity, one shaded cell per day and a column per week.",
+  "file": "components/calendar-heatmap.json",
+  "guidance": {
+    "rtl": "Weeks run from the right in Arabic, and the week starts on the locale's first day.",
+    "what": "A calendar of days shaded by their value, with a column per week.",
+    "when": "Use it for orders per day, logins, deliveries or any daily habit."
+  },
+  "imports": {
+    "native": "import { CalendarHeatmap } from \"@stackra/ui/native\";",
+    "react": "import { CalendarHeatmap } from \"@stackra/ui/react\";"
+  },
+  "key": "free/calendar-heatmap",
+  "keywords": ["calendar", "activity", "contributions", "daily", "streak"],
+  "name": "CalendarHeatmap",
+  "parts": ["CalendarHeatmap"],
+  "platforms": ["react", "native"],
+  "related": ["free/heatmap-chart", "free/line-chart", "free/kpi"],
+  "slug": "calendar-heatmap",
+  "status": "new",
+  "title": "Calendar heatmap",
+  "tokens": ["color.chart-ramp-1", "color.surface"]
+}

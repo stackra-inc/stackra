@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "18d2f5c1dc1b9780",
+    "hash": "ba79f24595f290a7",
     "heroDoc": "vendor/heroui/react/spinner.json",
     "propsFiles": ["ui/src/react/spinner/spinner.props.ts"]
   },
@@ -26,7 +26,7 @@
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"muted\""
+          "type": "\"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "The spoken name, for example \"Loading orders\". Given, the spinner is announced as a status; left out, it is\nhidden from screen readers, so text beside it must say what is loading.",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "427d30b7cd5087e6",
+    "hash": "fa8caf276ab0b4a9",
     "propsFiles": ["ui/src/native/reasoning/reasoning.props.ts"]
   },
   "importLine": "import { Reasoning } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
           "type": "readonly ReasoningStep[]"
         },
         {
+          "default": "\"Thinking…\" while streaming, else \"Reasoning\"",
           "description": "The trigger's words, such as \"Thought for 4s\". Defaults to \"Thinking…\" while streaming, else \"Reasoning\".",
           "name": "summary",
           "required": false,

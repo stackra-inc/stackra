@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3a843c492e5b8eef",
+    "hash": "9e21486df03fd1d2",
     "propsFiles": [
       "ui/src/native/layout/center.props.ts",
       "ui/src/native/layout/cluster.props.ts",
@@ -27,14 +27,15 @@
           "name": "gap",
           "required": false,
           "source": "stackra",
-          "type": "\"sm\" | \"md\" | \"lg\" | \"xl\" | \"none\" | \"xs\""
+          "type": "\"none\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xs\""
         },
         {
+          "default": "stretch",
           "description": "How each block sits across the column: `stretch` (full width, the default), `start`, `center` or `end`.",
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\" | \"stretch\""
+          "type": "\"start\" | \"center\" | \"end\" | \"stretch\""
         },
         {
           "description": "Used to reference react managed views from native code.",
@@ -145,21 +146,23 @@
           "name": "gap",
           "required": false,
           "source": "stackra",
-          "type": "\"sm\" | \"md\" | \"lg\" | \"xl\" | \"none\" | \"xs\""
+          "type": "\"none\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xs\""
         },
         {
+          "default": "center",
           "description": "How items of different heights line up: `center` (the default), `start`, `end` or `baseline`.",
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"baseline\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\" | \"baseline\""
         },
         {
+          "default": "start",
           "description": "Where each line's items sit: `start` (the default), `center`, `end` or `between` (spread to both ends).",
           "name": "justify",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\" | \"between\""
+          "type": "\"start\" | \"center\" | \"end\" | \"between\""
         },
         {
           "description": "Used to reference react managed views from native code.",
@@ -270,7 +273,7 @@
           "name": "gap",
           "required": false,
           "source": "stackra",
-          "type": "\"sm\" | \"md\" | \"lg\" | \"xl\" | \"none\" | \"xs\""
+          "type": "\"none\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"xs\""
         },
         {
           "description": "A fixed number of columns. Left out, `minItemWidth` decides; with neither, two columns.",
@@ -381,7 +384,121 @@
     },
     {
       "name": "Center",
-      "props": []
+      "props": [
+        {
+          "description": "What is centred.",
+          "name": "children",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "default": "prose",
+          "description": "The widest the column gets: `sm` (24rem), `md` (32rem), `prose` (40rem, the default) or `lg` (56rem).",
+          "name": "maxWidth",
+          "required": false,
+          "source": "stackra",
+          "type": "\"sm\" | \"md\" | \"lg\" | \"prose\""
+        },
+        {
+          "description": "True to centre the text inside the column as well (an empty state, a sign-in card).",
+          "name": "isTextCentered",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Used to reference react managed views from native code.",
+          "name": "id",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "heroui",
+          "type": "StyleProp<ViewStyle>"
+        },
+        {
+          "description": "Used to locate this view in end-to-end tests.",
+          "name": "testID",
+          "required": false,
+          "source": "heroui",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityProps",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityProps"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...AccessibilityPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "AccessibilityPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...GestureResponderHandlers",
+          "required": false,
+          "source": "heroui",
+          "type": "GestureResponderHandlers"
+        },
+        {
+          "description": "",
+          "name": "...PointerEvents",
+          "required": false,
+          "source": "heroui",
+          "type": "PointerEvents"
+        },
+        {
+          "description": "",
+          "name": "...Touchable",
+          "required": false,
+          "source": "heroui",
+          "type": "Touchable"
+        },
+        {
+          "description": "",
+          "name": "...TVViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "TVViewPropsIOS"
+        },
+        {
+          "description": "",
+          "name": "...ViewProps",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewProps"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsAndroid",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsAndroid"
+        },
+        {
+          "description": "",
+          "name": "...ViewPropsIOS",
+          "required": false,
+          "source": "heroui",
+          "type": "ViewPropsIOS"
+        }
+      ]
     }
   ],
   "platform": "native"

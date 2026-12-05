@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4ec4f933bb5da0ef",
+    "hash": "0f234bb93095bc70",
     "propsFiles": ["ui/src/native/split-view/split-view.props.ts"]
   },
   "importLine": "import { SplitView } from \"@stackra/ui/native\";",
@@ -45,6 +45,7 @@
           "type": "string"
         },
         {
+          "default": "320",
           "description": "The list pane's width when side by side, in points or CSS pixels. Defaults to 320.",
           "name": "primaryWidth",
           "required": false,

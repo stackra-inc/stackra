@@ -1,0 +1,144 @@
+{
+  "api": {
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/dither-art/dither-art.props.ts"]
+      },
+      "importLine": "import { DitherArt } from \"@stackra/ui/react\";",
+      "key": "free/dither-art",
+      "parts": [
+        {
+          "name": "DitherArt",
+          "props": [
+            {
+              "default": "strata",
+              "description": "The brand pattern. Defaults to `strata`, the primary.",
+              "name": "pattern",
+              "required": false,
+              "source": "stackra",
+              "type": "\"strata\" | \"core\" | \"grid\" | \"lanes\" | \"waves\" | \"field\""
+            },
+            {
+              "default": "accent",
+              "description": "The steel dots' colour, a theme token name read as `--color-<name>`. Defaults to `accent`.",
+              "name": "front",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "background",
+              "description": "The ground's colour, a theme token name. Defaults to `background`.",
+              "name": "back",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "core",
+              "description": "The engine glow's colour (the champagne core), a theme token name. Defaults to `core`.",
+              "name": "core",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "4",
+              "description": "One dither cell in CSS pixels: 2 to 8 for `dots`, 2 to 24 for `glyphs`. Defaults to 4.",
+              "name": "pixelSize",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "dots",
+              "description": "How a lit cell is drawn: `dots`, a square of its colour, or `glyphs`, a code character in the mono font at the cell\nsize. Defaults to `dots`.",
+              "name": "mode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"dots\" | \"glyphs\""
+            },
+            {
+              "default": "{}[]()<>/=+*#;",
+              "description": "The characters `glyphs` draws from. Defaults to `{}[]()<>/=+*#;`.",
+              "name": "glyphs",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the pattern's own",
+              "description": "Where the core glow (the sun) sits, as fractions of the art's width from the inline start and of its height, so in\nright-to-left it follows the mirrored layout. Defaults to the pattern's own.",
+              "name": "sun",
+              "required": false,
+              "source": "stackra",
+              "type": "DitherSun"
+            },
+            {
+              "default": "1, and is 0 whenever motion is reduced",
+              "description": "How fast the art drifts on real time; 0 is still. Defaults to 1, and is 0 whenever motion is reduced.",
+              "name": "speed",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The kit's poster image for this pattern, one for both schemes or one per scheme (`{ light, dark }`; dark first):\nwhat the edge render, a page without script and print show,\nunder the canvas until it draws.",
+              "name": "poster",
+              "required": true,
+              "source": "stackra",
+              "type": "string | { readonly light: string; readonly dark: string; }"
+            },
+            {
+              "default": "none",
+              "description": "A fade over the art: `radial` toward the edges, `bottom` or `top` toward that side. Defaults to `none`.",
+              "name": "mask",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"radial\" | \"bottom\" | \"top\""
+            },
+            {
+              "description": "Styles the wrapper; give it a size, since the art fills it.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "foundations",
+  "description": "A brand pattern drawn as steel dots on the ground, with a champagne core where the engine is.",
+  "file": "components/dither-art.json",
+  "guidance": {
+    "rtl": "The art is not mirrored; it reads the same both ways.",
+    "what": "Decorative art drawn from the brand's pattern fields.",
+    "when": "Behind a hero, a band or a feature card on a marketing page."
+  },
+  "imports": {
+    "react": "import { DitherArt } from \"@stackra/ui/react\";"
+  },
+  "key": "free/dither-art",
+  "keywords": [
+    "brand pattern",
+    "dither",
+    "bayer",
+    "generative art",
+    "strata",
+    "hero art",
+    "background art",
+    "code glyphs",
+    "sun"
+  ],
+  "name": "DitherArt",
+  "parts": ["DitherArt"],
+  "platforms": ["react"],
+  "related": ["free/frame", "free/bento-card"],
+  "slug": "dither-art",
+  "status": "new",
+  "title": "Dither art",
+  "tokens": ["color.accent", "color.core", "color.background", "font.mono"]
+}

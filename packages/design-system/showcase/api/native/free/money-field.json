@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8acfa99c740337cc",
+    "hash": "3d6813a2da40a908",
     "propsFiles": ["ui/src/native/money-field/money-field.props.ts"]
   },
   "importLine": "import { MoneyField } from \"@stackra/ui/native\";",
@@ -40,6 +40,7 @@
           "type": "readonly string[]"
         },
         {
+          "default": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the currency picker. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "currencyLabel",
           "required": false,
@@ -59,9 +60,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -83,6 +85,7 @@
           "type": "number"
         },
         {
+          "default": "one major unit",
           "description": "How far one stepper press moves the amount, in minor units. Defaults to one major unit.",
           "name": "step",
           "required": false,
@@ -90,6 +93,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "False to hide the increment and decrement buttons. Defaults to true.",
           "name": "hasSteppers",
           "required": false,
@@ -181,6 +185,7 @@
           "type": "string"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the text input.\n- `undefined` (default): renders `Input.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  the fallback color follows the variant (primary → field token,\n  secondary → default token); otherwise no layer and no wrapper\n- custom node: replaces the default layer entirely and wraps the text\n  input (wrap content in `Input.Background` to keep absolute-fill and\n  clipping)\n- `null`: removes the background layer (bare text input root)",
           "name": "background",
           "required": false,

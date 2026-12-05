@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7ed40a665dc8713c",
+    "hash": "69d41a4c71186f04",
     "propsFiles": ["ui/src/react/back-to-top/back-to-top.props.ts"]
   },
   "importLine": "import { BackToTop } from \"@stackra/ui/react\";",
@@ -10,6 +10,7 @@
       "name": "BackToTop",
       "props": [
         {
+          "default": "400",
           "description": "How far down, in pixels, before the button shows. Defaults to 400.",
           "name": "threshold",
           "required": false,
@@ -17,6 +18,7 @@
           "type": "number"
         },
         {
+          "default": "the catalogue's \"Back to top\"",
           "description": "The button's accessible name. Defaults to the catalogue's \"Back to top\".",
           "name": "label",
           "required": false,

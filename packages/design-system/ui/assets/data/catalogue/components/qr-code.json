@@ -1,0 +1,130 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/qr-code/qr-code.props.ts"]
+      },
+      "importLine": "import { QrCode } from \"@stackra/ui/native\";",
+      "key": "free/qr-code",
+      "parts": [
+        {
+          "name": "QrCode",
+          "props": [
+            {
+              "description": "The text or link to encode.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "What the code opens, for people who cannot scan it, for example \"Pay invoice INV-2207\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "160",
+              "description": "The side in pixels; defaults to 160.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "M",
+              "description": "Error correction: `L`, `M` (the default), `Q` or `H` (survives a logo or damage).",
+              "name": "level",
+              "required": false,
+              "source": "stackra",
+              "type": "\"L\" | \"M\" | \"Q\" | \"H\""
+            },
+            {
+              "description": "Styles the tile.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/qr-code/qr-code.props.ts"]
+      },
+      "importLine": "import { QrCode } from \"@stackra/ui/react\";",
+      "key": "free/qr-code",
+      "parts": [
+        {
+          "name": "QrCode",
+          "props": [
+            {
+              "description": "The text or link to encode.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "What the code opens, for people who cannot scan it, for example \"Pay invoice INV-2207\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "160",
+              "description": "The side in pixels; defaults to 160.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "M",
+              "description": "Error correction: `L`, `M` (the default), `Q` or `H` (survives a logo or damage).",
+              "name": "level",
+              "required": false,
+              "source": "stackra",
+              "type": "\"L\" | \"M\" | \"Q\" | \"H\""
+            },
+            {
+              "description": "Styles the tile.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A text or link drawn as an SVG QR code, dark on light, named for screen readers.",
+  "file": "components/qr-code.json",
+  "guidance": {
+    "rtl": "A QR code never mirrors; the caption reads from the right in Arabic.",
+    "what": "A text or link drawn as a QR code.",
+    "when": "Use it for payment links, check-in, Wi-Fi and app downloads."
+  },
+  "imports": {
+    "native": "import { QrCode } from \"@stackra/ui/native\";",
+    "react": "import { QrCode } from \"@stackra/ui/react\";"
+  },
+  "key": "free/qr-code",
+  "keywords": ["qr", "qr code", "scan", "payment link", "wifi", "barcode"],
+  "name": "QrCode",
+  "parts": ["QrCode"],
+  "platforms": ["react", "native"],
+  "related": ["free/copy-button", "free/link", "free/thumbnail"],
+  "slug": "qr-code",
+  "status": "new",
+  "title": "QR code",
+  "tokens": ["radius.container"]
+}

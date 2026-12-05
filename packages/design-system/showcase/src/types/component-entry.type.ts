@@ -3,7 +3,8 @@
  * Purpose: `ComponentEntry`, the one registry row both showcases, the API generator and search read for a component.
  * Boundary: a type only, in its own file.
  * Runtime: isomorphic
- * Governing contract: showcase redesign spec (2026-10-27) section 2.1; ADR 0305 (one declaration per file).
+ * Governing contract: showcase redesign spec (2026-10-27) section 2.1; ADR 0305 (one declaration per file); STA-3297
+ *                     (`entryPoints` and `folders`, the catalogue shipped in @stackra/ui).
  */
 import type { ComponentCategory } from "#src/enums/component-category.enum";
 import type { ComponentStatus } from "#src/enums/component-status.enum";
@@ -27,6 +28,19 @@ export interface ComponentEntry {
   readonly packageName: string;
   /** The export: `import { Button } from "@stackra/ui/react"`. */
   readonly exportName: string;
+  /**
+   * The package subpath per platform when it is not the platform's own (`./react`, `./native`): the web
+   * RichTextEditor is `{ react: "rich-text" }`, so its import line reads `@stackra/ui/rich-text`. The catalogue check
+   * fails when the named subpath does not export `exportName` (STA-3297).
+   */
+  readonly entryPoints?: Partial<Record<Platform, string>>;
+  /**
+   * The component folders of the package (`src/<platform>/<folder>/`) whose props files feed the generated API, when
+   * they are not just `[slug]`: `["text"]` for the typography entry, the three shortcut folders for
+   * keyboard-shortcuts. The first is the main one; a folder may feed several entries (SavedViews sits on data-table
+   * and data-view). The catalogue check fails when an exported folder feeds no entry (STA-3297).
+   */
+  readonly folders?: readonly string[];
   /** Compound parts in HeroUI order; `[exportName]` for a leaf component. */
   readonly parts: readonly string[];
   /** The HeroUI counterpart per platform. */

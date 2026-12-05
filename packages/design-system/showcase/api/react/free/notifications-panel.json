@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "481cb082022b6a6a",
+    "hash": "fdeaca6cb96da360",
     "propsFiles": [
       "ui/src/react/notifications-panel/notification-row.props.ts",
       "ui/src/react/notifications-panel/notifications-panel.props.ts"
@@ -50,6 +50,7 @@
           "type": "readonly NotificationItem[]"
         },
         {
+          "default": "\"Notifications\" with the unread count",
           "description": "The bell's accessible name; defaults to \"Notifications\" with the unread count.",
           "name": "label",
           "required": false,
@@ -57,6 +58,7 @@
           "type": "string"
         },
         {
+          "default": "\"Notifications\"",
           "description": "The panel's heading; defaults to \"Notifications\".",
           "name": "title",
           "required": false,
@@ -64,6 +66,7 @@
           "type": "string"
         },
         {
+          "default": "\"You're all caught up\"",
           "description": "What an empty panel shows; defaults to \"You're all caught up\".",
           "name": "emptyState",
           "required": false,

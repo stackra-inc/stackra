@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ee511b68734adec5",
+    "hash": "7bb194b5417d2d34",
     "propsFiles": ["ui/src/native/histogram-chart/histogram-chart.props.ts"]
   },
   "importLine": "import { HistogramChart } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "Sturges' rule (1 + log2 of the count)",
           "description": "How many bins; Sturges' rule (1 + log2 of the count) by default.",
           "name": "binCount",
           "required": false,
@@ -45,13 +46,15 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "the first step of the accent ramp",
           "description": "The bars' colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"danger\" | \"accent\" | \"success\" | \"warning\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+          "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
         },
         {
+          "default": "240",
           "description": "The plot's height in pixels; 240 by default.",
           "name": "height",
           "required": false,
@@ -59,6 +62,7 @@
           "type": "number"
         },
         {
+          "default": "false",
           "description": "Draws the count axis; off by default, since the tooltip and the data table carry the counts.",
           "name": "showValueAxis",
           "required": false,
@@ -66,6 +70,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Shows the pointed or pressed bin's count; on by default.",
           "name": "showTooltip",
           "required": false,

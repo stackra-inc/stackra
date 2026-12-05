@@ -1,0 +1,217 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/radar-chart/radar-chart.props.ts"]
+      },
+      "importLine": "import { RadarChart } from \"@stackra/ui/native\";",
+      "key": "free/radar-chart",
+      "parts": [
+        {
+          "name": "RadarChart",
+          "props": [
+            {
+              "description": "The key of each row's spoke name.",
+              "name": "xKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Writes the spoke name as a date in the locale; names are shown as given without it.",
+              "name": "xFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "The rows, in reading order.",
+              "name": "data",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
+            },
+            {
+              "description": "The series drawn, in legend order.",
+              "name": "series",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ChartSeries[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Visitors, last six months\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "accent",
+              "description": "The colours series take by position: `accent` steps (the default) or the `categorical` set.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "description": "How values are written: `{ style: \"currency\", currency: \"USD\" }`, `{ notation: \"compact\" }`.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true when there are two series or more",
+              "description": "Shows the legend under the plot; on by default when there are two series or more.",
+              "name": "showLegend",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the values of the pointed or pressed row; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/radar-chart/radar-chart.props.ts"]
+      },
+      "importLine": "import { RadarChart } from \"@stackra/ui/react\";",
+      "key": "free/radar-chart",
+      "parts": [
+        {
+          "name": "RadarChart",
+          "props": [
+            {
+              "description": "The key of each row's spoke name.",
+              "name": "xKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Writes the spoke name as a date in the locale; names are shown as given without it.",
+              "name": "xFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "The rows, in reading order.",
+              "name": "data",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
+            },
+            {
+              "description": "The series drawn, in legend order.",
+              "name": "series",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ChartSeries[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Visitors, last six months\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "accent",
+              "description": "The colours series take by position: `accent` steps (the default) or the `categorical` set.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "description": "How values are written: `{ style: \"currency\", currency: \"USD\" }`, `{ notation: \"compact\" }`.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true when there are two series or more",
+              "description": "Shows the legend under the plot; on by default when there are two series or more.",
+              "name": "showLegend",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the values of the pointed or pressed row; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Compare series across several measures on spokes.",
+  "file": "components/radar-chart.json",
+  "guidance": {
+    "rtl": "Spokes keep their order; labels sit outside and read in Arabic.",
+    "what": "A chart that compares series on spokes.",
+    "when": "Use it to compare two or three profiles over five to eight measures."
+  },
+  "imports": {
+    "native": "import { RadarChart } from \"@stackra/ui/native\";",
+    "react": "import { RadarChart } from \"@stackra/ui/react\";"
+  },
+  "key": "free/radar-chart",
+  "keywords": ["radar", "spider", "web", "polar"],
+  "name": "RadarChart",
+  "parts": ["RadarChart"],
+  "platforms": ["react", "native"],
+  "related": ["free/bar-chart", "free/line-chart", "free/radial-bar-chart"],
+  "slug": "radar-chart",
+  "title": "Radar chart",
+  "tokens": ["color.chart-1", "color.chart-2", "color.chart-3", "color.chart-4", "color.chart-5"]
+}

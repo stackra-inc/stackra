@@ -1,0 +1,108 @@
+{
+  "api": {
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/terminal-demo/terminal-demo.props.ts"]
+      },
+      "importLine": "import { TerminalDemo } from \"@stackra/ui/react\";",
+      "key": "free/terminal-demo",
+      "parts": [
+        {
+          "name": "TerminalDemo",
+          "props": [
+            {
+              "description": "The command in the top bar, which the copy button copies, such as `stackra create my-app`.",
+              "name": "command",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "\"Try it\"",
+              "description": "The mono label in the top bar, and the region's spoken name. Defaults to \"Try it\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The recorded session, played a whole line at a time.",
+              "name": "lines",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TerminalLine[]"
+            },
+            {
+              "description": "What the session ends on, such as a framed localhost preview; shown once every line is.",
+              "name": "result",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "view",
+              "description": "When the session plays: once it scrolls into view (the default), at once, or `never` (the last frame only).",
+              "name": "autoplay",
+              "required": false,
+              "source": "stackra",
+              "type": "\"in-view\" | \"always\" | \"never\""
+            },
+            {
+              "default": "The time between lines in milliseconds the theme's `floor` motion step",
+              "description": "The time between lines in milliseconds, by default the theme's `floor` motion step.",
+              "name": "stepMs",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "Shows the copy button. Defaults to true.",
+              "name": "isCopyable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "\"Copy command\"",
+              "description": "The copy button's spoken name. Defaults to \"Copy command\".",
+              "name": "copyLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the window.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A terminal that plays a recorded CLI session one whole line at a time.",
+  "file": "components/terminal-demo.json",
+  "guidance": {
+    "rtl": "Terminal text is code: it stays left to right and is never translated.",
+    "what": "A framed terminal that plays a recorded session.",
+    "when": "To show how a command feels on a marketing or docs page."
+  },
+  "imports": {
+    "react": "import { TerminalDemo } from \"@stackra/ui/react\";"
+  },
+  "key": "free/terminal-demo",
+  "keywords": ["terminal", "cli", "shell", "command line", "recording", "try it", "demo"],
+  "name": "TerminalDemo",
+  "parts": ["TerminalDemo"],
+  "platforms": ["react"],
+  "related": ["free/code-block", "free/copy-button", "free/frame"],
+  "slug": "terminal-demo",
+  "status": "new",
+  "title": "Terminal demo",
+  "tokens": ["font.mono", "color.surface-secondary", "color.accent"]
+}

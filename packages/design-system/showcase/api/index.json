@@ -337,12 +337,6 @@
     "propsCount": 16,
     "react": true
   },
-  "free/column-chooser": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 3,
-    "react": true
-  },
   "free/combo-box": {
     "native": true,
     "partsCount": 1,
@@ -365,12 +359,6 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 23,
-    "react": true
-  },
-  "free/confirmation": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 1,
     "react": true
   },
   "free/context-menu": {
@@ -430,13 +418,13 @@
   "free/data-table": {
     "native": true,
     "partsCount": 6,
-    "propsCount": 65,
+    "propsCount": 78,
     "react": true
   },
   "free/data-view": {
     "native": true,
     "partsCount": 6,
-    "propsCount": 56,
+    "propsCount": 66,
     "react": true
   },
   "free/date-field": {
@@ -570,7 +558,7 @@
     "react": true
   },
   "free/field": {
-    "partsCount": 3,
+    "partsCount": 4,
     "propsCount": 96,
     "react": true
   },
@@ -789,6 +777,11 @@
     "propsCount": 11,
     "react": true
   },
+  "free/keyboard-shortcuts": {
+    "partsCount": 3,
+    "propsCount": 9,
+    "react": true
+  },
   "free/kiosk-surface": {
     "native": true,
     "partsCount": 1,
@@ -816,7 +809,7 @@
   "free/layout": {
     "native": true,
     "partsCount": 4,
-    "propsCount": 50,
+    "propsCount": 66,
     "react": true
   },
   "free/leave-confirmation": {
@@ -1309,12 +1302,6 @@
     "propsCount": 42,
     "react": true
   },
-  "free/saved-views": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 17,
-    "react": true
-  },
   "free/scatter-chart": {
     "native": true,
     "partsCount": 1,
@@ -1419,21 +1406,6 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 4,
-    "react": true
-  },
-  "free/shortcut-cheat-sheet": {
-    "partsCount": 1,
-    "propsCount": 3,
-    "react": true
-  },
-  "free/shortcut-hint": {
-    "partsCount": 1,
-    "propsCount": 4,
-    "react": true
-  },
-  "free/shortcut-settings-panel": {
-    "partsCount": 1,
-    "propsCount": 2,
     "react": true
   },
   "free/side-panel": {
@@ -1664,7 +1636,7 @@
   "free/tamo-launcher": {
     "native": true,
     "partsCount": 2,
-    "propsCount": 4,
+    "propsCount": 5,
     "react": true
   },
   "free/tamo-mark": {
@@ -1685,12 +1657,6 @@
     "propsCount": 11,
     "react": true
   },
-  "free/tamo-panel": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 1,
-    "react": true
-  },
   "free/tamo-status-line": {
     "native": true,
     "partsCount": 1,
@@ -1706,12 +1672,6 @@
   "free/terminal-demo": {
     "partsCount": 1,
     "propsCount": 9,
-    "react": true
-  },
-  "free/text": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 17,
     "react": true
   },
   "free/text-area": {
@@ -1780,7 +1740,7 @@
   },
   "free/toast": {
     "native": true,
-    "partsCount": 5,
+    "partsCount": 4,
     "propsCount": 24,
     "react": true
   },
@@ -1793,12 +1753,7 @@
   "free/toggle-button": {
     "native": true,
     "partsCount": 2,
-    "propsCount": 30
-  },
-  "free/toggle-button-group": {
-    "native": true,
-    "partsCount": 1,
-    "propsCount": 23
+    "propsCount": 53
   },
   "free/tooltip": {
     "native": true,
@@ -1859,10 +1814,22 @@
     "propsCount": 16,
     "react": true
   },
+  "free/typography": {
+    "native": true,
+    "partsCount": 1,
+    "propsCount": 17,
+    "react": true
+  },
   "free/use-breakpoint": {
     "native": true,
     "partsCount": 0,
     "propsCount": 0,
+    "react": true
+  },
+  "free/use-confirmation": {
+    "native": true,
+    "partsCount": 2,
+    "propsCount": 1,
     "react": true
   },
   "free/view-stack": {

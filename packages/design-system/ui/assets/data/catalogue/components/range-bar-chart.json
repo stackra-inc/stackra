@@ -1,0 +1,264 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/range-bar-chart/range-bar-chart.props.ts"]
+      },
+      "importLine": "import { RangeBarChart } from \"@stackra/ui/native\";",
+      "key": "free/range-bar-chart",
+      "parts": [
+        {
+          "name": "RangeBarChart",
+          "props": [
+            {
+              "description": "The rows, in reading order.",
+              "name": "data",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
+            },
+            {
+              "description": "The key of each row's category.",
+              "name": "xKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The key of each row's low end.",
+              "name": "fromKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The key of each row's high end.",
+              "name": "toKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Daily temperature range\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Writes the category as a date in the locale (`{ month: \"short\" }`); as given without it.",
+              "name": "xFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "How values are written.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "vertical",
+              "description": "`vertical` bars stand on the category axis (the default); `horizontal` bars lie along it.",
+              "name": "orientation",
+              "required": false,
+              "source": "stackra",
+              "type": "\"horizontal\" | \"vertical\""
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The bars' colour; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "none",
+              "description": "Which bar carries the colour while the rest stand back in its soft tone: `none` (the default), `latest` or an index.",
+              "name": "emphasis",
+              "required": false,
+              "source": "stackra",
+              "type": "ChartEmphasis"
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "Draws the value axis; on by default, since a floating bar is read against it.",
+              "name": "showValueAxis",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the pointed or pressed row's range; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/range-bar-chart/range-bar-chart.props.ts"]
+      },
+      "importLine": "import { RangeBarChart } from \"@stackra/ui/react\";",
+      "key": "free/range-bar-chart",
+      "parts": [
+        {
+          "name": "RangeBarChart",
+          "props": [
+            {
+              "description": "The rows, in reading order.",
+              "name": "data",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
+            },
+            {
+              "description": "The key of each row's category.",
+              "name": "xKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The key of each row's low end.",
+              "name": "fromKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The key of each row's high end.",
+              "name": "toKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Daily temperature range\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Writes the category as a date in the locale (`{ month: \"short\" }`); as given without it.",
+              "name": "xFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "How values are written.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "vertical",
+              "description": "`vertical` bars stand on the category axis (the default); `horizontal` bars lie along it.",
+              "name": "orientation",
+              "required": false,
+              "source": "stackra",
+              "type": "\"horizontal\" | \"vertical\""
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The bars' colour; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "none",
+              "description": "Which bar carries the colour while the rest stand back in its soft tone: `none` (the default), `latest` or an index.",
+              "name": "emphasis",
+              "required": false,
+              "source": "stackra",
+              "type": "ChartEmphasis"
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "Draws the value axis; on by default, since a floating bar is read against it.",
+              "name": "showValueAxis",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the pointed or pressed row's range; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Show the span from low to high for each category with floating bars.",
+  "file": "components/range-bar-chart.json",
+  "guidance": {
+    "rtl": "Categories run from the right in Arabic, and lying bars grow from the right.",
+    "what": "A chart of bars that float between two values per category.",
+    "when": "Use it for daily temperatures, price bands, shift hours and any minimum to maximum."
+  },
+  "imports": {
+    "native": "import { RangeBarChart } from \"@stackra/ui/native\";",
+    "react": "import { RangeBarChart } from \"@stackra/ui/react\";"
+  },
+  "key": "free/range-bar-chart",
+  "keywords": ["range bar", "floating bar", "min max", "low high", "span", "low and high"],
+  "name": "RangeBarChart",
+  "parts": ["RangeBarChart"],
+  "platforms": ["react", "native"],
+  "related": ["free/bar-chart", "free/box-plot-chart", "free/bullet-chart"],
+  "slug": "range-bar-chart",
+  "status": "new",
+  "title": "Range bar chart",
+  "tokens": ["color.chart-ramp-1", "color.muted", "color.surface"]
+}

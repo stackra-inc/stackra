@@ -1,0 +1,204 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/gauge-chart/gauge-chart.props.ts"]
+      },
+      "importLine": "import { GaugeChart } from \"@stackra/ui/native\";",
+      "key": "free/gauge-chart",
+      "parts": [
+        {
+          "name": "GaugeChart",
+          "props": [
+            {
+              "description": "The measure the ring fills to.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "0",
+              "description": "The ring's start; 0 by default.",
+              "name": "min",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "100",
+              "description": "The ring's end; 100 by default.",
+              "name": "max",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "A mark across the ring where the goal is.",
+              "name": "target",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The gauge's accessible name, such as \"Monthly sales target\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A word under the figure in the middle, such as \"of target\".",
+              "name": "centerLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How the value and target are written.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The value arc's colour; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "200",
+              "description": "The gauge's width and height in pixels; 200 by default.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/gauge-chart/gauge-chart.props.ts"]
+      },
+      "importLine": "import { GaugeChart } from \"@stackra/ui/react\";",
+      "key": "free/gauge-chart",
+      "parts": [
+        {
+          "name": "GaugeChart",
+          "props": [
+            {
+              "description": "The measure the ring fills to.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "0",
+              "description": "The ring's start; 0 by default.",
+              "name": "min",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "100",
+              "description": "The ring's end; 100 by default.",
+              "name": "max",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "A mark across the ring where the goal is.",
+              "name": "target",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The gauge's accessible name, such as \"Monthly sales target\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A word under the figure in the middle, such as \"of target\".",
+              "name": "centerLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How the value and target are written.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The value arc's colour; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "200",
+              "description": "The gauge's width and height in pixels; 200 by default.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Show how close a figure is to its goal, on a ring with the target marked.",
+  "file": "components/gauge-chart.json",
+  "guidance": {
+    "rtl": "A gauge reads the same in both directions; its figures follow the locale's digits.",
+    "what": "A three-quarter ring that fills with a value, with a mark at the target.",
+    "when": "Use it for sales against a target, a budget used, or a score out of a maximum."
+  },
+  "imports": {
+    "native": "import { GaugeChart } from \"@stackra/ui/native\";",
+    "react": "import { GaugeChart } from \"@stackra/ui/react\";"
+  },
+  "key": "free/gauge-chart",
+  "keywords": ["gauge", "meter", "target", "goal", "dial"],
+  "name": "GaugeChart",
+  "parts": ["GaugeChart"],
+  "platforms": ["react", "native"],
+  "related": ["free/radial-bar-chart", "free/progress-circle", "free/kpi"],
+  "slug": "gauge-chart",
+  "status": "new",
+  "title": "Gauge chart",
+  "tokens": ["color.chart-ramp-1", "color.foreground", "color.muted"]
+}

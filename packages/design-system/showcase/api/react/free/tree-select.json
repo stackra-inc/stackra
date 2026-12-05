@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6d38bf26b7308a30",
+    "hash": "11ca77cd346a128c",
     "propsFiles": ["ui/src/react/tree-select/tree-select.props.ts"]
   },
   "importLine": "import { TreeSelect } from \"@stackra/ui/react\";",
@@ -33,6 +33,7 @@
           "type": "readonly TreeViewNode[]"
         },
         {
+          "default": "single",
           "description": "`single` (the default) closes on a choice; `multiple` ticks rows and stays open.",
           "name": "selectionMode",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "\"single\" | \"multiple\""
         },
         {
+          "default": "true",
           "description": "With `multiple`: ticking a row ticks every row under it, and a partly ticked row shows a dash. Defaults to true.",
           "name": "isSelectionPropagated",
           "required": false,
@@ -47,6 +49,7 @@
           "type": "boolean"
         },
         {
+          "default": "the catalogue's \"Choose\"",
           "description": "The text of the empty field; defaults to the catalogue's \"Choose\".",
           "name": "placeholder",
           "required": false,
@@ -150,7 +153,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         }
       ]
     }

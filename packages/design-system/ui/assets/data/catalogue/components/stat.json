@@ -1,0 +1,217 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/stat/stat.props.ts"]
+      },
+      "importLine": "import { Stat } from \"@stackra/ui/native\";",
+      "key": "free/stat",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "The drill-down: the whole tile becomes a button that opens the detail.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            }
+          ],
+          "name": "Stat",
+          "props": [
+            {
+              "description": "What the figure counts, shown above it.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The figure: a number, formatted in the locale, or text already formatted.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "string | number"
+            },
+            {
+              "description": "A short tag beside the figure; nothing is drawn when it is empty.",
+              "name": "badge",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The change against the previous period as a fraction (0.12 is up 12%), drawn as a `TrendChip`.",
+              "name": "trend",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The previous period's figure: a muted \"Previous period\" line under the figure, formatted like it, and, when\n`trend` is left out and `value` is a number, the trend worked out from the two.",
+              "name": "previousValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "up",
+              "description": "The direction that is better for the trend's colour; `up` by default.",
+              "name": "better",
+              "required": false,
+              "source": "stackra",
+              "type": "\"down\" | \"up\""
+            },
+            {
+              "description": "What the trend compares with: \"vs last month\".",
+              "name": "comparison",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The recent values, oldest first, drawn as an area sparkline under the figure.",
+              "name": "sparkline",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly number[]"
+            },
+            {
+              "description": "The goal for a numeric `value`: a bar shows how far along it is.",
+              "name": "target",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "\"Open Revenue\"",
+              "description": "The drill-down button's description (\"Open Revenue\" by default); its name is what the tile shows.",
+              "name": "pressLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/stat/stat.props.ts"]
+      },
+      "importLine": "import { Stat } from \"@stackra/ui/react\";",
+      "key": "free/stat",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "The drill-down: the whole tile becomes a button that opens the detail.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            }
+          ],
+          "name": "Stat",
+          "props": [
+            {
+              "description": "What the figure counts, shown above it.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The figure: a number, formatted in the locale, or text already formatted.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "string | number"
+            },
+            {
+              "description": "A short tag beside the figure; nothing is drawn when it is empty.",
+              "name": "badge",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The change against the previous period as a fraction (0.12 is up 12%), drawn as a `TrendChip`.",
+              "name": "trend",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The previous period's figure: a muted \"Previous period\" line under the figure, formatted like it, and, when\n`trend` is left out and `value` is a number, the trend worked out from the two.",
+              "name": "previousValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "up",
+              "description": "The direction that is better for the trend's colour; `up` by default.",
+              "name": "better",
+              "required": false,
+              "source": "stackra",
+              "type": "\"down\" | \"up\""
+            },
+            {
+              "description": "What the trend compares with: \"vs last month\".",
+              "name": "comparison",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The recent values, oldest first, drawn as an area sparkline under the figure.",
+              "name": "sparkline",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly number[]"
+            },
+            {
+              "description": "The goal for a numeric `value`: a bar shows how far along it is.",
+              "name": "target",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "\"Open Revenue\"",
+              "description": "The drill-down button's description (\"Open Revenue\" by default); its name is what the tile shows.",
+              "name": "pressLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "One headline figure with its label above and an optional badge, trend and previous value.",
+  "file": "components/stat.json",
+  "guidance": {
+    "rtl": "The label aligns to the start; the figure keeps its own direction.",
+    "what": "A single labelled figure.",
+    "when": "Use it in a widget or a tile for one number."
+  },
+  "imports": {
+    "native": "import { Stat } from \"@stackra/ui/native\";",
+    "react": "import { Stat } from \"@stackra/ui/react\";"
+  },
+  "key": "free/stat",
+  "keywords": ["statistic", "figure", "metric", "badge", "stat"],
+  "name": "Stat",
+  "parts": ["Stat"],
+  "platforms": ["react", "native"],
+  "related": ["free/kpi", "free/kpi-group", "free/number-value"],
+  "slug": "stat",
+  "title": "Stat",
+  "tokens": ["color.foreground", "color.muted"]
+}

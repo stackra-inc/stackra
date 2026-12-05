@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b87cf9ef488a6b7d",
+    "hash": "1015668d9ccf75ad",
     "propsFiles": ["ui/src/react/button-link/button-link.props.ts"]
   },
   "importLine": "import { ButtonLink } from \"@stackra/ui/react\";",
@@ -129,7 +129,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "default",
@@ -159,7 +159,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",

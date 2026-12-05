@@ -1,0 +1,340 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/separator/separator.props.ts"]
+      },
+      "importLine": "import { Separator } from \"@stackra/ui/native\";",
+      "key": "free/separator",
+      "parts": [
+        {
+          "extends": "Separator",
+          "name": "Separator",
+          "props": [
+            {
+              "default": "horizontal",
+              "description": "The axis of the rule; a vertical one stretches to its row's height. Defaults to `horizontal`.",
+              "name": "orientation",
+              "required": false,
+              "source": "stackra",
+              "type": "\"horizontal\" | \"vertical\""
+            },
+            {
+              "default": "default",
+              "description": "The colour level, matching the surface the rule sits on. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"secondary\" | \"tertiary\""
+            },
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "heroui",
+              "type": "ReactNode"
+            },
+            {
+              "default": "undefined",
+              "description": "Additional CSS classes to apply",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "heroui",
+              "type": "Ref<View>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "default": "undefined",
+              "description": "Custom thickness in pixels. Controls height for horizontal or width for vertical orientation",
+              "name": "thickness",
+              "required": false,
+              "source": "heroui",
+              "type": "number"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "All standard React Native View props are supported",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/separator/separator.props.ts"]
+      },
+      "importLine": "import { Separator } from \"@stackra/ui/react\";",
+      "key": "free/separator",
+      "parts": [
+        {
+          "extends": "Separator",
+          "name": "Separator",
+          "props": [
+            {
+              "default": "horizontal",
+              "description": "The axis of the rule; a vertical one stretches to its row's height. Defaults to `horizontal`.",
+              "name": "orientation",
+              "required": false,
+              "source": "stackra",
+              "type": "\"horizontal\" | \"vertical\""
+            },
+            {
+              "default": "default",
+              "description": "The colour level, matching the surface the rule sits on. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"secondary\" | \"tertiary\""
+            },
+            {
+              "default": "'react-aria-Separator'",
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "default": "false",
+              "description": "Whether the divider is purely visual and hidden from assistive technology.",
+              "name": "isDecorative",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.",
+              "name": "render",
+              "required": false,
+              "source": "heroui",
+              "type": "DOMRenderFunction<\"div\" | \"hr\", undefined>"
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Defines a string value that labels the current element.",
+              "name": "aria-label",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that labels the current element.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The HTML element type that will be used to render the separator.",
+              "name": "elementType",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLElement>"
+            },
+            {
+              "description": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+              "name": "slot",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | null"
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Base separator styles with default horizontal orientation",
+          "name": ".separator"
+        },
+        {
+          "description": "Horizontal orientation (full width, 1px height)",
+          "name": ".separator--horizontal"
+        },
+        {
+          "description": "Vertical orientation (full height, 1px width)",
+          "name": ".separator--vertical"
+        },
+        {
+          "description": "Default variant with standard contrast",
+          "name": ".separator--default"
+        },
+        {
+          "description": "Secondary variant with medium contrast",
+          "name": ".separator--secondary"
+        },
+        {
+          "description": "Tertiary variant with subtle contrast",
+          "name": ".separator--tertiary"
+        }
+      ]
+    }
+  },
+  "category": "layout",
+  "description": "A line that divides content.",
+  "file": "components/separator.json",
+  "guidance": {
+    "rtl": "Vertical separators follow the reading order.",
+    "what": "A line that divides content.",
+    "when": "Use it between groups that need a light boundary."
+  },
+  "heroui": {
+    "native": "https://www.heroui.com/docs/native/components/separator",
+    "react": "https://www.heroui.com/docs/react/components/separator"
+  },
+  "imports": {
+    "native": "import { Separator } from \"@stackra/ui/native\";",
+    "react": "import { Separator } from \"@stackra/ui/react\";"
+  },
+  "key": "free/separator",
+  "keywords": ["divider", "rule", "line"],
+  "name": "Separator",
+  "parts": ["Separator"],
+  "platforms": ["react", "native"],
+  "related": ["free/section", "free/single-column-layout", "free/screen"],
+  "slug": "separator",
+  "title": "Separator",
+  "tokens": ["color.background", "color.surface", "spacing.page"]
+}

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "dfb396d6c7cd02cf",
+    "hash": "0d169a0916c6f2a0",
     "propsFiles": ["ui/src/native/icon/icon.props.ts"]
   },
   "importLine": "import { Icon } from \"@stackra/ui/native\";",
@@ -28,7 +28,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\" | \"muted\""
+          "type": "\"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "What the icon means, read by screen readers. Left out or empty, the icon is decorative and hidden from them.",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1b7ef85797e0c2b0",
+    "hash": "c1f16ec609f3791b",
     "propsFiles": ["ui/src/native/gallery/gallery.props.ts"]
   },
   "importLine": "import { Gallery } from \"@stackra/ui/native\";",
@@ -41,6 +41,7 @@
           "type": "\"grid\" | \"masonry\""
         },
         {
+          "default": "3",
           "description": "The number of columns; defaults to 3 (2 on a narrow web screen).",
           "name": "columns",
           "required": false,
@@ -48,6 +49,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "True (the default): pressing a picture opens it in the Lightbox.",
           "name": "hasLightbox",
           "required": false,

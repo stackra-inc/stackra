@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "69f19d610b8fdfbe",
+    "hash": "7642e46382338995",
     "propsFiles": ["ui/src/react/popconfirm/popconfirm.props.ts"]
   },
   "importLine": "import { Popconfirm } from \"@stackra/ui/react\";",
@@ -54,6 +54,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Confirm\"",
           "description": "The confirm button's words, for example \"Delete\". Defaults to the catalogue's \"Confirm\".",
           "name": "confirmLabel",
           "required": false,
@@ -61,6 +62,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Cancel\"",
           "description": "The cancel button's words. Defaults to the catalogue's \"Cancel\".",
           "name": "cancelLabel",
           "required": false,
@@ -94,7 +96,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -102,7 +104,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "Styles the popover's content.",

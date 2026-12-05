@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bb9a15ee7493f43b",
+    "hash": "3de5ba2ff412043d",
     "propsFiles": ["ui/src/native/checkbox-group/checkbox-group.props.ts"]
   },
   "importLine": "import { CheckboxGroup } from \"@stackra/ui/native\";",
@@ -37,7 +37,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",

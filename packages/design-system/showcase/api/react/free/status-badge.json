@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a85aee93c99d795d",
+    "hash": "b0f20f023821d7ce",
     "propsFiles": ["ui/src/react/status-badge/status-badge.props.ts"]
   },
   "importLine": "import { StatusBadge } from \"@stackra/ui/react\";",
@@ -21,7 +21,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "default": "md",

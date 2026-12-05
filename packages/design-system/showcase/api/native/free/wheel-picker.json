@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "04532bc4f6a2a787",
+    "hash": "b76b2ad055f65927",
     "propsFiles": [
       "ui/src/native/wheel-picker/wheel-date-picker.props.ts",
       "ui/src/native/wheel-picker/wheel-picker.props.ts",
@@ -44,6 +44,7 @@
           "type": "Readonly<Record<string, string>>"
         },
         {
+          "default": "5",
           "description": "How many rows show at once, odd; defaults to 5.",
           "name": "visibleCount",
           "required": false,
@@ -93,6 +94,7 @@
           "type": "CalendarDate"
         },
         {
+          "default": "today",
           "description": "The starting day, for an uncontrolled picker; defaults to today.",
           "name": "defaultValue",
           "required": false,
@@ -100,6 +102,7 @@
           "type": "CalendarDate"
         },
         {
+          "default": "100 years before this one",
           "description": "The first year on the year wheel; defaults to 100 years before this one.",
           "name": "minYear",
           "required": false,
@@ -107,6 +110,7 @@
           "type": "number"
         },
         {
+          "default": "10 years after this one",
           "description": "The last year on the year wheel; defaults to 10 years after this one.",
           "name": "maxYear",
           "required": false,
@@ -156,6 +160,7 @@
           "type": "TimeValue"
         },
         {
+          "default": "midnight",
           "description": "The starting time, for an uncontrolled picker; defaults to midnight.",
           "name": "defaultValue",
           "required": false,
@@ -163,6 +168,7 @@
           "type": "TimeValue"
         },
         {
+          "default": "1",
           "description": "The step of the minute wheel, for example 5 or 15; defaults to 1.",
           "name": "minuteStep",
           "required": false,
@@ -170,6 +176,7 @@
           "type": "number"
         },
         {
+          "default": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,

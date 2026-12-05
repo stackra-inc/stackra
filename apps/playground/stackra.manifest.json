@@ -2817,6 +2817,11 @@
       "file": "src/routes/app-shell/app-shell.route.ts"
     },
     {
+      "key": "approval_card",
+      "class": "ApprovalCardRoute",
+      "file": "src/routes/approval-card/approval-card.route.ts"
+    },
+    {
       "key": "area_chart",
       "class": "AreaChartRoute",
       "file": "src/routes/area-chart/area-chart.route.ts"
@@ -3172,6 +3177,11 @@
       "file": "src/routes/date-time-picker/date-time-picker.route.ts"
     },
     {
+      "key": "description",
+      "class": "DescriptionRoute",
+      "file": "src/routes/description/description.route.ts"
+    },
+    {
       "key": "diff_review",
       "class": "DiffReviewRoute",
       "file": "src/routes/diff-review/diff-review.route.ts"
@@ -3255,6 +3265,21 @@
       "key": "feature_section",
       "class": "FeatureSectionRoute",
       "file": "src/routes/feature-section/feature-section.route.ts"
+    },
+    {
+      "key": "field_error",
+      "class": "FieldErrorRoute",
+      "file": "src/routes/field-error/field-error.route.ts"
+    },
+    {
+      "key": "field",
+      "class": "FieldRoute",
+      "file": "src/routes/field/field.route.ts"
+    },
+    {
+      "key": "file_name",
+      "class": "FileNameRoute",
+      "file": "src/routes/file-name/file-name.route.ts"
     },
     {
       "key": "file_trigger",
@@ -3447,9 +3472,19 @@
       "file": "src/routes/kiosk-surface/kiosk-surface.route.ts"
     },
     {
+      "key": "kpi_group",
+      "class": "KpiGroupRoute",
+      "file": "src/routes/kpi-group/kpi-group.route.ts"
+    },
+    {
       "key": "kpi",
       "class": "KpiRoute",
       "file": "src/routes/kpi/kpi.route.ts"
+    },
+    {
+      "key": "label",
+      "class": "LabelRoute",
+      "file": "src/routes/label/label.route.ts"
     },
     {
       "key": "layout",
@@ -3677,6 +3712,11 @@
       "file": "src/routes/password-field/password-field.route.ts"
     },
     {
+      "key": "pdf_preview",
+      "class": "PdfPreviewRoute",
+      "file": "src/routes/pdf-preview/pdf-preview.route.ts"
+    },
+    {
       "key": "period_picker",
       "class": "PeriodPickerRoute",
       "file": "src/routes/period-picker/period-picker.route.ts"
@@ -3832,6 +3872,11 @@
       "file": "src/routes/result/result.route.ts"
     },
     {
+      "key": "reveal",
+      "class": "RevealRoute",
+      "file": "src/routes/reveal/reveal.route.ts"
+    },
+    {
       "key": "rich_text_editor",
       "class": "RichTextEditorRoute",
       "file": "src/routes/rich-text-editor/rich-text-editor.route.ts"
@@ -3845,6 +3890,11 @@
       "key": "route_progress",
       "class": "RouteProgressRoute",
       "file": "src/routes/route-progress/route-progress.route.ts"
+    },
+    {
+      "key": "router_provider",
+      "class": "RouterProviderRoute",
+      "file": "src/routes/router-provider/router-provider.route.ts"
     },
     {
       "key": "rule_builder",
@@ -3972,6 +4022,11 @@
       "file": "src/routes/single-column-layout/single-column-layout.route.ts"
     },
     {
+      "key": "skeleton_group",
+      "class": "SkeletonGroupRoute",
+      "file": "src/routes/skeleton-group/skeleton-group.route.ts"
+    },
+    {
       "key": "skeleton",
       "class": "SkeletonRoute",
       "file": "src/routes/skeleton/skeleton.route.ts"
@@ -3985,6 +4040,11 @@
       "key": "slider",
       "class": "SliderRoute",
       "file": "src/routes/slider/slider.route.ts"
+    },
+    {
+      "key": "slot_icon",
+      "class": "SlotIconRoute",
+      "file": "src/routes/slot-icon/slot-icon.route.ts"
     },
     {
       "key": "social_sign_in_buttons",
@@ -4025,6 +4085,11 @@
       "key": "stacked_meter",
       "class": "StackedMeterRoute",
       "file": "src/routes/stacked-meter/stacked-meter.route.ts"
+    },
+    {
+      "key": "stat",
+      "class": "StatRoute",
+      "file": "src/routes/stat/stat.route.ts"
     },
     {
       "key": "status_badge",
@@ -4120,6 +4185,11 @@
       "key": "tamo_launcher",
       "class": "TamoLauncherRoute",
       "file": "src/routes/tamo-launcher/tamo-launcher.route.ts"
+    },
+    {
+      "key": "tamo_mark",
+      "class": "TamoMarkRoute",
+      "file": "src/routes/tamo-mark/tamo-mark.route.ts"
     },
     {
       "key": "tamo_marker",

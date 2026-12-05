@@ -7,7 +7,7 @@
  * Governing contract: the JSON vs JSONC rule (STA-299); ADR 0294 (R10); ADR 0305 (rule 1); ADR 0296; ADR 0002
  *                     (2026-10-27 amendment, the docs layout sweep stackra-177); ADR 0514 (amendment of 2026-11-09: a docs
  *                     member's meta.json); the owner's ruling of 2026-12-04 that Flow is retired (its entries are
- *                     deprecated for one release).
+ *                     deprecated for one release); STA-3297 (the component catalogue @stackra/ui ships).
  */
 
 /**
@@ -62,6 +62,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
   [
     /^packages\/design-system\/showcase\/(api|search)\/.+\.json$/,
     "@stackra/showcase gen output; the playground's import.meta.glob and the mobile app's require() load it as JSON modules",
+  ],
+  [
+    /^packages\/design-system\/ui\/assets\/data\/catalogue\/(index|components\/[\w-]+)\.json$/,
+    "the component catalogue @stackra/ui ships (STA-3297): @stackra/showcase gen writes it, stackra mcp's ui_search and ui_describe JSON.parse it from node_modules",
   ],
   [
     /^packages\/design-system\/showcase\/vendor\/[\w-]+\/(react|native)\/[\w-]+\.json$/,

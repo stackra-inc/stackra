@@ -1,0 +1,100 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/aspect-ratio/aspect-ratio.props.ts"]
+      },
+      "importLine": "import { AspectRatio } from \"@stackra/ui/native\";",
+      "key": "free/aspect-ratio",
+      "parts": [
+        {
+          "name": "AspectRatio",
+          "props": [
+            {
+              "description": "The media, which fills the box: an image, a video or a map.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "1",
+              "description": "Width divided by height, for example `16 / 9`, `4 / 3` or `1`. Defaults to 1.",
+              "name": "ratio",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/aspect-ratio/aspect-ratio.props.ts"]
+      },
+      "importLine": "import { AspectRatio } from \"@stackra/ui/react\";",
+      "key": "free/aspect-ratio",
+      "parts": [
+        {
+          "name": "AspectRatio",
+          "props": [
+            {
+              "description": "The media, which fills the box: an image, a video or a map.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "1",
+              "description": "Width divided by height, for example `16 / 9`, `4 / 3` or `1`. Defaults to 1.",
+              "name": "ratio",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "layout",
+  "description": "A box that keeps its shape, so photos and videos load without the page jumping.",
+  "file": "components/aspect-ratio.json",
+  "guidance": {
+    "rtl": "Nothing changes in Arabic; the box keeps its shape.",
+    "what": "A full-width box held at a width to height ratio.",
+    "when": "For product photos, videos, maps and cover images."
+  },
+  "imports": {
+    "native": "import { AspectRatio } from \"@stackra/ui/native\";",
+    "react": "import { AspectRatio } from \"@stackra/ui/react\";"
+  },
+  "key": "free/aspect-ratio",
+  "keywords": ["aspect ratio", "ratio", "16:9", "square", "media", "image box"],
+  "name": "AspectRatio",
+  "parts": ["AspectRatio"],
+  "platforms": ["react", "native"],
+  "related": ["free/layout", "free/thumbnail", "free/gallery"],
+  "slug": "aspect-ratio",
+  "status": "new",
+  "title": "Aspect ratio",
+  "tokens": []
+}

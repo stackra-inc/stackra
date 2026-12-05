@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d3ad9fdab521c60f",
+    "hash": "df9fa257b344e3d3",
     "heroDoc": "vendor/heroui/native/toast.json",
     "propsFiles": [
       "ui/src/native/toast/toast-item.props.ts",
@@ -20,6 +20,10 @@
   "parts": [
     {
       "name": "toast",
+      "props": []
+    },
+    {
+      "name": "toast.Item",
       "props": [
         {
           "description": "What HeroUI Native hands a toast component: its id, position in the stack, and `hide`.",
@@ -33,7 +37,7 @@
           "name": "tone",
           "required": true,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "The message the toast shows, as its first line.",
@@ -69,7 +73,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"alert\" | \"bar\" | \"flip-bar\" | \"bubble\""
+          "type": "\"bar\" | \"alert\" | \"flip-bar\" | \"bubble\""
         },
         {
           "description": "The one action beside the message.",
@@ -102,15 +106,7 @@
       ]
     },
     {
-      "name": "toast.Item",
-      "props": []
-    },
-    {
       "name": "toast.Provider",
-      "props": []
-    },
-    {
-      "name": "ToastProvider",
       "props": [
         {
           "description": "The accessible name of every toast's dismiss button in the app's language, for example \"Dismiss notification\".",
@@ -125,7 +121,7 @@
           "name": "position",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\""
+          "type": "\"bottom\" | \"top\""
         },
         {
           "default": "center",
@@ -133,7 +129,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\" | \"full\""
+          "type": "\"start\" | \"center\" | \"end\" | \"full\""
         },
         {
           "default": "alert",
@@ -141,7 +137,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"alert\" | \"bar\" | \"flip-bar\" | \"bubble\""
+          "type": "\"bar\" | \"alert\" | \"flip-bar\" | \"bubble\""
         },
         {
           "description": "Children to render",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "66bb26040d9315e0",
+    "hash": "284082d17aff06a3",
     "propsFiles": ["ui/src/react/fab/fab.props.ts"]
   },
   "importLine": "import { Fab } from \"@stackra/ui/react\";",
@@ -67,7 +67,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"inline\" | \"bottom-end\" | \"bottom-start\" | \"bottom-center\""
+          "type": "\"bottom-end\" | \"bottom-start\" | \"bottom-center\" | \"inline\""
         },
         {
           "default": "primary",
@@ -75,7 +75,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "lg",

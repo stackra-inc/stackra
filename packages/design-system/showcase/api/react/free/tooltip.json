@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "14d8cd7d335f7b20",
+    "hash": "bc2fe0519f9800e2",
     "heroDoc": "vendor/heroui/react/tooltip.json",
     "propsFiles": ["ui/src/react/tooltip/tooltip.props.ts"]
   },
@@ -35,6 +35,7 @@
           "type": "string"
         },
         {
+          "default": "false",
           "description": "True to draw an arrow from the tooltip to the element. Web only; native draws no tooltip. Defaults to false.",
           "name": "hasArrow",
           "required": false,
@@ -67,7 +68,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -75,7 +76,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "default": "500",

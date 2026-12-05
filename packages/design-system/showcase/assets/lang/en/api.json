@@ -1238,13 +1238,6 @@
         "style": "Inline styles or render props function with access to color"
       }
     },
-    "column_chooser": {
-      "ColumnEditor": {
-        "collection": "The engine whose columns are arranged (`useCollection`).",
-        "isIconOnly": "True to draw the trigger as an icon button (its text stays its name).",
-        "label": "The trigger's text and the editor's name. Defaults to the `ui` catalogue's \"Columns\"."
-      }
-    },
     "combo_box": {
       "ComboBox": {
         "allowsCustomValue": "Whether the ComboBox allows custom values not in the list",
@@ -1355,11 +1348,6 @@
         "valueScale": "The value axis' scale: `linear` (the default) or `log` for values that span several powers of ten. On a log scale\na value of zero or below is not drawn; use it on lines and unstacked charts.",
         "xFormat": "Writes the category as a date in the locale (`{ month: \"short\" }`); categories are shown as given without it.",
         "xKey": "The key of each row's category: a month name, an ISO date."
-      }
-    },
-    "confirmation": {
-      "ConfirmationProvider": {
-        "children": "The app the provider wraps; any component below it can call `useConfirmation()`."
       }
     },
     "context_menu": {
@@ -1609,6 +1597,11 @@
         "renderPanel": "What the panel shows for the open row.",
         "title": "The panel's heading for the open row, usually its row header text."
       },
+      "ColumnEditor": {
+        "collection": "The engine whose columns are arranged (`useCollection`).",
+        "isIconOnly": "True to draw the trigger as an icon button (its text stays its name).",
+        "label": "The trigger's text and the editor's name. Defaults to the `ui` catalogue's \"Columns\"."
+      },
       "ColumnMenu": {
         "collection": "The engine the menu changes.",
         "column": "The column, as drawn.",
@@ -1670,6 +1663,14 @@
         "selectionMode": "What a press or Space does: nothing, select one item, or toggle several. Defaults to `none`.",
         "testID": "Used to locate this view in end-to-end tests.",
         "variant": "The look of the table. Defaults to `primary`."
+      },
+      "SavedViews": {
+        "collection": "The engine whose views are listed and changed.",
+        "id": "Used to reference react managed views from native code.",
+        "label": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
+        "onShareView": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "variant": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only)."
       }
     },
     "data_view": {
@@ -1734,6 +1735,14 @@
         "rowActions": "The actions of one row, in the table's row menu.",
         "selectionMode": "How many rows can be selected in the table. Defaults to `none`, or `multiple` with `bulkActions`.",
         "testID": "Used to locate this view in end-to-end tests."
+      },
+      "SavedViews": {
+        "collection": "The engine whose views are listed and changed.",
+        "id": "Used to reference react managed views from native code.",
+        "label": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
+        "onShareView": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "variant": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only)."
       }
     },
     "date_field": {
@@ -2187,6 +2196,42 @@
     },
     "dropdown": {
       "Dropdown": {
+        "Item": {
+          "aria-label": "An accessibility label for this item.",
+          "children": "The label of the item.",
+          "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+          "color": "The tone of the item; `danger` marks a destructive action. Defaults to `default`.",
+          "description": "A second, muted line under the label.",
+          "download": "Causes the browser to download the linked URL. A string may be provided to suggest a file name.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#download).",
+          "href": "A URL to link to. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#href).",
+          "hrefLang": "Hints at the human language of the linked URL.\nSee[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#hreflang).",
+          "id": "The unique id of the item.",
+          "isDisabled": "Whether the item is disabled.",
+          "onAction": "Handler that is called when the item is selected.",
+          "onBlur": "Handler that is called when the element loses focus.",
+          "onClick": "**Not recommended – use `onPress` instead.** `onClick` is an alias for `onPress`\nprovided for compatibility with other libraries. `onPress` provides\nadditional event details for non-mouse interactions.",
+          "onFocus": "Handler that is called when the element receives focus.",
+          "onFocusChange": "Handler that is called when the element's focus status changes.",
+          "onHoverChange": "Handler that is called when the hover state changes.",
+          "onHoverEnd": "Handler that is called when a hover interaction ends.",
+          "onHoverStart": "Handler that is called when a hover interaction starts.",
+          "onPress": "Handler that is called when the press is released over the target.",
+          "onPressChange": "Handler that is called when the press state changes.",
+          "onPressEnd": "Handler that is called when a press interaction ends, either\nover the target or when the pointer leaves the target.",
+          "onPressStart": "Handler that is called when a press interaction starts.",
+          "onPressUp": "Handler that is called when a press is released over the target, regardless of\nwhether it started on the target or not.",
+          "ping": "A space-separated list of URLs to ping when the link is followed. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#ping).",
+          "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "referrerPolicy": "How much of the referrer to send when following the link. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#referrerpolicy).",
+          "rel": "The relationship between the linked resource and the current page. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/rel).",
+          "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nNote: You can check if `'href' in props` in order to tell whether to render an `<a>` element.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<a>` is expected, you cannot render a\n  `<button>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+          "routerOptions": "Options for the configured client side router.",
+          "shouldCloseOnSelect": "Whether the menu should close when the menu item is selected.",
+          "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+          "target": "The target window for the link. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#target).",
+          "textValue": "A string representation of the item's contents, used for features like typeahead.",
+          "value": "The object value that this item represents. When using dynamic collections, this is set\nautomatically."
+        },
         "Trigger": {
           "aria-controls": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
           "aria-current": "Indicates whether this element represents the current item within a container or set of related\nelements.",
@@ -2234,41 +2279,7 @@
           "type": "The behavior of the button when used in an HTML form.",
           "value": "The value associated with the button's name when it's submitted with the form data.",
           "variant": "Draws the trigger as a Button of this variant. Left out, the trigger has no look of its own, for a trigger that\nis a row or a card drawn by its children and `className`."
-        },
-        "aria-label": "An accessibility label for this item.",
-        "children": "The label of the item.",
-        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
-        "color": "The tone of the item; `danger` marks a destructive action. Defaults to `default`.",
-        "description": "A second, muted line under the label.",
-        "download": "Causes the browser to download the linked URL. A string may be provided to suggest a file name.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#download).",
-        "href": "A URL to link to. See [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#href).",
-        "hrefLang": "Hints at the human language of the linked URL.\nSee[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#hreflang).",
-        "id": "The unique id of the item.",
-        "isDisabled": "Whether the item is disabled.",
-        "onAction": "Handler that is called when the item is selected.",
-        "onBlur": "Handler that is called when the element loses focus.",
-        "onClick": "**Not recommended – use `onPress` instead.** `onClick` is an alias for `onPress`\nprovided for compatibility with other libraries. `onPress` provides\nadditional event details for non-mouse interactions.",
-        "onFocus": "Handler that is called when the element receives focus.",
-        "onFocusChange": "Handler that is called when the element's focus status changes.",
-        "onHoverChange": "Handler that is called when the hover state changes.",
-        "onHoverEnd": "Handler that is called when a hover interaction ends.",
-        "onHoverStart": "Handler that is called when a hover interaction starts.",
-        "onPress": "Handler that is called when the press is released over the target.",
-        "onPressChange": "Handler that is called when the press state changes.",
-        "onPressEnd": "Handler that is called when a press interaction ends, either\nover the target or when the pointer leaves the target.",
-        "onPressStart": "Handler that is called when a press interaction starts.",
-        "onPressUp": "Handler that is called when a press is released over the target, regardless of\nwhether it started on the target or not.",
-        "ping": "A space-separated list of URLs to ping when the link is followed. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#ping).",
-        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
-        "referrerPolicy": "How much of the referrer to send when following the link. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#referrerpolicy).",
-        "rel": "The relationship between the linked resource and the current page. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/rel).",
-        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nNote: You can check if `'href' in props` in order to tell whether to render an `<a>` element.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<a>` is expected, you cannot render a\n  `<button>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
-        "routerOptions": "Options for the configured client side router.",
-        "shouldCloseOnSelect": "Whether the menu should close when the menu item is selected.",
-        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
-        "target": "The target window for the link. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#target).",
-        "textValue": "A string representation of the item's contents, used for features like typeahead.",
-        "value": "The object value that this item represents. When using dynamic collections, this is set\nautomatically."
+        }
       }
     },
     "emoji_picker": {
@@ -2432,102 +2443,104 @@
       }
     },
     "field": {
-      "FieldComboBox": {
-        "allowsCustomValue": "Whether the ComboBox allows a non-item matching input value to be set.",
-        "allowsEmptyCollection": "Whether the combo box allows the menu to be open when the collection is empty.",
-        "aria-describedby": "Identifies the element (or elements) that describes the object.",
-        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
-        "aria-label": "Defines a string value that labels the current element.",
-        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
-        "autoFocus": "Whether the element should receive focus on render.",
-        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
-        "defaultInputValue": "The default value of the ComboBox input (uncontrolled).",
-        "defaultItems": "The list of ComboBox items (uncontrolled).",
-        "defaultSelectedKey": "The initial selected key in the collection (uncontrolled).",
-        "description": "Help text under the field, tied to it for assistive technology.",
-        "disabledKeys": "The item keys that are disabled. These items cannot be selected, focused, or otherwise\ninteracted with.",
-        "emptyMessage": "What the list says when no choice matches, for example \"No results\"; without it the list stays closed.",
-        "form": "The `<form>` element to associate the input with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input#form).",
-        "formValue": "Whether the text or key of the selected item is submitted as part of an HTML form. When\n`allowsCustomValue` is `true`, this option does not apply and the text is always submitted.",
-        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
-        "inputValue": "The text typed to filter the list, for a controlled search box; pair it with `onInputChange`.",
-        "isDisabled": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
-        "isFullWidth": "True to fill the width of the parent instead of the width of the content.",
-        "isLoading": "True while items load: a spinner shows under the list.",
-        "isReadOnly": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
-        "isRequired": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
-        "isServerFiltered": "True when the app has already narrowed `items` to the text, so the field shows them all and filters nothing.",
-        "itemKey": "The member of an item the field's value holds.",
-        "itemLabel": "The text an item is shown and filtered by.",
-        "items": "The choices, such as the rows of a search.",
-        "label": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
-        "loadingLabel": "The spoken name of the spinner while items load, for example \"Loading more countries\"; without it the spinner is silent.",
-        "menuTrigger": "The interaction required to display the ComboBox menu.",
-        "name": "The field's path in the schema form, such as `lines.0.quantity`.",
-        "onFocus": "Handler that is called when the element receives focus.",
-        "onFocusChange": "Handler that is called when the element's focus status changes.",
-        "onInputChange": "Called with the text each time the user types, which is where an async ComboBox starts its search.",
-        "onKeyDown": "Handler that is called when a key is pressed.",
-        "onKeyUp": "Handler that is called when a key is released.",
-        "onLoadMore": "Called when the user scrolls to the end of the list, to fetch the next page of choices.",
-        "onOpenChange": "Method that is called when the open state of the menu changes. Returns the new open state and\nthe action that caused the opening of the menu.",
-        "onSelectionChange": "Handler that is called when the selection changes.",
-        "placeholder": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
-        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
-        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
-        "selectedKey": "The currently selected key in the collection (controlled).",
-        "shouldFocusWrap": "Whether keyboard navigation is circular.",
-        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
-        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
-        "validate": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
-        "validationBehavior": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA.",
-        "variant": "The variant of the combo box."
-      },
-      "FieldSelect": {
-        "allowsEmptyCollection": "Whether the select should be allowed to be open when the collection is empty.",
-        "aria-describedby": "Identifies the element (or elements) that describes the object.",
-        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
-        "aria-label": "Defines a string value that labels the current element.",
-        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
-        "autoComplete": "Describes the type of autocomplete functionality the input should provide if any. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefautocomplete).",
-        "autoFocus": "Whether the element should receive focus on render.",
-        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
-        "defaultOpen": "Sets the default open state of the menu.",
-        "defaultSelectedKey": "The initial selected key in the collection (uncontrolled).",
-        "description": "Help text under the field, tied to it for assistive technology.",
-        "disabledKeys": "The item keys that are disabled. These items cannot be selected, focused, or otherwise\ninteracted with.",
-        "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
-        "form": "The `<form>` element to associate the input with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input#form).",
-        "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
-        "isDisabled": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
-        "isFullWidth": "True to fill the width of the parent instead of the width of the content.",
-        "isOpen": "Sets the open state of the menu.",
-        "isReadOnly": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
-        "isRequired": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
-        "label": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
-        "name": "The field's path in the schema form, such as `lines.0.quantity`.",
-        "onClear": "Handler that is called when the selection is cleared.",
-        "onFocus": "Handler that is called when the element receives focus.",
-        "onFocusChange": "Handler that is called when the element's focus status changes.",
-        "onKeyDown": "Handler that is called when a key is pressed.",
-        "onKeyUp": "Handler that is called when a key is released.",
-        "onOpenChange": "Method that is called when the open state of the menu changes.",
-        "onSelectionChange": "Handler that is called when the selection changes.",
-        "options": "The choices, in order.",
-        "placeholder": "Text shown while nothing is chosen; it hints at what to pick and never replaces the label.",
-        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
-        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
-        "selectedKey": "The currently selected key in the collection (controlled).",
-        "selectionMode": "Whether single or multiple selection is enabled.",
-        "shouldCloseOnSelect": "Whether the Select should close when an item is selected. Defaults to true if selectionMode is\nsingle, false otherwise.",
-        "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
-        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
-        "validate": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
-        "validationBehavior": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA."
-      },
-      "FieldSetting": {
-        "provenance": "Where the value comes from (such as `default`, `platform`, `tenant`), shown as the description.",
-        "setting": "The setting to draw."
+      "Field": {
+        "ComboBox": {
+          "allowsCustomValue": "Whether the ComboBox allows a non-item matching input value to be set.",
+          "allowsEmptyCollection": "Whether the combo box allows the menu to be open when the collection is empty.",
+          "aria-describedby": "Identifies the element (or elements) that describes the object.",
+          "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+          "aria-label": "Defines a string value that labels the current element.",
+          "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+          "autoFocus": "Whether the element should receive focus on render.",
+          "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+          "defaultInputValue": "The default value of the ComboBox input (uncontrolled).",
+          "defaultItems": "The list of ComboBox items (uncontrolled).",
+          "defaultSelectedKey": "The initial selected key in the collection (uncontrolled).",
+          "description": "Help text under the field, tied to it for assistive technology.",
+          "disabledKeys": "The item keys that are disabled. These items cannot be selected, focused, or otherwise\ninteracted with.",
+          "emptyMessage": "What the list says when no choice matches, for example \"No results\"; without it the list stays closed.",
+          "form": "The `<form>` element to associate the input with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input#form).",
+          "formValue": "Whether the text or key of the selected item is submitted as part of an HTML form. When\n`allowsCustomValue` is `true`, this option does not apply and the text is always submitted.",
+          "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+          "inputValue": "The text typed to filter the list, for a controlled search box; pair it with `onInputChange`.",
+          "isDisabled": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+          "isFullWidth": "True to fill the width of the parent instead of the width of the content.",
+          "isLoading": "True while items load: a spinner shows under the list.",
+          "isReadOnly": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+          "isRequired": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+          "isServerFiltered": "True when the app has already narrowed `items` to the text, so the field shows them all and filters nothing.",
+          "itemKey": "The member of an item the field's value holds.",
+          "itemLabel": "The text an item is shown and filtered by.",
+          "items": "The choices, such as the rows of a search.",
+          "label": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+          "loadingLabel": "The spoken name of the spinner while items load, for example \"Loading more countries\"; without it the spinner is silent.",
+          "menuTrigger": "The interaction required to display the ComboBox menu.",
+          "name": "The field's path in the schema form, such as `lines.0.quantity`.",
+          "onFocus": "Handler that is called when the element receives focus.",
+          "onFocusChange": "Handler that is called when the element's focus status changes.",
+          "onInputChange": "Called with the text each time the user types, which is where an async ComboBox starts its search.",
+          "onKeyDown": "Handler that is called when a key is pressed.",
+          "onKeyUp": "Handler that is called when a key is released.",
+          "onLoadMore": "Called when the user scrolls to the end of the list, to fetch the next page of choices.",
+          "onOpenChange": "Method that is called when the open state of the menu changes. Returns the new open state and\nthe action that caused the opening of the menu.",
+          "onSelectionChange": "Handler that is called when the selection changes.",
+          "placeholder": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
+          "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+          "selectedKey": "The currently selected key in the collection (controlled).",
+          "shouldFocusWrap": "Whether keyboard navigation is circular.",
+          "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+          "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+          "validate": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
+          "validationBehavior": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA.",
+          "variant": "The variant of the combo box."
+        },
+        "Select": {
+          "allowsEmptyCollection": "Whether the select should be allowed to be open when the collection is empty.",
+          "aria-describedby": "Identifies the element (or elements) that describes the object.",
+          "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+          "aria-label": "Defines a string value that labels the current element.",
+          "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+          "autoComplete": "Describes the type of autocomplete functionality the input should provide if any. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#htmlattrdefautocomplete).",
+          "autoFocus": "Whether the element should receive focus on render.",
+          "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+          "defaultOpen": "Sets the default open state of the menu.",
+          "defaultSelectedKey": "The initial selected key in the collection (uncontrolled).",
+          "description": "Help text under the field, tied to it for assistive technology.",
+          "disabledKeys": "The item keys that are disabled. These items cannot be selected, focused, or otherwise\ninteracted with.",
+          "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
+          "form": "The `<form>` element to associate the input with.\nThe value of this attribute must be the id of a `<form>` in the same document.\nSee [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input#form).",
+          "id": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+          "isDisabled": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+          "isFullWidth": "True to fill the width of the parent instead of the width of the content.",
+          "isOpen": "Sets the open state of the menu.",
+          "isReadOnly": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+          "isRequired": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+          "label": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+          "name": "The field's path in the schema form, such as `lines.0.quantity`.",
+          "onClear": "Handler that is called when the selection is cleared.",
+          "onFocus": "Handler that is called when the element receives focus.",
+          "onFocusChange": "Handler that is called when the element's focus status changes.",
+          "onKeyDown": "Handler that is called when a key is pressed.",
+          "onKeyUp": "Handler that is called when a key is released.",
+          "onOpenChange": "Method that is called when the open state of the menu changes.",
+          "onSelectionChange": "Handler that is called when the selection changes.",
+          "options": "The choices, in order.",
+          "placeholder": "Text shown while nothing is chosen; it hints at what to pick and never replaces the label.",
+          "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+          "selectedKey": "The currently selected key in the collection (controlled).",
+          "selectionMode": "Whether single or multiple selection is enabled.",
+          "shouldCloseOnSelect": "Whether the Select should close when an item is selected. Defaults to true if selectionMode is\nsingle, false otherwise.",
+          "slot": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+          "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+          "validate": "A function that returns an error message if a given value is invalid.\nValidation errors are displayed to the user when the form is submitted\nif `validationBehavior=\"native\"`. For realtime validation, use the `isInvalid`\nprop instead.",
+          "validationBehavior": "Whether to use native HTML form validation to prevent form submission\nwhen the value is missing or invalid, or mark the field as required\nor invalid via ARIA."
+        },
+        "Setting": {
+          "provenance": "Where the value comes from (such as `default`, `platform`, `tenant`), shown as the description.",
+          "setting": "The setting to draw."
+        }
       }
     },
     "field_error": {
@@ -3189,6 +3202,23 @@
         "title": "The title, the card's accessible name."
       }
     },
+    "keyboard_shortcuts": {
+      "ShortcutCheatSheet": {
+        "isOpen": "Whether the sheet is open, controlled.",
+        "onOpenChange": "Called when the sheet opens or closes.",
+        "shortcut": "The binding that opens it; `false` registers none. Defaults to `shift+/` (the `?` key)."
+      },
+      "ShortcutHint": {
+        "className": "Extra classes on the Kbd.",
+        "isBadge": "True: drawn as a small badge centred above the action (the hold-Mod reveal).",
+        "isDecorative": "True: hidden from screen readers; otherwise read as its spoken form (\"Command K\").",
+        "keys": "The binding (`mod+k`, `g s`); nothing is drawn when it does not parse."
+      },
+      "ShortcutSettingsPanel": {
+        "onChange": "Called with the whole new settings when the person changes one; persist it here.",
+        "value": "The settings in force, controlled. Defaults to the nearest provider's."
+      }
+    },
     "kiosk_surface": {
       "KioskSurface": {
         "children": "The kiosk's screens.",
@@ -3244,6 +3274,14 @@
       }
     },
     "layout": {
+      "Center": {
+        "children": "What is centred.",
+        "id": "Used to reference react managed views from native code.",
+        "isTextCentered": "True to centre the text inside the column as well (an empty state, a sign-in card).",
+        "maxWidth": "The widest the column gets: `sm` (24rem), `md` (32rem), `prose` (40rem, the default) or `lg` (56rem).",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "testID": "Used to locate this view in end-to-end tests."
+      },
       "Cluster": {
         "align": "How items of different heights line up: `center` (the default), `start`, `end` or `baseline`.",
         "children": "The items, in reading order.",
@@ -5057,16 +5095,6 @@
         "testID": "Used to locate this view in end-to-end tests."
       }
     },
-    "saved_views": {
-      "SavedViews": {
-        "collection": "The engine whose views are listed and changed.",
-        "id": "Used to reference react managed views from native code.",
-        "label": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
-        "onShareView": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
-        "testID": "Used to locate this view in end-to-end tests.",
-        "variant": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only)."
-      }
-    },
     "scatter_chart": {
       "ScatterChart": {
         "className": "Classes for the figure, such as a width or margin.",
@@ -5652,27 +5680,6 @@
         "className": "Styles the text or the block of lines.",
         "kind": "`text` (the default) shimmers the words; `block` draws placeholder lines.",
         "lines": "How many placeholder lines the block kind draws; defaults to 3."
-      }
-    },
-    "shortcut_cheat_sheet": {
-      "ShortcutCheatSheet": {
-        "isOpen": "Whether the sheet is open, controlled.",
-        "onOpenChange": "Called when the sheet opens or closes.",
-        "shortcut": "The binding that opens it; `false` registers none. Defaults to `shift+/` (the `?` key)."
-      }
-    },
-    "shortcut_hint": {
-      "ShortcutHint": {
-        "className": "Extra classes on the Kbd.",
-        "isBadge": "True: drawn as a small badge centred above the action (the hold-Mod reveal).",
-        "isDecorative": "True: hidden from screen readers; otherwise read as its spoken form (\"Command K\").",
-        "keys": "The binding (`mod+k`, `g s`); nothing is drawn when it does not parse."
-      }
-    },
-    "shortcut_settings_panel": {
-      "ShortcutSettingsPanel": {
-        "onChange": "Called with the whole new settings when the person changes one; persist it here.",
-        "value": "The settings in force, controlled. Defaults to the nearest provider's."
       }
     },
     "side_panel": {
@@ -6627,6 +6634,9 @@
         "isIconOnly": "True to draw only the mark.",
         "label": "The launcher's words. Defaults to \"Ask Tamo\".",
         "shortcut": "The launcher's shortcut, as `Mod+J` (Cmd on Apple, Ctrl elsewhere); bound on web. Defaults to `Mod+J`."
+      },
+      "TamoPanel": {
+        "className": "Classes added to the panel's log."
       }
     },
     "tamo_mark": {
@@ -6657,11 +6667,6 @@
         "size": "The trigger's size.",
         "status": "The task's state, shown on the trigger.",
         "text": "The text the actions work on: empty, only \"Draft with Tamo\" is offered; Arabic letters turn Translate to English."
-      }
-    },
-    "tamo_panel": {
-      "TamoPanel": {
-        "className": "Classes added to the panel's log."
       }
     },
     "tamo_status_line": {
@@ -6700,23 +6705,6 @@
         "lines": "The recorded session, played a whole line at a time.",
         "result": "What the session ends on, such as a framed localhost preview; shown once every line is.",
         "stepMs": "The time between lines in milliseconds, by default the theme's `floor` motion step."
-      }
-    },
-    "text": {
-      "Text": {
-        "align": "The horizontal alignment; `start` and `end` follow the text direction, `justify` is iOS-only on native. Defaults to `start`.",
-        "children": "The text to show; it may hold inline elements and nested Text.",
-        "className": "Additional CSS classes",
-        "elementType": "The element drawn: `p` (the default) for a paragraph, `span` inside a sentence or a row, `div` for a block.",
-        "id": "Used to reference react managed views from native code.",
-        "isTruncated": "True to cut the text to one line with an ellipsis; assistive technology still reads all of it.",
-        "lang": "The BCP 47 language of this text when it differs from the screen's, for example `ar` inside an English page.",
-        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
-        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
-        "testID": "Used to locate this view in end-to-end tests.",
-        "tone": "The colour of the text: `muted` for secondary copy, a status tone for meaning, `core` for the brand's engine colour\n(large headings take `core`, small text `core-strong`). Defaults to `default`.",
-        "type": "The text style from the theme's type scale. Defaults to `body`.",
-        "weight": "Font weight override. When set, overrides the weight implied by `type`."
       }
     },
     "text_area": {
@@ -7076,46 +7064,48 @@
       }
     },
     "toast": {
-      "ToastProvider": {
-        "align": "Where along that edge: the inline `start`, the `center`, the inline `end` or `full` width. Defaults to `center`.",
-        "aria-describedby": "Identifies the element (or elements) that describes the object.",
-        "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
-        "aria-label": "An accessibility label for the toast region.",
-        "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
-        "children": "Children to render",
-        "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
-        "contentWrapper": "Custom wrapper function to wrap the toast content\nReceives children and should return a component that wraps them\nThe wrapper should apply flex: 1 (via className or style) to ensure proper layout\nCan be any component wrapper - KeyboardAvoidingView, View, or any custom component",
-        "disableFullWindowOverlay": "When true, uses a regular View instead of FullWindowOverlay on iOS for toasts.\nEnables React Native element inspector but toasts won't appear above native modals.",
-        "dismissLabel": "The accessible name of every toast's dismiss button in the app's language, for example \"Dismiss notification\".",
-        "gap": "The gap between toasts in pixels.",
-        "hotkey": "Hotkey that focuses the toast region. Modifiers match KeyboardEvent boolean props, other keys match event.code. Modifiers left out must be up, so Alt+T does not fire on Ctrl+Alt+T. Pass [] to disable.",
-        "insets": "Insets for spacing from screen edges (added to safe area insets)",
-        "isExpanded": "Keeps the stack in its expanded layout instead of expanding only on\nhover or keyboard focus. Forced expansion does not pause toast timers.",
-        "maxVisibleToasts": "The maximum number of toasts to display at a time (visual only).",
-        "position": "The screen edge toasts appear against. Defaults to `bottom`.",
-        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
-        "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
-        "scaleFactor": "How much each toast behind the front one scales down.",
-        "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
-        "unstable_accessibilityContainerViewIsModal": "Controls whether VoiceOver treats the toast overlay window as a modal container.\nWhen `false`, VoiceOver can still access elements behind the overlay.\nWhen `true`, VoiceOver is restricted to elements inside the overlay.",
-        "variant": "The look of every toast: `alert`, `bar`, `flip-bar` or `bubble`. Defaults to `alert`.",
-        "width": "The width of the toast; numbers are pixels."
-      },
       "UndoCountdown": {
         "duration": "How long the ring takes to empty, in milliseconds: the toast's timeout."
       },
       "toast": {
-        "action": "The one action beside the message.",
-        "avatar": "The person the toast is about, drawn in place of the icon.",
-        "countdown": "An undo toast's countdown, in milliseconds: the seconds left count down in a ring in place of the icon.",
-        "description": "A second line under the message.",
-        "dismissLabel": "The accessible name of the dismiss button.",
-        "icon": "The caller's icon, or `false` for none; left out, the tone's icon is drawn.",
-        "isLoading": "True while a promise toast's work runs: a spinner stands in for the icon.",
-        "title": "The message the toast shows, as its first line.",
-        "toast": "The queued toast to draw, with its content as `toast()` stored it.",
-        "tone": "The tone of the message.",
-        "variant": "The look the provider gives every toast. Defaults to `alert`."
+        "Item": {
+          "action": "The one action beside the message.",
+          "avatar": "The person the toast is about, drawn in place of the icon.",
+          "countdown": "An undo toast's countdown, in milliseconds: the seconds left count down in a ring in place of the icon.",
+          "description": "A second line under the message.",
+          "dismissLabel": "The accessible name of the dismiss button.",
+          "icon": "The caller's icon, or `false` for none; left out, the tone's icon is drawn.",
+          "isLoading": "True while a promise toast's work runs: a spinner stands in for the icon.",
+          "title": "The message the toast shows, as its first line.",
+          "toast": "The queued toast to draw, with its content as `toast()` stored it.",
+          "tone": "The tone of the message.",
+          "variant": "The look the provider gives every toast. Defaults to `alert`."
+        },
+        "Provider": {
+          "align": "Where along that edge: the inline `start`, the `center`, the inline `end` or `full` width. Defaults to `center`.",
+          "aria-describedby": "Identifies the element (or elements) that describes the object.",
+          "aria-details": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+          "aria-label": "An accessibility label for the toast region.",
+          "aria-labelledby": "Identifies the element (or elements) that labels the current element.",
+          "children": "Children to render",
+          "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+          "contentWrapper": "Custom wrapper function to wrap the toast content\nReceives children and should return a component that wraps them\nThe wrapper should apply flex: 1 (via className or style) to ensure proper layout\nCan be any component wrapper - KeyboardAvoidingView, View, or any custom component",
+          "disableFullWindowOverlay": "When true, uses a regular View instead of FullWindowOverlay on iOS for toasts.\nEnables React Native element inspector but toasts won't appear above native modals.",
+          "dismissLabel": "The accessible name of every toast's dismiss button in the app's language, for example \"Dismiss notification\".",
+          "gap": "The gap between toasts in pixels.",
+          "hotkey": "Hotkey that focuses the toast region. Modifiers match KeyboardEvent boolean props, other keys match event.code. Modifiers left out must be up, so Alt+T does not fire on Ctrl+Alt+T. Pass [] to disable.",
+          "insets": "Insets for spacing from screen edges (added to safe area insets)",
+          "isExpanded": "Keeps the stack in its expanded layout instead of expanding only on\nhover or keyboard focus. Forced expansion does not pause toast timers.",
+          "maxVisibleToasts": "The maximum number of toasts to display at a time (visual only).",
+          "position": "The screen edge toasts appear against. Defaults to `bottom`.",
+          "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+          "render": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+          "scaleFactor": "How much each toast behind the front one scales down.",
+          "style": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+          "unstable_accessibilityContainerViewIsModal": "Controls whether VoiceOver treats the toast overlay window as a modal container.\nWhen `false`, VoiceOver can still access elements behind the overlay.\nWhen `true`, VoiceOver is restricted to elements inside the overlay.",
+          "variant": "The look of every toast: `alert`, `bar`, `flip-bar` or `bubble`. Defaults to `alert`.",
+          "width": "The width of the toast; numbers are pixels."
+        }
       }
     },
     "toc_rail": {
@@ -7147,9 +7137,7 @@
         "style": "Either view styles or a function that receives a boolean reflecting whether\nthe component is currently pressed and returns view styles.",
         "testID": "Used to locate this view in end-to-end tests.",
         "variant": "`default` is a filled button, `ghost` has no fill until pressed. Defaults to `default`."
-      }
-    },
-    "toggle_button_group": {
+      },
       "ToggleButtonGroup": {
         "children": "The ToggleButtons, each with an `id`.",
         "defaultSelectedKeys": "The ids pressed at the start, for an uncontrolled group.",
@@ -7318,6 +7306,28 @@
         "id": "Used to reference react managed views from native code.",
         "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
         "testID": "Used to locate this view in end-to-end tests."
+      }
+    },
+    "typography": {
+      "Text": {
+        "align": "The horizontal alignment; `start` and `end` follow the text direction, `justify` is iOS-only on native. Defaults to `start`.",
+        "children": "The text to show; it may hold inline elements and nested Text.",
+        "className": "Additional CSS classes",
+        "elementType": "The element drawn: `p` (the default) for a paragraph, `span` inside a sentence or a row, `div` for a block.",
+        "id": "Used to reference react managed views from native code.",
+        "isTruncated": "True to cut the text to one line with an ellipsis; assistive technology still reads all of it.",
+        "lang": "The BCP 47 language of this text when it differs from the screen's, for example `ar` inside an English page.",
+        "ref": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+        "render": "Custom render function from React Aria.",
+        "testID": "Used to locate this view in end-to-end tests.",
+        "tone": "The colour of the text: `muted` for secondary copy, a status tone for meaning, `core` for the brand's engine colour\n(large headings take `core`, small text `core-strong`). Defaults to `default`.",
+        "type": "The text style from the theme's type scale. Defaults to `body`.",
+        "weight": "Font weight override."
+      }
+    },
+    "use_confirmation": {
+      "ConfirmationProvider": {
+        "children": "The app the provider wraps; any component below it can call `useConfirmation()`."
       }
     },
     "view_stack": {

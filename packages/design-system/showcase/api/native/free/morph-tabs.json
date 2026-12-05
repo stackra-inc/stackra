@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "dd6f2d83224f8075",
+    "hash": "c3c8548e3fe58b8b",
     "propsFiles": ["ui/src/native/morph-tabs/morph-tabs.props.ts"]
   },
   "importLine": "import { MorphTabs } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "the first item's",
           "description": "The key chosen at the start, for an uncontrolled row. Defaults to the first item's.",
           "name": "defaultSelectedKey",
           "required": false,

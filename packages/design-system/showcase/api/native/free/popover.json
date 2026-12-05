@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0d79750212e775e3",
+    "hash": "dd1866dc37a5e6f7",
     "heroDoc": "vendor/heroui/native/popover.json",
     "propsFiles": ["ui/src/native/popover/popover.props.ts"]
   },
@@ -42,6 +42,7 @@
           "type": "string"
         },
         {
+          "default": "false",
           "description": "True to draw an arrow from the content to its trigger. Defaults to false.",
           "name": "hasArrow",
           "required": false,
@@ -49,6 +50,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
           "name": "isDismissable",
           "required": false,
@@ -81,7 +83,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -89,7 +91,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "Offset along the alignment axis in pixels",
@@ -122,6 +124,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the popover content.\n- `undefined` (default): renders `Popover.ContentBackground`, whose\n  content is decided by the active library theme\n- custom node: replaces the default layer entirely (wrap content in\n  `Popover.ContentBackground` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

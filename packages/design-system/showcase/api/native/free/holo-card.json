@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ed1472f3c00e594a",
+    "hash": "0143a00739ac349a",
     "propsFiles": ["ui/src/native/holo-card/holo-card.props.ts"]
   },
   "importLine": "import { HoloCard } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "10",
           "description": "The most the card tilts, in degrees; 10 by default.",
           "name": "maxTilt",
           "required": false,

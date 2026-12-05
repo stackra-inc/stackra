@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b282d666ce57f9da",
+    "hash": "185a3bab744aa140",
     "propsFiles": ["ui/src/react/countdown/countdown.props.ts"]
   },
   "importLine": "import { Countdown } from \"@stackra/ui/react\";",
@@ -19,6 +19,7 @@
       "name": "Countdown",
       "props": [
         {
+          "default": "countdown",
           "description": "`countdown` (the default) to `to`, or `stopwatch` from `from`.",
           "name": "mode",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "string | Date"
         },
         {
+          "default": "when it first shows",
           "description": "The moment a stopwatch counts from; defaults to when it first shows.",
           "name": "from",
           "required": false,
@@ -40,6 +42,7 @@
           "type": "string | Date"
         },
         {
+          "default": "true",
           "description": "False to stop the clock where it is. Defaults to true.",
           "name": "isRunning",
           "required": false,

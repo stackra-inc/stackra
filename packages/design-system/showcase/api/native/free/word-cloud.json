@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f7fbf7151f123870",
+    "hash": "1ceb81fb81f88aba",
     "propsFiles": ["ui/src/native/word-cloud/word-cloud.props.ts"]
   },
   "importLine": "import { WordCloud } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How weights are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -31,6 +32,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "accent",
           "description": "`accent` steps (the default) or the `categorical` set, by weight order.",
           "name": "palette",
           "required": false,
@@ -38,6 +40,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
+          "default": "260",
           "description": "The plot's height in pixels; 260 by default.",
           "name": "height",
           "required": false,

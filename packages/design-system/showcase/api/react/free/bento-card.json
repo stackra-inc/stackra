@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f920e90800c30ab2",
+    "hash": "c23a93b848dd0649",
     "propsFiles": ["ui/src/react/bento-card/bento-card.props.ts"]
   },
   "importLine": "import { BentoCard } from \"@stackra/ui/react\";",
@@ -17,11 +17,12 @@
           "type": "string"
         },
         {
+          "default": "3",
           "description": "The heading's level in the page outline. Defaults to 3.",
           "name": "headingLevel",
           "required": false,
           "source": "stackra",
-          "type": "2 | 4 | 3"
+          "type": "2 | 3 | 4"
         },
         {
           "description": "One or two lines under the title.",
@@ -31,6 +32,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "ghost",
           "description": "Up to two pill links under the text; `primary` is filled, `ghost` (the default) is quiet.",
           "name": "actions",
           "required": false,
@@ -45,11 +47,12 @@
           "type": "ReactNode"
         },
         {
+          "default": "bottom",
           "description": "How the media meets the card's edge: `bottom` (the default) runs it to the bottom edge, `full` to every edge.",
           "name": "mediaBleed",
           "required": false,
           "source": "stackra",
-          "type": "\"bottom\" | \"none\" | \"full\""
+          "type": "\"none\" | \"bottom\" | \"full\""
         },
         {
           "description": "Dithered art behind the media.",
@@ -66,11 +69,12 @@
           "type": "Theme"
         },
         {
+          "default": "1",
           "description": "The columns the card spans in a two-column bento grid. Defaults to 1.",
           "name": "span",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2"
+          "type": "2 | 1"
         },
         {
           "description": "Styles the card.",

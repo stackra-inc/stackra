@@ -1,0 +1,175 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/visually-hidden/visually-hidden.props.ts"]
+      },
+      "importLine": "import { VisuallyHidden } from \"@stackra/ui/native\";",
+      "key": "free/visually-hidden",
+      "parts": [
+        {
+          "name": "VisuallyHidden",
+          "props": [
+            {
+              "description": "What a screen reader reads and the screen does not show, usually translated text.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...TextProps",
+              "required": false,
+              "source": "heroui",
+              "type": "TextProps"
+            },
+            {
+              "description": "",
+              "name": "...TextPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "TextPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...TextPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TextPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/visually-hidden/visually-hidden.props.ts"]
+      },
+      "importLine": "import { VisuallyHidden } from \"@stackra/ui/react\";",
+      "key": "free/visually-hidden",
+      "parts": [
+        {
+          "name": "VisuallyHidden",
+          "props": [
+            {
+              "description": "What a screen reader reads and the screen does not show, usually translated text.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "default": "'div'",
+              "description": "The element type for the container.",
+              "name": "elementType",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | JSXElementConstructor<any>"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Whether the element should become visible on focus, for example skip links.",
+              "name": "isFocusable",
+              "required": false,
+              "source": "react-aria",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "foundations",
+  "description": "Text screen readers read and the screen does not show.",
+  "file": "components/visually-hidden.json",
+  "guidance": {
+    "rtl": "Hidden text follows its parent's language and direction.",
+    "what": "Text read aloud but not shown.",
+    "when": "Use it to label icon-only controls and add context."
+  },
+  "imports": {
+    "native": "import { VisuallyHidden } from \"@stackra/ui/native\";",
+    "react": "import { VisuallyHidden } from \"@stackra/ui/react\";"
+  },
+  "key": "free/visually-hidden",
+  "keywords": ["screen reader", "sr-only", "accessibility", "hidden"],
+  "name": "VisuallyHidden",
+  "parts": ["VisuallyHidden"],
+  "platforms": ["react", "native"],
+  "related": ["free/bidi", "free/icon-button", "free/foundations"],
+  "slug": "visually-hidden",
+  "title": "Visually hidden",
+  "tokens": []
+}

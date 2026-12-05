@@ -1,0 +1,407 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/setup-guide/setup-guide.props.ts"]
+      },
+      "importLine": "import { SetupGuide } from \"@stackra/ui/native\";",
+      "key": "free/setup-guide",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the user ticks or unticks a task; left out, the boxes are read-only.",
+              "name": "onCompleteChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string, isComplete: boolean) => void"
+            },
+            {
+              "description": "Called when the user shows or hides the task list.",
+              "name": "onExpandedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isExpanded: boolean) => void"
+            }
+          ],
+          "name": "SetupGuide",
+          "props": [
+            {
+              "description": "The card's title, for example \"Set up your store\".",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "One line under the title.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The tasks, in order.",
+              "name": "tasks",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SetupGuideTask[]"
+            },
+            {
+              "description": "Whether the task list is shown, for a controlled guide.",
+              "name": "isExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true until every task is done",
+              "description": "Whether the task list starts shown. Defaults to true until every task is done.",
+              "name": "defaultExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the `ui` catalogue's sentence",
+              "description": "Writes the progress, for example \"2 of 5 tasks done\". Defaults to the `ui` catalogue's sentence.",
+              "name": "progressLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(done: number, total: number) => string"
+            },
+            {
+              "default": "the `ui` catalogue's \"All set\"",
+              "description": "The text shown once every task is done. Defaults to the `ui` catalogue's \"All set\".",
+              "name": "completeLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Show tasks\" or \"Hide tasks\"",
+              "description": "The spoken name of the show/hide button. Defaults to the `ui` catalogue's \"Show tasks\" or \"Hide tasks\".",
+              "name": "toggleLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(isExpanded: boolean) => string"
+            },
+            {
+              "default": "default",
+              "description": "The surface level of the card; `transparent` drops the background and shadow. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"secondary\" | \"tertiary\" | \"transparent\""
+            },
+            {
+              "description": "Animation configuration for surface\n- `\"disable-all\"`: Disable all animations including children\n- `undefined`: Use default animations",
+              "name": "animation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"disable-all\""
+            },
+            {
+              "default": "false",
+              "description": "When `true`, merges surface styling onto the single child element (Slot pattern).\nThe child must be one React element. Uses `Slot.View` internally.",
+              "name": "asChild",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "default": "undefined",
+              "description": "Background layer rendered behind the surface content.\n- `undefined` (default): renders `Surface.Background` for non-transparent\n  variants when the active library theme registers default background\n  content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Surface.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer\n\nNot injected when `asChild` is `true` — the Slot pattern requires a\nsingle child; render `Surface.Background` inside your child instead.",
+              "name": "background",
+              "required": false,
+              "source": "heroui",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "heroui",
+              "type": "Ref<View>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/setup-guide/setup-guide.props.ts"]
+      },
+      "importLine": "import { SetupGuide } from \"@stackra/ui/react\";",
+      "key": "free/setup-guide",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the user ticks or unticks a task; left out, the boxes are read-only.",
+              "name": "onCompleteChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string, isComplete: boolean) => void"
+            },
+            {
+              "description": "Called when the user shows or hides the task list.",
+              "name": "onExpandedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isExpanded: boolean) => void"
+            }
+          ],
+          "name": "SetupGuide",
+          "props": [
+            {
+              "description": "The card's title, for example \"Set up your store\".",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "One line under the title.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The tasks, in order.",
+              "name": "tasks",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SetupGuideTask[]"
+            },
+            {
+              "description": "Whether the task list is shown, for a controlled guide.",
+              "name": "isExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true until every task is done",
+              "description": "Whether the task list starts shown. Defaults to true until every task is done.",
+              "name": "defaultExpanded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the `ui` catalogue's sentence",
+              "description": "Writes the progress, for example \"2 of 5 tasks done\". Defaults to the `ui` catalogue's sentence.",
+              "name": "progressLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(done: number, total: number) => string"
+            },
+            {
+              "default": "the `ui` catalogue's \"All set\"",
+              "description": "The text shown once every task is done. Defaults to the `ui` catalogue's \"All set\".",
+              "name": "completeLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Show tasks\" or \"Hide tasks\"",
+              "description": "The spoken name of the show/hide button. Defaults to the `ui` catalogue's \"Show tasks\" or \"Hide tasks\".",
+              "name": "toggleLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(isExpanded: boolean) => string"
+            },
+            {
+              "default": "default",
+              "description": "The surface level of the card; `transparent` drops the background and shadow. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"secondary\" | \"tertiary\" | \"transparent\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n* You must render the expected element type (e.g. if `<button>` is expected, you cannot render an `<a>`).\n* Only a single root DOM element can be rendered (no fragments).\n* You must pass through props and ref to the underlying DOM element, merging with your own prop as appropriate.",
+              "name": "render",
+              "required": false,
+              "source": "heroui",
+              "type": "DOMRenderFunction<\"div\", undefined>"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "feedback_and_status",
+  "description": "An onboarding checklist with progress that folds away once done.",
+  "file": "components/setup-guide.json",
+  "guidance": {
+    "rtl": "Steps read from the start; the progress fills from the right in Arabic.",
+    "what": "An onboarding checklist with progress.",
+    "when": "Use it on the home of a new account."
+  },
+  "imports": {
+    "native": "import { SetupGuide } from \"@stackra/ui/native\";",
+    "react": "import { SetupGuide } from \"@stackra/ui/react\";"
+  },
+  "key": "free/setup-guide",
+  "keywords": ["onboarding", "checklist", "setup", "getting started"],
+  "name": "SetupGuide",
+  "parts": ["SetupGuide"],
+  "platforms": ["react", "native"],
+  "related": ["free/progress-bar", "free/checkbox", "free/card"],
+  "slug": "setup-guide",
+  "title": "Setup guide",
+  "tokens": ["color.success", "color.accent", "radius.base", "motion.reveal"]
+}

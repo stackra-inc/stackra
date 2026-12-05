@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5d5670fc78782395",
+    "hash": "0437dfb5ae0a6bdf",
     "heroDoc": "vendor/heroui/react/tabs.json",
     "propsFiles": ["ui/src/react/tabs/tabs.props.ts"]
   },
@@ -48,7 +48,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\" | \"steps\""
+          "type": "\"primary\" | \"secondary\" | \"steps\""
         },
         {
           "description": "True to show every tab but refuse selecting any of them.",
@@ -58,6 +58,7 @@
           "type": "boolean"
         },
         {
+          "default": "scroll",
           "description": "What happens to tabs that do not fit the row: `scroll` (the default) scrolls the row; `menu` keeps the tabs that\nfit and lists the rest in a \"More\" menu at the end (the selected tab always stays in the row). Native always scrolls.",
           "name": "overflow",
           "required": false,
@@ -65,6 +66,7 @@
           "type": "\"menu\" | \"scroll\""
         },
         {
+          "default": "false : browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them all",
           "description": "True binds Mod+1 to Mod+9 to the first nine usable tabs while the page has no overlay open (ADR 0508). Off by\ndefault: browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them\nall; turn it on for the one main tab row of a page. Native ignores it.",
           "name": "hasNumberShortcuts",
           "required": false,

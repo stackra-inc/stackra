@@ -1,0 +1,765 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/list/list-item.props.ts", "ui/src/native/list/list.props.ts"]
+      },
+      "importLine": "import { List } from \"@stackra/ui/native\";",
+      "key": "free/list",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the end of the list is reached and `hasMore` is true, never while `isLoading`.",
+              "name": "onLoadMore",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the ids now selected each time the selection changes, in the order the items are in.",
+              "name": "onSelectionChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(keys: readonly string[]) => void"
+            }
+          ],
+          "extends": "ListGroup",
+          "name": "List",
+          "props": [
+            {
+              "description": "The spoken name of the list, for example \"Recent orders\".",
+              "name": "label",
+              "replaces": "accessibilityLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "default",
+              "description": "The surface level the rows sit on. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"secondary\" | \"tertiary\" | \"transparent\""
+            },
+            {
+              "description": "True while a cursor page has a next one; `onLoadMore` is called only then.",
+              "name": "hasMore",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "The rows fade in and rise into place as one block when the list mounts, inside the list's surface (`Reveal`, ADR 0329). Defaults\nto on; off, or under reduced motion, they show at once.",
+              "name": "isAnimated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The items, in order. The collection never sorts or filters them: the query that fetched them did.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TItem[]"
+            },
+            {
+              "description": "What the collection shows when `items` is empty and nothing is loading, usually an `EmptyState`.",
+              "name": "emptyState",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True while items load: the collection is busy, and shows its loading state in place of the empty one.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The spoken name of what loads, for example \"Loading orders\"; it is read only while `isLoading` is true.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "none",
+              "description": "What a press or Space does: nothing, select one item, or toggle several. Defaults to `none`.",
+              "name": "selectionMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"single\" | \"multiple\""
+            },
+            {
+              "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
+              "name": "selectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The ids selected at the start, for an uncontrolled collection.",
+              "name": "defaultSelectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "default": "true",
+              "description": "`false` for a list inside a page that scrolls the same way: the page scrolls it, and React Native nests no\nvirtualized list in a plain `ScrollView`. Defaults to `true`, the list scrolling on its own.",
+              "name": "scrollEnabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "All standard React Native View props are supported",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Makes the row a button and is called when it is pressed; without it the row is plain content.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            }
+          ],
+          "name": "List.Item",
+          "props": [
+            {
+              "description": "The row's main text, or any node when the row needs more than text.",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The muted line under the title.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The leading visual: an icon by name, or an element drawn as given, usually an `Avatar`.",
+              "name": "startIcon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "What the row shows at its end, before the chevron: a `Chip`, a value, a switch.",
+              "name": "endContent",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Draws a chevron at the end that points the reading way, to say that the row opens something.",
+              "name": "hasChevron",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Refuses the press and the selection of a row that has either, and dims it; a plain row has nothing to refuse.",
+              "name": "isDisabled",
+              "replaces": "disabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the title text",
+              "description": "The accessible name when the title is not a string; also what type-ahead matches. Defaults to the title text.",
+              "name": "label",
+              "replaces": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Additional CSS classes for the item",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "heroui",
+              "type": "Ref<View>"
+            },
+            {
+              "description": "Either view styles or a function that receives a boolean reflecting whether\nthe component is currently pressed and returns view styles.",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle> | ((state: PressableStateCallbackType) => StyleProp<ViewStyle>)"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...PressableProps",
+              "required": false,
+              "source": "heroui",
+              "type": "PressableProps"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/list/list-item.props.ts", "ui/src/react/list/list.props.ts"]
+      },
+      "importLine": "import { List } from \"@stackra/ui/react\";",
+      "key": "free/list",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the end of the list is reached and `hasMore` is true, never while `isLoading`.",
+              "name": "onLoadMore",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the ids now selected each time the selection changes, in the order the items are in.",
+              "name": "onSelectionChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(keys: readonly string[]) => void"
+            }
+          ],
+          "extends": "ListBox",
+          "name": "List",
+          "props": [
+            {
+              "description": "The spoken name of the list, for example \"Recent orders\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "default",
+              "description": "The surface level the rows sit on. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"secondary\" | \"tertiary\" | \"transparent\""
+            },
+            {
+              "description": "True while a cursor page has a next one; `onLoadMore` is called only then.",
+              "name": "hasMore",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "The rows fade in and rise into place as one block when the list mounts, inside the list's surface (`Reveal`, ADR 0329). Defaults\nto on; off, or under reduced motion, they show at once.",
+              "name": "isAnimated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The items, in order. The collection never sorts or filters them: the query that fetched them did.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TItem[]"
+            },
+            {
+              "description": "What the collection shows when `items` is empty and nothing is loading, usually an `EmptyState`.",
+              "name": "emptyState",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True while items load: the collection is busy, and shows its loading state in place of the empty one.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The spoken name of what loads, for example \"Loading orders\"; it is read only while `isLoading` is true.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "none",
+              "description": "What a press or Space does: nothing, select one item, or toggle several. Defaults to `none`.",
+              "name": "selectionMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"single\" | \"multiple\""
+            },
+            {
+              "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
+              "name": "selectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The ids selected at the start, for an uncontrolled collection.",
+              "name": "defaultSelectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "Web: true to draw only the rows in view (React Aria's Virtualizer over HeroUI's ListBox), for thousands of rows;\nthe rows then scroll inside `maxHeight`, are reached with the arrow keys, and a pressable row is actioned with\nEnter or a press.",
+              "name": "isVirtualized",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "32rem",
+              "description": "Web: the height a virtualised list scrolls within (any CSS length). Defaults to `32rem`.",
+              "name": "maxHeight",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Makes the row a button and is called when it is pressed; without it the row is plain content.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            }
+          ],
+          "name": "List.Item",
+          "props": [
+            {
+              "description": "The row's main text, or any node when the row needs more than text.",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The muted line under the title.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The leading visual: an icon by name, or an element drawn as given, usually an `Avatar`.",
+              "name": "startIcon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "What the row shows at its end, before the chevron: a `Chip`, a value, a switch.",
+              "name": "endContent",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Draws a chevron at the end that points the reading way, to say that the row opens something.",
+              "name": "hasChevron",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Refuses the press and the selection of a row that has either, and dims it; a plain row has nothing to refuse.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the title text",
+              "description": "The accessible name when the title is not a string; also what type-ahead matches. Defaults to the title text.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLLIElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            },
+            {
+              "description": "",
+              "name": "...LiHTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "LiHTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Base listbox container",
+          "name": ".list-box"
+        },
+        {
+          "description": "Individual listbox item",
+          "name": ".list-box-item"
+        },
+        {
+          "description": "Selection indicator icon",
+          "name": ".list-box-item__indicator"
+        },
+        {
+          "description": "Section container for grouping items",
+          "name": ".list-box-section"
+        },
+        {
+          "description": "Default variant styling",
+          "name": ".list-box--default"
+        },
+        {
+          "description": "Danger variant styling",
+          "name": ".list-box--danger"
+        },
+        {
+          "description": "Default item variant",
+          "name": ".list-box-item--default"
+        },
+        {
+          "description": "Danger item variant",
+          "name": ".list-box-item--danger"
+        },
+        {
+          "description": "Selected item state",
+          "name": ".list-box-item[data-selected=\"true\"]"
+        },
+        {
+          "description": "Focused item state",
+          "name": ".list-box-item[data-focus-visible=\"true\"]"
+        },
+        {
+          "description": "Disabled item state",
+          "name": ".list-box-item[data-disabled=\"true\"]"
+        },
+        {
+          "description": "Visible indicator state",
+          "name": ".list-box-item__indicator[data-visible=\"true\"]"
+        }
+      ]
+    }
+  },
+  "category": "data_display",
+  "description": "A vertical list of items with optional selection.",
+  "file": "components/list.json",
+  "guidance": {
+    "rtl": "Start content leads from the right in Arabic; trailing chevrons mirror.",
+    "what": "A vertical list of items.",
+    "when": "Use it for simple collections where a table is too much."
+  },
+  "heroui": {
+    "native": "https://www.heroui.com/docs/native/components/list-group",
+    "react": "https://www.heroui.com/docs/react/components/list-box"
+  },
+  "imports": {
+    "native": "import { List } from \"@stackra/ui/native\";",
+    "react": "import { List } from \"@stackra/ui/react\";"
+  },
+  "key": "free/list",
+  "keywords": ["listbox", "items", "rows", "virtual scrolling"],
+  "name": "List",
+  "parts": ["List", "List.Item"],
+  "platforms": ["react", "native"],
+  "related": ["free/property-list", "free/filter-bar", "free/data-table"],
+  "slug": "list",
+  "title": "List",
+  "tokens": ["color.surface", "radius.base", "color.border"]
+}

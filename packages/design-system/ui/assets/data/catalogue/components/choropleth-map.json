@@ -1,0 +1,193 @@
+{
+  "advanced": true,
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/choropleth-map/choropleth-map.props.ts"]
+      },
+      "importLine": "import { ChoroplethMap } from \"@stackra/ui/native\";",
+      "key": "free/choropleth-map",
+      "parts": [
+        {
+          "name": "ChoroplethMap",
+          "props": [
+            {
+              "description": "The regions, a GeoJSON FeatureCollection of polygons in longitude and latitude.",
+              "name": "features",
+              "required": true,
+              "source": "stackra",
+              "type": "GeoFeatureCollection"
+            },
+            {
+              "description": "Each region's value, by its `idKey` property; a region with none is drawn empty.",
+              "name": "values",
+              "required": true,
+              "source": "stackra",
+              "type": "Readonly<Record<string, number>>"
+            },
+            {
+              "default": "id",
+              "description": "The property that identifies a region in `values`; `id` by default.",
+              "name": "idKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "name",
+              "description": "The property that names a region; `name` by default.",
+              "name": "nameKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The map's accessible name and the data table's caption, such as \"Orders by region, October\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first accent step",
+              "description": "The colour the five shades are made from; the first accent step by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "280",
+              "description": "The map's height in pixels; 280 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/choropleth-map/choropleth-map.props.ts"]
+      },
+      "importLine": "import { ChoroplethMap } from \"@stackra/ui/react\";",
+      "key": "free/choropleth-map",
+      "parts": [
+        {
+          "name": "ChoroplethMap",
+          "props": [
+            {
+              "description": "The regions, a GeoJSON FeatureCollection of polygons in longitude and latitude.",
+              "name": "features",
+              "required": true,
+              "source": "stackra",
+              "type": "GeoFeatureCollection"
+            },
+            {
+              "description": "Each region's value, by its `idKey` property; a region with none is drawn empty.",
+              "name": "values",
+              "required": true,
+              "source": "stackra",
+              "type": "Readonly<Record<string, number>>"
+            },
+            {
+              "default": "id",
+              "description": "The property that identifies a region in `values`; `id` by default.",
+              "name": "idKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "name",
+              "description": "The property that names a region; `name` by default.",
+              "name": "nameKey",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The map's accessible name and the data table's caption, such as \"Orders by region, October\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first accent step",
+              "description": "The colour the five shades are made from; the first accent step by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "default": "280",
+              "description": "The map's height in pixels; 280 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Shade your own regions by value and spot where demand is strongest.",
+  "file": "components/choropleth-map.json",
+  "guidance": {
+    "rtl": "A map is never mirrored; its scale reads from the right in Arabic.",
+    "what": "A map of regions shaded in five steps by a value.",
+    "when": "Use it for orders by district, sales by branch area, and coverage by delivery zone."
+  },
+  "imports": {
+    "native": "import { ChoroplethMap } from \"@stackra/ui/native\";",
+    "react": "import { ChoroplethMap } from \"@stackra/ui/react\";"
+  },
+  "key": "free/choropleth-map",
+  "keywords": ["map", "choropleth", "regions", "geography", "geojson"],
+  "name": "ChoroplethMap",
+  "parts": ["ChoroplethMap"],
+  "platforms": ["react", "native"],
+  "related": ["free/treemap-chart"],
+  "slug": "choropleth-map",
+  "status": "new",
+  "title": "Choropleth map",
+  "tokens": ["color.chart-ramp-1", "color.chart-ramp-5", "color.surface"]
+}

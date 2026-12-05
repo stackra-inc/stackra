@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4100c37699f4d651",
+    "hash": "d62cb6a918f83521",
     "propsFiles": ["ui/src/native/stepper/stepper.props.ts"]
   },
   "importLine": "import { Stepper } from \"@stackra/ui/native\";",
@@ -55,6 +55,7 @@
           "type": "\"number\" | \"icon\""
         },
         {
+          "default": "true",
           "description": "True (the default): only complete steps can be pressed. False: any step but the current one.",
           "name": "isLinear",
           "required": false,
@@ -62,6 +63,7 @@
           "type": "boolean"
         },
         {
+          "default": "the catalogue's \"Progress\"",
           "description": "The list's name, for example \"Add a product\"; defaults to the catalogue's \"Progress\".",
           "name": "label",
           "required": false,

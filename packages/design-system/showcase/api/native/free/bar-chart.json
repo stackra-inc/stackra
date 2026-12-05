@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3dc732f976c6ff14",
+    "hash": "b6960f5e8f4b1c0e",
     "propsFiles": ["ui/src/native/bar-chart/bar-chart.props.ts"]
   },
   "importLine": "import { BarChart } from \"@stackra/ui/native\";",
@@ -10,6 +10,7 @@
       "name": "BarChart",
       "props": [
         {
+          "default": "vertical",
           "description": "`vertical` columns stand on the category axis (the default); `horizontal` bars lie along it.",
           "name": "orientation",
           "required": false,
@@ -17,6 +18,7 @@
           "type": "\"horizontal\" | \"vertical\""
         },
         {
+          "default": "the rows' own order",
           "description": "Orders the categories: largest first, smallest first, or by label; the rows' own order by default.",
           "name": "sort",
           "required": false,
@@ -45,6 +47,7 @@
           "type": "DateTimeFormatOptions"
         },
         {
+          "default": "side by side (bars) or overlapping (areas, lines)",
           "description": "Stacks the series on one another; side by side (bars) or overlapping (areas, lines) by default.",
           "name": "stacked",
           "required": false,
@@ -59,6 +62,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Draws the horizontal grid lines; on by default.",
           "name": "showGrid",
           "required": false,
@@ -66,6 +70,7 @@
           "type": "boolean"
         },
         {
+          "default": "false",
           "description": "Draws the value axis; off by default, since the tooltip and the data table carry the values.",
           "name": "showValueAxis",
           "required": false,
@@ -80,6 +85,7 @@
           "type": "readonly ChartReference[]"
         },
         {
+          "default": "false",
           "description": "Draws each series' `compareKey` values as a dashed twin: the previous period beside this one. Off by default.",
           "name": "showComparison",
           "required": false,
@@ -87,6 +93,7 @@
           "type": "boolean"
         },
         {
+          "default": "false",
           "description": "Adds a brush under the plot to zoom into a span of the categories (web line, area and composed charts; native\nreads every row and ignores it). Off by default.",
           "name": "showBrush",
           "required": false,
@@ -108,6 +115,7 @@
           "type": "readonly string[]"
         },
         {
+          "default": "linear",
           "description": "The value axis' scale: `linear` (the default) or `log` for values that span several powers of ten. On a log scale\na value of zero or below is not drawn; use it on lines and unstacked charts.",
           "name": "valueScale",
           "required": false,
@@ -143,6 +151,7 @@
           "type": "string"
         },
         {
+          "default": "accent",
           "description": "The colours series take by position: `accent` steps (the default) or the `categorical` set.",
           "name": "palette",
           "required": false,
@@ -157,6 +166,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "240",
           "description": "The plot's height in pixels; 240 by default.",
           "name": "height",
           "required": false,
@@ -164,6 +174,7 @@
           "type": "number"
         },
         {
+          "default": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,
@@ -171,6 +182,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Shows the values of the pointed or pressed row; on by default.",
           "name": "showTooltip",
           "required": false,

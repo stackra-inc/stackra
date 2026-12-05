@@ -1,0 +1,139 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/leave-confirmation/leave-confirmation.props.ts"]
+      },
+      "importLine": "import { LeaveConfirmation } from \"@stackra/ui/native\";",
+      "key": "free/leave-confirmation",
+      "parts": [
+        {
+          "name": "LeaveConfirmation",
+          "props": [
+            {
+              "description": "True while there is unsaved work; false means leaving costs nothing and `confirmLeave` never asks.",
+              "name": "when",
+              "required": true,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The question, required, for example \"Discard unsaved changes?\".",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What leaving costs, read out with the dialog, for example \"Your edits to this page will be lost.\".",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The label of the button that stays on the page, in the app's language. It takes focus first.",
+              "name": "stayLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The label of the button that leaves and drops the changes, in the app's language.",
+              "name": "discardLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Receives the handle with `confirmLeave`.",
+              "name": "ref",
+              "required": false,
+              "source": "stackra",
+              "type": "Ref<LeaveConfirmationHandle>"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/leave-confirmation/leave-confirmation.props.ts"]
+      },
+      "importLine": "import { LeaveConfirmation } from \"@stackra/ui/react\";",
+      "key": "free/leave-confirmation",
+      "parts": [
+        {
+          "name": "LeaveConfirmation",
+          "props": [
+            {
+              "description": "True while there is unsaved work; false means leaving costs nothing and `confirmLeave` never asks.",
+              "name": "when",
+              "required": true,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The question, required, for example \"Discard unsaved changes?\".",
+              "name": "title",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What leaving costs, read out with the dialog, for example \"Your edits to this page will be lost.\".",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The label of the button that stays on the page, in the app's language. It takes focus first.",
+              "name": "stayLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The label of the button that leaves and drops the changes, in the app's language.",
+              "name": "discardLabel",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Receives the handle with `confirmLeave`.",
+              "name": "ref",
+              "required": false,
+              "source": "stackra",
+              "type": "Ref<LeaveConfirmationHandle>"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "overlays",
+  "description": "Asks before leaving a page with unsaved changes.",
+  "file": "components/leave-confirmation.json",
+  "guidance": {
+    "rtl": "Dialog buttons follow the reading order.",
+    "what": "A guard that asks before leaving.",
+    "when": "Use it on forms and editors that do not autosave."
+  },
+  "imports": {
+    "native": "import { LeaveConfirmation } from \"@stackra/ui/native\";",
+    "react": "import { LeaveConfirmation } from \"@stackra/ui/react\";"
+  },
+  "key": "free/leave-confirmation",
+  "keywords": ["unsaved", "leave", "guard"],
+  "name": "LeaveConfirmation",
+  "parts": ["LeaveConfirmation"],
+  "platforms": ["react", "native"],
+  "related": ["free/menu", "free/drawer", "free/modal"],
+  "slug": "leave-confirmation",
+  "title": "Leave confirmation",
+  "tokens": ["color.overlay", "radius.base", "shadow.overlay"]
+}

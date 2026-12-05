@@ -1,0 +1,118 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/shimmer/shimmer.props.ts"]
+      },
+      "importLine": "import { Shimmer } from \"@stackra/ui/native\";",
+      "key": "free/shimmer",
+      "parts": [
+        {
+          "name": "Shimmer",
+          "props": [
+            {
+              "default": "text",
+              "description": "`text` (the default) shimmers the words; `block` draws placeholder lines.",
+              "name": "kind",
+              "required": false,
+              "source": "stackra",
+              "type": "\"text\" | \"block\""
+            },
+            {
+              "default": "\"Thinking…\"",
+              "description": "The words of the text kind, and the loading region's name for the block kind. Defaults to \"Thinking…\".",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "3",
+              "description": "How many placeholder lines the block kind draws; defaults to 3.",
+              "name": "lines",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the text or the block of lines.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/shimmer/shimmer.props.ts"]
+      },
+      "importLine": "import { Shimmer } from \"@stackra/ui/react\";",
+      "key": "free/shimmer",
+      "parts": [
+        {
+          "name": "Shimmer",
+          "props": [
+            {
+              "default": "text",
+              "description": "`text` (the default) shimmers the words; `block` draws placeholder lines.",
+              "name": "kind",
+              "required": false,
+              "source": "stackra",
+              "type": "\"text\" | \"block\""
+            },
+            {
+              "default": "\"Thinking…\"",
+              "description": "The words of the text kind, and the loading region's name for the block kind. Defaults to \"Thinking…\".",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "3",
+              "description": "How many placeholder lines the block kind draws; defaults to 3.",
+              "name": "lines",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the text or the block of lines.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "A light that sweeps over \"Thinking…\" or placeholder lines while an answer loads.",
+  "file": "components/shimmer.json",
+  "guidance": {
+    "rtl": "The light sweeps from right to left in Arabic, and the text is never drawn letter by letter.",
+    "what": "A loading shimmer over text, or over placeholder lines.",
+    "when": "While an assistant thinks, searches or writes."
+  },
+  "imports": {
+    "native": "import { Shimmer } from \"@stackra/ui/native\";",
+    "react": "import { Shimmer } from \"@stackra/ui/react\";"
+  },
+  "key": "free/shimmer",
+  "keywords": ["ai", "loading", "thinking", "shimmer", "skeleton", "placeholder"],
+  "name": "Shimmer",
+  "parts": ["Shimmer"],
+  "platforms": ["react", "native"],
+  "related": ["free/skeleton", "free/ai-mark"],
+  "slug": "shimmer",
+  "status": "new",
+  "title": "Shimmer",
+  "tokens": ["color.muted", "motion.duration"]
+}

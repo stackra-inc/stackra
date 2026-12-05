@@ -1,0 +1,295 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/permissions-matrix/permissions-matrix.props.ts"]
+      },
+      "importLine": "import { PermissionsMatrix } from \"@stackra/ui/native\";",
+      "key": "free/permissions-matrix",
+      "parts": [
+        {
+          "name": "PermissionsMatrix",
+          "props": [
+            {
+              "description": "The matrix's accessible name, such as \"Store roles\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The columns: one per role.",
+              "name": "roles",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly PermissionRole[]"
+            },
+            {
+              "description": "The rows, in titled groups.",
+              "name": "groups",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly PermissionGroup[]"
+            },
+            {
+              "description": "The grants shown (controlled).",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "Readonly<Record<string, readonly string[]>>"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Style",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...ScrollViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ScrollViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ScrollViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ScrollViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ScrollViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ScrollViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/permissions-matrix/permissions-matrix.props.ts"]
+      },
+      "importLine": "import { PermissionsMatrix } from \"@stackra/ui/react\";",
+      "key": "free/permissions-matrix",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new grants after a cell or a bulk toggle.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(grants: Readonly<Record<string, readonly string[]>>) => void"
+            }
+          ],
+          "name": "PermissionsMatrix",
+          "props": [
+            {
+              "description": "The matrix's accessible name, such as \"Store roles\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The columns: one per role.",
+              "name": "roles",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly PermissionRole[]"
+            },
+            {
+              "description": "The rows, in titled groups.",
+              "name": "groups",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly PermissionGroup[]"
+            },
+            {
+              "description": "The grants shown (controlled).",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "Readonly<Record<string, readonly string[]>>"
+            },
+            {
+              "description": "The grants at first (uncontrolled).",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "Readonly<Record<string, readonly string[]>>"
+            },
+            {
+              "description": "True to show the grants as allowed or not, with no checkboxes.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "False to skip the ripple a bulk toggle sends down its column or group.",
+              "name": "isAnimated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A role-by-permission grid with grouped bulk toggles and an access summary per role.",
+  "file": "components/permissions-matrix.json",
+  "guidance": {
+    "rtl": "Permission names read from the right; role columns follow the reading order.",
+    "what": "A role-by-permission grid.",
+    "when": "Use it in admin settings to manage roles and their rights."
+  },
+  "imports": {
+    "native": "import { PermissionsMatrix } from \"@stackra/ui/native\";",
+    "react": "import { PermissionsMatrix } from \"@stackra/ui/react\";"
+  },
+  "key": "free/permissions-matrix",
+  "keywords": ["roles", "permissions", "access", "rbac", "matrix"],
+  "name": "PermissionsMatrix",
+  "parts": ["PermissionsMatrix"],
+  "platforms": ["react", "native"],
+  "related": ["free/checkbox", "free/table", "free/data-table"],
+  "slug": "permissions-matrix",
+  "title": "Permissions matrix",
+  "tokens": ["color.success", "color.border", "color.surface", "motion.duration"]
+}

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6b7530d7cecc4ce9",
+    "hash": "876067c60b3f961a",
     "propsFiles": ["ui/src/native/date-label/date-label.props.ts"]
   },
   "importLine": "import { DateLabel } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "string | Date"
         },
         {
+          "default": "date",
           "description": "What the date means; `date` (the default) shows no state, `due` can be due soon or overdue, `expiry` can be\nexpiring soon or expired.",
           "name": "kind",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "\"date\" | \"due\" | \"expiry\""
         },
         {
+          "default": "3",
           "description": "How many days ahead a due date or expiry counts as soon; defaults to 3. A market pack can change it.",
           "name": "soonDays",
           "required": false,
@@ -31,6 +33,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "True (the default) to write a date within a week as \"tomorrow\" or \"3 days ago\"; the full date is always read\nout and shown on hover.",
           "name": "isRelative",
           "required": false,
@@ -38,6 +41,7 @@
           "type": "boolean"
         },
         {
+          "default": "gregory",
           "description": "The calendar the full date is written in; defaults to `gregory`.",
           "name": "calendar",
           "required": false,
@@ -45,6 +49,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
+          "default": "the moment the label mounted",
           "description": "\"Now\", for a fixed point in a test or a demo; defaults to the moment the label mounted.",
           "name": "now",
           "required": false,
@@ -52,6 +57,7 @@
           "type": "Date"
         },
         {
+          "default": "sm",
           "description": "The chip's size; defaults to `sm`.",
           "name": "size",
           "required": false,
@@ -71,7 +77,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"primary\" | \"soft\""
+          "type": "\"primary\" | \"secondary\" | \"tertiary\" | \"soft\""
         },
         {
           "description": "An element drawn before the text, on the inline-start side: an icon name or any icon element, sized to the text.",
@@ -95,6 +101,7 @@
           "type": "\"disable-all\""
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the chip surface.\n- `undefined` (default): renders `Chip.Background` for the combinations\n  whose background uses the default color (secondary variant, or\n  primary / soft variants with `color=\"default\"`) when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Chip.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

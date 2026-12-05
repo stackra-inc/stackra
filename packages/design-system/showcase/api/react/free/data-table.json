@@ -1,11 +1,13 @@
 {
   "generatedFrom": {
-    "hash": "670696e177cb457f",
+    "hash": "0c060fefe090c477",
     "propsFiles": [
       "ui/src/react/data-table/collection-row-panel.props.ts",
       "ui/src/react/data-table/column-menu.props.ts",
       "ui/src/react/data-table/data-table-cell-editor.props.ts",
-      "ui/src/react/data-table/data-table.props.ts"
+      "ui/src/react/data-table/data-table.props.ts",
+      "ui/src/react/column-chooser/column-editor.props.ts",
+      "ui/src/react/saved-views/saved-views.props.ts"
     ]
   },
   "importLine": "import { DataTable } from \"@stackra/ui/react\";",
@@ -14,6 +16,7 @@
     {
       "events": [
         {
+          "default": "the engine's refresh in server mode",
           "description": "Called by the error state's retry button; defaults to the engine's refresh in server mode.",
           "name": "onRetry",
           "required": false,
@@ -129,6 +132,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "the engine's",
           "description": "The thrown value of a failed fetch; defaults to the engine's. Given, the table shows an `ErrorState`.",
           "name": "error",
           "required": false,
@@ -144,6 +148,7 @@
           "type": "\"unauthenticated\" | \"forbidden\" | \"not-found\" | \"unexpected\""
         },
         {
+          "default": "outside production only",
           "description": "Whether the error's message is shown, as for `ErrorState`: by default outside production only, because a server\nmessage is an internal. An app whose error carries text written for the user sets it to true.",
           "name": "isMessageShown",
           "required": false,
@@ -151,6 +156,7 @@
           "type": "boolean"
         },
         {
+          "default": "the `ui` catalogue's word in the active locale",
           "description": "The text of the retry button. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "retryLabel",
           "required": false,
@@ -158,13 +164,15 @@
           "type": "string"
         },
         {
+          "default": "3",
           "description": "The level of the empty and error states' titles, so the page keeps one outline. Defaults to 3.",
           "name": "headingLevel",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
+          "default": "the table's `label` and the word \"pagination\"",
           "description": "The spoken name of the pagination landmark. Defaults to the table's `label` and the word \"pagination\".",
           "name": "paginationLabel",
           "required": false,
@@ -172,6 +180,7 @@
           "type": "string"
         },
         {
+          "default": "the table's `label` and the word \"actions\"",
           "description": "The spoken name of the bulk bar. Defaults to the table's `label` and the word \"actions\".",
           "name": "bulkActionsLabel",
           "required": false,
@@ -193,19 +202,27 @@
           "type": "boolean"
         },
         {
-          "default": "primary",
-          "description": "The look of the table. Defaults to `primary`.",
-          "name": "variant",
-          "required": false,
-          "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
-        },
-        {
           "description": "The spoken name of the table, for example \"Orders\"; a table without one is anonymous to assistive technology.",
           "name": "label",
           "required": true,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "default": "24rem",
+          "description": "The height the rows scroll inside when the header is sticky, as a CSS length. Defaults to `24rem`.",
+          "name": "maxHeight",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "default": "primary",
+          "description": "The look of the table. Defaults to `primary`.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "True while items load: the collection is busy, and shows its loading state in place of the empty one.",
@@ -220,19 +237,11 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The spoken name of what loads, for example \"Loading orders\"; it is read only while `isLoading` is true.",
           "name": "loadingLabel",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
-        },
-        {
-          "default": "24rem",
-          "description": "The height the rows scroll inside when the header is sticky, as a CSS length. Defaults to `24rem`.",
-          "name": "maxHeight",
           "required": false,
           "source": "stackra",
           "type": "string"
@@ -273,6 +282,7 @@
           "type": "boolean"
         },
         {
+          "default": "a row's right-click (or Shift+F10) opens its actions",
           "description": "False to leave the browser's own menu on a right-click; by default a row's right-click (or Shift+F10) opens its actions.",
           "name": "hasContextMenu",
           "required": false,
@@ -360,11 +370,109 @@
     },
     {
       "name": "ColumnEditor",
-      "props": []
+      "props": [
+        {
+          "description": "The engine whose columns are arranged (`useCollection`).",
+          "name": "collection",
+          "required": true,
+          "source": "stackra",
+          "type": "CollectionController<TItem>"
+        },
+        {
+          "default": "the `ui` catalogue's \"Columns\"",
+          "description": "The trigger's text and the editor's name. Defaults to the `ui` catalogue's \"Columns\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True to draw the trigger as an icon button (its text stays its name).",
+          "name": "isIconOnly",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        }
+      ]
     },
     {
+      "events": [
+        {
+          "description": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
+          "name": "onShareView",
+          "required": false,
+          "source": "stackra",
+          "type": "(view: CollectionView) => void"
+        }
+      ],
       "name": "SavedViews",
-      "props": []
+      "props": [
+        {
+          "description": "The engine whose views are listed and changed.",
+          "name": "collection",
+          "required": true,
+          "source": "stackra",
+          "type": "CollectionController<TItem>"
+        },
+        {
+          "default": "the `ui` catalogue's \"Views\"",
+          "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "default": "menu",
+          "description": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only).",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"menu\" | \"tabs\" | \"chips\""
+        },
+        {
+          "description": "",
+          "name": "className",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "id",
+          "required": false,
+          "source": "react-aria",
+          "type": "string"
+        },
+        {
+          "description": "",
+          "name": "style",
+          "required": false,
+          "source": "react-aria",
+          "type": "CSSProperties"
+        },
+        {
+          "description": "",
+          "name": "...AriaAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "AriaAttributes"
+        },
+        {
+          "description": "",
+          "name": "...DOMAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "DOMAttributes"
+        },
+        {
+          "description": "",
+          "name": "...HTMLAttributes",
+          "required": false,
+          "source": "react-aria",
+          "type": "HTMLAttributes"
+        }
+      ]
     },
     {
       "events": [

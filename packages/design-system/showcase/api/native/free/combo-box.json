@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3b84abf861daf2d1",
+    "hash": "d460f0f4eb422593",
     "propsFiles": ["ui/src/native/combo-box/combo-box.props.ts"]
   },
   "importLine": "import { ComboBox } from \"@stackra/ui/native\";",
@@ -41,6 +41,7 @@
       "name": "ComboBox",
       "props": [
         {
+          "default": "This",
           "description": "One choice at a time. This is the default.",
           "name": "selectionMode",
           "required": false,
@@ -221,7 +222,7 @@
           "name": "presentation",
           "required": false,
           "source": "heroui",
-          "type": "\"dialog\" | \"popover\" | \"bottom-sheet\""
+          "type": "\"popover\" | \"dialog\" | \"bottom-sheet\""
         },
         {
           "description": "",

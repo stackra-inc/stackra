@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "35ac66034daf320b",
+    "hash": "6ee7cb85208320ff",
     "propsFiles": ["ui/src/react/questionnaire-card/questionnaire-card.props.ts"]
   },
   "importLine": "import { QuestionnaireCard } from \"@stackra/ui/react\";",
@@ -47,6 +47,7 @@
           "type": "Readonly<Record<string, string | readonly string[]>>"
         },
         {
+          "default": "the catalogue's \"Send answers\"",
           "description": "The send button's words. Defaults to the catalogue's \"Send answers\".",
           "name": "submitLabel",
           "required": false,

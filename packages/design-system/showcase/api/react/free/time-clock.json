@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f7035e844876f1fb",
+    "hash": "7b463f2f9cc7a711",
     "propsFiles": ["ui/src/react/time-clock/time-clock.props.ts"]
   },
   "importLine": "import { TimeClock } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
           "type": "TimeValue"
         },
         {
+          "default": "12:00",
           "description": "The starting time, for an uncontrolled clock; defaults to 12:00.",
           "name": "defaultValue",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "TimeValue"
         },
         {
+          "default": "1",
           "description": "The minutes the minute hand snaps to, for example 5 or 15; defaults to 1.",
           "name": "minuteStep",
           "required": false,
@@ -40,6 +42,7 @@
           "type": "number"
         },
         {
+          "default": "the locale's",
           "description": "12 hours with AM and PM, or 24 hours on two rings; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ffba1b336157350d",
+    "hash": "b530c82510729d84",
     "propsFiles": ["ui/src/native/chord-diagram/chord-diagram.props.ts"]
   },
   "importLine": "import { ChordDiagram } from \"@stackra/ui/native\";",
@@ -31,6 +31,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "accent",
           "description": "`accent` steps (the default) or the `categorical` set, by group position.",
           "name": "palette",
           "required": false,
@@ -45,6 +47,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
+          "default": "320",
           "description": "The square plot's side in pixels; 320 by default.",
           "name": "size",
           "required": false,

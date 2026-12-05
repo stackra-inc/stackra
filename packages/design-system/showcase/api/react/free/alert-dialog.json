@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6c6678877d73dac2",
+    "hash": "fdf098f53428a879",
     "heroDoc": "vendor/heroui/react/alert-dialog.json",
     "propsFiles": ["ui/src/react/alert-dialog/alert-dialog.props.ts"]
   },
@@ -77,6 +77,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
           "name": "isDismissable",
           "required": false,
@@ -110,7 +111,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",

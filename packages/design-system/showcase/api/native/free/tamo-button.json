@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0acddf34b605d372",
+    "hash": "f29bd64ce8362418",
     "propsFiles": ["ui/src/native/tamo-button/tamo-button.props.ts"]
   },
   "importLine": "import { TamoButton } from \"@stackra/ui/native\";",
@@ -19,6 +19,7 @@
       "name": "TamoButton",
       "props": [
         {
+          "default": "\"Ask Tamo\"",
           "description": "The words, and the name when icon-only. Defaults to \"Ask Tamo\".",
           "name": "label",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "boolean"
         },
         {
+          "default": "md",
           "description": "`sm`, `md` (the default) or `lg`.",
           "name": "size",
           "required": false,
@@ -45,7 +47,7 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
         },
         {
           "description": "True to refuse presses.",

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "86f5f5b40a7eae00",
+    "hash": "26fbccac23a2f390",
     "heroDoc": "vendor/heroui/native/bottom-sheet.json",
     "propsFiles": ["ui/src/native/sheet/sheet.props.ts"]
   },
@@ -17,6 +17,7 @@
           "type": "(isOpen: boolean) => void"
         },
         {
+          "default": "Mod+Enter",
           "description": "The drawer's primary action, run by `confirmShortcut` (Mod+Enter by default) while it is the topmost overlay. Page\nshortcuts pause while any drawer is open (ADR 0508). Web only today.",
           "name": "onConfirm",
           "required": false,
@@ -42,11 +43,12 @@
           "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
         },
         {
+          "default": "bottom",
           "description": "The edge it comes from: `bottom` (the default), `top`, or `start` and `end` by reading direction.",
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "description": "The partial sizes it rests at, smallest first: pixels (points on native) or a share as `\"50%\"`. It opens at the\nfirst, a swipe moves through them (several in one swipe) and the full size is always the last stop, so it is not\nlisted.",
@@ -56,6 +58,7 @@
           "type": "readonly SnapPoint[]"
         },
         {
+          "default": "true",
           "description": "True, the default, to close on a press outside, Escape or a swipe away. False keeps it open until a close control\ninside it is pressed.",
           "name": "isDismissable",
           "required": false,
@@ -63,6 +66,7 @@
           "type": "boolean"
         },
         {
+          "default": "opaque",
           "description": "The backdrop's look: `opaque` (the default), `blur` or `transparent`.",
           "name": "backdrop",
           "required": false,
@@ -70,6 +74,7 @@
           "type": "\"transparent\" | \"opaque\" | \"blur\""
         },
         {
+          "default": "false on web and true on native (every native sheet is inset, owner decision 2026-10-24)",
           "description": "True to float the sheet clear of the screen's edges with every corner rounded. Defaults to false on web and true\non native (every native sheet is inset, owner decision 2026-10-24).",
           "name": "isDetached",
           "required": false,

@@ -1,0 +1,166 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/image-cropper/image-cropper.props.ts"]
+      },
+      "importLine": "import { ImageCropper } from \"@stackra/ui/native\";",
+      "key": "free/image-cropper",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the kept rectangle, in the image's pixels, after each move or zoom.",
+              "name": "onCropChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(crop: ImageCrop) => void"
+            }
+          ],
+          "name": "ImageCropper",
+          "props": [
+            {
+              "description": "The image to crop.",
+              "name": "src",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Crop image\"",
+              "description": "The cropper's accessible name, for example \"Crop your profile photo\"; defaults to the catalogue's \"Crop image\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "1, a square",
+              "description": "The frame's width over its height. Defaults to 1, a square.",
+              "name": "aspectRatio",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "rect",
+              "description": "`rect`, or `round` for an avatar (the crop is still the square around the circle). Defaults to `rect`.",
+              "name": "shape",
+              "required": false,
+              "source": "stackra",
+              "type": "\"rect\" | \"round\""
+            },
+            {
+              "default": "3",
+              "description": "The largest zoom, as a multiple of the image just covering the frame. Defaults to 3.",
+              "name": "maxZoom",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/image-cropper/image-cropper.props.ts"]
+      },
+      "importLine": "import { ImageCropper } from \"@stackra/ui/react\";",
+      "key": "free/image-cropper",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the kept rectangle, in the image's pixels, after each move or zoom.",
+              "name": "onCropChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(crop: ImageCrop) => void"
+            }
+          ],
+          "name": "ImageCropper",
+          "props": [
+            {
+              "description": "The image to crop.",
+              "name": "src",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the catalogue's \"Crop image\"",
+              "description": "The cropper's accessible name, for example \"Crop your profile photo\"; defaults to the catalogue's \"Crop image\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "1, a square",
+              "description": "The frame's width over its height. Defaults to 1, a square.",
+              "name": "aspectRatio",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "rect",
+              "description": "`rect`, or `round` for an avatar (the crop is still the square around the circle). Defaults to `rect`.",
+              "name": "shape",
+              "required": false,
+              "source": "stackra",
+              "type": "\"rect\" | \"round\""
+            },
+            {
+              "default": "3",
+              "description": "The largest zoom, as a multiple of the image just covering the frame. Defaults to 3.",
+              "name": "maxZoom",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "Let people place and zoom a picture in a fixed frame, square, wide or round, before it is saved.",
+  "file": "components/image-cropper.json",
+  "guidance": {
+    "rtl": "Moving is spatial, so the arrow keys move the picture the way they point in every language.",
+    "what": "A frame that picks the part of an image to keep.",
+    "when": "Use it for profile photos, logos, covers and product images with a fixed shape."
+  },
+  "imports": {
+    "native": "import { ImageCropper } from \"@stackra/ui/native\";",
+    "react": "import { ImageCropper } from \"@stackra/ui/react\";"
+  },
+  "key": "free/image-cropper",
+  "keywords": ["crop", "cropper", "avatar", "image", "photo", "zoom", "profile picture"],
+  "name": "ImageCropper",
+  "parts": ["ImageCropper"],
+  "platforms": ["react", "native"],
+  "related": ["free/drop-zone", "free/thumbnail", "free/slider"],
+  "slug": "image-cropper",
+  "status": "new",
+  "title": "Image cropper",
+  "tokens": ["color.default", "radius.control"]
+}

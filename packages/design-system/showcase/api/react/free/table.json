@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2d400d8bbb44addd",
+    "hash": "42f098169908207f",
     "heroDoc": "vendor/heroui/react/table.json",
     "propsFiles": ["ui/src/react/table/table.props.ts"]
   },
@@ -89,7 +89,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "True while a cursor page after the last row exists; with `onLoadMore` it loads it when the end comes into view.",
@@ -121,6 +121,7 @@
           "type": "readonly SortDescriptor[]"
         },
         {
+          "default": "normal",
           "description": "How tightly the rows are drawn: `compact`, `normal` (the default) or `roomy`. Native reads it as nothing.",
           "name": "density",
           "required": false,
@@ -175,7 +176,7 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",

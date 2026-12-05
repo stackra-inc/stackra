@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "43606d464b392619",
+    "hash": "9b77ed0a61b90b93",
     "propsFiles": ["ui/src/react/bulk-action-bar/bulk-action-bar.props.ts"]
   },
   "importLine": "import { BulkActionBar } from \"@stackra/ui/react\";",
@@ -47,6 +47,7 @@
           "type": "boolean"
         },
         {
+          "default": "the `ui` catalogue's phrase in the active locale",
           "description": "The spoken name of the bar, for example \"Order actions\". Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "label",
           "required": false,
@@ -54,6 +55,7 @@
           "type": "string"
         },
         {
+          "default": "English",
           "description": "Writes the count as a sentence, for example \"3 selected\"; it is announced politely. Defaults to English.",
           "name": "countLabel",
           "required": false,
@@ -61,6 +63,7 @@
           "type": "(count: number) => string"
         },
         {
+          "default": "the `ui` catalogue's word in the active locale",
           "description": "The text of the clear button. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "clearLabel",
           "required": false,
@@ -68,6 +71,7 @@
           "type": "string"
         },
         {
+          "default": "English",
           "description": "Writes the \"select all matching\" button, for example \"Select all 245\". Defaults to English.",
           "name": "selectAllLabel",
           "required": false,
@@ -75,6 +79,7 @@
           "type": "(totalCount: number) => string"
         },
         {
+          "default": "English",
           "description": "Writes the button that goes back to the rows shown, for example \"Select only the 20 shown\". Defaults to English.",
           "name": "selectShownLabel",
           "required": false,
@@ -103,6 +108,7 @@
           "type": "boolean"
         },
         {
+          "default": "inline",
           "description": "`inline` (the default) sits above the list it acts on; `floating` is a pill fixed to the foot of the content\ncolumn on the overlay surface, taking no room, so nothing shifts as rows are picked (ADR 0501).",
           "name": "variant",
           "required": false,

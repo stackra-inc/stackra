@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a999c9249cc02204",
+    "hash": "11035c4591e49702",
     "propsFiles": ["ui/src/native/fab/fab.props.ts"]
   },
   "importLine": "import { Fab } from \"@stackra/ui/native\";",
@@ -67,7 +67,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"inline\" | \"bottom-end\" | \"bottom-start\" | \"bottom-center\""
+          "type": "\"bottom-end\" | \"bottom-start\" | \"bottom-center\" | \"inline\""
         },
         {
           "default": "primary",
@@ -75,7 +75,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "lg",

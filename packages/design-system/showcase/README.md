@@ -36,6 +36,9 @@ assets/lang/{en,ar}/showcase.json  titles, descriptions, keywords, example title
 3. Add `component.<tier>.<slug_snake>.{title,description,keywords}` and `example.<tier>.<slug_snake>.<id_snake>.title`
    to **both** `assets/lang/en/showcase.json` and `assets/lang/ar/showcase.json`.
 4. Add the demo files `apps/playground/src/demos/<tier>/<slug>/<id>.tsx` and `apps/mobile/src/demos/…` per platform.
+5. Run `pnpm -F @stackra/showcase gen` (the API, search and the catalogue `@stackra/ui` ships) and `pnpm
+   ui:catalogue:check`. An entry whose API sits in other folders names them in `folders` (`typography` reads `text`);
+   one whose web export is on another subpath names it in `entryPoints` (`{ react: "rich-text" }`).
 
 `pnpm -F @stackra/showcase test` runs the registry gate (`check-registry.test.ts`): it fails on a bad shape, a
 duplicate key, a missing card example, a bad HeroUI URL, any `showcase` key missing in English or Arabic, and any

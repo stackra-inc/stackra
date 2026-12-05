@@ -2,10 +2,12 @@
  * Stackra file contract:
  * Purpose: `PropsReader`, the TypeScript compiler view of one package (@stackra/ui): a program over
  *          its props files with its own tsconfig, read into ApiProp rows (type, default, required, JSDoc, source,
- *          deprecation), the HeroUI names the type refuses, and native `classNames` slots.
+ *          deprecation; a default stated only in prose is read by `proseDefault`), the HeroUI names the type refuses, and
+ *          native `classNames` slots.
  * Boundary: reads source and declaration files through the TS compiler; writes nothing.
  * Runtime: node
- * Governing contract: showcase redesign spec (2026-10-27) section 7.2 steps 1 to 3.
+ * Governing contract: showcase redesign spec (2026-10-27) section 7.2 steps 1 to 3; STA-3297 (defaults stated in prose are
+ *                     read into the structured `default`).
  */
 import { join } from "node:path";
 // TypeScript 7 (native) ships no JS API yet; the 6.x alias does (as in @stackra/gen).
@@ -14,6 +16,7 @@ import ts from "typescript6";
 import type { ApiProp } from "../src/types/api-prop.type.ts";
 import type { ApiSlot } from "../src/types/api-slot.type.ts";
 import { omittedNames } from "./omitted-names.function.ts";
+import { proseDefault } from "./prose-default.function.ts";
 import { sourceOf } from "./source-of.function.ts";
 import { unwrap } from "./unwrap.function.ts";
 
@@ -158,8 +161,13 @@ export class PropsReader {
     const description = ts
       .displayPartsToString(symbol.getDocumentationComment(this.checker))
       .trim();
+    // a tag always wins; then the old "Defaults to `x`" reading; then any other default the prose states, so a
+    // default written only in words still reaches the structured column (STA-3297)
     const fallback =
-      tag("default") ?? tag("defaultValue") ?? /Defaults to `([^`]+)`/.exec(description)?.[1];
+      tag("default") ??
+      tag("defaultValue") ??
+      /Defaults to `([^`]+)`/.exec(description)?.[1] ??
+      proseDefault(description);
     const deprecated = tag("deprecated");
     return {
       name: symbol.name,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1c2f4af1690861fa",
+    "hash": "2edcb72d4e7a1a14",
     "propsFiles": ["ui/src/react/prompt-suggestions/prompt-suggestions.props.ts"]
   },
   "importLine": "import { PromptSuggestions } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
           "type": "readonly PromptSuggestion[]"
         },
         {
+          "default": "wrap",
           "description": "`wrap` (the default) flows them onto more lines; `scroll` keeps one line that scrolls sideways.",
           "name": "layout",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "\"scroll\" | \"wrap\""
         },
         {
+          "default": "the catalogue's \"Suggested prompts\"",
           "description": "The set's accessible name. Defaults to the catalogue's \"Suggested prompts\".",
           "name": "label",
           "required": false,

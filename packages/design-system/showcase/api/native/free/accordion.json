@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5bd81dfee4a381d7",
+    "hash": "29d200e8eb02ad37",
     "heroDoc": "vendor/heroui/native/accordion.json",
     "propsFiles": ["ui/src/native/accordion/accordion.props.ts"]
   },
@@ -52,6 +52,7 @@
           "type": "readonly string[]"
         },
         {
+          "default": "false",
           "description": "True to let several sections stay open at once; otherwise opening one closes the others. Defaults to false.",
           "name": "canExpandMultiple",
           "required": false,
@@ -113,7 +114,7 @@
           "name": "classNames",
           "required": false,
           "source": "heroui",
-          "type": "ElementSlots<\"base\" | \"container\" | \"separator\">"
+          "type": "ElementSlots<\"container\" | \"base\" | \"separator\">"
         },
         {
           "default": "false",
@@ -131,7 +132,7 @@
           "type": "string | SharedValue<string | undefined>"
         },
         {
-          "default": "true",
+          "default": "true)",
           "description": "Whether expanded items can be collapsed",
           "name": "isCollapsible",
           "required": false,
@@ -157,7 +158,7 @@
           "name": "styles",
           "required": false,
           "source": "heroui",
-          "type": "Partial<Record<\"base\" | \"container\" | \"separator\", ViewStyle>>"
+          "type": "Partial<Record<\"container\" | \"base\" | \"separator\", ViewStyle>>"
         },
         {
           "description": "Used to locate this view in end-to-end tests.",
@@ -250,11 +251,11 @@
   "slots": [
     {
       "description": "",
-      "name": "base"
+      "name": "container"
     },
     {
       "description": "",
-      "name": "container"
+      "name": "base"
     },
     {
       "description": "",

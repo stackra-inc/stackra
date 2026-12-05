@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ba3bf4583639c6ef",
+    "hash": "fc3e99cabee53cb7",
     "propsFiles": ["ui/src/native/screen/screen.props.ts"]
   },
   "importLine": "import { Screen } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "true",
           "description": "True when the content scrolls inside the screen; false when the screen only holds it. Defaults to true.",
           "name": "isScrollable",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "True to lift a focused field above the on-screen keyboard. Native only; web ignores it. Defaults to true.",
           "name": "isKeyboardAvoiding",
           "required": false,
@@ -31,11 +33,12 @@
           "type": "boolean"
         },
         {
+          "default": "all three",
           "description": "The edges kept clear of the system's own parts. Defaults to all three; pass `[]` under a navigator's header and tab bar.",
           "name": "edges",
           "required": false,
           "source": "stackra",
-          "type": "readonly (\"top\" | \"bottom\" | \"sides\")[]"
+          "type": "readonly (\"bottom\" | \"top\" | \"sides\")[]"
         },
         {
           "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",

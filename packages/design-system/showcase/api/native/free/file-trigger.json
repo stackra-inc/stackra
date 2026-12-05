@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4d78f32ece4f0457",
+    "hash": "ab6faa62906b30f1",
     "propsFiles": [
       "ui/src/native/file-trigger/file-trigger.props.ts",
       "ui/src/native/file-trigger/upload-list.props.ts"
@@ -44,33 +44,11 @@
           "type": "boolean"
         },
         {
-          "default": "primary",
-          "description": "The emphasis and colour of the button. Defaults to `primary`.",
-          "name": "variant",
-          "required": false,
-          "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
-        },
-        {
-          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
           "description": "The visible label, usually a string; it is also the accessible name unless `label` is given.",
           "name": "children",
           "required": false,
           "source": "stackra",
           "type": "ReactNode"
-        },
-        {
-          "description": "The accessible name when it must differ from the visible label.",
-          "name": "label",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
         },
         {
           "default": "md",
@@ -81,11 +59,26 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
-          "description": "True to stretch the button to the full width of its container.",
-          "name": "isFullWidth",
+          "description": "The accessible name when it must differ from the visible label.",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+          "name": "isDisabled",
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "default": "primary",
+          "description": "The emphasis and colour of the button. Defaults to `primary`.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "default",
@@ -96,11 +89,11 @@
           "type": "\"default\" | \"pill\""
         },
         {
-          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
-          "name": "action",
+          "description": "True to stretch the button to the full width of its container.",
+          "name": "isFullWidth",
           "required": false,
           "source": "stackra",
-          "type": "ShortcutAction"
+          "type": "boolean"
         },
         {
           "description": "An element drawn before the label, on the inline-start side: an icon name or any icon element.",
@@ -132,6 +125,13 @@
           "type": "string"
         },
         {
+          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "ShortcutAction"
+        },
+        {
           "description": "Animation configuration for scale and highlight feedback",
           "name": "animation",
           "required": false,
@@ -147,6 +147,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
           "name": "background",
           "required": false,
@@ -310,6 +311,7 @@
           "type": "readonly UploadItem[]"
         },
         {
+          "default": "\"Uploads\"",
           "description": "The list's accessible name. Defaults to \"Uploads\".",
           "name": "label",
           "replaces": "accessibilityLabel",

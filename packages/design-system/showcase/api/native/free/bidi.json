@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1526ce28afd0db52",
+    "hash": "ef2eecdbf87d7a07",
     "propsFiles": ["ui/src/native/bidi/bidi.props.ts"]
   },
   "importLine": "import { Bidi } from \"@stackra/ui/native\";",
@@ -17,13 +17,15 @@
           "type": "ReactNode"
         },
         {
+          "default": "auto",
           "description": "The direction of the content; `auto` (the default) takes it from the first strong letter.",
           "name": "dir",
           "required": false,
           "source": "stackra",
-          "type": "\"auto\" | \"ltr\" | \"rtl\""
+          "type": "\"ltr\" | \"rtl\" | \"auto\""
         },
         {
+          "default": "false",
           "description": "True for a block that sets the direction of everything inside it (arrow keys and placement too); false (the\ndefault) for an inline run that only stops its own direction leaking into the sentence around it.",
           "name": "isBlock",
           "required": false,

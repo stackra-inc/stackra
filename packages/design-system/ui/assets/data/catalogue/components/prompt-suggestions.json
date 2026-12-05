@@ -1,0 +1,148 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/prompt-suggestions/prompt-suggestions.props.ts"]
+      },
+      "importLine": "import { PromptSuggestions } from \"@stackra/ui/native\";",
+      "key": "free/prompt-suggestions",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the suggestion chosen.",
+              "name": "onSelect",
+              "required": true,
+              "source": "stackra",
+              "type": "(suggestion: PromptSuggestion) => void"
+            }
+          ],
+          "name": "PromptSuggestions",
+          "props": [
+            {
+              "description": "The suggestions, in order.",
+              "name": "suggestions",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly PromptSuggestion[]"
+            },
+            {
+              "default": "wrap",
+              "description": "`wrap` (the default) flows them onto more lines; `scroll` keeps one line that scrolls sideways.",
+              "name": "layout",
+              "required": false,
+              "source": "stackra",
+              "type": "\"scroll\" | \"wrap\""
+            },
+            {
+              "default": "the catalogue's \"Suggested prompts\"",
+              "description": "The set's accessible name. Defaults to the catalogue's \"Suggested prompts\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to show them but refuse choosing, for example while an answer is being written.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the set.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/prompt-suggestions/prompt-suggestions.props.ts"]
+      },
+      "importLine": "import { PromptSuggestions } from \"@stackra/ui/react\";",
+      "key": "free/prompt-suggestions",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the suggestion chosen.",
+              "name": "onSelect",
+              "required": true,
+              "source": "stackra",
+              "type": "(suggestion: PromptSuggestion) => void"
+            }
+          ],
+          "name": "PromptSuggestions",
+          "props": [
+            {
+              "description": "The suggestions, in order.",
+              "name": "suggestions",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly PromptSuggestion[]"
+            },
+            {
+              "default": "wrap",
+              "description": "`wrap` (the default) flows them onto more lines; `scroll` keeps one line that scrolls sideways.",
+              "name": "layout",
+              "required": false,
+              "source": "stackra",
+              "type": "\"scroll\" | \"wrap\""
+            },
+            {
+              "default": "the catalogue's \"Suggested prompts\"",
+              "description": "The set's accessible name. Defaults to the catalogue's \"Suggested prompts\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to show them but refuse choosing, for example while an answer is being written.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the set.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "Suggested prompts as cards or chips that start a conversation.",
+  "file": "components/prompt-suggestions.json",
+  "guidance": {
+    "rtl": "Cards start at the right in Arabic and the scrolling row starts there too.",
+    "what": "A set of suggested prompts.",
+    "when": "On an empty conversation, or after an answer to suggest the next step."
+  },
+  "imports": {
+    "native": "import { PromptSuggestions } from \"@stackra/ui/native\";",
+    "react": "import { PromptSuggestions } from \"@stackra/ui/react\";"
+  },
+  "key": "free/prompt-suggestions",
+  "keywords": ["ai", "chat", "prompts", "suggestions", "starters", "chips"],
+  "name": "PromptSuggestions",
+  "parts": ["PromptSuggestions"],
+  "platforms": ["react", "native"],
+  "related": ["free/chip", "free/button", "free/ai-mark"],
+  "slug": "prompt-suggestions",
+  "status": "new",
+  "title": "Prompt suggestions",
+  "tokens": ["color.surface", "color.focus"]
+}

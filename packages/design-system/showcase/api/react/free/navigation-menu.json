@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b65ef2a80453b702",
+    "hash": "6350277bedbcb56b",
     "propsFiles": ["ui/src/react/navigation-menu/navigation-menu.props.ts"]
   },
   "importLine": "import { NavigationMenu } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "readonly NavigationItem[]"
         },
         {
+          "default": "the catalogue's \"Main navigation\"",
           "description": "The landmark's name; defaults to the catalogue's \"Main navigation\". Name it when a page has two.",
           "name": "label",
           "required": false,
@@ -24,11 +25,12 @@
           "type": "string"
         },
         {
+          "default": "1",
           "description": "The panel's columns: 1 (the default) or 2, for a mega menu of many links.",
           "name": "columns",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2"
+          "type": "2 | 1"
         },
         {
           "description": "Styles the `nav`.",

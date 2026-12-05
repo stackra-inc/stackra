@@ -1,0 +1,239 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/two-column-layout/two-column-layout.props.ts"]
+      },
+      "importLine": "import { TwoColumnLayout } from \"@stackra/ui/native\";",
+      "key": "free/two-column-layout",
+      "parts": [
+        {
+          "name": "TwoColumnLayout",
+          "props": [
+            {
+              "description": "The main column's blocks, from top to bottom.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The side column's blocks, from top to bottom. Required: a layout with no side column is a SingleColumnLayout.",
+              "name": "aside",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "`md` and TwoColumnLayout to `lg`",
+              "description": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
+              "name": "collapseBelow",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\" | \"xl\""
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/two-column-layout/two-column-layout.props.ts"]
+      },
+      "importLine": "import { TwoColumnLayout } from \"@stackra/ui/react\";",
+      "key": "free/two-column-layout",
+      "parts": [
+        {
+          "name": "TwoColumnLayout",
+          "props": [
+            {
+              "description": "The main column's blocks, from top to bottom.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The side column's blocks, from top to bottom. Required: a layout with no side column is a SingleColumnLayout.",
+              "name": "aside",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "`md` and TwoColumnLayout to `lg`",
+              "description": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
+              "name": "collapseBelow",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\" | \"xl\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "layout",
+  "description": "Main content beside a side column.",
+  "file": "components/two-column-layout.json",
+  "guidance": {
+    "rtl": "The side column sits at the end, so it moves to the left in Arabic.",
+    "what": "Main content beside a side column.",
+    "when": "Use it for detail pages with a summary or activity panel."
+  },
+  "imports": {
+    "native": "import { TwoColumnLayout } from \"@stackra/ui/native\";",
+    "react": "import { TwoColumnLayout } from \"@stackra/ui/react\";"
+  },
+  "key": "free/two-column-layout",
+  "keywords": ["layout", "columns", "split"],
+  "name": "TwoColumnLayout",
+  "parts": ["TwoColumnLayout"],
+  "platforms": ["react", "native"],
+  "related": ["free/surface", "free/single-column-layout", "free/separator"],
+  "slug": "two-column-layout",
+  "title": "Two column layout",
+  "tokens": ["color.background", "color.surface", "spacing.page"]
+}

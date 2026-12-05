@@ -34,6 +34,14 @@ export const ComponentEntrySchema = z.strictObject({
   platforms: z.array(z.enum(Platform)).min(1),
   packageName: z.string().regex(/^@[a-z0-9-]+\/[a-z0-9-]+$/),
   exportName: z.string().min(1),
+  // STA-3297: a package subpath per platform (`rich-text`), and the component folders the API is read from
+  entryPoints: z
+    .strictObject({
+      react: z.string().regex(KEBAB).optional(),
+      native: z.string().regex(KEBAB).optional(),
+    })
+    .optional(),
+  folders: z.array(z.string().regex(KEBAB)).min(1).optional(),
   parts: z.array(z.string().min(1)).min(1),
   hero: z.strictObject({ react: HERO_LINK.optional(), native: HERO_LINK.optional() }),
   examples: z.array(

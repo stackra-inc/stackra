@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8fe07c36d8a6ccd8",
+    "hash": "78b99a5ac90567fc",
     "propsFiles": ["ui/src/react/cascader/cascader.props.ts"]
   },
   "importLine": "import { Cascader } from \"@stackra/ui/react\";",
@@ -33,6 +33,7 @@
           "type": "readonly TreeViewNode[]"
         },
         {
+          "default": "the catalogue's \"Choose\"",
           "description": "The text of the empty field; defaults to the catalogue's \"Choose\".",
           "name": "placeholder",
           "required": false,
@@ -122,7 +123,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "Styles the root.",

@@ -1,0 +1,412 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/avatar/avatar.props.ts"]
+      },
+      "importLine": "import { Avatar } from \"@stackra/ui/native\";",
+      "key": "free/avatar",
+      "parts": [
+        {
+          "extends": "Avatar",
+          "name": "Avatar",
+          "props": [
+            {
+              "description": "The person's or organisation's name; its initials are drawn when there is no image.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The image URL; the fallback shows when it is missing or fails to load.",
+              "name": "src",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The accessible name; without it the avatar is decorative and hidden from assistive technology.",
+              "name": "label",
+              "replaces": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "md",
+              "description": "The diameter and the text size of the initials. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "default",
+              "description": "The colour role of the initials and fallback icon. Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "default": "default",
+              "description": "The background behind the fallback: neutral or the tone's soft colour. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"soft\""
+            },
+            {
+              "default": "circle",
+              "description": "A circle for people, a rounded square for organisations. Defaults to `circle`.",
+              "name": "shape",
+              "required": false,
+              "source": "stackra",
+              "type": "\"circle\" | \"square\""
+            },
+            {
+              "description": "An element drawn in place of the initials, usually an `Icon`; sized and coloured like the initials.",
+              "name": "fallback",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "undefined",
+              "description": "Animation configuration. Use `\"disable-all\"` to disable all animations including children",
+              "name": "animation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"disable-all\""
+            },
+            {
+              "description": "",
+              "name": "asChild",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "default": "undefined",
+              "description": "Background layer rendered behind the avatar content.\n- `undefined` (default): renders `Avatar.Background` for the\n  combinations whose background uses the default color (default\n  variant, or soft variant with `color=\"default\"`) when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Avatar.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
+              "name": "background",
+              "required": false,
+              "source": "heroui",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Additional CSS classes to apply",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "All standard React Native View props are supported",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/avatar/avatar.props.ts"]
+      },
+      "importLine": "import { Avatar } from \"@stackra/ui/react\";",
+      "key": "free/avatar",
+      "parts": [
+        {
+          "extends": "Avatar",
+          "name": "Avatar",
+          "props": [
+            {
+              "description": "The person's or organisation's name; its initials are drawn when there is no image.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The image URL; the fallback shows when it is missing or fails to load.",
+              "name": "src",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The accessible name; without it the avatar is decorative and hidden from assistive technology.",
+              "name": "label",
+              "replaces": "aria-label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "md",
+              "description": "The diameter and the text size of the initials. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "default",
+              "description": "The colour role of the initials and fallback icon. Defaults to `default`.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "default": "default",
+              "description": "The background behind the fallback: neutral or the tone's soft colour. Defaults to `default`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"soft\""
+            },
+            {
+              "default": "circle",
+              "description": "A circle for people, a rounded square for organisations. Defaults to `circle`.",
+              "name": "shape",
+              "required": false,
+              "source": "stackra",
+              "type": "\"circle\" | \"square\""
+            },
+            {
+              "description": "An element drawn in place of the initials, usually an `Icon`; sized and coloured like the initials.",
+              "name": "fallback",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLSpanElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...Attributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "Attributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Base container with default size (size-10)",
+          "name": ".avatar"
+        },
+        {
+          "description": "Image element with aspect-square sizing",
+          "name": ".avatar__image"
+        },
+        {
+          "description": "Fallback container with centered content",
+          "name": ".avatar__fallback"
+        },
+        {
+          "description": "Small avatar (size-8)",
+          "name": ".avatar--sm"
+        },
+        {
+          "description": "Medium avatar (default, no additional styles)",
+          "name": ".avatar--md"
+        },
+        {
+          "description": "Large avatar (size-12)",
+          "name": ".avatar--lg"
+        },
+        {
+          "description": "Soft variant with lighter background",
+          "name": ".avatar--soft"
+        },
+        {
+          "description": "Default text color",
+          "name": ".avatar__fallback--default"
+        },
+        {
+          "description": "Accent text color",
+          "name": ".avatar__fallback--accent"
+        },
+        {
+          "description": "Success text color",
+          "name": ".avatar__fallback--success"
+        },
+        {
+          "description": "Warning text color",
+          "name": ".avatar__fallback--warning"
+        },
+        {
+          "description": "Danger text color",
+          "name": ".avatar__fallback--danger"
+        }
+      ]
+    }
+  },
+  "category": "data_display",
+  "description": "A picture or initials that stand for a person or an entity.",
+  "file": "components/avatar.json",
+  "guidance": {
+    "rtl": "Initials take the name's first letters in its own script, joined correctly.",
+    "what": "A picture or initials standing for a person or entity.",
+    "when": "Use it beside names in lists, comments and headers."
+  },
+  "heroui": {
+    "native": "https://www.heroui.com/docs/native/components/avatar",
+    "react": "https://www.heroui.com/docs/react/components/avatar"
+  },
+  "imports": {
+    "native": "import { Avatar } from \"@stackra/ui/native\";",
+    "react": "import { Avatar } from \"@stackra/ui/react\";"
+  },
+  "key": "free/avatar",
+  "keywords": ["profile", "user", "initials", "picture"],
+  "name": "Avatar",
+  "parts": ["Avatar"],
+  "platforms": ["react", "native"],
+  "related": ["free/accordion", "free/badge", "free/bulk-action-bar"],
+  "slug": "avatar",
+  "title": "Avatar",
+  "tokens": ["color.surface", "radius.base", "color.border"]
+}

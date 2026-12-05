@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "59aa21d45665b362",
+    "hash": "47a8c1c985f22c56",
     "propsFiles": ["ui/src/native/action-menu/action-menu.props.ts"]
   },
   "importLine": "import { ActionMenu } from \"@stackra/ui/native\";",
@@ -53,7 +53,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "md",
@@ -89,7 +89,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -97,7 +97,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "Animation configuration for menu root\n- `\"disable-all\"`: Disable all animations including children\n- `true` or `undefined`: Use default animations",

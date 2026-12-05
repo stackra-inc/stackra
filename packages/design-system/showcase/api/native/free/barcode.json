@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4b99664aeba02530",
+    "hash": "0ef623f77dcd8599",
     "propsFiles": ["ui/src/native/barcode/barcode.props.ts"]
   },
   "importLine": "import { Barcode } from \"@stackra/ui/native\";",
@@ -25,6 +25,7 @@
           "type": "\"code128\" | \"ean13\""
         },
         {
+          "default": "the value (with its check digit for EAN-13)",
           "description": "The accessible name. Defaults to the value (with its check digit for EAN-13).",
           "name": "label",
           "required": false,
@@ -32,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "64",
           "description": "The bars' height in pixels. Defaults to 64; each module is 2 pixels wide.",
           "name": "height",
           "required": false,
@@ -39,6 +41,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "False to hide the human-readable text under the bars. Defaults to true.",
           "name": "showText",
           "required": false,

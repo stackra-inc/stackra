@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4b356ed1b2503398",
+    "hash": "26de0c8a8749ebb9",
     "propsFiles": ["ui/src/native/inline-loading/inline-loading.props.ts"]
   },
   "importLine": "import { InlineLoading } from \"@stackra/ui/native\";",
@@ -14,9 +14,10 @@
           "name": "status",
           "required": true,
           "source": "stackra",
-          "type": "\"success\" | \"loading\" | \"error\" | \"idle\""
+          "type": "\"success\" | \"idle\" | \"loading\" | \"error\""
         },
         {
+          "default": "the `ui` catalogue's \"Loading\"",
           "description": "The text beside the spinner, for example \"Charging card\". Defaults to the `ui` catalogue's \"Loading\".",
           "name": "loadingLabel",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Done\"",
           "description": "The text beside the check, for example \"Paid\". Defaults to the `ui` catalogue's \"Done\".",
           "name": "successLabel",
           "required": false,
@@ -31,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "the `ui` catalogue's \"Failed\"",
           "description": "The text beside the alert icon, for example \"Card declined\". Defaults to the `ui` catalogue's \"Failed\".",
           "name": "errorLabel",
           "required": false,
@@ -38,6 +41,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "True to play a success or error haptic when the state changes to it. Defaults to true.",
           "name": "playsHaptics",
           "required": false,

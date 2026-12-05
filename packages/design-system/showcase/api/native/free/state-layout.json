@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e36b375442bcb8be",
+    "hash": "dbf41bd3e01d8a28",
     "propsFiles": ["ui/src/native/state-layout/state-layout.props.ts"]
   },
   "importLine": "import { StateLayout } from \"@stackra/ui/native\";",
@@ -13,13 +13,6 @@
           "description": "What is the matter, in a few words. Required: it is the heading a screen reader jumps to.",
           "name": "title",
           "required": true,
-          "source": "stackra",
-          "type": "ReactNode"
-        },
-        {
-          "description": "One or two sentences: why it is so, and what to do next.",
-          "name": "description",
-          "required": false,
           "source": "stackra",
           "type": "ReactNode"
         },
@@ -38,6 +31,13 @@
           "type": "ReactNode"
         },
         {
+          "description": "One or two sentences: why it is so, and what to do next.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
           "description": "The icon drawn when the caller gave none, by name.",
           "name": "defaultIcon",
           "required": true,
@@ -49,7 +49,7 @@
           "name": "headingLevel",
           "required": true,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "description": "Extra content between the description and the actions.",

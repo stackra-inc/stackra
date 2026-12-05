@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "25d5869d5a334ceb",
+    "hash": "410c50176dbad269",
     "propsFiles": ["ui/src/react/app-header/app-header.props.ts"]
   },
   "importLine": "import { AppHeader } from \"@stackra/ui/react\";",
@@ -31,11 +31,12 @@
           "type": "ReactNode"
         },
         {
+          "default": "solid",
           "description": "`solid` (the default) is the console's bar. `transparent` is a marketing site's: sticky at the top, see-through\nwith no rule until the page scrolls, then on the nav-bar material over a hairline. Native draws `solid`.",
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"transparent\" | \"solid\""
+          "type": "\"solid\" | \"transparent\""
         },
         {
           "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",

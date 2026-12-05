@@ -1,0 +1,92 @@
+{
+  "api": {
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/menubar/menubar.props.ts"]
+      },
+      "importLine": "import { Menubar } from \"@stackra/ui/react\";",
+      "key": "free/menubar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new list of checked keys each time a checkable action changes.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: readonly string[]) => void"
+            },
+            {
+              "description": "Called with the key of every action chosen, after the action's own `onPress`.",
+              "name": "onAction",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "Menubar",
+          "props": [
+            {
+              "description": "The menus, in order on the bar.",
+              "name": "menus",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly MenubarMenu[]"
+            },
+            {
+              "description": "The keys of the checked actions across all menus, for a controlled menubar; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The keys checked at the start, for an uncontrolled menubar.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "default": "the catalogue's \"Application menu\"",
+              "description": "The bar's accessible name. Defaults to the catalogue's \"Application menu\".",
+              "name": "aria-label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the bar.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "navigation",
+  "description": "An application's bar of menus, File, Edit and View, moved through with the arrow keys like a desktop app.",
+  "file": "components/menubar.json",
+  "guidance": {
+    "rtl": "The bar starts from the right in Arabic, the Left and Right keys follow the reading direction, and the menus open from their item's right edge.",
+    "what": "A horizontal bar of menus, each a list of actions in sections.",
+    "when": "In a dense editor or tool with many commands people reach by keyboard: an order editor, a report builder, a page designer."
+  },
+  "imports": {
+    "react": "import { Menubar } from \"@stackra/ui/react\";"
+  },
+  "key": "free/menubar",
+  "keywords": ["menubar", "application menu", "file menu", "edit menu", "desktop menu"],
+  "name": "Menubar",
+  "parts": ["Menubar"],
+  "platforms": ["react"],
+  "related": ["free/menu", "free/action-menu", "free/app-header"],
+  "slug": "menubar",
+  "status": "new",
+  "title": "Menubar",
+  "tokens": ["color.overlay", "shadow.overlay", "color.focus"]
+}

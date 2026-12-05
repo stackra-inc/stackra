@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4f476ba2eef7afe0",
+    "hash": "cfc058cdd1bd2d1b",
     "propsFiles": ["ui/src/native/swipeable-tabs/swipeable-tabs.props.ts"]
   },
   "importLine": "import { SwipeableTabs } from \"@stackra/ui/native\";",
@@ -26,19 +26,19 @@
       "name": "SwipeableTabs",
       "props": [
         {
-          "description": "The items, in order. The collection never sorts or filters them: the query that fetched them did.",
-          "name": "items",
-          "required": true,
-          "source": "stackra",
-          "type": "readonly TabItem[]"
-        },
-        {
-          "default": "primary",
-          "description": "The emphasis of the selected tab: `primary` is a raised pill, `secondary` a flat one, and `steps` plain words\njoined by arrows with the selected step in the accent (a marketing switcher, such as Action → Endpoint → Client;\nnative draws it as `secondary`). Defaults to `primary`.",
-          "name": "variant",
+          "description": "The spoken name of the tab list, for example \"Order sections\"; name it when a page holds more than one.",
+          "name": "label",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\" | \"steps\""
+          "type": "string"
+        },
+        {
+          "default": "scroll",
+          "description": "What happens to tabs that do not fit the row: `scroll` (the default) scrolls the row; `menu` keeps the tabs that\nfit and lists the rest in a \"More\" menu at the end (the selected tab always stays in the row). Native always scrolls.",
+          "name": "overflow",
+          "required": false,
+          "source": "stackra",
+          "type": "\"menu\" | \"scroll\""
         },
         {
           "description": "True to show every tab but refuse selecting any of them.",
@@ -48,11 +48,12 @@
           "type": "boolean"
         },
         {
-          "description": "The spoken name of the tab list, for example \"Order sections\"; name it when a page holds more than one.",
-          "name": "label",
+          "default": "primary",
+          "description": "The emphasis of the selected tab: `primary` is a raised pill, `secondary` a flat one, and `steps` plain words\njoined by arrows with the selected step in the accent (a marketing switcher, such as Action → Endpoint → Client;\nnative draws it as `secondary`). Defaults to `primary`.",
+          "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "string"
+          "type": "\"primary\" | \"secondary\" | \"steps\""
         },
         {
           "description": "True while items load: the collection is busy, and shows its loading state in place of the empty one.",
@@ -62,18 +63,18 @@
           "type": "boolean"
         },
         {
+          "description": "The items, in order. The collection never sorts or filters them: the query that fetched them did.",
+          "name": "items",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly TabItem[]"
+        },
+        {
           "description": "The spoken name of what loads, for example \"Loading orders\"; it is read only while `isLoading` is true.",
           "name": "loadingLabel",
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "description": "What happens to tabs that do not fit the row: `scroll` (the default) scrolls the row; `menu` keeps the tabs that\nfit and lists the rest in a \"More\" menu at the end (the selected tab always stays in the row). Native always scrolls.",
-          "name": "overflow",
-          "required": false,
-          "source": "stackra",
-          "type": "\"menu\" | \"scroll\""
         },
         {
           "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
@@ -97,6 +98,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "false : browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them all",
           "description": "True binds Mod+1 to Mod+9 to the first nine usable tabs while the page has no overlay open (ADR 0508). Off by\ndefault: browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them\nall; turn it on for the one main tab row of a page. Native ignores it.",
           "name": "hasNumberShortcuts",
           "required": false,

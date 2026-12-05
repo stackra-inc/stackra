@@ -1,0 +1,199 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/command-palette/command-palette.props.ts"]
+      },
+      "importLine": "import { CommandPalette } from \"@stackra/ui/native\";",
+      "key": "free/command-palette",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the id of the command chosen; the palette then closes.",
+              "name": "onAction",
+              "required": true,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "CommandPalette",
+          "props": [
+            {
+              "description": "The groups of commands to offer, in order.",
+              "name": "sections",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly CommandSection[]"
+            },
+            {
+              "default": "\"Search commands\"",
+              "description": "The search field's hint; \"Search commands\" by default.",
+              "name": "placeholder",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "k",
+              "description": "The key that opens it: one letter means Cmd or Ctrl with it (`k`, the default), or a whole binding (`mod+shift+p`);\n`false` for none. On web it is registered with the shortcut registry (ADR 0508), so a person can remap it.",
+              "name": "hotkey",
+              "required": false,
+              "source": "stackra",
+              "type": "string | false"
+            },
+            {
+              "default": "true",
+              "description": "False leaves out the \"Actions\" section, which lists every action the shortcut registry holds. Defaults to true.",
+              "name": "hasRegisteredActions",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "False to leave out the \"Ask Tamo\" entry (shown with the AI module installed and on for the screen, ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/command-palette/command-palette.props.ts"]
+      },
+      "importLine": "import { CommandPalette } from \"@stackra/ui/react\";",
+      "key": "free/command-palette",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the id of the command chosen; the palette then closes.",
+              "name": "onAction",
+              "required": true,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "CommandPalette",
+          "props": [
+            {
+              "description": "The groups of commands to offer, in order.",
+              "name": "sections",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly CommandSection[]"
+            },
+            {
+              "default": "\"Search commands\"",
+              "description": "The search field's hint; \"Search commands\" by default.",
+              "name": "placeholder",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "k",
+              "description": "The key that opens it: one letter means Cmd or Ctrl with it (`k`, the default), or a whole binding (`mod+shift+p`);\n`false` for none. On web it is registered with the shortcut registry (ADR 0508), so a person can remap it.",
+              "name": "hotkey",
+              "required": false,
+              "source": "stackra",
+              "type": "string | false"
+            },
+            {
+              "default": "true",
+              "description": "False leaves out the \"Actions\" section, which lists every action the shortcut registry holds. Defaults to true.",
+              "name": "hasRegisteredActions",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "False to leave out the \"Ask Tamo\" entry (shown with the AI module installed and on for the screen, ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "overlays",
+  "description": "Jump anywhere and do anything from one search box: press Cmd+K and type.",
+  "file": "components/command-palette.json",
+  "guidance": {
+    "rtl": "Results and their icons align to the start; shortcut keys keep their own order.",
+    "what": "A searchable list of pages and actions in a dialog.",
+    "when": "Use it in dense apps where people know what they want and want it now."
+  },
+  "imports": {
+    "native": "import { CommandPalette } from \"@stackra/ui/native\";",
+    "react": "import { CommandPalette } from \"@stackra/ui/react\";"
+  },
+  "key": "free/command-palette",
+  "keywords": ["command palette", "cmd k", "quick search", "launcher", "spotlight"],
+  "name": "CommandPalette",
+  "parts": ["CommandPalette"],
+  "platforms": ["react", "native"],
+  "related": ["free/search-field", "free/modal", "free/menu"],
+  "slug": "command-palette",
+  "status": "new",
+  "title": "Command palette",
+  "tokens": ["color.overlay", "shadow.overlay", "radius.lg"]
+}

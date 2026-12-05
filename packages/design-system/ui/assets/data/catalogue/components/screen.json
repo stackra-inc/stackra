@@ -1,0 +1,273 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/screen/screen.props.ts"]
+      },
+      "importLine": "import { Screen } from \"@stackra/ui/native\";",
+      "key": "free/screen",
+      "parts": [
+        {
+          "name": "Screen",
+          "props": [
+            {
+              "description": "What the screen shows.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "true",
+              "description": "True when the content scrolls inside the screen; false when the screen only holds it. Defaults to true.",
+              "name": "isScrollable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "True to lift a focused field above the on-screen keyboard. Native only; web ignores it. Defaults to true.",
+              "name": "isKeyboardAvoiding",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "all three",
+              "description": "The edges kept clear of the system's own parts. Defaults to all three; pass `[]` under a navigator's header and tab bar.",
+              "name": "edges",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"bottom\" | \"top\" | \"sides\")[]"
+            },
+            {
+              "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+              "name": "label",
+              "replaces": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/screen/screen.props.ts"]
+      },
+      "importLine": "import { Screen } from \"@stackra/ui/react\";",
+      "key": "free/screen",
+      "parts": [
+        {
+          "name": "Screen",
+          "props": [
+            {
+              "description": "What the screen shows.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "true",
+              "description": "True when the content scrolls inside the screen; false when the screen only holds it. Defaults to true.",
+              "name": "isScrollable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "True to lift a focused field above the on-screen keyboard. Native only; web ignores it. Defaults to true.",
+              "name": "isKeyboardAvoiding",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "all three",
+              "description": "The edges kept clear of the system's own parts. Defaults to all three; pass `[]` under a navigator's header and tab bar.",
+              "name": "edges",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"bottom\" | \"top\" | \"sides\")[]"
+            },
+            {
+              "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+              "name": "label",
+              "replaces": "aria-label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True when the screen sits inside another page: its root is a `div`, not a second `main` landmark.",
+              "name": "isEmbedded",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "layout",
+  "description": "The scrollable body of a screen with safe areas.",
+  "file": "components/screen.json",
+  "guidance": {
+    "rtl": "Padding uses logical sides, so it mirrors with the layout.",
+    "what": "The scrollable body of a screen.",
+    "when": "Use it as the body of every screen."
+  },
+  "imports": {
+    "native": "import { Screen } from \"@stackra/ui/native\";",
+    "react": "import { Screen } from \"@stackra/ui/react\";"
+  },
+  "key": "free/screen",
+  "keywords": ["page", "screen", "layout"],
+  "name": "Screen",
+  "parts": ["Screen"],
+  "platforms": ["react", "native"],
+  "related": ["free/page-header", "free/section", "free/app-shell"],
+  "slug": "screen",
+  "title": "Screen",
+  "tokens": ["color.background", "color.surface", "spacing.page"]
+}

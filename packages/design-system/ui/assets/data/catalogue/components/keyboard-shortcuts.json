@@ -1,0 +1,126 @@
+{
+  "api": {
+    "react": {
+      "generatedFrom": {
+        "propsFiles": [
+          "ui/src/react/shortcut-cheat-sheet/shortcut-cheat-sheet.props.ts",
+          "ui/src/react/shortcut-hint/shortcut-hint.props.ts",
+          "ui/src/react/shortcut-settings-panel/shortcut-settings-panel.props.ts"
+        ]
+      },
+      "importLine": "import { ShortcutCheatSheet } from \"@stackra/ui/react\";",
+      "key": "free/keyboard-shortcuts",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the sheet opens or closes.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "ShortcutCheatSheet",
+          "props": [
+            {
+              "description": "Whether the sheet is open, controlled.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "shift+/",
+              "description": "The binding that opens it; `false` registers none. Defaults to `shift+/` (the `?` key).",
+              "name": "shortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string | false"
+            }
+          ]
+        },
+        {
+          "name": "ShortcutHint",
+          "props": [
+            {
+              "description": "The binding (`mod+k`, `g s`); nothing is drawn when it does not parse.",
+              "name": "keys",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True: drawn as a small badge centred above the action (the hold-Mod reveal).",
+              "name": "isBadge",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True: hidden from screen readers; otherwise read as its spoken form (\"Command K\").",
+              "name": "isDecorative",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Extra classes on the Kbd.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called with the whole new settings when the person changes one; persist it here.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(settings: ShortcutSettings) => void"
+            }
+          ],
+          "name": "ShortcutSettingsPanel",
+          "props": [
+            {
+              "default": "the nearest provider's",
+              "description": "The settings in force, controlled. Defaults to the nearest provider's.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "ShortcutSettings"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "actions",
+  "description": "Every action carries its keys: a hint beside it or in its tooltip, a ? cheat sheet, and remapping for each person.",
+  "file": "components/keyboard-shortcuts.json",
+  "guidance": {
+    "rtl": "Keys stay Latin and read left to right in Arabic; next and previous arrows swap sides.",
+    "what": "Key hints on HeroUI's Kbd, a registry of the actions on screen, a ? reference and a settings panel.",
+    "when": "Use it on any action people repeat: saving, creating, moving between records, filtering."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/kbd"
+  },
+  "imports": {
+    "react": "import { ShortcutCheatSheet } from \"@stackra/ui/react\";"
+  },
+  "key": "free/keyboard-shortcuts",
+  "keywords": ["keyboard shortcuts", "hotkeys", "kbd", "cheat sheet", "remap", "aria-keyshortcuts"],
+  "name": "ShortcutCheatSheet",
+  "parts": ["ShortcutCheatSheet", "ShortcutHint", "ShortcutSettingsPanel"],
+  "platforms": ["react"],
+  "related": ["free/command-palette", "free/button", "free/tooltip"],
+  "slug": "keyboard-shortcuts",
+  "status": "new",
+  "title": "Keyboard shortcuts",
+  "tokens": ["color.surface", "radius.sm"]
+}

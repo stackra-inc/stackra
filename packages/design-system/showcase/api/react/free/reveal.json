@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8562ac66b6ecd56c",
+    "hash": "86b85df6bcd5fea5",
     "propsFiles": ["ui/src/react/reveal/reveal.props.ts"]
   },
   "importLine": "import { Reveal } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "0, no wait",
           "description": "Its place in a row revealed one after another, counted from 0: each place waits one `stagger` step longer.\nDefaults to 0, no wait.",
           "name": "index",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "Off, the content shows at once with no motion. Defaults to on; the reduced-motion setting turns it off too.",
           "name": "isAnimated",
           "required": false,

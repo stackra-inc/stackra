@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7f78f5e92ed3d471",
+    "hash": "f69811712f0980cf",
     "propsFiles": ["ui/src/react/morph-tabs/morph-tabs.props.ts"]
   },
   "importLine": "import { MorphTabs } from \"@stackra/ui/react\";",
@@ -33,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "the first item's",
           "description": "The key chosen at the start, for an uncontrolled row. Defaults to the first item's.",
           "name": "defaultSelectedKey",
           "required": false,

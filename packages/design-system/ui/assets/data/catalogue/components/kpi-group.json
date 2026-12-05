@@ -1,0 +1,97 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/kpi-group/kpi-group.props.ts"]
+      },
+      "importLine": "import { KpiGroup } from \"@stackra/ui/native\";",
+      "key": "free/kpi-group",
+      "parts": [
+        {
+          "name": "KpiGroup",
+          "props": [
+            {
+              "description": "The KPIs, usually `Stat`s (a group draws one shared surface, so its members need none of their own).",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The band's accessible name, such as \"This month at a glance\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/kpi-group/kpi-group.props.ts"]
+      },
+      "importLine": "import { KpiGroup } from \"@stackra/ui/react\";",
+      "key": "free/kpi-group",
+      "parts": [
+        {
+          "name": "KpiGroup",
+          "props": [
+            {
+              "description": "The KPIs, usually `Stat`s (a group draws one shared surface, so its members need none of their own).",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The band's accessible name, such as \"This month at a glance\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A dashboard band of KPIs on one card, named as a group, that wraps to fit its width.",
+  "file": "components/kpi-group.json",
+  "guidance": {
+    "rtl": "The tiles flow from the right; each figure keeps its own direction.",
+    "what": "A card that holds several KPIs.",
+    "when": "Use it at the top of a dashboard for three to six figures."
+  },
+  "imports": {
+    "native": "import { KpiGroup } from \"@stackra/ui/native\";",
+    "react": "import { KpiGroup } from \"@stackra/ui/react\";"
+  },
+  "key": "free/kpi-group",
+  "keywords": ["kpi band", "metrics", "dashboard", "kpi group", "dashboard band"],
+  "name": "KpiGroup",
+  "parts": ["KpiGroup"],
+  "platforms": ["react", "native"],
+  "related": ["free/kpi", "free/widget-frame", "free/dashboard-grid"],
+  "slug": "kpi-group",
+  "title": "KPI group",
+  "tokens": ["color.surface", "color.separator"]
+}

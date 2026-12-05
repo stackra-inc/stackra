@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7abc02f47e9c4fc6",
+    "hash": "2aa2736b66572bfe",
     "propsFiles": ["ui/src/react/radio-button-group/radio-button-group.props.ts"]
   },
   "importLine": "import { RadioButtonGroup } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
           "type": "readonly ChoiceItem[]"
         },
         {
+          "default": "vertical",
           "description": "`vertical` (the default) stacks the cards; `horizontal` puts them side by side and wraps.",
           "name": "orientation",
           "required": false,

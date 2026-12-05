@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "018c0a036c147aa6",
+    "hash": "a2cd0a94f511e700",
     "propsFiles": ["ui/src/native/theme-bars/theme-status-bar.props.ts"]
   },
   "importLine": "import { ThemeStatusBar } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "Whether this bar speaks now (a screen's override only while it is focused); true by default.",
           "name": "isActive",
           "required": false,

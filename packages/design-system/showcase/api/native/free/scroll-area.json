@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f9b7553ba62448ae",
+    "hash": "466410fc8204435a",
     "propsFiles": ["ui/src/native/scroll-area/scroll-area.props.ts"]
   },
   "importLine": "import { ScrollArea } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "vertical",
           "description": "The direction it scrolls; defaults to `vertical`.",
           "name": "orientation",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "number"
         },
         {
+          "default": "40",
           "description": "The fade's depth in pixels; defaults to 40.",
           "name": "fadeSize",
           "required": false,

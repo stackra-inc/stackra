@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8bdd4bd3f67c5597",
+    "hash": "bed72e1352dee4cd",
     "propsFiles": ["ui/src/react/share-button/share-button.props.ts"]
   },
   "importLine": "import { ShareButton } from \"@stackra/ui/react\";",
@@ -40,6 +40,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Share\"",
           "description": "The button's words and accessible name. Defaults to the catalogue's \"Share\".",
           "name": "label",
           "required": false,
@@ -59,7 +60,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "md",

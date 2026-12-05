@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "04194c29db579cc4",
+    "hash": "97afcb54663eaea9",
     "propsFiles": ["ui/src/react/morph-button/morph-button.props.ts"]
   },
   "importLine": "import { MorphButton } from \"@stackra/ui/react\";",
@@ -122,7 +122,7 @@
           "name": "state",
           "required": false,
           "source": "stackra",
-          "type": "\"success\" | \"loading\" | \"error\" | \"idle\""
+          "type": "\"success\" | \"idle\" | \"loading\" | \"error\""
         },
         {
           "description": "The words of each state; `idle` is required, the others fall back to it (and are read aloud while shown).",
@@ -132,6 +132,7 @@
           "type": "{ readonly idle: string; } & Readonly<Partial<Record<\"success\" | \"loading\" | \"error\", string>>>"
         },
         {
+          "default": "1500",
           "description": "How long the success check shows before the button settles back to its label, in ms. Defaults to 1500.",
           "name": "successDuration",
           "required": false,
@@ -144,7 +145,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "md",
@@ -169,11 +170,11 @@
           "type": "HTMLAttributeAnchorTarget"
         },
         {
-          "description": "True to stretch the button to the full width of its container.",
-          "name": "isFullWidth",
+          "description": "Where it goes: the button is drawn as a link (`<a href>`) that navigates through the nearest `RouterProvider`.\nA disabled or loading one stays a button, which leaves the tab order.",
+          "name": "href",
           "required": false,
           "source": "stackra",
-          "type": "boolean"
+          "type": "string"
         },
         {
           "default": "default",
@@ -184,18 +185,11 @@
           "type": "\"default\" | \"pill\""
         },
         {
-          "description": "Where it goes: the button is drawn as a link (`<a href>`) that navigates through the nearest `RouterProvider`.\nA disabled or loading one stays a button, which leaves the tab order.",
-          "name": "href",
+          "description": "True to stretch the button to the full width of its container.",
+          "name": "isFullWidth",
           "required": false,
           "source": "stackra",
-          "type": "string"
-        },
-        {
-          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
-          "name": "action",
-          "required": false,
-          "source": "stackra",
-          "type": "ShortcutAction"
+          "type": "boolean"
         },
         {
           "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
@@ -213,6 +207,13 @@
           "type": "string"
         },
         {
+          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "ShortcutAction"
+        },
+        {
           "description": "Identifies the element (or elements) whose contents or presence are controlled by the current\nelement.",
           "name": "aria-controls",
           "required": false,
@@ -224,7 +225,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -259,7 +260,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

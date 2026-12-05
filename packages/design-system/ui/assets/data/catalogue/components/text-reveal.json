@@ -1,0 +1,102 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/text-reveal/text-reveal.props.ts"]
+      },
+      "importLine": "import { TextReveal } from \"@stackra/ui/native\";",
+      "key": "free/text-reveal",
+      "parts": [
+        {
+          "name": "TextReveal",
+          "props": [
+            {
+              "description": "The text to reveal, in the app's language.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "0",
+              "description": "The wait before the first word, in milliseconds. Defaults to 0.",
+              "name": "delay",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "False shows the text at once. Defaults to true.",
+              "name": "isAnimated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/text-reveal/text-reveal.props.ts"]
+      },
+      "importLine": "import { TextReveal } from \"@stackra/ui/react\";",
+      "key": "free/text-reveal",
+      "parts": [
+        {
+          "name": "TextReveal",
+          "props": [
+            {
+              "description": "The text to reveal, in the app's language.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "0",
+              "description": "The wait before the first word, in milliseconds. Defaults to 0.",
+              "name": "delay",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "False shows the text at once. Defaults to true.",
+              "name": "isAnimated",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "foundations",
+  "description": "A hero headline whose words fade in one by one.",
+  "file": "components/text-reveal.json",
+  "guidance": {
+    "rtl": "Arabic reveals word by word, never letter by letter, so letters stay joined.",
+    "what": "A headline that reveals its words in turn.",
+    "when": "Use it for hero sections and onboarding titles."
+  },
+  "imports": {
+    "native": "import { TextReveal } from \"@stackra/ui/native\";",
+    "react": "import { TextReveal } from \"@stackra/ui/react\";"
+  },
+  "key": "free/text-reveal",
+  "keywords": ["headline", "hero", "reveal", "word animation"],
+  "name": "TextReveal",
+  "parts": ["TextReveal"],
+  "platforms": ["react", "native"],
+  "related": ["free/typography"],
+  "slug": "text-reveal",
+  "status": "new",
+  "title": "Text reveal",
+  "tokens": []
+}

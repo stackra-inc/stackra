@@ -1,0 +1,232 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/import-dialog/import-dialog.props.ts"]
+      },
+      "importLine": "import { ImportDialog } from \"@stackra/ui/native\";",
+      "key": "free/import-dialog",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Checks the file with the mapping, saving nothing; the counts and problems come back for review.",
+              "name": "onDryRun",
+              "required": true,
+              "source": "stackra",
+              "type": "(mapping: Readonly<Record<string, string | null>>) => Promise<ImportDryRun>"
+            },
+            {
+              "description": "Imports for real. Call `progress` with the share done, from 0 to 1, to fill the bar; never called, it stays\nindeterminate. Resolve with the final counts, or with nothing to keep the dry run's; reject to offer a retry.",
+              "name": "onImport",
+              "required": true,
+              "source": "stackra",
+              "type": "(mapping: Readonly<Record<string, string | null>>, progress: (fraction: number) => void) => Promise<void | ImportDryRun>"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            },
+            {
+              "description": "Reads the picked file: its columns, a sample and the row count. Reject to say it can't be read.",
+              "name": "onRead",
+              "required": true,
+              "source": "stackra",
+              "type": "(file: PickedFile) => Promise<ImportPreview>"
+            }
+          ],
+          "name": "ImportDialog",
+          "props": [
+            {
+              "description": "The fields a column can fill; the required ones must be matched before the file is checked.",
+              "name": "fields",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ImportField[]"
+            },
+            {
+              "default": "CSV and Excel (`.csv`, `.xlsx`, `.xls`)",
+              "description": "The extensions or MIME types taken. Defaults to CSV and Excel (`.csv`, `.xlsx`, `.xls`).",
+              "name": "acceptedFileTypes",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "Where the template file is; left out, there is no template link.",
+              "name": "templateUrl",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The element that opens the dialog; left out, the app opens it through `isOpen`.",
+              "name": "trigger",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
+            },
+            {
+              "default": "the catalogue's \"Import\"",
+              "description": "The dialog's title; defaults to the catalogue's \"Import\".",
+              "name": "title",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "One sentence under the title: what is being imported.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/import-dialog/import-dialog.props.ts"]
+      },
+      "importLine": "import { ImportDialog } from \"@stackra/ui/react\";",
+      "key": "free/import-dialog",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Checks the file with the mapping, saving nothing; the counts and problems come back for review.",
+              "name": "onDryRun",
+              "required": true,
+              "source": "stackra",
+              "type": "(mapping: Readonly<Record<string, string | null>>) => Promise<ImportDryRun>"
+            },
+            {
+              "description": "Imports for real. Call `progress` with the share done, from 0 to 1, to fill the bar; never called, it stays\nindeterminate. Resolve with the final counts, or with nothing to keep the dry run's; reject to offer a retry.",
+              "name": "onImport",
+              "required": true,
+              "source": "stackra",
+              "type": "(mapping: Readonly<Record<string, string | null>>, progress: (fraction: number) => void) => Promise<void | ImportDryRun>"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            },
+            {
+              "description": "Reads the dropped or picked file: its columns, a sample and the row count. Reject to say it can't be read.",
+              "name": "onRead",
+              "required": true,
+              "source": "stackra",
+              "type": "(file: File) => Promise<ImportPreview>"
+            }
+          ],
+          "name": "ImportDialog",
+          "props": [
+            {
+              "description": "The fields a column can fill; the required ones must be matched before the file is checked.",
+              "name": "fields",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ImportField[]"
+            },
+            {
+              "default": "CSV and Excel (`.csv`, `.xlsx`, `.xls`)",
+              "description": "The extensions or MIME types taken. Defaults to CSV and Excel (`.csv`, `.xlsx`, `.xls`).",
+              "name": "acceptedFileTypes",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "Where the template file is; left out, there is no template link.",
+              "name": "templateUrl",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The element that opens the dialog; left out, the app opens it through `isOpen`.",
+              "name": "trigger",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
+            },
+            {
+              "default": "the catalogue's \"Import\"",
+              "description": "The dialog's title; defaults to the catalogue's \"Import\".",
+              "name": "title",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "One sentence under the title: what is being imported.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "Uploads a CSV or Excel file, matches its columns, shows a dry run, then imports with progress.",
+  "file": "components/import-dialog.json",
+  "guidance": {
+    "rtl": "Steps and the drawer open from the reading side; column names keep their own direction.",
+    "what": "A step-by-step drawer for importing a spreadsheet.",
+    "when": "Use it beside any table people fill from a file: customers, products, prices."
+  },
+  "imports": {
+    "native": "import { ImportDialog } from \"@stackra/ui/native\";",
+    "react": "import { ImportDialog } from \"@stackra/ui/react\";"
+  },
+  "key": "free/import-dialog",
+  "keywords": ["import", "upload", "csv", "excel", "spreadsheet", "mapping", "dry run", "errors"],
+  "name": "ImportDialog",
+  "parts": ["ImportDialog"],
+  "platforms": ["react", "native"],
+  "related": ["free/export-dialog", "free/import-flow", "free/drop-zone"],
+  "slug": "import-dialog",
+  "status": "new",
+  "title": "Import dialog",
+  "tokens": ["color.overlay", "color.danger", "color.success", "color.separator"]
+}

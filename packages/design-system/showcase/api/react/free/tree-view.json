@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "16fce9a210dcdebf",
+    "hash": "d5b8cc100525f592",
     "propsFiles": ["ui/src/react/tree-view/tree-view.props.ts"]
   },
   "importLine": "import { TreeView } from \"@stackra/ui/react\";",
@@ -88,7 +88,7 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",

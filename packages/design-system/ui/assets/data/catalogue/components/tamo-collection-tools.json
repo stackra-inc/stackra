@@ -1,0 +1,70 @@
+{
+  "api": {
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/tamo-collection-tools/tamo-collection-tools.props.ts"]
+      },
+      "importLine": "import { TamoCollectionTools } from \"@stackra/ui/react\";",
+      "key": "free/tamo-collection-tools",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Writes Tamo's column fill once applied, by row id then column id; left out, \"Fill a column\" is not offered.",
+              "name": "onFill",
+              "required": false,
+              "source": "stackra",
+              "type": "(changes: Readonly<Record<string, Readonly<Record<string, DataGridValue>>>>) => void | Promise<void>"
+            },
+            {
+              "description": "Writes one filled cell, as a DataTable's inline edit does; used when `onFill` is left out.",
+              "name": "onCellEdit",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, columnId: string, value: DataGridValue) => void | Promise<void>"
+            }
+          ],
+          "name": "TamoCollectionTools",
+          "props": [
+            {
+              "description": "The engine Tamo filters, sorts, summarises and fills.",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "description": "The records' name (\"Orders\"), for the popover's title.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "Tamo on a table: filter and sort in words, summarise the selected rows, fill a column, each previewed before it applies.",
+  "file": "components/tamo-collection-tools.json",
+  "guidance": {
+    "rtl": "Mirrors in Arabic; Tamo's mark keeps its shape, and Arabic drafts keep their direction.",
+    "what": "Part of the Ask Tamo layer: the design system draws it, and the AI module fills it.",
+    "when": "Wherever Tamo saves real work: text, tables, forms, dates, never on passwords, money or numbers."
+  },
+  "imports": {
+    "react": "import { TamoCollectionTools } from \"@stackra/ui/react\";"
+  },
+  "key": "free/tamo-collection-tools",
+  "keywords": ["ai", "tamo", "table", "summarise", "fill column", "filter in words"],
+  "name": "TamoCollectionTools",
+  "parts": ["TamoCollectionTools"],
+  "platforms": ["react"],
+  "related": ["free/data-table", "free/data-view"],
+  "slug": "tamo-collection-tools",
+  "status": "new",
+  "title": "Tamo collection tools",
+  "tokens": ["color.tamo-glow-mid", "color.surface"]
+}

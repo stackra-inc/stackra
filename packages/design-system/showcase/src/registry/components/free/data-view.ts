@@ -3,7 +3,7 @@
  * Purpose: the registry entry of `free/data-view` (Data view).
  * Boundary: data only; its words live in `assets/lang/{en,ar}/showcase.json`, its API in the generated `api/`.
  * Runtime: isomorphic
- * Governing contract: showcase redesign spec (2026-10-27) section 2.1; data-collection plan (owner, 2026-10-29).
+ * Governing contract: showcase redesign spec (2026-10-27) section 2.1; data-collection plan (owner, 2026-10-29); STA-3297 (the saved views folder feeds the API).
  */
 import type { ComponentEntry } from "#src/types/component-entry.type";
 
@@ -15,6 +15,8 @@ export const FREE_DATA_VIEW: ComponentEntry = {
   platforms: ["react", "native"],
   packageName: "@stackra/ui",
   exportName: "DataView",
+  // the saved views have their own folder (shared with data-table)
+  folders: ["data-view", "saved-views"],
   parts: ["DataView", "SavedViews"],
   hero: {},
   examples: [

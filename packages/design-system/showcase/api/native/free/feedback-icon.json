@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4fd3ef2ce86814e2",
+    "hash": "d812b64603aac2f4",
     "propsFiles": ["ui/src/native/feedback-icon/feedback-icon.props.ts"]
   },
   "importLine": "import { FeedbackIcon } from \"@stackra/ui/native\";",
@@ -14,7 +14,7 @@
           "name": "tone",
           "required": true,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "The caller's icon: a name or an element. Left out, the tone's icon is drawn.",

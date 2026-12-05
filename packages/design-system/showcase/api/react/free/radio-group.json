@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ed7f93eb78169089",
+    "hash": "952c3b05fa44fc50",
     "heroDoc": "vendor/heroui/react/radio-group.json",
     "propsFiles": ["ui/src/react/radio-group/radio-group.props.ts"]
   },
@@ -68,7 +68,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",

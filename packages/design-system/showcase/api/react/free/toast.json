@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "39e68405583e0ee8",
+    "hash": "ad516d1c890c7361",
     "heroDoc": "vendor/heroui/react/toast.json",
     "propsFiles": [
       "ui/src/react/toast/toast-item.props.ts",
@@ -13,6 +13,10 @@
   "parts": [
     {
       "name": "toast",
+      "props": []
+    },
+    {
+      "name": "toast.Item",
       "props": [
         {
           "description": "The queued toast to draw, with its content as `toast()` stored it.",
@@ -34,20 +38,12 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"alert\" | \"bar\" | \"flip-bar\" | \"bubble\""
+          "type": "\"bar\" | \"alert\" | \"flip-bar\" | \"bubble\""
         }
       ]
     },
     {
-      "name": "toast.Item",
-      "props": []
-    },
-    {
       "name": "toast.Provider",
-      "props": []
-    },
-    {
-      "name": "ToastProvider",
       "props": [
         {
           "description": "The accessible name of every toast's dismiss button in the app's language, for example \"Dismiss notification\".",
@@ -62,7 +58,7 @@
           "name": "position",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\""
+          "type": "\"bottom\" | \"top\""
         },
         {
           "default": "center",
@@ -70,7 +66,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\" | \"full\""
+          "type": "\"start\" | \"center\" | \"end\" | \"full\""
         },
         {
           "default": "alert",
@@ -78,7 +74,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"alert\" | \"bar\" | \"flip-bar\" | \"bubble\""
+          "type": "\"bar\" | \"alert\" | \"flip-bar\" | \"bubble\""
         },
         {
           "default": "12",

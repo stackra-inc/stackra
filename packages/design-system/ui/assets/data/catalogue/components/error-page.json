@@ -1,0 +1,341 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/error-page/error-page.props.ts"]
+      },
+      "importLine": "import { ErrorPage } from \"@stackra/ui/native\";",
+      "key": "free/error-page",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Tries again. Given, a retry button is drawn first among the actions; while the returned promise is pending the\nbutton shows a spinner and refuses presses, so a slow reload is not sent twice.",
+              "name": "onRetry",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void | Promise<unknown>"
+            }
+          ],
+          "name": "ErrorPage",
+          "props": [
+            {
+              "description": "Which failure: `forbidden`, `not-found`, `server-error` or `offline`.",
+              "name": "preset",
+              "required": true,
+              "source": "stackra",
+              "type": "\"forbidden\" | \"not-found\" | \"server-error\" | \"offline\""
+            },
+            {
+              "description": "The heading, in place of the preset's own.",
+              "name": "title",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The thrown value; its message shows as details outside production, as `ErrorState` decides.",
+              "name": "error",
+              "required": false,
+              "source": "stackra",
+              "type": "unknown"
+            },
+            {
+              "description": "Whether the error's message is shown; see `ErrorStateContractProps.isMessageShown`.",
+              "name": "isMessageShown",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the catalogue's \"Try again\"",
+              "description": "The retry button's label; defaults to the catalogue's \"Try again\".",
+              "name": "retryLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "An icon in place of the reason's or kind's own, or `false` for none.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "false | IconSlot"
+            },
+            {
+              "description": "Buttons or links for the reader's next step, drawn under the description in a wrapping row.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "One or two sentences: why it is so, and what to do next.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The title's place in the document outline, 1 to 6, so the page keeps one outline wherever this sits.",
+              "name": "headingLevel",
+              "required": false,
+              "source": "stackra",
+              "type": "2 | 6 | 1 | 3 | 4 | 5"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/error-page/error-page.props.ts"]
+      },
+      "importLine": "import { ErrorPage } from \"@stackra/ui/react\";",
+      "key": "free/error-page",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Tries again. Given, a retry button is drawn first among the actions; while the returned promise is pending the\nbutton shows a spinner and refuses presses, so a slow reload is not sent twice.",
+              "name": "onRetry",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void | Promise<unknown>"
+            }
+          ],
+          "name": "ErrorPage",
+          "props": [
+            {
+              "description": "Which failure: `forbidden`, `not-found`, `server-error` or `offline`.",
+              "name": "preset",
+              "required": true,
+              "source": "stackra",
+              "type": "\"forbidden\" | \"not-found\" | \"server-error\" | \"offline\""
+            },
+            {
+              "description": "The heading, in place of the preset's own.",
+              "name": "title",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The thrown value; its message shows as details outside production, as `ErrorState` decides.",
+              "name": "error",
+              "required": false,
+              "source": "stackra",
+              "type": "unknown"
+            },
+            {
+              "description": "Whether the error's message is shown; see `ErrorStateContractProps.isMessageShown`.",
+              "name": "isMessageShown",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the catalogue's \"Try again\"",
+              "description": "The retry button's label; defaults to the catalogue's \"Try again\".",
+              "name": "retryLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "An icon in place of the reason's or kind's own, or `false` for none.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "false | IconSlot"
+            },
+            {
+              "description": "Buttons or links for the reader's next step, drawn under the description in a wrapping row.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "One or two sentences: why it is so, and what to do next.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The title's place in the document outline, 1 to 6, so the page keeps one outline wherever this sits.",
+              "name": "headingLevel",
+              "required": false,
+              "source": "stackra",
+              "type": "2 | 6 | 1 | 3 | 4 | 5"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "feedback_and_status",
+  "description": "Ready-made 403, 404, 500 and offline pages with a pending retry.",
+  "file": "components/error-page.json",
+  "guidance": {
+    "rtl": "Text and actions follow the reading direction; codes stay Latin.",
+    "what": "Ready-made error pages.",
+    "when": "Use it for routes that fail as a whole."
+  },
+  "imports": {
+    "native": "import { ErrorPage } from \"@stackra/ui/native\";",
+    "react": "import { ErrorPage } from \"@stackra/ui/react\";"
+  },
+  "key": "free/error-page",
+  "keywords": ["404", "403", "500", "offline", "not found", "forbidden"],
+  "name": "ErrorPage",
+  "parts": ["ErrorPage"],
+  "platforms": ["react", "native"],
+  "related": ["free/error-state", "free/empty-state", "free/page-skeleton"],
+  "slug": "error-page",
+  "title": "Error page",
+  "tokens": ["color.danger", "color.muted", "radius.base"]
+}

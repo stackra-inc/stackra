@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "580f567a1f95a53b",
+    "hash": "2dce53e5d672a225",
     "propsFiles": ["ui/src/native/entity-picker/entity-picker.props.ts"]
   },
   "importLine": "import { EntityPicker } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
       "name": "EntityPicker",
       "props": [
         {
+          "default": "This",
           "description": "One record at a time. This is the default.",
           "name": "selectionMode",
           "required": false,
@@ -61,6 +62,7 @@
           "type": "boolean"
         },
         {
+          "default": "250",
           "description": "How long, in milliseconds, the user must stop typing before a search starts. Defaults to 250.",
           "name": "debounceMs",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ee888eb041cd29f8",
+    "hash": "df2bf87bda3cb39a",
     "propsFiles": ["ui/src/react/loading-overlay/loading-overlay.props.ts"]
   },
   "importLine": "import { LoadingOverlay } from \"@stackra/ui/react\";",
@@ -24,6 +24,7 @@
           "type": "boolean"
         },
         {
+          "default": "the catalogue's \"Loading…\"",
           "description": "What is happening, for example \"Saving the price list…\"; defaults to the catalogue's \"Loading…\".",
           "name": "message",
           "required": false,

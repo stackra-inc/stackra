@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2cdbffb7d481d58b",
+    "hash": "08d46e3c381a5481",
     "propsFiles": ["ui/src/native/calendar/calendar.props.ts"]
   },
   "importLine": "import { Calendar } from \"@stackra/ui/native\";",
@@ -54,6 +54,7 @@
           "type": "(date: CalendarDate) => boolean"
         },
         {
+          "default": "gregory",
           "description": "The calendar the grid is shown in; defaults to `gregory`. The value stays Gregorian.",
           "name": "calendar",
           "required": false,

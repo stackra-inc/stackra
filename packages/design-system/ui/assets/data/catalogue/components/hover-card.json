@@ -1,0 +1,174 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/hover-card/hover-card.props.ts"]
+      },
+      "importLine": "import { HoverCard } from \"@stackra/ui/native\";",
+      "key": "free/hover-card",
+      "parts": [
+        {
+          "name": "HoverCard",
+          "props": [
+            {
+              "description": "The element previewed, usually a link or a name.",
+              "name": "trigger",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
+            },
+            {
+              "description": "The card's content.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The card's accessible name, such as \"Profile preview\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "500",
+              "description": "Milliseconds of hover before the card opens (web); 500 by default.",
+              "name": "openDelay",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "200",
+              "description": "Milliseconds after the pointer leaves before it closes (web); 200 by default.",
+              "name": "closeDelay",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
+            },
+            {
+              "default": "center",
+              "description": "Where along that side it lines up with the trigger. Defaults to `center`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/hover-card/hover-card.props.ts"]
+      },
+      "importLine": "import { HoverCard } from \"@stackra/ui/react\";",
+      "key": "free/hover-card",
+      "parts": [
+        {
+          "name": "HoverCard",
+          "props": [
+            {
+              "description": "The element previewed, usually a link or a name.",
+              "name": "trigger",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
+            },
+            {
+              "description": "The card's content.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The card's accessible name, such as \"Profile preview\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "500",
+              "description": "Milliseconds of hover before the card opens (web); 500 by default.",
+              "name": "openDelay",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "200",
+              "description": "Milliseconds after the pointer leaves before it closes (web); 200 by default.",
+              "name": "closeDelay",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
+            },
+            {
+              "default": "center",
+              "description": "Where along that side it lines up with the trigger. Defaults to `center`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "overlays",
+  "description": "Preview a person, an order or a link without leaving the page; on a phone, a press opens it.",
+  "file": "components/hover-card.json",
+  "guidance": {
+    "rtl": "The card opens toward the end and its content aligns to the start.",
+    "what": "A small card that previews what a link points to.",
+    "when": "Use it to give context to mentions, references and IDs."
+  },
+  "imports": {
+    "native": "import { HoverCard } from \"@stackra/ui/native\";",
+    "react": "import { HoverCard } from \"@stackra/ui/react\";"
+  },
+  "key": "free/hover-card",
+  "keywords": ["hover card", "preview", "profile card", "peek", "popover"],
+  "name": "HoverCard",
+  "parts": ["HoverCard"],
+  "platforms": ["react", "native"],
+  "related": ["free/popover", "free/tooltip", "free/avatar"],
+  "slug": "hover-card",
+  "status": "new",
+  "title": "Hover card",
+  "tokens": ["color.overlay", "shadow.overlay", "radius.lg"]
+}

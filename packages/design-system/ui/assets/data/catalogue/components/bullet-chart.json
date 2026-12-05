@@ -1,0 +1,128 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/bullet-chart/bullet-chart.props.ts"]
+      },
+      "importLine": "import { BulletChart } from \"@stackra/ui/native\";",
+      "key": "free/bullet-chart",
+      "parts": [
+        {
+          "name": "BulletChart",
+          "props": [
+            {
+              "description": "The measures, one row each, top to bottom.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly BulletItem[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Quarter targets\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How values are written.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The value bars' colour; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/bullet-chart/bullet-chart.props.ts"]
+      },
+      "importLine": "import { BulletChart } from \"@stackra/ui/react\";",
+      "key": "free/bullet-chart",
+      "parts": [
+        {
+          "name": "BulletChart",
+          "props": [
+            {
+              "description": "The measures, one row each, top to bottom.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly BulletItem[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Quarter targets\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How values are written.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "the first step of the accent ramp",
+              "description": "The value bars' colour; the first step of the accent ramp by default.",
+              "name": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Track each measure against its target and bands, in one compact row.",
+  "file": "components/bullet-chart.json",
+  "guidance": {
+    "rtl": "The scale grows from the right in Arabic; the value sits at the left end.",
+    "what": "A row per measure with its value bar, target tick and qualitative bands.",
+    "when": "Use it on dashboards where a gauge would take too much room: sales goals, sign-ups, satisfaction."
+  },
+  "imports": {
+    "native": "import { BulletChart } from \"@stackra/ui/native\";",
+    "react": "import { BulletChart } from \"@stackra/ui/react\";"
+  },
+  "key": "free/bullet-chart",
+  "keywords": ["bullet", "target", "goal", "progress", "kpi"],
+  "name": "BulletChart",
+  "parts": ["BulletChart"],
+  "platforms": ["react", "native"],
+  "related": ["free/funnel-chart", "free/stacked-meter", "free/range-bar-chart"],
+  "slug": "bullet-chart",
+  "status": "new",
+  "title": "Bullet chart",
+  "tokens": ["color.chart-ramp-1", "color.muted", "color.surface"]
+}

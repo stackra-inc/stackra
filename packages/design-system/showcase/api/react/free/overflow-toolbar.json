@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9e957f2b9dd11dfc",
+    "hash": "57dd52d1af2f71e1",
     "heroDoc": "vendor/heroui/react/toolbar.json",
     "propsFiles": ["ui/src/react/overflow-toolbar/overflow-toolbar.props.ts"]
   },
@@ -48,7 +48,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "md",

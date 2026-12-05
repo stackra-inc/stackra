@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "276010f2a2f7888a",
+    "hash": "bec6cfe426455850",
     "propsFiles": ["ui/src/react/kpi/kpi.props.ts", "ui/src/react/kpi/trend-chip.props.ts"]
   },
   "importLine": "import { Kpi } from \"@stackra/ui/react\";",
@@ -61,6 +61,7 @@
           "type": "number"
         },
         {
+          "default": "up",
           "description": "The direction that is better for the trend's colour; `up` by default.",
           "name": "better",
           "required": false,
@@ -89,6 +90,7 @@
           "type": "number"
         },
         {
+          "default": "\"Open Revenue\"",
           "description": "The drill-down button's description (\"Open Revenue\" by default); its name is what the tile shows.",
           "name": "pressLabel",
           "required": false,
@@ -108,6 +110,7 @@
       "name": "TrendChip",
       "props": [
         {
+          "default": "The change : 0.12 is up 12%, -0.05 down 5%, 0 flat",
           "description": "The change, as a fraction by default: 0.12 is up 12%, -0.05 down 5%, 0 flat.",
           "name": "value",
           "required": true,
@@ -115,6 +118,7 @@
           "type": "number"
         },
         {
+          "default": "up",
           "description": "The direction that is better; `up` by default. A rise in refunds is then bad.",
           "name": "better",
           "required": false,
@@ -122,6 +126,7 @@
           "type": "\"down\" | \"up\""
         },
         {
+          "default": "a signed percent with up to one decimal",
           "description": "How the change is written; a signed percent with up to one decimal by default.",
           "name": "format",
           "required": false,

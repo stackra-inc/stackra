@@ -1,0 +1,107 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/highlight/highlight.props.ts"]
+      },
+      "importLine": "import { Highlight } from \"@stackra/ui/native\";",
+      "key": "free/highlight",
+      "parts": [
+        {
+          "name": "Highlight",
+          "props": [
+            {
+              "description": "The text to search and mark.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The search, or several terms; empty highlights nothing.",
+              "name": "query",
+              "required": true,
+              "source": "stackra",
+              "type": "string | readonly string[]"
+            },
+            {
+              "description": "Styles the text.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/highlight/highlight.props.ts"]
+      },
+      "importLine": "import { Highlight } from \"@stackra/ui/react\";",
+      "key": "free/highlight",
+      "parts": [
+        {
+          "name": "Highlight",
+          "props": [
+            {
+              "description": "The text to search and mark.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The search, or several terms; empty highlights nothing.",
+              "name": "query",
+              "required": true,
+              "source": "stackra",
+              "type": "string | readonly string[]"
+            },
+            {
+              "description": "Styles the text.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "Marks search terms in a text, ignoring case, Arabic diacritics and letter variants.",
+  "file": "components/highlight.json",
+  "guidance": {
+    "rtl": "Arabic letters stay joined across a mark's edges, and vowel marks stay on their letters.",
+    "what": "A text with its search terms marked.",
+    "when": "Use it in search results, filtered lists and command palettes."
+  },
+  "imports": {
+    "native": "import { Highlight } from \"@stackra/ui/native\";",
+    "react": "import { Highlight } from \"@stackra/ui/react\";"
+  },
+  "key": "free/highlight",
+  "keywords": [
+    "highlight",
+    "search match",
+    "mark",
+    "find",
+    "arabic search",
+    "diacritics",
+    "search",
+    "match"
+  ],
+  "name": "Highlight",
+  "parts": ["Highlight"],
+  "platforms": ["react", "native"],
+  "related": ["free/search-field", "free/command-palette", "free/list"],
+  "slug": "highlight",
+  "status": "new",
+  "title": "Highlight",
+  "tokens": ["color.warning"]
+}

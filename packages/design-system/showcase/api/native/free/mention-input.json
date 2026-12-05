@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2cd4838ccfb3a766",
+    "hash": "66de992038b6a92b",
     "propsFiles": ["ui/src/native/mention-input/mention-input.props.ts"]
   },
   "importLine": "import { MentionInput } from \"@stackra/ui/native\";",
@@ -40,6 +40,7 @@
           "type": "string"
         },
         {
+          "default": "3",
           "description": "The number of lines the box shows. Defaults to 3.",
           "name": "rows",
           "required": false,
@@ -47,6 +48,7 @@
           "type": "number"
         },
         {
+          "default": "6",
           "description": "How many people the list shows at most. Defaults to 6.",
           "name": "maxSuggestions",
           "required": false,

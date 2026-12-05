@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a77e9f0b6d82cd6e",
+    "hash": "2e6b63361eca76be",
     "propsFiles": ["ui/src/native/glass/glass-surface.props.ts"]
   },
   "importLine": "import { GlassSurface } from \"@stackra/ui/native\";",
@@ -14,7 +14,7 @@
           "name": "material",
           "required": true,
           "source": "stackra",
-          "type": "\"menu\" | \"popover\" | \"command\" | \"sheet\" | \"sidebar\" | \"toolbar\" | \"tooltip\" | \"card\" | \"nav-bar\" | \"tab-bar\" | \"modal\" | \"toast\" | \"action-bar\" | \"fab\" | \"segmented-track\" | \"search-in-bar\" | \"media-controls\""
+          "type": "\"popover\" | \"nav-bar\" | \"tab-bar\" | \"sidebar\" | \"toolbar\" | \"sheet\" | \"modal\" | \"menu\" | \"tooltip\" | \"toast\" | \"command\" | \"card\" | \"action-bar\" | \"fab\" | \"segmented-track\" | \"search-in-bar\" | \"media-controls\""
         },
         {
           "description": "Clear glass only: the surface holds a label, so its dim is at least 0.55 (0.50 for glyphs alone).",

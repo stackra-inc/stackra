@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3ab76e5193200889",
+    "hash": "8d33465b1453c823",
     "heroDoc": "vendor/heroui/react/calendar.json",
     "propsFiles": ["ui/src/react/calendar/calendar.props.ts"]
   },
@@ -55,6 +55,7 @@
           "type": "(date: CalendarDate) => boolean"
         },
         {
+          "default": "gregory",
           "description": "The calendar the grid is shown in; defaults to `gregory`. The value stays Gregorian.",
           "name": "calendar",
           "required": false,

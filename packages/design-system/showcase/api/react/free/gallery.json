@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f2ef3b764ba0f3b2",
+    "hash": "862af307370ded15",
     "propsFiles": ["ui/src/react/gallery/gallery.props.ts"]
   },
   "importLine": "import { Gallery } from \"@stackra/ui/react\";",
@@ -41,6 +41,7 @@
           "type": "\"grid\" | \"masonry\""
         },
         {
+          "default": "3",
           "description": "The number of columns; defaults to 3 (2 on a narrow web screen).",
           "name": "columns",
           "required": false,
@@ -48,6 +49,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "True (the default): pressing a picture opens it in the Lightbox.",
           "name": "hasLightbox",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7d3069efd32af697",
+    "hash": "8c8b2bdd955e073a",
     "propsFiles": ["ui/src/react/blueprint-section/blueprint-section.props.ts"]
   },
   "importLine": "import { BlueprintSection } from \"@stackra/ui/react\";",
@@ -31,6 +31,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "true",
           "description": "Draws the `+` marks at the two top corners. Defaults to true.",
           "name": "hasMarks",
           "required": false,

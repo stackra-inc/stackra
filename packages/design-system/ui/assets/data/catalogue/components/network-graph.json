@@ -1,0 +1,161 @@
+{
+  "advanced": true,
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/network-graph/network-graph.props.ts"]
+      },
+      "importLine": "import { NetworkGraph } from \"@stackra/ui/native\";",
+      "key": "free/network-graph",
+      "parts": [
+        {
+          "name": "NetworkGraph",
+          "props": [
+            {
+              "description": "The nodes to draw.",
+              "name": "nodes",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly NetworkNode[]"
+            },
+            {
+              "description": "The links; links to unknown nodes are left out.",
+              "name": "links",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly NetworkLink[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Who works with whom\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "accent",
+              "description": "`accent` steps (the default) or the `categorical` set, by group or node position.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "default": "320",
+              "description": "The plot's height in pixels; 320 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/network-graph/network-graph.props.ts"]
+      },
+      "importLine": "import { NetworkGraph } from \"@stackra/ui/react\";",
+      "key": "free/network-graph",
+      "parts": [
+        {
+          "name": "NetworkGraph",
+          "props": [
+            {
+              "description": "The nodes to draw.",
+              "name": "nodes",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly NetworkNode[]"
+            },
+            {
+              "description": "The links; links to unknown nodes are left out.",
+              "name": "links",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly NetworkLink[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Who works with whom\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "accent",
+              "description": "`accent` steps (the default) or the `categorical` set, by group or node position.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "default": "320",
+              "description": "The plot's height in pixels; 320 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "See who or what is connected, and which nodes hold the network together.",
+  "file": "components/network-graph.json",
+  "guidance": {
+    "rtl": "The picture is mirrored in Arabic.",
+    "what": "A chart of nodes joined by lines, placed by a force layout.",
+    "when": "Use it for teams, service dependencies, referrals and other relationships."
+  },
+  "imports": {
+    "native": "import { NetworkGraph } from \"@stackra/ui/native\";",
+    "react": "import { NetworkGraph } from \"@stackra/ui/react\";"
+  },
+  "key": "free/network-graph",
+  "keywords": ["network", "graph", "force", "nodes", "links", "relationships"],
+  "name": "NetworkGraph",
+  "parts": ["NetworkGraph"],
+  "platforms": ["react", "native"],
+  "related": ["free/sankey-chart", "free/tree-diagram", "free/chord-diagram"],
+  "slug": "network-graph",
+  "status": "new",
+  "title": "Network graph",
+  "tokens": ["color.chart-ramp-1", "color.chart-ramp-5", "color.muted"]
+}

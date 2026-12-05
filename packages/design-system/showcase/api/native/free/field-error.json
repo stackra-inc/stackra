@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0ef672efe01d51ef",
+    "hash": "615a72b1b3d7e7d8",
     "propsFiles": ["ui/src/native/field-error/field-error.props.ts"]
   },
   "importLine": "import { FieldError } from \"@stackra/ui/native\";",
@@ -42,7 +42,7 @@
           "name": "classNames",
           "required": false,
           "source": "heroui",
-          "type": "ElementSlots<\"base\" | \"text\" | \"container\">"
+          "type": "ElementSlots<\"container\" | \"base\" | \"text\">"
         },
         {
           "description": "Used to reference react managed views from native code.",
@@ -170,15 +170,15 @@
   "slots": [
     {
       "description": "",
+      "name": "container"
+    },
+    {
+      "description": "",
       "name": "base"
     },
     {
       "description": "",
       "name": "text"
-    },
-    {
-      "description": "",
-      "name": "container"
     }
   ]
 }

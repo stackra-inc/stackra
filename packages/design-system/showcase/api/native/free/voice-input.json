@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e73b6de2971de02d",
+    "hash": "c9c2184b4ce4cfb9",
     "propsFiles": ["ui/src/native/voice-input/voice-input.props.ts"]
   },
   "importLine": "import { VoiceInput } from \"@stackra/ui/native\";",
@@ -20,12 +20,13 @@
           "name": "onStateChange",
           "required": false,
           "source": "stackra",
-          "type": "(state: \"denied\" | \"error\" | \"idle\" | \"requesting\" | \"listening\" | \"processing\") => void"
+          "type": "(state: \"idle\" | \"error\" | \"denied\" | \"requesting\" | \"listening\" | \"processing\") => void"
         }
       ],
       "name": "VoiceInput",
       "props": [
         {
+          "default": "the MediaRecorder driver on web and the mock driver on native",
           "description": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",
           "name": "recorder",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "VoiceRecorderPort"
         },
         {
+          "default": "the catalogue's \"Start recording\"",
           "description": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
           "name": "label",
           "required": false,
@@ -40,6 +42,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "False to hide the status line beside the button (it is still announced). Defaults to true.",
           "name": "isStatusVisible",
           "required": false,

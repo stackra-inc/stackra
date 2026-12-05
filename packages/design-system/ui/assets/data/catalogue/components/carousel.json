@@ -1,0 +1,162 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/carousel/carousel.props.ts"]
+      },
+      "importLine": "import { Carousel } from \"@stackra/ui/native\";",
+      "key": "free/carousel",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the index of the slide in view.",
+              "name": "onIndexChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(index: number) => void"
+            }
+          ],
+          "name": "Carousel",
+          "props": [
+            {
+              "description": "The slides, one element each.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ReactNode[]"
+            },
+            {
+              "description": "The carousel's accessible name, such as \"Featured products\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true",
+              "description": "Shows the page dots; on by default.",
+              "name": "showDots",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the previous and next buttons; on by default.",
+              "name": "showArrows",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Image URLs, one per slide; given, a strip of thumbnails to press replaces the page dots.",
+              "name": "thumbnails",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/carousel/carousel.props.ts"]
+      },
+      "importLine": "import { Carousel } from \"@stackra/ui/react\";",
+      "key": "free/carousel",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the index of the slide in view.",
+              "name": "onIndexChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(index: number) => void"
+            }
+          ],
+          "name": "Carousel",
+          "props": [
+            {
+              "description": "The slides, one element each.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ReactNode[]"
+            },
+            {
+              "description": "The carousel's accessible name, such as \"Featured products\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true",
+              "description": "Shows the page dots; on by default.",
+              "name": "showDots",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the previous and next buttons; on by default.",
+              "name": "showArrows",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Image URLs, one per slide; given, a strip of thumbnails to press replaces the page dots.",
+              "name": "thumbnails",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "Let people swipe through offers or products one at a time, at their own pace.",
+  "file": "components/carousel.json",
+  "guidance": {
+    "rtl": "Slides run from the right in Arabic and the next arrow points left.",
+    "what": "A row of slides shown one at a time.",
+    "when": "Use it for offers, products or onboarding steps that deserve a full view each."
+  },
+  "imports": {
+    "native": "import { Carousel } from \"@stackra/ui/native\";",
+    "react": "import { Carousel } from \"@stackra/ui/react\";"
+  },
+  "key": "free/carousel",
+  "keywords": ["carousel", "slider", "slides", "gallery", "swipe", "thumbnails"],
+  "name": "Carousel",
+  "parts": ["Carousel"],
+  "platforms": ["react", "native"],
+  "related": ["free/card", "free/thumbnail", "free/gallery"],
+  "slug": "carousel",
+  "status": "new",
+  "title": "Carousel",
+  "tokens": ["color.foreground", "color.default", "radius.xl"]
+}

@@ -4,7 +4,7 @@
  *          the key hint, the `?` cheat sheet and the shortcut settings panel.
  * Boundary: data only; its words live in `assets/lang/{en,ar}/showcase.json`, its API in the generated `api/`.
  * Runtime: isomorphic
- * Governing contract: showcase redesign spec (2026-10-27) section 2.1; ADR 0508; STA-1371.
+ * Governing contract: showcase redesign spec (2026-10-27) section 2.1; ADR 0508; STA-1371; STA-3297 (the API is read from the three shortcut folders).
  */
 import type { ComponentEntry } from "#src/types/component-entry.type";
 
@@ -16,6 +16,8 @@ export const FREE_KEYBOARD_SHORTCUTS: ComponentEntry = {
   platforms: ["react"],
   packageName: "@stackra/ui",
   exportName: "ShortcutCheatSheet",
+  // one folder per part
+  folders: ["shortcut-cheat-sheet", "shortcut-hint", "shortcut-settings-panel"],
   parts: ["ShortcutCheatSheet", "ShortcutHint", "ShortcutSettingsPanel"],
   hero: {
     react: {

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9e6d6129c608e68f",
+    "hash": "390ae25d3d89868e",
     "propsFiles": ["ui/src/native/truncate/truncate.props.ts"]
   },
   "importLine": "import { Truncate } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "string"
         },
         {
+          "default": "3",
           "description": "How many lines show while closed; defaults to 3.",
           "name": "lines",
           "required": false,
@@ -24,11 +25,12 @@
           "type": "number"
         },
         {
+          "default": "expand",
           "description": "`expand` (the default) adds Show more and Show less; `tooltip` shows the whole text on hover and focus (web; native expands).",
           "name": "mode",
           "required": false,
           "source": "stackra",
-          "type": "\"expand\" | \"tooltip\""
+          "type": "\"tooltip\" | \"expand\""
         },
         {
           "description": "The starting state, for an uncontrolled expand.",

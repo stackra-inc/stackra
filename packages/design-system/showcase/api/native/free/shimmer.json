@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5abd2f68688b167c",
+    "hash": "09c851b99309135e",
     "propsFiles": ["ui/src/native/shimmer/shimmer.props.ts"]
   },
   "importLine": "import { Shimmer } from \"@stackra/ui/native\";",
@@ -10,6 +10,7 @@
       "name": "Shimmer",
       "props": [
         {
+          "default": "text",
           "description": "`text` (the default) shimmers the words; `block` draws placeholder lines.",
           "name": "kind",
           "required": false,
@@ -17,6 +18,7 @@
           "type": "\"text\" | \"block\""
         },
         {
+          "default": "\"Thinking…\"",
           "description": "The words of the text kind, and the loading region's name for the block kind. Defaults to \"Thinking…\".",
           "name": "children",
           "required": false,
@@ -24,6 +26,7 @@
           "type": "string"
         },
         {
+          "default": "3",
           "description": "How many placeholder lines the block kind draws; defaults to 3.",
           "name": "lines",
           "required": false,

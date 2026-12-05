@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8b7906f924c87bfe",
+    "hash": "8ec0838e439887ca",
     "propsFiles": ["ui/src/native/stacked-meter/stacked-meter.props.ts"]
   },
   "importLine": "import { StackedMeter } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "the segments' sum (a full bar)",
           "description": "The whole; the segments' sum by default (a full bar).",
           "name": "max",
           "required": false,
@@ -31,6 +32,7 @@
           "type": "number"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -38,6 +40,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "accent",
           "description": "`accent` steps (the default) or the `categorical` set.",
           "name": "palette",
           "required": false,
@@ -45,6 +48,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
+          "default": "true",
           "description": "Shows the legend of parts under the bar; on by default.",
           "name": "showLegend",
           "required": false,

@@ -1,0 +1,161 @@
+{
+  "advanced": true,
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/chord-diagram/chord-diagram.props.ts"]
+      },
+      "importLine": "import { ChordDiagram } from \"@stackra/ui/native\";",
+      "key": "free/chord-diagram",
+      "parts": [
+        {
+          "name": "ChordDiagram",
+          "props": [
+            {
+              "description": "The groups round the circle, clockwise from the top.",
+              "name": "nodes",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SankeyNode[]"
+            },
+            {
+              "description": "The flows, each from one group to another; a group's arc is as long as all that leaves and reaches it.",
+              "name": "links",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SankeyLink[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Moves between plans\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "accent",
+              "description": "`accent` steps (the default) or the `categorical` set, by group position.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "default": "320",
+              "description": "The square plot's side in pixels; 320 by default.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/chord-diagram/chord-diagram.props.ts"]
+      },
+      "importLine": "import { ChordDiagram } from \"@stackra/ui/react\";",
+      "key": "free/chord-diagram",
+      "parts": [
+        {
+          "name": "ChordDiagram",
+          "props": [
+            {
+              "description": "The groups round the circle, clockwise from the top.",
+              "name": "nodes",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SankeyNode[]"
+            },
+            {
+              "description": "The flows, each from one group to another; a group's arc is as long as all that leaves and reaches it.",
+              "name": "links",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly SankeyLink[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Moves between plans\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plain numbers in the locale",
+              "description": "How values are written; plain numbers in the locale by default.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "accent",
+              "description": "`accent` steps (the default) or the `categorical` set, by group position.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "default": "320",
+              "description": "The square plot's side in pixels; 320 by default.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Show how much moves between groups, both ways, round one circle.",
+  "file": "components/chord-diagram.json",
+  "guidance": {
+    "rtl": "Like a pie, the ring reads clockwise from the top in every language.",
+    "what": "A ring of groups with ribbons between them sized by flow.",
+    "when": "Use it for plan changes, transfers between branches and trade between regions."
+  },
+  "imports": {
+    "native": "import { ChordDiagram } from \"@stackra/ui/native\";",
+    "react": "import { ChordDiagram } from \"@stackra/ui/react\";"
+  },
+  "key": "free/chord-diagram",
+  "keywords": ["chord", "flows", "circle", "migration", "between groups"],
+  "name": "ChordDiagram",
+  "parts": ["ChordDiagram"],
+  "platforms": ["react", "native"],
+  "related": ["free/sankey-chart", "free/network-graph"],
+  "slug": "chord-diagram",
+  "status": "new",
+  "title": "Chord diagram",
+  "tokens": ["color.chart-ramp-1", "color.chart-ramp-5"]
+}

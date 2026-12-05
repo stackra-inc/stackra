@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "756e4758031002c0",
+    "hash": "90a771a57046cde2",
     "propsFiles": ["ui/src/native/tamo-mark/tamo-mark.props.ts"]
   },
   "importLine": "import { TamoMark } from \"@stackra/ui/native\";",
@@ -22,9 +22,10 @@
           "name": "status",
           "required": false,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
         },
         {
+          "default": "md",
           "description": "`sm` 16, `md` 20 (the default), `lg` 28.",
           "name": "size",
           "required": false,

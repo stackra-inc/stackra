@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "be81337bf6269b2b",
+    "hash": "89087978252bf9ed",
     "heroDoc": "vendor/heroui/react/color-picker.json",
     "propsFiles": ["ui/src/react/color-picker/color-picker.props.ts"]
   },
@@ -20,6 +20,7 @@
       "name": "ColorPicker",
       "props": [
         {
+          "default": "the house set",
           "description": "Ready-made colours, as `#rrggbb`; defaults to the house set.",
           "name": "swatches",
           "required": false,

@@ -1,0 +1,190 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/model-picker/model-picker.props.ts"]
+      },
+      "importLine": "import { ModelPicker } from \"@stackra/ui/native\";",
+      "key": "free/model-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the id of the model the person picks.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "ModelPicker",
+          "props": [
+            {
+              "description": "The models offered, grouped by provider in the list.",
+              "name": "models",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly AiModel[]"
+            },
+            {
+              "description": "The picked model's id, for a controlled picker; `null` means none is picked.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "description": "The model picked at first, for an uncontrolled picker.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "default": "the catalogue's \"Model\"",
+              "description": "The field's name. Defaults to the catalogue's \"Model\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true",
+              "description": "False to hide the label (it still names the field), for a compact picker in a composer. Defaults to true.",
+              "name": "isLabelVisible",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the picker but refuse changes.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to fill the parent's width instead of the content's.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the field.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/model-picker/model-picker.props.ts"]
+      },
+      "importLine": "import { ModelPicker } from \"@stackra/ui/react\";",
+      "key": "free/model-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the id of the model the person picks.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "ModelPicker",
+          "props": [
+            {
+              "description": "The models offered, grouped by provider in the list.",
+              "name": "models",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly AiModel[]"
+            },
+            {
+              "description": "The picked model's id, for a controlled picker; `null` means none is picked.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "description": "The model picked at first, for an uncontrolled picker.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string | null"
+            },
+            {
+              "default": "the catalogue's \"Model\"",
+              "description": "The field's name. Defaults to the catalogue's \"Model\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true",
+              "description": "False to hide the label (it still names the field), for a compact picker in a composer. Defaults to true.",
+              "name": "isLabelVisible",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the picker but refuse changes.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to fill the parent's width instead of the content's.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the field.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "Picks an AI model from a list grouped by provider, with capabilities, context size and availability.",
+  "file": "components/model-picker.json",
+  "guidance": {
+    "rtl": "The list and badges read from the right; model names and sizes keep their own direction.",
+    "what": "A select whose options are AI models, with tags, context size, a New or Beta badge and a reason when disabled.",
+    "when": "In an assistant's composer or settings, where people choose which model answers."
+  },
+  "imports": {
+    "native": "import { ModelPicker } from \"@stackra/ui/native\";",
+    "react": "import { ModelPicker } from \"@stackra/ui/react\";"
+  },
+  "key": "free/model-picker",
+  "keywords": ["ai", "model", "llm", "provider", "select", "assistant"],
+  "name": "ModelPicker",
+  "parts": ["ModelPicker"],
+  "platforms": ["react", "native"],
+  "related": ["free/select", "free/ai-mark", "free/chip"],
+  "slug": "model-picker",
+  "status": "new",
+  "title": "Model picker",
+  "tokens": ["color.field", "color.accent-soft", "color.warning", "radius.field"]
+}

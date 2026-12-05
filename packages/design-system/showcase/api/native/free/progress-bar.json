@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2a0717872a9c2eac",
+    "hash": "d28b2bbb429bdac5",
     "propsFiles": ["ui/src/native/progress-bar/progress-bar.props.ts"]
   },
   "importLine": "import { ProgressBar } from \"@stackra/ui/native\";",
@@ -10,6 +10,7 @@
       "name": "ProgressBar",
       "props": [
         {
+          "default": "false",
           "description": "True to draw the label above the track, at the inline start; it names the bar either way. Defaults to false.",
           "name": "isLabelVisible",
           "required": false,
@@ -17,6 +18,7 @@
           "type": "boolean"
         },
         {
+          "default": "false",
           "description": "True to draw the value text above the track, at the inline end; an indeterminate bar has none. Defaults to false.",
           "name": "isValueVisible",
           "required": false,
@@ -31,6 +33,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The value that means nothing done yet. Defaults to 0.",
           "name": "minValue",
           "required": false,
@@ -38,6 +41,7 @@
           "type": "number"
         },
         {
+          "default": "100",
           "description": "The value that means done. Defaults to 100.",
           "name": "maxValue",
           "required": false,
@@ -58,7 +62,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "The accessible name, for example \"Uploading invoices\". Required: an unnamed progress bar is a barrier for a screen\nreader user. A bar can also show it, see `isLabelVisible`.",

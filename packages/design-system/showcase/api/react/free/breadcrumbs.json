@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8bc91a0e7c92fcc2",
+    "hash": "13e9bd2059b8d5c5",
     "heroDoc": "vendor/heroui/react/breadcrumbs.json",
     "propsFiles": ["ui/src/react/breadcrumbs/breadcrumbs.props.ts"]
   },
@@ -28,6 +28,7 @@
           "type": "readonly BreadcrumbItem[]"
         },
         {
+          "default": "the `ui` catalogue's phrase in the active locale",
           "description": "The spoken name of the trail's landmark. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "label",
           "replaces": "aria-label",

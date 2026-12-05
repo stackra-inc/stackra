@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a0e6fdb28cde12c0",
+    "hash": "4663a77ae8b57166",
     "heroDoc": "vendor/heroui/react/number-field.json",
     "propsFiles": ["ui/src/react/money-field/money-field.props.ts"]
   },
@@ -140,6 +140,7 @@
           "type": "readonly string[]"
         },
         {
+          "default": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the currency picker. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "currencyLabel",
           "required": false,
@@ -159,9 +160,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -183,6 +185,7 @@
           "type": "number"
         },
         {
+          "default": "one major unit",
           "description": "How far one stepper press moves the amount, in minor units. Defaults to one major unit.",
           "name": "step",
           "required": false,
@@ -190,6 +193,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "False to hide the increment and decrement buttons. Defaults to true.",
           "name": "hasSteppers",
           "required": false,

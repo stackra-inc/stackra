@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "59e1e2c56793605c",
+    "hash": "63927561156170df",
     "propsFiles": ["ui/src/react/waffle-chart/waffle-chart.props.ts"]
   },
   "importLine": "import { WaffleChart } from \"@stackra/ui/react\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "10",
           "description": "Squares per row; 10 by default.",
           "name": "columns",
           "required": false,
@@ -31,6 +32,7 @@
           "type": "number"
         },
         {
+          "default": "10",
           "description": "Rows of squares; 10 by default.",
           "name": "rows",
           "required": false,
@@ -38,6 +40,7 @@
           "type": "number"
         },
         {
+          "default": "the `categorical` set",
           "description": "The colours parts take by position: the `categorical` set by default, since a waffle tells parts apart by colour.",
           "name": "palette",
           "required": false,
@@ -45,18 +48,18 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
-          "description": "The rows, in reading order.",
-          "name": "data",
-          "required": true,
-          "source": "stackra",
-          "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
-        },
-        {
           "description": "The chart's accessible name and the data table's caption, such as \"Visitors, last six months\".",
           "name": "label",
           "required": true,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "The rows, in reading order.",
+          "name": "data",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
         },
         {
           "description": "The series drawn, in legend order.",
@@ -73,6 +76,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

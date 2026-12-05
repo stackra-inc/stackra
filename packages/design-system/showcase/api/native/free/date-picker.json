@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b789414f573ac569",
+    "hash": "873a6b5f8a228a5f",
     "propsFiles": ["ui/src/native/date-picker/date-picker.props.ts"]
   },
   "importLine": "import { DatePicker } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
       "name": "DatePicker",
       "props": [
         {
+          "default": "the `ui` catalogue's phrase in the active locale",
           "description": "The spoken name of the button that opens the calendar, for example \"Choose the due date\". Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "calendarButtonLabel",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "string"
         },
         {
+          "default": "gregory",
           "description": "The calendar the day is shown in: `islamic-umalqura` for the Hijri calendar a Saudi market pack sets. Defaults to\n`gregory`. The value stays a Gregorian `CalendarDate` either way.",
           "name": "calendar",
           "required": false,
@@ -47,6 +49,7 @@
           "type": "readonly (\"today\" | \"yesterday\" | \"tomorrow\" | \"in_7_days\" | \"start_of_month\" | \"end_of_month\")[]"
         },
         {
+          "default": "today",
           "description": "The day the presets count from; defaults to today.",
           "name": "today",
           "required": false,
@@ -66,9 +69,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
           "name": "isFullWidth",
           "required": false,

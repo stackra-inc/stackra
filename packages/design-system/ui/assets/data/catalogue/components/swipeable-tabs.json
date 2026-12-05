@@ -1,0 +1,475 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/swipeable-tabs/swipeable-tabs.props.ts"]
+      },
+      "importLine": "import { SwipeableTabs } from \"@stackra/ui/native\";",
+      "key": "free/swipeable-tabs",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the ids now selected each time the selection changes, in the order the items are in.",
+              "name": "onSelectionChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(keys: readonly string[]) => void"
+            },
+            {
+              "description": "Called with a closable tab's id when its close mark is pressed, or Delete is pressed on it on web.",
+              "name": "onClose",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "SwipeableTabs",
+          "props": [
+            {
+              "description": "The spoken name of the tab list, for example \"Order sections\"; name it when a page holds more than one.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "scroll",
+              "description": "What happens to tabs that do not fit the row: `scroll` (the default) scrolls the row; `menu` keeps the tabs that\nfit and lists the rest in a \"More\" menu at the end (the selected tab always stays in the row). Native always scrolls.",
+              "name": "overflow",
+              "required": false,
+              "source": "stackra",
+              "type": "\"menu\" | \"scroll\""
+            },
+            {
+              "description": "True to show every tab but refuse selecting any of them.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "primary",
+              "description": "The emphasis of the selected tab: `primary` is a raised pill, `secondary` a flat one, and `steps` plain words\njoined by arrows with the selected step in the accent (a marketing switcher, such as Action → Endpoint → Client;\nnative draws it as `secondary`). Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\" | \"steps\""
+            },
+            {
+              "description": "True while items load: the collection is busy, and shows its loading state in place of the empty one.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The items, in order. The collection never sorts or filters them: the query that fetched them did.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TabItem[]"
+            },
+            {
+              "description": "The spoken name of what loads, for example \"Loading orders\"; it is read only while `isLoading` is true.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
+              "name": "selectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The ids selected at the start, for an uncontrolled collection.",
+              "name": "defaultSelectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "What the collection shows when `items` is empty and nothing is loading, usually an `EmptyState`.",
+              "name": "emptyState",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "false : browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them all",
+              "description": "True binds Mod+1 to Mod+9 to the first nine usable tabs while the page has no overlay open (ADR 0508). Off by\ndefault: browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them\nall; turn it on for the one main tab row of a page. Native ignores it.",
+              "name": "hasNumberShortcuts",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "horizontal",
+              "description": "The axis the tabs run along. Defaults to `horizontal`; native has no vertical tabs and reads it as horizontal.",
+              "name": "orientation",
+              "required": false,
+              "source": "stackra",
+              "type": "\"horizontal\" | \"vertical\""
+            },
+            {
+              "description": "Animation configuration for tabs\n- `\"disable-all\"`: Disable all animations including children (cascades down to all child components)\n- `undefined`: Use default animations",
+              "name": "animation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"disable-all\""
+            },
+            {
+              "description": "",
+              "name": "asChild",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "Additional CSS classes for the root element",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "heroui",
+              "type": "Ref<View>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/swipeable-tabs/swipeable-tabs.props.ts"]
+      },
+      "importLine": "import { SwipeableTabs } from \"@stackra/ui/react\";",
+      "key": "free/swipeable-tabs",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the ids now selected each time the selection changes, in the order the items are in.",
+              "name": "onSelectionChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(keys: readonly string[]) => void"
+            },
+            {
+              "description": "Called with a closable tab's id when its close mark is pressed, or Delete is pressed on it on web.",
+              "name": "onClose",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            }
+          ],
+          "name": "SwipeableTabs",
+          "props": [
+            {
+              "description": "The spoken name of the tab list, for example \"Order sections\"; name it when a page holds more than one.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "scroll",
+              "description": "What happens to tabs that do not fit the row: `scroll` (the default) scrolls the row; `menu` keeps the tabs that\nfit and lists the rest in a \"More\" menu at the end (the selected tab always stays in the row). Native always scrolls.",
+              "name": "overflow",
+              "required": false,
+              "source": "stackra",
+              "type": "\"menu\" | \"scroll\""
+            },
+            {
+              "description": "True to show every tab but refuse selecting any of them.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "primary",
+              "description": "The emphasis of the selected tab: `primary` is a raised pill, `secondary` a flat one, and `steps` plain words\njoined by arrows with the selected step in the accent (a marketing switcher, such as Action → Endpoint → Client;\nnative draws it as `secondary`). Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\" | \"steps\""
+            },
+            {
+              "description": "True while items load: the collection is busy, and shows its loading state in place of the empty one.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The items, in order. The collection never sorts or filters them: the query that fetched them did.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TabItem[]"
+            },
+            {
+              "description": "The spoken name of what loads, for example \"Loading orders\"; it is read only while `isLoading` is true.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
+              "name": "selectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The ids selected at the start, for an uncontrolled collection.",
+              "name": "defaultSelectedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "What the collection shows when `items` is empty and nothing is loading, usually an `EmptyState`.",
+              "name": "emptyState",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "false : browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them all",
+              "description": "True binds Mod+1 to Mod+9 to the first nine usable tabs while the page has no overlay open (ADR 0508). Off by\ndefault: browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them\nall; turn it on for the one main tab row of a page. Native ignores it.",
+              "name": "hasNumberShortcuts",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "'react-aria-Tabs'",
+              "description": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that describes the object.",
+              "name": "aria-describedby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that provide a detailed, extended description for the\nobject.",
+              "name": "aria-details",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Defines a string value that labels the current element.",
+              "name": "aria-label",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Identifies the element (or elements) that labels the current element.",
+              "name": "aria-labelledby",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "The element's unique identifier. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/id).",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "default": "'automatic'",
+              "description": "Whether tabs are activated automatically on focus or manually.",
+              "name": "keyboardActivation",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"manual\" | \"automatic\""
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "Overrides the default DOM element with a custom render function.\nThis allows rendering existing components with built-in styles and behaviors\nsuch as router links, animation libraries, and pre-styled components.\n\nRequirements:\n\n- You must render the expected element type (e.g. if `<button>` is expected, you cannot render an\n  `<a>`).\n- Only a single root DOM element can be rendered (no fragments).\n- You must pass through props and ref to the underlying DOM element, merging with your own prop\n  as appropriate.",
+              "name": "render",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMRenderFunction<\"div\", TabsRenderProps>"
+            },
+            {
+              "description": "A slot name for the component. Slots allow the component to receive props from a parent\ncomponent. An explicit `null` value indicates that the local props completely override all\nprops received from a parent.",
+              "name": "slot",
+              "required": false,
+              "source": "react-aria",
+              "type": "string | null"
+            },
+            {
+              "description": "The inline [style](https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/style) for the\nelement. A function may be provided to compute the style based on component state.",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "StyleOrFunction<TabsRenderProps>"
+            },
+            {
+              "description": "",
+              "name": "...Attributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "Attributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...GlobalDOMEvents",
+              "required": false,
+              "source": "react-aria",
+              "type": "GlobalDOMEvents"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "navigation",
+  "description": "Tabs whose panels also change with a swipe.",
+  "file": "components/swipeable-tabs.json",
+  "guidance": {
+    "rtl": "Tabs run from the right and the swipe follows Arabic order.",
+    "what": "Tabs with swipeable panels.",
+    "when": "Use it for sections of one screen that people browse in turn."
+  },
+  "imports": {
+    "native": "import { SwipeableTabs } from \"@stackra/ui/native\";",
+    "react": "import { SwipeableTabs } from \"@stackra/ui/react\";"
+  },
+  "key": "free/swipeable-tabs",
+  "keywords": ["tabs", "swipe", "pager", "carousel"],
+  "name": "SwipeableTabs",
+  "parts": ["SwipeableTabs"],
+  "platforms": ["react", "native"],
+  "related": ["free/tabs", "free/morph-tabs"],
+  "slug": "swipeable-tabs",
+  "status": "new",
+  "title": "Swipeable tabs",
+  "tokens": ["color.accent", "motion.duration"]
+}

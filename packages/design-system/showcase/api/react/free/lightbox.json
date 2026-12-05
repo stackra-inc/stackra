@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ee6e593313c2ec82",
+    "hash": "9ac06c11d5b31ad6",
     "propsFiles": ["ui/src/react/lightbox/lightbox.props.ts"]
   },
   "importLine": "import { Lightbox } from \"@stackra/ui/react\";",
@@ -40,6 +40,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The position shown first, for an uncontrolled lightbox. Defaults to 0.",
           "name": "defaultIndex",
           "required": false,
@@ -47,6 +48,7 @@
           "type": "number"
         },
         {
+          "default": "the catalogue's \"Image viewer\"",
           "description": "The viewer's accessible name, for example \"Product photos\"; defaults to the catalogue's \"Image viewer\".",
           "name": "label",
           "required": false,

@@ -13,7 +13,11 @@ import type { ChartEmphasis } from "#contracts/types/chart-emphasis.type";
 
 /** Props shared by the web and native `BarChart`. */
 export interface BarChartContractProps extends CartesianChartContractProps {
-  /** `vertical` columns stand on the category axis (the default); `horizontal` bars lie along it. */
+  /**
+   * `vertical` columns stand on the category axis (the default); `horizontal` bars lie along it.
+   *
+   * @default vertical
+   */
   readonly orientation?: Orientation | undefined;
   /** Orders the categories: largest first, smallest first, or by label; the rows' own order by default. */
   readonly sort?: ChartSort | undefined;

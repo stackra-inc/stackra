@@ -1,0 +1,232 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/navigation-list/navigation-list.props.ts"]
+      },
+      "importLine": "import { NavigationList } from \"@stackra/ui/native\";",
+      "key": "free/navigation-list",
+      "parts": [
+        {
+          "name": "NavigationList",
+          "props": [
+            {
+              "description": "The places, in order; groups and nesting come from each item's `children`.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly NavigationItem[]"
+            },
+            {
+              "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+              "name": "label",
+              "replaces": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/navigation-list/navigation-list.props.ts"]
+      },
+      "importLine": "import { NavigationList } from \"@stackra/ui/react\";",
+      "key": "free/navigation-list",
+      "parts": [
+        {
+          "name": "NavigationList",
+          "props": [
+            {
+              "description": "The places, in order; groups and nesting come from each item's `children`.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly NavigationItem[]"
+            },
+            {
+              "description": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
+              "name": "label",
+              "replaces": "aria-label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True for the icon rail: labels leave the sight (they stay the accessible name) and a tooltip shows each.",
+              "name": "isCompact",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "navigation",
+  "description": "A list of links to the sections of an app.",
+  "file": "components/navigation-list.json",
+  "guidance": {
+    "rtl": "Chevrons mirror; icons lead at the start.",
+    "what": "A list of links to app sections.",
+    "when": "Use it for settings menus and section indexes."
+  },
+  "imports": {
+    "native": "import { NavigationList } from \"@stackra/ui/native\";",
+    "react": "import { NavigationList } from \"@stackra/ui/react\";"
+  },
+  "key": "free/navigation-list",
+  "keywords": ["nav", "menu", "links"],
+  "name": "NavigationList",
+  "parts": ["NavigationList"],
+  "platforms": ["react", "native"],
+  "related": ["free/navigation-header", "free/sidebar", "free/link"],
+  "slug": "navigation-list",
+  "title": "Navigation list",
+  "tokens": ["color.accent", "radius.field", "motion.duration"]
+}

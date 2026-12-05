@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0b4b30c378134692",
+    "hash": "328cff4d398f4e26",
     "heroDoc": "vendor/heroui/react/date-picker.json",
     "propsFiles": [
       "ui/src/react/date-picker/date-picker.props.ts",
@@ -66,6 +66,7 @@
       "name": "DatePicker",
       "props": [
         {
+          "default": "the `ui` catalogue's phrase in the active locale",
           "description": "The spoken name of the button that opens the calendar, for example \"Choose the due date\". Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "calendarButtonLabel",
           "required": false,
@@ -73,6 +74,7 @@
           "type": "string"
         },
         {
+          "default": "gregory",
           "description": "The calendar the day is shown in: `islamic-umalqura` for the Hijri calendar a Saudi market pack sets. Defaults to\n`gregory`. The value stays a Gregorian `CalendarDate` either way.",
           "name": "calendar",
           "required": false,
@@ -87,6 +89,7 @@
           "type": "readonly (\"today\" | \"yesterday\" | \"tomorrow\" | \"in_7_days\" | \"start_of_month\" | \"end_of_month\")[]"
         },
         {
+          "default": "today",
           "description": "The day the presets count from; defaults to today.",
           "name": "today",
           "required": false,
@@ -106,9 +109,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -292,6 +296,7 @@
           "type": "string"
         },
         {
+          "default": "this is `\"day\"` for dates, and `\"minute\"` for times",
           "description": "Determines the smallest unit that is displayed in the date picker. By default, this is `\"day\"`\nfor dates, and `\"minute\"` for times.",
           "name": "granularity",
           "required": false,
@@ -307,6 +312,7 @@
           "type": "boolean"
         },
         {
+          "default": "this is determined by the user's locale",
           "description": "Whether to display the time in 12 or 24 hour format. By default, this is determined by the\nuser's locale.",
           "name": "hourCycle",
           "required": false,
@@ -326,9 +332,10 @@
           "name": "pageBehavior",
           "required": false,
           "source": "react-aria",
-          "type": "\"single\" | \"visible\""
+          "type": "\"visible\" | \"single\""
         },
         {
+          "default": "today's date at midnight",
           "description": "A placeholder date that influences the format of the placeholder shown when no value is\nselected. Defaults to today's date at midnight.",
           "name": "placeholderValue",
           "required": false,
@@ -351,6 +358,7 @@
           "type": "boolean | (() => boolean)"
         },
         {
+          "default": "this is determined by the user's locale",
           "description": "Whether to always show leading zeros in the month, day, and hour fields.\nBy default, this is determined by the user's locale.",
           "name": "shouldForceLeadingZeros",
           "required": false,

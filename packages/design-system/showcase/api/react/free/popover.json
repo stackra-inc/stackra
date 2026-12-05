@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fd8b3c99522e165d",
+    "hash": "b14f461b6cf9f13e",
     "heroDoc": "vendor/heroui/react/popover.json",
     "propsFiles": ["ui/src/react/popover/popover.props.ts"]
   },
@@ -63,6 +63,7 @@
           "type": "string"
         },
         {
+          "default": "false",
           "description": "True to draw an arrow from the content to its trigger. Defaults to false.",
           "name": "hasArrow",
           "required": false,
@@ -70,6 +71,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
           "name": "isDismissable",
           "required": false,
@@ -102,7 +104,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -110,7 +112,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -210,6 +212,7 @@
           "type": "boolean"
         },
         {
+          "default": "it will take all space up to the current viewport height",
           "description": "The maxHeight specified for the overlay element.\nBy default, it will take all space up to the current viewport height.",
           "name": "maxHeight",
           "required": false,

@@ -1,0 +1,200 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/bidi/bidi.props.ts"]
+      },
+      "importLine": "import { Bidi } from \"@stackra/ui/native\";",
+      "key": "free/bidi",
+      "parts": [
+        {
+          "name": "Bidi",
+          "props": [
+            {
+              "description": "The text to isolate, or the block's content: a SKU, a phone number, an e-mail, a Latin name in Arabic text.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "auto",
+              "description": "The direction of the content; `auto` (the default) takes it from the first strong letter.",
+              "name": "dir",
+              "required": false,
+              "source": "stackra",
+              "type": "\"ltr\" | \"rtl\" | \"auto\""
+            },
+            {
+              "default": "false",
+              "description": "True for a block that sets the direction of everything inside it (arrow keys and placement too); false (the\ndefault) for an inline run that only stops its own direction leaking into the sentence around it.",
+              "name": "isBlock",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "((false | \"\" | TextStyle | RecursiveArray<Falsy | TextStyle>) & (false | \"\" | ViewStyle | RecursiveArray<Falsy | ViewStyle>)) | null"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...TextProps",
+              "required": false,
+              "source": "heroui",
+              "type": "TextProps"
+            }
+          ]
+        },
+        {
+          "name": "useDirection",
+          "props": []
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/bidi/bidi.props.ts"]
+      },
+      "importLine": "import { Bidi } from \"@stackra/ui/react\";",
+      "key": "free/bidi",
+      "parts": [
+        {
+          "name": "Bidi",
+          "props": [
+            {
+              "description": "The text to isolate, or the block's content: a SKU, a phone number, an e-mail, a Latin name in Arabic text.",
+              "name": "children",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "auto",
+              "description": "The direction of the content; `auto` (the default) takes it from the first strong letter.",
+              "name": "dir",
+              "required": false,
+              "source": "stackra",
+              "type": "\"ltr\" | \"rtl\" | \"auto\""
+            },
+            {
+              "default": "false",
+              "description": "True for a block that sets the direction of everything inside it (arrow keys and placement too); false (the\ndefault) for an inline run that only stops its own direction leaking into the sentence around it.",
+              "name": "isBlock",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "useDirection",
+          "props": []
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "foundations",
+  "description": "A local direction override and isolation for mixed Arabic and Latin text.",
+  "file": "components/bidi.json",
+  "guidance": {
+    "rtl": "It isolates; it never overrides, so letters stay joined and in order.",
+    "what": "A wrapper that isolates or sets direction locally.",
+    "when": "Use it around Latin names, codes and numbers inside Arabic text."
+  },
+  "imports": {
+    "native": "import { Bidi } from \"@stackra/ui/native\";",
+    "react": "import { Bidi } from \"@stackra/ui/react\";"
+  },
+  "key": "free/bidi",
+  "keywords": ["rtl", "direction", "bidi", "isolate"],
+  "name": "Bidi",
+  "parts": ["Bidi", "useDirection"],
+  "platforms": ["react", "native"],
+  "related": ["free/foundations", "free/visually-hidden", "free/reveal"],
+  "slug": "bidi",
+  "title": "Bidi",
+  "tokens": ["motion.duration"]
+}

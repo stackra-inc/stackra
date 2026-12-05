@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2adc093937166e13",
+    "hash": "e28eecdd742aed00",
     "propsFiles": ["ui/src/native/message-actions/message-actions.props.ts"]
   },
   "importLine": "import { MessageActions } from \"@stackra/ui/native\";",
@@ -54,6 +54,7 @@
           "type": "null | \"down\" | \"up\""
         },
         {
+          "default": "the catalogue's \"Message actions\"",
           "description": "The row's accessible name. Defaults to the catalogue's \"Message actions\".",
           "name": "label",
           "required": false,

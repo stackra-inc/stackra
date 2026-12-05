@@ -27,7 +27,11 @@ export interface RangeBarChartContractProps {
   readonly xFormat?: Intl.DateTimeFormatOptions | undefined;
   /** How values are written. */
   readonly valueFormat?: Intl.NumberFormatOptions | undefined;
-  /** `vertical` bars stand on the category axis (the default); `horizontal` bars lie along it. */
+  /**
+   * `vertical` bars stand on the category axis (the default); `horizontal` bars lie along it.
+   *
+   * @default vertical
+   */
   readonly orientation?: Orientation | undefined;
   /** The bars' colour; the first step of the accent ramp by default. */
   readonly color?: ChartColor | undefined;

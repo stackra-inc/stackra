@@ -1,0 +1,132 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/locale-switcher/locale-switcher.props.ts"]
+      },
+      "importLine": "import { LocaleSwitcher } from \"@stackra/ui/native\";",
+      "key": "free/locale-switcher",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the locale chosen.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(locale: string) => void"
+            }
+          ],
+          "name": "LocaleSwitcher",
+          "props": [
+            {
+              "description": "The locales offered, as BCP 47 tags.",
+              "name": "locales",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The active locale.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Language\"",
+              "description": "The visible label; defaults to the `ui` catalogue's \"Language\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/locale-switcher/locale-switcher.props.ts"]
+      },
+      "importLine": "import { LocaleSwitcher } from \"@stackra/ui/react\";",
+      "key": "free/locale-switcher",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the locale chosen.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(locale: string) => void"
+            }
+          ],
+          "name": "LocaleSwitcher",
+          "props": [
+            {
+              "description": "The locales offered, as BCP 47 tags.",
+              "name": "locales",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The active locale.",
+              "name": "value",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Language\"",
+              "description": "The visible label; defaults to the `ui` catalogue's \"Language\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "navigation",
+  "description": "The app's languages, each written in itself.",
+  "file": "components/locale-switcher.json",
+  "guidance": {
+    "rtl": "Choosing Arabic flips the whole layout; each name keeps its own script.",
+    "what": "A control for the app's language.",
+    "when": "Use it in headers, settings and onboarding."
+  },
+  "imports": {
+    "native": "import { LocaleSwitcher } from \"@stackra/ui/native\";",
+    "react": "import { LocaleSwitcher } from \"@stackra/ui/react\";"
+  },
+  "key": "free/locale-switcher",
+  "keywords": ["language", "locale", "arabic", "translation"],
+  "name": "LocaleSwitcher",
+  "parts": ["LocaleSwitcher"],
+  "platforms": ["react", "native"],
+  "related": ["free/select"],
+  "slug": "locale-switcher",
+  "status": "new",
+  "title": "Language switcher",
+  "tokens": ["radius.field"]
+}

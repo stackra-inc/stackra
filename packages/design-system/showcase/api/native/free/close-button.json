@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "38201bfb4f4ad039",
+    "hash": "595ff536b933fa45",
     "heroDoc": "vendor/heroui/native/close-button.json",
     "propsFiles": ["ui/src/native/close-button/close-button.props.ts"]
   },
@@ -57,6 +57,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
           "name": "background",
           "required": false,
@@ -136,7 +137,7 @@
           "name": "variant",
           "required": false,
           "source": "heroui",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\""
+          "type": "\"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\""
         },
         {
           "description": "",

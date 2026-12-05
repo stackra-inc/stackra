@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "19ce82766749fc37",
+    "hash": "b138adb5da3f2365",
     "propsFiles": ["ui/src/react/copy-button/copy-button.props.ts"]
   },
   "importLine": "import { CopyButton } from \"@stackra/ui/react\";",
@@ -117,6 +117,7 @@
           "type": "string"
         },
         {
+          "default": "\"Copy\"",
           "description": "The accessible name before the copy, for example \"Copy order number\". Defaults to \"Copy\".",
           "name": "label",
           "required": false,
@@ -124,26 +125,12 @@
           "type": "string"
         },
         {
+          "default": "\"Copied\"",
           "description": "The name and announcement once copied. Defaults to \"Copied\".",
           "name": "copiedLabel",
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "default": "primary",
-          "description": "The emphasis and colour of the button. Defaults to `primary`.",
-          "name": "variant",
-          "required": false,
-          "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
-        },
-        {
-          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
-          "name": "isDisabled",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "default": "md",
@@ -154,19 +141,27 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
+          "description": "True to refuse presses and show the disabled style; the button leaves the tab order on web.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "default": "primary",
+          "description": "The emphasis and colour of the button. Defaults to `primary`.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+        },
+        {
           "default": "default",
           "description": "The corner: the theme's own (`default`) or a full pill (`pill`). Defaults to `default`.",
           "name": "shape",
           "required": false,
           "source": "stackra",
           "type": "\"default\" | \"pill\""
-        },
-        {
-          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
-          "name": "action",
-          "required": false,
-          "source": "stackra",
-          "type": "ShortcutAction"
         },
         {
           "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
@@ -182,6 +177,13 @@
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "The whole action: its id, words, icon, binding, handler, `when` and permission, defined once.",
+          "name": "action",
+          "required": false,
+          "source": "stackra",
+          "type": "ShortcutAction"
         },
         {
           "description": "The browsing context of the link (`_blank`); read only with `href`.",
@@ -209,7 +211,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -244,7 +246,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",

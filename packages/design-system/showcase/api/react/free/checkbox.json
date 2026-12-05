@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "451ce4b7c56aeef3",
+    "hash": "93c1da04eb54ee5e",
     "heroDoc": "vendor/heroui/react/checkbox.json",
     "propsFiles": ["ui/src/react/checkbox/checkbox.props.ts"]
   },
@@ -102,7 +102,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "True to show the dash of a parent whose children are partly checked; a press still reports the new `value`.",

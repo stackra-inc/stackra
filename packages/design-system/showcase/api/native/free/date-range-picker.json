@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a70ddf0ed6862455",
+    "hash": "e74a5e48f601e46e",
     "propsFiles": ["ui/src/native/date-range-picker/date-range-picker.props.ts"]
   },
   "importLine": "import { DateRangePicker } from \"@stackra/ui/native\";",
@@ -31,9 +31,10 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -41,6 +42,7 @@
           "type": "boolean"
         },
         {
+          "default": "every preset",
           "description": "The presets offered, in order; an empty list hides them. Defaults to every preset.",
           "name": "presets",
           "required": false,
@@ -62,6 +64,7 @@
           "type": "CalendarDate"
         },
         {
+          "default": "gregory",
           "description": "The calendar the days are shown in; defaults to `gregory`. The value stays Gregorian.",
           "name": "calendar",
           "required": false,
@@ -69,6 +72,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
+          "default": "the `ui` catalogue's phrase",
           "description": "The spoken name of the button that opens the calendar; defaults to the `ui` catalogue's phrase.",
           "name": "calendarButtonLabel",
           "required": false,
@@ -181,6 +185,7 @@
           "type": "string"
         },
         {
+          "default": "today",
           "description": "The day the presets count from; defaults to today.",
           "name": "today",
           "required": false,

@@ -1,0 +1,143 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/mode-switch/mode-switch.props.ts"]
+      },
+      "importLine": "import { ModeSwitch } from \"@stackra/ui/native\";",
+      "key": "free/mode-switch",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new mode each time the viewer switches.",
+              "name": "onModeChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(mode: \"normal\" | \"developer\") => void"
+            }
+          ],
+          "name": "ModeSwitch",
+          "props": [
+            {
+              "description": "The visible label (`Developer mode`); it is the switch's accessible name.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the switch.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The current mode, for a controlled switch; pair it with `onModeChange`.",
+              "name": "mode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"normal\" | \"developer\""
+            },
+            {
+              "description": "The starting mode, for an uncontrolled switch; `normal` when left out.",
+              "name": "defaultMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"normal\" | \"developer\""
+            },
+            {
+              "description": "True to refuse switching.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/mode-switch/mode-switch.props.ts"]
+      },
+      "importLine": "import { ModeSwitch } from \"@stackra/ui/react\";",
+      "key": "free/mode-switch",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new mode each time the viewer switches.",
+              "name": "onModeChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(mode: \"normal\" | \"developer\") => void"
+            }
+          ],
+          "name": "ModeSwitch",
+          "props": [
+            {
+              "description": "The visible label (`Developer mode`); it is the switch's accessible name.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the switch.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The current mode, for a controlled switch; pair it with `onModeChange`.",
+              "name": "mode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"normal\" | \"developer\""
+            },
+            {
+              "description": "The starting mode, for an uncontrolled switch; `normal` when left out.",
+              "name": "defaultMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"normal\" | \"developer\""
+            },
+            {
+              "description": "True to refuse switching.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "Switches between a few modes, such as list and grid.",
+  "file": "components/mode-switch.json",
+  "guidance": {
+    "rtl": "Segments follow the reading order; the indicator slides the mirrored way.",
+    "what": "A control that switches between a few modes.",
+    "when": "Use it for two to four mutually exclusive views."
+  },
+  "imports": {
+    "native": "import { ModeSwitch } from \"@stackra/ui/native\";",
+    "react": "import { ModeSwitch } from \"@stackra/ui/react\";"
+  },
+  "key": "free/mode-switch",
+  "keywords": ["segmented", "toggle", "mode"],
+  "name": "ModeSwitch",
+  "parts": ["ModeSwitch"],
+  "platforms": ["react", "native"],
+  "related": ["free/input-group", "free/number-field", "free/form-section"],
+  "slug": "mode-switch",
+  "title": "Mode switch",
+  "tokens": ["color.field", "radius.field", "color.focus"]
+}

@@ -1,0 +1,177 @@
+{
+  "advanced": true,
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/box-plot-chart/box-plot-chart.props.ts"]
+      },
+      "importLine": "import { BoxPlotChart } from \"@stackra/ui/native\";",
+      "key": "free/box-plot-chart",
+      "parts": [
+        {
+          "name": "BoxPlotChart",
+          "props": [
+            {
+              "description": "The boxes, in reading order.",
+              "name": "groups",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly BoxPlotGroup[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Delivery time by city\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How values are written, such as `{ style: \"unit\", unit: \"minute\" }`.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "accent",
+              "description": "`accent` steps (the default) or the `categorical` set.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "Draws the value axis; on by default, since a box is read against it.",
+              "name": "showValueAxis",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the pointed or pressed box's summary; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/box-plot-chart/box-plot-chart.props.ts"]
+      },
+      "importLine": "import { BoxPlotChart } from \"@stackra/ui/react\";",
+      "key": "free/box-plot-chart",
+      "parts": [
+        {
+          "name": "BoxPlotChart",
+          "props": [
+            {
+              "description": "The boxes, in reading order.",
+              "name": "groups",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly BoxPlotGroup[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Delivery time by city\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How values are written, such as `{ style: \"unit\", unit: \"minute\" }`.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "accent",
+              "description": "`accent` steps (the default) or the `categorical` set.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true",
+              "description": "Draws the value axis; on by default, since a box is read against it.",
+              "name": "showValueAxis",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the pointed or pressed box's summary; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Compare spreads side by side: median, quartiles, whiskers and outliers.",
+  "file": "components/box-plot-chart.json",
+  "guidance": {
+    "rtl": "Groups run from the right in Arabic; the value axis sits on the right.",
+    "what": "A chart of boxes and whiskers that summarises each group's values.",
+    "when": "Use it to compare delivery times, prices or scores across cities, teams or products."
+  },
+  "imports": {
+    "native": "import { BoxPlotChart } from \"@stackra/ui/native\";",
+    "react": "import { BoxPlotChart } from \"@stackra/ui/react\";"
+  },
+  "key": "free/box-plot-chart",
+  "keywords": ["box plot", "box and whisker", "quartiles", "median", "outliers", "distribution"],
+  "name": "BoxPlotChart",
+  "parts": ["BoxPlotChart"],
+  "platforms": ["react", "native"],
+  "related": ["free/histogram-chart", "free/range-bar-chart", "free/bar-chart"],
+  "slug": "box-plot-chart",
+  "status": "new",
+  "title": "Box plot chart",
+  "tokens": ["color.chart-ramp-1", "color.muted", "color.surface"]
+}

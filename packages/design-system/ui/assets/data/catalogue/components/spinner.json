@@ -1,0 +1,292 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/spinner/spinner.props.ts"]
+      },
+      "importLine": "import { Spinner } from \"@stackra/ui/native\";",
+      "key": "free/spinner",
+      "parts": [
+        {
+          "extends": "Spinner",
+          "name": "Spinner",
+          "props": [
+            {
+              "default": "md",
+              "description": "The diameter: `sm` 16, `md` 24 or `lg` 32 pixels on both runtimes. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "accent",
+              "description": "The colour role it spins in; `default` is the foreground colour. Defaults to `accent`, as in HeroUI.",
+              "name": "tone",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "description": "The spoken name, for example \"Loading orders\". Given, the spinner is announced as a status; left out, it is\nhidden from screen readers, so text beside it must say what is loading.",
+              "name": "label",
+              "replaces": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "All standard React Native View props are supported",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/spinner/spinner.props.ts"]
+      },
+      "importLine": "import { Spinner } from \"@stackra/ui/react\";",
+      "key": "free/spinner",
+      "parts": [
+        {
+          "extends": "Spinner",
+          "name": "Spinner",
+          "props": [
+            {
+              "default": "md",
+              "description": "The diameter: `sm` 16, `md` 24 or `lg` 32 pixels on both runtimes. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "accent",
+              "description": "The colour role it spins in; `default` is the foreground colour. Defaults to `accent`, as in HeroUI.",
+              "name": "tone",
+              "replaces": "color",
+              "required": false,
+              "source": "stackra",
+              "type": "\"default\" | \"muted\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
+            },
+            {
+              "description": "The spoken name, for example \"Loading orders\". Given, the spinner is announced as a status; left out, it is\nhidden from screen readers, so text beside it must say what is loading.",
+              "name": "label",
+              "replaces": "aria-label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Additional CSS classes",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLSpanElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react",
+      "slots": [
+        {
+          "description": "Base spinner styles with default size",
+          "name": ".spinner"
+        },
+        {
+          "description": "Small size variant",
+          "name": ".spinner--sm"
+        },
+        {
+          "description": "Medium size variant (default)",
+          "name": ".spinner--md"
+        },
+        {
+          "description": "Large size variant",
+          "name": ".spinner--lg"
+        },
+        {
+          "description": "Extra large size variant",
+          "name": ".spinner--xl"
+        },
+        {
+          "description": "Inherits current text color",
+          "name": ".spinner--current"
+        },
+        {
+          "description": "Accent color variant",
+          "name": ".spinner--accent"
+        },
+        {
+          "description": "Danger color variant",
+          "name": ".spinner--danger"
+        },
+        {
+          "description": "Success color variant",
+          "name": ".spinner--success"
+        },
+        {
+          "description": "Warning color variant",
+          "name": ".spinner--warning"
+        }
+      ]
+    }
+  },
+  "category": "feedback_and_status",
+  "description": "Shows that something is loading.",
+  "file": "components/spinner.json",
+  "guidance": {
+    "rtl": "Each floor fills in the reading direction; its label follows it too.",
+    "what": "An indicator that something is loading.",
+    "when": "Use it for short, unmeasured waits."
+  },
+  "heroui": {
+    "native": "https://www.heroui.com/docs/native/components/spinner",
+    "react": "https://www.heroui.com/docs/react/components/spinner"
+  },
+  "imports": {
+    "native": "import { Spinner } from \"@stackra/ui/native\";",
+    "react": "import { Spinner } from \"@stackra/ui/react\";"
+  },
+  "key": "free/spinner",
+  "keywords": ["loading", "busy", "activity"],
+  "name": "Spinner",
+  "parts": ["Spinner"],
+  "platforms": ["react", "native"],
+  "related": ["free/skeleton", "free/status-badge", "free/toast"],
+  "slug": "spinner",
+  "title": "Spinner",
+  "tokens": ["color.success", "color.warning", "color.danger"]
+}

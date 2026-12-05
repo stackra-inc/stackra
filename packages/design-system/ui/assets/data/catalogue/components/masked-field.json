@@ -1,0 +1,325 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/masked-field/masked-field.props.ts"]
+      },
+      "importLine": "import { MaskedField } from \"@stackra/ui/native\";",
+      "key": "free/masked-field",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            }
+          ],
+          "name": "MaskedField",
+          "props": [
+            {
+              "description": "The pattern: `9` takes a digit, `a` a letter, `A` a letter written upper case, `*` a letter or digit, and every\nother character is written as is, for example `999 999 9999` or `AA99 9999 9999 9999 9999 9999`. Digits show in\nthe customer's digits and are read in Latin or Arabic-Indic.",
+              "name": "mask",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "primary",
+              "description": "The look of the field: `primary` on the page, `secondary` on a tinted surface. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "default": "true",
+              "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
+              "name": "placeholder",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The field's name for assistive technology when it has no string `label`.",
+              "name": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/masked-field/masked-field.props.ts"]
+      },
+      "importLine": "import { MaskedField } from \"@stackra/ui/react\";",
+      "key": "free/masked-field",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: string) => void"
+            }
+          ],
+          "name": "MaskedField",
+          "props": [
+            {
+              "description": "The pattern: `9` takes a digit, `a` a letter, `A` a letter written upper case, `*` a letter or digit, and every\nother character is written as is, for example `999 999 9999` or `AA99 9999 9999 9999 9999 9999`. Digits show in\nthe customer's digits and are read in Latin or Arabic-Indic.",
+              "name": "mask",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "primary",
+              "description": "The look of the field: `primary` on the page, `secondary` on a tinted surface. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "default": "true",
+              "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Hint text drawn inside the empty input. It never replaces the label: it is gone once the user types.",
+              "name": "placeholder",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "False to leave Tamo out of this field. Tamo's actions show (on hover or focus) only on a plain `text` field, with\nthe AI module installed and Tamo on for the screen and the field (ADR 0507); never on a password, phone or email.",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The field's name for assistive technology when it has no visible `label`.",
+              "name": "aria-label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "A text field that writes what is typed into a pattern, such as a mobile number, an IBAN or a card number.",
+  "file": "components/masked-field.json",
+  "guidance": {
+    "rtl": "The pattern reads left to right in Arabic too, sits at the field's start edge, and digits follow the digits setting.",
+    "what": "A text field that writes its value into a pattern.",
+    "when": "Use it for values with a fixed shape: phone numbers, IBANs, card numbers, dates and plates."
+  },
+  "imports": {
+    "native": "import { MaskedField } from \"@stackra/ui/native\";",
+    "react": "import { MaskedField } from \"@stackra/ui/react\";"
+  },
+  "key": "free/masked-field",
+  "keywords": [
+    "mask",
+    "input mask",
+    "pattern",
+    "iban",
+    "card number",
+    "phone",
+    "format as you type",
+    "IBAN"
+  ],
+  "name": "MaskedField",
+  "parts": ["MaskedField"],
+  "platforms": ["react", "native"],
+  "related": ["free/text-field", "free/phone-field", "free/otp-input"],
+  "slug": "masked-field",
+  "status": "new",
+  "title": "Masked field",
+  "tokens": ["color.field", "radius.field"]
+}

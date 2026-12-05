@@ -1,0 +1,425 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/date-range-picker/date-range-picker.props.ts"]
+      },
+      "importLine": "import { DateRangePicker } from \"@stackra/ui/native\";",
+      "key": "free/date-range-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: DateRangeValue | null) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "DateRangePicker",
+          "props": [
+            {
+              "default": "primary",
+              "description": "The look of the field. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "default": "true",
+              "description": "True to fill the parent's width. Defaults to true.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "every preset",
+              "description": "The presets offered, in order; an empty list hides them. Defaults to every preset.",
+              "name": "presets",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"today\" | \"yesterday\" | \"last_7_days\" | \"last_30_days\" | \"last_90_days\" | \"this_month\" | \"last_month\" | \"this_quarter\" | \"last_quarter\" | \"this_year\" | \"last_12_months\")[]"
+            },
+            {
+              "description": "The earliest day that can be picked.",
+              "name": "minValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "The latest day that can be picked.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar the days are shown in; defaults to `gregory`. The value stays Gregorian.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "default": "the `ui` catalogue's phrase",
+              "description": "The spoken name of the button that opens the calendar; defaults to the `ui` catalogue's phrase.",
+              "name": "calendarButtonLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The field's accessible name when the label is not a string.",
+              "name": "accessibilityLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "today",
+              "description": "The day the presets count from; defaults to today.",
+              "name": "today",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/date-range-picker/date-range-picker.props.ts"]
+      },
+      "importLine": "import { DateRangePicker } from \"@stackra/ui/react\";",
+      "key": "free/date-range-picker",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: DateRangeValue | null) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "DateRangePicker",
+          "props": [
+            {
+              "default": "primary",
+              "description": "The look of the field. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"primary\" | \"secondary\""
+            },
+            {
+              "default": "true",
+              "description": "True to fill the parent's width. Defaults to true.",
+              "name": "isFullWidth",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "every preset",
+              "description": "The presets offered, in order; an empty list hides them. Defaults to every preset.",
+              "name": "presets",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"today\" | \"yesterday\" | \"last_7_days\" | \"last_30_days\" | \"last_90_days\" | \"this_month\" | \"last_month\" | \"this_quarter\" | \"last_quarter\" | \"this_year\" | \"last_12_months\")[]"
+            },
+            {
+              "description": "The earliest day that can be picked.",
+              "name": "minValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "description": "The latest day that can be picked.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            },
+            {
+              "default": "gregory",
+              "description": "The calendar the days are shown in; defaults to `gregory`. The value stays Gregorian.",
+              "name": "calendar",
+              "required": false,
+              "source": "stackra",
+              "type": "\"gregory\" | \"islamic-umalqura\""
+            },
+            {
+              "default": "the `ui` catalogue's phrase",
+              "description": "The spoken name of the button that opens the calendar; defaults to the `ui` catalogue's phrase.",
+              "name": "calendarButtonLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "DateRangeValue | null"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The field's accessible name when there is no visible label.",
+              "name": "aria-label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "today",
+              "description": "The day the presets count from; defaults to today.",
+              "name": "today",
+              "required": false,
+              "source": "stackra",
+              "type": "CalendarDate"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "date_and_time",
+  "description": "A field over a range of days, with ready ranges like the last 7 days.",
+  "file": "components/date-range-picker.json",
+  "guidance": {
+    "rtl": "The calendar's weeks run from the right; the range reads start to end in Arabic order.",
+    "what": "A field for a range of days.",
+    "when": "Use it for reports, bookings and filters by period."
+  },
+  "heroui": {
+    "react": "https://www.heroui.com/docs/react/components/date-range-picker"
+  },
+  "imports": {
+    "native": "import { DateRangePicker } from \"@stackra/ui/native\";",
+    "react": "import { DateRangePicker } from \"@stackra/ui/react\";"
+  },
+  "key": "free/date-range-picker",
+  "keywords": ["date range", "presets", "period", "report"],
+  "name": "DateRangePicker",
+  "parts": ["DateRangePicker"],
+  "platforms": ["react", "native"],
+  "related": ["free/range-calendar", "free/date-picker"],
+  "slug": "date-range-picker",
+  "status": "new",
+  "title": "Date range picker",
+  "tokens": ["radius.field", "color.overlay"]
+}

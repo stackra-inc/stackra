@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0f9f429288ae9fb0",
+    "hash": "42ef89bf45f694b4",
     "heroDoc": "vendor/heroui/native/search-field.json",
     "propsFiles": ["ui/src/native/search-field/search-field.props.ts"]
   },
@@ -46,7 +46,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "True to fill the width of the parent instead of the width of the content.",
@@ -63,6 +63,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Clear search\"",
           "description": "The spoken name of the clear button, for example \"Clear the order search\". Defaults to \"Clear search\".",
           "name": "clearLabel",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "be81337bf6269b2b",
+    "hash": "89087978252bf9ed",
     "propsFiles": ["ui/src/native/color-picker/color-picker.props.ts"]
   },
   "importLine": "import { ColorPicker } from \"@stackra/ui/native\";",
@@ -19,6 +19,7 @@
       "name": "ColorPicker",
       "props": [
         {
+          "default": "the house set",
           "description": "Ready-made colours, as `#rrggbb`; defaults to the house set.",
           "name": "swatches",
           "required": false,

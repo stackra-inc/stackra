@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1c0c555175d410e9",
+    "hash": "43232b240e212c3a",
     "propsFiles": ["ui/src/native/morph-button/morph-button.props.ts"]
   },
   "importLine": "import { MorphButton } from \"@stackra/ui/native\";",
@@ -31,7 +31,7 @@
           "name": "state",
           "required": false,
           "source": "stackra",
-          "type": "\"success\" | \"loading\" | \"error\" | \"idle\""
+          "type": "\"success\" | \"idle\" | \"loading\" | \"error\""
         },
         {
           "description": "The words of each state; `idle` is required, the others fall back to it (and are read aloud while shown).",
@@ -41,6 +41,7 @@
           "type": "{ readonly idle: string; } & Readonly<Partial<Record<\"success\" | \"loading\" | \"error\", string>>>"
         },
         {
+          "default": "1500",
           "description": "How long the success check shows before the button settles back to its label, in ms. Defaults to 1500.",
           "name": "successDuration",
           "required": false,
@@ -53,7 +54,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "md",
@@ -86,6 +87,7 @@
           "type": "boolean"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the button surface.\n- `undefined` (default): renders `Button.Background` for the `secondary`\n  and `tertiary` variants when the active library theme registers\n  default background content (e.g. `glass`); otherwise no layer\n- custom node: replaces the default layer entirely\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

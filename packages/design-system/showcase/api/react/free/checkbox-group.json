@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "12a96fef57fed46a",
+    "hash": "976e3095c7bf7e4d",
     "heroDoc": "vendor/heroui/react/checkbox-group.json",
     "propsFiles": ["ui/src/react/checkbox-group/checkbox-group.props.ts"]
   },
@@ -60,7 +60,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",

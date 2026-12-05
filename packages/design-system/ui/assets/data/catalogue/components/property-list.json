@@ -1,0 +1,268 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/property-list/property-list.props.ts"]
+      },
+      "importLine": "import { PropertyList } from \"@stackra/ui/native\";",
+      "key": "free/property-list",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the row and its text once the text is on the clipboard. On web the list writes the clipboard itself; on\nnative it has no clipboard module, so the app writes it here and a row has a copy button only when this is given.",
+              "name": "onCopy",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, text: string) => void"
+            }
+          ],
+          "name": "PropertyList",
+          "props": [
+            {
+              "description": "The rows, in order.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TItem[]"
+            },
+            {
+              "default": "1",
+              "description": "How many columns of rows to draw. Defaults to 1; on a narrow screen two columns stack into one. `auto` follows the\nlist's own width (a container query on web): one column when narrow, two from 28rem, three from 48rem.",
+              "name": "columns",
+              "required": false,
+              "source": "stackra",
+              "type": "2 | \"auto\" | 1"
+            },
+            {
+              "default": "an en dash",
+              "description": "What shows in place of an empty value. Defaults to an en dash; pass words (\"Not set\") when a dash would not say enough.",
+              "name": "emptyValue",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "the `ui` catalogue's word in the active locale, so a copy is never silent",
+              "description": "Spoken, and on web also drawn as a check, after a value is copied, for example \"Copied\". Defaults to the `ui` catalogue's word in the active locale, so a copy is never silent.",
+              "name": "copiedLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/property-list/property-list.props.ts"]
+      },
+      "importLine": "import { PropertyList } from \"@stackra/ui/react\";",
+      "key": "free/property-list",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the row and its text once the text is on the clipboard. On web the list writes the clipboard itself; on\nnative it has no clipboard module, so the app writes it here and a row has a copy button only when this is given.",
+              "name": "onCopy",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, text: string) => void"
+            }
+          ],
+          "name": "PropertyList",
+          "props": [
+            {
+              "description": "The rows, in order.",
+              "name": "items",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TItem[]"
+            },
+            {
+              "default": "1",
+              "description": "How many columns of rows to draw. Defaults to 1; on a narrow screen two columns stack into one. `auto` follows the\nlist's own width (a container query on web): one column when narrow, two from 28rem, three from 48rem.",
+              "name": "columns",
+              "required": false,
+              "source": "stackra",
+              "type": "2 | \"auto\" | 1"
+            },
+            {
+              "default": "an en dash",
+              "description": "What shows in place of an empty value. Defaults to an en dash; pass words (\"Not set\") when a dash would not say enough.",
+              "name": "emptyValue",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "the `ui` catalogue's word in the active locale, so a copy is never silent",
+              "description": "Spoken, and on web also drawn as a check, after a value is copied, for example \"Copied\". Defaults to the `ui` catalogue's word in the active locale, so a copy is never silent.",
+              "name": "copiedLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "Label and value pairs that describe a record.",
+  "file": "components/property-list.json",
+  "guidance": {
+    "rtl": "Labels sit at the start; Latin values such as IDs are isolated.",
+    "what": "Label and value pairs describing a record.",
+    "when": "Use it on detail pages and side panels."
+  },
+  "imports": {
+    "native": "import { PropertyList } from \"@stackra/ui/native\";",
+    "react": "import { PropertyList } from \"@stackra/ui/react\";"
+  },
+  "key": "free/property-list",
+  "keywords": ["details", "key value", "description list"],
+  "name": "PropertyList",
+  "parts": ["PropertyList"],
+  "platforms": ["react", "native"],
+  "related": ["free/list", "free/table", "free/filter-bar"],
+  "slug": "property-list",
+  "title": "Property list",
+  "tokens": ["color.surface", "radius.base", "color.border"]
+}

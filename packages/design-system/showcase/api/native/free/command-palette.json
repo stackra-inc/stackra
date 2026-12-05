@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cff4086d9c63d614",
+    "hash": "003d8331e45b0f0c",
     "propsFiles": ["ui/src/native/command-palette/command-palette.props.ts"]
   },
   "importLine": "import { CommandPalette } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "readonly CommandSection[]"
         },
         {
+          "default": "\"Search commands\"",
           "description": "The search field's hint; \"Search commands\" by default.",
           "name": "placeholder",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "string"
         },
         {
+          "default": "k",
           "description": "The key that opens it: one letter means Cmd or Ctrl with it (`k`, the default), or a whole binding (`mod+shift+p`);\n`false` for none. On web it is registered with the shortcut registry (ADR 0508), so a person can remap it.",
           "name": "hotkey",
           "required": false,
@@ -47,6 +49,7 @@
           "type": "string | false"
         },
         {
+          "default": "true",
           "description": "False leaves out the \"Actions\" section, which lists every action the shortcut registry holds. Defaults to true.",
           "name": "hasRegisteredActions",
           "required": false,

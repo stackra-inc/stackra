@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "efbdfa5a6e19ea7a",
+    "hash": "6a4394d6260f89ac",
     "heroDoc": "vendor/heroui/native/chip.json",
     "propsFiles": ["ui/src/native/chip/chip.props.ts"]
   },
@@ -24,7 +24,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"primary\" | \"soft\""
+          "type": "\"primary\" | \"secondary\" | \"tertiary\" | \"soft\""
         },
         {
           "default": "md",
@@ -41,7 +41,7 @@
           "replaces": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "An element drawn before the text, on the inline-start side: an icon name or any icon element, sized to the text.",
@@ -66,6 +66,7 @@
           "type": "\"disable-all\""
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the chip surface.\n- `undefined` (default): renders `Chip.Background` for the combinations\n  whose background uses the default color (secondary variant, or\n  primary / soft variants with `color=\"default\"`) when the active\n  library theme registers default background content (e.g. `glass`);\n  otherwise no layer\n- custom node: replaces the default layer entirely (wrap content in\n  `Chip.Background` to keep the absolute-fill and clipping)\n- `null`: removes the background layer",
           "name": "background",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "74394c38144a3472",
+    "hash": "d8fb312116849f46",
     "heroDoc": "vendor/heroui/native/input-group.json",
     "propsFiles": ["ui/src/native/input-group/input-group.props.ts"]
   },
@@ -48,7 +48,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "default": "text",
@@ -56,9 +56,10 @@
           "name": "type",
           "required": false,
           "source": "stackra",
-          "type": "\"text\" | \"tel\" | \"url\" | \"email\" | \"password\""
+          "type": "\"text\" | \"email\" | \"password\" | \"tel\" | \"url\""
         },
         {
+          "default": "true",
           "description": "True to fill the parent's width, false to size to the content. Defaults to true.",
           "name": "isFullWidth",
           "required": false,
@@ -144,6 +145,7 @@
           "type": "string"
         },
         {
+          "default": "undefined",
           "description": "Background layer rendered behind the text input.\n- `undefined` (default): renders `Input.Background` when the active\n  library theme registers default background content (e.g. `glass`);\n  the fallback color follows the variant (primary → field token,\n  secondary → default token); otherwise no layer and no wrapper\n- custom node: replaces the default layer entirely and wraps the text\n  input (wrap content in `Input.Background` to keep absolute-fill and\n  clipping)\n- `null`: removes the background layer (bare text input root)",
           "name": "background",
           "required": false,

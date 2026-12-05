@@ -1,15 +1,19 @@
 {
   "generatedFrom": {
-    "hash": "e9be5a324c7a3050",
+    "hash": "642b274fb9b94d8e",
     "propsFiles": [
       "ui/src/react/field/field-combo-box.props.ts",
       "ui/src/react/field/field-select.props.ts",
       "ui/src/react/field/field-setting.props.ts"
     ]
   },
-  "importLine": "import { FieldComboBox } from \"@stackra/ui/react\";",
+  "importLine": "import { Field } from \"@stackra/ui/react\";",
   "key": "free/field",
   "parts": [
+    {
+      "name": "Field",
+      "props": []
+    },
     {
       "events": [
         {
@@ -70,14 +74,14 @@
           "type": "(key: Key | null) => void"
         }
       ],
-      "name": "FieldComboBox",
+      "name": "Field.ComboBox",
       "props": [
         {
-          "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
-          "name": "isDisabled",
-          "required": false,
+          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
+          "name": "name",
+          "required": true,
           "source": "stackra",
-          "type": "boolean"
+          "type": "string"
         },
         {
           "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
@@ -87,6 +91,27 @@
           "type": "ReactNode"
         },
         {
+          "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True while items load: a spinner shows under the list.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to fill the width of the parent instead of the width of the content.",
+          "name": "isFullWidth",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "Help text under the field, tied to it for assistive technology.",
           "name": "description",
           "required": false,
@@ -94,8 +119,15 @@
           "type": "ReactNode"
         },
         {
-          "description": "True while items load: a spinner shows under the list.",
-          "name": "isLoading",
+          "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+          "name": "isReadOnly",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+          "name": "isRequired",
           "required": false,
           "source": "stackra",
           "type": "boolean"
@@ -106,13 +138,6 @@
           "required": false,
           "source": "stackra",
           "type": "string"
-        },
-        {
-          "description": "True to fill the width of the parent instead of the width of the content.",
-          "name": "isFullWidth",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "The text typed to filter the list, for a controlled search box; pair it with `onInputChange`.",
@@ -143,27 +168,6 @@
           "type": "ReactNode"
         },
         {
-          "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
-          "name": "isRequired",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
-          "name": "isReadOnly",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
-          "name": "name",
-          "required": true,
-          "source": "stackra",
-          "type": "string"
-        },
-        {
           "description": "The choices, such as the rows of a search.",
           "name": "items",
           "required": true,
@@ -190,7 +194,7 @@
           "name": "variant",
           "required": false,
           "source": "heroui",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "Whether the ComboBox allows a non-item matching input value to be set.",
@@ -306,7 +310,7 @@
           "name": "menuTrigger",
           "required": false,
           "source": "react-aria",
-          "type": "\"input\" | \"focus\" | \"manual\""
+          "type": "\"focus\" | \"input\" | \"manual\""
         },
         {
           "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
@@ -435,14 +439,14 @@
           "type": "(key: Key | null) => void"
         }
       ],
-      "name": "FieldSelect",
+      "name": "Field.Select",
       "props": [
         {
-          "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
-          "name": "isDisabled",
-          "required": false,
+          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
+          "name": "name",
+          "required": true,
           "source": "stackra",
-          "type": "boolean"
+          "type": "string"
         },
         {
           "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
@@ -452,6 +456,20 @@
           "type": "ReactNode"
         },
         {
+          "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+          "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to fill the width of the parent instead of the width of the content.",
+          "name": "isFullWidth",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
           "description": "Help text under the field, tied to it for assistive technology.",
           "name": "description",
           "required": false,
@@ -459,15 +477,8 @@
           "type": "ReactNode"
         },
         {
-          "description": "Text shown while nothing is chosen; it hints at what to pick and never replaces the label.",
-          "name": "placeholder",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
-        },
-        {
-          "description": "True to fill the width of the parent instead of the width of the content.",
-          "name": "isFullWidth",
+          "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+          "name": "isReadOnly",
           "required": false,
           "source": "stackra",
           "type": "boolean"
@@ -480,16 +491,9 @@
           "type": "boolean"
         },
         {
-          "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
-          "name": "isReadOnly",
+          "description": "Text shown while nothing is chosen; it hints at what to pick and never replaces the label.",
+          "name": "placeholder",
           "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "The field's path in the schema form, such as `lines.0.quantity`.",
-          "name": "name",
-          "required": true,
           "source": "stackra",
           "type": "string"
         },
@@ -638,6 +642,7 @@
           "type": "\"single\""
         },
         {
+          "default": "true if selectionMode is single, false otherwise",
           "description": "Whether the Select should close when an item is selected. Defaults to true if selectionMode is\nsingle, false otherwise.",
           "name": "shouldCloseOnSelect",
           "required": false,
@@ -697,7 +702,7 @@
       ]
     },
     {
-      "name": "FieldSetting",
+      "name": "Field.Setting",
       "props": [
         {
           "description": "The setting to draw.",

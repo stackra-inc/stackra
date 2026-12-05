@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "42018cf9c6dc7739",
+    "hash": "97192f1e6b3ede5a",
     "heroDoc": "vendor/heroui/react/autocomplete.json",
     "propsFiles": ["ui/src/react/autocomplete/autocomplete.props.ts"]
   },
@@ -92,18 +92,18 @@
       "name": "Autocomplete",
       "props": [
         {
-          "description": "The choices that match the text; with `isServerFiltered` the app narrows them as the text changes.",
-          "name": "items",
-          "required": true,
-          "source": "stackra",
-          "type": "readonly SelectItem[]"
-        },
-        {
-          "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
-          "name": "isDisabled",
+          "description": "The starting value, for an uncontrolled field.",
+          "name": "defaultValue",
           "required": false,
           "source": "stackra",
-          "type": "boolean"
+          "type": "string | null"
+        },
+        {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
@@ -113,22 +113,8 @@
           "type": "ReactNode"
         },
         {
-          "description": "The starting value, for an uncontrolled field.",
-          "name": "defaultValue",
-          "required": false,
-          "source": "stackra",
-          "type": "string | null"
-        },
-        {
-          "description": "Help text under the field, tied to it for assistive technology.",
-          "name": "description",
-          "required": false,
-          "source": "stackra",
-          "type": "ReactNode"
-        },
-        {
-          "description": "True while items load: a spinner shows under the list.",
-          "name": "isLoading",
+          "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+          "name": "isDisabled",
           "required": false,
           "source": "stackra",
           "type": "boolean"
@@ -141,11 +127,11 @@
           "type": "string | null"
         },
         {
-          "description": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
-          "name": "placeholder",
+          "description": "True while items load: a spinner shows under the list.",
+          "name": "isLoading",
           "required": false,
           "source": "stackra",
-          "type": "string"
+          "type": "boolean"
         },
         {
           "description": "True to fill the width of the parent instead of the width of the content.",
@@ -154,6 +140,55 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The choices that match the text; with `isServerFiltered` the app narrows them as the text changes.",
+          "name": "items",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly SelectItem[]"
+        },
+        {
+          "description": "Help text under the field, tied to it for assistive technology.",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+          "name": "isInvalid",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
+          "name": "isReadOnly",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+          "name": "errorMessage",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+          "name": "isRequired",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Text shown while the field is empty; it hints at what to pick and never replaces the label.",
+          "name": "placeholder",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "The text typed to filter the list, for a controlled search box; pair it with `onInputChange`.",
@@ -184,41 +219,7 @@
           "type": "ReactNode"
         },
         {
-          "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
-          "name": "errorMessage",
-          "required": false,
-          "source": "stackra",
-          "type": "ReactNode"
-        },
-        {
-          "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
-          "name": "isRequired",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
-          "name": "isInvalid",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "True to show the value but refuse changes; unlike disabled, the field keeps focus and is submitted.",
-          "name": "isReadOnly",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
-        },
-        {
+          "default": "the package's own",
           "description": "The words of the search box in the list and of the clear button; each defaults to the package's own.",
           "name": "labels",
           "required": false,
@@ -356,6 +357,7 @@
           "type": "Key | null"
         },
         {
+          "default": "true if selectionMode is single, false otherwise",
           "description": "Whether the Select should close when an item is selected. Defaults to true if selectionMode is\nsingle, false otherwise.",
           "name": "shouldCloseOnSelect",
           "required": false,

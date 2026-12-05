@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c465a3d219b5b203",
+    "hash": "28ee0157e2018df3",
     "propsFiles": ["ui/src/react/prompt-input/prompt-input.props.ts"]
   },
   "importLine": "import { PromptInput } from \"@stackra/ui/react\";",
@@ -54,6 +54,7 @@
           "type": "string"
         },
         {
+          "default": "ready",
           "description": "The run state: `ready` (the default), `submitted`, `streaming` or `error`. The text is locked while it runs.",
           "name": "status",
           "required": false,
@@ -61,6 +62,7 @@
           "type": "\"error\" | \"ready\" | \"submitted\" | \"streaming\""
         },
         {
+          "default": "the catalogue's \"Ask anything…\"",
           "description": "The hint in the empty box. Defaults to the catalogue's \"Ask anything…\".",
           "name": "placeholder",
           "required": false,
@@ -68,6 +70,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Message input\"",
           "description": "The box's accessible name. Defaults to the catalogue's \"Message input\".",
           "name": "label",
           "required": false,

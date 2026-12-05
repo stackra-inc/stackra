@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e4dbbf0dbcd58238",
+    "hash": "bdb7ee817eba57af",
     "propsFiles": ["ui/src/native/chart-export/chart-export.props.ts"]
   },
   "importLine": "import { ChartExport } from \"@stackra/ui/native\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "all three (native leaves out SVG)",
           "description": "The formats offered, in order; all three by default (native leaves out SVG).",
           "name": "formats",
           "required": false,
@@ -38,6 +39,7 @@
           "type": "WidgetData"
         },
         {
+          "default": "\"Download chart\" on web and \"Share chart\" on native",
           "description": "The button's accessible name; \"Download chart\" on web and \"Share chart\" on native by default.",
           "name": "label",
           "required": false,

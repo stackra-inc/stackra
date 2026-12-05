@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9b2a0a52b852e4fc",
+    "hash": "0c4c514dfca644bd",
     "propsFiles": ["ui/src/native/tooltip/tooltip.props.ts"]
   },
   "importLine": "import { Tooltip } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "false",
           "description": "True to draw an arrow from the tooltip to the element. Web only; native draws no tooltip. Defaults to false.",
           "name": "hasArrow",
           "required": false,
@@ -65,7 +66,7 @@
           "name": "placement",
           "required": false,
           "source": "stackra",
-          "type": "\"top\" | \"bottom\" | \"start\" | \"end\""
+          "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
         },
         {
           "default": "center",
@@ -73,7 +74,7 @@
           "name": "align",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"start\" | \"end\""
+          "type": "\"start\" | \"center\" | \"end\""
         }
       ]
     }

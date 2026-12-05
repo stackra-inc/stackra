@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e5feda28b1da5e4f",
+    "hash": "c318f588a9fd163f",
     "propsFiles": ["ui/src/native/radial-bar-chart/radial-bar-chart.props.ts"]
   },
   "importLine": "import { RadialBarChart } from \"@stackra/ui/native\";",
@@ -10,6 +10,7 @@
       "name": "RadialBarChart",
       "props": [
         {
+          "default": "the largest row's value",
           "description": "The value of a full ring; the largest row's value by default.",
           "name": "maxValue",
           "required": false,
@@ -59,6 +60,7 @@
           "type": "string"
         },
         {
+          "default": "accent",
           "description": "The colours series take by position: `accent` steps (the default) or the `categorical` set.",
           "name": "palette",
           "required": false,
@@ -73,6 +75,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "240",
           "description": "The plot's height in pixels; 240 by default.",
           "name": "height",
           "required": false,
@@ -80,6 +83,7 @@
           "type": "number"
         },
         {
+          "default": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,
@@ -87,6 +91,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "Shows the values of the pointed or pressed row; on by default.",
           "name": "showTooltip",
           "required": false,

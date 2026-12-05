@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f712189a510af7db",
+    "hash": "da495c8027dc0b62",
     "propsFiles": ["ui/src/react/timeline-chart/timeline-chart.props.ts"]
   },
   "importLine": "import { TimelineChart } from \"@stackra/ui/react\";",
@@ -38,6 +38,7 @@
           "type": "string"
         },
         {
+          "default": "\"short\" }`",
           "description": "How the task dates are written in the table and the readout; `{ day: \"numeric\", month: \"short\" }` by default.",
           "name": "dateFormat",
           "required": false,

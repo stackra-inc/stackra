@@ -15,6 +15,7 @@ import { FREE_AI_MARK } from "#src/registry/components/free/ai-mark";
 import { FREE_ALERT } from "#src/registry/components/free/alert";
 import { FREE_ALERT_DIALOG } from "#src/registry/components/free/alert-dialog";
 import { FREE_ANGLE_SLIDER } from "#src/registry/components/free/angle-slider";
+import { FREE_APPROVAL_CARD } from "#src/registry/components/free/approval-card";
 import { FREE_APP_HEADER } from "#src/registry/components/free/app-header";
 import { FREE_APP_SHELL } from "#src/registry/components/free/app-shell";
 import { FREE_AREA_CHART } from "#src/registry/components/free/area-chart";
@@ -44,6 +45,7 @@ import { FREE_CANDLESTICK_CHART } from "#src/registry/components/free/candlestic
 import { FREE_CARD } from "#src/registry/components/free/card";
 import { FREE_CAROUSEL } from "#src/registry/components/free/carousel";
 import { FREE_CASCADER } from "#src/registry/components/free/cascader";
+import { FREE_CHART_CROSSHAIR } from "#src/registry/components/free/chart-crosshair";
 import { FREE_CHART_EXPORT } from "#src/registry/components/free/chart-export";
 import { FREE_CHART_LEGEND } from "#src/registry/components/free/chart-legend";
 import { FREE_CHART_TOOLTIP } from "#src/registry/components/free/chart-tooltip";
@@ -83,6 +85,7 @@ import { FREE_DATE_LABEL } from "#src/registry/components/free/date-label";
 import { FREE_DATE_PICKER } from "#src/registry/components/free/date-picker";
 import { FREE_DATE_RANGE_PICKER } from "#src/registry/components/free/date-range-picker";
 import { FREE_DATE_TIME_PICKER } from "#src/registry/components/free/date-time-picker";
+import { FREE_DESCRIPTION } from "#src/registry/components/free/description";
 import { FREE_DIFF_REVIEW } from "#src/registry/components/free/diff-review";
 import { FREE_DISCLOSURE } from "#src/registry/components/free/disclosure";
 import { FREE_DITHER_ART } from "#src/registry/components/free/dither-art";
@@ -98,6 +101,9 @@ import { FREE_ERROR_PAGE } from "#src/registry/components/free/error-page";
 import { FREE_ERROR_STATE } from "#src/registry/components/free/error-state";
 import { FREE_EXPORT_DIALOG } from "#src/registry/components/free/export-dialog";
 import { FREE_FAB } from "#src/registry/components/free/fab";
+import { FREE_FIELD } from "#src/registry/components/free/field";
+import { FREE_FIELD_ERROR } from "#src/registry/components/free/field-error";
+import { FREE_FILE_NAME } from "#src/registry/components/free/file-name";
 import { FREE_FILE_TRIGGER } from "#src/registry/components/free/file-trigger";
 import { FREE_FILTER_BAR } from "#src/registry/components/free/filter-bar";
 import { FREE_FILTER_PANEL } from "#src/registry/components/free/filter-panel";
@@ -115,6 +121,7 @@ import { FREE_FULLSCREEN_BAR } from "#src/registry/components/free/fullscreen-ba
 import { FREE_FUNNEL_CHART } from "#src/registry/components/free/funnel-chart";
 import { FREE_GALLERY } from "#src/registry/components/free/gallery";
 import { FREE_GAUGE_CHART } from "#src/registry/components/free/gauge-chart";
+import { FREE_GLASS } from "#src/registry/components/free/glass";
 import { FREE_HEADING } from "#src/registry/components/free/heading";
 import { FREE_HEATMAP_CHART } from "#src/registry/components/free/heatmap-chart";
 import { FREE_HIGHLIGHT } from "#src/registry/components/free/highlight";
@@ -136,6 +143,8 @@ import { FREE_ITEM_CARD } from "#src/registry/components/free/item-card";
 import { FREE_KEYBOARD_SHORTCUTS } from "#src/registry/components/free/keyboard-shortcuts";
 import { FREE_KIOSK_SURFACE } from "#src/registry/components/free/kiosk-surface";
 import { FREE_KPI } from "#src/registry/components/free/kpi";
+import { FREE_KPI_GROUP } from "#src/registry/components/free/kpi-group";
+import { FREE_LABEL } from "#src/registry/components/free/label";
 import { FREE_LAYOUT } from "#src/registry/components/free/layout";
 import { FREE_LEAVE_CONFIRMATION } from "#src/registry/components/free/leave-confirmation";
 import { FREE_LIGHTBOX } from "#src/registry/components/free/lightbox";
@@ -181,6 +190,7 @@ import { FREE_PAGE_INDICATOR } from "#src/registry/components/free/page-indicato
 import { FREE_PAGE_SKELETON } from "#src/registry/components/free/page-skeleton";
 import { FREE_PAGINATION } from "#src/registry/components/free/pagination";
 import { FREE_PASSWORD_FIELD } from "#src/registry/components/free/password-field";
+import { FREE_PDF_PREVIEW } from "#src/registry/components/free/pdf-preview";
 import { FREE_PERIOD_PICKER } from "#src/registry/components/free/period-picker";
 import { FREE_PERMISSIONS_MATRIX } from "#src/registry/components/free/permissions-matrix";
 import { FREE_PHONE_FIELD } from "#src/registry/components/free/phone-field";
@@ -214,6 +224,7 @@ import { FREE_RECURRENCE_EDITOR } from "#src/registry/components/free/recurrence
 import { FREE_RESULT } from "#src/registry/components/free/result";
 import { FREE_REVEAL } from "#src/registry/components/free/reveal";
 import { FREE_RICH_TEXT_EDITOR } from "#src/registry/components/free/rich-text-editor";
+import { FREE_ROUTER_PROVIDER } from "#src/registry/components/free/router-provider";
 import { FREE_ROUTE_OVERLAY } from "#src/registry/components/free/route-overlay";
 import { FREE_ROUTE_PROGRESS } from "#src/registry/components/free/route-progress";
 import { FREE_RULE_BUILDER } from "#src/registry/components/free/rule-builder";
@@ -241,8 +252,10 @@ import { FREE_SIDEBAR } from "#src/registry/components/free/sidebar";
 import { FREE_SIDE_PANEL } from "#src/registry/components/free/side-panel";
 import { FREE_SINGLE_COLUMN_LAYOUT } from "#src/registry/components/free/single-column-layout";
 import { FREE_SKELETON } from "#src/registry/components/free/skeleton";
+import { FREE_SKELETON_GROUP } from "#src/registry/components/free/skeleton-group";
 import { FREE_SLIDER } from "#src/registry/components/free/slider";
 import { FREE_SLIDE_TO_CONFIRM } from "#src/registry/components/free/slide-to-confirm";
+import { FREE_SLOT_ICON } from "#src/registry/components/free/slot-icon";
 import { FREE_SOCIAL_SIGN_IN_BUTTONS } from "#src/registry/components/free/social-sign-in-buttons";
 import { FREE_SORTABLE_LIST } from "#src/registry/components/free/sortable-list";
 import { FREE_SOURCES } from "#src/registry/components/free/sources";
@@ -251,6 +264,7 @@ import { FREE_SPINNER } from "#src/registry/components/free/spinner";
 import { FREE_SPLIT_BUTTON } from "#src/registry/components/free/split-button";
 import { FREE_SPLIT_VIEW } from "#src/registry/components/free/split-view";
 import { FREE_STACKED_METER } from "#src/registry/components/free/stacked-meter";
+import { FREE_STAT } from "#src/registry/components/free/stat";
 import { FREE_STATUS_BADGE } from "#src/registry/components/free/status-badge";
 import { FREE_STATUS_INDICATOR } from "#src/registry/components/free/status-indicator";
 import { FREE_STEPPER } from "#src/registry/components/free/stepper";
@@ -271,6 +285,7 @@ import { FREE_TAMO_COLLECTION_TOOLS } from "#src/registry/components/free/tamo-c
 import { FREE_TAMO_DRAFT_REVIEW } from "#src/registry/components/free/tamo-draft-review";
 import { FREE_TAMO_GHOST_TEXT } from "#src/registry/components/free/tamo-ghost-text";
 import { FREE_TAMO_LAUNCHER } from "#src/registry/components/free/tamo-launcher";
+import { FREE_TAMO_MARK } from "#src/registry/components/free/tamo-mark";
 import { FREE_TAMO_MARKER } from "#src/registry/components/free/tamo-marker";
 import { FREE_TAMO_MENU } from "#src/registry/components/free/tamo-menu";
 import { FREE_TAMO_STATUS_LINE } from "#src/registry/components/free/tamo-status-line";
@@ -280,6 +295,7 @@ import { FREE_TEXT_AREA } from "#src/registry/components/free/text-area";
 import { FREE_TEXT_AREA_FIELD } from "#src/registry/components/free/text-area-field";
 import { FREE_TEXT_FIELD } from "#src/registry/components/free/text-field";
 import { FREE_TEXT_REVEAL } from "#src/registry/components/free/text-reveal";
+import { FREE_THEME_BARS } from "#src/registry/components/free/theme-bars";
 import { FREE_THUMBNAIL } from "#src/registry/components/free/thumbnail";
 import { FREE_TIMELINE } from "#src/registry/components/free/timeline";
 import { FREE_TIMELINE_CHART } from "#src/registry/components/free/timeline-chart";
@@ -321,13 +337,16 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_DITHER_ART,
   FREE_FLAG,
   FREE_FOUNDATIONS,
+  FREE_GLASS,
   FREE_HEADING,
   FREE_ICON,
   FREE_ILLUSTRATION,
   FREE_PRESS_FEEDBACK,
   FREE_PROPS_PLAYGROUND,
   FREE_REVEAL,
+  FREE_SLOT_ICON,
   FREE_TEXT_REVEAL,
+  FREE_THEME_BARS,
   FREE_TYPOGRAPHY,
   FREE_VISUALLY_HIDDEN,
   FREE_BUTTON,
@@ -350,7 +369,10 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_CHECKBOX_FIELD,
   FREE_COLOR_FIELD,
   FREE_COLOR_PICKER,
+  FREE_DESCRIPTION,
   FREE_DROP_ZONE,
+  FREE_FIELD,
+  FREE_FIELD_ERROR,
   FREE_FILE_TRIGGER,
   FREE_FORM,
   FREE_FORM_ERROR_SUMMARY,
@@ -359,6 +381,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_IMAGE_CROPPER,
   FREE_INLINE_EDIT,
   FREE_INPUT_GROUP,
+  FREE_LABEL,
   FREE_MASKED_FIELD,
   FREE_MENTION_INPUT,
   FREE_MODE_SWITCH,
@@ -428,6 +451,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_BULLET_CHART,
   FREE_CALENDAR_HEATMAP,
   FREE_CANDLESTICK_CHART,
+  FREE_CHART_CROSSHAIR,
   FREE_CHART_EXPORT,
   FREE_CHART_LEGEND,
   FREE_CHART_TOOLTIP,
@@ -477,6 +501,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_DIFF_REVIEW,
   FREE_DISCLOSURE,
   FREE_EXPORT_DIALOG,
+  FREE_FILE_NAME,
   FREE_FILTER_BAR,
   FREE_FILTER_PANEL,
   FREE_FLIP_CARD,
@@ -488,6 +513,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_IMPORT_FLOW,
   FREE_ITEM_CARD,
   FREE_KPI,
+  FREE_KPI_GROUP,
   FREE_LIST,
   FREE_MARKER_MAP,
   FREE_MARQUEE,
@@ -496,11 +522,13 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_NUMBER_VALUE,
   FREE_OVERFLOW_LIST,
   FREE_PACKAGE_LIST,
+  FREE_PDF_PREVIEW,
   FREE_PERMISSIONS_MATRIX,
   FREE_PROPERTY_LIST,
   FREE_QR_CODE,
   FREE_SORTABLE_LIST,
   FREE_STACKED_METER,
+  FREE_STAT,
   FREE_SWIPEABLE_ROW,
   FREE_TABLE,
   FREE_TERMINAL_DEMO,
@@ -527,6 +555,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_SAVE_BAR,
   FREE_SETUP_GUIDE,
   FREE_SKELETON,
+  FREE_SKELETON_GROUP,
   FREE_SPINNER,
   FREE_STATUS_BADGE,
   FREE_STATUS_INDICATOR,
@@ -546,6 +575,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_NAVIGATION_MENU,
   FREE_PAGE_INDICATOR,
   FREE_PAGINATION,
+  FREE_ROUTER_PROVIDER,
   FREE_SIDE_PANEL,
   FREE_SIDEBAR,
   FREE_STEPPER,
@@ -1471,6 +1501,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
     status: "new",
   },
   FREE_AI_MARK,
+  FREE_APPROVAL_CARD,
   FREE_CHAT_MESSAGE,
   // KIT_CHAT_SURFACE: @stackra/ai, from its showcase/chat-surface.json
   {
@@ -1504,6 +1535,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
   FREE_TAMO_DRAFT_REVIEW,
   FREE_TAMO_GHOST_TEXT,
   FREE_TAMO_LAUNCHER,
+  FREE_TAMO_MARK,
   FREE_TAMO_MARKER,
   FREE_TAMO_MENU,
   // KIT_TAMO_PROVIDER: @stackra/ai, from its showcase/tamo-provider.json

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3fbd3512177b241b",
+    "hash": "2797f90f0dd748c1",
     "propsFiles": ["ui/src/native/drop-zone/drop-zone.props.ts"]
   },
   "importLine": "import { DropZone } from \"@stackra/ui/native\";",
@@ -26,6 +26,7 @@
       "name": "DropZone",
       "props": [
         {
+          "default": "the `ui` catalogue's phrase",
           "description": "The headline in the zone; defaults to the `ui` catalogue's phrase.",
           "name": "label",
           "required": false,

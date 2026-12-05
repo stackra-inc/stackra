@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "13538d515520bac1",
+    "hash": "14070705c86063f3",
     "propsFiles": ["ui/src/native/tamo-status-line/tamo-status-line.props.ts"]
   },
   "importLine": "import { TamoStatusLine } from \"@stackra/ui/native\";",
@@ -30,9 +30,10 @@
           "name": "status",
           "required": true,
           "source": "stackra",
-          "type": "\"error\" | \"idle\" | \"ready\" | \"working\""
+          "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
         },
         {
+          "default": "the catalogue's",
           "description": "The error's words; defaults to the catalogue's.",
           "name": "errorMessage",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "string"
         },
         {
+          "default": "\"Tamo is working…\"",
           "description": "The working words; defaults to \"Tamo is working…\".",
           "name": "workingLabel",
           "required": false,

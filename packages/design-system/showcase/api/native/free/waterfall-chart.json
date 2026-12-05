@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fa212928802c48d1",
+    "hash": "d1f0c5013b248c7e",
     "propsFiles": ["ui/src/native/waterfall-chart/waterfall-chart.props.ts"]
   },
   "importLine": "import { WaterfallChart } from \"@stackra/ui/native\";",
@@ -38,6 +38,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -45,6 +46,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "240",
           "description": "The plot's height in pixels; 240 by default.",
           "name": "height",
           "required": false,
@@ -52,6 +54,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "Shows the values of the pointed or pressed bar; on by default.",
           "name": "showTooltip",
           "required": false,

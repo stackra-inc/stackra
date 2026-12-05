@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c83376f6899f223d",
+    "hash": "254c501441425800",
     "heroDoc": "vendor/heroui/native/list-group.json",
     "propsFiles": ["ui/src/native/list/list-item.props.ts", "ui/src/native/list/list.props.ts"]
   },
@@ -51,6 +51,7 @@
           "type": "boolean"
         },
         {
+          "default": "true",
           "description": "The rows fade in and rise into place as one block when the list mounts, inside the list's surface (`Reveal`, ADR 0329). Defaults\nto on; off, or under reduced motion, they show at once.",
           "name": "isAnimated",
           "required": false,
@@ -91,7 +92,7 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",
@@ -264,6 +265,7 @@
           "type": "boolean"
         },
         {
+          "default": "the title text",
           "description": "The accessible name when the title is not a string; also what type-ahead matches. Defaults to the title text.",
           "name": "label",
           "replaces": "accessibilityLabel",

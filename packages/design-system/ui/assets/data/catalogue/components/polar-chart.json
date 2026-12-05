@@ -1,0 +1,218 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/polar-chart/polar-chart.props.ts"]
+      },
+      "importLine": "import { PolarChart } from \"@stackra/ui/native\";",
+      "key": "free/polar-chart",
+      "parts": [
+        {
+          "name": "PolarChart",
+          "props": [
+            {
+              "description": "The key of each row's sector name, such as a month or a weekday.",
+              "name": "xKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Writes the sector name as a date in the locale; names are shown as given without it.",
+              "name": "xFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "The rows, in reading order.",
+              "name": "data",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
+            },
+            {
+              "description": "The series drawn, in legend order.",
+              "name": "series",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ChartSeries[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Visitors, last six months\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "accent",
+              "description": "The colours series take by position: `accent` steps (the default) or the `categorical` set.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "description": "How values are written: `{ style: \"currency\", currency: \"USD\" }`, `{ notation: \"compact\" }`.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true when there are two series or more",
+              "description": "Shows the legend under the plot; on by default when there are two series or more.",
+              "name": "showLegend",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the values of the pointed or pressed row; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/polar-chart/polar-chart.props.ts"]
+      },
+      "importLine": "import { PolarChart } from \"@stackra/ui/react\";",
+      "key": "free/polar-chart",
+      "parts": [
+        {
+          "name": "PolarChart",
+          "props": [
+            {
+              "description": "The key of each row's sector name, such as a month or a weekday.",
+              "name": "xKey",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Writes the sector name as a date in the locale; names are shown as given without it.",
+              "name": "xFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "The rows, in reading order.",
+              "name": "data",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly Readonly<Record<string, string | number | null | undefined>>[]"
+            },
+            {
+              "description": "The series drawn, in legend order.",
+              "name": "series",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ChartSeries[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Visitors, last six months\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "accent",
+              "description": "The colours series take by position: `accent` steps (the default) or the `categorical` set.",
+              "name": "palette",
+              "required": false,
+              "source": "stackra",
+              "type": "\"accent\" | \"categorical\""
+            },
+            {
+              "description": "How values are written: `{ style: \"currency\", currency: \"USD\" }`, `{ notation: \"compact\" }`.",
+              "name": "valueFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "NumberFormatOptions"
+            },
+            {
+              "default": "240",
+              "description": "The plot's height in pixels; 240 by default.",
+              "name": "height",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "true when there are two series or more",
+              "description": "Shows the legend under the plot; on by default when there are two series or more.",
+              "name": "showLegend",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "true",
+              "description": "Shows the values of the pointed or pressed row; on by default.",
+              "name": "showTooltip",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Classes for the figure, such as a width or margin.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Equal slices whose reach is their value, for a cycle such as weekdays or months.",
+  "file": "components/polar-chart.json",
+  "guidance": {
+    "rtl": "Slices keep their clockwise order; the names sit outside the ring and read in Arabic.",
+    "what": "A chart of equal slices whose length is their value.",
+    "when": "For a value over a cycle: weekdays, hours or months."
+  },
+  "imports": {
+    "native": "import { PolarChart } from \"@stackra/ui/native\";",
+    "react": "import { PolarChart } from \"@stackra/ui/react\";"
+  },
+  "key": "free/polar-chart",
+  "keywords": ["polar area", "nightingale", "rose", "coxcomb", "radial", "cyclic", "cycle"],
+  "name": "PolarChart",
+  "parts": ["PolarChart"],
+  "platforms": ["react", "native"],
+  "related": ["free/radar-chart", "free/pie-chart", "free/radial-bar-chart"],
+  "slug": "polar-chart",
+  "status": "new",
+  "title": "Polar area chart",
+  "tokens": ["color.chart-1", "color.chart-2", "color.chart-3", "color.chart-4", "color.chart-5"]
+}

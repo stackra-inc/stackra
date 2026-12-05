@@ -1,0 +1,290 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/rating/rating.props.ts"]
+      },
+      "importLine": "import { Rating } from \"@stackra/ui/native\";",
+      "key": "free/rating",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: number) => void"
+            }
+          ],
+          "name": "Rating",
+          "props": [
+            {
+              "default": "5",
+              "description": "How many stars; defaults to 5.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "md",
+              "description": "The star size: `sm` 16, `md` 20, `lg` 24 points. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "star",
+              "description": "The icon drawn for each star, filled with the current colour; defaults to `star`.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "True to show the value as one image, fractions included; it is not focused or submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to let a press on the chosen star, or Delete, clear the rating back to 0.",
+              "name": "isClearable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/rating/rating.props.ts"]
+      },
+      "importLine": "import { Rating } from \"@stackra/ui/react\";",
+      "key": "free/rating",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the new value each time the user changes it.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: number) => void"
+            }
+          ],
+          "name": "Rating",
+          "props": [
+            {
+              "default": "5",
+              "description": "How many stars; defaults to 5.",
+              "name": "maxValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "md",
+              "description": "The star size: `sm` 16, `md` 20, `lg` 24 points. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "default": "star",
+              "description": "The icon drawn for each star, filled with the current colour; defaults to `star`.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "True to show the value as one image, fractions included; it is not focused or submitted.",
+              "name": "isReadOnly",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to let a press on the chosen star, or Delete, clear the rating back to 0.",
+              "name": "isClearable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The visible label; it is the field's accessible name, so a field without one needs the runtime's own name prop.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Help text under the field, tied to it for assistive technology.",
+              "name": "description",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+              "name": "errorMessage",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+              "name": "isRequired",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
+              "name": "isInvalid",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The current value, for a controlled field; pair it with `onChange`.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The starting value, for an uncontrolled field.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+              "name": "name",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "A score in stars that people pick, or show read-only with half stars.",
+  "file": "components/rating.json",
+  "guidance": {
+    "rtl": "The first star is on the right in Arabic, and a half star fills from the right.",
+    "what": "A row of stars that picks a whole score, or shows one with a fraction.",
+    "when": "Use it for reviews, feedback forms and average scores."
+  },
+  "imports": {
+    "native": "import { Rating } from \"@stackra/ui/native\";",
+    "react": "import { Rating } from \"@stackra/ui/react\";"
+  },
+  "key": "free/rating",
+  "keywords": ["rating", "stars", "review", "score", "feedback"],
+  "name": "Rating",
+  "parts": ["Rating"],
+  "platforms": ["react", "native"],
+  "related": ["free/radio-group", "free/reaction-button", "free/meter"],
+  "slug": "rating",
+  "status": "new",
+  "title": "Rating",
+  "tokens": ["color.warning", "color.muted", "motion.fast"]
+}

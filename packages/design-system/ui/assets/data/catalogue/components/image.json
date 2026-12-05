@@ -1,0 +1,188 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/image/image.props.ts"]
+      },
+      "importLine": "import { Image } from \"@stackra/ui/native\";",
+      "key": "free/image",
+      "parts": [
+        {
+          "name": "Image",
+          "props": [
+            {
+              "default": "16 / 9",
+              "description": "Width over height; defaults to 16 / 9.",
+              "name": "aspectRatio",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "A line under the picture.",
+              "name": "caption",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to open the picture full size in the Lightbox on a press; needs `src` and `alt`.",
+              "name": "isZoomable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The image URL; the fallback icon shows while it is missing or after it fails to load.",
+              "name": "src",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the image icon, or the broken-image icon after an error",
+              "description": "The icon drawn with no image or a broken one. Defaults to the image icon, or the broken-image icon after an error.",
+              "name": "fallback",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "The accessible name; without it the thumbnail is decorative and hidden from assistive technology.",
+              "name": "alt",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A tiny image (a few pixels wide) drawn blurred until `src` loads, then faded out.",
+              "name": "placeholderSrc",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "cover",
+              "description": "`cover` crops to fill the box, `contain` letterboxes the whole image. Defaults to `cover`.",
+              "name": "fit",
+              "required": false,
+              "source": "stackra",
+              "type": "\"contain\" | \"cover\""
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/image/image.props.ts"]
+      },
+      "importLine": "import { Image } from \"@stackra/ui/react\";",
+      "key": "free/image",
+      "parts": [
+        {
+          "name": "Image",
+          "props": [
+            {
+              "default": "16 / 9",
+              "description": "Width over height; defaults to 16 / 9.",
+              "name": "aspectRatio",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "A line under the picture.",
+              "name": "caption",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to open the picture full size in the Lightbox on a press; needs `src` and `alt`.",
+              "name": "isZoomable",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The image URL; the fallback icon shows while it is missing or after it fails to load.",
+              "name": "src",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the image icon, or the broken-image icon after an error",
+              "description": "The icon drawn with no image or a broken one. Defaults to the image icon, or the broken-image icon after an error.",
+              "name": "fallback",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "The accessible name; without it the thumbnail is decorative and hidden from assistive technology.",
+              "name": "alt",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "A tiny image (a few pixels wide) drawn blurred until `src` loads, then faded out.",
+              "name": "placeholderSrc",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "cover",
+              "description": "`cover` crops to fill the box, `contain` letterboxes the whole image. Defaults to `cover`.",
+              "name": "fit",
+              "required": false,
+              "source": "stackra",
+              "type": "\"contain\" | \"cover\""
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A picture at the container's width, with a blur-up placeholder, a fallback, a caption and zoom.",
+  "file": "components/image.json",
+  "guidance": {
+    "rtl": "Pictures never mirror; the caption follows the reading direction.",
+    "what": "A picture as wide as its container, with an optional caption.",
+    "when": "Use it for photos in articles, product pages and cards."
+  },
+  "imports": {
+    "native": "import { Image } from \"@stackra/ui/native\";",
+    "react": "import { Image } from \"@stackra/ui/react\";"
+  },
+  "key": "free/image",
+  "keywords": ["image", "picture", "photo", "figure", "zoom", "placeholder"],
+  "name": "Image",
+  "parts": ["Image"],
+  "platforms": ["react", "native"],
+  "related": ["free/thumbnail", "free/lightbox", "free/gallery"],
+  "slug": "image",
+  "status": "new",
+  "title": "Image",
+  "tokens": ["color.default", "color.muted", "motion.base"]
+}

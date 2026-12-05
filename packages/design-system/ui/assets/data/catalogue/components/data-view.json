@@ -1,0 +1,956 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": [
+          "ui/src/native/data-view/data-view.props.ts",
+          "ui/src/native/saved-views/saved-views.props.ts"
+        ]
+      },
+      "importLine": "import { DataView } from \"@stackra/ui/native\";",
+      "key": "free/data-view",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when a list row or a card is pressed, for example to open the record.",
+              "name": "onItemPress",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => void"
+            },
+            {
+              "description": "Web: saves the grid view's edited cells; given, the grid is offered. Its columns are the engine's.",
+              "name": "onGridSave",
+              "required": false,
+              "source": "stackra",
+              "type": "(changes: Readonly<Record<string, Readonly<Record<string, DataGridValue>>>>) => void | Promise<void>"
+            },
+            {
+              "description": "Shares a saved view; given, the views menu has \"Share view\".",
+              "name": "onShareView",
+              "required": false,
+              "source": "stackra",
+              "type": "(view: CollectionView) => void"
+            },
+            {
+              "default": "the engine's own refresh in server mode, and no Refresh otherwise",
+              "description": "Fetches the rows again; defaults to the engine's own refresh in server mode, and no Refresh otherwise.",
+              "name": "onRefresh",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            }
+          ],
+          "name": "DataView",
+          "props": [
+            {
+              "description": "The name of the records, for example \"Orders\": the table's name and the toolbar's.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The engine every view draws from (`useCollection`).",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "default": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
+              "description": "The views offered by the switcher, in order. Defaults to table, list and cards, with grid when `onGridSave` is\ngiven (web) and board when `board` is (web); native offers list and cards.",
+              "name": "layouts",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\")[]"
+            },
+            {
+              "default": "list",
+              "description": "The view a phone opens on when the engine was never switched: `list` (the default) or `cards`.",
+              "name": "phoneLayout",
+              "required": false,
+              "source": "stackra",
+              "type": "\"list\" | \"cards\""
+            },
+            {
+              "description": "The content of a table cell; left out, the column's text.",
+              "name": "renderCell",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, column: TableColumn) => ReactNode"
+            },
+            {
+              "description": "What a list row shows.",
+              "name": "list",
+              "required": false,
+              "source": "stackra",
+              "type": "DataViewFields<TItem>"
+            },
+            {
+              "description": "What a card shows.",
+              "name": "cards",
+              "required": false,
+              "source": "stackra",
+              "type": "DataViewFields<TItem>"
+            },
+            {
+              "description": "The actions of one row, in the table's row menu.",
+              "name": "rowActions",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => readonly ResourceAction[]"
+            },
+            {
+              "description": "The actions on the selection, in the bulk bar.",
+              "name": "bulkActions",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly ResourceAction[]"
+            },
+            {
+              "default": "none",
+              "description": "How many rows can be selected in the table. Defaults to `none`, or `multiple` with `bulkActions`.",
+              "name": "selectionMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"single\" | \"multiple\""
+            },
+            {
+              "default": "the engine's",
+              "description": "The export dialog's options; given, the toolbar has Export. The counts default to the engine's.",
+              "name": "exportOptions",
+              "required": false,
+              "source": "stackra",
+              "type": "Omit<ExportDialogContractProps, \"trigger\" | \"counts\"> & Partial<Pick<ExportDialogContractProps, \"counts\">>"
+            },
+            {
+              "description": "The import dialog's options; given, the toolbar has Import.",
+              "name": "importOptions",
+              "required": false,
+              "source": "stackra",
+              "type": "Omit<ImportDialogContractProps, \"trigger\">"
+            },
+            {
+              "default": "true on web",
+              "description": "False to leave out the full-screen button. Defaults to true on web.",
+              "name": "hasFullscreen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Draws a view the component does not (the board of wave 4), or replaces one, by layout.",
+              "name": "renderLayout",
+              "required": false,
+              "source": "stackra",
+              "type": "Partial<Record<\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\", () => ReactNode>>"
+            },
+            {
+              "description": "What shows when there are no rows at all.",
+              "name": "emptyState",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
+              "name": "onShareView",
+              "required": false,
+              "source": "stackra",
+              "type": "(view: CollectionView) => void"
+            }
+          ],
+          "name": "SavedViews",
+          "props": [
+            {
+              "description": "The engine whose views are listed and changed.",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "default": "the `ui` catalogue's \"Views\"",
+              "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "menu",
+              "description": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only).",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"menu\" | \"tabs\" | \"chips\""
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": [
+          "ui/src/react/data-view/collection-filter-editor.props.ts",
+          "ui/src/react/data-view/collection-sort-editor.props.ts",
+          "ui/src/react/data-view/data-view-board.props.ts",
+          "ui/src/react/data-view/data-view-cards.props.ts",
+          "ui/src/react/data-view/data-view.props.ts",
+          "ui/src/react/saved-views/saved-views.props.ts"
+        ]
+      },
+      "importLine": "import { DataView } from \"@stackra/ui/react\";",
+      "key": "free/data-view",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when a list row or a card is pressed, for example to open the record.",
+              "name": "onItemPress",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => void"
+            },
+            {
+              "description": "Shares a saved view; given, the views menu has \"Share view\".",
+              "name": "onShareView",
+              "required": false,
+              "source": "stackra",
+              "type": "(view: CollectionView) => void"
+            },
+            {
+              "description": "Web: saves the grid view's edited cells; given, the grid is offered. Its columns are the engine's.",
+              "name": "onGridSave",
+              "required": false,
+              "source": "stackra",
+              "type": "(changes: Readonly<Record<string, Readonly<Record<string, DataGridValue>>>>) => void | Promise<void>"
+            },
+            {
+              "default": "the engine's own refresh in server mode, and no Refresh otherwise",
+              "description": "Fetches the rows again; defaults to the engine's own refresh in server mode, and no Refresh otherwise.",
+              "name": "onRefresh",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Given, each row gets a drag handle (pointer, keyboard and screen reader, through React Aria's drag and drop) and a\ndrop calls this with the rows shown in their new order (group and total rows left out). Nothing moves until the\napp passes the rows back; reordering a sorted view is the app's call.",
+              "name": "onReorder",
+              "required": false,
+              "source": "stackra",
+              "type": "(items: readonly TItem[]) => void"
+            },
+            {
+              "description": "Called with the ids of the expanded rows after a row or \"expand all\" is pressed.",
+              "name": "onExpandedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(keys: readonly string[]) => void"
+            },
+            {
+              "description": "Called when a row is opened: a press on the row (Enter from the keyboard).",
+              "name": "onRowOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => void"
+            },
+            {
+              "description": "Called with a valid edited value of a column marked `isEditable` (its `type` picks the DataGrid editor, its rules\nvalidate the value); the app writes the row. A returned promise is awaited: a rejection is shown on the cell.",
+              "name": "onCellEdit",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, columnId: string, value: DataGridValue) => void | Promise<void>"
+            }
+          ],
+          "name": "DataView",
+          "props": [
+            {
+              "description": "The name of the records, for example \"Orders\": the table's name and the toolbar's.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "What a list row shows.",
+              "name": "list",
+              "required": false,
+              "source": "stackra",
+              "type": "DataViewFields<TItem>"
+            },
+            {
+              "default": "none",
+              "description": "How many rows can be selected in the table. Defaults to `none`, or `multiple` with `bulkActions`.",
+              "name": "selectionMode",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"single\" | \"multiple\""
+            },
+            {
+              "description": "False to leave Tamo out here; Tamo shows only with the AI module installed and on for the screen (ADR 0507).",
+              "name": "ai",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The engine every view draws from (`useCollection`).",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "description": "The content of a table cell; left out, the column's text.",
+              "name": "renderCell",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, column: TableColumn) => ReactNode"
+            },
+            {
+              "description": "What shows when there are no rows at all.",
+              "name": "emptyState",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The actions of one row, in the table's row menu.",
+              "name": "rowActions",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => readonly ResourceAction[]"
+            },
+            {
+              "description": "The actions on the selection, in the bulk bar.",
+              "name": "bulkActions",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly ResourceAction[]"
+            },
+            {
+              "description": "What a card shows.",
+              "name": "cards",
+              "required": false,
+              "source": "stackra",
+              "type": "DataViewFields<TItem>"
+            },
+            {
+              "default": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
+              "description": "The views offered by the switcher, in order. Defaults to table, list and cards, with grid when `onGridSave` is\ngiven (web) and board when `board` is (web); native offers list and cards.",
+              "name": "layouts",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly (\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\")[]"
+            },
+            {
+              "default": "list",
+              "description": "The view a phone opens on when the engine was never switched: `list` (the default) or `cards`.",
+              "name": "phoneLayout",
+              "required": false,
+              "source": "stackra",
+              "type": "\"list\" | \"cards\""
+            },
+            {
+              "default": "the engine's",
+              "description": "The export dialog's options; given, the toolbar has Export. The counts default to the engine's.",
+              "name": "exportOptions",
+              "required": false,
+              "source": "stackra",
+              "type": "Omit<ExportDialogContractProps, \"trigger\" | \"counts\"> & Partial<Pick<ExportDialogContractProps, \"counts\">>"
+            },
+            {
+              "default": "true on web",
+              "description": "False to leave out the full-screen button. Defaults to true on web.",
+              "name": "hasFullscreen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Draws a view the component does not (the board of wave 4), or replaces one, by layout.",
+              "name": "renderLayout",
+              "required": false,
+              "source": "stackra",
+              "type": "Partial<Record<\"grid\" | \"list\" | \"table\" | \"cards\" | \"board\", () => ReactNode>>"
+            },
+            {
+              "description": "",
+              "name": "importOptions",
+              "required": false,
+              "source": "stackra",
+              "type": "Omit<ImportDialogProps, \"trigger\">"
+            },
+            {
+              "description": "True to draw the row actions that have an icon as buttons revealed on hover or keyboard focus, beside the row\nmenu, which still lists them all.",
+              "name": "hasHoverActions",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "a row's right-click (or Shift+F10) opens its actions",
+              "description": "False to leave the browser's own menu on a right-click; by default a row's right-click (or Shift+F10) opens its actions.",
+              "name": "hasContextMenu",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Given, each row gets a disclosure button and an expanded row shows this under it across every column.",
+              "name": "renderRowDetail",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => ReactNode"
+            },
+            {
+              "description": "The ids of the expanded rows, for a controlled expansion.",
+              "name": "expandedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "The ids of the rows expanded at first.",
+              "name": "defaultExpandedKeys",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly string[]"
+            },
+            {
+              "description": "Given, an opened row shows this in a resizable side panel beside the table (a drawer on a small screen).",
+              "name": "renderRowPanel",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => ReactNode"
+            },
+            {
+              "description": "True to draw only the rows, cards or board cards in view (React Aria's Virtualizer), for 10,000 rows and more.",
+              "name": "isVirtualized",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "600",
+              "description": "The DataView's own width, in CSS pixels, under which the table view is drawn as cards (the engine's layout stays\n`table`, so a wider frame shows the table again). Defaults to 600; `null` keeps the table at any width.",
+              "name": "cardsBelow",
+              "required": false,
+              "source": "stackra",
+              "type": "number | null"
+            },
+            {
+              "description": "Given, the view switcher offers the Board: cards in columns by one field, moved by drag or from a menu.",
+              "name": "board",
+              "required": false,
+              "source": "stackra",
+              "type": "DataViewBoard<TItem>"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called by \"Share view\" with the view; left out, there is no such item. The app decides what sharing means.",
+              "name": "onShareView",
+              "required": false,
+              "source": "stackra",
+              "type": "(view: CollectionView) => void"
+            }
+          ],
+          "name": "SavedViews",
+          "props": [
+            {
+              "description": "The engine whose views are listed and changed.",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "default": "the `ui` catalogue's \"Views\"",
+              "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "menu",
+              "description": "`menu` (the default: apply, save and manage), `tabs` or `chips` (apply only).",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"menu\" | \"tabs\" | \"chips\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        },
+        {
+          "name": "CollectionFilterEditor",
+          "props": [
+            {
+              "description": "The engine whose rule tree is edited.",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "description": "The records' name, for the builder's accessible name.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "CollectionSortEditor",
+          "props": [
+            {
+              "description": "The engine whose sort keys are edited.",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "description": "The records' name, for the list's accessible name.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called when a card is opened (a press, or Enter on it).",
+              "name": "onItemPress",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => void"
+            }
+          ],
+          "name": "DataView.Board",
+          "props": [
+            {
+              "description": "The engine whose rows are drawn.",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "description": "The records' name; each column's list is named \"{label}: {column}\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The field, the card and the move.",
+              "name": "board",
+              "required": true,
+              "source": "stackra",
+              "type": "DataViewBoard<TItem>"
+            },
+            {
+              "description": "The content of a value; left out, the column's text.",
+              "name": "renderCell",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, column: TableColumn) => ReactNode"
+            },
+            {
+              "description": "True to draw only the cards in view in each column.",
+              "name": "isVirtualized",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        },
+        {
+          "events": [
+            {
+              "description": "Called when a card is pressed.",
+              "name": "onItemPress",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem) => void"
+            }
+          ],
+          "name": "DataView.Cards",
+          "props": [
+            {
+              "description": "The engine whose rows are drawn.",
+              "name": "collection",
+              "required": true,
+              "source": "stackra",
+              "type": "CollectionController<TItem>"
+            },
+            {
+              "description": "The records' name, the grid's accessible name.",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "What a card shows.",
+              "name": "fields",
+              "required": false,
+              "source": "stackra",
+              "type": "DataViewFields<TItem>"
+            },
+            {
+              "description": "The content of a value; left out, the column's text.",
+              "name": "renderCell",
+              "required": false,
+              "source": "stackra",
+              "type": "(item: TItem, column: TableColumn) => ReactNode"
+            },
+            {
+              "default": "cards",
+              "description": "`cards` (the default) or `list`.",
+              "name": "layout",
+              "required": false,
+              "source": "stackra",
+              "type": "\"list\" | \"cards\""
+            },
+            {
+              "description": "True to draw only the cards or rows in view (React Aria's Virtualizer), for thousands of rows.",
+              "name": "isVirtualized",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "One toolbar and four views of the same records: table, grid, list and cards.",
+  "file": "components/data-view.json",
+  "guidance": {
+    "rtl": "The toolbar, the pinned columns and the drag all mirror in Arabic; amounts keep their digits' direction.",
+    "what": "A toolbar and the table, grid, list, cards and board views of one collection.",
+    "when": "Use it for any index people search, slice and come back to: orders, customers, products."
+  },
+  "imports": {
+    "native": "import { DataView } from \"@stackra/ui/native\";",
+    "react": "import { DataView } from \"@stackra/ui/react\";"
+  },
+  "key": "free/data-view",
+  "keywords": [
+    "table",
+    "grid",
+    "list",
+    "cards",
+    "filter",
+    "sort",
+    "group",
+    "saved views",
+    "toolbar",
+    "export",
+    "board",
+    "kanban",
+    "virtual scrolling",
+    "infinite scroll",
+    "server mode",
+    "data view"
+  ],
+  "name": "DataView",
+  "parts": ["DataView", "SavedViews"],
+  "platforms": ["react", "native"],
+  "related": ["free/data-table", "free/collection-engine", "free/data-grid"],
+  "slug": "data-view",
+  "status": "new",
+  "title": "Data view",
+  "tokens": ["color.surface", "color.border", "radius.container"]
+}

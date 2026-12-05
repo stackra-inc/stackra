@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b3dd881850d8c3c2",
+    "hash": "15c267fe6f9a93db",
     "propsFiles": ["ui/src/react/angle-slider/angle-slider.props.ts"]
   },
   "importLine": "import { AngleSlider } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The starting angle, for an uncontrolled slider; defaults to 0.",
           "name": "defaultValue",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "number"
         },
         {
+          "default": "1",
           "description": "The degrees one arrow key or drag stop moves; defaults to 1. Shift and Page Up/Down move 15 steps.",
           "name": "step",
           "required": false,
@@ -54,6 +56,7 @@
           "type": "boolean"
         },
         {
+          "default": "160",
           "description": "The dial's width and height in pixels (points on native); defaults to 160.",
           "name": "size",
           "required": false,

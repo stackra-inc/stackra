@@ -1,0 +1,115 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/tamo-mark/tamo-mark.props.ts"]
+      },
+      "importLine": "import { TamoMark } from \"@stackra/ui/native\";",
+      "key": "free/tamo-mark",
+      "parts": [
+        {
+          "name": "TamoMark",
+          "props": [
+            {
+              "description": "The mark's spoken name; left out, the mark is hidden from assistive technology.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "idle",
+              "description": "`working` scans the eyes (still under reduced motion), `error` flattens them. Defaults to `idle`.",
+              "name": "status",
+              "required": false,
+              "source": "stackra",
+              "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
+            },
+            {
+              "default": "md",
+              "description": "`sm` 16, `md` 20 (the default), `lg` 28.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "Classes added to the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/tamo-mark/tamo-mark.props.ts"]
+      },
+      "importLine": "import { TamoMark } from \"@stackra/ui/react\";",
+      "key": "free/tamo-mark",
+      "parts": [
+        {
+          "name": "TamoMark",
+          "props": [
+            {
+              "description": "The mark's spoken name; left out, the mark is hidden from assistive technology.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "idle",
+              "description": "`working` scans the eyes (still under reduced motion), `error` flattens them. Defaults to `idle`.",
+              "name": "status",
+              "required": false,
+              "source": "stackra",
+              "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
+            },
+            {
+              "default": "md",
+              "description": "`sm` 16, `md` 20 (the default), `lg` 28.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "Classes added to the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "Tamo's mark: its tile with the speech corner and two pill eyes that scan while it works.",
+  "file": "components/tamo-mark.json",
+  "guidance": {
+    "rtl": "The mark never mirrors; a logo keeps its shape.",
+    "what": "The assistant's mark.",
+    "when": "Use it wherever Tamo is offered or answering."
+  },
+  "imports": {
+    "native": "import { TamoMark } from \"@stackra/ui/native\";",
+    "react": "import { TamoMark } from \"@stackra/ui/react\";"
+  },
+  "key": "free/tamo-mark",
+  "keywords": ["tamo", "assistant", "mark", "logo", "tamo mark"],
+  "name": "TamoMark",
+  "parts": ["TamoMark"],
+  "platforms": ["react", "native"],
+  "related": ["free/tamo-launcher", "free/ai-mark", "free/tamo-button"],
+  "slug": "tamo-mark",
+  "title": "Tamo mark",
+  "tokens": ["color.accent"]
+}

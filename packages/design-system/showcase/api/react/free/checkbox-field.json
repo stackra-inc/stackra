@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b972ec605739ff55",
+    "hash": "41f376872eb79982",
     "propsFiles": ["ui/src/react/checkbox-field/checkbox-field.props.ts"]
   },
   "importLine": "import { CheckboxField } from \"@stackra/ui/react\";",
@@ -96,11 +96,18 @@
       "name": "CheckboxField",
       "props": [
         {
-          "description": "The look of the control; left out, each runtime picks the one that suits where it sits.",
-          "name": "variant",
+          "description": "The starting value, for an uncontrolled field.",
+          "name": "defaultValue",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "boolean"
+        },
+        {
+          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
+          "name": "name",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "True to refuse input and show the disabled style; the field leaves the tab order and is left out of the submit.",
@@ -110,20 +117,6 @@
           "type": "boolean"
         },
         {
-          "description": "The starting value, for an uncontrolled field.",
-          "name": "defaultValue",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
-        },
-        {
-          "description": "Help text under the field, tied to it for assistive technology.",
-          "name": "description",
-          "required": false,
-          "source": "stackra",
-          "type": "ReactNode"
-        },
-        {
           "description": "The current value, for a controlled field; pair it with `onChange`.",
           "name": "value",
           "required": false,
@@ -131,18 +124,18 @@
           "type": "boolean"
         },
         {
-          "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
-          "name": "errorMessage",
+          "description": "The look of the control; left out, each runtime picks the one that suits where it sits.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"primary\" | \"secondary\""
+        },
+        {
+          "description": "Help text under the field, tied to it for assistive technology.",
+          "name": "description",
           "required": false,
           "source": "stackra",
           "type": "ReactNode"
-        },
-        {
-          "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
-          "name": "isRequired",
-          "required": false,
-          "source": "stackra",
-          "type": "boolean"
         },
         {
           "description": "True to show the error state; the field alone never decides, so a form adapter sets it from its validation.",
@@ -159,15 +152,22 @@
           "type": "boolean"
         },
         {
-          "description": "The name the value is submitted under in a form, and the key a form adapter binds.",
-          "name": "name",
-          "required": false,
-          "source": "stackra",
-          "type": "string"
-        },
-        {
           "description": "True to show the dash of a parent whose children are partly checked; a press still reports the new `value`.",
           "name": "isIndeterminate",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
+          "name": "errorMessage",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "True when the form cannot be submitted without a value; the label shows it and assistive technology is told.",
+          "name": "isRequired",
           "required": false,
           "source": "stackra",
           "type": "boolean"

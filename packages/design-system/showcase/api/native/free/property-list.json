@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ef4248b29251ec54",
+    "hash": "c3cb82039cfb9ad8",
     "propsFiles": ["ui/src/native/property-list/property-list.props.ts"]
   },
   "importLine": "import { PropertyList } from \"@stackra/ui/native\";",
@@ -26,13 +26,15 @@
           "type": "readonly TItem[]"
         },
         {
+          "default": "1",
           "description": "How many columns of rows to draw. Defaults to 1; on a narrow screen two columns stack into one. `auto` follows the\nlist's own width (a container query on web): one column when narrow, two from 28rem, three from 48rem.",
           "name": "columns",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | \"auto\""
+          "type": "2 | \"auto\" | 1"
         },
         {
+          "default": "an en dash",
           "description": "What shows in place of an empty value. Defaults to an en dash; pass words (\"Not set\") when a dash would not say enough.",
           "name": "emptyValue",
           "required": false,
@@ -40,6 +42,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "the `ui` catalogue's word in the active locale, so a copy is never silent",
           "description": "Spoken, and on web also drawn as a check, after a value is copied, for example \"Copied\". Defaults to the `ui` catalogue's word in the active locale, so a copy is never silent.",
           "name": "copiedLabel",
           "required": false,

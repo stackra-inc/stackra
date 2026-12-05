@@ -1,0 +1,142 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/timeline-chart/timeline-chart.props.ts"]
+      },
+      "importLine": "import { TimelineChart } from \"@stackra/ui/native\";",
+      "key": "free/timeline-chart",
+      "parts": [
+        {
+          "name": "TimelineChart",
+          "props": [
+            {
+              "description": "The lanes, top to bottom.",
+              "name": "rows",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TimelineRow[]"
+            },
+            {
+              "description": "The tasks; a lane may hold several, side by side in time.",
+              "name": "tasks",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TimelineTask[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Launch plan, Q4\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Draws a dashed \"Today\" line on this ISO date when it falls in the span.",
+              "name": "today",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "\"short\" }`",
+              "description": "How the task dates are written in the table and the readout; `{ day: \"numeric\", month: \"short\" }` by default.",
+              "name": "dateFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/timeline-chart/timeline-chart.props.ts"]
+      },
+      "importLine": "import { TimelineChart } from \"@stackra/ui/react\";",
+      "key": "free/timeline-chart",
+      "parts": [
+        {
+          "name": "TimelineChart",
+          "props": [
+            {
+              "description": "The lanes, top to bottom.",
+              "name": "rows",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TimelineRow[]"
+            },
+            {
+              "description": "The tasks; a lane may hold several, side by side in time.",
+              "name": "tasks",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly TimelineTask[]"
+            },
+            {
+              "description": "The chart's accessible name and the data table's caption, such as \"Launch plan, Q4\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Draws a dashed \"Today\" line on this ISO date when it falls in the span.",
+              "name": "today",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "\"short\" }`",
+              "description": "How the task dates are written in the table and the readout; `{ day: \"numeric\", month: \"short\" }` by default.",
+              "name": "dateFormat",
+              "required": false,
+              "source": "stackra",
+              "type": "DateTimeFormatOptions"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "charts",
+  "description": "Lay out a plan in lanes and see what overlaps, what is late, and where today falls.",
+  "file": "components/timeline-chart.json",
+  "guidance": {
+    "rtl": "Time runs from the right in Arabic.",
+    "what": "A chart of tasks as bars along a date scale, grouped in lanes.",
+    "when": "Use it for launch plans, roadmaps, bookings and any work that runs between two dates."
+  },
+  "imports": {
+    "native": "import { TimelineChart } from \"@stackra/ui/native\";",
+    "react": "import { TimelineChart } from \"@stackra/ui/react\";"
+  },
+  "key": "free/timeline-chart",
+  "keywords": ["gantt", "timeline", "schedule", "roadmap", "plan"],
+  "name": "TimelineChart",
+  "parts": ["TimelineChart"],
+  "platforms": ["react", "native"],
+  "related": ["free/bar-chart"],
+  "slug": "timeline-chart",
+  "status": "new",
+  "title": "Timeline chart",
+  "tokens": ["color.chart-ramp-1", "color.chart-ramp-5", "color.surface"]
+}

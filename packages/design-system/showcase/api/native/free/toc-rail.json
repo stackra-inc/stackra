@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0b49623ba0f7c0e2",
+    "hash": "37ddf91d661e3ad5",
     "propsFiles": ["ui/src/native/toc-rail/toc-rail.props.ts"]
   },
   "importLine": "import { TocRail } from \"@stackra/ui/native\";",
@@ -33,6 +33,7 @@
           "type": "string"
         },
         {
+          "default": "rail",
           "description": "`rail` (the default) is a list; `floating` is a button at the bottom end that opens it.",
           "name": "variant",
           "required": false,
@@ -40,6 +41,7 @@
           "type": "\"floating\" | \"rail\""
         },
         {
+          "default": "\"On this page\"",
           "description": "The navigation's name; \"On this page\" by default.",
           "name": "label",
           "required": false,

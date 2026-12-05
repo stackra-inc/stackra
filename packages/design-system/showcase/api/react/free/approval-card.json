@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "38778bc50a5b31f7",
+    "hash": "018f23b537c57f0a",
     "propsFiles": ["ui/src/react/approval-card/approval-card.props.ts"]
   },
   "importLine": "import { ApprovalCard } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
       "name": "ApprovalCard",
       "props": [
         {
+          "default": "\"Tamo wants to run this\"",
           "description": "What will run, for example the action's label; defaults to \"Tamo wants to run this\".",
           "name": "title",
           "required": false,

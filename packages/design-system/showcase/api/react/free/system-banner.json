@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "314d7bf1663906bd",
+    "hash": "4a3499add6864895",
     "heroDoc": "vendor/heroui/react/alert.json",
     "propsFiles": ["ui/src/react/system-banner/system-banner.props.ts"]
   },
@@ -21,6 +21,7 @@
       "name": "SystemBanner",
       "props": [
         {
+          "default": "true",
           "description": "True, the default, to draw a dismiss button.",
           "name": "isDismissible",
           "required": false,
@@ -28,6 +29,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Dismiss message\"",
           "description": "The dismiss button's accessible name; defaults to \"Dismiss message\".",
           "name": "dismissLabel",
           "required": false,
@@ -61,7 +63,7 @@
           "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "description": "An icon in place of the tone's own, or `false` for none. Left out, the tone's icon is drawn.",

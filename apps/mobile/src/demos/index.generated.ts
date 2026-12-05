@@ -3640,6 +3640,8 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
       inline: { Demo: FreeTypographyInline, code: FreeTypographyInlineCode },
       live: { Demo: FreeTypographyLive, code: FreeTypographyLiveCode },
     },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/typography.json") as ApiDoc,
   },
   "free/use-breakpoint": {
     examples: {
@@ -3660,6 +3662,8 @@ export const DEMOS: Readonly<Record<string, ComponentDemos>> = {
     examples: {
       live: { Demo: FreeUseConfirmationLive, code: FreeUseConfirmationLiveCode },
     },
+    // oxlint-disable-next-line typescript/no-require-imports -- a lazy require, one JSON per opened screen
+    api: () => require("@stackra/showcase/api/native/free/use-confirmation.json") as ApiDoc,
   },
   "free/view-stack": {
     examples: {

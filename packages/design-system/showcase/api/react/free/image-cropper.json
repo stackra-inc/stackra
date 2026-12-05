@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2448c9d38a39058b",
+    "hash": "934336cd75b9bf19",
     "propsFiles": ["ui/src/react/image-cropper/image-cropper.props.ts"]
   },
   "importLine": "import { ImageCropper } from \"@stackra/ui/react\";",
@@ -26,6 +26,7 @@
           "type": "string"
         },
         {
+          "default": "the catalogue's \"Crop image\"",
           "description": "The cropper's accessible name, for example \"Crop your profile photo\"; defaults to the catalogue's \"Crop image\".",
           "name": "label",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "string"
         },
         {
+          "default": "1, a square",
           "description": "The frame's width over its height. Defaults to 1, a square.",
           "name": "aspectRatio",
           "required": false,
@@ -48,6 +50,7 @@
           "type": "\"rect\" | \"round\""
         },
         {
+          "default": "3",
           "description": "The largest zoom, as a multiple of the image just covering the frame. Defaults to 3.",
           "name": "maxZoom",
           "required": false,

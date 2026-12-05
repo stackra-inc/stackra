@@ -1,0 +1,90 @@
+{
+  "api": {
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/footer/footer.props.ts"]
+      },
+      "importLine": "import { Footer } from \"@stackra/ui/react\";",
+      "key": "free/footer",
+      "parts": [
+        {
+          "name": "Footer",
+          "props": [
+            {
+              "description": "The brand block at the start: a logo, a line about the shop, social links.",
+              "name": "brand",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The link columns.",
+              "name": "groups",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly FooterLinkGroup[]"
+            },
+            {
+              "description": "The copyright line, for example \"© 2026 Dukkan\".",
+              "name": "copyright",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Privacy, terms and the like, in the bottom row.",
+              "name": "legalLinks",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly FooterLink[]"
+            },
+            {
+              "description": "A locale or currency switcher at the end of the bottom row.",
+              "name": "localeSwitcher",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "default": "the catalogue's \"Footer\"",
+              "description": "The links' navigation landmark name. Defaults to the catalogue's \"Footer\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Styles the root.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "layout",
+  "description": "A site footer with your brand, columns of links, the copyright and the legal links.",
+  "file": "components/footer.json",
+  "guidance": {
+    "rtl": "The brand starts on the right in Arabic and the columns read right to left.",
+    "what": "The site's footer: brand, link columns and a bottom row.",
+    "when": "At the end of every page of a shop or marketing site."
+  },
+  "imports": {
+    "react": "import { Footer } from \"@stackra/ui/react\";"
+  },
+  "key": "free/footer",
+  "keywords": ["footer", "site footer", "links", "copyright", "legal", "sitemap"],
+  "name": "Footer",
+  "parts": ["Footer"],
+  "platforms": ["react"],
+  "related": ["free/link", "free/layout", "free/locale-switcher"],
+  "slug": "footer",
+  "status": "new",
+  "title": "Footer",
+  "tokens": ["color.border", "spacing.page"]
+}

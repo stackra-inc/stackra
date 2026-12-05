@@ -1,0 +1,192 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/angle-slider/angle-slider.props.ts"]
+      },
+      "importLine": "import { AngleSlider } from \"@stackra/ui/native\";",
+      "key": "free/angle-slider",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with each new angle, 0 to 359.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: number) => void"
+            }
+          ],
+          "name": "AngleSlider",
+          "props": [
+            {
+              "description": "The angle in degrees, for a controlled slider.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "0",
+              "description": "The starting angle, for an uncontrolled slider; defaults to 0.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "1",
+              "description": "The degrees one arrow key or drag stop moves; defaults to 1. Shift and Page Up/Down move 15 steps.",
+              "name": "step",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The slider's visible name, for example \"Gradient angle\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to draw ticks at 0, 90, 180 and 270 degrees.",
+              "name": "hasMarks",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "160",
+              "description": "The dial's width and height in pixels (points on native); defaults to 160.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "True to show the angle but refuse changes.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the outer view.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/angle-slider/angle-slider.props.ts"]
+      },
+      "importLine": "import { AngleSlider } from \"@stackra/ui/react\";",
+      "key": "free/angle-slider",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with each new angle, 0 to 359.",
+              "name": "onChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(value: number) => void"
+            }
+          ],
+          "name": "AngleSlider",
+          "props": [
+            {
+              "description": "The angle in degrees, for a controlled slider.",
+              "name": "value",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "0",
+              "description": "The starting angle, for an uncontrolled slider; defaults to 0.",
+              "name": "defaultValue",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "default": "1",
+              "description": "The degrees one arrow key or drag stop moves; defaults to 1. Shift and Page Up/Down move 15 steps.",
+              "name": "step",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The slider's visible name, for example \"Gradient angle\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "True to draw ticks at 0, 90, 180 and 270 degrees.",
+              "name": "hasMarks",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "160",
+              "description": "The dial's width and height in pixels (points on native); defaults to 160.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "True to show the angle but refuse changes.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Styles the outer element.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "inputs_and_forms",
+  "description": "Sets an angle from 0 to 359 degrees on a dial, for a gradient or a rotation.",
+  "file": "components/angle-slider.json",
+  "guidance": {
+    "rtl": "The dial is not mirrored in Arabic: an angle is absolute, so 90 degrees points right in every language and the keys turn it clockwise.",
+    "what": "A circular slider for an angle from 0 to 359 degrees.",
+    "when": "For a gradient's direction, an image's rotation or a heading."
+  },
+  "imports": {
+    "native": "import { AngleSlider } from \"@stackra/ui/native\";",
+    "react": "import { AngleSlider } from \"@stackra/ui/react\";"
+  },
+  "key": "free/angle-slider",
+  "keywords": ["angle", "rotation", "degrees", "dial", "gradient", "circular slider"],
+  "name": "AngleSlider",
+  "parts": ["AngleSlider"],
+  "platforms": ["react", "native"],
+  "related": ["free/slider", "free/color-picker", "free/number-field"],
+  "slug": "angle-slider",
+  "status": "new",
+  "title": "Angle slider",
+  "tokens": ["color.accent", "color.border"]
+}

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5da2521a73e0ca68",
+    "hash": "c74a85159f9da195",
     "heroDoc": "vendor/heroui/react/slider.json",
     "propsFiles": ["ui/src/react/range-slider/range-slider.props.ts"]
   },
@@ -20,6 +20,7 @@
       "name": "RangeSlider",
       "props": [
         {
+          "default": "0",
           "description": "The lowest value; defaults to 0.",
           "name": "minValue",
           "required": false,
@@ -27,6 +28,7 @@
           "type": "number"
         },
         {
+          "default": "100",
           "description": "The highest value; defaults to 100.",
           "name": "maxValue",
           "required": false,
@@ -34,6 +36,7 @@
           "type": "number"
         },
         {
+          "default": "1",
           "description": "The step; defaults to 1.",
           "name": "step",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e2fbc1222741daf3",
+    "hash": "699466d3552c02dc",
     "propsFiles": ["ui/src/react/sunburst-chart/sunburst-chart.props.ts"]
   },
   "importLine": "import { SunburstChart } from \"@stackra/ui/react\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -31,6 +32,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "accent",
           "description": "`accent` steps (the default) or the `categorical` set, by top slice.",
           "name": "palette",
           "required": false,
@@ -38,6 +40,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
+          "default": "260",
           "description": "The chart's width and height in pixels; 260 by default.",
           "name": "size",
           "required": false,

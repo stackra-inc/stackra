@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b25607416fb87f1a",
+    "hash": "1002f0b6bbaaa880",
     "propsFiles": ["ui/src/react/sparkline/sparkline.props.ts"]
   },
   "importLine": "import { Sparkline } from \"@stackra/ui/react\";",
@@ -24,6 +24,7 @@
           "type": "string"
         },
         {
+          "default": "line",
           "description": "`line` (the default), `area` or `bar`.",
           "name": "kind",
           "required": false,
@@ -31,11 +32,12 @@
           "type": "\"area\" | \"line\" | \"bar\""
         },
         {
+          "default": "accent",
           "description": "Its theme colour; `accent` by default.",
           "name": "color",
           "required": false,
           "source": "stackra",
-          "type": "\"danger\" | \"accent\" | \"success\" | \"warning\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
+          "type": "\"accent\" | \"success\" | \"warning\" | \"danger\" | \"chart-ramp-1\" | \"chart-ramp-2\" | \"chart-ramp-3\" | \"chart-ramp-4\" | \"chart-ramp-5\" | \"chart-1\" | \"chart-2\" | \"chart-3\" | \"chart-4\" | \"chart-5\""
         },
         {
           "description": "How the spoken values are written.",
@@ -45,6 +47,7 @@
           "type": "NumberFormatOptions"
         },
         {
+          "default": "32",
           "description": "Its height in pixels; 32 by default. It fills its container's width.",
           "name": "height",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6834090d77237418",
+    "hash": "e22950ab2b385ab0",
     "heroDoc": "vendor/heroui/react/modal.json",
     "propsFiles": [
       "ui/src/react/modal/modal-close.props.ts",
@@ -14,6 +14,7 @@
     {
       "events": [
         {
+          "default": "Mod+Enter",
           "description": "The modal's primary action, run by `confirmShortcut` (Mod+Enter by default) while this is the topmost overlay, so\na person confirms without reaching for the mouse. Page shortcuts pause while any modal is open (ADR 0508).",
           "name": "onConfirm",
           "required": false,
@@ -54,11 +55,12 @@
           "type": "\"sm\" | \"md\" | \"lg\" | \"full\""
         },
         {
+          "default": "auto",
           "description": "The dialog's vertical place on the screen. `auto`, the default, is the runtime's choice (centred, or at the bottom\non a narrow web screen). It is `position` and not `placement`, which ADR 0312 keeps for `Placement`.",
           "name": "position",
           "required": false,
           "source": "stackra",
-          "type": "\"center\" | \"top\" | \"bottom\" | \"auto\""
+          "type": "\"auto\" | \"bottom\" | \"top\" | \"center\""
         },
         {
           "description": "How the dialog enters: `slide-up`, `stick-top` (flush with the top) or `slide-side` (from the inline-end side, full\nheight). Left out, it keeps the runtime's own entrance. A reduced motion level fades it instead.",
@@ -84,6 +86,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "True, the default, to close the overlay on a press outside it (the backdrop on a modal, a drawer and a dialog).\nSet false for a step the user must finish, and give the content its own close control.",
           "name": "isDismissable",
           "required": false,
@@ -325,11 +328,12 @@
           "type": "boolean"
         },
         {
+          "default": "\"esc\"",
           "description": "How the control is drawn: `\"esc\"` (default) one button showing the Escape key cap, the close mark on a touch\nscreen; `\"icon\"` the close mark; `\"both\"` the key cap and the close mark in one button; `\"none\"` nothing.",
           "name": "closeButton",
           "required": false,
           "source": "stackra",
-          "type": "\"icon\" | \"none\" | \"both\" | \"esc\""
+          "type": "\"none\" | \"icon\" | \"both\" | \"esc\""
         },
         {
           "default": "'react-aria-Button'",
@@ -351,7 +355,7 @@
           "name": "aria-current",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"time\" | \"true\" | \"false\" | \"step\" | \"page\" | \"location\" | \"date\""
+          "type": "boolean | \"true\" | \"false\" | \"page\" | \"step\" | \"location\" | \"date\" | \"time\""
         },
         {
           "description": "Identifies the element (or elements) that describes the object.",
@@ -386,7 +390,7 @@
           "name": "aria-haspopup",
           "required": false,
           "source": "react-aria",
-          "type": "boolean | \"dialog\" | \"menu\" | \"true\" | \"false\" | \"grid\" | \"listbox\" | \"tree\""
+          "type": "boolean | \"grid\" | \"menu\" | \"true\" | \"false\" | \"listbox\" | \"tree\" | \"dialog\""
         },
         {
           "description": "Identifies the element (or elements) that labels the current element.",
@@ -556,11 +560,12 @@
           "type": "ReactNode"
         },
         {
+          "default": "2: the page keeps its own `h1`, and the overlay's title is a section of it",
           "description": "The title's level in the outline, 1 to 6. Defaults to 2: the page keeps its own `h1`, and the overlay's title is a\nsection of it. React Native has no heading level, so native accepts and ignores it.",
           "name": "level",
           "required": false,
           "source": "stackra",
-          "type": "1 | 2 | 4 | 3 | 5 | 6"
+          "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
           "default": "'react-aria-Heading'",

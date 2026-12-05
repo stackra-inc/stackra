@@ -1,0 +1,292 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/skeleton-group/skeleton-group.props.ts"]
+      },
+      "importLine": "import { SkeletonGroup } from \"@stackra/ui/native\";",
+      "key": "free/skeleton-group",
+      "parts": [
+        {
+          "name": "SkeletonGroup",
+          "props": [
+            {
+              "description": "The layout of the region: Skeletons, each holding its loaded content, and any wrapper elements around them.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The spoken text naming what loads, for example \"Loading orders\"; it is read only while the region loads.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true, or to the enclosing group's value",
+              "description": "True while the content loads, showing the placeholder; defaults to true, or to the enclosing group's value.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "`shimmer`, or to the enclosing group's animation",
+              "description": "How the placeholder moves while loading; defaults to `shimmer`, or to the enclosing group's animation.",
+              "name": "animationType",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"shimmer\" | \"pulse\""
+            },
+            {
+              "description": "Animation configuration",
+              "name": "animation",
+              "required": false,
+              "source": "heroui",
+              "type": "SkeletonRootAnimation"
+            },
+            {
+              "description": "Additional CSS classes for styling",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string | SharedValue<string | undefined>"
+            },
+            {
+              "default": "true",
+              "description": "Whether animated styles (react-native-reanimated) are active\nWhen `false`, the animated style is removed and you can implement custom logic\nThis prop should only be used when you want to write custom styling logic instead of the default animated styles",
+              "name": "isAnimatedStyleActive",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "default": "false",
+              "description": "When true, hides the entire group when isLoading is false.\nUse this to prevent layout issues when skeleton contains wrapper elements.",
+              "name": "isSkeletonOnly",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "Style for the skeleton group container",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string | SharedValue<string | undefined>"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...Attributes",
+              "required": false,
+              "source": "heroui",
+              "type": "Attributes"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/skeleton-group/skeleton-group.props.ts"]
+      },
+      "importLine": "import { SkeletonGroup } from \"@stackra/ui/react\";",
+      "key": "free/skeleton-group",
+      "parts": [
+        {
+          "name": "SkeletonGroup",
+          "props": [
+            {
+              "description": "The layout of the region: Skeletons, each holding its loaded content, and any wrapper elements around them.",
+              "name": "children",
+              "required": false,
+              "source": "stackra",
+              "type": "ReactNode"
+            },
+            {
+              "description": "The spoken text naming what loads, for example \"Loading orders\"; it is read only while the region loads.",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true, or to the enclosing group's value",
+              "description": "True while the content loads, showing the placeholder; defaults to true, or to the enclosing group's value.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "`shimmer`, or to the enclosing group's animation",
+              "description": "How the placeholder moves while loading; defaults to `shimmer`, or to the enclosing group's animation.",
+              "name": "animationType",
+              "required": false,
+              "source": "stackra",
+              "type": "\"none\" | \"shimmer\" | \"pulse\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "Allows getting a ref to the component instance.\nOnce the component unmounts, React will set `ref.current` to `null`\n(or call the ref with `null` if you passed a callback ref).",
+              "name": "ref",
+              "required": false,
+              "source": "react-aria",
+              "type": "Ref<HTMLDivElement>"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "feedback_and_status",
+  "description": "One loading state and one shimmer for the skeletons inside, with a status message.",
+  "file": "components/skeleton-group.json",
+  "guidance": {
+    "rtl": "The sweep runs from the start edge.",
+    "what": "The loading state of a group of skeletons.",
+    "when": "Use it around the skeletons of one card or list."
+  },
+  "imports": {
+    "native": "import { SkeletonGroup } from \"@stackra/ui/native\";",
+    "react": "import { SkeletonGroup } from \"@stackra/ui/react\";"
+  },
+  "key": "free/skeleton-group",
+  "keywords": ["loading", "placeholder", "shimmer", "skeleton group"],
+  "name": "SkeletonGroup",
+  "parts": ["SkeletonGroup"],
+  "platforms": ["react", "native"],
+  "related": ["free/skeleton", "free/page-skeleton", "free/loading-overlay"],
+  "slug": "skeleton-group",
+  "title": "Skeleton group",
+  "tokens": ["color.default"]
+}

@@ -1,0 +1,392 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/bulk-action-bar/bulk-action-bar.props.ts"]
+      },
+      "importLine": "import { BulkActionBar } from \"@stackra/ui/native\";",
+      "key": "free/bulk-action-bar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the user presses the clear button; the app empties the selection.",
+              "name": "onClearSelection",
+              "required": true,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with true when the user chooses all matching records and with false when they go back to the rows shown.",
+              "name": "onAllMatchingSelectedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isAllMatchingSelected: boolean) => void"
+            }
+          ],
+          "name": "BulkActionBar",
+          "props": [
+            {
+              "description": "How many records are selected on screen; with `isAllMatchingSelected` the bar reads `totalCount` instead.",
+              "name": "selectedCount",
+              "required": true,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The actions on the selection, in order; the handler of each closes over the selected keys.",
+              "name": "actions",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ResourceAction[]"
+            },
+            {
+              "description": "True when every record on screen is selected. \"Select all N\" is offered only then, and only with `totalCount`\nabove the selected count. Left out it is false, so a bar used on its own never offers the choice.",
+              "name": "isPageSelected",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the `ui` catalogue's phrase in the active locale",
+              "description": "The spoken name of the bar, for example \"Order actions\". Defaults to the `ui` catalogue's phrase in the active locale.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "English",
+              "description": "Writes the count as a sentence, for example \"3 selected\"; it is announced politely. Defaults to English.",
+              "name": "countLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(count: number) => string"
+            },
+            {
+              "default": "the `ui` catalogue's word in the active locale",
+              "description": "The text of the clear button. Defaults to the `ui` catalogue's word in the active locale.",
+              "name": "clearLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "English",
+              "description": "Writes the \"select all matching\" button, for example \"Select all 245\". Defaults to English.",
+              "name": "selectAllLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(totalCount: number) => string"
+            },
+            {
+              "default": "English",
+              "description": "Writes the button that goes back to the rows shown, for example \"Select only the 20 shown\". Defaults to English.",
+              "name": "selectShownLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(selectedCount: number) => string"
+            },
+            {
+              "description": "The accessible name of the native overflow button; web draws every action and has no overflow.",
+              "name": "moreActionsLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How many records match the query across all pages, when the server says. Left out, \"select all\" is not offered.",
+              "name": "totalCount",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "True when the user chose every matching record; the bar then reads `totalCount` as the selected count.",
+              "name": "isAllMatchingSelected",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/bulk-action-bar/bulk-action-bar.props.ts"]
+      },
+      "importLine": "import { BulkActionBar } from \"@stackra/ui/react\";",
+      "key": "free/bulk-action-bar",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the user presses the clear button; the app empties the selection.",
+              "name": "onClearSelection",
+              "required": true,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with true when the user chooses all matching records and with false when they go back to the rows shown.",
+              "name": "onAllMatchingSelectedChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isAllMatchingSelected: boolean) => void"
+            }
+          ],
+          "name": "BulkActionBar",
+          "props": [
+            {
+              "description": "How many records are selected on screen; with `isAllMatchingSelected` the bar reads `totalCount` instead.",
+              "name": "selectedCount",
+              "required": true,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "The actions on the selection, in order; the handler of each closes over the selected keys.",
+              "name": "actions",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ResourceAction[]"
+            },
+            {
+              "description": "True when every record on screen is selected. \"Select all N\" is offered only then, and only with `totalCount`\nabove the selected count. Left out it is false, so a bar used on its own never offers the choice.",
+              "name": "isPageSelected",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "the `ui` catalogue's phrase in the active locale",
+              "description": "The spoken name of the bar, for example \"Order actions\". Defaults to the `ui` catalogue's phrase in the active locale.",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "English",
+              "description": "Writes the count as a sentence, for example \"3 selected\"; it is announced politely. Defaults to English.",
+              "name": "countLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(count: number) => string"
+            },
+            {
+              "default": "the `ui` catalogue's word in the active locale",
+              "description": "The text of the clear button. Defaults to the `ui` catalogue's word in the active locale.",
+              "name": "clearLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "English",
+              "description": "Writes the \"select all matching\" button, for example \"Select all 245\". Defaults to English.",
+              "name": "selectAllLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(totalCount: number) => string"
+            },
+            {
+              "default": "English",
+              "description": "Writes the button that goes back to the rows shown, for example \"Select only the 20 shown\". Defaults to English.",
+              "name": "selectShownLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "(selectedCount: number) => string"
+            },
+            {
+              "description": "The accessible name of the native overflow button; web draws every action and has no overflow.",
+              "name": "moreActionsLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "How many records match the query across all pages, when the server says. Left out, \"select all\" is not offered.",
+              "name": "totalCount",
+              "required": false,
+              "source": "stackra",
+              "type": "number"
+            },
+            {
+              "description": "True when the user chose every matching record; the bar then reads `totalCount` as the selected count.",
+              "name": "isAllMatchingSelected",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "inline",
+              "description": "`inline` (the default) sits above the list it acts on; `floating` is a pill fixed to the foot of the content\ncolumn on the overlay surface, taking no room, so nothing shifts as rows are picked (ADR 0501).",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"inline\" | \"floating\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "data_display",
+  "description": "A bar of actions that applies to the selected rows.",
+  "file": "components/bulk-action-bar.json",
+  "guidance": {
+    "rtl": "The count reads first at the start; actions follow toward the end.",
+    "what": "A bar of actions for the selected rows.",
+    "when": "Use it above tables and lists that support multi-select."
+  },
+  "imports": {
+    "native": "import { BulkActionBar } from \"@stackra/ui/native\";",
+    "react": "import { BulkActionBar } from \"@stackra/ui/react\";"
+  },
+  "key": "free/bulk-action-bar",
+  "keywords": ["selection", "batch", "toolbar"],
+  "name": "BulkActionBar",
+  "parts": ["BulkActionBar"],
+  "platforms": ["react", "native"],
+  "related": ["free/badge", "free/card", "free/avatar"],
+  "slug": "bulk-action-bar",
+  "title": "Bulk action bar",
+  "tokens": ["color.surface", "radius.base", "color.border"]
+}

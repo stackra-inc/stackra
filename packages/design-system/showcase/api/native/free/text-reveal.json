@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3cb5f232d118f054",
+    "hash": "904113f8756b45f6",
     "propsFiles": ["ui/src/native/text-reveal/text-reveal.props.ts"]
   },
   "importLine": "import { TextReveal } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "string"
         },
         {
+          "default": "0",
           "description": "The wait before the first word, in milliseconds. Defaults to 0.",
           "name": "delay",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "False shows the text at once. Defaults to true.",
           "name": "isAnimated",
           "required": false,

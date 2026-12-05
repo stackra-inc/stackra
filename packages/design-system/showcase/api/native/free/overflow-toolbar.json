@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2e37fd90ad29457f",
+    "hash": "800654005a7ab0f6",
     "propsFiles": ["ui/src/native/overflow-toolbar/overflow-toolbar.props.ts"]
   },
   "importLine": "import { OverflowToolbar } from \"@stackra/ui/native\";",
@@ -46,7 +46,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+          "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
         },
         {
           "default": "md",

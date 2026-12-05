@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "db942248ddf12b9c",
+    "hash": "e72b5297a43d821e",
     "propsFiles": ["ui/src/react/marker-map/marker-map.props.ts"]
   },
   "importLine": "import { MarkerMap } from \"@stackra/ui/react\";",
@@ -48,6 +48,7 @@
           "type": "string"
         },
         {
+          "default": "360",
           "description": "The map's height in pixels. Defaults to 360.",
           "name": "height",
           "required": false,

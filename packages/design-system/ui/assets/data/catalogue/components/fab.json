@@ -1,0 +1,427 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/fab/fab.props.ts"]
+      },
+      "importLine": "import { Fab } from \"@stackra/ui/native\";",
+      "key": "free/fab",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the Fab is pressed; without `actions` it is the Fab's action.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the id of every speed-dial action chosen, after the action's own `onPress`.",
+              "name": "onAction",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Fab",
+          "props": [
+            {
+              "description": "The accessible name, also shown beside the icon when `isExtended`, for example \"New order\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plus",
+              "description": "The icon. Defaults to `plus`; with `actions` it turns into a close mark while open.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "True to show the label beside the icon (an extended FAB).",
+              "name": "isExtended",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The speed dial: related actions that fan out above the Fab when it is pressed.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly FabAction[]"
+            },
+            {
+              "default": "bottom-end",
+              "description": "Where it sits. Defaults to `bottom-end`, the reading end, so bottom left in Arabic.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom-end\" | \"bottom-start\" | \"bottom-center\" | \"inline\""
+            },
+            {
+              "default": "primary",
+              "description": "The emphasis. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "lg",
+              "description": "The size. Defaults to `lg`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to refuse presses.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
+              "name": "shortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "keys:<binding>",
+              "description": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
+              "name": "shortcutId",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "heroui",
+              "type": "ReactNode"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/fab/fab.props.ts"]
+      },
+      "importLine": "import { Fab } from \"@stackra/ui/react\";",
+      "key": "free/fab",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the Fab is pressed; without `actions` it is the Fab's action.",
+              "name": "onPress",
+              "required": false,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called with the id of every speed-dial action chosen, after the action's own `onPress`.",
+              "name": "onAction",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "Fab",
+          "props": [
+            {
+              "description": "The accessible name, also shown beside the icon when `isExtended`, for example \"New order\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "plus",
+              "description": "The icon. Defaults to `plus`; with `actions` it turns into a close mark while open.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "description": "True to show the label beside the icon (an extended FAB).",
+              "name": "isExtended",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The speed dial: related actions that fan out above the Fab when it is pressed.",
+              "name": "actions",
+              "required": false,
+              "source": "stackra",
+              "type": "readonly FabAction[]"
+            },
+            {
+              "default": "bottom-end",
+              "description": "Where it sits. Defaults to `bottom-end`, the reading end, so bottom left in Arabic.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom-end\" | \"bottom-start\" | \"bottom-center\" | \"inline\""
+            },
+            {
+              "default": "primary",
+              "description": "The emphasis. Defaults to `primary`.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "lg",
+              "description": "The size. Defaults to `lg`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to refuse presses.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The key binding that runs this action: modifiers and one key joined by `+` (`mod+s`, `shift+/`), or a two-key\nsequence (`g o`). `mod` is Command on Apple devices and Control elsewhere.",
+              "name": "shortcut",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "keys:<binding>",
+              "description": "A stable id for the binding (`orders.create`), which a person's remap keys on. Defaults to `keys:<binding>`.",
+              "name": "shortcutId",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "children",
+              "required": false,
+              "source": "react-aria",
+              "type": "ReactNode"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "actions",
+  "description": "The one main action of a screen, floating over it, or a speed dial of related actions.",
+  "file": "components/fab.json",
+  "guidance": {
+    "rtl": "The button floats at the end corner, which is the left in Arabic.",
+    "what": "A floating button for a screen's main action.",
+    "when": "Use it on mobile screens with one clear next step, such as new order or add item. While it floats, a bottom toast on a phone rises above it rather than covering it."
+  },
+  "imports": {
+    "native": "import { Fab } from \"@stackra/ui/native\";",
+    "react": "import { Fab } from \"@stackra/ui/react\";"
+  },
+  "key": "free/fab",
+  "keywords": ["fab", "floating button", "speed dial", "primary action"],
+  "name": "Fab",
+  "parts": ["Fab"],
+  "platforms": ["react", "native"],
+  "related": ["free/button", "free/icon-button", "free/action-menu"],
+  "slug": "fab",
+  "status": "new",
+  "title": "Floating action button",
+  "tokens": ["color.accent", "radius.full", "motion.duration"]
+}

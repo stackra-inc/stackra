@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "eb1bf1ef9675dcf1",
+    "hash": "efa6c6ac47b497db",
     "propsFiles": ["ui/src/native/table/table.props.ts"]
   },
   "importLine": "import { Table } from \"@stackra/ui/native\";",
@@ -73,7 +73,7 @@
           "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"secondary\" | \"primary\""
+          "type": "\"primary\" | \"secondary\""
         },
         {
           "description": "True while a cursor page after the last row exists; with `onLoadMore` it loads it when the end comes into view.",
@@ -105,6 +105,7 @@
           "type": "readonly SortDescriptor[]"
         },
         {
+          "default": "normal",
           "description": "How tightly the rows are drawn: `compact`, `normal` (the default) or `roomy`. Native reads it as nothing.",
           "name": "density",
           "required": false,
@@ -159,7 +160,7 @@
           "name": "selectionMode",
           "required": false,
           "source": "stackra",
-          "type": "\"single\" | \"multiple\" | \"none\""
+          "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
           "description": "The ids of the selected items, for a controlled collection; pair it with `onSelectionChange`.",

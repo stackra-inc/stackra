@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3dd7d56543dd685e",
+    "hash": "0580487fab219fc8",
     "propsFiles": ["ui/src/react/package-list/package-list.props.ts"]
   },
   "importLine": "import { PackageList } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "readonly { readonly name: string; readonly description: string; readonly href?: string | undefined; }[]"
         },
         {
+          "default": "5",
           "description": "The rows shown; the rest are left out. Defaults to 5.",
           "name": "maxVisible",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "number"
         },
         {
+          "default": "true",
           "description": "Fades the last rows shown, to say the list goes on. Defaults to true.",
           "name": "hasFade",
           "required": false,

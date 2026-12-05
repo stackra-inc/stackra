@@ -1,0 +1,258 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/inline-loading/inline-loading.props.ts"]
+      },
+      "importLine": "import { InlineLoading } from \"@stackra/ui/native\";",
+      "key": "free/inline-loading",
+      "parts": [
+        {
+          "name": "InlineLoading",
+          "props": [
+            {
+              "description": "What is happening; `idle` draws nothing but keeps the live region in place.",
+              "name": "status",
+              "required": true,
+              "source": "stackra",
+              "type": "\"success\" | \"idle\" | \"loading\" | \"error\""
+            },
+            {
+              "default": "the `ui` catalogue's \"Loading\"",
+              "description": "The text beside the spinner, for example \"Charging card\". Defaults to the `ui` catalogue's \"Loading\".",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Done\"",
+              "description": "The text beside the check, for example \"Paid\". Defaults to the `ui` catalogue's \"Done\".",
+              "name": "successLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Failed\"",
+              "description": "The text beside the alert icon, for example \"Card declined\". Defaults to the `ui` catalogue's \"Failed\".",
+              "name": "errorLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true",
+              "description": "True to play a success or error haptic when the state changes to it. Defaults to true.",
+              "name": "playsHaptics",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/inline-loading/inline-loading.props.ts"]
+      },
+      "importLine": "import { InlineLoading } from \"@stackra/ui/react\";",
+      "key": "free/inline-loading",
+      "parts": [
+        {
+          "name": "InlineLoading",
+          "props": [
+            {
+              "description": "What is happening; `idle` draws nothing but keeps the live region in place.",
+              "name": "status",
+              "required": true,
+              "source": "stackra",
+              "type": "\"success\" | \"idle\" | \"loading\" | \"error\""
+            },
+            {
+              "default": "the `ui` catalogue's \"Loading\"",
+              "description": "The text beside the spinner, for example \"Charging card\". Defaults to the `ui` catalogue's \"Loading\".",
+              "name": "loadingLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Done\"",
+              "description": "The text beside the check, for example \"Paid\". Defaults to the `ui` catalogue's \"Done\".",
+              "name": "successLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "the `ui` catalogue's \"Failed\"",
+              "description": "The text beside the alert icon, for example \"Card declined\". Defaults to the `ui` catalogue's \"Failed\".",
+              "name": "errorLabel",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "id",
+              "required": false,
+              "source": "react-aria",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "react-aria",
+              "type": "CSSProperties"
+            },
+            {
+              "description": "",
+              "name": "...AriaAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "AriaAttributes"
+            },
+            {
+              "description": "",
+              "name": "...DOMAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "DOMAttributes"
+            },
+            {
+              "description": "",
+              "name": "...HTMLAttributes",
+              "required": false,
+              "source": "react-aria",
+              "type": "HTMLAttributes"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "feedback_and_status",
+  "description": "An inline spinner that turns into a success or error message.",
+  "file": "components/inline-loading.json",
+  "guidance": {
+    "rtl": "The spinner leads at the start; the message follows.",
+    "what": "An inline spinner that resolves to a result.",
+    "when": "Use it next to a save or a sync that takes a moment."
+  },
+  "imports": {
+    "native": "import { InlineLoading } from \"@stackra/ui/native\";",
+    "react": "import { InlineLoading } from \"@stackra/ui/react\";"
+  },
+  "key": "free/inline-loading",
+  "keywords": ["loading", "pending", "saving", "success", "error", "payment"],
+  "name": "InlineLoading",
+  "parts": ["InlineLoading"],
+  "platforms": ["react", "native"],
+  "related": ["free/spinner", "free/save-bar", "free/button"],
+  "slug": "inline-loading",
+  "title": "Inline loading",
+  "tokens": ["color.success", "color.danger", "motion.fast"]
+}

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cafcb021a37ad2ea",
+    "hash": "d1e691606c8e5151",
     "heroDoc": "vendor/heroui/react/accordion.json",
     "propsFiles": ["ui/src/react/accordion/accordion.props.ts"]
   },
@@ -35,6 +35,7 @@
           "type": "readonly string[]"
         },
         {
+          "default": "false",
           "description": "True to let several sections stay open at once; otherwise opening one closes the others. Defaults to false.",
           "name": "canExpandMultiple",
           "required": false,

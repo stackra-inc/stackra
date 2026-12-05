@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "06ca0daa851e52b3",
+    "hash": "b15b97e3cc7a7e91",
     "propsFiles": ["ui/src/native/avatar-group/avatar-group.props.ts"]
   },
   "importLine": "import { AvatarGroup } from \"@stackra/ui/native\";",
@@ -17,6 +17,7 @@
           "type": "readonly AvatarGroupItem[]"
         },
         {
+          "default": "4",
           "description": "How many avatars show before a \"+N\" count stands for the rest. Defaults to 4.",
           "name": "max",
           "required": false,
@@ -33,11 +34,11 @@
         },
         {
           "default": "default",
-          "description": "The background behind the fallback: neutral or the tone's soft colour. Defaults to `default`.",
-          "name": "variant",
+          "description": "The colour role of the initials and fallback icon. Defaults to `default`.",
+          "name": "tone",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"soft\""
+          "type": "\"default\" | \"accent\" | \"success\" | \"warning\" | \"danger\""
         },
         {
           "default": "md",
@@ -49,11 +50,11 @@
         },
         {
           "default": "default",
-          "description": "The colour role of the initials and fallback icon. Defaults to `default`.",
-          "name": "tone",
+          "description": "The background behind the fallback: neutral or the tone's soft colour. Defaults to `default`.",
+          "name": "variant",
           "required": false,
           "source": "stackra",
-          "type": "\"default\" | \"danger\" | \"accent\" | \"success\" | \"warning\""
+          "type": "\"default\" | \"soft\""
         },
         {
           "default": "circle",

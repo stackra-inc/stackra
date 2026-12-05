@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b04c905584db7802",
+    "hash": "0fbbd0af29c222ac",
     "propsFiles": ["ui/src/native/widget-frame/widget-frame.props.ts"]
   },
   "importLine": "import { WidgetFrame } from \"@stackra/ui/native\";",
@@ -75,6 +75,7 @@
           "type": "ReactNode"
         },
         {
+          "default": "ready",
           "description": "What the body shows; `ready` by default.",
           "name": "state",
           "required": false,
@@ -82,6 +83,7 @@
           "type": "\"loading\" | \"error\" | \"ready\" | \"empty\""
         },
         {
+          "default": "\"No data for this range yet\"",
           "description": "The empty note; \"No data for this range yet\" by default.",
           "name": "emptyText",
           "required": false,
@@ -89,6 +91,7 @@
           "type": "string"
         },
         {
+          "default": "\"This widget could not load\"",
           "description": "The error note; \"This widget could not load\" by default.",
           "name": "errorText",
           "required": false,
@@ -103,11 +106,12 @@
           "type": "boolean"
         },
         {
+          "default": "medium",
           "description": "The columns it spans in a 12-column dashboard grid (web); `medium` by default. Native fills the width.",
           "name": "size",
           "required": false,
           "source": "stackra",
-          "type": "\"small\" | \"full\" | \"medium\" | \"large\""
+          "type": "\"medium\" | \"small\" | \"large\" | \"full\""
         },
         {
           "description": "When the data was fetched: the header reads \"Updated 2 min ago\" in the locale and keeps it current.",
@@ -128,7 +132,7 @@
           "name": "menu",
           "required": false,
           "source": "stackra",
-          "type": "readonly (\"link\" | \"table\" | \"svg\" | \"fullscreen\" | \"png\" | \"csv\")[]"
+          "type": "readonly (\"fullscreen\" | \"link\" | \"table\" | \"svg\" | \"png\" | \"csv\")[]"
         },
         {
           "description": "The numbers behind the body: the \"View as table\" view, the accessible alternative, and the CSV download.",
@@ -138,6 +142,7 @@
           "type": "WidgetData"
         },
         {
+          "default": "the title",
           "description": "The downloads' file name without its extension; the title by default.",
           "name": "fileName",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0a6548e841e30285",
+    "hash": "2a9f3e90b97bc9f8",
     "propsFiles": ["ui/src/react/period-picker/period-picker.props.ts"]
   },
   "importLine": "import { PeriodPicker } from \"@stackra/ui/react\";",
@@ -19,6 +19,7 @@
       "name": "PeriodPicker",
       "props": [
         {
+          "default": "\"Period\"",
           "description": "The group's accessible name; \"Period\" by default.",
           "name": "label",
           "required": false,
@@ -33,6 +34,7 @@
           "type": "PeriodValue"
         },
         {
+          "default": "the last 30 days with no comparison",
           "description": "The starting value, for an uncontrolled picker; the last 30 days with no comparison by default.",
           "name": "defaultValue",
           "required": false,
@@ -40,6 +42,7 @@
           "type": "PeriodValue"
         },
         {
+          "default": "a dashboard set",
           "description": "The presets offered, in order, before \"Custom range\"; a dashboard set by default.",
           "name": "presets",
           "required": false,
@@ -47,6 +50,7 @@
           "type": "readonly (\"today\" | \"yesterday\" | \"last_7_days\" | \"last_30_days\" | \"last_90_days\" | \"this_month\" | \"last_month\" | \"this_quarter\" | \"last_quarter\" | \"this_year\" | \"last_12_months\")[]"
         },
         {
+          "default": "true",
           "description": "Offers the compare switch and its mode; on by default.",
           "name": "showComparison",
           "required": false,
@@ -54,6 +58,7 @@
           "type": "boolean"
         },
         {
+          "default": "today",
           "description": "The day the presets count from; today by default.",
           "name": "today",
           "required": false,

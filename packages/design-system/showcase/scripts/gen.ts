@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `pnpm -F @stackra/showcase gen [--check]`: regenerate the registry barrel (with the module kits' entries,
- *          ADR 0504), `api/**` (+ index and the en `api::` seed), `search/index.json` and the mobile demo `.code.ts`
- *          files; with `--check`, write nothing and exit 1 on any drift (CI). Warnings (props folder without entry, missing part) print but do not fail.
+ *          ADR 0504), `api/**` (+ index and the en `api::` seed), `search/index.json`, the mobile demo `.code.ts`
+ *          files and the component catalogue shipped in @stackra/ui (`assets/data/catalogue`, STA-3297); with
+ *          `--check`, write nothing and exit 1 on any drift (CI, through `pnpm validate`). Warnings (props folder without entry, missing part) print but do not fail.
  * Boundary: the only writer of those generated files; runs the TS sources with node's type stripping, resolving the
  *           package's `#src/*` imports through a module hook.
  * Runtime: node
- * Governing contract: showcase redesign spec (2026-10-27) section 7.2 step 8.
+ * Governing contract: showcase redesign spec (2026-10-27) section 7.2 step 8; STA-3297 (the shipped catalogue).
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -47,6 +48,8 @@ const { genApi } = await import("./gen-api.ts");
 const { genSearch } = await import("./gen-search.ts");
 const { genNativeSources } = await import("./gen-native-sources.ts");
 const { genNativeDemos } = await import("./gen-native-demos.ts");
+const { genCatalogue } = await import("./gen-catalogue.ts");
+const { CATALOGUE_DIR } = await import("./catalogue-dir.constant.ts");
 const { stableJson } = await import("./stable-json.function.ts");
 const { compareEntries } = await import("../src/registry/compare-entries.function.ts");
 
@@ -55,6 +58,8 @@ const entries = loaded.map(({ entry }) => entry).toSorted(compareEntries);
 const api = genApi(showcase, entries);
 const catalogue = (lang: string) =>
   JSON.parse(readFileSync(join(showcase, "assets/lang", lang, "showcase.json"), "utf8")) as unknown;
+// STA-3297: the catalogue shipped inside @stackra/ui
+const shipped = join(root, "packages/design-system/ui", CATALOGUE_DIR);
 
 /**
  * Runs `content` through oxfmt with the repository config (one process for every file, in a temp copy), so a
@@ -107,17 +112,19 @@ const outputs = formatted(
     ...[...genNativeSources(root, join(root, "apps/mobile/src/demos"))].map(
       ([path, content]) => [join(root, path), content] as [string, string],
     ),
+    ...[...genCatalogue(entries, api.docs, catalogue("en"))].map(
+      ([path, content]) => [join(shipped, path), content] as [string, string],
+    ),
   ]),
 );
 
-/** Generated JSON under `api/` no longer produced (a deleted props folder). */
-const stale = (() => {
-  const dir = join(showcase, "api");
+/** Generated JSON under `api/` or the shipped catalogue no longer produced (a deleted props folder or entry). */
+const stale = [join(showcase, "api"), shipped].flatMap((dir) => {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .map((file) => join(dir, file))
     .filter((path) => path.endsWith(".json") && !outputs.has(path));
-})();
+});
 
 for (const warning of api.warnings) console.warn(`warn: ${warning}`);
 const drift = [...outputs].filter(

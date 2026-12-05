@@ -1,0 +1,363 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/action-menu/action-menu.props.ts"]
+      },
+      "importLine": "import { ActionMenu } from \"@stackra/ui/native\";",
+      "key": "free/action-menu",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the key of every action chosen, after the action's own `onPress`.",
+              "name": "onAction",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "ActionMenu",
+          "props": [
+            {
+              "description": "The accessible name of the button, read in place of its icon, for example \"Actions for order 1001\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The groups of actions, in order, with a divider between them.",
+              "name": "sections",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly MenuSection[]"
+            },
+            {
+              "default": "ellipsis",
+              "description": "The icon of the button: an icon name or any icon element. Defaults to `ellipsis`, which the app registers.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "default": "ghost",
+              "description": "The emphasis of the button. Defaults to `ghost`, which sits quietly in a row.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "md",
+              "description": "The size of the button. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to refuse opening the menu; the button shows the disabled style.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
+            },
+            {
+              "default": "center",
+              "description": "Where along that side it lines up with the trigger. Defaults to `center`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\""
+            },
+            {
+              "description": "Animation configuration for menu root\n- `\"disable-all\"`: Disable all animations including children\n- `true` or `undefined`: Use default animations",
+              "name": "animation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"disable-all\""
+            },
+            {
+              "description": "",
+              "name": "asChild",
+              "required": false,
+              "source": "heroui",
+              "type": "boolean"
+            },
+            {
+              "description": "Used to reference react managed views from native code.",
+              "name": "id",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "default": "'popover'",
+              "description": "Presentation mode for the menu content\n- 'popover': Default floating popover with positioning\n- 'bottom-sheet': Bottom sheet modal presentation",
+              "name": "presentation",
+              "required": false,
+              "source": "heroui",
+              "type": "\"popover\" | \"bottom-sheet\""
+            },
+            {
+              "description": "",
+              "name": "style",
+              "required": false,
+              "source": "heroui",
+              "type": "StyleProp<ViewStyle>"
+            },
+            {
+              "description": "Used to locate this view in end-to-end tests.",
+              "name": "testID",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityProps",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityProps"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...AccessibilityPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "AccessibilityPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...GestureResponderHandlers",
+              "required": false,
+              "source": "heroui",
+              "type": "GestureResponderHandlers"
+            },
+            {
+              "description": "",
+              "name": "...PointerEvents",
+              "required": false,
+              "source": "heroui",
+              "type": "PointerEvents"
+            },
+            {
+              "description": "",
+              "name": "...Touchable",
+              "required": false,
+              "source": "heroui",
+              "type": "Touchable"
+            },
+            {
+              "description": "",
+              "name": "...TVViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "TVViewPropsIOS"
+            },
+            {
+              "description": "",
+              "name": "...ViewProps",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewProps"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsAndroid",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsAndroid"
+            },
+            {
+              "description": "",
+              "name": "...ViewPropsIOS",
+              "required": false,
+              "source": "heroui",
+              "type": "ViewPropsIOS"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/action-menu/action-menu.props.ts"]
+      },
+      "importLine": "import { ActionMenu } from \"@stackra/ui/react\";",
+      "key": "free/action-menu",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with the key of every action chosen, after the action's own `onPress`.",
+              "name": "onAction",
+              "required": false,
+              "source": "stackra",
+              "type": "(id: string) => void"
+            },
+            {
+              "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+              "name": "onOpenChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(isOpen: boolean) => void"
+            }
+          ],
+          "name": "ActionMenu",
+          "props": [
+            {
+              "description": "The accessible name of the button, read in place of its icon, for example \"Actions for order 1001\".",
+              "name": "label",
+              "required": true,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The groups of actions, in order, with a divider between them.",
+              "name": "sections",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly MenuSection[]"
+            },
+            {
+              "default": "ellipsis",
+              "description": "The icon of the button: an icon name or any icon element. Defaults to `ellipsis`, which the app registers.",
+              "name": "icon",
+              "required": false,
+              "source": "stackra",
+              "type": "IconSlot"
+            },
+            {
+              "default": "ghost",
+              "description": "The emphasis of the button. Defaults to `ghost`, which sits quietly in a row.",
+              "name": "variant",
+              "required": false,
+              "source": "stackra",
+              "type": "\"core\" | \"danger\" | \"ghost\" | \"primary\" | \"secondary\" | \"tertiary\" | \"outline\" | \"danger-soft\" | \"glass\""
+            },
+            {
+              "default": "md",
+              "description": "The size of the button. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "True to refuse opening the menu; the button shows the disabled style.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+              "name": "isOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+              "name": "defaultOpen",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "The side of the trigger it opens on, by reading direction. The runtime flips it when there is no room.",
+              "name": "placement",
+              "required": false,
+              "source": "stackra",
+              "type": "\"bottom\" | \"top\" | \"start\" | \"end\""
+            },
+            {
+              "default": "center",
+              "description": "Where along that side it lines up with the trigger. Defaults to `center`.",
+              "name": "align",
+              "required": false,
+              "source": "stackra",
+              "type": "\"start\" | \"center\" | \"end\""
+            },
+            {
+              "description": "",
+              "name": "className",
+              "required": false,
+              "source": "heroui",
+              "type": "string"
+            },
+            {
+              "default": "'press'",
+              "description": "How the menu is triggered.",
+              "name": "trigger",
+              "required": false,
+              "source": "react-aria",
+              "type": "\"contextMenu\" | \"press\" | \"longPress\""
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "overlays",
+  "description": "A trigger button that opens a menu of actions.",
+  "file": "components/action-menu.json",
+  "guidance": {
+    "rtl": "The menu aligns to the trigger's end; icons lead at the start.",
+    "what": "A button that opens a menu of actions.",
+    "when": "Use it for row actions and secondary page actions."
+  },
+  "imports": {
+    "native": "import { ActionMenu } from \"@stackra/ui/native\";",
+    "react": "import { ActionMenu } from \"@stackra/ui/react\";"
+  },
+  "key": "free/action-menu",
+  "keywords": ["dropdown", "more", "actions", "kebab"],
+  "name": "ActionMenu",
+  "parts": ["ActionMenu"],
+  "platforms": ["react", "native"],
+  "related": ["free/alert-dialog", "free/drawer", "free/leave-confirmation"],
+  "slug": "action-menu",
+  "title": "Action menu",
+  "tokens": ["color.overlay", "radius.base", "shadow.overlay"]
+}

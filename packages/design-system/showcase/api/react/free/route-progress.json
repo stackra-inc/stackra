@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c598e7574ca03ee0",
+    "hash": "a4541468023e386b",
     "propsFiles": ["ui/src/react/route-progress/route-progress.props.ts"]
   },
   "importLine": "import { RouteProgress } from \"@stackra/ui/react\";",
@@ -17,6 +17,7 @@
           "type": "boolean"
         },
         {
+          "default": "\"Loading page\"",
           "description": "The progress bar's accessible name; defaults to \"Loading page\".",
           "name": "label",
           "required": false,
@@ -24,6 +25,7 @@
           "type": "string"
         },
         {
+          "default": "true",
           "description": "True, the default, to pin the bar to the top of the viewport; false pins it to the nearest positioned parent.",
           "name": "isFixed",
           "required": false,

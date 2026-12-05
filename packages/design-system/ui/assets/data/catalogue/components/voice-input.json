@@ -1,0 +1,180 @@
+{
+  "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/voice-input/voice-input.props.ts"]
+      },
+      "importLine": "import { VoiceInput } from \"@stackra/ui/native\";",
+      "key": "free/voice-input",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with each finished recording. While a returned promise runs the input shows \"Processing\", for example\nwhile the app transcribes; a rejection shows the error state.",
+              "name": "onRecord",
+              "required": false,
+              "source": "stackra",
+              "type": "(recording: VoiceRecording) => void | Promise<void>"
+            },
+            {
+              "description": "Called each time the state changes.",
+              "name": "onStateChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(state: \"idle\" | \"error\" | \"denied\" | \"requesting\" | \"listening\" | \"processing\") => void"
+            }
+          ],
+          "name": "VoiceInput",
+          "props": [
+            {
+              "default": "the MediaRecorder driver on web and the mock driver on native",
+              "description": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",
+              "name": "recorder",
+              "required": false,
+              "source": "stackra",
+              "type": "VoiceRecorderPort"
+            },
+            {
+              "default": "the catalogue's \"Start recording\"",
+              "description": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true",
+              "description": "False to hide the status line beside the button (it is still announced). Defaults to true.",
+              "name": "isStatusVisible",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the button but refuse presses.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "md",
+              "description": "The button's size. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "Styles the row that holds the button, the level and the status.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
+    "react": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/react/voice-input/voice-input.props.ts"]
+      },
+      "importLine": "import { VoiceInput } from \"@stackra/ui/react\";",
+      "key": "free/voice-input",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called with each finished recording. While a returned promise runs the input shows \"Processing\", for example\nwhile the app transcribes; a rejection shows the error state.",
+              "name": "onRecord",
+              "required": false,
+              "source": "stackra",
+              "type": "(recording: VoiceRecording) => void | Promise<void>"
+            },
+            {
+              "description": "Called each time the state changes.",
+              "name": "onStateChange",
+              "required": false,
+              "source": "stackra",
+              "type": "(state: \"idle\" | \"error\" | \"denied\" | \"requesting\" | \"listening\" | \"processing\") => void"
+            }
+          ],
+          "name": "VoiceInput",
+          "props": [
+            {
+              "default": "the MediaRecorder driver on web and the mock driver on native",
+              "description": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",
+              "name": "recorder",
+              "required": false,
+              "source": "stackra",
+              "type": "VoiceRecorderPort"
+            },
+            {
+              "default": "the catalogue's \"Start recording\"",
+              "description": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
+              "name": "label",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "default": "true",
+              "description": "False to hide the status line beside the button (it is still announced). Defaults to true.",
+              "name": "isStatusVisible",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "True to show the button but refuse presses.",
+              "name": "isDisabled",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "default": "md",
+              "description": "The button's size. Defaults to `md`.",
+              "name": "size",
+              "required": false,
+              "source": "stackra",
+              "type": "\"sm\" | \"md\" | \"lg\""
+            },
+            {
+              "description": "Styles the row that holds the button, the level and the status.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "react"
+    }
+  },
+  "category": "ai",
+  "description": "A microphone button with a live level that records a voice note and says what it is doing.",
+  "file": "components/voice-input.json",
+  "guidance": {
+    "rtl": "The button sits at the start in Arabic and the status follows it; the level bars are symmetric.",
+    "what": "A toggle button that records through a recorder port: the browser's microphone on web, a mock driver on native until a native one is chosen.",
+    "when": "In a composer or a notes field where dictating is faster than typing."
+  },
+  "imports": {
+    "native": "import { VoiceInput } from \"@stackra/ui/native\";",
+    "react": "import { VoiceInput } from \"@stackra/ui/react\";"
+  },
+  "key": "free/voice-input",
+  "keywords": ["voice", "microphone", "mic", "record", "dictation", "speech", "audio"],
+  "name": "VoiceInput",
+  "parts": ["VoiceInput"],
+  "platforms": ["react", "native"],
+  "related": ["free/icon-button", "free/text-area", "free/ai-mark"],
+  "slug": "voice-input",
+  "status": "new",
+  "title": "Voice input",
+  "tokens": ["color.accent", "color.danger", "color.focus"]
+}

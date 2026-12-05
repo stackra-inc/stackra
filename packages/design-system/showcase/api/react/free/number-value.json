@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "701b8d093ba723e0",
+    "hash": "a52f4331364a5df8",
     "propsFiles": [
       "ui/src/react/number-value/bytes-value.props.ts",
       "ui/src/react/number-value/money-value.props.ts",
@@ -48,6 +48,7 @@
           "type": "number"
         },
         {
+          "default": "0",
           "description": "The most fraction digits; defaults to 0.",
           "name": "fractionDigits",
           "required": false,
@@ -81,6 +82,7 @@
           "type": "number"
         },
         {
+          "default": "1000",
           "description": "`decimal` steps by 1000 (the default, as storage is sold); `binary` by 1024 (as memory is).",
           "name": "base",
           "required": false,
@@ -88,6 +90,7 @@
           "type": "\"binary\" | \"decimal\""
         },
         {
+          "default": "1",
           "description": "The most fraction digits; defaults to 1.",
           "name": "fractionDigits",
           "required": false,
@@ -121,11 +124,12 @@
           "type": "string"
         },
         {
+          "default": "symbol",
           "description": "`symbol` (the default), `narrowSymbol`, `code` or `name`.",
           "name": "currencyDisplay",
           "required": false,
           "source": "stackra",
-          "type": "\"symbol\" | \"code\" | \"name\" | \"narrowSymbol\""
+          "type": "\"symbol\" | \"name\" | \"code\" | \"narrowSymbol\""
         },
         {
           "description": "True for a compact amount, such as \"SAR 1.2M\".",
