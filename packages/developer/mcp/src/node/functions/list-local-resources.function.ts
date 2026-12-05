@@ -64,8 +64,8 @@ export function listLocalResources(knowledge: LocalKnowledge): LocalResource[] {
       name: "refusals",
       title: "Gen refusal codes",
       description:
-        `Every code stackra gen can refuse or warn with (${refusals.length}), as JSON: summary, cause, fix, docs ` +
-        "link, phase and severity. Read one code through stackra://refusals/{code}.",
+        `An index of every code stackra gen can refuse or warn with (${refusals.length}): code and summary, as ` +
+        "JSON. Read one code's cause, fix, docs link, phase and severity through stackra://refusals/{code}.",
       mimeType: "application/json",
     });
   }

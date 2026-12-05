@@ -225,6 +225,14 @@ describe("getLocalPrompt", () => {
     );
     expect(recipe).toContain("gen's published refusal catalogue says:");
     expect(recipe).toContain('"fix": "Rename one of the classes."');
+    // Normalised as the tool and the resource normalise it.
+    expect(
+      recipeOf(
+        getLocalPrompt({ ...knowledge, refusals: [row] }, "explain-refusal", {
+          code: "identity_collision ",
+        }).messages,
+      ),
+    ).toContain("gen's published refusal catalogue says:");
     expect(
       recipeOf(
         getLocalPrompt({ ...knowledge, refusals: [row] }, "explain-refusal", {

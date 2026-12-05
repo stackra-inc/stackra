@@ -11,6 +11,8 @@
  */
 import { z } from "zod";
 
+import { REFUSAL_CODE_LIMIT } from "#node/constants/refusal-code-limit.constant";
+
 /** A kind or member name the CLI accepts; never a flag. */
 const WORD = z.string().regex(/^[a-z][a-z0-9-]*$/, "A lower-case kebab-case word");
 
@@ -35,6 +37,7 @@ export const LOCAL_TOOLS = {
     input: z.strictObject({
       code: z
         .string()
+        .max(REFUSAL_CODE_LIMIT)
         .optional()
         .describe("A snake_case code as gen prints it, such as `identity_collision`"),
     }),

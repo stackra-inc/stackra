@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `explainRefusal`: one code's summary, severity, phase, cause, fix and docs link; the code is
- *          matched after trimming and lower-casing; no code lists every code with its severity and summary; an
- *          unknown code is an error that names the codes of its family; an empty catalogue is an error that points at
+ *          matched after trimming and lower-casing; no code lists every code with its severity and summary; input
+ *          that is no code is an error that never echoes it; an unknown code is an error that names the codes of its
+ *          family; an empty catalogue is an error that points at
  *          `@stackra/gen/refusals.json`.
  * Boundary: test only; pure, on two hand-written rows.
  * Runtime: node (vitest)
@@ -65,6 +66,15 @@ describe(explainRefusal, () => {
       expect(text).toContain(
         "- `migration_rule_frozen` (warning): A released migration rule changed.",
       );
+    }
+  });
+
+  it("refuses input that is no code without echoing it", () => {
+    for (const input of ["<script>", "migration cycle", "a".repeat(65)]) {
+      const { text, isError } = explainRefusal(ROWS, input);
+      expect(isError).toBe(true);
+      expect(text).toContain("That is not a refusal code");
+      expect(text).not.toContain(input);
     }
   });
 

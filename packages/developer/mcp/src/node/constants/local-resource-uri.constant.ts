@@ -17,7 +17,7 @@ export const LOCAL_RESOURCE_URI = {
   manifest: "stackra://manifest",
   /** One member's manifest: the prefix, then the URI-encoded member key. */
   manifestOf: "stackra://manifest/",
-  /** Gen's whole published refusal catalogue, as JSON. */
+  /** An index of gen's published refusal catalogue (code and summary), as compact JSON. */
   refusals: "stackra://refusals",
   /** One refusal code: the prefix, then the code. */
   refusalOf: "stackra://refusals/",

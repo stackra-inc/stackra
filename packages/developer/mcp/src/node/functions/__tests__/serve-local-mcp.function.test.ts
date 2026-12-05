@@ -571,6 +571,12 @@ describe("serveLocalMcp", () => {
     await expect(
       client.request("tools/call", { name: "refusal_explain", arguments: { code: 7 } }),
     ).rejects.toMatchObject({ code: -32_602 });
+    await expect(
+      client.request("tools/call", {
+        name: "refusal_explain",
+        arguments: { code: "a".repeat(65) },
+      }),
+    ).rejects.toMatchObject({ code: -32_602 });
 
     const { resources } = (await client.request("resources/list")) as {
       resources: { uri: string }[];
@@ -579,11 +585,20 @@ describe("serveLocalMcp", () => {
     const all = (await client.request("resources/read", { uri: "stackra://refusals" })) as {
       contents: { text: string }[];
     };
-    expect(JSON.parse(all.contents[0]?.text ?? "")).toEqual([REFUSAL]);
+    // The list is a compact index; the details are read per code.
+    expect(JSON.parse(all.contents[0]?.text ?? "")).toEqual([
+      { code: REFUSAL.code, summary: REFUSAL.summary },
+    ]);
+    expect(all.contents[0]?.text).not.toContain("\n");
     const one = (await client.request("resources/read", {
       uri: "stackra://refusals/identity_collision",
     })) as { contents: { text: string }[] };
     expect(JSON.parse(one.contents[0]?.text ?? "")).toEqual(REFUSAL);
+    // Normalised as the tool normalises it: case and an encoded space do not matter.
+    const normalised = (await client.request("resources/read", {
+      uri: "stackra://refusals/%20Identity_Collision",
+    })) as { contents: { text: string }[] };
+    expect(JSON.parse(normalised.contents[0]?.text ?? "")).toEqual(REFUSAL);
     await expect(
       client.request("resources/read", { uri: "stackra://refusals/identity_lost" }),
     ).rejects.toMatchObject({ code: -32_002 });

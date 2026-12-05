@@ -93,7 +93,7 @@ facts:
 | `stackra://guidelines`        | the always-on rules of `@stackra/skills` in full, what to read on request, how a change ends |
 | `stackra://manifest`          | every committed `stackra.manifest.json`, as one JSON array                                   |
 | `stackra://manifest/<member>` | one member's committed manifest                                                              |
-| `stackra://refusals`          | gen's refusal catalogue, as JSON (listed only when the `refusals` option is given)           |
+| `stackra://refusals`          | an index of gen's refusal codes (code, summary), compact JSON; listed with `refusals` only   |
 | `stackra://refusals/<code>`   | one gen refusal code: summary, cause, fix, docs link, phase and severity                     |
 | `stackra://rules/<name>`      | one rule of `@stackra/skills`                                                                |
 | `stackra://skills/<name>`     | one skill of `@stackra/skills`                                                               |

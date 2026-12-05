@@ -20,6 +20,7 @@ import { McpProtocolError } from "#node/errors/mcp-protocol.error";
 import { argumentsOf } from "#node/functions/arguments-of.function";
 import { finishSteps } from "#node/functions/finish-steps.function";
 import { readLocalResource } from "#node/functions/read-local-resource.function";
+import { refusalCodeOf } from "#node/functions/refusal-code-of.function";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
 import type { PromptMessage } from "#node/types/prompt-message.type";
 
@@ -167,7 +168,9 @@ const explainRefusal = (
   );
   const message = input.message?.trim();
   // A code of gen's published catalogue (STA-3294) is a `stackra gen` finding; its cause and fix are quoted as written.
-  const catalogued = (knowledge.refusals ?? []).find((row) => row.code === input.code);
+  // Normalised as the tool and the resource normalise it, so the three agree on which code is meant.
+  const wanted = refusalCodeOf(input.code);
+  const catalogued = (knowledge.refusals ?? []).find((row) => row.code === wanted);
   const recipe = [
     `Explain the refusal \`${input.code}\` and fix its cause.`,
     "",

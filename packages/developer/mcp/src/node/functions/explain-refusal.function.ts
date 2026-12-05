@@ -5,11 +5,13 @@
  *          line; for a code the catalogue does not hold, an error result that names the codes sharing its first word,
  *          so an agent that mistyped a code finds the right one.
  * Boundary: pure: reads only the rows it is given (the published catalogue `@stackra/cli` passes in), offline, and
- *           writes nothing. A code is matched exactly after trimming and lower-casing, the way gen prints it.
+ *           writes nothing. A code is normalised by `refusalCodeOf` (trimmed, lower-cased, snake_case, at most 64
+ *           characters), as the resource and the prompt do; input that is no code is never echoed back.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode, read-only tools); STA-3294 question 8 (the published
  *                     refusal catalogue).
  */
+import { refusalCodeOf } from "#node/functions/refusal-code-of.function";
 import type { LocalRefusal } from "#node/types/local-refusal.type";
 
 /** The tool result: Markdown text, and whether it is an error. */
@@ -36,8 +38,7 @@ export function explainRefusal(
       text: "The refusal catalogue is not loaded in this server; read @stackra/gen/refusals.json instead.",
       isError: true,
     };
-  const wanted = code?.trim().toLowerCase() ?? "";
-  if (wanted === "")
+  if (code === undefined || code.trim() === "")
     return {
       text: [
         `${refusals.length} gen refusal codes; call refusal_explain with one code for its cause and fix.`,
@@ -45,6 +46,12 @@ export function explainRefusal(
         ...refusals.map((row) => `- \`${row.code}\` (${row.severity}): ${row.summary}`),
       ].join("\n"),
       isError: false,
+    };
+  const wanted = refusalCodeOf(code);
+  if (wanted === undefined)
+    return {
+      text: "That is not a refusal code: a code is snake_case, such as `identity_collision`. Call refusal_explain with no code to list every code.",
+      isError: true,
     };
   const row = refusals.find((each) => each.code === wanted);
   if (row === undefined) {
