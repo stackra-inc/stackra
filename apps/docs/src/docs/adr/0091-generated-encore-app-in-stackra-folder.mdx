@@ -1,6 +1,6 @@
 ---
 title: "0091 — The Encore app is generated into .stackra/encore; services hold no Encore files"
-description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 · 2026-10-19"
+description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 (the probe routes; the runtime-folder spike) · 2026-10-19"
 ---
 
 <Note>
@@ -45,6 +45,13 @@ description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amen
   Amended 2026-12-05 (below): every app serves the probe routes, `GET /healthz` and `GET /readyz`. A
   standalone service serves its own; in a host app the first member does, or the member the root
   runway's `probes.service` names.
+</Note>
+
+<Note>
+  Amended 2026-12-05 (below, second amendment of the day): the `.stackra/runtime` spike (STA-3269)
+  passed checks 1 to 3 of its list on Encore 1.58.10. One engine app in `.stackra/runtime/` is the
+  chosen layout for created apps, experimental until the remaining checks pass; nothing changes for
+  an existing app until then.
 </Note>
 
 ## Context
@@ -245,6 +252,53 @@ recommendations (2026-12-04) and the review of 2026-12-05.
    the status code only.
 6. **The paths stay the runtime's and runway's.** `/readyz` is the exact path runway's verify polls; gen keeps the two
    paths in `PROBE_PATHS` and adds none on its own.
+
+## Amendment 2026-12-05: the runtime-folder spike
+
+Loop 1 step 7 (the plan of 2026-12-04, STA-3269) asked whether the engine app can live in one hidden build folder,
+`.stackra/runtime/`, as `.next` does for Next (owner ruling of 2026-12-04: `.stackra/` is the build folder; the
+layout Academorix runs is the fallback). The checks were section Z of the stackra-example questionnaire, with the
+time box rule "checks 1 to 3 pass, or host mode is chosen": (1) packages resolve through links with no second
+install and no rewrite of any `package.json`; (2) a stack trace and a breakpoint land in the real source file;
+(3) a save reloads the running service in under two seconds, and a renamed or deleted file leaves no stale copy.
+The spike ran a two-service fixture (`__golden__/runtime-folder-spike`: one event and one cron between the services,
+both members using `#modules/*` for different files) in an isolated Linux container with Encore 1.58.10.
+
+**Result: checks 1 to 3 passed.** No package file or lockfile changed and no install ran (sha256 before and after);
+the runtime's stack named `services/catalogue/src/modules/catalogue/publish-item.ts:27`, the real file and line;
+eleven saves in the first member, one in the second and one in generated wiring each reached a response in 186 to
+369 ms, and new, renamed, deleted and nested files left no copy behind. The event and the cron's endpoint reached
+the second service, each member read its own `#modules/shared/name` (questionnaire X4, check 1), `encore check` and
+`encore gen client` worked from the folder, and the local identity in `.encore/` survived every sync (Z, check 7).
+The fixture is a stand-in in gen's output shape, not gen output; evidence and limits are in
+`stackra-example/reports/stackra-runtime-spike-2026-12-05.md`.
+
+1. **The runtime folder is the target layout for created apps.** `.stackra/runtime/` at the repository root holds
+   `encore.app` with an empty id, a `package.json` that pins only the engine package to the exact engine version, a
+   `tsconfig.json` with no `paths`, each service's generated engine files in `services/<service>/` and a copy of
+   each member in `src/<member>/` (its `src/`, and its `.stackra/entry` and `.stackra/gen` renamed `_stackra/`,
+   since the engine's watcher skips dot folders). The app root itself may sit inside a dot folder: discovery and
+   watching skip dot folders only below the root.
+2. **Copies, not `paths`.** Each copied code file has every `#` import (through its own member's package.json
+   `imports`) and every relative import rewritten to a relative path between the copies, inside its own line, and
+   ends with a line-for-line inline source map to the real file. The engine's bundler composes these maps (its
+   `main.mjs.map` names the real files) and runs the app with `--enable-source-maps`, so errors name the real file
+   and line. This retires the `paths` rules of the amendments of 2026-11-09 (rule 4) and 2026-11-30 (rule 2) for an
+   app on the runtime folder, and with them the first-member-wins collision of `#` paths.
+3. **Packages are links.** `node_modules/` holds one link per package the members depend on, to the folder the
+   workspace install made. Two members that resolve one package name to two folders are refused
+   (`runtime_package_conflict`): one version per package name in one runtime app.
+4. **`stackra dev` watches the members** with one non-recursive watcher per folder (Node's recursive mode lost
+   events on Linux after files were replaced, in the spike's first run) and rewrites only changed copies; the
+   engine reloads from its own watcher. The engine's own entries (`.encore/`, `encore.gen/`, `.gitignore`) are never
+   deleted.
+5. **Experimental until the rest passes.** Gen's writer and watcher are exported as
+   `experimentalAssembleRuntimeFolder` and `experimentalWatchRuntimeFolder` from `@stackra/gen/node`; no default
+   gen run and no CLI command calls them, so the member-root layout (amendments of 2026-11-09 and 2026-11-10) stays
+   what gen writes. The default flips when the runtime folder also passes on a created app with real gen output
+   (Stackra packages and a database), Z checks 4 to 6 and 8, and X4 checks 2, 5, 7 and 9 to 12; `encore build
+docker` from the production tree (`.stackra/build/<group>/`) is step 10's (STA-3273). Host-app mode (amendment of
+   2026-11-30) stays for Academorix whatever the default.
 
 ## Supersedes and sources
 
