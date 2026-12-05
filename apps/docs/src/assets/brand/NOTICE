@@ -3,7 +3,10 @@ Stackra brand assets — all rights reserved.
 Copyright (c) 2026 Figentra Technologies L.L.C. The brand assets in this folder (logos/, marks/, app-icon/, favicon/,
 splash/, icons/, patterns/, illustrations/, templates/email/) are NOT covered by the MIT licence in LICENSE
 (ADR 0024, decision 2). You may not use, copy or modify them except to refer to the Stackra project unmodified. The
-same holds for their copies in apps/mobile/assets/ and tools/scaffold/templates/apps/*/assets/.
+same holds for their copies in apps/mobile/assets/, tools/scaffold/templates/apps/*/assets/ and
+packages/developer/brand-kit/placeholders/, for the copies an app keeps in its assets/brand/, and for the images
+Stackra renders from them (.stackra/brand/, .github/assets/app/). An app may keep these copies unmodified as
+placeholders while it is built; they may not name a product or ship in its production release or store listing.
 
 The design tokens, the theme stylesheets and the fonts moved to @stackra/tokens (packages/design-system/tokens,
 ADR 0302): the tokens and stylesheets are MIT, the fonts keep their SIL Open Font License.
