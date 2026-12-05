@@ -433,7 +433,8 @@ export async function generate(
     );
     if (probes.found === undefined && found.layout === "service" && found.authoredMain !== true) {
       probes.found = probeOwnership(root);
-      probes.bundle = encoreBundleOf(root);
+      const bundle = encoreBundleOf(root);
+      if (bundle !== undefined) probes.bundle = bundle;
     }
     // The members its image bundles, which its server entry hands createApp (STA-3273, round 6).
     const bundled = probes.bundle === undefined ? found : { ...found, bundle: probes.bundle };

@@ -17,6 +17,8 @@ export interface BuildExport {
   readonly written: readonly string[];
   /** The facts written to the folder's `stackra-build.json`; absent when refused. */
   readonly facts?: BuildFolderFacts;
+  /** The optional peers (test and build tools) the production install leaves out, sorted (R4-M4, STA-3273). */
+  readonly droppedPeers?: readonly string[];
   /** The refusals; when there is one, nothing was written and the old folder was left as it was. */
   readonly errors: readonly GenError[];
 }

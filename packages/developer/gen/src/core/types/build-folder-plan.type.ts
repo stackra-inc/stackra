@@ -19,6 +19,8 @@ export interface BuildFolderPlan {
   readonly facts: BuildFolderFacts;
   /** Each local tarball package to copy: its path in the folder (`tarballs/<file>`) and its path from the root. */
   readonly tarballs: Readonly<Record<string, string>>;
+  /** The optional peers (test and build tools) the lockfile subset left out, sorted, for the exporter to report. */
+  readonly droppedPeers: readonly string[];
   /** The refusals; nothing is written when there is one. */
   readonly errors: readonly GenError[];
 }

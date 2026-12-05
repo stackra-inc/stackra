@@ -127,5 +127,11 @@ export function experimentalExportBuildFolder(
     mkdirSync(dirname(join(root, target)), { recursive: true });
     copyFileSync(join(repositoryRoot, source), join(root, target));
   }
-  return { folder, written: plan.files.map((file) => file.path), facts: plan.facts, errors: [] };
+  return {
+    folder,
+    written: plan.files.map((file) => file.path),
+    facts: plan.facts,
+    droppedPeers: plan.droppedPeers,
+    errors: [],
+  };
 }

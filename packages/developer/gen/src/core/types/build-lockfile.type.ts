@@ -22,6 +22,8 @@ export interface BuildLockfile {
   readonly patches: Readonly<Record<string, string>>;
   /** Each local tarball package to copy: its path in the build folder (`tarballs/<file>`) and its path from the root. */
   readonly tarballs: Readonly<Record<string, string>>;
+  /** The optional peers (test and build tools) the subset left out, sorted; reported by the exporter. */
+  readonly droppedPeers?: readonly string[];
   /** The refusals; nothing is written when there is one. */
   readonly errors: readonly GenError[];
 }
