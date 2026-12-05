@@ -66,6 +66,16 @@ const channels = member("services/channels", {
     'import { Subscription } from "encore.dev/pubsub";\nexport const s = new Subscription(itemPublished, "channels-item-published", {});\n',
 });
 
+/** A member's server entry, passing its bundle to `createApp` or not (an older gen's). */
+const serverEntry = (bundle: boolean) =>
+  `export const app = await createApp(M, { wiring${bundle ? ', bundle: ["catalogue","channels"]' : ""} });\n`;
+
+/** `base` with its server entry, passing its bundle or not. */
+const withEntry = (base: RuntimeMember, bundle: boolean): RuntimeMember => ({
+  ...base,
+  files: new Map([...base.files, [".stackra/entry/server.ts", serverEntry(bundle)]]),
+});
+
 /** The text of `path` in a plan. */
 function body(plan: ReturnType<typeof planBuildFolder>, path: string): string {
   const file = plan.files.find((entry) => entry.path === path);
@@ -155,6 +165,19 @@ describe("planBuildFolder", () => {
     });
     expect(planBuildFolder([wired], OPTIONS).facts.scheduler).toBe("in-process");
     expect(plan.facts.scheduler).toBeUndefined();
+  });
+
+  it("records that every member's server entry passes its bundle, and not when an older gen's does not (round 7)", () => {
+    const both = planBuildFolder([withEntry(catalogue, true), withEntry(channels, true)], OPTIONS);
+    expect(
+      both.files.some((file) => /^src\/[^/]+\/_stackra\/entry\/server\.ts$/.test(file.path)),
+    ).toBe(true);
+    expect(both.facts.bundled).toBe(true);
+    expect(
+      planBuildFolder([withEntry(catalogue, true), withEntry(channels, false)], OPTIONS).facts
+        .bundled,
+    ).toBeUndefined();
+    expect(plan.facts.bundled).toBeUndefined();
   });
 
   it("refuses a bad group, a bad package manager, no lockfile and the engine locked at another version", () => {

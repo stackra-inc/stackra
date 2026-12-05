@@ -48,4 +48,5 @@ export const BUILD_FACTS_SCHEMA = z.strictObject({
   scheduler: z.literal("in-process").optional(),
   probes: NAME.optional(),
   members: z.array(z.strictObject({ member: NAME, service: NAME })).optional(),
+  bundled: z.literal(true).optional(),
 });
