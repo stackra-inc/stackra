@@ -14,7 +14,10 @@
  * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
  *           subscription's topic must be a binding of one `new Topic` it can find as above. It refuses, so the export
  *           writes nothing: a subscription whose topic it cannot find or that two files bind with no import to
- *           choose between them (`build_topic_unresolved`), and one name declared twice
+ *           choose between them (`build_topic_unresolved`), two services declaring one HTTP route (`build_route_taken`:
+ *           paths are app-wide in one image, and the engine aborts at start on an overlap, so members built together
+ *           must share one host app, which gives the probes one owner and a route-exposing package one host), and one
+ *           name declared twice
  *           (`build_name_taken`). Only the engine files under `services/` are scanned; the copied sources under `src/`
  *           hold no resource declaration in the shape gen writes. Codes and messages name no engine vendor (A48).
  * Runtime: isomorphic
@@ -48,6 +51,9 @@ const RELATIVE_IMPORT = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["'](\.[^"']*
 
 /** The files a relative import may name, in the order the engine's bundler tries them. */
 const IMPORT_SUFFIXES = ["", ".ts", ".js", "/index.ts", "/index.js"] as const;
+
+/** A route row of gen's `api.ts`: `{ method: "GET", path: "/app/notes"`. */
+const ROUTE = /\{\s*method:\s*"([A-Z]+)",\s*path:\s*"([^"]+)"/g;
 
 /** `new CronJob("name"`. */
 const CRON = /new\s+CronJob\(\s*["']([^"']+)["']/g;
@@ -114,6 +120,8 @@ export function scanBuildFacts(
   const bindings = new Map<string, Map<string, string>>();
   const imports = new Map<string, Map<string, { from: string; name: string }>>();
   const subscriptions: { binding: string; name: string; file: string }[] = [];
+  // Each HTTP route (method and path, every parameter read as one) and the first service that declares it.
+  const routes = new Map<string, string>();
   const crons = new Map<string, BuildCron>();
   const secrets = new Set<string>();
   // The services whose own engine files start the in-process scheduler, outside comment lines.
@@ -180,6 +188,22 @@ export function scanBuildFacts(
     for (const [, binding, name] of text.matchAll(SUBSCRIPTION))
       if (binding !== undefined && name !== undefined && claim("subscription", name, file.path))
         subscriptions.push({ binding, name, file: file.path });
+    for (const [, method, path] of text.matchAll(ROUTE)) {
+      if (method === undefined || path === undefined) continue;
+      const route = `${method} ${path.replaceAll(/:[^/]+/g, ":_")}`;
+      const first = routes.get(route);
+      if (first === undefined) routes.set(route, service);
+      else if (first !== service)
+        errors.push(
+          refusal(
+            "build_route_taken",
+            file.path,
+            `${method} ${path}`,
+            `The services ${first} and ${service} both declare ${method} ${path}, and one image serves one path space.`,
+            "Put the members in one host app (an engine app folder above them), so one member serves the probes and a package with routes has one host, then generate and export again.",
+          ),
+        );
+    }
     for (const [, name] of text.matchAll(CRON))
       if (name !== undefined && claim("cron job", name, file.path))
         crons.set(name, { name, service });
