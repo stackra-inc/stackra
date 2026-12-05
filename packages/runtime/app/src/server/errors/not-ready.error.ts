@@ -3,8 +3,9 @@
  * Purpose: `NotReadyError`, what the server `createApp` reports through the `ErrorReporter` when a fresh round of
  *          readiness checks finds a health indicator down: the names of the down indicators, so an operator reads in
  *          the logs which dependency failed. The public `GET /readyz` answer names none (`{"status":"not_ready"}`).
- * Boundary: a plain `Error`, not a refusal: no caller receives it; it is reported at most once per readiness round
- *           (`READINESS_CACHE_MS`) and never thrown. It carries indicator names only, never an indicator's detail
+ * Boundary: a plain `Error`, not a refusal: no caller receives it; it is reported only when the set of down
+ *           indicators changes (`readinessOf`), so an unchanged failure is reported once however often `/readyz` is
+ *           called, and it is never thrown. It carries indicator names only, never an indicator's detail
  *           (a host, a connection string, an error text), as ADR 0184 keeps detail out of operational output.
  * Runtime: node
  * Governing contract: ADR 0232 (decision 8: report an unexpected error once); ADR 0184 (no detail in operational

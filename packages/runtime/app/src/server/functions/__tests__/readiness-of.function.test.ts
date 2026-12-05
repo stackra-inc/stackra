@@ -3,7 +3,8 @@
  * Purpose: unit tests of `readinessOf`: a round names the down indicators (one that throws or runs past
  *          `HEALTH_TIMEOUT_MS` counts as down, `degraded` does not); concurrent callers share one round
  *          (single-flight); a finished round is reused for `READINESS_CACHE_MS` and runs again after it; `onNotReady`
- *          gets the down names once per round, never an indicator's detail.
+ *          gets the down names only when the down set changes (once per failure, again after a recovery or for
+ *          another set), never an indicator's detail.
  * Boundary: test only; indicators are fakes, the clock is injected and the timeout runs on fake timers.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; registry gap R-27; STA-3274 (review MEDIUM-1: single-flight and cached
@@ -82,19 +83,43 @@ describe(readinessOf, () => {
     expect(database.checks).toBe(2);
   });
 
-  it("calls onNotReady with the down names once per round, never a detail", async () => {
+  it("calls onNotReady only when the down set changes, never with a detail", async () => {
     let clock = 0;
     const seen: (readonly string[])[] = [];
-    const round = readinessOf([reports("database", HealthStatus.Down)], {
+    const status: Record<"database" | "cache", HealthStatus> = {
+      database: HealthStatus.Down,
+      cache: HealthStatus.Up,
+    };
+    const database = new FakeIndicator("database", async () => ({
+      status: status.database,
+      detail: "secret host db.internal",
+    }));
+    const cache = new FakeIndicator("cache", async () => ({ status: status.cache }));
+    const round = readinessOf([database, cache], {
       now: () => clock,
       onNotReady: (down) => seen.push(down),
     });
+    /** One fresh round, past the cache window. */
+    const fresh = async (): Promise<void> => {
+      clock += READINESS_CACHE_MS;
+      await round();
+    };
     await Promise.all([round(), round()]);
-    await round();
+    await fresh();
+    await fresh();
+    // The same failure across three rounds is reported once.
     expect(seen).toEqual([["database"]]);
-    clock += READINESS_CACHE_MS;
-    await round();
-    expect(seen).toEqual([["database"], ["database"]]);
+    status.cache = HealthStatus.Down;
+    await fresh();
+    expect(seen).toEqual([["database"], ["database", "cache"]]);
+    // A recovery reports nothing, and the next failure is reported again.
+    status.database = HealthStatus.Up;
+    status.cache = HealthStatus.Up;
+    await fresh();
+    expect(seen).toHaveLength(2);
+    status.database = HealthStatus.Down;
+    await fresh();
+    expect(seen).toEqual([["database"], ["database", "cache"], ["database"]]);
     expect(JSON.stringify(seen)).not.toContain("db.internal");
   });
 });
