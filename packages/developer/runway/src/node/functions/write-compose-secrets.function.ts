@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `writeComposeSecrets(context, values)`, `stackra runway compose secrets` (loop 1 step 10, STA-3273): writes
- *          the Compose target's secrets file, `.stackra/deploy/compose/secrets.env`, with mode 0600, from the values the
+ *          one environment's secrets file, `.stackra/deploy/compose/<env>/secrets.env`, with mode 0600, from the values the
  *          operator supplies for every name the plan needs (`composeSecretNamesOf`: Runway's database names and the
  *          names the member runways declare). The command passes the operator's environment, so a value is set as
  *          `export NAME=…` (or by the operator's secret tool) for that one command and is never typed into a file.
@@ -12,7 +12,7 @@
  * Governing contract: ADR 0173 (values never in git); the 2026-12-04 loop 1 plan, step 10 (the secrets file, mode 0600,
  *                     from the runway's declared secrets, values supplied by the operator).
  */
-import { chmodSync, writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
@@ -46,10 +46,11 @@ export function writeComposeSecrets(
     throw new RunwayUnresolvedError(
       `the secrets file is refused:\n${file.issues.map((issue) => `  ${issue.code}: ${issue.message}`).join("\n")}`,
     );
-  prepareComposeFolder(context.deployDir);
+  prepareComposeFolder(context);
   const path = join(context.deployDir, COMPOSE_DEPLOY.secretsFile);
-  writeFileSync(path, file.content, { mode: OWNER_ONLY });
-  // `mode` applies only when the file is created; a rewrite keeps the old mode, so set it again.
-  chmodSync(path, OWNER_ONLY);
+  // A new file, created 0600, then renamed over the old one: no moment where the values sit in a wider file.
+  const temporary = `${path}.${process.pid}.tmp`;
+  writeFileSync(temporary, file.content, { mode: OWNER_ONLY, flag: "wx" });
+  renameSync(temporary, path);
   return names;
 }

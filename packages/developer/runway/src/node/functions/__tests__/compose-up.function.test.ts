@@ -3,12 +3,16 @@
  * Purpose: unit tests of `composeUp` and `composeDown` (STA-3273), with a fake `docker`: `up` refuses before anything
  *          runs when the secrets file is missing, otherwise renders, smokes the image with no network first and then
  *          runs `docker compose up --detach --wait` with the secrets file, returning each service's state; a failed
- *          `up` carries the services' last log lines; `down` removes the project, its volumes only when asked, and the
- *          app and builder images only when asked.
+ *          `up` carries the services' last log lines; a good `up` is recorded (`deploys.jsonl`, `state.json`) and a
+ *          Postgres major change on the same data is refused; an image pinned with `render --image` is the one `up`
+ *          smokes and runs; staging and production keep their own folder, project, port and secrets file, and `down`
+ *          acts only on the named one (refusing a file that names another project); `down` removes the project, its
+ *          volumes only when asked, and the app and builder images only when asked.
  * Boundary: test only; no Docker is reached; temporary repositories; test values only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10.
  */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "@stackra/testing";
@@ -20,16 +24,22 @@ import {
   TEST_VALUES,
 } from "#node/functions/__tests__/fixtures/compose-repository.fixture";
 import { composeDown } from "#node/functions/compose-down.function";
+import { composeRender } from "#node/functions/compose-render.function";
 import { composeUp } from "#node/functions/compose-up.function";
 import { readComposeContext } from "#node/functions/read-compose-context.function";
 import { writeComposeSecrets } from "#node/functions/write-compose-secrets.function";
 
-/** A repository with a built image and a written secrets file. */
+/** A repository with a built image and a written secrets file in both environments. */
 function ready(): string {
   const root = composeRepository({ image: true });
-  writeComposeSecrets(readComposeContext(root, "production"), TEST_VALUES);
+  for (const environment of ["production", "staging"])
+    writeComposeSecrets(readComposeContext(root, environment), TEST_VALUES);
   return root;
 }
+
+/** The environment's folder in `root`. */
+const folderOf = (root: string, environment: string): string =>
+  join(root, ".stackra/deploy/compose", environment);
 
 /** A Docker whose smoke passes and whose Compose answers `compose`. */
 const healthy = (compose: string | Error = "") =>
@@ -65,7 +75,7 @@ describe("composeUp", () => {
     const up = docker.calls.findIndex((call) => call.includes("up"));
     expect(first).toBeGreaterThanOrEqual(0);
     expect(up).toBeGreaterThan(first);
-    const deploy = join(root, ".stackra/deploy/compose");
+    const deploy = join(root, ".stackra/deploy/compose/production");
     expect(docker.calls[up]).toEqual([
       "docker",
       "compose",
@@ -93,6 +103,119 @@ describe("composeUp", () => {
         error instanceof RunwayComposeFailedError &&
         /\[migrate\] refused: boom/.test(error.message),
     );
+  });
+});
+
+describe("composeUp records and pins", () => {
+  it("records each good up, and refuses a Postgres major change on the same data", async () => {
+    const root = ready();
+    await composeUp(readComposeContext(root, "production"), {
+      run: healthy().run,
+      log: () => undefined,
+      now: () => new Date("2026-12-05T04:00:00.000Z"),
+    });
+    const folder = folderOf(root, "production");
+    const line = JSON.parse(readFileSync(join(folder, "deploys.jsonl"), "utf8").trim());
+    expect(line).toMatchObject({
+      at: "2026-12-05T04:00:00.000Z",
+      environment: "production",
+      image: `sha256:${"f".repeat(64)}`,
+      replicas: 1,
+    });
+    const state = join(folder, "state.json");
+    writeFileSync(state, JSON.stringify({ postgresImage: "postgres:15-alpine@sha256:abc" }));
+    const docker = healthy();
+    await expect(
+      composeUp(readComposeContext(root, "production"), { run: docker.run, log: () => undefined }),
+    ).rejects.toThrow(/written by Postgres 15 .* would start Postgres 16/);
+    expect(docker.calls).toEqual([]);
+  });
+
+  it("keeps an image pinned with render --image for up and its smoke", async () => {
+    const root = ready();
+    const pinned = `registry.example.com/acme@sha256:${"1".repeat(64)}`;
+    composeRender(readComposeContext(root, "production"), pinned);
+    const docker = healthy();
+    await composeUp(readComposeContext(root, "production"), {
+      run: docker.run,
+      log: () => undefined,
+    });
+    const runs = docker.calls.filter((call) => call[1] === "run");
+    expect(runs.every((call) => call.at(-1) === pinned)).toBe(true);
+    expect(readFileSync(join(folderOf(root, "production"), "compose.yaml"), "utf8")).toContain(
+      `image: ${pinned}`,
+    );
+  });
+});
+
+describe("environments stay apart (review H2)", () => {
+  it("gives staging and production their own folder, project, port and secrets file", async () => {
+    const root = ready();
+    for (const environment of ["production", "staging"])
+      await composeUp(readComposeContext(root, environment), {
+        run: healthy().run,
+        log: () => undefined,
+      });
+    const production = readFileSync(join(folderOf(root, "production"), "compose.yaml"), "utf8");
+    const staging = readFileSync(join(folderOf(root, "staging"), "compose.yaml"), "utf8");
+    expect(production).toContain("name: compose-proof-production");
+    expect(production).toContain("127.0.0.1:18080:8080");
+    expect(staging).toContain("name: compose-proof-staging");
+    expect(staging).toContain("127.0.0.1:18090:8080");
+    // Rewriting staging's secrets leaves production's file as it was.
+    const productionSecrets = readFileSync(
+      join(folderOf(root, "production"), "secrets.env"),
+      "utf8",
+    );
+    writeComposeSecrets(readComposeContext(root, "staging"), {
+      ...TEST_VALUES,
+      STACKRA_AUTH_SIGNING_KEY: "another-test-key",
+    });
+    expect(readFileSync(join(folderOf(root, "production"), "secrets.env"), "utf8")).toBe(
+      productionSecrets,
+    );
+  });
+
+  it("downs only the named environment, with only its own Compose file", async () => {
+    const root = ready();
+    for (const environment of ["production", "staging"])
+      await composeUp(readComposeContext(root, environment), {
+        run: healthy().run,
+        log: () => undefined,
+      });
+    const docker = fakeDocker();
+    await composeDown(readComposeContext(root, "staging"), {
+      run: docker.run,
+      log: () => undefined,
+      volumes: true,
+    });
+    expect(docker.calls).toHaveLength(1);
+    const call = docker.calls[0]?.join(" ") ?? "";
+    expect(call).toContain(join(folderOf(root, "staging"), "compose.yaml"));
+    expect(call).not.toContain(folderOf(root, "production"));
+    expect(existsSync(join(folderOf(root, "production"), "compose.yaml"))).toBe(true);
+  });
+
+  it("refuses a down whose Compose file names another environment's project", async () => {
+    const root = ready();
+    await composeUp(readComposeContext(root, "staging"), {
+      run: healthy().run,
+      log: () => undefined,
+    });
+    const file = join(folderOf(root, "staging"), "compose.yaml");
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace("compose-proof-staging", "compose-proof-production"),
+    );
+    const docker = fakeDocker();
+    await expect(
+      composeDown(readComposeContext(root, "staging"), {
+        run: docker.run,
+        log: () => undefined,
+        volumes: true,
+      }),
+    ).rejects.toThrow(/runs the project compose-proof-production, not compose-proof-staging/);
+    expect(docker.calls).toEqual([]);
   });
 });
 
