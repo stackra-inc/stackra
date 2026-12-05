@@ -8,8 +8,8 @@
  */
 import { z } from "zod";
 
-import { ANY_PUBLIC_ID_SCHEMA } from "#core/constants/any-public-id-schema.constant";
-import { PAGE_FILTER_VALUES_SCHEMA } from "#core/constants/page-filter-values-schema.constant";
+import { ANY_PUBLIC_ID_SCHEMA } from "#contracts/page-context/any-public-id-schema.constant";
+import { PAGE_FILTER_VALUES_SCHEMA } from "#contracts/page-context/page-filter-values-schema.constant";
 
 /** The shipped `PageContextSelection$`; a larger selection sends its count and filter. */
 export const PAGE_CONTEXT_SELECTION_SCHEMA = z.object({

@@ -69,7 +69,17 @@ const VALID: readonly unknown[] = [
       data: { runId: "run_2", kind: "step_started", at: "2026-12-05T10:00:00Z" },
     },
   },
-  { type: "state", seq: 8, state: { runId: "run_2", status: "waiting_approval" } },
+  {
+    type: "state",
+    seq: 8,
+    state: {
+      runId: "run_2",
+      status: "waiting_approval",
+      decisions: [
+        { kind: "approval", token: "apr_1", expiresAt: "2026-12-05T10:15:00Z", undoable: false },
+      ],
+    },
+  },
   { type: "refused", code: "busy" },
   { type: "pong" },
 ];
@@ -77,10 +87,17 @@ const VALID: readonly unknown[] = [
 /** Refused messages, each with why. */
 const REFUSED: readonly (readonly [string, unknown])[] = [
   ["seq 0", { type: "chunk", seq: 0, runId: "run_1", chunk: { type: "start" } }],
-  ["no seq", { type: "state", state: { runId: "run_1", status: "running" } }],
+  ["no seq", { type: "state", state: { runId: "run_1", status: "running", decisions: [] } }],
+  [
+    "a state without its decisions",
+    { type: "state", seq: 1, state: { runId: "run_1", status: "running" } },
+  ],
   ["refused with a seq", { type: "refused", seq: 3, code: "busy" }],
   ["unknown refusal", { type: "refused", code: "nope" }],
-  ["unknown run status", { type: "state", seq: 1, state: { runId: "run_1", status: "paused" } }],
+  [
+    "unknown run status",
+    { type: "state", seq: 1, state: { runId: "run_1", status: "paused", decisions: [] } },
+  ],
   [
     "old Tamo part",
     { type: "chunk", seq: 1, runId: "run_1", chunk: { type: "data-tamo-table", data: {} } },

@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `AssistantRunState`, the run state a `state` server message carries: `runId` and its `RunStatus`.
+ * Purpose: `AssistantRunState`, the run state a `state` server message carries: `runId`, its `RunStatus` and the decisions it waits on.
  * Boundary: a type only, inferred from `ASSISTANT_RUN_STATE_SCHEMA`, so the schema is the one source of the shape.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 11 and 15).

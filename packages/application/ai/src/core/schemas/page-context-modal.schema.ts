@@ -9,7 +9,7 @@
  */
 import { registerSchemas, Schema } from "@stackra/validation";
 
-import { PAGE_CONTEXT_MODAL_SCHEMA } from "#core/constants/page-context-modal-schema.constant";
+import { PAGE_CONTEXT_MODAL_SCHEMA } from "#contracts/page-context/page-context-modal-schema.constant";
 
 /**
  * The open action modal of one page.
