@@ -23,6 +23,7 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { composeDeployOf } from "#core/functions/compose-deploy-of.function";
 import type { ComposeDeployPlan } from "#core/types/compose-deploy-plan.type";
 import { composeImageOf } from "#node/functions/compose-image-of.function";
+import { composeServiceImagesOf } from "#node/functions/compose-service-images-of.function";
 import { prepareComposeFolder } from "#node/functions/prepare-compose-folder.function";
 import type { ComposeContext } from "#node/types/compose-context.type";
 
@@ -55,10 +56,12 @@ export function composeRender(context: ComposeContext, image?: string): ComposeD
     throw new RunwayUnresolvedError(
       "no app image yet: run `stackra runway compose build` first, or pass --image <repository>@sha256:<digest>",
     );
+  const serviceImages = composeServiceImagesOf(context, image);
   const plan = composeDeployOf({
     project: context.project,
     environment: context.environment,
     image: pinned,
+    ...(serviceImages === undefined ? {} : { serviceImages }),
     postgresImage: context.postgresImage,
     nsqImage: context.nsqImage,
     hostPort: context.hostPort,

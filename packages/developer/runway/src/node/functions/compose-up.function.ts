@@ -108,7 +108,12 @@ export async function composeUp(
   await checkPostgresMajor(context, run);
   composeRender(context, options.image);
   const image = composeImageOf(context, options.image);
-  await composeSmoke(context, { run, log, ...(image === undefined ? {} : { image }) });
+  // A given image is smoked as given; otherwise the last build's, one per member when it made one per member.
+  await composeSmoke(context, {
+    run,
+    log,
+    ...(options.image === undefined ? {} : { image: options.image }),
+  });
   const file = join(context.deployDir, COMPOSE_DEPLOY.composeFile);
   const compose = ["compose", "-f", file, "--env-file", secrets];
   log(`starting ${context.project}-${context.environment}: postgres, roles, nsqd, migrate, app`);

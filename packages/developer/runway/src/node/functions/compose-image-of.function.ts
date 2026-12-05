@@ -5,7 +5,7 @@
  *          pinned by an earlier `render --image` (`pin.json`), then the last image `build` recorded (`image.json`).
  *          So `up` and `smoke` keep a registry image pinned with `render --image` until the next pin or build.
  * Boundary: reads the environment's folder only; returns undefined when no image is known. `build` removes `pin.json`,
- *           since a new build supersedes an older pin.
+ *           since a new build supersedes an older pin.`composeServiceImagesOf` answers the last build's per-member images.
  * Runtime: node
  * Governing contract: the 2026-12-04 loop 1 plan, step 10; STA-2910 (a deploy pins its image).
  */

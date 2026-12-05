@@ -21,6 +21,7 @@ import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
 import { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { composeImageOf } from "#node/functions/compose-image-of.function";
+import { composeServiceImagesOf } from "#node/functions/compose-service-images-of.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeContext } from "#node/types/compose-context.type";
 import type { ComposeSmokeResult } from "#node/types/compose-smoke-result.type";
@@ -44,8 +45,9 @@ const MISSING_VARIABLE = /environment variable not found/;
 /** The placeholder every variable gets in the boot check: not a secret, and nothing can be reached with it. */
 const PLACEHOLDER = "smoke-placeholder-not-a-secret";
 
-/** The probe run inside the container: prints `<status> <body>`, or `ERR <message>`. */
-const PROBE = `fetch('http://127.0.0.1:${COMPOSE_DEPLOY.containerPort}/healthz').then(async (r) => console.log(r.status, await r.text()), (e) => console.log('ERR', e.message))`;
+/** The probe of `path` run inside the container: prints `<status> <body>`, or `ERR <message>`. */
+const probeOf = (path: string): string =>
+  `fetch('http://127.0.0.1:${COMPOSE_DEPLOY.containerPort}${path}').then(async (r) => console.log(r.status, await r.text()), (e) => console.log('ERR', e.message))`;
 
 /**
  * Smokes the built image with no network.
@@ -79,8 +81,8 @@ export async function composeSmoke(
       }));
   const now = options.now ?? (() => Date.now());
   const limit = (options.timeoutSeconds ?? 60) * 1000;
-  const id = composeImageOf(context, options.image);
-  if (id === undefined)
+  const single = composeImageOf(context, options.image);
+  if (single === undefined)
     throw new RunwayUnresolvedError(
       "no app image yet: run `stackra runway compose build` first, or pass --image <repository>@sha256:<digest>",
     );
@@ -93,83 +95,107 @@ export async function composeSmoke(
     await run("docker", ["rm", "-f", container], {}).catch(() => "");
   };
 
-  // 1. Without its variables, the image must not start.
-  let withoutVariables: ComposeSmokeResult["withoutVariables"] = "skipped";
-  if (variables.length > 0) {
-    const closed = `${name}-closed`;
-    await remove(closed);
+  /** Smokes one image: without its variables it must refuse to start; with placeholders, `path` must answer 200. */
+  const smokeOne = async (
+    id: string,
+    path: string,
+  ): Promise<Omit<ComposeSmokeResult, "services">> => {
+    // 1. Without its variables, the image must not start.
+    let withoutVariables: ComposeSmokeResult["withoutVariables"] = "skipped";
+    if (variables.length > 0) {
+      const closed = `${name}-closed`;
+      await remove(closed);
+      try {
+        await run("docker", ["run", "-d", "--name", closed, ...HARDENED, id], {});
+        const start = now();
+        let state = "";
+        while (now() - start < limit) {
+          state = (
+            await run(
+              "docker",
+              ["inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", closed],
+              {},
+            )
+          ).trim();
+          if (state.startsWith("exited")) break;
+          await sleep(500);
+        }
+        if (!state.startsWith("exited") || state.endsWith(" 0"))
+          throw new RunwayComposeFailedError(
+            "smoke",
+            `the image ${id} started without its variables (${state || "no state"}); it must refuse to start`,
+          );
+        // It must stop for the missing variables, not for another reason (a missing module also exits 1).
+        const logs = await run("sh", ["-c", `docker logs ${closed} 2>&1`], {}).catch(() => "");
+        if (!MISSING_VARIABLE.test(logs))
+          throw new RunwayComposeFailedError(
+            "smoke",
+            `the image ${id} stopped without its variables, but not because they were missing (${state}):\n${logs.split("\n").slice(-10).join("\n")}`,
+          );
+        withoutVariables = "refused";
+        log(`no-network smoke: without its variables the image refused to start (${state})`);
+      } finally {
+        await remove(closed);
+      }
+    }
+
+    // 2. With placeholders and no network, the health route must answer 200.
+    await remove(name);
     try {
-      await run("docker", ["run", "-d", "--name", closed, ...HARDENED, id], {});
+      await run(
+        "docker",
+        [
+          "run",
+          "-d",
+          "--name",
+          name,
+          ...HARDENED,
+          ...variables.flatMap((variable) => ["-e", `${variable}=${PLACEHOLDER}`]),
+          id,
+        ],
+        {},
+      );
       const start = now();
-      let state = "";
+      let answer = "";
       while (now() - start < limit) {
-        state = (
-          await run(
-            "docker",
-            ["inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", closed],
-            {},
+        answer = (
+          await run("docker", ["exec", name, "node", "-e", probeOf(path)], {}).catch(
+            () => "ERR not running",
           )
         ).trim();
-        if (state.startsWith("exited")) break;
-        await sleep(500);
+        if (answer.startsWith("200 ")) break;
+        await sleep(1000);
       }
-      if (!state.startsWith("exited") || state.endsWith(" 0"))
+      if (!answer.startsWith("200 ")) {
+        const logs = await run("docker", ["logs", "--tail", "20", name], {}).catch(() => "");
         throw new RunwayComposeFailedError(
           "smoke",
-          `the image ${id} started without its variables (${state || "no state"}); it must refuse to start`,
+          `the image ${id} did not answer ${path} with no network within ${limit / 1000}s (${answer}):\n${logs}`,
         );
-      // It must stop for the missing variables, not for another reason (a missing module also exits 1).
-      const logs = await run("sh", ["-c", `docker logs ${closed} 2>&1`], {}).catch(() => "");
-      if (!MISSING_VARIABLE.test(logs))
-        throw new RunwayComposeFailedError(
-          "smoke",
-          `the image ${id} stopped without its variables, but not because they were missing (${state}):\n${logs.split("\n").slice(-10).join("\n")}`,
-        );
-      withoutVariables = "refused";
-      log(`no-network smoke: without its variables the image refused to start (${state})`);
-    } finally {
-      await remove(closed);
-    }
-  }
-
-  // 2. With placeholders and no network, /healthz must answer 200.
-  await remove(name);
-  try {
-    await run(
-      "docker",
-      [
-        "run",
-        "-d",
-        "--name",
-        name,
-        ...HARDENED,
-        ...variables.flatMap((variable) => ["-e", `${variable}=${PLACEHOLDER}`]),
-        id,
-      ],
-      {},
-    );
-    const start = now();
-    let answer = "";
-    while (now() - start < limit) {
-      answer = (
-        await run("docker", ["exec", name, "node", "-e", PROBE], {}).catch(() => "ERR not running")
-      ).trim();
-      if (answer.startsWith("200 ")) break;
-      await sleep(1000);
-    }
-    if (!answer.startsWith("200 ")) {
-      const logs = await run("docker", ["logs", "--tail", "20", name], {}).catch(() => "");
-      throw new RunwayComposeFailedError(
-        "smoke",
-        `the image ${id} did not answer /healthz with no network within ${limit / 1000}s (${answer}):\n${logs}`,
+      }
+      const seconds = Math.round((now() - start) / 1000);
+      log(
+        `no-network smoke: ${path} answered ${answer} after ${seconds}s, read-only, non-root, no network`,
       );
+      return { image: id, withoutVariables, healthz: answer, seconds };
+    } finally {
+      await remove(name);
     }
-    const seconds = Math.round((now() - start) / 1000);
-    log(
-      `no-network smoke: /healthz answered ${answer} after ${seconds}s, read-only, non-root, no network`,
-    );
-    return { image: id, withoutVariables, healthz: answer, seconds };
-  } finally {
-    await remove(name);
+  };
+
+  // One image per member: each is smoked, the probe routes' owner on /healthz and every other member on the engine's
+  // own health route (STA-3273).
+  const members = composeServiceImagesOf(context, options.image);
+  if (members === undefined) return smokeOne(single, "/healthz");
+  const services: Record<string, { image: string; path: string; answer: string }> = {};
+  let owner: Omit<ComposeSmokeResult, "services"> | undefined;
+  for (const [member, id] of Object.entries(members)) {
+    const path = context.facts.probes === member ? "/healthz" : COMPOSE_DEPLOY.engineHealthPath;
+    log(`no-network smoke of ${member}`);
+    const result = await smokeOne(id, path);
+    services[member] = { image: id, path, answer: result.healthz };
+    if (owner === undefined || context.facts.probes === member) owner = result;
   }
+  if (owner === undefined) throw new RunwayUnresolvedError("no member image to smoke");
+  return { ...owner, services };
 }
