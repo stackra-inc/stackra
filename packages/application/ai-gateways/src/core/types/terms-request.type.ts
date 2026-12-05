@@ -10,8 +10,8 @@
 
 /** What a call needs of a provider. */
 export interface TermsRequest {
-  /** The data class the call carries; none when it carries no classified data. */
-  readonly dataClass?: string | undefined;
+  /** The data class the call carries (`general` for unclassified data); absent means unknown, and is refused. */
+  readonly dataClass: string | undefined;
 
   /** The region the data must stay in (`eu`). */
   readonly region: string;

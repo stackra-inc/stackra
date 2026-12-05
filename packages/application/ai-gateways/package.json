@@ -1,7 +1,7 @@
 {
   "name": "@stackra/ai-gateways",
   "version": "0.0.0",
-  "private": true,
+  "private": false,
   "description": "Stackra AI model gateways as ModelProviderDriver adapters: a scripted mock, the Cloudflare AI Gateway over fetch with integer-cent metering of cut streams, and a remote step over signed HTTP; plus the provider-terms check and a per-provider circuit breaker with fallback order",
   "keywords": [
     "ai",

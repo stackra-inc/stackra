@@ -342,17 +342,23 @@ decision beyond 29 and 30. It covers STA-3324.
   `ai` only. Entries: `.` (the provider-terms check, the circuit breaker, the fallback chain), `./mock`, `./cloudflare`
   and `./remote-step`. Each gateway is a `ModelProviderDriver` built by a `create*` function; no port is added.
 - **No SDK.** Cloudflare's AI Gateway is called with `fetch` on its OpenAI-compatible endpoint; the token is a function
-  the host fills from its secret store. Every call is metered in whole cents from the rate card, and a stream cut
-  before its finish is metered from the text that arrived.
+  the host fills from its secret store. Every call is metered in millionths of a cent from the rate card (rounded only
+  when reported); a count the provider does not report, a cut stream's included, is a conservative estimate of one
+  token per two UTF-8 bytes, marked as estimated. A turn with tools is refused before any call.
 - **Provider terms.** A provider takes a call only when it serves the call's region, keeps nothing when zero retention
   is required, accepts minors' data for a minor (decision 27), and accepts the data class. `routesWithinTerms`
-  narrows the route table before `routeModel`; a provider with no recorded terms is left out.
+  narrows the route table before `routeModel`, and `createFallbackProvider` checks every member against each call's
+  facts (`providerOptions.stackra`, taken at their strictest when missing) before calling anyone; a provider with no
+  recorded terms, or a call with no data class, is refused.
 - **Circuit breaker.** Per provider: open after N failures in a row, refuse for the cooldown, then one half-open trial;
   every call has a timeout that aborts it. `createFallbackProvider` tries providers in the configured order; a stream
   falls back only while it opens.
-- **Remote step.** The step and its answer are signed with HMAC SHA-256 over `<time>.<body>`, with a key id and a
-  300-second clock skew; the worker's `createRemoteStepHandler` refuses anything unsigned, late or under an unknown
-  key, and neither side logs content.
+- **Remote step.** The step and its answer are signed with HMAC SHA-256 over a canonical string of a direction label,
+  the key id, the method, the path, the time, the request's single-use nonce and the body's hash, within a 300-second
+  clock skew; the answer is bound to its request's nonce, and both sides keep a replay cache (the shape of
+  `EdgeNonceStore.claim`). The worker checks the key before reading a capped body, and neither side logs content.
+- **Breaker faults.** Only the provider's faults count: not the caller's abort, a 4xx other than 408 and 429, or a turn
+  refused before calling. A stream stays under its breaker for its whole life, idle gaps included.
 
 ## Supersedes and sources
 

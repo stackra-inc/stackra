@@ -12,11 +12,15 @@
 export { checkProviderTerms } from "#core/functions/check-provider-terms.function";
 export { createCircuitBreaker } from "#core/functions/create-circuit-breaker.function";
 export { createFallbackProvider } from "#core/functions/create-fallback-provider.function";
+export { estimateTokens } from "#core/functions/estimate-tokens.function";
 export { gatewayFailure } from "#core/functions/gateway-failure.function";
+export { isProviderFault } from "#core/functions/is-provider-fault.function";
 export { generatedText } from "#core/functions/generated-text.function";
 export { plainMessages } from "#core/functions/plain-messages.function";
 export { routesWithinTerms } from "#core/functions/routes-within-terms.function";
 export { streamOfResult } from "#core/functions/stream-of-result.function";
+export { termsRequestOf } from "#core/functions/terms-request-of.function";
+export { watchedStream } from "#core/functions/watched-stream.function";
 export type { BreakerState } from "#core/types/breaker-state.type";
 export type { CircuitBreaker } from "#core/types/circuit-breaker.type";
 export type { CircuitBreakerOptions } from "#core/types/circuit-breaker-options.type";

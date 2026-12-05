@@ -15,6 +15,11 @@ export interface RemoteStepHandlerOptions {
   readonly keys: Readonly<Record<string, CryptoKey>>;
   /** Runs one verified step. */
   readonly run: (step: RemoteStep) => Promise<RemoteStepAnswer>;
+  /**
+   * Claims a request's nonce once for the skew window (the shape of `@stackra/app`'s `EdgeNonceStore.claim`; bind the
+   * shared store when the worker runs on several instances), so a captured request cannot be replayed.
+   */
+  readonly claim: (nonce: string, ttlSeconds: number) => Promise<boolean>;
   /** The current time in epoch milliseconds (`Date.now` by default). */
   readonly now?: (() => number) | undefined;
 }

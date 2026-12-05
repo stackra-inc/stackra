@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `createRemoteStepGateway(options)`, a `ModelProviderDriver` whose models run each step on a remote worker:
- *          the step (model, region, prompt, limits) is POSTed signed with HMAC and a key id, and the answer is
- *          accepted only when its own signature verifies with the same key and its time is within the skew; a
- *          stream is the settled answer streamed.
- * Boundary: `fetch` and Web Crypto only; nothing is logged, and a refusal is a code (`bad_signature`,
+ *          the step is POSTed with a fresh nonce and signed (the request label, the key id, the method, the path, the
+ *          time, the nonce and the body hash); the answer is accepted only when it is signed under the answer label
+ *          over the same key, method, path and nonce and its own body, within the clock skew, has the right shape, and
+ *          its nonce was never accepted before. A stream is the settled answer streamed.
+ * Boundary: `fetch` and Web Crypto only; nothing is logged, and a refusal is a code (`bad_signature`, `bad_answer`,
  *           `gateway_http_<status>`). The worker side is `createRemoteStepHandler`.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 29: `./remote-step`, a `ModelProviderDriver` over a step socket).
@@ -18,10 +19,11 @@ import { streamOfResult } from "#core/functions/stream-of-result.function";
 import type { V4CallOptions } from "#core/types/v4-call-options.type";
 import type { V4Model } from "#core/types/v4-model.type";
 import { REMOTE_STEP_WIRE } from "#remote-step/constants/remote-step-wire.constant";
+import { isStepAnswer } from "#remote-step/functions/is-step-answer.function";
 import { isStepSigned } from "#remote-step/functions/is-step-signed.function";
+import { memoryClaim } from "#remote-step/functions/memory-claim.function";
 import { stepSignature } from "#remote-step/functions/step-signature.function";
 import type { RemoteStep } from "#remote-step/types/remote-step.type";
-import type { RemoteStepAnswer } from "#remote-step/types/remote-step-answer.type";
 import type { RemoteStepGatewayOptions } from "#remote-step/types/remote-step-gateway-options.type";
 
 /**
@@ -34,10 +36,13 @@ export function createRemoteStepGateway(options: RemoteStepGatewayOptions): Mode
   const provider = options.provider ?? "remote_step";
   const request = options.fetch ?? globalThis.fetch;
   const now = options.now ?? Date.now;
+  const claim = options.claim ?? memoryClaim(now);
+  const path = new URL(options.url).pathname;
   return {
     provider,
     model(modelId, region) {
       const doGenerate = async (call: V4CallOptions) => {
+        if ((call.tools?.length ?? 0) > 0) throw gatewayFailure("tools_not_supported", false);
         const step: RemoteStep = {
           v: 1,
           model: modelId,
@@ -48,25 +53,58 @@ export function createRemoteStepGateway(options: RemoteStepGatewayOptions): Mode
         };
         const body = JSON.stringify(step);
         const time = String(Math.floor(now() / 1000));
+        const nonce = [...globalThis.crypto.getRandomValues(new Uint8Array(16))]
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+        const signing = { kid: options.kid, method: "POST", path, nonce };
         const response = await request(options.url, {
           method: "POST",
           headers: {
             "content-type": "application/json",
             [REMOTE_STEP_WIRE.kidHeader]: options.kid,
             [REMOTE_STEP_WIRE.timeHeader]: time,
-            [REMOTE_STEP_WIRE.signatureHeader]: await stepSignature(options.key, time, body),
+            [REMOTE_STEP_WIRE.nonceHeader]: nonce,
+            [REMOTE_STEP_WIRE.signatureHeader]: await stepSignature(options.key, {
+              ...signing,
+              label: REMOTE_STEP_WIRE.requestLabel,
+              time,
+              body,
+            }),
           },
           body,
           ...(call.abortSignal === undefined ? {} : { signal: call.abortSignal }),
         });
-        if (!response.ok) throw gatewayFailure(`gateway_http_${response.status}`);
+        if (!response.ok)
+          throw gatewayFailure(
+            `gateway_http_${response.status}`,
+            response.status >= 500 || response.status === 429,
+          );
         const text = await response.text();
-        if (
-          response.headers.get(REMOTE_STEP_WIRE.kidHeader) !== options.kid ||
-          !(await isStepSigned(options.key, response.headers, text, now()))
-        )
+        if (text.length > REMOTE_STEP_WIRE.maxBodyBytes) throw gatewayFailure("bad_answer");
+        const isGenuine =
+          response.headers.get(REMOTE_STEP_WIRE.kidHeader) === options.kid &&
+          response.headers.get(REMOTE_STEP_WIRE.nonceHeader) === nonce &&
+          (await isStepSigned(
+            options.key,
+            {
+              ...signing,
+              label: REMOTE_STEP_WIRE.answerLabel,
+              time: response.headers.get(REMOTE_STEP_WIRE.timeHeader) ?? "",
+              body: text,
+            },
+            response.headers.get(REMOTE_STEP_WIRE.signatureHeader),
+            now(),
+          ));
+        if (!isGenuine) throw gatewayFailure("bad_signature");
+        if (!(await claim(`step-answer:${nonce}`, 2 * REMOTE_STEP_WIRE.skewSeconds)))
           throw gatewayFailure("bad_signature");
-        const answer = JSON.parse(text) as RemoteStepAnswer;
+        let answer: unknown;
+        try {
+          answer = JSON.parse(text);
+        } catch {
+          throw gatewayFailure("bad_answer");
+        }
+        if (!isStepAnswer(answer)) throw gatewayFailure("bad_answer");
         return generatedText(answer.text, answer.inputTokens, answer.outputTokens);
       };
       const model: V4Model = {

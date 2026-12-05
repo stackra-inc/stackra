@@ -22,6 +22,6 @@ export interface ProviderTerms {
   /** Whether a minor's data may reach the provider. */
   readonly minors: boolean;
 
-  /** The data classes the provider may take; every class when absent. */
-  readonly dataClasses?: readonly string[] | undefined;
+  /** The data classes the provider may take, listed one by one; a class not listed is refused (fail closed). */
+  readonly dataClasses: readonly string[];
 }

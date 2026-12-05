@@ -20,6 +20,11 @@ export interface RemoteStepGatewayOptions {
   readonly fetch?: typeof fetch | undefined;
   /** The provider key route rows name; `remote_step` when absent. */
   readonly provider?: string | undefined;
+  /**
+   * Claims an answer's nonce once (the shape of `@stackra/app`'s `EdgeNonceStore.claim`), so one answer is accepted
+   * once; an in-process set when absent.
+   */
+  readonly claim?: ((nonce: string, ttlSeconds: number) => Promise<boolean>) | undefined;
   /** The current time in epoch milliseconds (`Date.now` by default). */
   readonly now?: (() => number) | undefined;
 }

@@ -1,8 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `createMockGateway(options)`, the scripted gateway: a `ModelProviderDriver` whose models answer each prompt
- *          with the script's text, settled or streamed, with token counts estimated from the text (four characters a
- *          token), so routing, breakers, fallback and metering run offline.
+ *          with the script's text, settled or streamed, with token counts estimated from the text (`estimateTokens`), so routing, breakers, fallback and metering run offline.
  * Boundary: no network, no provider; for tests, evals and demos (ADR 0538 decision 39). It honours the call's abort
  *           signal before answering.
  * Runtime: isomorphic
@@ -10,6 +9,7 @@
  */
 import type { ModelProviderDriver } from "@stackra/ai";
 
+import { estimateTokens } from "#core/functions/estimate-tokens.function";
 import { gatewayFailure } from "#core/functions/gateway-failure.function";
 import { generatedText } from "#core/functions/generated-text.function";
 import { plainMessages } from "#core/functions/plain-messages.function";
@@ -17,9 +17,6 @@ import { streamOfResult } from "#core/functions/stream-of-result.function";
 import type { V4CallOptions } from "#core/types/v4-call-options.type";
 import type { V4Model } from "#core/types/v4-model.type";
 import type { MockGatewayOptions } from "#mock/types/mock-gateway-options.type";
-
-/** About four characters to a token. */
-const tokensOf = (text: string): number => Math.ceil(text.length / 4);
 
 /**
  * A scripted gateway.
@@ -33,13 +30,13 @@ export function createMockGateway(options: MockGatewayOptions): ModelProviderDri
     provider,
     model(modelId) {
       const doGenerate = async (call: V4CallOptions) => {
-        if (call.abortSignal?.aborted === true) throw gatewayFailure("aborted");
+        if (call.abortSignal?.aborted === true) throw gatewayFailure("aborted", false);
         const messages = plainMessages(call.prompt);
         const text = await options.answer(messages, modelId);
         return generatedText(
           text,
-          tokensOf(messages.map((each) => each.content).join("")),
-          tokensOf(text),
+          estimateTokens(messages.map((each) => each.content).join("")),
+          estimateTokens(text),
         );
       };
       const model: V4Model = {

@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of the remote step: a signed step reaches the worker's handler, which verifies it, runs it and
- *          answers signed, and the gateway accepts the answer; a tampered or late request is refused 401 without
- *          running; an answer signed with another key is refused as `bad_signature`; a stream is the settled answer.
+ *          answers signed and bound to the request, and the gateway accepts it; a replayed request is refused; an
+ *          answer swapped between two users' requests is refused; a tampered, late, oversized or unknown-key request
+ *          is refused without running; a failing runner is a bare 500.
  * Boundary: test only; the gateway's `fetch` calls the handler in process, no network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decision 29).
@@ -13,11 +14,14 @@ import type { V4Model } from "#core/types/v4-model.type";
 import { REMOTE_STEP_WIRE } from "#remote-step/constants/remote-step-wire.constant";
 import { createRemoteStepGateway } from "#remote-step/functions/create-remote-step-gateway.function";
 import { createRemoteStepHandler } from "#remote-step/functions/create-remote-step-handler.function";
-import { stepSignature } from "#remote-step/functions/step-signature.function";
+import { memoryClaim } from "#remote-step/functions/memory-claim.function";
 import type { RemoteStep } from "#remote-step/types/remote-step.type";
 
-const prompt = [{ role: "user" as const, content: [{ type: "text" as const, text: "Hi" }] }];
+const prompt = (text: string) => [
+  { role: "user" as const, content: [{ type: "text" as const, text }] },
+];
 const NOW = 1_733_389_200_000;
+const STEP_URL = "https://steps.example.com/run";
 
 const keyOf = () =>
   globalThis.crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, false, [
@@ -25,30 +29,45 @@ const keyOf = () =>
     "verify",
   ]);
 
+/** A handler that echoes the step's last message, and the requests it was sent. */
+async function workerOf(key: CryptoKey) {
+  const seen: Request[] = [];
+  const steps: RemoteStep[] = [];
+  const handler = createRemoteStepHandler({
+    keys: { k1: key },
+    claim: memoryClaim(() => NOW),
+    now: () => NOW,
+    run: async (step) => {
+      steps.push(step);
+      if (step.messages.at(-1)?.content === "fail") throw new Error("secret text");
+      return {
+        text: `Echo ${step.messages.at(-1)?.content ?? ""}`,
+        inputTokens: 3,
+        outputTokens: 2,
+      };
+    },
+  });
+  const fetcher = (async (url: string, init: RequestInit) => {
+    seen.push(new Request(url, init));
+    return handler(new Request(url, init));
+  }) as unknown as typeof fetch;
+  return { handler, fetcher, seen, steps };
+}
+
 describe(createRemoteStepGateway, () => {
-  it("runs a signed step on the worker and accepts its signed answer, settled or streamed", async () => {
+  it("runs a signed step and accepts its bound answer, settled or streamed", async () => {
     const key = await keyOf();
-    const steps: RemoteStep[] = [];
-    const handler = createRemoteStepHandler({
-      keys: { k1: key },
-      now: () => NOW,
-      run: async (step) => {
-        steps.push(step);
-        return { text: "Remote hello", inputTokens: 3, outputTokens: 2 };
-      },
-    });
-    const driver = createRemoteStepGateway({
-      url: "https://steps.example.com/run",
+    const worker = await workerOf(key);
+    const model = createRemoteStepGateway({
+      url: STEP_URL,
       kid: "k1",
       key,
       now: () => NOW,
-      fetch: ((url: string, init: RequestInit) =>
-        handler(new Request(url, init))) as unknown as typeof fetch,
-    });
-    const model = driver.model("local/llama", "eu") as V4Model;
-    const result = await model.doGenerate({ prompt, maxOutputTokens: 20 });
-    expect(result.content).toEqual([{ type: "text", text: "Remote hello" }]);
-    expect(steps[0]).toEqual({
+      fetch: worker.fetcher,
+    }).model("local/llama", "eu") as V4Model;
+    const result = await model.doGenerate({ prompt: prompt("Hi"), maxOutputTokens: 20 });
+    expect(result.content).toEqual([{ type: "text", text: "Echo Hi" }]);
+    expect(worker.steps[0]).toEqual({
       v: 1,
       model: "local/llama",
       region: "eu",
@@ -56,9 +75,8 @@ describe(createRemoteStepGateway, () => {
       maxOutputTokens: 20,
     });
     const parts: { type: string }[] = [];
-    for await (const part of (await model.doStream({ prompt })).stream as unknown as AsyncIterable<{
-      type: string;
-    }>)
+    for await (const part of (await model.doStream({ prompt: prompt("Hi") }))
+      .stream as unknown as AsyncIterable<{ type: string }>)
       parts.push(part);
     expect(parts.map((part) => part.type)).toEqual([
       "stream-start",
@@ -69,65 +87,91 @@ describe(createRemoteStepGateway, () => {
     ]);
   });
 
-  it("refuses a tampered, late or unknown-key request without running it", async () => {
+  it("refuses a replayed request, and an answer swapped between two users' requests", async () => {
     const key = await keyOf();
-    let runs = 0;
-    const handler = createRemoteStepHandler({
-      keys: { k1: key },
+    const worker = await workerOf(key);
+    const model = createRemoteStepGateway({
+      url: STEP_URL,
+      kid: "k1",
+      key,
       now: () => NOW,
-      run: async () => {
-        runs += 1;
-        return { text: "", inputTokens: 0, outputTokens: 0 };
-      },
+      fetch: worker.fetcher,
+    }).model("m", "eu") as V4Model;
+    await model.doGenerate({ prompt: prompt("Ana's question") });
+    const captured = worker.seen[0] as Request;
+    expect((await worker.handler(captured.clone())).status).toBe(401);
+    // The worker answers Bob's request with the answer it gave Ana.
+    const anaAnswer = await worker.handler(
+      new Request(captured.url, {
+        method: "POST",
+        headers: captured.headers,
+        body: await captured.clone().text(),
+      }),
+    );
+    expect(anaAnswer.status).toBe(401);
+    const recorded: Response[] = [];
+    const recording = (async (url: string, init: RequestInit) => {
+      const answer = await worker.handler(new Request(url, init));
+      recorded.push(answer.clone());
+      return answer;
+    }) as unknown as typeof fetch;
+    const first = createRemoteStepGateway({
+      url: STEP_URL,
+      kid: "k1",
+      key,
+      now: () => NOW,
+      fetch: recording,
+    }).model("m", "eu") as V4Model;
+    await first.doGenerate({ prompt: prompt("Ana") });
+    const swapped = (async () => (recorded[0] as Response).clone()) as unknown as typeof fetch;
+    const bob = createRemoteStepGateway({
+      url: STEP_URL,
+      kid: "k1",
+      key,
+      now: () => NOW,
+      fetch: swapped,
+    }).model("m", "eu") as V4Model;
+    await expect(bob.doGenerate({ prompt: prompt("Bob") })).rejects.toMatchObject({
+      code: "bad_signature",
     });
-    const body = JSON.stringify({ v: 1, model: "m", region: "eu", messages: [] });
-    const signed = async (time: number, kid = "k1", sent = body) =>
-      handler(
-        new Request("https://steps.example.com/run", {
-          method: "POST",
-          headers: {
-            [REMOTE_STEP_WIRE.kidHeader]: kid,
-            [REMOTE_STEP_WIRE.timeHeader]: String(time),
-            [REMOTE_STEP_WIRE.signatureHeader]: await stepSignature(key, String(time), body),
-          },
-          body: sent,
-        }),
-      );
-    expect((await signed(NOW / 1000)).status).toBe(200);
-    expect((await signed(NOW / 1000, "k1", body.replace("eu", "us"))).status).toBe(401);
-    expect((await signed(NOW / 1000 - 400)).status).toBe(401);
-    expect((await signed(NOW / 1000, "k9")).status).toBe(401);
-    expect((await handler(new Request("https://steps.example.com/run"))).status).toBe(405);
-    expect(runs).toBe(1);
   });
 
-  it("refuses an answer signed with another key", async () => {
-    const ours = await keyOf();
-    const theirs = await keyOf();
-    const handler = createRemoteStepHandler({
-      keys: { k1: ours },
-      now: () => NOW,
-      run: async () => ({ text: "x", inputTokens: 0, outputTokens: 0 }),
-    });
-    const forged = (async (url: string, init: RequestInit) => {
-      const real = await handler(new Request(url, init));
-      const text = await real.text();
-      const headers = new Headers(real.headers);
-      headers.set(
-        REMOTE_STEP_WIRE.signatureHeader,
-        await stepSignature(theirs, headers.get(REMOTE_STEP_WIRE.timeHeader) ?? "", text),
-      );
-      return new Response(text, { status: 200, headers });
-    }) as unknown as typeof fetch;
-    const driver = createRemoteStepGateway({
-      url: "https://steps.example.com/run",
+  it("refuses a tampered, late, oversized or unknown-key request without running it, and hides a runner failure", async () => {
+    const key = await keyOf();
+    const worker = await workerOf(key);
+    const model = createRemoteStepGateway({
+      url: STEP_URL,
       kid: "k1",
-      key: ours,
+      key,
       now: () => NOW,
-      fetch: forged,
+      fetch: worker.fetcher,
+    }).model("m", "eu") as V4Model;
+    await model.doGenerate({ prompt: prompt("Hi") });
+    const captured = worker.seen[0] as Request;
+    const body = await captured.clone().text();
+    const sent = (headers: Record<string, string>, payload = body, url = captured.url) => {
+      const merged = new Headers(captured.headers);
+      for (const [name, value] of Object.entries(headers)) merged.set(name, value);
+      merged.set(REMOTE_STEP_WIRE.nonceHeader, "f".repeat(32));
+      return worker.handler(new Request(url, { method: "POST", headers: merged, body: payload }));
+    };
+    expect((await sent({}, body.replace("Hi", "Ho"))).status).toBe(401);
+    expect((await sent({}, body, "https://steps.example.com/other")).status).toBe(401);
+    expect((await sent({ [REMOTE_STEP_WIRE.kidHeader]: "k9" })).status).toBe(401);
+    expect((await sent({ "content-length": String(2_000_000) })).status).toBe(413);
+    const late = createRemoteStepGateway({
+      url: STEP_URL,
+      kid: "k1",
+      key,
+      now: () => NOW - 400_000,
+      fetch: worker.fetcher,
+    }).model("m", "eu") as V4Model;
+    await expect(late.doGenerate({ prompt: prompt("Hi") })).rejects.toMatchObject({
+      code: "gateway_http_401",
     });
-    await expect((driver.model("m", "eu") as V4Model).doGenerate({ prompt })).rejects.toMatchObject(
-      { code: "bad_signature" },
-    );
+    await expect(model.doGenerate({ prompt: prompt("fail") })).rejects.toMatchObject({
+      code: "gateway_http_500",
+    });
+    expect(worker.steps).toHaveLength(2);
   });
 });
