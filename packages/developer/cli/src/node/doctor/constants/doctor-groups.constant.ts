@@ -14,4 +14,6 @@ export const DOCTOR_GROUPS: readonly DoctorGroup[] = [
   "Repo",
   "Registries",
   "Accounts",
+  // The app asset kit's rows (ADR 0441 as amended): placeholders left per slot family, warnings only.
+  "Brand",
 ];

@@ -72,6 +72,7 @@ describe("check phases", () => {
       "gen",
       "typecheck",
       "catalogues",
+      "assets",
       "test",
     ]);
   });

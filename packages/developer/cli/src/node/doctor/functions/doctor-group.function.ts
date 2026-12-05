@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `doctorGroup(name)`, the checklist heading of a doctor check: Machine, Tools, Repo, Registries or Accounts.
+ * Purpose: `doctorGroup(name)`, the checklist heading of a doctor check: Machine, Tools, Repo, Registries, Accounts or
+ *          Brand (the app asset kit's `brand: <family>` rows).
  * Boundary: pure; a check the table does not name sits under Machine. The engine's rows carry its pinned version in
  *           their name, so they are matched by prefix: the delivered engine under Tools, the app's pin under Repo, and
  *           other engines and the daemon port under Machine (STA-3270).
@@ -41,5 +42,7 @@ const GROUPS: Readonly<Record<string, DoctorGroup>> = {
  */
 export function doctorGroup(name: string): DoctorGroup {
   if (name.startsWith("engine (pinned ")) return "Tools";
+  // The app asset kit's rows are named `brand: <family>` (and `brand: brand.yaml`).
+  if (name.startsWith("brand: ")) return "Brand";
   return GROUPS[name] ?? "Machine";
 }

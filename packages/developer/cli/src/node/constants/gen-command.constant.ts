@@ -9,7 +9,9 @@
  *          is the CI gate. At a workspace root with a root runway it also writes Claude's `.claude/launch.json`
  *          and VS Code's `dev: …` tasks from the runways (`writeLaunchFiles`); `--check` fails when one is stale. After
  *          the members it writes the bundle of each surface on a Stackra shell line from the services' manifests
- *          (`writeSurfaceBundles`, ADR 0515), never under `--check` (the bundle is never committed).
+ *          (`writeSurfaceBundles`, ADR 0515), never under `--check` (the bundle is never committed). A workspace root
+ *          with `assets/brand/brand.yaml` also runs the app asset kit (`genBrandAssets`): `gen` renders the brand
+ *          slots, the committed repository images and the README slot block; `--check` fails when one is stale.
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
  *           print, with every member's warnings (a member that passes too) and an `N warning(s) in M member(s)` line;
  *           exits 1 when any member is not clean, and a warning never changes the exit code. At a workspace root a
@@ -20,11 +22,12 @@
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10 and 22: `stackra gen --check`); ADR 0295 (decisions 1 and 5); ADR 0261;
  *                     ADR 0260 (a cycle between services is allowed at the manifest level);
- *                     STA-2081 (the launch file); plan item V13.
+ *                     STA-2081 (the launch file); plan item V13; ADR 0441 (as amended: the app asset kit).
  */
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { genBrandAssets } from "#node/brand-assets/functions/gen-brand-assets.function";
 import { writeSurfaceBundles } from "#node/dev-surface/functions/write-surface-bundles.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { writeLaunchFiles } from "#node/launch-config/functions/write-launch-files.function";
@@ -87,6 +90,11 @@ export const GEN_COMMAND: CliCommand = {
     }
     const launchStale = launch.some(({ status }) => status === "stale");
 
+    // The app asset kit (ADR 0441 as amended): with assets/brand/brand.yaml, gen renders the brand slots, the
+    // committed README banners and social preview, and the README slot block; --check fails when one is stale.
+    const assetsClean =
+      workspace && !manifests ? await genBrandAssets(cwd, options.check === true, io) : true;
+
     // Pass 1: every manifest. Alone (--manifests) it reports its refusals; otherwise pass 2 reports them.
     if (options.check !== true) {
       const passIo = manifests ? io : { ...io, err: () => {} };
@@ -142,7 +150,9 @@ export const GEN_COMMAND: CliCommand = {
         for (const { file, status } of bundles.files)
           if (status === "written") io.out(`gen: wrote ${file}\n`);
         for (const error of bundles.errors) io.err(`${error}\n`);
-        return failed.length === 0 && !launchStale && bundles.errors.length === 0 ? 0 : 1;
+        return failed.length === 0 && !launchStale && assetsClean && bundles.errors.length === 0
+          ? 0
+          : 1;
       }
       pending = next;
     }

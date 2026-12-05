@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `COMMANDS`, every command the `stackra` binary has (native console classes and the `CliCommand`s not yet ported), in help order: new, gen, console (a member's own console, STA-1731), the member tool commands (`dev`
+ * Purpose: `COMMANDS`, every command the `stackra` binary has (native console classes and the `CliCommand`s not yet ported), in help order: new, gen, the app asset kit (`assets list`, `sync`, `check`), console (a member's own console, STA-1731), the member tool commands (`dev`
  *          with its `--surface` mode, ADR 0436 decision 6), the
  *          check command and its aliases (validate, verify, code:check, code:fix), the product deploy, mobile onboard and
  *          preview serve commands (ADR 0482, STA-1676), the db commands, the seed-pack
@@ -40,6 +40,9 @@ import { AgentsSyncCommand } from "#node/commands/agents-sync.command";
 import { AnyRatchetCommand } from "#node/commands/any-ratchet.command";
 import { RowSecurityDeclarationsCommand } from "#node/commands/row-security-declarations.command";
 import { AppNativeDepsCommand } from "#node/commands/app-native-deps.command";
+import { AssetsCheckCommand } from "#node/commands/assets-check.command";
+import { AssetsListCommand } from "#node/commands/assets-list.command";
+import { AssetsSyncCommand } from "#node/commands/assets-sync.command";
 import { ArchitectureMapCommand } from "#node/commands/architecture-map.command";
 import { ConstitutionCommand } from "#node/commands/constitution.command";
 import { EncorePrepareCommand } from "#node/commands/encore-prepare.command";
@@ -84,6 +87,10 @@ export const COMMANDS: CliCommands = [
   CreateCommand,
   NEW_COMMAND,
   GEN_COMMAND,
+  // The app asset kit (ADR 0441 as amended): list, sync and check the brand slots; gen, doctor and validate fold them in.
+  AssetsListCommand,
+  AssetsSyncCommand,
+  AssetsCheckCommand,
   CONSOLE_COMMAND,
   DEV_COMMAND,
   BUILD_COMMAND,

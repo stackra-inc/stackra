@@ -27,6 +27,7 @@ describe("parseCheckOptions", () => {
       "gen",
       "typecheck",
       "catalogues",
+      "assets",
     ]);
     expect(options).toMatchObject({
       fix: false,
@@ -50,6 +51,7 @@ describe("parseCheckOptions", () => {
       "gen",
       "typecheck",
       "catalogues",
+      "assets",
       "test",
     ]);
     expect(parseCheckOptions({ only: "test" }, {}).phases).toEqual(["test"]);

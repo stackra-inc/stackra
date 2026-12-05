@@ -86,6 +86,36 @@
       "entry": "node"
     },
     {
+      "name": "assets:check",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "AssetsCheckCommand",
+      "file": "src/node/commands/assets-check.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "assets:list",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "AssetsListCommand",
+      "file": "src/node/commands/assets-list.command.ts",
+      "entry": "node"
+    },
+    {
+      "name": "assets:sync",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "AssetsSyncCommand",
+      "file": "src/node/commands/assets-sync.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "audit:verify",
       "aliases": [],
       "hidden": false,

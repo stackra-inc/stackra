@@ -7,4 +7,4 @@
  */
 
 /** Where a check sits in the checklist. */
-export type DoctorGroup = "Machine" | "Tools" | "Repo" | "Registries" | "Accounts";
+export type DoctorGroup = "Machine" | "Tools" | "Repo" | "Registries" | "Accounts" | "Brand";

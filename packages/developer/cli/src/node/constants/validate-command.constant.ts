@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `VALIDATE_COMMAND`, `stackra validate`: the check phases a product calls `validate` (config, structure, docs,
- *          catalogues; the spec phase left with the spec gate on 2026-12-04), and with `--repository` the repository-shape gate `pnpm validate` runs (was
+ *          catalogues, and the app asset kit's `assets`; the spec phase left with the spec gate on 2026-12-04), and with `--repository` the repository-shape gate `pnpm validate` runs (was
  *          `tools/scripts/validate-repository.mjs`): the config, layout (ADR 0526), catalogue and structure checks of @stackra/repo-checks,
  *          the package cycles, the Expo native dependencies, the duplicate exports, the `any` ratchet, the reviewed
  *          row-security declarations (`t.platformTable`, `t.reviewedPolicy`, `t.systemAccess`, `schema.systemFunction`;
@@ -40,8 +40,8 @@ import type { CliCommand } from "#node/types/cli-command.type";
 /** The check phases `validate` runs without `--repository`. */
 const CHECK = checkCommand(
   "validate",
-  "Check the repository's shape (config, structure, docs, catalogues); --repository runs the repo gate",
-  { only: ["config", "structure", "docs", "catalogues"] },
+  "Check the repository's shape (config, structure, docs, catalogues, assets); --repository runs the repo gate",
+  { only: ["config", "structure", "docs", "catalogues", "assets"] },
 );
 
 /** The `stackra validate` command. */

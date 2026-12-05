@@ -4,7 +4,8 @@
  *          runs in, chosen by what the workspace needs (`doctorNeeds`), drawn as a grouped checklist (its rows are the
  *          `--json` data, `run` included): every problem explained with its fix. `--fix` offers each failing check's
  *          command and runs it only after a yes; `--quick` keeps the checks `stackra dev` runs before it starts. Exits
- *          1 when a required check fails; a warning never fails it.
+ *          1 when a required check fails; a warning never fails it. With `assets/brand/brand.yaml`, the Brand group
+ *          warns while slots are still the Stackra placeholder (`brandDoctorResults`, ADR 0441 as amended).
  * Boundary: the checks are read-only; only an accepted `--fix` command changes the machine, and without a terminal
  *           every prompt answers no, so nothing is installed. Agents never run `--fix` installs on the owner's Mac.
  *           Secrets: forbidden: nothing secret is read or printed (see `doctorChecks`).
@@ -14,6 +15,7 @@
 import { Command, Option, type CommandIo } from "@stackra/console";
 
 import { DOCTOR_GROUPS } from "#node/doctor/constants/doctor-groups.constant";
+import { brandDoctorResults } from "#node/doctor/functions/brand-doctor-results.function";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
 import { doctorGroup } from "#node/doctor/functions/doctor-group.function";
 import { readDoctorWorkspace } from "#node/doctor/functions/read-doctor-workspace.function";
@@ -37,7 +39,11 @@ export class DoctorCommand extends Command({
   /** Runs the checklist, then the accepted fixes. */
   async handle(io: CommandIo): Promise<void> {
     const root = workspaceRoot(io.cwd);
-    const results = await doctorChecks(root, readDoctorWorkspace(root), { quick: this.quick });
+    const results = [
+      ...(await doctorChecks(root, readDoctorWorkspace(root), { quick: this.quick })),
+      // The Brand group (app asset kit): warnings only, so it never changes the exit code; not part of --quick.
+      ...(this.quick ? [] : await brandDoctorResults(root)),
+    ];
     // A failed row ends the run with 1 and a warning never does; `run` rides along as a row field for --json.
     io.output.checklist({
       rows: results.map(({ detail, fix, run, ...result }) => ({
