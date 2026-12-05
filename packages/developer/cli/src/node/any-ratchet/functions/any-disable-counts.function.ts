@@ -3,9 +3,11 @@
  * Purpose: `anyDisableCounts(root)`, the `oxlint-disable` and `eslint-disable` comments that name `no-explicit-any`,
  *          counted per package under `packages/` (moved from `tools/scripts/any-ratchet.mjs`).
  * Boundary: reads the source files (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`; `node_modules`, `dist`,
- *           `coverage` and `.turbo` skipped) of every member under `packages/`; writes nothing.
+ *           `coverage`, `.turbo` and `.cache` skipped, and symbolic links never read, so a dangling link a test leaves
+ *           under a gitignored cache cannot crash `stackra validate`, STA-3274) of every member under `packages/`;
+ *           writes nothing.
  * Runtime: node
- * Governing contract: rule-gap list N-5 (owner D11, 2026-10-28); STA-1388; ADR 0129.
+ * Governing contract: rule-gap list N-5 (owner D11, 2026-10-28); STA-1388; ADR 0129; STA-3274.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,16 +18,19 @@ import { sorted } from "#node/functions/sorted.function";
 /** A disable directive that names `no-explicit-any` (any plugin prefix), up to the end of its line. */
 const ANY_DISABLE = /(?:oxlint|eslint)-disable(?:-next-line|-line)?\s[^\n]*no-explicit-any/g;
 
-/** Every source file under `dir`, skipping dependencies and build output. */
+/**
+ * Every source file under `dir`, skipping dependencies, build output and tool caches (`.cache`, gitignored scratch a
+ * test may leave), and every symbolic link: a link is not source, and a dangling one (a test's fixture) cannot be read.
+ */
 function sourceFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory())
-      return ["node_modules", "dist", "coverage", ".turbo"].includes(entry.name)
+      return ["node_modules", "dist", "coverage", ".turbo", ".cache"].includes(entry.name)
         ? []
         : sourceFiles(path);
-    return /\.(?:[cm]?ts|tsx|[cm]?js)$/.test(entry.name) ? [path] : [];
+    return entry.isFile() && /\.(?:[cm]?ts|tsx|[cm]?js)$/.test(entry.name) ? [path] : [];
   });
 }
 
