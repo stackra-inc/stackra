@@ -68,6 +68,7 @@ describe("@stackra/ai/contracts", () => {
       "DataRightsHook",
       "DecisionChoice",
       "DecisionKind",
+      "DecisionStore",
       "FileStore",
       "HISTORY_TURN_SCHEMA",
       "HandoffTarget",

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `blocksStep(options)`, the encoder step for a run's answer document: it keeps every tool output the run
  *          streams, and turns the run's one `data-blocks` part into a checked one: the draft's shape, the
- *          configuration's top-level limit, every reference resolved from those outputs (record ids become handles),
+ *          configuration's top-level limit, every reference resolved from those outputs (record ids become handles,
+ *          and the outputs the client sees carry handles, never record ids),
  *          then `checkAnswer` through the bound `AnswerValidator` with the allowed keys. A document that fails any
  *          check, a second document in the same run, or any document with no validator bound is never sent: a
  *          `data-run-event` of kind `blocks_refused` with the problem codes takes its place.
@@ -50,9 +51,14 @@ export function blocksStep(options: BlocksStepOptions): ChunkStep {
       if (chunk.type === "tool-output-available") {
         outputs.set(chunk.toolCallId, chunk.output);
         // Each record the run read for the person gets its handle, in the order the run met it.
-        for (const id of JSON.stringify(chunk.output ?? null).match(PUBLIC_ID_PATTERN) ?? [])
-          options.handles.handleFor(id);
-        return [chunk];
+        // The client sees the output with each record id replaced by its handle; the raw output stays here, for the
+        // references the answer document resolves.
+        const raw = JSON.stringify(chunk.output ?? null);
+        const shown = raw.replaceAll(
+          PUBLIC_ID_PATTERN,
+          (id) => options.handles.handleFor(id) ?? "[id]",
+        );
+        return [{ ...chunk, output: JSON.parse(shown) as unknown }];
       }
       if (chunk.type !== "data-blocks") return [chunk];
       if (hasSent) return refused([{ path: "", code: "one_document_per_answer" }]);

@@ -17,6 +17,9 @@ import type { AssistantEnvelope } from "#contracts/wire/assistant-envelope.type"
 /** How many messages a thread keeps. */
 const DEFAULT_WINDOW = 2000;
 
+/** How many threads the store keeps; the least recently used go first (a resume then reloads the history). */
+const MAX_THREADS = 1000;
+
 /** One thread's log. */
 interface Log {
   /** The last `seq` given out. */
@@ -37,7 +40,10 @@ export class MemoryThreadStoreDriver extends Driver(ThreadStore) {
   /** The most messages one thread keeps; a subclass may narrow it. */
   protected readonly window: number = DEFAULT_WINDOW;
 
-  /** The logs by thread id. */
+  /** The most threads the store keeps; a subclass may narrow it. */
+  protected readonly threadCap: number = MAX_THREADS;
+
+  /** The logs by thread id, least recently used first. */
   private readonly logs = new Map<string, Log>();
 
   /** Implements `ThreadStore.append`, documented there. */
@@ -74,11 +80,11 @@ export class MemoryThreadStoreDriver extends Driver(ThreadStore) {
 
   /** The thread's log, created empty on first use. */
   private logOf(threadId: string): Log {
-    let log = this.logs.get(threadId);
-    if (log === undefined) {
-      log = { head: 0, kept: [] };
-      this.logs.set(threadId, log);
-    }
+    const log = this.logs.get(threadId) ?? { head: 0, kept: [] };
+    this.logs.delete(threadId);
+    this.logs.set(threadId, log);
+    while (this.logs.size > this.threadCap)
+      this.logs.delete(this.logs.keys().next().value as string);
     return log;
   }
 }

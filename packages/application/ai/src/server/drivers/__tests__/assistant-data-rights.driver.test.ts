@@ -57,6 +57,7 @@ describe(AssistantDataRightsDriver, () => {
       parts.conversations,
       parts.runs,
       parts.threads,
+      parts.decisionStore,
       parts.clock,
       audit,
     );

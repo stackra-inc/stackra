@@ -20,6 +20,9 @@ export interface DecisionService {
   /** Checks one press and, when it is accepted, uses the token up. */
   readonly press: (press: DecisionPress) => Promise<DecisionOutcome>;
 
+  /** The thread of an issued token, `undefined` when none is stored. */
+  readonly threadOf: (token: string) => Promise<string | undefined>;
+
   /** The thread's decisions still waiting, unexpired, oldest first. */
-  readonly open: (threadId: string) => readonly DecisionRequest[];
+  readonly open: (threadId: string) => Promise<readonly DecisionRequest[]>;
 }

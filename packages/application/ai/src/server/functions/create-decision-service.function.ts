@@ -6,10 +6,12 @@
  *          `press` accepts it once, from an accepted press source, by the right person (the asker for `approval`, a
  *          named approver other than the asker for `named_approval`), and re-checks inside the write that the run is
  *          still parked on that approval, the approval still pending and the arguments and preview unchanged.
- * Boundary: the binding (hash, owner, approvers, expiry) lives in this process; after a restart a token is unknown and
- *           its press refused (`decision_expired`), never accepted unchecked. Single use holds in two layers: the
- *           in-process claim stops a double press at once, and the run's stored approval (no longer pending once
- *           resumed) stops a press in another process. Nothing here resumes the run: the server does, with
+ * Boundary: the binding (hash, owner, approvers, expiry) lives in the shared `DecisionStore`, so any instance finds
+ *           it; the expiry runs from when the run parked, so a re-issue after a restart keeps it. Single use holds in
+ *           three layers: the in-process set answers a double press `busy`, the run's stored approval (no longer
+ *           pending once resumed) refuses a late press, and the store's atomic `claim` lets one press win across
+ *           instances. A named approver approves or rejects; only the asker may `change` (a change is a new turn in
+ *           the asker's thread). Nothing here resumes the run: the server does, with
  *           `AgentRuntime.resume`, whose gate re-checks the approval id (ADR 0100 decision 3).
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 23 and 24, amendment of 2026-12-05: who presses a `named_approval`).
@@ -27,34 +29,9 @@ import { DecisionChoice } from "#contracts/wire/decision-choice.enum";
 import { DecisionKind } from "#contracts/wire/decision-kind.enum";
 import type { DecisionRequest } from "#contracts/wire/decision-request.type";
 import { bindingHash } from "#server/functions/binding-hash.function";
+import type { DecisionStore } from "#contracts/ports/decision-store.port";
 import type { DecisionPolicy } from "#server/types/decision-policy.type";
 import type { DecisionService } from "#server/types/decision-service.type";
-
-/** What the service keeps about one issued decision. */
-interface Binding {
-  /** The request sent to the person. */
-  readonly request: DecisionRequest;
-  /** The thread (conversation) of the run. */
-  readonly threadId: string;
-  /** The parked run. */
-  readonly runId: string;
-  /** The parked tool call. */
-  readonly toolCallId: string;
-  /** The action key. */
-  readonly tool: string;
-  /** The hash of the tool, arguments and preview. */
-  readonly hash: string;
-  /** The asker (the human the run acts for). */
-  readonly owner: string;
-  /** The named approvers, empty when the asker approves. */
-  readonly approvers: readonly string[];
-  /** When it expires, in epoch milliseconds. */
-  readonly expiresAt: number;
-  /** True while a press is being checked. */
-  pressing: boolean;
-  /** True once a press was accepted. */
-  used: boolean;
-}
 
 /** What the service is built over. */
 interface DecisionServiceOptions {
@@ -68,6 +45,8 @@ interface DecisionServiceOptions {
   readonly config: AssistantServerConfig;
   /** The host's answers: named approvers, previews, undoability. */
   readonly policy?: DecisionPolicy | undefined;
+  /** Where the bindings live, shared by every server instance. */
+  readonly store: DecisionStore;
 }
 
 /** The human a principal acts for. */
@@ -96,8 +75,9 @@ function inputOf(messages: readonly ModelMessage[], toolCallId: string): Json | 
  * const outcome = await decisions.press({ token, decision: "approve", presser: caller, source: "in_app" });
  */
 export function createDecisionService(options: DecisionServiceOptions): DecisionService {
-  const { runs, conversations, clock, config, policy } = options;
-  const bindings = new Map<string, Binding>();
+  const { runs, conversations, clock, config, policy, store } = options;
+  /** Tokens whose press is being checked in this process: a double press answers `busy`. */
+  const pressing = new Set<string>();
 
   /** The hash of the tool, the stored arguments and the preview as they are now. */
   const hashNow = async (threadId: string, toolCallId: string, tool: string) => {
@@ -108,11 +88,15 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
 
   return {
     async issue(run, pending) {
-      const known = bindings.get(pending.approvalId);
+      const known = await store.get(pending.approvalId);
       if (known !== undefined) return known.request;
       const { preview, hash } = await hashNow(run.conversationId, pending.toolCallId, pending.tool);
       const approvers = policy?.approversOf?.(pending.tool, run) ?? [];
-      const expiresAt = clock.now().getTime() + config.tools.approvals.ttlSeconds * 1000;
+      // The lifetime runs from when the run parked, so a re-issue after a restart keeps the first expiry.
+      const parkedAt =
+        (await runs.approvals(run.id)).find((each) => each.approvalId === pending.approvalId)?.at ??
+        clock.now();
+      const expiresAt = parkedAt.getTime() + config.tools.approvals.ttlSeconds * 1000;
       const request: DecisionRequest = {
         kind: approvers.length > 0 ? DecisionKind.NamedApproval : DecisionKind.Approval,
         token: pending.approvalId,
@@ -120,7 +104,7 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
         ...(preview === undefined ? {} : { preview }),
         undoable: policy?.undoable?.(pending.tool) ?? false,
       };
-      bindings.set(pending.approvalId, {
+      await store.put({
         request,
         threadId: run.conversationId,
         runId: run.id,
@@ -130,16 +114,15 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
         owner: humanOf(run.actor).id,
         approvers,
         expiresAt,
-        pressing: false,
-        used: false,
       });
-      return request;
+      return (await store.get(pending.approvalId))?.request ?? request;
     },
 
     async press(press) {
-      const binding = bindings.get(press.token);
+      const binding = await store.get(press.token);
       if (binding === undefined) return { ok: false, code: AssistantRefusal.DecisionExpired };
-      if (binding.used) return { ok: false, code: AssistantRefusal.DecisionUsed };
+      if (await store.isUsed(press.token))
+        return { ok: false, code: AssistantRefusal.DecisionUsed };
       if (!config.tools.approvals.pressSources.includes(press.source))
         return { ok: false, code: AssistantRefusal.Forbidden };
       const presser = humanOf(press.presser.actor).id;
@@ -149,11 +132,13 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
         ? binding.approvers.includes(presser) && presser !== binding.owner
         : presser === binding.owner;
       if (!mayPress) return { ok: false, code: AssistantRefusal.Forbidden };
+      // A change is a new turn in the asker's thread: only the asker may write one (an approver approves or rejects).
+      if (press.decision === DecisionChoice.Change && presser !== binding.owner)
+        return { ok: false, code: AssistantRefusal.Forbidden };
       if (clock.now().getTime() >= binding.expiresAt)
         return { ok: false, code: AssistantRefusal.DecisionExpired };
-      // A second press while the first is checked: `busy` frees the card if the first fails.
-      if (binding.pressing) return { ok: false, code: AssistantRefusal.Busy };
-      binding.pressing = true;
+      if (pressing.has(press.token)) return { ok: false, code: AssistantRefusal.Busy };
+      pressing.add(press.token);
       try {
         // The re-check inside the write: the stored run and approval, and the arguments and preview, as they are now.
         const run = await runs.get(binding.runId);
@@ -166,7 +151,9 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
           return { ok: false, code: AssistantRefusal.DecisionUsed };
         const { hash } = await hashNow(binding.threadId, binding.toolCallId, binding.tool);
         if (hash !== binding.hash) return { ok: false, code: AssistantRefusal.Forbidden };
-        binding.used = true;
+        // The shared claim is the single use across every instance: of two presses, one wins.
+        if (!(await store.claim(press.token)))
+          return { ok: false, code: AssistantRefusal.DecisionUsed };
         return {
           ok: true,
           threadId: binding.threadId,
@@ -177,14 +164,18 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
             : {}),
         };
       } finally {
-        binding.pressing = false;
+        pressing.delete(press.token);
       }
     },
 
-    open(threadId) {
+    async threadOf(token) {
+      return (await store.get(token))?.threadId;
+    },
+
+    async open(threadId) {
       const now = clock.now().getTime();
-      return [...bindings.values()]
-        .filter((each) => each.threadId === threadId && !each.used && each.expiresAt > now)
+      return (await store.forThread(threadId))
+        .filter((each) => each.expiresAt > now)
         .map((each) => each.request);
     },
   };

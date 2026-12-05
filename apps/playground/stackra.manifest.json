@@ -1821,6 +1821,18 @@
       "from": "@stackra/ai"
     },
     {
+      "port": "DecisionStore",
+      "key": "ai.DecisionStore",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryDecisionStoreDriver",
+          "from": "@stackra/ai"
+        }
+      },
+      "from": "@stackra/ai"
+    },
+    {
       "port": "RunStore",
       "key": "ai.RunStore",
       "candidates": ["memory", "postgres"],
@@ -1914,6 +1926,12 @@
             {
               "class": {
                 "name": "ThreadStore",
+                "from": "@stackra/ai/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "DecisionStore",
                 "from": "@stackra/ai/contracts"
               }
             },

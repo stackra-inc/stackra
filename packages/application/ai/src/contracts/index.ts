@@ -59,6 +59,7 @@ export { AgentQueue } from "#contracts/ports/agent-queue.port";
 export { AuditSink } from "#contracts/ports/audit-sink.port";
 export { ConversationStore } from "#contracts/ports/conversation-store.port";
 export { DataRightsHook } from "#contracts/ports/data-rights-hook.port";
+export { DecisionStore } from "#contracts/ports/decision-store.port";
 export { FileStore } from "#contracts/ports/file-store.port";
 export { HandoffTarget } from "#contracts/ports/handoff-target.port";
 export { InstructionSource } from "#contracts/ports/instruction-source.port";
@@ -109,6 +110,7 @@ export type { TamoWidgetRefPart } from "#contracts/types/tamo-widget-ref-part.ty
 export type { AssistantAuditEvent } from "#contracts/types/assistant-audit-event.type";
 export type { AssistantErasure } from "#contracts/types/assistant-erasure.type";
 export type { AssistantSubjectExport } from "#contracts/types/assistant-subject-export.type";
+export type { DecisionBinding } from "#contracts/types/decision-binding.type";
 export type { HandoffRequest } from "#contracts/types/handoff-request.type";
 export type { ThreadEntry } from "#contracts/types/thread-entry.type";
 export type { ToolCallContext } from "#contracts/types/tool-call-context.type";

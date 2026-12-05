@@ -16,6 +16,7 @@ import type { AssistantConfig } from "#contracts/config/assistant-config.type";
 import type { AnswerValidator } from "#contracts/ports/answer-validator.port";
 import type { AuditSink } from "#contracts/ports/audit-sink.port";
 import type { HandoffTarget } from "#contracts/ports/handoff-target.port";
+import type { DecisionStore } from "#contracts/ports/decision-store.port";
 import type { ConversationStore } from "#contracts/ports/conversation-store.port";
 import type { RunStore } from "#contracts/ports/run-store.port";
 import type { ThreadStore } from "#contracts/ports/thread-store.port";
@@ -25,11 +26,13 @@ import type { Intent } from "#core/types/intent.type";
 import type { PageContextSources } from "#core/types/page-context-sources.type";
 import type { RouteIntentOptions } from "#core/types/route-intent-options.type";
 import type { DecisionPolicy } from "#server/types/decision-policy.type";
+import type { AssistantCaller } from "#server/types/assistant-caller.type";
 import type { TicketOptions } from "#server/types/ticket-options.type";
 
 /** How to build the assistant server. */
 export interface AssistantServerOptions {
-  /** The effective configuration (`effectiveConfig` over the product, organisation, scope and person layers). */
+  /** The product's configuration, and the fallback when `configFor` is absent; its audit and decision settings apply
+   *  to every caller. */
   readonly config: AssistantConfig;
 
   /** The agent the assistant runs. */
@@ -46,6 +49,26 @@ export interface AssistantServerOptions {
 
   /** Each thread's envelope log. */
   readonly threads: ThreadStore;
+
+  /** Where decision bindings live, shared by every server instance (a press on any replica finds them). */
+  readonly decisionStore: DecisionStore;
+
+  /**
+   * The caller's effective configuration (`effectiveConfig` over the product, organisation, scope and person
+   * layers), resolved per hello and per turn; `config` when absent.
+   */
+  readonly configFor?: ((caller: AssistantCaller) => AssistantConfig) | undefined;
+
+  /**
+   * Re-checks a caller (the session still valid, the person still in the scope): the current caller, or `undefined`
+   * to close with 4401. Called at `hello` and before writes at most every `revalidateMs`.
+   */
+  readonly revalidate?:
+    | ((caller: AssistantCaller) => Promise<AssistantCaller | undefined>)
+    | undefined;
+
+  /** How long a re-check holds, in milliseconds (30,000 by default). */
+  readonly revalidateMs?: number | undefined;
 
   /** The current time. */
   readonly clock: Clock;
