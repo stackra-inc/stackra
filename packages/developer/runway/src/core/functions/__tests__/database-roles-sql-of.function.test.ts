@@ -42,7 +42,7 @@ describe("databaseRolesSqlOf", () => {
       'ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;',
     );
     expect(sql).toContain(
-      `'GRANT "stackra_system_access" TO "stackra_migrator" WITH INHERIT FALSE, SET TRUE'`,
+      `'GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN TRUE, INHERIT FALSE, SET TRUE'`,
     );
     // never to the app role
     expect(sql).not.toContain('TO "stackra_app" WITH INHERIT');
