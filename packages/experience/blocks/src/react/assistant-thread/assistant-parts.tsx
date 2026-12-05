@@ -13,10 +13,11 @@
  * Governing contract: ADR 0538 (decisions 10, 18, 22, 32 and 44, amendment of 2026-12-05); ADR 0060 (right to left).
  */
 import { ASK_PART_SCHEMA, BLOCKS_PART_SCHEMA, SCOPE_PART_SCHEMA } from "@stackra/ai/contracts";
-import { Reasoning, ScopeLine, Sources, ToolCallCard } from "@stackra/ui/react";
+import { Button, Reasoning, ScopeLine, Sources, ToolCallCard } from "@stackra/ui/react";
 import { useContext, type ReactElement, type ReactNode } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { storeKeyOf } from "#core/functions/store-key-of.function";
 import { toolCallOf } from "#core/functions/tool-call-of.function";
 import { AnswerBlocks } from "#react/answer-blocks/answer-blocks";
 import { AssistantAsk } from "#react/assistant-ask/assistant-ask";
@@ -30,7 +31,7 @@ const K = BLOCKS_KEYS.blocks.assistant;
 /** A message's parts, drawn. */
 export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
   const t = useBlocksText();
-  const { reply } = useContext(AssistantHostContext);
+  const { reply, openFile } = useContext(AssistantHostContext);
   const notShown = (key: string) => (
     <p key={key} role="alert" data-slot="answer-not-shown" className="m-0 text-sm text-danger">
       {t(K.part_not_shown)}
@@ -81,11 +82,34 @@ export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
       const checked = SCOPE_PART_SCHEMA.safeParse(part.data);
       body.push(checked.success ? <ScopeLine key={key} {...checked.data} /> : notShown(key));
     } else if (part.type === "file") {
-      body.push(
-        <a key={key} href={part.url} data-slot="assistant-file" className="text-sm underline">
-          {part.filename ?? t(K.file)}
-        </a>,
-      );
+      const name = part.filename ?? t(K.file);
+      // A `store:<key>` link names a file in the product's storage: the host opens it (`openFile`), and without that
+      // verb only its name shows. Any other link stays a link.
+      const stored = storeKeyOf(part.url);
+      if (stored === undefined)
+        body.push(
+          <a key={key} href={part.url} data-slot="assistant-file" className="text-sm underline">
+            {name}
+          </a>,
+        );
+      else if (openFile === undefined)
+        body.push(
+          <span key={key} dir="auto" data-slot="assistant-file" className="text-sm">
+            {name}
+          </span>,
+        );
+      else
+        body.push(
+          <Button
+            key={key}
+            size="sm"
+            variant="tertiary"
+            data-slot="assistant-file"
+            onPress={() => openFile(stored)}
+          >
+            {name}
+          </Button>,
+        );
     }
   }
   return (

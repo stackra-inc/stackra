@@ -164,6 +164,7 @@ const host = (): Required<AssistantHost> & { readonly prompt: (text: string) => 
   openRecord: vi.fn(),
   runPageAction: vi.fn(),
   runAction: vi.fn(),
+  openFile: vi.fn(),
   openArtifact: vi.fn(),
   openWidget: vi.fn(),
   startGuide: vi.fn(),

@@ -8,8 +8,9 @@
  *           "couldn't be shown" line, never silently (ADR 0538, amendment of 2026-12-05). `ToolCallCard` and `ScopeLine`
  *           have no native part yet, so a tool call is a line with the `ui::tool_call_card.*` status words
  *           (`toolCallOf`, shared with the web) and the scope is three short lists under the `ui::scope_line.*`
- *           headings. A file opens only through the host's `navigate`, and only an app path or an allowed `https:`
- *           URL (`navigateTargetOf`); any other link shows its name and opens nothing.
+ *           headings. A `store:<key>` file opens through the host's `openFile`; any other file only through
+ *           `navigate`, and only an app path or an allowed `https:` URL (`navigateTargetOf`); otherwise its name
+ *           shows and nothing opens.
  * Runtime: react-native
  * Governing contract: ADR 0538 (decisions 10, 22 and 44, amendment of 2026-12-05); STA-3327.
  */
@@ -20,6 +21,7 @@ import { useContext, type ReactElement, type ReactNode } from "react";
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
 import { NATIVE_PART_KEYS } from "#core/constants/native-part-keys.constant";
 import { navigateTargetOf } from "#core/functions/navigate-target-of.function";
+import { storeKeyOf } from "#core/functions/store-key-of.function";
 import { toolCallOf } from "#core/functions/tool-call-of.function";
 import { AnswerBlocks } from "#native/answer-blocks/answer-blocks";
 import { AssistantAsk } from "#native/assistant-ask/assistant-ask";
@@ -91,15 +93,25 @@ export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
         checked.success ? <AssistantScope key={key} scope={checked.data} /> : notShown(key),
       );
     } else if (part.type === "file") {
-      const link = navigateTargetOf(part.url, host.allowedOrigins);
       const name = part.filename ?? t(K.file);
+      // A `store:<key>` link is opened by the host (`openFile`); any other link only through `navigate`, and only
+      // an app path or an allowed `https:` URL. Otherwise the name shows and nothing opens.
+      const stored = storeKeyOf(part.url);
+      const link =
+        stored === undefined ? navigateTargetOf(part.url, host.allowedOrigins) : undefined;
+      const open =
+        stored !== undefined && host.openFile !== undefined
+          ? () => host.openFile?.(stored)
+          : link !== undefined && host.navigate !== undefined
+            ? () => host.navigate?.(link.href)
+            : undefined;
       body.push(
-        link === undefined || host.navigate === undefined ? (
+        open === undefined ? (
           <Text key={key} type="small">
             {name}
           </Text>
         ) : (
-          <Link key={key} onPress={() => host.navigate?.(link.href)} label={name}>
+          <Link key={key} onPress={open} label={name}>
             {name}
           </Link>
         ),

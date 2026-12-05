@@ -33,6 +33,12 @@ export interface AssistantHost {
    * treat the press as consent to a write.
    */
   readonly runAction?: ((key: string, input: Readonly<Record<string, Json>>) => void) | undefined;
+  /**
+   * Opens a file kept in the product's storage by its key, from a `store:<key>` file link (the server's `FileStore`
+   * key). The host checks the person may open it and mints the link itself; without this verb a stored file shows
+   * its name only.
+   */
+  readonly openFile?: ((key: string) => void) | undefined;
   /** Opens an artifact by its id. */
   readonly openArtifact?: ((artifactId: string) => void) | undefined;
   /** Opens a dashboard widget by its key, with the answer's filters. */

@@ -322,6 +322,23 @@ describe("AssistantParts (native)", () => {
     expect(screen.getByText("x.pdf")).toBeTruthy();
   });
 
+  it("hands a store key to the host's openFile (STA-3331)", async () => {
+    const openFile = vi.fn();
+    await drawParts(
+      [
+        {
+          type: "file",
+          url: "store:att/plan.pdf",
+          mediaType: "application/pdf",
+          filename: "plan.pdf",
+        },
+      ],
+      { openFile },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "plan.pdf" }));
+    expect(openFile).toHaveBeenCalledWith("att/plan.pdf");
+  });
+
   it("replies to a yes or no ask with the chosen option", async () => {
     const reply = vi.fn(() => true);
     await drawParts(

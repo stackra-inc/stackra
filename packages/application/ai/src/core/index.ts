@@ -30,7 +30,9 @@ export { ClassifierGuardrailDriver } from "#core/drivers/classifier-guardrail.dr
 export { HttpPageReaderDriver } from "#core/drivers/http-page-reader.driver";
 export { InjectionGuardrailDriver } from "#core/drivers/injection-guardrail.driver";
 export { MemoryConversationStoreDriver } from "#core/drivers/memory-conversation-store.driver";
+export { MemoryFileStoreDriver } from "#core/drivers/memory-file-store.driver";
 export { MemoryPageReaderDriver } from "#core/drivers/memory-page-reader.driver";
+export { MockOfficeConverterDriver } from "#core/drivers/mock-office-converter.driver";
 export { MemoryRunStoreDriver } from "#core/drivers/memory-run-store.driver";
 export { PatternGuardrailDriver } from "#core/drivers/pattern-guardrail.driver";
 export { PiiGuardrailDriver } from "#core/drivers/pii-guardrail.driver";
@@ -44,6 +46,7 @@ export { ApprovalResolved } from "#core/events/approval-resolved.event";
 export { ClientToolNotPendingError } from "#core/errors/client-tool-not-pending.error";
 export { GuardrailBlockedError } from "#core/errors/guardrail-blocked.error";
 export { RunCompleted } from "#core/events/run-completed.event";
+export { acceptAttachment } from "#core/functions/accept-attachment.function";
 export { allowFields } from "#core/functions/allow-fields.function";
 export { assistantConfigOf } from "#core/functions/assistant-config-of.function";
 export { effectiveConfig } from "#core/functions/effective-config.function";

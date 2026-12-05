@@ -909,6 +909,17 @@
       }
     },
     {
+      "port": "FileStore",
+      "key": "ai.FileStore",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryFileStoreDriver",
+          "from": "@stackra/ai"
+        }
+      }
+    },
+    {
       "port": "RunStore",
       "key": "ai.RunStore",
       "candidates": ["memory", "postgres"],
@@ -962,6 +973,17 @@
               }
             }
           ]
+        }
+      }
+    },
+    {
+      "port": "OfficeConverter",
+      "key": "ai.OfficeConverter",
+      "candidates": ["mock"],
+      "classes": {
+        "mock": {
+          "class": "MockOfficeConverterDriver",
+          "from": "@stackra/ai"
         }
       }
     }

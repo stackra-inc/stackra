@@ -49,6 +49,7 @@ describe("@stackra/ai/contracts", () => {
       "ASSISTANT_SERVER_CONFIG_SCHEMA",
       "ASSISTANT_SERVER_MESSAGE_SCHEMA",
       "ASSISTANT_WIRE_LIMITS",
+      "ATTACHMENT_MEDIA_TYPES",
       "ATTACHMENT_REF_SCHEMA",
       "AgentModels",
       "AgentQueue",
@@ -64,9 +65,11 @@ describe("@stackra/ai/contracts", () => {
       "DECISION_REQUEST_SCHEMA",
       "DecisionChoice",
       "DecisionKind",
+      "FileStore",
       "HISTORY_TURN_SCHEMA",
       "InstructionSource",
       "LOCALIZED_WORDS_SCHEMA",
+      "OfficeConverter",
       "PAGE_CONTEXT_V1_SCHEMA",
       "PageReadRefusal",
       "PageReader",
@@ -83,9 +86,12 @@ describe("@stackra/ai/contracts", () => {
       "ToolDispatcher",
       "assistantPartTypeOf",
       "checkAnswer",
+      "checkAttachment",
+      "fitWithin",
       "isAppPath",
       "isHttpsLink",
       "readTamoPart",
+      "sniffMediaType",
     ]);
   });
 
