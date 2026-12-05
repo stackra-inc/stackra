@@ -342,7 +342,8 @@ existing `runway.yaml` (ports and sizes are authored), and writes nothing under 
 A service is complete on creation: `stackra new service demo --area app --summary "Demo."`, then `pnpm install`, then
 `stackra gen` and `stackra test` in the member, with no hand edit and no tool config written. It gets the root module
 `src/<name>.module.ts` and one `createTestingModule` test. `--data` adds the database test peers, `@stackra/testing`, an
-example module (`src/modules/notes/`: model, migration, a PGlite unit test, one `.int.test.ts`) and
+example module (`src/modules/notes/`: a global model, valid with or without `@stackra/tenancy`, its migration, a PGlite
+unit test, one `.int.test.ts`) and
 `"test:int": "stackra test --tier int"`; gen writes `.stackra/vitest.int.config.ts` for a member with an int test.
 `--repo <path>` names the workspace for every kind; a service written into a folder with no `pnpm-workspace.yaml` also
 writes a minimal workspace root (`package.json`, `pnpm-workspace.yaml` with the catalogs it names and `stackra` pinned to
@@ -373,8 +374,8 @@ A `--field` is `<name>:<type>[:<max>][?]` (string, integer, decimal, boolean or 
 never takes a name gen or a trait adds (`id`, `createdAt`, `updatedAt`, `deletedAt`, `tenantId`, `scopeId`,
 `version`), a prototype name (`constructor`, `__proto__`) or a reserved word. A model is tenant-owned
 (`BelongsToTenant`, row-level security) unless `--global` makes it global by design; global is never inferred. When the
-service does not declare `@stackra/tenancy`, a tenant-owned model adds it to the service's `package.json` (one line,
-shown in the dry-run diff; install before gen can resolve it). A model, action or query goes into an existing module;
+service's `dependencies` lack `@stackra/tenancy`, a tenant-owned model adds it there as `catalog:stackra` (one line,
+CRLF kept, shown in the dry-run diff; install before gen can resolve it). A model, action or query goes into an existing module;
 `--create-module` creates a missing one (its folder and README). The input of `get`, `update` and `delete` gets the
 `<resource>Id` route parameter, typed with the model's prefix when the module has the model. Everything gen derives
 (key prefix, permission, risk, route) is left to gen.
@@ -387,8 +388,10 @@ that is a symbolic link, or that resolves outside the repository), `permission_m
 class lacks the static the call needs; the refusal names the line to add), `plan_failed` (a file-system error while
 planning) and `write_failed`. Every refusal but `write_failed` is decided before the first write. A write is all or
 nothing: each file goes to a temporary sibling first and is then linked into place (a link fails rather than replace a
-file), and when any step fails everything the call made is removed and `package.json` gets its old text back, so
-`write_failed` also leaves the repository as it was. Calls on one service run one at a time. `--dry-run` prints the
+file; where the file system has no hard links, a rename after checking the target is still absent), `package.json` is
+kept as a backup sibling before it is replaced, and when any step fails everything the call made is removed and the
+backup is renamed back, so `write_failed` also leaves the repository as it was. On Windows a `package.json` an editor
+or pnpm holds open cannot be replaced; that is a clean `write_failed`. Calls on one service run one at a time. `--dry-run` prints the
 plan and a diff per file and runs no gen; `--json` answers the result as its data. The result also notes a package the
 generated files import that the service does not declare. It exits 1 on a refusal or when gen does not pass, with
 gen's output and each code it printed explained from the catalogue.
