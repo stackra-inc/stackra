@@ -10,6 +10,7 @@
  */
 import type { TransportStatus } from "#client/enums/transport-status.enum";
 import type { AssistantHello } from "#client/types/assistant-hello.type";
+import type { TransportNotice } from "#client/types/transport-notice.type";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
 import type { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
@@ -40,6 +41,9 @@ export interface AssistantTransport {
 
   /** Hears every status change; returns the unsubscribe. */
   readonly onStatus: (listener: (status: TransportStatus) => void) => () => void;
+
+  /** Hears every notice: attempts, the thread the server named, a reset, a skipped frame. */
+  readonly onNotice: (listener: (notice: TransportNotice) => void) => () => void;
 
   /** Closes for good. */
   readonly close: () => void;

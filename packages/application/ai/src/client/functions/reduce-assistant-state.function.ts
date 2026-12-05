@@ -5,7 +5,8 @@
  * Boundary: pure: a new snapshot, or the same one when nothing changes. The rules, in short: a dropped or closed
  *           transport wins over any run state; a send starts streaming; `finish` and `abort` end the answer; an
  *           `error` chunk or a failed run is an error; a run waiting for an approval with a decision is
- *           `waiting_decision`; a non-fatal refusal is an error until the next send. Decisions come only from the
+ *           `waiting_decision`; a refusal of the current turn is an error until the next send (one
+ *           naming another message only records its code); five failed connection attempts in a row show an error. Decisions come only from the
  *           server's run state, never from a chunk, so a replay cannot add one twice.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 12, 15 and 23).
@@ -25,6 +26,9 @@ const BY_RUN_STATUS: Readonly<Record<RunStatus, AssistantClientState>> = {
   [RunStatus.Completed]: AssistantClientState.Idle,
   [RunStatus.Failed]: AssistantClientState.Error,
 };
+
+/** Failed connection attempts in a row after which the widget shows an error (the transport keeps retrying). */
+const FAILURES_SHOWN = 5;
 
 /** The widget state of the run alone, once the transport is open again. */
 const runState = (snapshot: AssistantSnapshot): AssistantClientState =>
@@ -95,7 +99,28 @@ export function reduceAssistantState(
       };
     }
     case "refused": {
-      return { ...snapshot, refusal: event.code, state: AssistantClientState.Error };
+      return event.affectsTurn
+        ? { ...snapshot, refusal: event.code, state: AssistantClientState.Error }
+        : { ...snapshot, refusal: event.code };
+    }
+    case "thread": {
+      return event.threadId === snapshot.threadId
+        ? snapshot
+        : { ...snapshot, threadId: event.threadId };
+    }
+    case "reset": {
+      const state =
+        snapshot.transport === TransportStatus.Open ? AssistantClientState.Idle : snapshot.state;
+      return { ...snapshot, runId: undefined, decisions: [], refusal: undefined, state };
+    }
+    case "attempt": {
+      if (event.failures === 0)
+        return snapshot.state === AssistantClientState.Error && snapshot.refusal === undefined
+          ? { ...snapshot, state: runState(snapshot) }
+          : snapshot;
+      return event.failures >= FAILURES_SHOWN && snapshot.state !== AssistantClientState.Closed
+        ? { ...snapshot, state: AssistantClientState.Error }
+        : snapshot;
     }
   }
 }

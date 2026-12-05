@@ -3,8 +3,11 @@
  * Purpose: `createSocketTransport(options)`, the WebSocket assistant transport: it opens the socket on `connect`,
  *          sends `hello` with the last applied `seq` on every open, delivers server messages in order without
  *          duplicates, pings every 15 seconds and drops a socket silent for 50, reconnects with backoff (half a second
- *          doubling to 30 seconds) and resumes after the last `seq`, heals a `seq` gap by resuming at once, never
- *          retries after a refusal close (1008, 4400 to 4499), and refuses every write while not open.
+ *          doubling to 30 seconds, reset only once a message applies) and resumes after the last `seq`, heals a `seq` gap
+ *          by resuming after the backoff, reports each failed attempt (the fallback counts them), starts the thread
+ *          over on 4410, never retries after another refusal close (1008, 4400 to 4499), and refuses every write while
+ *          not open. Authentication: the session cookie, a single-use `ticket` sent in `hello`, or subprotocols; a
+ *          token in the URL is the last resort, since proxies log URLs.
  * Boundary: rewritten from Agentic's `connectSession` (ADR 0538 decision 40) to the kit's envelope: one `seq` per
  *           thread, not per run, and no outgoing queue, so a write made offline is refused, never sent late. Not built
  *           on `@stackra/realtime` (decision 13). No React, no DOM: the WebSocket constructor and the online report
@@ -34,7 +37,9 @@ const RESYNC = 4000;
  */
 export function createSocketTransport(options: SocketTransportOptions): AssistantTransport {
   const Socket =
-    options.WebSocket ?? (globalThis as { WebSocket?: new (url: string) => SocketLike }).WebSocket;
+    options.WebSocket ??
+    (globalThis as { WebSocket?: new (url: string, protocols?: string | string[]) => SocketLike })
+      .WebSocket;
   if (Socket === undefined)
     throw new TypeError("createSocketTransport: no WebSocket on this platform");
   const heartbeat = options.heartbeat ?? TRANSPORT_TIMING.heartbeat;
@@ -71,10 +76,10 @@ export function createSocketTransport(options: SocketTransportOptions): Assistan
     attempt += 1;
   };
 
-  /** Drops the socket and opens a new one at once, resuming after the last applied `seq`. */
+  /** Drops the socket and opens a new one after the backoff, resuming after the last applied `seq`. */
   const resync = (): void => {
     detach(RESYNC);
-    if (!isClosed && isOnline) open();
+    scheduleRetry();
   };
 
   function open(): void {
@@ -82,33 +87,48 @@ export function createSocketTransport(options: SocketTransportOptions): Assistan
     stopTimers();
     let opened: SocketLike;
     try {
-      opened = new (Socket as new (url: string) => SocketLike)(options.url);
+      opened = new (Socket as new (url: string, protocols?: string | string[]) => SocketLike)(
+        options.url,
+        options.protocols,
+      );
     } catch {
+      core.attempt("failed");
       scheduleRetry();
       return;
     }
     socket = opened;
     heardAt = Date.now();
+    let hasOpened = false;
     opened.addEventListener("open", () => {
       if (socket !== opened) return;
-      heardAt = Date.now();
-      opened.send(core.helloFrame());
-      attempt = 0;
-      core.setStatus(TransportStatus.Open);
-      pingTimer = setInterval(() => {
-        if (Date.now() - heardAt > silence) resync();
-        else if (opened.readyState === 1) opened.send(JSON.stringify({ type: "ping" }));
-      }, heartbeat);
+      hasOpened = true;
+      const greet = (ticket?: string): void => {
+        if (socket !== opened) return;
+        heardAt = Date.now();
+        opened.send(core.helloFrame(ticket));
+        core.attempt("opened");
+        core.setStatus(TransportStatus.Open);
+        pingTimer = setInterval(() => {
+          if (Date.now() - heardAt > silence) resync();
+          else if (opened.readyState === 1) opened.send(JSON.stringify({ type: "ping" }));
+        }, heartbeat);
+      };
+      const minted = options.ticket?.();
+      if (minted === undefined) greet();
+      else void Promise.resolve(minted).then(greet, () => opened.close(RESYNC));
     });
     opened.addEventListener("message", (event) => {
       if (socket !== opened) return;
       heardAt = Date.now();
-      if (core.receive(event.data) === "gap") resync();
+      const verdict = core.receive(event.data);
+      if (verdict === "applied" || verdict === "skipped") attempt = 0;
+      else if (verdict === "gap") resync();
     });
     opened.addEventListener("close", (event) => {
       if (socket !== opened) return;
       socket = null;
       stopTimers();
+      if (!hasOpened) core.attempt("failed");
       if (isClosed || core.isRefusalClose(event.code ?? 1006)) return;
       scheduleRetry();
     });

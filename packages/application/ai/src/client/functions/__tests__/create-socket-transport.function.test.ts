@@ -149,13 +149,14 @@ describe("createSocketTransport", () => {
     expect(transport.lastSeq).toBe(3);
   });
 
-  it("heals a gap by resuming after the last applied seq at once", () => {
+  it("heals a gap by resuming after the last applied seq, after the backoff", () => {
     const { delivered } = setup();
     latest().open();
     latest().push(chunk(1));
     latest().push(chunk(3));
-    expect(FakeSocket.all).toHaveLength(2);
     expect(FakeSocket.all[0]?.closedWith).toBe(4000);
+    vi.advanceTimersByTime(625);
+    expect(FakeSocket.all).toHaveLength(2);
     latest().open();
     expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_1", after: 1 });
     latest().push(chunk(2));
@@ -215,6 +216,8 @@ describe("createSocketTransport", () => {
     vi.advanceTimersByTime(15_000);
     expect(latest().sent.at(-1)).toEqual({ type: "ping" });
     vi.advanceTimersByTime(45_000);
+    expect(FakeSocket.all[0]?.closedWith).toBe(4000);
+    vi.advanceTimersByTime(625);
     expect(FakeSocket.all).toHaveLength(2);
     expect(FakeSocket.all[0]?.closedWith).toBe(4000);
   });
@@ -245,5 +248,93 @@ describe("createSocketTransport", () => {
     expect(FakeSocket.all[0]?.closedWith).toBe(1000);
     vi.advanceTimersByTime(60_000);
     expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("learns a new thread's id from ready, and resumes it by id after a drop (H2)", () => {
+    const { transport } = setup();
+    transport.connect({ threadId: null });
+    latest().open();
+    latest().push({ type: "ready", threadId: "thr_9" });
+    latest().push(chunk(1));
+    latest().drop(1006);
+    vi.advanceTimersByTime(625);
+    latest().open();
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_9", after: 1 });
+  });
+
+  it("starts the gate over when another thread opens, and on replay_gone (H3)", () => {
+    const { transport, delivered } = setup();
+    latest().open();
+    latest().push(chunk(1));
+    latest().push(chunk(2));
+    transport.connect({ threadId: "thr_2" });
+    latest().open();
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_2" });
+    latest().push(chunk(1));
+    expect(seqs(delivered)).toEqual([1, 2, 1]);
+    latest().drop(4410);
+    expect(transport.status).toBe("reconnecting");
+    vi.advanceTimersByTime(625);
+    latest().open();
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_2" });
+  });
+
+  it("skips one refused chunk without a resync, and an oversized frame too (H4)", () => {
+    const { transport, delivered } = setup();
+    const skipped: number[] = [];
+    transport.onNotice((notice) => notice.type === "skipped" && skipped.push(notice.seq));
+    latest().open();
+    latest().push(chunk(1));
+    latest().push({
+      type: "chunk",
+      seq: 2,
+      runId: "run_1",
+      chunk: { type: "data-orders", data: {} },
+    });
+    latest().push(
+      `{"type":"chunk","seq":3,"runId":"run_1","chunk":{"type":"text-delta","id":"t","delta":"${"x".repeat(1_000_001)}"}}`,
+    );
+    latest().push(chunk(4));
+    expect(seqs(delivered)).toEqual([1, 4]);
+    expect(skipped).toEqual([2, 3]);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("keeps backing off when the server accepts and closes at once, and reports failed attempts (L1, H1)", () => {
+    const { transport } = setup();
+    const attempts: string[] = [];
+    transport.onNotice((notice) => notice.type === "attempt" && attempts.push(notice.outcome));
+    latest().drop(1006);
+    vi.advanceTimersByTime(625);
+    latest().open();
+    latest().drop(1011);
+    vi.advanceTimersByTime(1249);
+    expect(FakeSocket.all).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(3);
+    expect(attempts).toEqual(["failed", "opened"]);
+  });
+});
+
+describe("createSocketTransport authentication (M3)", () => {
+  it("sends a single-use ticket in hello and passes subprotocols, never a token in the URL", async () => {
+    const urls: [string, unknown][] = [];
+    class Recording extends FakeSocket {
+      constructor(url: string, protocols?: string | string[]) {
+        super(url);
+        urls.push([url, protocols]);
+      }
+    }
+    const transport = createSocketTransport({
+      url: "wss://app.test/assistant",
+      WebSocket: Recording,
+      protocols: ["stackra.assistant.v1"],
+      ticket: () => Promise.resolve("tkt_1"),
+    });
+    transport.connect({ threadId: "thr_1" });
+    latest().open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(urls).toEqual([["wss://app.test/assistant", ["stackra.assistant.v1"]]]);
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_1", ticket: "tkt_1" });
   });
 });

@@ -66,7 +66,7 @@ describe("createAssistantClient", () => {
     expect(client.getSnapshot().state).toBe("idle");
     const chunks: string[] = [];
     client.onChunk((chunk) => chunks.push(chunk.type));
-    expect(client.send({ text: "  How many orders?  " })).toEqual({
+    expect(client.send({ text: "  How many orders?  " })).toMatchObject({
       ok: true,
       text: "How many orders?",
     });
@@ -81,7 +81,7 @@ describe("createAssistantClient", () => {
     const decision = {
       kind: "approval",
       token: "apr_1",
-      expiresAt: "2026-12-05T10:15:00Z",
+      expiresAt: "2999-01-01T00:00:00Z",
       undoable: false,
     } as const;
     const { client } = await connected([
@@ -142,6 +142,76 @@ const user = (text: string): UIMessage => ({
   id: "m1",
   role: "user",
   parts: [{ type: "text", text }],
+});
+
+describe("createAssistantClient after review", () => {
+  it("sends a pressed decision once, and a refusal naming it does not fail the turn (M4)", async () => {
+    const decision = {
+      kind: "approval",
+      token: "apr_1",
+      expiresAt: "2999-01-01T00:00:00Z",
+      undoable: false,
+    } as const;
+    const transport = createMockTransport({
+      respond: (message) =>
+        message.type === "send"
+          ? [{ state: { status: "waiting_approval", decisions: [decision] } }]
+          : message.type === "decide"
+            ? [{ refused: "decision_used" }]
+            : [],
+    });
+    const client = createAssistantClient({ transport });
+    client.open("thr_1");
+    await vi.advanceTimersByTimeAsync(1);
+    client.send({ text: "Refund order 1042", mode: "act" });
+    await flow();
+    expect(client.decide({ token: "apr_1", decision: "approve" })).toBe(true);
+    expect(client.decide({ token: "apr_1", decision: "approve" })).toBe(false);
+    await flow();
+    expect(client.getSnapshot()).toMatchObject({
+      state: "waiting_decision",
+      refusal: "decision_used",
+    });
+  });
+
+  it("drops expired decisions, and returns false for an invalid answer instead of throwing (L4)", async () => {
+    const expired = {
+      kind: "approval",
+      token: "apr_2",
+      expiresAt: "2000-01-01T00:00:00Z",
+      undoable: false,
+    } as const;
+    const { client } = await connected([
+      { state: { status: "waiting_approval", decisions: [expired] } },
+    ]);
+    client.send({ text: "Refund" });
+    await flow();
+    expect(client.getSnapshot().decisions).toEqual([]);
+    expect(client.decide({ token: "apr_3", decision: "change" })).toBe(false);
+  });
+
+  it("starts over when another thread opens (H3)", async () => {
+    const { client } = await connected();
+    let resets = 0;
+    client.onReset(() => (resets += 1));
+    client.send({ text: "How many orders?" });
+    await flow();
+    client.open("thr_2");
+    expect(resets).toBe(1);
+    expect(client.getSnapshot()).toMatchObject({
+      threadId: "thr_2",
+      decisions: [],
+      runId: undefined,
+    });
+  });
+
+  it("learns a new thread's id from the server (H2)", async () => {
+    const transport = createMockTransport({ respond: () => [] });
+    const client = createAssistantClient({ transport });
+    client.open(null);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(client.getSnapshot().threadId).toBe("thr_mock");
+  });
 });
 
 describe("toChatTransport", () => {

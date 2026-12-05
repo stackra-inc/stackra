@@ -4,7 +4,10 @@
  *          `GET <url>?threadId=&after=` streams the same envelope as server-sent events (`data: <json>`, one message
  *          per event), and each write is one `POST <url>` of a JSON client message (the `hello` with the page context
  *          first). A dropped stream resumes after the last applied `seq` with backoff; an HTTP refusal (401, 403, 404,
- *          410 or 423) closes it for good; writes are refused unless the stream is open.
+ *          or 423) closes it for good (410 starts the thread over); a dropped stream or a `seq` gap resumes after the
+ *          backoff; writes are refused unless the stream is open, and a POST that fails arrives as a local `refused`
+ *          naming the message, so the widget never waits on a write that was lost. CRLF framing is read too, and the
+ *          buffer is capped.
  * Boundary: the same `TransportCore` as the socket transport, so ordering, de-duplication and refusals are one rule.
  *           No React, no DOM: `fetch`, `TextDecoder` and the platform timers only. Heartbeats are the server's SSE
  *           comments, which the parser skips.
@@ -17,8 +20,29 @@ import { exposeTransport } from "#client/functions/expose-transport.function";
 import { nextBackoffDelay } from "#client/functions/next-backoff-delay.function";
 import type { AssistantTransport } from "#client/types/assistant-transport.type";
 import type { SseTransportOptions } from "#client/types/sse-transport-options.type";
+import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
+import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
+import { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
 
 /** HTTP statuses of the stream request that are refusals, to the close code each stands for. */
+/** HTTP statuses of a failed write, to the refusal raised for it; any other failure is `write_failed`. */
+const WRITE_REFUSALS: Readonly<Record<number, AssistantRefusal>> = {
+  401: AssistantRefusal.Unauthenticated,
+  403: AssistantRefusal.Forbidden,
+  409: AssistantRefusal.Busy,
+  429: AssistantRefusal.RateLimited,
+};
+
+/** The message a write answers: its `clientId`, decision token or ask id. */
+const refOf = (message: Exclude<AssistantClientMessage, { type: "hello" }>): string | undefined =>
+  message.type === "send"
+    ? message.clientId
+    : message.type === "decide"
+      ? message.token
+      : message.type === "reply"
+        ? message.askId
+        : undefined;
+
 const REFUSALS: Readonly<Record<number, number>> = {
   401: 4401,
   403: 4403,
@@ -76,6 +100,7 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
       after: String(core.lastSeq),
     });
     let isGap = false;
+    let hasOpened = false;
     try {
       const response = await request(`${options.url}?${query.toString()}`, {
         headers: { accept: "text/event-stream" },
@@ -84,12 +109,14 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
       });
       const refusal = REFUSALS[response.status];
       if (refusal !== undefined) {
-        if (stream === controller) core.isRefusalClose(refusal);
-        return;
+        if (stream === controller && core.isRefusalClose(refusal)) return;
+        throw new Error(`stream ${response.status}`);
       }
       if (!response.ok || response.body === null) throw new Error(`stream ${response.status}`);
-      await post(core.helloFrame());
-      attempt = 0;
+      const hello = await post(core.helloFrame(await options.ticket?.()));
+      if (!hello.ok) throw new Error(`hello ${hello.status}`);
+      hasOpened = true;
+      core.attempt("opened");
       core.setStatus(TransportStatus.Open);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -97,7 +124,8 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
       for (;;) {
         const { done, value } = await reader.read();
         if (done || stream !== controller) break;
-        buffer += decoder.decode(value, { stream: true });
+        buffer = (buffer + decoder.decode(value, { stream: true })).replaceAll("\r\n", "\n");
+        if (buffer.length > 2 * ASSISTANT_WIRE_LIMITS.frameBytes) break;
         const events = buffer.split("\n\n");
         buffer = events.pop() ?? "";
         for (const event of events) {
@@ -106,7 +134,9 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
             .filter((line) => line.startsWith("data:"))
             .map((line) => line.slice(5).trimStart())
             .join("\n");
-          if (data !== "" && core.receive(data) === "gap") isGap = true;
+          const verdict = data === "" ? "dropped" : core.receive(data);
+          if (verdict === "applied" || verdict === "skipped") attempt = 0;
+          if (verdict === "gap") isGap = true;
         }
         if (isGap) break;
       }
@@ -115,8 +145,8 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
     }
     if (stream !== controller || isClosed) return;
     stream = null;
-    if (isGap) void open();
-    else scheduleRetry();
+    if (!hasOpened) core.attempt("failed");
+    scheduleRetry();
   }
 
   const unsubscribeConnectivity = options.connectivity?.subscribe((online) => {
@@ -134,8 +164,18 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
   return exposeTransport(core, {
     isClosed: () => isClosed,
     open: () => void open(),
-    write: (frame) => {
-      void post(frame).catch(() => undefined);
+    write: (frame, message) => {
+      const ref = refOf(message);
+      void post(frame).then(
+        (response) => {
+          if (!response.ok)
+            core.refuseLocally(
+              WRITE_REFUSALS[response.status] ?? AssistantRefusal.WriteFailed,
+              ref,
+            );
+        },
+        () => core.refuseLocally(AssistantRefusal.WriteFailed, ref),
+      );
       return true;
     },
     shut: () => {

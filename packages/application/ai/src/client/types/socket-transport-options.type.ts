@@ -12,11 +12,17 @@ import type { SocketLike } from "#client/types/socket-like.type";
 
 /** How to open the assistant socket. */
 export interface SocketTransportOptions {
-  /** The `wss:` URL of the assistant socket. */
+  /** The `wss:` URL of the assistant socket; put no token in it (a last resort only: proxies log URLs). */
   readonly url: string;
 
   /** The WebSocket constructor; `globalThis.WebSocket` when absent. */
-  readonly WebSocket?: (new (url: string) => SocketLike) | undefined;
+  readonly WebSocket?: (new (url: string, protocols?: string | string[]) => SocketLike) | undefined;
+
+  /** Subprotocols for the handshake (`Sec-WebSocket-Protocol`), for a server that authenticates by one. */
+  readonly protocols?: string | string[] | undefined;
+
+  /** Mints a short-lived, single-use sign-in ticket, sent in each `hello`; keeps a token out of the URL. */
+  readonly ticket?: (() => string | Promise<string>) | undefined;
 
   /** The host's online report; without it the transport only learns of a drop from the socket. */
   readonly connectivity?: Connectivity | undefined;

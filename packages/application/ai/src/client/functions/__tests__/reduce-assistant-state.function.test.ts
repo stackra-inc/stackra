@@ -28,7 +28,7 @@ const IDLE: AssistantSnapshot = {
 const DECISION: DecisionRequest = {
   kind: "approval",
   token: "apr_1",
-  expiresAt: "2026-12-05T10:15:00Z",
+  expiresAt: "2999-01-01T00:00:00Z",
   undoable: false,
 };
 
@@ -95,7 +95,42 @@ const ROWS: readonly (readonly [string, AssistantSnapshot, AssistantEvent, strin
     { type: "state", state: { runId: "run_1", status: "waiting_client_tool", decisions: [] } },
     "streaming",
   ],
-  ["a refusal is an error", IDLE, { type: "refused", code: "busy" }, "error"],
+  [
+    "a refusal of the turn is an error",
+    IDLE,
+    { type: "refused", code: "busy", affectsTurn: true },
+    "error",
+  ],
+  [
+    "a refusal of another message is not",
+    IDLE,
+    { type: "refused", code: "decision_used", affectsTurn: false },
+    "idle",
+  ],
+  [
+    "five failed attempts show an error",
+    { ...IDLE, transport: "reconnecting", state: "connecting" },
+    { type: "attempt", failures: 5 },
+    "error",
+  ],
+  [
+    "four do not",
+    { ...IDLE, transport: "reconnecting", state: "connecting" },
+    { type: "attempt", failures: 4 },
+    "connecting",
+  ],
+  [
+    "an opened attempt clears that error",
+    { ...IDLE, state: "error" },
+    { type: "attempt", failures: 0 },
+    "idle",
+  ],
+  [
+    "a reset drops the run",
+    { ...IDLE, state: "streaming", runId: "run_1" },
+    { type: "reset" },
+    "idle",
+  ],
   [
     "a drop connects again",
     { ...IDLE, state: "streaming", runId: "run_1" },
@@ -165,7 +200,11 @@ describe("reduceAssistantState", () => {
       refusal: "forbidden",
     });
     expect(closed.refusal).toBe("forbidden");
-    const refused = reduceAssistantState(IDLE, { type: "refused", code: "busy" });
+    const refused = reduceAssistantState(IDLE, {
+      type: "refused",
+      code: "busy",
+      affectsTurn: true,
+    });
     expect(reduceAssistantState(refused, { type: "sent" }).refusal).toBeUndefined();
   });
 

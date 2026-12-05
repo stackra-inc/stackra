@@ -22,13 +22,14 @@ interface Stream {
 }
 
 /** A fake fetch: GETs open hand-fed streams, POSTs are recorded. */
-function fakeFetch(status = 200) {
+function fakeFetch(status = 200, failWrites = false) {
   const streams: Stream[] = [];
   const posts: unknown[] = [];
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") {
-      posts.push(JSON.parse(String(init.body)));
-      return new Response(null, { status: 202 });
+      const posted = JSON.parse(String(init.body)) as { readonly type: string };
+      posts.push(posted);
+      return new Response(null, { status: failWrites && posted.type !== "hello" ? 502 : 202 });
     }
     if (status !== 200) return new Response(null, { status });
     const encoder = new TextEncoder();
@@ -111,5 +112,29 @@ describe("createSseTransport", () => {
     expect(transport.refusal).toBe("unauthenticated");
     expect(streams).toHaveLength(0);
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads CRLF framing (M2)", async () => {
+    const { fetch, streams } = fakeFetch();
+    const transport = createSseTransport({ url: "https://app.test/sse", fetch });
+    const delivered: number[] = [];
+    transport.subscribe((message) => "seq" in message && delivered.push(message.seq));
+    transport.connect({ threadId: "thr_1" });
+    await settle();
+    streams[0]?.push(event(1).replaceAll("\n", "\r\n") + event(2).replaceAll("\n", "\r\n"));
+    await settle();
+    expect(delivered).toEqual([1, 2]);
+  });
+
+  it("reports a write whose POST fails as a refusal naming the message (M5)", async () => {
+    const { fetch } = fakeFetch(200, true);
+    const transport = createSseTransport({ url: "https://app.test/sse", fetch });
+    const refusals: unknown[] = [];
+    transport.subscribe((message) => message.type === "refused" && refusals.push(message));
+    transport.connect({ threadId: "thr_1" });
+    await settle();
+    expect(transport.send({ type: "decide", token: "apr_1", decision: "approve" })).toBe(true);
+    await settle();
+    expect(refusals).toEqual([{ type: "refused", code: "write_failed", ref: "apr_1" }]);
   });
 });

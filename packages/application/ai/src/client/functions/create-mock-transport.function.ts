@@ -3,7 +3,7 @@
  * Purpose: `createMockTransport(options)`, an in-memory assistant transport and server in one, for tests, demos and
  *          products building against the kit before a server exists: each client message is answered by
  *          `options.respond`; every chunk and run state is stored with the thread's next `seq` and delivered through
- *          the same `TransportCore` as the real transports; `drop()` cuts the connection (outputs keep being stored)
+ *          the same `TransportCore` as the real transports; each connection starts with `ready` naming the thread; `drop()` cuts the connection (outputs keep being stored)
  *          and the reconnect replays after the last applied `seq`; `refuse(code)` ends it with a refusal.
  * Boundary: no network, no timer beyond the delay between outputs. It behaves as the server must (ADR 0538 decision
  *           12: store per thread, replay after `seq`, `refused` and `pong` never stored), and `overReplay` re-sends a
@@ -56,7 +56,23 @@ export function createMockTransport(options: MockTransportOptions): MockTranspor
       await wait();
       if (isClosed) return;
       if ("refused" in output) {
-        if (isConnected) core.receive(JSON.stringify({ type: "refused", code: output.refused }));
+        const ref =
+          output.ref ??
+          (message.type === "send"
+            ? message.clientId
+            : message.type === "decide"
+              ? message.token
+              : message.type === "reply"
+                ? message.askId
+                : undefined);
+        if (isConnected)
+          core.receive(
+            JSON.stringify({
+              type: "refused",
+              code: output.refused,
+              ...(ref === undefined ? {} : { ref }),
+            }),
+          );
         continue;
       }
       const seq = log.length + 1;
@@ -74,6 +90,8 @@ export function createMockTransport(options: MockTransportOptions): MockTranspor
     await wait();
     if (isClosed) return;
     isConnected = true;
+    core.receive(JSON.stringify({ type: "ready", threadId }));
+    core.attempt("opened");
     core.setStatus(TransportStatus.Open);
     const from = Math.max(0, core.lastSeq - (options.overReplay ?? 0));
     for (const message of log.slice(from)) deliver(message);

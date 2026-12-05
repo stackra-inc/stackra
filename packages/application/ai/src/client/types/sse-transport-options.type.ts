@@ -20,6 +20,9 @@ export interface SseTransportOptions {
   /** The host's online report. */
   readonly connectivity?: Connectivity | undefined;
 
+  /** Mints a short-lived, single-use sign-in ticket, sent in the `hello` POST. */
+  readonly ticket?: (() => string | Promise<string>) | undefined;
+
   /** The last `seq` the caller already applied (a fallback taking over); the first `hello` resumes after it. */
   readonly after?: number | undefined;
 

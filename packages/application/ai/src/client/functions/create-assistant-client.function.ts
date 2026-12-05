@@ -4,7 +4,11 @@
  *          sends turns, sends decisions and ask replies, stops answers, runs the widget state machine
  *          (`reduceAssistantState`) on every transport status and server message, and hands each stream chunk to its
  *          listeners (the `useChat` bridge).
- * Boundary: no React, no DOM, no timer of its own. Ordering and de-duplication are the transport's (the `SeqGate`), so
+ * Boundary: no React, no DOM, no timer of its own. The server's `ready` names a new thread; opening another thread,
+ *           or `replay_gone`, starts the thread over and tells `onReset` listeners (the hooks clear the messages). A
+ *           decision token is pressed once: a second press sends nothing. Expired decisions are dropped. A refusal
+ *           that names another message does not fail the current turn. After five failed connection attempts in a
+ *           row the widget shows an error while the transport keeps retrying with its capped backoff. Ordering and de-duplication are the transport's (the `SeqGate`), so
  *           the client sees each message once. A write the transport refuses (not open) is never retried later.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 11, 13, 14, 15, 18 and 23).
@@ -20,7 +24,19 @@ import type { AssistantEvent } from "#client/types/assistant-event.type";
 import type { AssistantSnapshot } from "#client/types/assistant-snapshot.type";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
+import type { DecisionRequest } from "#contracts/wire/decision-request.type";
 import { AssistantMode } from "#contracts/wire/assistant-mode.enum";
+
+/** A fresh client message id: a random UUID where the platform has one, else time, counter and randomness. */
+const newClientId = (count: number): string =>
+  `c_${
+    (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() ??
+    `${Date.now().toString(36)}_${count}_${Math.random().toString(36).slice(2, 10)}`
+  }`;
+
+/** The decisions still open at `now`. */
+const unexpired = (decisions: readonly DecisionRequest[], now: number): DecisionRequest[] =>
+  decisions.filter((decision) => Date.parse(decision.expiresAt) > now);
 
 /**
  * A headless assistant client.
@@ -35,8 +51,11 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
   const maxLength = options.maxLength ?? 2000;
   const listeners = new Set<() => void>();
   const chunkListeners = new Set<(chunk: UIMessageChunk, runId: string) => void>();
-  const refusalListeners = new Set<(code: AssistantRefusal) => void>();
+  const refusalListeners = new Set<(code: AssistantRefusal, ref: string | undefined) => void>();
+  const resetListeners = new Set<() => void>();
+  const pressed = new Set<string>();
   let sent = 0;
+  let lastClientId: string | undefined;
   let currentPage: PageContextV1 | undefined;
   let snapshot: AssistantSnapshot = {
     state: AssistantClientState.Connecting,
@@ -54,17 +73,43 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
     for (const listener of listeners) listener();
   };
 
+  /** Starts the thread over on this side: no run, no decisions, no pressed tokens; the listeners clear too. */
+  const reset = (): void => {
+    pressed.clear();
+    apply({ type: "reset" });
+    for (const listener of resetListeners) listener();
+  };
+
+  /** Writes a message, or false when the transport refuses it or the message fails its schema. */
+  const write = (message: Parameters<typeof transport.send>[0]): boolean => {
+    try {
+      return transport.send(message);
+    } catch {
+      return false;
+    }
+  };
+
   const offStatus = transport.onStatus((status) =>
     apply({ type: "transport", status, refusal: transport.refusal }),
   );
+  const offNotices = transport.onNotice((notice) => {
+    if (notice.type === "thread") apply({ type: "thread", threadId: notice.threadId });
+    else if (notice.type === "reset") reset();
+    else if (notice.type === "attempt") apply({ type: "attempt", failures: notice.failures });
+  });
   const offMessages = transport.subscribe((message) => {
     if (message.type === "chunk") {
       apply({ type: "chunk", runId: message.runId, chunkType: message.chunk.type });
       for (const listener of chunkListeners) listener(message.chunk, message.runId);
-    } else if (message.type === "state") apply({ type: "state", state: message.state });
+    } else if (message.type === "state")
+      apply({
+        type: "state",
+        state: { ...message.state, decisions: unexpired(message.state.decisions, Date.now()) },
+      });
     else if (message.type === "refused") {
-      apply({ type: "refused", code: message.code });
-      for (const listener of refusalListeners) listener(message.code);
+      const affectsTurn = message.ref === undefined || message.ref === lastClientId;
+      apply({ type: "refused", code: message.code, affectsTurn });
+      for (const listener of refusalListeners) listener(message.code, message.ref);
     }
   });
 
@@ -82,27 +127,34 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
       const check = checkSend(input.text, snapshot, maxLength);
       if (!check.ok) return check;
       sent += 1;
-      const isWritten = transport.send({
+      const clientId = newClientId(sent);
+      const isWritten = write({
         type: "send",
-        clientId: `c_${Date.now().toString(36)}_${sent}`,
+        clientId,
         text: check.text,
         attachments: [...(input.attachments ?? [])],
         mode: input.mode ?? AssistantMode.Ask,
       });
       if (!isWritten) return { ok: false, reason: "offline" };
+      lastClientId = clientId;
       apply({ type: "sent" });
-      return check;
+      return { ...check, clientId };
     },
-    decide: (answer) => transport.send({ type: "decide", ...answer }),
+    decide(answer) {
+      if (pressed.has(answer.token)) return false;
+      const isWritten = write({ type: "decide", ...answer });
+      if (isWritten) pressed.add(answer.token);
+      return isWritten;
+    },
     reply: ({ askId, values, text, skip }) =>
-      transport.send({
+      write({
         type: "reply",
         askId,
         ...(values === undefined ? {} : { values: [...values] }),
         ...(text === undefined ? {} : { text }),
         ...(skip === true ? { skip: true as const } : {}),
       }),
-    stop: () => transport.send({ type: "stop" }),
+    stop: () => write({ type: "stop" }),
     getSnapshot: () => snapshot,
     subscribe(listener) {
       listeners.add(listener);
@@ -116,13 +168,19 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
       refusalListeners.add(listener);
       return () => refusalListeners.delete(listener);
     },
+    onReset(listener) {
+      resetListeners.add(listener);
+      return () => resetListeners.delete(listener);
+    },
     close() {
       offStatus();
+      offNotices();
       offMessages();
       transport.close();
       listeners.clear();
       chunkListeners.clear();
       refusalListeners.clear();
+      resetListeners.clear();
     },
   };
 }

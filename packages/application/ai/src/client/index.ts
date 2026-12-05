@@ -25,6 +25,7 @@ export { exposeTransport } from "#client/functions/expose-transport.function";
 export { nextBackoffDelay } from "#client/functions/next-backoff-delay.function";
 export { reduceAssistantState } from "#client/functions/reduce-assistant-state.function";
 export { toChatTransport } from "#client/functions/to-chat-transport.function";
+export type { AssistantChatTransport } from "#client/types/assistant-chat-transport.type";
 export type { AssistantClient } from "#client/types/assistant-client.type";
 export type { AssistantClientOptions } from "#client/types/assistant-client-options.type";
 export type { AssistantEvent } from "#client/types/assistant-event.type";
@@ -44,3 +45,4 @@ export type { SocketTransportOptions } from "#client/types/socket-transport-opti
 export type { SseTransportOptions } from "#client/types/sse-transport-options.type";
 export type { TransportCarrier } from "#client/types/transport-carrier.type";
 export type { TransportCore } from "#client/types/transport-core.type";
+export type { TransportNotice } from "#client/types/transport-notice.type";

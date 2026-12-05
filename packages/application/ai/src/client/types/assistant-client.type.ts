@@ -27,10 +27,10 @@ export interface AssistantClient {
   /** Sends one turn when `checkSend` allows it; returns the check either way. */
   readonly send: (input: AssistantSendInput) => SendCheck;
 
-  /** Sends a decision; false when not connected. */
+  /** Sends a decision; false when not connected, when the token was already pressed, or when the answer is invalid. */
   readonly decide: (answer: DecisionAnswer) => boolean;
 
-  /** Replies to an ask; false when not connected. */
+  /** Replies to an ask; false when not connected or when the reply is invalid. */
   readonly reply: (reply: AskReply) => boolean;
 
   /** Asks the server to stop the running answer; false when not connected. */
@@ -45,8 +45,13 @@ export interface AssistantClient {
   /** Hears every applied stream chunk with its run; returns the unsubscribe. */
   readonly onChunk: (listener: (chunk: UIMessageChunk, runId: string) => void) => () => void;
 
-  /** Hears every refusal; returns the unsubscribe. */
-  readonly onRefusal: (listener: (code: AssistantRefusal) => void) => () => void;
+  /** Hears every refusal with the message it names, if any; returns the unsubscribe. */
+  readonly onRefusal: (
+    listener: (code: AssistantRefusal, ref: string | undefined) => void,
+  ) => () => void;
+
+  /** Hears each start-over of the thread (another thread opened, or `replay_gone`); returns the unsubscribe. */
+  readonly onReset: (listener: () => void) => () => void;
 
   /** Closes the transport and forgets every listener. */
   readonly close: () => void;

@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `exposeTransport(core, carrier)`, the `AssistantTransport` every carrier shares: status, last `seq` and
- *          refusal read from the core; `connect` stores the hello, moves to connecting (or reconnecting after a
- *          `seq`) and opens; `send` checks the message and writes only while open; `close` shuts the carrier and
+ *          refusal read from the core; `connect` stores the hello (starting the gate over when the thread changes),
+ *          moves to connecting (or reconnecting after a `seq`) and opens; `send` checks the message and writes only while open; `close` shuts the carrier and
  *          forgets every listener.
  * Boundary: no I/O of its own: the socket, SSE and mock carriers do that. One place for the rule that a write is
  *           refused, never queued, unless the connection is open (ADR 0538 Enforcement of 1.7).
@@ -36,6 +36,8 @@ export function exposeTransport(
     },
     connect(hello) {
       if (carrier.isClosed()) return;
+      const previous = core.hello.threadId;
+      if (previous !== null && previous !== hello.threadId) core.reset();
       core.hello = hello;
       core.setStatus(core.lastSeq > 0 ? TransportStatus.Reconnecting : TransportStatus.Connecting);
       carrier.open(hello);
@@ -47,6 +49,7 @@ export function exposeTransport(
     },
     subscribe: core.subscribe,
     onStatus: core.onStatus,
+    onNotice: core.onNotice,
     close() {
       if (carrier.isClosed()) return;
       carrier.shut();

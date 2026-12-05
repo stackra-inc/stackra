@@ -111,7 +111,7 @@ describe("phase 1 scenarios on the mock transport", () => {
     const decision = {
       kind: "approval",
       token: "apr_1",
-      expiresAt: "2026-12-05T10:15:00Z",
+      expiresAt: "2999-01-01T00:00:00Z",
       undoable: false,
     } as const;
     const { client, chunks, heard } = await run(async function* (message) {
@@ -143,7 +143,7 @@ describe("phase 1 scenarios on the mock transport", () => {
     const decision = {
       kind: "ask",
       token: "ask_1",
-      expiresAt: "2026-12-05T10:15:00Z",
+      expiresAt: "2999-01-01T00:00:00Z",
       undoable: true,
     } as const;
     const { client, chunks } = await run(async function* (message) {

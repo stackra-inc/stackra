@@ -9,6 +9,7 @@
  */
 import type { TransportStatus } from "#client/enums/transport-status.enum";
 import type { AssistantHello } from "#client/types/assistant-hello.type";
+import type { TransportNotice } from "#client/types/transport-notice.type";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
 import type { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
@@ -34,16 +35,29 @@ export interface TransportCore {
   /** Updates the page context the next `hello` carries. */
   readonly setPageContext: (pageContext: PageContextV1 | undefined) => void;
 
-  /** The JSON `hello` frame: the thread, `after` when above 0, and the page context. */
-  readonly helloFrame: () => string;
+  /** The JSON `hello` frame: the thread, `after` when above 0, the page context and the sign-in ticket. */
+  readonly helloFrame: (ticket?: string) => string;
+
+  /** Starts the thread over: the gate back to 0 (no `after`), and a `reset` notice. */
+  readonly reset: () => void;
+
+  /** Records a connection attempt: `opened` clears the run of failures, `failed` adds one; tells the listeners. */
+  readonly attempt: (outcome: "opened" | "failed") => void;
+
+  /** Delivers a refusal raised on this side (a failed write) to the listeners, never through the gate. */
+  readonly refuseLocally: (code: AssistantRefusal, ref?: string) => void;
+
+  /** Hears every notice. */
+  readonly onNotice: (listener: (notice: TransportNotice) => void) => () => void;
 
   /** The JSON frame of an outgoing message, checked by the client schema; throws a TypeError when it fails. */
   readonly frame: (message: Exclude<AssistantClientMessage, { type: "hello" }>) => string;
 
   /** Parses, checks and orders one incoming frame, telling the listeners when it applies. */
-  readonly receive: (data: unknown) => "applied" | "dropped" | "gap";
+  readonly receive: (data: unknown) => "applied" | "dropped" | "gap" | "skipped";
 
-  /** Reads a close code: true (and closed, with its refusal) when it is a refusal that must not be retried. */
+  /** Reads a close code: true (and closed, with its refusal) when it is a refusal that must not be retried; 4410
+   *  (`replay_gone`) resets the thread and returns false, so the carrier reconnects without `after`. */
   readonly isRefusalClose: (code: number) => boolean;
 
   /** Hears every applied server message. */
