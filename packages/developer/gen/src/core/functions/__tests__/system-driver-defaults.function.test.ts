@@ -271,6 +271,38 @@ describe("systemDriverDefaults", () => {
     expect(app).not.toContainEqual(chain);
   });
 
+  it("binds the outbox's ports in a service with the outbox, the database and the queue, and nowhere else", () => {
+    const all = ["@stackra/outbox", "@stackra/database", "@stackra/queue"];
+    expect(pairs({ ...COMMERCE_IR, packages: all })).toEqual(
+      expect.arrayContaining([
+        ["ChangeFeed", "postgres"],
+        ["InboxDriver", "postgres"],
+        ["EventPublisher", "broker"],
+      ]),
+    );
+    expect(pairs({ ...COMMERCE_IR, packages: ["@stackra/outbox"] })).not.toContainEqual([
+      "EventPublisher",
+      "broker",
+    ]);
+    const feed = ["ChangeFeed", "postgres"];
+    expect(
+      pairs({ ...COMMERCE_IR, packages: ["@stackra/outbox", "@stackra/database"] }),
+    ).toContainEqual(feed);
+    expect(
+      systemDriverDefaults({
+        ...COMMERCE_IR,
+        packages: ["@stackra/outbox", "@stackra/database"],
+      }).find(({ port }) => port.name === "ChangeFeed")?.port.from,
+    ).toBe("@stackra/outbox/contracts");
+    expect(pairs({ ...COMMERCE_IR, packages: ["@stackra/outbox"] })).not.toContainEqual(feed);
+    const app = pairs({
+      ...WEB_APP_IR,
+      targets: ["web"],
+      packages: ["@stackra/outbox", "@stackra/database"],
+    });
+    expect(app).not.toContainEqual(feed);
+  });
+
   it("binds no access row in a service that declares neither iam nor scope, or only one of them", () => {
     const ports = ["AccessControl", "PolicySource", "PolicySnapshotStore", "ScopeTree"];
     // neither: nothing changes for it, with or without the database
