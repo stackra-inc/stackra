@@ -1,18 +1,23 @@
 /**
  * Stackra file contract:
  * Purpose: `acceptAttachment(file, ports)`, the server half of the attachments pipeline: check the received bytes
- *          again (type, size, content), keep an accepted file in the product's `FileStore` under the scope, and return
- *          its wire reference, its key, its `store:` link and, for an office file, its text from the `OfficeConverter`.
- * Boundary: the client is never trusted: the checks run on the bytes the server received. A refused file is never
- *           stored. The function logs nothing and keeps no bytes itself; the store's retention rule applies. The
- *           reference's id is the store key, so the `store:<key>` link and the attachment name the same file, and a
- *           key answers only in its scope.
+ *          again (type, size, content, and an image's pixel count), turn an office file into capped text through the
+ *          `OfficeConverter` within a time limit, then keep the file in the product's `FileStore` for this person in
+ *          this scope with safe served headers, and return its wire reference, its key, its `store:` link and the text.
+ * Boundary: the client is never trusted: every check runs on the bytes the server received. Nothing is stored until
+ *           every check and the conversion have passed, so a refused file or a failed conversion leaves no orphan. A
+ *           conversion that throws or runs past `timeoutMs` (default `ATTACHMENT_LIMITS.office.timeoutMs`) is refused
+ *           as `conversion_failed`; its text is cut at `maxTextLength`. The served headers come from the checked media
+ *           type (`servedHeadersOf`), never the client's name. The function logs nothing and keeps no bytes itself.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 28: `FileStore`; amendment of 2026-12-05: `store:<key>` links; the plan's
- *                     step 3.6); STA-3331.
+ *                     step 3.6); STA-3331 (review M4 to M6).
  */
 import type { AssistantPublicConfig } from "#contracts/config/assistant-public-config.type";
+import { ATTACHMENT_LIMITS } from "#contracts/constants/attachment-limits.constant";
 import { checkAttachment } from "#contracts/functions/check-attachment.function";
+import { checkImagePixels } from "#contracts/functions/check-image-pixels.function";
+import { servedHeadersOf } from "#contracts/functions/served-headers-of.function";
 import type { FileStore } from "#contracts/ports/file-store.port";
 import type { OfficeConverter } from "#contracts/ports/office-converter.port";
 import type { AttachmentCheck } from "#contracts/types/attachment-check.type";
@@ -21,14 +26,47 @@ import type { AttachmentRef } from "#contracts/wire/attachment-ref.type";
 /** The bytes the content check reads. */
 const HEAD = 512;
 
+/** The office text within the limits, or `undefined` when the conversion failed or ran out of time. */
+async function officeText(
+  converter: OfficeConverter,
+  file: { readonly mediaType: string; readonly bytes: Uint8Array },
+  timeoutMs: number,
+): Promise<string | undefined> {
+  const { maxExpandedBytes, maxEntries, maxTextLength } = ATTACHMENT_LIMITS.office;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(undefined);
+    }, timeoutMs);
+  });
+  try {
+    const text = await Promise.race([
+      converter.toText({
+        ...file,
+        limits: { maxExpandedBytes, maxEntries, maxTextLength },
+        signal: controller.signal,
+      }),
+      late,
+    ]);
+    return text?.slice(0, maxTextLength);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Checks, stores and, for office files, converts one attachment.
+ * Checks, converts and stores one attachment.
  *
  * @param file - the received file: its name, declared media type and bytes.
- * @param ports - the product's rules, its `FileStore` and `OfficeConverter`, the scope, and the counts so far.
+ * @param ports - the product's rules, its `FileStore` and `OfficeConverter`, the scope and person it belongs to, the
+ *   counts so far, and an optional conversion time limit.
  * @returns the reference, key, link and text of an accepted file, or the refusal.
  * @example
- * await acceptAttachment({ name: "a.png", mediaType: "image/png", bytes }, { rules, files, converter, scope });
+ * await acceptAttachment({ name: "a.png", mediaType: "image/png", bytes }, { rules, files, converter, scope, owner });
  */
 export async function acceptAttachment(
   file: { readonly name: string; readonly mediaType: string; readonly bytes: Uint8Array },
@@ -37,7 +75,9 @@ export async function acceptAttachment(
     readonly files: FileStore;
     readonly converter: OfficeConverter;
     readonly scope: string;
+    readonly owner: string;
     readonly current?: { readonly files?: number; readonly images?: number };
+    readonly timeoutMs?: number;
   },
 ): Promise<
   | {
@@ -60,11 +100,27 @@ export async function acceptAttachment(
     ports.current,
   );
   if (!check.ok) return check;
-  const { key } = await ports.files.put({ scope: ports.scope, ...file });
-  const text =
-    check.kind === "office"
-      ? await ports.converter.toText({ mediaType: file.mediaType, bytes: file.bytes })
-      : undefined;
+  if (check.kind === "image") {
+    const pixels = checkImagePixels(file.bytes);
+    if (!pixels.ok) return pixels;
+  }
+  let text: string | undefined;
+  if (check.kind === "office") {
+    text = await officeText(
+      ports.converter,
+      { mediaType: file.mediaType, bytes: file.bytes },
+      ports.timeoutMs ?? ATTACHMENT_LIMITS.office.timeoutMs,
+    );
+    if (text === undefined) return { ok: false, reason: "conversion_failed" };
+  }
+  const { key } = await ports.files.put({
+    scope: ports.scope,
+    owner: ports.owner,
+    name: file.name,
+    mediaType: file.mediaType,
+    served: servedHeadersOf(file.mediaType),
+    bytes: file.bytes,
+  });
   return {
     ok: true,
     ref: { id: key, name: file.name, mediaType: file.mediaType, bytes: file.bytes.length },

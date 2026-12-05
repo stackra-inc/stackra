@@ -35,8 +35,9 @@ export interface AssistantHost {
   readonly runAction?: ((key: string, input: Readonly<Record<string, Json>>) => void) | undefined;
   /**
    * Opens a file kept in the product's storage by its key, from a `store:<key>` file link (the server's `FileStore`
-   * key). The host checks the person may open it and mints the link itself; without this verb a stored file shows
-   * its name only.
+   * key). The key comes from a model, so the host must mint the link through `FileStore.url` with the signed-in
+   * person and scope, which answers nothing for another person's file, and never open a key directly; without this
+   * verb a stored file shows its name only.
    */
   readonly openFile?: ((key: string) => void) | undefined;
   /** Opens an artifact by its id. */

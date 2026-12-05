@@ -17,6 +17,7 @@ import { Button, Reasoning, ScopeLine, Sources, ToolCallCard } from "@stackra/ui
 import { useContext, type ReactElement, type ReactNode } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { navigateTargetOf } from "#core/functions/navigate-target-of.function";
 import { storeLinkKeyOf } from "#core/functions/store-link-key-of.function";
 import { toolCallOf } from "#core/functions/tool-call-of.function";
 import { AnswerBlocks } from "#react/answer-blocks/answer-blocks";
@@ -31,7 +32,7 @@ const K = BLOCKS_KEYS.blocks.assistant;
 /** A message's parts, drawn. */
 export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
   const t = useBlocksText();
-  const { reply, openFile } = useContext(AssistantHostContext);
+  const { reply, openFile, allowedOrigins } = useContext(AssistantHostContext);
   const notShown = (key: string) => (
     <p key={key} role="alert" data-slot="answer-not-shown" className="m-0 text-sm text-danger">
       {t(K.part_not_shown)}
@@ -86,19 +87,10 @@ export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
       // A `store:<key>` link names a file in the product's storage: the host opens it (`openFile`), and without that
       // verb only its name shows. Any other link stays a link.
       const stored = storeLinkKeyOf(part.url);
-      if (stored === undefined)
-        body.push(
-          <a key={key} href={part.url} data-slot="assistant-file" className="text-sm underline">
-            {name}
-          </a>,
-        );
-      else if (openFile === undefined)
-        body.push(
-          <span key={key} dir="auto" data-slot="assistant-file" className="text-sm">
-            {name}
-          </span>,
-        );
-      else
+      // Any other link follows the phone's rules: an app path, or an `https:` URL on `allowedOrigins`, with its host
+      // named beside it; anything else shows the name only.
+      const link = stored === undefined ? navigateTargetOf(part.url, allowedOrigins) : undefined;
+      if (stored !== undefined && openFile !== undefined)
         body.push(
           <Button
             key={key}
@@ -109,6 +101,21 @@ export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
           >
             {name}
           </Button>,
+        );
+      else if (link !== undefined)
+        body.push(
+          <a key={key} href={link.href} data-slot="assistant-file" className="text-sm underline">
+            {name}
+            {link.external === undefined ? null : (
+              <span className="ms-1 text-xs text-muted">({link.external})</span>
+            )}
+          </a>,
+        );
+      else
+        body.push(
+          <span key={key} dir="auto" data-slot="assistant-file" className="text-sm">
+            {name}
+          </span>,
         );
     }
   }

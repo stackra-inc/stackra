@@ -49,6 +49,7 @@ describe("@stackra/ai/contracts", () => {
       "ASSISTANT_SERVER_CONFIG_SCHEMA",
       "ASSISTANT_SERVER_MESSAGE_SCHEMA",
       "ASSISTANT_WIRE_LIMITS",
+      "ATTACHMENT_LIMITS",
       "ATTACHMENT_MEDIA_TYPES",
       "ATTACHMENT_REF_SCHEMA",
       "AgentModels",
@@ -87,10 +88,14 @@ describe("@stackra/ai/contracts", () => {
       "assistantPartTypeOf",
       "checkAnswer",
       "checkAttachment",
+      "checkImagePixels",
       "fitWithin",
+      "imageSizeOf",
       "isAppPath",
       "isHttpsLink",
+      "isStoreKey",
       "readTamoPart",
+      "servedHeadersOf",
       "sniffMediaType",
     ]);
   });

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: proves the web assistant resolves a `store:<key>` file link through the host (STA-3331): it draws a button
  *          that hands the key to the host's `openFile`, draws only the file's name when the host cannot open stored
- *          files, and keeps an ordinary link as a link.
+ *          files, keeps an app path as a link, and follows the phone's rules for other links (an allowed `https:` host
+ *          named beside it, any other only as a name).
  * Boundary: jsdom with real HeroUI and React Aria; the host's verb is a spy.
  * Runtime: node (vitest, jsdom)
  * Governing contract: ADR 0022; ADR 0538 (amendment of 2026-12-05: `store:<key>` file links); STA-3331.
@@ -19,10 +20,22 @@ import { AssistantParts } from "#react/assistant-thread/assistant-parts";
 /** The shared fixture's parts this file uses. */
 const { renderIn, scripted, withAssistant } = ASSISTANT_FIXTURE;
 
-/** A stored file, and an ordinary one. */
+/** A stored file, an app path, an allowed external file and one off the list. */
 const PARTS = [
   { type: "file", url: "store:att/plan.pdf", mediaType: "application/pdf", filename: "plan.pdf" },
   { type: "file", url: "/files/report.pdf", mediaType: "application/pdf", filename: "report.pdf" },
+  {
+    type: "file",
+    url: "https://help.example.com/guide.pdf",
+    mediaType: "application/pdf",
+    filename: "guide.pdf",
+  },
+  {
+    type: "file",
+    url: "https://evil.example.com/x.pdf",
+    mediaType: "application/pdf",
+    filename: "x.pdf",
+  },
 ];
 
 afterEach(() => cleanup());
@@ -35,7 +48,9 @@ describe("AssistantParts (web), stored files", () => {
       "en",
       withAssistant(
         client,
-        <AssistantHostContext.Provider value={{ openFile }}>
+        <AssistantHostContext.Provider
+          value={{ openFile, allowedOrigins: ["https://help.example.com"] }}
+        >
           <AssistantParts parts={PARTS as never} />
         </AssistantHostContext.Provider>,
       ),

@@ -21,6 +21,9 @@ describe("storeLinkKeyOf", () => {
     "store:",
     "store:a b",
     "store:../x?y",
+    "store:att/../secret",
+    "store:/etc/passwd",
+    "store:att//a",
     "STORE:a",
   ])("gives no key for %s", (url) => {
     expect(storeLinkKeyOf(url)).toBeUndefined();
