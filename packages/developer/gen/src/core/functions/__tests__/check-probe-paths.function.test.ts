@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: unit tests of `checkProbePaths`: the probe owner's own action or query endpoint and its controller on
  *          `/healthz` or `/readyz` are refused as `probe_path_taken`, naming the route and the declaring file; a
- *          route elsewhere and a wildcard controller pass; a service that does not own the probes is not checked.
+ *          trailing slash (`/healthz/`) counts too; a route elsewhere and a wildcard controller pass; a service that does not own the probes is not checked.
  * Boundary: test only; runs on the commerce IR fixture and the manifest `buildManifest` derives from it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-12-05: the probe routes); STA-3274
@@ -50,7 +50,7 @@ describe(checkProbePaths, () => {
     probes: true,
     classes: [
       ...COMMERCE_IR.classes,
-      controller("HealthController", "/healthz"),
+      controller("HealthController", "/healthz/"),
       controller("AuthController", "/api/auth/*"),
     ],
   };

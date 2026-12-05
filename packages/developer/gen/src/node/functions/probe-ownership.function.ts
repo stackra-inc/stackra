@@ -4,14 +4,14 @@
  *          at `root` serves its app's `GET /healthz` and `GET /readyz`. A standalone service (no host `encore.app` above
  *          it, `encoreHostOf`) always does. A member of a host app does when it is the host's first member
  *          (`encoreHostMembers`, by path) or the member the root runway's `probes.service` names. With `probes.service`
- *          set, every host app in the repository is found (`hostAppsUnder`) so the key is checked against all of
- *          their members. A folder that is not a runtime service member (`isEncoreMember`: a package, an app, a
+ *          set, every host app in the repository is found (`hostAppsUnder`: each service member's `encoreHostOf`, the
+ *          same detection a member's own run uses) so the key is checked against all of their members. A folder that is not a runtime service member (`isEncoreMember`: a package, an app, a
  *          worker, a v2 service with an authored `src/main.ts`) never owns the probes. `generate` sets the member IR's
  *          `probes` from `owns` and refuses a full run on `errors`.
  * Boundary: reads only: the root `runway.yaml` (beside `pnpm-workspace.yaml`, `repositoryRootOf`), the host apps'
  *           folders and each candidate's package.json and `stackra.config.ts`. The host-app walk skips `node_modules`,
- *           dot folders, the runtime's `encore.gen` and gen's `stackra-encore`, stops at each package (members do not
- *           nest) and at each host app (apps do not nest). Runway's schema checks `probes.service`'s spelling at
+ *           dot folders, the runtime's `encore.gen` and gen's `stackra-encore`, and stops at each member (members do
+ *           not nest); a host app inside a package folder is found like any other. Runway's schema checks `probes.service`'s spelling at
  *           `stackra validate`; here a value that is not a string counts as unset.
  * Runtime: node
  * Governing contract: ADR 0091 (amendment of 2026-12-05: the probe routes, one owner per app); ADR 0296 (the root
@@ -56,25 +56,28 @@ const memberOf =
   });
 
 /**
- * Every host app under `repository`: a folder holding an `encore.app` that is not a member's own (no
- * `stackra.config.ts` beside it), found without entering packages or other host apps.
+ * Every host app under `repository`, found the way each member finds its own (`encoreHostOf`), so the two can never
+ * disagree: each runtime service member's host, deduplicated, in walk order. The walk enters every folder (a package
+ * folder too, since a host app may sit inside one) but not a member's, and skips `node_modules`, dot folders, the
+ * runtime's `encore.gen` and gen's `stackra-encore`.
  */
 function hostAppsUnder(repository: string): string[] {
-  const hosts: string[] = [];
+  const hosts = new Set<string>();
   const walk = (folder: string): void => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name.startsWith(".") || SKIPPED.has(entry.name)) continue;
       const path = join(folder, entry.name);
-      if (existsSync(join(path, "encore.app")) && !existsSync(join(path, "stackra.config.ts"))) {
-        hosts.push(path);
+      if (existsSync(join(path, "stackra.config.ts")) && existsSync(join(path, "package.json"))) {
+        // A member: never entered (members do not nest); its host, when it has one, is a host app.
+        const host = isEncoreMember(path) ? encoreHostOf(path, repository) : undefined;
+        if (host !== undefined) hosts.add(host);
         continue;
       }
-      if (existsSync(join(path, "package.json"))) continue;
       walk(path);
     }
   };
   walk(repository);
-  return hosts;
+  return [...hosts];
 }
 
 /**
