@@ -27,10 +27,9 @@
  *                     item A3 (the service's own timer).
  */
 import type { StackraManifest } from "@stackra/contracts";
-import { camelCase } from "@stackra/support";
+import { camelCase, cronJobId } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
-import { cronJobId } from "#core/functions/cron-job-id.function";
 import { cronJobsOf } from "#core/functions/cron-jobs-of.function";
 import { encoreNameOf } from "#core/functions/encore-name-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
