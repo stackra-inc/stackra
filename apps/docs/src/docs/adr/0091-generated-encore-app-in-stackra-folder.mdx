@@ -1,6 +1,6 @@
 ---
 title: "0091 — The Encore app is generated into .stackra/encore; services hold no Encore files"
-description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 (the probe routes; the runtime-folder spike) · 2026-10-19"
+description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 (the probe routes; the runtime-folder spike; the build folder) · 2026-10-19"
 ---
 
 <Note>
@@ -299,6 +299,36 @@ The fixture is a stand-in in gen's output shape, not gen output; evidence and li
    (Stackra packages and a database), Z checks 4 to 6 and 8, and X4 checks 2, 5, 7 and 9 to 12; `encore build
 docker` from the production tree (`.stackra/build/<group>/`) is step 10's (STA-3273). Host-app mode (amendment of
    2026-11-30) stays for Academorix whatever the default.
+
+## Amendment 2026-12-05: the build folder
+
+Loop 1 step 10 (STA-3273) built the image for the Compose target from the layout of the runtime-folder spike. Two
+rules change, and one fix lands:
+
+1. **The build folder is a clean export.** `.stackra/build/<group>/` holds the plan of the runtime folder for the
+   group's members, with two differences from the dev folder:
+   - It has no package links. A `package.json` pins every production package the members declare, each at an exact
+     version. A range, a project package (`workspace:`), a conflict or an engine pin other than `stackra.engine` is
+     refused. The image's own install then makes real `node_modules`. The dev folder's links point into the workspace
+     store, which an image build would copy whole.
+   - It holds the build facts, `stackra-build.json`: the services, the databases with their migrations folders, the
+     topics with their subscriptions, the crons, and the secret names the code reads. The facts are scanned from the
+     engine files. With a database, it also holds a migrator, `stackra-migrate.mjs`, and its Postgres client pin.
+
+   Copies keep their source maps, computed from the build folder's depth. The exporter is
+   `experimentalExportBuildFolder` from `@stackra/gen/node`. Like the runtime folder's writer, no CLI command calls it
+   yet.
+
+2. **The engine's own path is the runtime tsconfig's one `paths` entry.** The runtime folder's `tsconfig.json` maps
+   `~encore/*` to `./encore.gen/*`. Rule 1 of the spike amendment ("a `tsconfig.json` with no `paths`") is narrowed:
+   no member alias is a path. Without the entry, the proof image of a service that reads its auth data stopped at
+   start with `Cannot find package '~encore'`. The engine's bundler resolves `~encore/auth` only through a tsconfig
+   path, which `check-encore-endpoints` already asks a member for.
+3. **Proven on Compose.** The proof built the two-service fixture `__golden__/compose-self-host` (the spike's app,
+   plus a signed-in route, a database and the in-process scheduler) into one image on one Docker host. The image
+   booted with no network, read-only and non-root. A signed-in call was answered. The event reached the other service
+   and its table. The cron fired once a minute. The evidence is in
+   `stackra-example/reports/compose-self-host-2026-12-05.md`.
 
 ## Supersedes and sources
 
