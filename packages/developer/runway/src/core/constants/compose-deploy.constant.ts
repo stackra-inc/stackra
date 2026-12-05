@@ -50,6 +50,13 @@ export const COMPOSE_DEPLOY = Object.freeze({
   containerPort: 8080,
   /** The host port the listener is published on (127.0.0.1 only) when `infra.gateway.port` names none. */
   hostPort: 8080,
+  /**
+   * The default host port of each usual environment, so two environments on one host never start on one port; any
+   * other environment gets `hostPort` + 300, unless `infra.gateway.port` names one.
+   */
+  hostPorts: Object.freeze({ production: 8080, staging: 8180, preview: 8280 }) as Readonly<
+    Record<string, number>
+  >,
   /** How many app containers run when `infra.app.replicas` names none. */
   replicas: 1,
   /** The database role the services connect as: rows only, no schema change. */

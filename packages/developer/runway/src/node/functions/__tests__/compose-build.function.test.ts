@@ -42,6 +42,7 @@ const ENGINE_CONFIG = JSON.stringify({
 const arm64 = () =>
   fakeDocker([
     [/^info /, "aarch64\n"],
+    [/^port /, "127.0.0.1:55000\n"],
     [/^image inspect --format \{\{json \.Config\}\}/, ENGINE_CONFIG],
     [/^image inspect --format \{\{\.Id\}\}/, `${IMAGE_ID}\n`],
   ]);
@@ -62,7 +63,15 @@ describe("composeBuild", () => {
       "info --format",
       "build -q",
       "run --rm",
+      "rm -f",
+      "run -d",
+      "port stackra-compose-proof-production-registry",
       "run --rm",
+      "pull -q",
+      "tag 127.0.0.1:55000/stackra-compose-proof-production-engine:" +
+        image.reference.split(":")[1],
+      "image rm",
+      "rm -f",
       "image inspect",
       "build -q",
       "image inspect",
@@ -77,15 +86,27 @@ describe("composeBuild", () => {
     expect(install).toContain("DISABLE_ENCORE_TELEMETRY=1");
     expect(install).not.toContain("docker.sock");
     if (process.getuid !== undefined) expect(install).toContain(`--user ${process.getuid()}:`);
-    // The engine build: the socket, but the build folder read-only and copied inside the container.
-    const engine = docker.calls[3]?.join(" ") ?? "";
+    // The engine build: no Docker socket in any container; it pushes to the throwaway loopback registry instead.
+    expect(docker.calls.some((call) => call.join(" ").includes("docker.sock"))).toBe(false);
+    const registry = docker.calls[4]?.join(" ") ?? "";
+    expect(registry).toContain("-p 127.0.0.1::5000 registry:2.8.3@sha256:");
+    const engine = docker.calls[6]?.join(" ") ?? "";
+    expect(engine).toContain("--network container:stackra-compose-proof-production-registry");
     expect(engine).toContain(`${join(root, ".stackra/build/app")}:/src:ro`);
     expect(engine).toContain("runtime.config.json:/config/runtime.config.json:ro");
-    expect(engine).toContain("/var/run/docker.sock:/var/run/docker.sock");
     expect(engine).toContain("DISABLE_ENCORE_TELEMETRY=1");
     expect(engine).toContain(
-      "cp -a /src /work && cd /work && encore build docker --arch arm64 --base node:22-bookworm-slim@sha256:",
+      "cp -a /src /work && cd /work && encore build docker --push --arch arm64 --base node:22-bookworm-slim@sha256:",
     );
+    expect(engine).toMatch(/ localhost:5000\/stackra-compose-proof-production-engine:[\da-f]{12}$/);
+    // The registry goes whatever happens, with its volume.
+    expect(docker.calls.at(-5)).toEqual([
+      "docker",
+      "rm",
+      "-f",
+      "-v",
+      "stackra-compose-proof-production-registry",
+    ]);
     const deploy = join(root, ".stackra/deploy/compose/production");
     expect(JSON.parse(readFileSync(join(deploy, "image.json"), "utf8"))).toEqual(image);
     const dockerfile = readFileSync(join(deploy, "build/image.Dockerfile"), "utf8");

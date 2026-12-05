@@ -36,9 +36,14 @@ import { composeSmoke } from "#node/functions/compose-smoke.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeContext } from "#node/types/compose-context.type";
 
-/** The major version in a Postgres image reference (`postgres:17-alpine@sha256:…` → `17`); undefined when unknown. */
+/**
+ * The Postgres major version an image reference names, from its tag: `postgres:17`, `postgres:17.2-alpine`,
+ * `postgres:16-bookworm@sha256:…` (`17`, `17`, `16`), or a `pg<N>` part (`pgvector/pgvector:0.8.0-pg17` → `17`);
+ * undefined when the tag names none (a digest only, or `latest`).
+ */
 function majorOf(image: string): string | undefined {
-  return /:(\d+)(?:[.\-@]|$)/.exec(image)?.[1];
+  const tag = /:([^:@/]+)(?:@|$)/.exec(image)?.[1] ?? "";
+  return /(?:^|-)pg(\d+)(?:$|[.-])/.exec(tag)?.[1] ?? /^(\d+)(?:$|[.-])/.exec(tag)?.[1];
 }
 
 /**
@@ -46,14 +51,32 @@ function majorOf(image: string): string | undefined {
  *
  * @throws RunwayUnresolvedError naming both images and what to do.
  */
-function checkPostgresMajor(context: ComposeContext): void {
+async function checkPostgresMajor(context: ComposeContext, run: CommandRunner): Promise<void> {
+  const now = majorOf(context.postgresImage);
+  if (now === undefined)
+    throw new RunwayUnresolvedError(
+      `the Postgres image ${context.postgresImage} names no major version in its tag, so up cannot tell whether it reads ${context.environment}'s data: use a tag such as postgres:17-alpine@sha256:<digest>`,
+    );
   const path = join(context.deployDir, COMPOSE_DEPLOY.stateFile);
-  if (!existsSync(path)) return;
+  if (!existsSync(path)) {
+    // No record of an earlier up, but the data volume may still be there (a deleted folder): refuse to guess.
+    const volume = `${context.project}-${context.environment}_postgres-data`;
+    const found = await run(
+      "docker",
+      ["volume", "ls", "-q", "--filter", `name=^${volume}$`],
+      {},
+    ).catch(() => "");
+    if (found.trim() === volume)
+      throw new RunwayUnresolvedError(
+        `the volume ${volume} holds ${context.environment}'s data but ${COMPOSE_DEPLOY.stateFile} is gone, so up cannot tell which Postgres major wrote it: restore the folder, or write ${COMPOSE_DEPLOY.stateFile} with the image that wrote the data, or remove the volume to start empty`,
+      );
+    return;
+  }
   const before = (JSON.parse(readFileSync(path, "utf8")) as { postgresImage?: unknown })
     .postgresImage;
   if (typeof before !== "string") return;
-  const [was, now] = [majorOf(before), majorOf(context.postgresImage)];
-  if (was !== undefined && now !== undefined && was !== now)
+  const was = majorOf(before);
+  if (was !== undefined && was !== now)
     throw new RunwayUnresolvedError(
       `${context.environment}'s data was written by Postgres ${was} (${before}) and this up would start Postgres ${now} (${context.postgresImage}), which cannot read it: pin environments.${context.environment}.infra.postgres.image to the old image, or upgrade the data first (pg_upgrade or a dump and restore), then remove ${COMPOSE_DEPLOY.stateFile}`,
     );
@@ -82,7 +105,7 @@ export async function composeUp(
 ): Promise<string> {
   const { run, log } = options;
   const secrets = checkComposeSecrets(context);
-  checkPostgresMajor(context);
+  await checkPostgresMajor(context, run);
   composeRender(context, options.image);
   const image = composeImageOf(context, options.image);
   await composeSmoke(context, { run, log, ...(image === undefined ? {} : { image }) });

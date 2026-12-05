@@ -30,6 +30,10 @@ describe("composeSmoke", () => {
   it("passes when the image refuses to start bare and answers /healthz with placeholders, offline", async () => {
     const docker = fakeDocker([
       [/^inspect .* stackra-compose-proof-production-smoke-closed$/, "exited 1"],
+      [
+        /^-c docker logs .*-closed 2>&1$/,
+        "Error: failed to resolve password: environment variable not found",
+      ],
       [/^exec stackra-compose-proof-production-smoke node -e/, '200 {"status":"ok"}\n'],
     ]);
     const lines: string[] = [];
@@ -79,9 +83,27 @@ describe("composeSmoke", () => {
     ]);
   });
 
+  it("fails when the image stops without its variables for another reason", async () => {
+    const docker = fakeDocker([
+      [/^inspect /, "exited 1"],
+      [/^-c docker logs /, "Error [ERR_MODULE_NOT_FOUND]: Cannot find package '~encore'"],
+    ]);
+    await expect(
+      composeSmoke(readComposeContext(composeRepository({ image: true }), "production"), {
+        run: docker.run,
+        log: () => undefined,
+        ...fakeTime(),
+      }),
+    ).rejects.toThrow(/not because they were missing/);
+  });
+
   it("fails when /healthz never answers, and needs a build first", async () => {
     const docker = fakeDocker([
       [/^inspect /, "exited 1"],
+      [
+        /^-c docker logs .*-closed 2>&1$/,
+        "Error: failed to resolve password: environment variable not found",
+      ],
       [/^exec /, new Error("not running")],
       [/^logs /, "boom"],
     ]);
