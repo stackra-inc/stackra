@@ -5,10 +5,11 @@
  *          `svgPngOf`, the PNG on the nearest opaque background); CSV is `data` raw, or the chart's data table as
  *          written.
  * Boundary: the chart is found as the first `svg.recharts-surface` or `svg[data-chart]` inside it; a chart drawn in
- *           HTML only offers CSV. CSV text is guarded against formula injection by `chartCsvOf`.
+ *           HTML only offers CSV. CSV text is guarded against formula injection by `chartCsvOf`. The open state is
+ *           the format menu's, handed to the ActionMenu, controlled or not.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decisions 14 to 18); WCAG 2.2 SC 2.1.1 and 4.1.2; STA-1371 (gap
- *          wave, 2026-10-31).
+ *          wave, 2026-10-31); STA-3202 (the open state).
  */
 import { cn } from "@heroui/react";
 import { type ReactElement, useRef } from "react";
@@ -18,6 +19,7 @@ import type { WidgetData } from "#contracts/types/widget-data.type";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { WIDGET_MENU_ICON } from "#core/constants/widget-menu-icon.constant";
 import { chartCsvOf } from "#core/functions/chart-csv-of.function";
+import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { ActionMenu } from "#react/action-menu/action-menu";
 import type { ChartExportProps } from "#react/chart-export/chart-export.props";
 import { useUiText } from "#react/hooks/use-ui-text";
@@ -54,6 +56,9 @@ export function ChartExport({
   formats = ChartExportFormat,
   data,
   label,
+  isOpen,
+  defaultOpen,
+  onOpenChange,
   className,
 }: ChartExportProps): ReactElement {
   const t = useUiText();
@@ -94,6 +99,7 @@ export function ChartExport({
     >
       <div className="flex justify-end">
         <ActionMenu
+          {...omitUndefined({ isOpen, defaultOpen, onOpenChange })}
           size="sm"
           icon={WIDGET_MENU_ICON.csv}
           label={label ?? t(UI_KEYS.ui.chart.download)}

@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: proves the native `TamoMenu` offers only Draft on an empty text, the improve, translate, tone and more sections otherwise (Translate to
- *          English on Arabic text), with contributed actions, and reports the chosen action.
+ *          English on Arabic text), with contributed actions, and reports the chosen action. `isOpen`, `defaultOpen`
+ *          and `onOpenChange` reach the house Menu, so it can be drawn open.
  * Boundary: React Native does not render in vitest: react-native, reanimated, react-native-svg, uniwind and the house
  *           leaf components are replaced by recording stand-ins; what reaches them is checked.
  * Runtime: node
- * Governing contract: ADR 0507; ADR 0022 (test placement).
+ * Governing contract: ADR 0507; ADR 0022 (test placement); STA-3202.
  */
 // @vitest-environment jsdom
 import { render } from "@testing-library/react";
@@ -165,5 +166,16 @@ describe("TamoMenu (native)", () => {
     render(<TamoMenu onAction={vi.fn()} text="مرحبا" kinds={["translate"]} />);
     const [section] = (seen.props["Menu"]?.["sections"] ?? []) as MenuSection[];
     expect(section?.items[0]).toMatchObject({ id: "translate", label: "Translate to English" });
+  });
+
+  it("hands the open state to its menu (STA-3202)", () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <TamoMenu onAction={vi.fn()} text="Hello" isOpen onOpenChange={onOpenChange} />,
+    );
+    expect(seen.props["Menu"]).toMatchObject({ isOpen: true, onOpenChange });
+    rerender(<TamoMenu onAction={vi.fn()} text="Hello" defaultOpen />);
+    expect(seen.props["Menu"]).toMatchObject({ defaultOpen: true });
+    expect(seen.props["Menu"]).not.toHaveProperty("isOpen");
   });
 });

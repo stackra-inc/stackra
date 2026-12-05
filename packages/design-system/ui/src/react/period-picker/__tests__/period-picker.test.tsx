@@ -2,10 +2,12 @@
  * Stackra file contract:
  * Purpose: proves the web `PeriodPicker`: a group named "Period" with the last 30 days picked by default; a preset
  *          sets its range; "Custom range" shows the date fields; the compare switch adds the previous period, reads it
- *          under the switch, and the mode Select turns it into the same period last year.
+ *          under the switch, and the mode Select turns it into the same period last year. `isOpen` and `defaultOpen`
+ *          draw the list of periods open, and `onOpenChange` hears it open and close.
  * Boundary: jsdom with real HeroUI and English words; `today` is fixed.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 17); ADR 0022 (test placement); STA-1371.
+ * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 17); ADR 0022 (test placement); STA-1371;
+ *          STA-3202.
  */
 // @vitest-environment jsdom
 import { CalendarDate } from "@internationalized/date";
@@ -68,5 +70,20 @@ describe("PeriodPicker (web)", () => {
   it("leaves the comparison out when asked", () => {
     render(<PeriodPicker today={TODAY} showComparison={false} />);
     expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("draws the list of periods open from defaultOpen and isOpen (STA-3202)", () => {
+    const { unmount } = render(<PeriodPicker today={TODAY} defaultOpen />);
+    expect(
+      within(screen.getByRole("listbox")).getByRole("option", { name: "This quarter" }),
+    ).toBeTruthy();
+    unmount();
+    const onOpenChange = vi.fn();
+    const { rerender } = render(<PeriodPicker today={TODAY} isOpen onOpenChange={onOpenChange} />);
+    expect(screen.getByRole("listbox")).toBeTruthy();
+    press(within(screen.getByRole("listbox")).getByRole("option", { name: "This quarter" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    rerender(<PeriodPicker today={TODAY} isOpen={false} onOpenChange={onOpenChange} />);
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 });

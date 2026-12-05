@@ -7,10 +7,10 @@
  * Boundary: built from the kit's Select, DateRangePicker and Switch, so focus, keys, popovers and motion are theirs
  *           (React Aria; the Switch thumb follows the reading direction and reduced motion). Controlled or not; every
  *           change hands `onChange` the whole value from `periodOf`. Dates are written in React Aria's locale with
- *           the customer's digits.
+ *           the customer's digits. The open state is the preset Select's list, controlled or not, as React Aria's.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 17); ADR 0060 (right-to-left); WCAG 2.2 SC 1.3.1,
- *          2.1.1 and 4.1.2; STA-1371.
+ *          2.1.1 and 4.1.2; STA-1371; STA-3202 (the open state).
  */
 import { cn } from "@heroui/react";
 import { useNumerals } from "@stackra/i18n/react";
@@ -18,6 +18,7 @@ import type { ReactElement } from "react";
 import { useLocale } from "react-aria-components";
 
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
+import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { DateRangePicker } from "#react/date-range-picker/date-range-picker";
 import { usePeriodPickerState } from "#react/hooks/use-period-picker-state";
 import { useUiText } from "#react/hooks/use-ui-text";
@@ -35,6 +36,9 @@ export function PeriodPicker({
   showComparison = true,
   today,
   isDisabled,
+  isOpen,
+  defaultOpen,
+  onOpenChange,
   className,
 }: PeriodPickerProps): ReactElement {
   const t = useUiText();
@@ -66,6 +70,8 @@ export function PeriodPicker({
         value={preset}
         items={presetItems}
         onChange={choosePreset}
+        // The list of periods is the picker's one popover of its own, so its open state is the picker's.
+        {...omitUndefined({ isOpen, defaultOpen, onOpenChange })}
       />
       {preset === "custom" ? (
         <DateRangePicker

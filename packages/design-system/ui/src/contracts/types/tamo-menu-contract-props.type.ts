@@ -2,21 +2,24 @@
  * Stackra file contract:
  * Purpose: the props every runtime's `TamoMenu` takes: the Tamo button that opens the text actions (rewrite, shorten,
  *          expand, fix grammar, translate, tone) plus the slot's contributed actions.
- * Boundary: types only; the menu reports the action chosen and runs nothing itself.
+ * Boundary: types only; the menu reports the action chosen and runs nothing itself. The open state (`isOpen`,
+ *           `defaultOpen`, `onOpenChange`) is the menu's, shared with every overlay.
  * Runtime: isomorphic
- * Governing contract: ADR 0507 (Ask Tamo: AI slots in the design system).
+ * Governing contract: ADR 0507 (Ask Tamo: AI slots in the design system); STA-3202 (the open state).
  */
 import type { Size } from "#contracts/enums/size.enum";
 import type { TamoActionKind } from "#contracts/enums/tamo-action-kind.enum";
+import type { OpenStateContractProps } from "#contracts/types/open-state-contract-props.type";
 import type { TamoStatus } from "#contracts/enums/tamo-status.enum";
 import type { TamoActionItem } from "#contracts/types/tamo-action-item.type";
 
 /**
- * Props shared by the web and native `TamoMenu`.
+ * Props shared by the web and native `TamoMenu`. `isOpen` and `defaultOpen` open the menu without a press, so a page
+ * can draw it open for a picture or a review.
  *
  * @deprecated Use `AiMenuContractProps`; `TamoMenuContractProps` stays for one minor (ADR 0538 decision 35).
  */
-export interface TamoMenuContractProps {
+export interface TamoMenuContractProps extends OpenStateContractProps {
   /** Called with the chosen action: a `TamoActionKind`, `continue`, `draft` or a contributed action's id. */
   readonly onAction: (action: string) => void;
   /** The built-in actions offered, in order. Defaults to every `TamoActionKind`. */

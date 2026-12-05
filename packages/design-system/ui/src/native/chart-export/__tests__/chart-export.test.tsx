@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: proves the native ChartExport: a share menu named "Share chart" whose image item shares the chart view's
  *          PNG snapshot and whose CSV item (only with `data`) shares `chartCsvOf(data)` through the system sheet.
+ *          `isOpen`, `defaultOpen` and `onOpenChange` reach the menu, so it can be drawn open.
  * Boundary: React Native, Skia and ActionMenu are recording stand-ins; the sheet itself is the platform's.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3); ADR 0307; ADR 0022 (test placement); STA-1371.
+ * Governing contract: ADR 0302 (decision 3); ADR 0307; ADR 0022 (test placement); STA-1371; STA-3202.
  */
 // @vitest-environment jsdom
 import { render } from "@testing-library/react";
@@ -89,5 +90,22 @@ describe("native ChartExport", () => {
     items()[0]?.onPress();
     await vi.waitFor(() => expect(state.shared).toHaveLength(1));
     expect(state.shared[0]).toEqual({ message: "Month,Sales\r\nJan,1200\r\n", title: "sales.csv" });
+  });
+
+  it("hands the open state to its menu (STA-3202)", () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <ChartExport fileName="sales" isOpen onOpenChange={onOpenChange}>
+        <span>chart</span>
+      </ChartExport>,
+    );
+    expect(state.menus.at(-1)).toMatchObject({ isOpen: true, onOpenChange });
+    rerender(
+      <ChartExport fileName="sales" defaultOpen>
+        <span>chart</span>
+      </ChartExport>,
+    );
+    expect(state.menus.at(-1)).toMatchObject({ defaultOpen: true });
+    expect(state.menus.at(-1)).not.toHaveProperty("isOpen");
   });
 });

@@ -5,10 +5,10 @@
  *          (more formal, more friendly) and More (continue writing, the slot's contributed actions); on an empty text
  *          only "Draft with Tamo".
  * Boundary: reports the action chosen through `onAction`; it runs nothing (the caller runs the task and shows the
- *           draft). The words are the `ui` catalogue's.
+ *           draft). The words are the `ui` catalogue's. The open state is the house Menu's, controlled or not.
  * Runtime: browser
  * Governing contract: ADR 0507 (the Tamo action menu); ADR 0466 (decision 4: the same actions in the editor);
- *          WCAG 2.2 SC 2.1.1, 4.1.2.
+ *          WCAG 2.2 SC 2.1.1, 4.1.2; STA-3202 (the open state).
  */
 import type { ReactElement } from "react";
 
@@ -16,6 +16,7 @@ import { TamoActionKind } from "#contracts/enums/tamo-action-kind.enum";
 import type { MenuSection } from "#contracts/types/menu-section.type";
 import type { TamoActionItem } from "#contracts/types/tamo-action-item.type";
 import { TAMO_KEYS } from "#core/constants/tamo-keys.constant";
+import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { Menu } from "#react/menu/menu";
 import { TamoButton } from "#react/tamo-button/tamo-button";
@@ -47,6 +48,8 @@ export function TamoMenu({
   size = "sm",
   status,
   className,
+  isOpen,
+  defaultOpen,
   onOpenChange,
 }: TamoMenuProps): ReactElement {
   const t = useUiText();
@@ -93,7 +96,7 @@ export function TamoMenu({
       sections={sections}
       onAction={onAction}
       align="end"
-      {...(onOpenChange === undefined ? {} : { onOpenChange })}
+      {...omitUndefined({ isOpen, defaultOpen, onOpenChange })}
     >
       <TamoButton
         label={label ?? t(K.ask)}

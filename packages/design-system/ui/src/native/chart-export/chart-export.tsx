@@ -6,9 +6,10 @@
  *          system share sheet (React Native's `Share`).
  * Boundary: a phone shares rather than downloads, and has no SVG, so `svg` is left out; CSV needs `data`, since a
  *           native chart has no data table to read back. CSV text is guarded against formula injection by `chartCsvOf`.
+ *           The open state is the share menu's, handed to the ActionMenu, controlled or not.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decisions 14 to 18); WCAG 2.2 SC 4.1.2; STA-1371 (gap wave,
- *          2026-10-31).
+ *          2026-10-31); STA-3202 (the open state).
  */
 import { type ReactElement, useState } from "react";
 import { Share, View } from "react-native";
@@ -17,6 +18,7 @@ import { ChartExportFormat } from "#contracts/enums/chart-export-format.enum";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { WIDGET_MENU_ICON } from "#core/constants/widget-menu-icon.constant";
 import { chartCsvOf } from "#core/functions/chart-csv-of.function";
+import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { ActionMenu } from "#native/action-menu/action-menu";
 import type { ChartExportProps } from "#native/chart-export/chart-export.props";
@@ -35,6 +37,9 @@ export function ChartExport({
   formats = ChartExportFormat,
   data,
   label,
+  isOpen,
+  defaultOpen,
+  onOpenChange,
   className,
 }: ChartExportProps): ReactElement {
   const t = useUiText();
@@ -78,6 +83,7 @@ export function ChartExport({
       {items.length > 0 ? (
         <View className="flex-row justify-end">
           <ActionMenu
+            {...omitUndefined({ isOpen, defaultOpen, onOpenChange })}
             size="sm"
             icon="share-2"
             label={label ?? t(K.share)}

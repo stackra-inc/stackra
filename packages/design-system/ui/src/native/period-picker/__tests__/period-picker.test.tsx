@@ -3,11 +3,13 @@
  * Purpose: proves the native `PeriodPicker` wires its parts as the web one does: the preset Select on the last 30 days
  *          with "Custom range" last; a preset hands on its range; "Custom range" adds the DateRangePicker; the compare
  *          Switch adds the previous period, its description reads the range, and the mode Select turns it into last
- *          year's.
+ *          year's. `isOpen`, `defaultOpen` (HeroUI Native's `isDefaultOpen`) and `onOpenChange` reach the preset Select,
+ *          so the list of periods can be drawn open.
  * Boundary: React Native and HeroUI Native do not render in vitest, so the Select, Switch and DateRangePicker are
  *           recording stand-ins; what reaches them is checked.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 17); ADR 0022 (test placement); STA-1371.
+ * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 17); ADR 0022 (test placement); STA-1371;
+ *          STA-3202.
  */
 // @vitest-environment jsdom
 import { CalendarDate } from "@internationalized/date";
@@ -75,5 +77,16 @@ describe("PeriodPicker (native)", () => {
     expect(String(part("switch")["description"])).toMatch(/^vs /);
     call("mode", "year");
     expect(onChange.mock.lastCall?.[0].compare?.range.start?.toString()).toBe("2025-09-30");
+  });
+
+  it("opens the list of periods from isOpen and defaultOpen (STA-3202)", () => {
+    const onOpenChange = vi.fn();
+    const { unmount } = render(<PeriodPicker today={TODAY} isOpen onOpenChange={onOpenChange} />);
+    expect(part("select")).toMatchObject({ isOpen: true, onOpenChange });
+    expect(part("mode")).not.toHaveProperty("isOpen");
+    unmount();
+    render(<PeriodPicker today={TODAY} defaultOpen />);
+    expect(part("select")).toMatchObject({ isDefaultOpen: true });
+    expect(part("select")).not.toHaveProperty("isOpen");
   });
 });

@@ -6,16 +6,18 @@
  * Boundary: built from the kit's native Select, DateRangePicker and Switch, so sheets, presses, haptics and motion are
  *           theirs (they follow Reduce Motion and the reading direction). Controlled or not; every change hands
  *           `onChange` the whole value from `periodOf`, as on the web. Dates are written in the provider's locale with
- *           the customer's digits.
+ *           the customer's digits. The open state is the preset Select's list; `defaultOpen` is HeroUI Native's
+ *           `isDefaultOpen`.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0307 (decision 17); ADR 0060 (right-to-left); WCAG 2.2 SC 4.1.2;
- *          STA-1371.
+ *          STA-1371; STA-3202 (the open state).
  */
 import { useNumerals } from "@stackra/i18n/react";
 import type { ReactElement } from "react";
 import { View } from "react-native";
 
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
+import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { usePeriodPickerState } from "#react/hooks/use-period-picker-state";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { DateRangePicker } from "#native/date-range-picker/date-range-picker";
@@ -34,6 +36,9 @@ export function PeriodPicker({
   showComparison = true,
   today,
   isDisabled,
+  isOpen,
+  defaultOpen,
+  onOpenChange,
   className,
 }: PeriodPickerProps): ReactElement {
   const t = useUiText();
@@ -61,6 +66,8 @@ export function PeriodPicker({
         value={preset}
         items={presetItems}
         onChange={choosePreset}
+        // The list of periods is the picker's one popover of its own; HeroUI Native names the default `isDefaultOpen`.
+        {...omitUndefined({ isOpen, isDefaultOpen: defaultOpen, onOpenChange })}
       />
       {preset === "custom" ? (
         <DateRangePicker

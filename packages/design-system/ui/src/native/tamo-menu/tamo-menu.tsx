@@ -3,15 +3,17 @@
  * Purpose: the native `TamoMenu`: a `TamoButton` that opens Tamo's text actions in the house `Menu`: Improve (rewrite,
  *          shorten, expand, fix grammar), Translate (to Arabic, or to English when the text has Arabic letters), Tone
  *          and More (continue writing, the slot's contributed actions); on an empty text only "Draft with Tamo".
- * Boundary: reports the action chosen through `onAction`; it runs nothing. The sections are the web menu's.
+ * Boundary: reports the action chosen through `onAction`; it runs nothing. The sections are the web menu's. The open
+ *           state is the house Menu's, controlled or not (it maps `defaultOpen` to HeroUI Native's `isDefaultOpen`).
  * Runtime: react-native
- * Governing contract: ADR 0507 (the Tamo action menu); ADR 0466 (decision 4).
+ * Governing contract: ADR 0507 (the Tamo action menu); ADR 0466 (decision 4); STA-3202 (the open state).
  */
 import type { ReactElement } from "react";
 
 import { TamoActionKind } from "#contracts/enums/tamo-action-kind.enum";
 import type { MenuSection } from "#contracts/types/menu-section.type";
 import { TAMO_KEYS } from "#core/constants/tamo-keys.constant";
+import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { Menu } from "#native/menu/menu";
 import { TamoButton } from "#native/tamo-button/tamo-button";
@@ -43,6 +45,9 @@ export function TamoMenu({
   size = "sm",
   status,
   className,
+  isOpen,
+  defaultOpen,
+  onOpenChange,
 }: TamoMenuProps): ReactElement {
   const t = useUiText();
   const wordOf = (kind: string) =>
@@ -84,7 +89,12 @@ export function TamoMenu({
           },
         ].filter((section) => section.items.length > 0);
   return (
-    <Menu sections={sections} onAction={onAction} align="end">
+    <Menu
+      sections={sections}
+      onAction={onAction}
+      align="end"
+      {...omitUndefined({ isOpen, defaultOpen, onOpenChange })}
+    >
       <TamoButton
         label={label ?? t(K.ask)}
         isIconOnly={isIconOnly}
