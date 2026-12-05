@@ -5,7 +5,10 @@
  *          the person's conversations with their messages (`ConversationStore.forget`, which removes those
  *          conversations' runs first) and the runs that acted for them elsewhere (`RunStore.forget`). Both are
  *          audited as ids and counts through the `AuditSink`.
- * Boundary: a driver over the existing stores; it adds no table. A legal hold keeps what it covers (the stores' rule),
+ * Boundary: a driver over the existing stores; it adds no table. It reaches the bound `ThreadStore` and the shared
+ *           `DecisionStore`; copies it cannot reach (each Durable Object's own log, another instance's memory window and
+ *           in-process maps) are the host's to fan out, through `AssistantServer.forget` on each instance and each
+ *           object's `forget`. A legal hold keeps what it covers (the stores' rule),
  *           so a held conversation and its log stay. Idempotent: a second erase removes nothing more.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 28); ADR 0189 (decisions 1 and 2: the export, and erasure reaching every
@@ -15,6 +18,7 @@ import { Driver } from "@stackra/container";
 import type { Clock } from "@stackra/contracts";
 
 import type { AuditSink } from "#contracts/ports/audit-sink.port";
+import type { DecisionStore } from "#contracts/ports/decision-store.port";
 import type { ConversationStore } from "#contracts/ports/conversation-store.port";
 import { DataRightsHook } from "#contracts/ports/data-rights-hook.port";
 import type { RunStore } from "#contracts/ports/run-store.port";
@@ -29,7 +33,7 @@ import { withoutPageContext } from "#server/functions/without-page-context.funct
  * The assistant's data rights.
  *
  * @example
- * const rights = new AssistantDataRightsDriver(conversations, runs, threads, clock, audit);
+ * const rights = new AssistantDataRightsDriver(conversations, runs, threads, decisions, clock, audit);
  * await rights.erase("usr_1"); // from the host's erasure saga
  */
 export class AssistantDataRightsDriver extends Driver(DataRightsHook) {
@@ -39,6 +43,8 @@ export class AssistantDataRightsDriver extends Driver(DataRightsHook) {
 
   private readonly threads: ThreadStore;
 
+  private readonly decisions: DecisionStore;
+
   private readonly clock: Clock;
 
   private readonly audit: AuditSink;
@@ -47,6 +53,7 @@ export class AssistantDataRightsDriver extends Driver(DataRightsHook) {
    * @param conversations - where the threads and their text live.
    * @param runs - where the runs live.
    * @param threads - each thread's envelope log.
+   * @param decisions - the shared decision bindings (so every instance forgets them).
    * @param clock - the current time, for the audit entries.
    * @param audit - where export and erase are audited.
    */
@@ -54,6 +61,7 @@ export class AssistantDataRightsDriver extends Driver(DataRightsHook) {
     conversations: ConversationStore,
     runs: RunStore,
     threads: ThreadStore,
+    decisions: DecisionStore,
     clock: Clock,
     audit: AuditSink,
   ) {
@@ -61,6 +69,7 @@ export class AssistantDataRightsDriver extends Driver(DataRightsHook) {
     this.conversations = conversations;
     this.runs = runs;
     this.threads = threads;
+    this.decisions = decisions;
     this.clock = clock;
     this.audit = audit;
   }
@@ -100,7 +109,10 @@ export class AssistantDataRightsDriver extends Driver(DataRightsHook) {
       (await this.conversations.ofPrincipal(principalId)).map((each) => each.id),
     );
     for (const conversation of owned)
-      if (!kept.has(conversation.id)) await this.threads.forget(conversation.id);
+      if (!kept.has(conversation.id)) {
+        await this.threads.forget(conversation.id);
+        await this.decisions.forget(conversation.id);
+      }
     const runs = await this.runs.forget(principalId);
     await this.record({ kind: "erase", principalId, counts: { threads: removed, runs } });
     return { threads: removed, runs };

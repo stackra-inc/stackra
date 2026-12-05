@@ -27,6 +27,7 @@ import type { ToolCallResult } from "#contracts/types/tool-call-result.type";
 import type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
 import { AGENT_REGISTRY } from "#core/constants/agent-registry.constant";
 import { MemoryConversationStoreDriver } from "#core/drivers/memory-conversation-store.driver";
+import { MemoryDecisionStoreDriver } from "#core/drivers/memory-decision-store.driver";
 import { MemoryRunStoreDriver } from "#core/drivers/memory-run-store.driver";
 import { MemoryThreadStoreDriver } from "#core/drivers/memory-thread-store.driver";
 import { assistantConfigOf } from "#core/functions/assistant-config-of.function";
@@ -219,10 +220,17 @@ async function ticketKey(): Promise<CryptoKey> {
   ]);
 }
 
-/** A runtime over memory stores whose model answers with `answers`, one per model call. */
-function runtimeOf(answers: readonly unknown[], generated: readonly unknown[] = []) {
-  const conversations = new MemoryConversationStoreDriver();
-  const runs = new MemoryRunStoreDriver();
+/** A runtime over memory stores (or the `shared` ones) whose model answers with `answers`, one per model call. */
+function runtimeOf(
+  answers: readonly unknown[],
+  generated: readonly unknown[] = [],
+  shared?: {
+    readonly conversations: MemoryConversationStoreDriver;
+    readonly runs: MemoryRunStoreDriver;
+  },
+) {
+  const conversations = shared?.conversations ?? new MemoryConversationStoreDriver();
+  const runs = shared?.runs ?? new MemoryRunStoreDriver();
   const threads = new MemoryThreadStoreDriver();
   const dispatcher = new Dispatcher();
   const clock = new FixedClock();
@@ -253,7 +261,8 @@ function runtimeOf(answers: readonly unknown[], generated: readonly unknown[] = 
     new AiMeter(new Outbox(), clock),
     { getAll: () => [] } as unknown as DiscoveryService,
   );
-  return { runtime, conversations, runs, threads, dispatcher, clock, model };
+  const decisionStore = new MemoryDecisionStoreDriver();
+  return { runtime, conversations, runs, threads, dispatcher, clock, model, decisionStore };
 }
 
 /** A server over `runtimeOf(answers)` with the given overrides. */
@@ -270,6 +279,7 @@ async function serverOf(
     conversations: parts.conversations,
     runs: parts.runs,
     threads: parts.threads,
+    decisionStore: parts.decisionStore,
     clock: parts.clock,
     rateLimits: new MemoryRateLimitStoreDriver(),
     tickets: { key: await ticketKey(), claim: memoryClaim() },

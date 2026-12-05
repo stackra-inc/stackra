@@ -40,6 +40,7 @@ async function parked(policy?: Parameters<typeof createDecisionService>[0]["poli
     clock: parts.clock,
     config: CONFIG.server,
     policy,
+    store: parts.decisionStore,
   });
   if (run === undefined || reply.pending === undefined) throw new Error("not parked");
   return { ...parts, service, run, pending: reply.pending };
@@ -65,7 +66,7 @@ describe(createDecisionService, () => {
       undoable: true,
     });
     expect(await service.issue(run, pending)).toBe(request);
-    expect(service.open(run.conversationId)).toEqual([request]);
+    expect(await service.open(run.conversationId)).toEqual([request]);
   });
 
   it("accepts the asker's press once, and refuses another person, an unaccepted source or a late press", async () => {
@@ -87,7 +88,7 @@ describe(createDecisionService, () => {
     expect(first).toEqual({ ok: true, threadId: run.conversationId, runId: run.id, granted: true });
     expect(second).toEqual({ ok: false, code: "busy" });
     expect(await service.press(approve())).toEqual({ ok: false, code: "decision_used" });
-    expect(service.open(run.conversationId)).toEqual([]);
+    expect(await service.open(run.conversationId)).toEqual([]);
   });
 
   it("lets only a named approver other than the asker press a named approval", async () => {

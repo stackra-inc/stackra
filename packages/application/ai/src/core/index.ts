@@ -30,6 +30,7 @@ export { ClassifierGuardrailDriver } from "#core/drivers/classifier-guardrail.dr
 export { HttpPageReaderDriver } from "#core/drivers/http-page-reader.driver";
 export { InjectionGuardrailDriver } from "#core/drivers/injection-guardrail.driver";
 export { MemoryConversationStoreDriver } from "#core/drivers/memory-conversation-store.driver";
+export { MemoryDecisionStoreDriver } from "#core/drivers/memory-decision-store.driver";
 export { MemoryPageReaderDriver } from "#core/drivers/memory-page-reader.driver";
 export { MemoryRunStoreDriver } from "#core/drivers/memory-run-store.driver";
 export { MemoryThreadStoreDriver } from "#core/drivers/memory-thread-store.driver";

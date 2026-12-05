@@ -11,8 +11,14 @@
 
 /** How tickets are signed and redeemed once. */
 export interface TicketOptions {
-  /** The HMAC SHA-256 key that signs and verifies tickets. */
+  /** The HMAC SHA-256 key that signs new tickets (and verifies them). */
   readonly key: CryptoKey;
+
+  /** The id of `key`, carried in each ticket so a rotation can still verify the tickets of the key before it. */
+  readonly kid?: string | undefined;
+
+  /** Keys still accepted for verifying, by id, during a rotation (never used to sign). */
+  readonly previous?: readonly { readonly kid: string; readonly key: CryptoKey }[] | undefined;
 
   /** Records `nonce` for `ttlSeconds`; false when it was already claimed (`EdgeNonceStore.claim`). */
   readonly claim: (nonce: string, ttlSeconds: number) => Promise<boolean>;

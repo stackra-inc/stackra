@@ -264,6 +264,15 @@ export class PostgresRunStoreDriver extends Driver(RunStore) {
     return rows.map(toolCallOf);
   }
 
+  /** Implements `RunStore.parked`, documented there. */
+  async parked(conversationId: string): Promise<readonly RunRecord[]> {
+    const rows = (await this.runs.find(
+      { conversationId, status: RunStatus.WaitingApproval } as never,
+      { orderBy: { createdAt: "asc" } } as never,
+    )) as Run[];
+    return rows.map((row) => runOf(row));
+  }
+
   /** Implements `RunStore.approvals`, documented there. */
   async approvals(runId: string): Promise<readonly RunApprovalRecord[]> {
     const rows = (await this.decisions.find(

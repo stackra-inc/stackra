@@ -27,6 +27,7 @@ import { Enum } from "@stackra/contracts";
 
 import type { UIMessageChunk } from "ai";
 
+import type { AssistantConfig } from "#contracts/config/assistant-config.type";
 import { RunStatus } from "#contracts/enums/run-status.enum";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantAuditEvent } from "#contracts/types/assistant-audit-event.type";
@@ -112,6 +113,12 @@ interface Session {
 
   /** The page the person is on, from the last `hello`; re-checked before each turn. */
   pageContext: PageContextV1 | undefined;
+
+  /** The thread a ticket signed this connection in for; a later `hello` may not widen it. */
+  ticketThread: string | undefined;
+
+  /** When the caller was last re-checked (`revalidate`), in epoch milliseconds. */
+  checkedAt: number;
 }
 
 /** The close code of each closing refusal. */
@@ -175,6 +182,33 @@ function deliver(session: Session, message: AssistantEnvelope): void {
   write(session, message);
 }
 
+/** The entry of `key` in `map`, made on first use and moved to the newest end; the oldest go past `cap`. */
+function touch<V>(map: Map<string, V>, key: string, make: () => V, cap: number): V {
+  const found = map.get(key);
+  map.delete(key);
+  const value = found ?? make();
+  map.set(key, value);
+  while (map.size > cap) map.delete(map.keys().next().value as string);
+  return value;
+}
+
+/** True when the thread's scope node is the caller's (both absent for a platform caller). */
+const sameScope = (threadScope: string | undefined, caller: AssistantCaller): boolean =>
+  (threadScope ?? undefined) === caller.scope?.id;
+
+/**
+ * True when a cookie request comes from the app itself: an allowed `Origin`, or, for a same-origin `GET` (which
+ * browsers send without `Origin`), `Sec-Fetch-Site: same-origin`. Never used for a write.
+ */
+function sameOrigin(
+  request: Request,
+  handshake: AssistantHandshake,
+  origins: ReadonlySet<string>,
+): boolean {
+  if (handshake.origin !== undefined) return origins.has(handshake.origin);
+  return request.method === "GET" && request.headers.get("sec-fetch-site") === "same-origin";
+}
+
 /** The SSE response for a refusal of the stream request. */
 const refusal = (status: number): Response => new Response(null, { status });
 
@@ -208,7 +242,11 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   const knownIds = new Map<string, Set<string>>();
   const streams = new Map<
     string,
-    { readonly connection: AssistantConnection; readonly caller: AssistantCaller }
+    {
+      readonly connection: AssistantConnection;
+      readonly caller: AssistantCaller;
+      readonly byTicket: boolean;
+    }
   >();
   const decisionService = createDecisionService({
     runs: options.runs,
@@ -216,8 +254,12 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     clock,
     config: config.server,
     policy: options.decisions,
+    store: options.decisionStore,
   });
-  const loopAgent = { ...agent, maxSteps: Math.min(agent.maxSteps, config.server.models.maxSteps) };
+  const cap = ASSISTANT_SERVER_LIMITS.threads;
+  /** The caller's effective configuration (`configFor`), else the server's. */
+  const confOf = (caller: AssistantCaller | undefined): AssistantConfig =>
+    caller === undefined ? config : (options.configFor?.(caller) ?? config);
 
   /** Writes one audit entry when the configuration audits its kind; a failed write never fails the turn. */
   const audited = async (event: Omit<AssistantAuditEvent, "at">): Promise<void> => {
@@ -229,7 +271,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   const allowed = async (caller: AssistantCaller): Promise<boolean> => {
     const store = options.rateLimits;
     if (store === undefined) return true;
-    const rate = config.server.limits.rate;
+    const rate = confOf(caller).server.limits.rate;
     const perPersonPerMinute = rate.perPersonPerMinute;
     // The configuration's per-hour bucket is keyed by the caller's scope node.
     const perScopePerHour = rate["perTenantPerHour"];
@@ -255,11 +297,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
 
   /** True when `clientId` was already seen on the thread (a repeated send); remembers it otherwise. */
   const repeated = (threadId: string, clientId: string): boolean => {
-    let list = seen.get(threadId);
-    if (list === undefined) {
-      list = [];
-      seen.set(threadId, list);
-    }
+    const list = touch(seen, threadId, () => [] as string[], cap);
     if (list.includes(clientId)) return true;
     list.push(clientId);
     if (list.length > ASSISTANT_SERVER_LIMITS.clientIds) list.shift();
@@ -274,6 +312,11 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   ): Promise<string | undefined> => {
     const human = humanOf(caller.actor);
     if (threadId === null) {
+      // Opening a thread is a write: it is rate limited like one.
+      if (!(await allowed(caller))) {
+        refuse(session, AssistantRefusal.RateLimited);
+        return undefined;
+      }
       const opened = await conversations.open({
         agent: agent.key,
         principalId: human.id,
@@ -283,7 +326,12 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     }
     const found = await conversations.get(threadId);
     // Someone else's thread answers exactly like a missing one.
-    if (found === undefined || found.principalId !== human.id || found.agent !== agent.key) {
+    if (
+      found === undefined ||
+      found.principalId !== human.id ||
+      found.agent !== agent.key ||
+      !sameScope(found.scopeId, caller)
+    ) {
       refuseAndClose(session, AssistantRefusal.ThreadNotFound);
       return undefined;
     }
@@ -306,6 +354,11 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       )
         return refuseAndClose(session, AssistantRefusal.Unauthenticated);
       caller = redeemed;
+      session.ticketThread = message.threadId ?? undefined;
+    } else if (session.ticketThread !== undefined) {
+      // A ticket signs in for one thread: a later `hello` without a new ticket may not open another.
+      if (message.threadId !== session.ticketThread)
+        return refuseAndClose(session, AssistantRefusal.Forbidden);
     } else if (caller !== undefined && session.boundThread === undefined) {
       // A cookie alone is cross-site WebSocket hijacking's door: it must come from an allowed origin.
       if (handshake.origin === undefined || !origins.has(handshake.origin))
@@ -314,10 +367,17 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     if (caller === undefined) return refuseAndClose(session, AssistantRefusal.Unauthenticated);
     if (session.boundThread !== undefined && message.threadId !== session.boundThread)
       return refuseAndClose(session, AssistantRefusal.Forbidden);
-    if (!config.enabled) return refuseAndClose(session, AssistantRefusal.Disabled);
+    if (options.revalidate !== undefined) {
+      const fresh = await options.revalidate(caller).catch(() => undefined);
+      if (fresh === undefined) return refuseAndClose(session, AssistantRefusal.Unauthenticated);
+      caller = fresh;
+      session.checkedAt = clock.now().getTime();
+    }
+    if (!confOf(caller).enabled) return refuseAndClose(session, AssistantRefusal.Disabled);
     session.caller = caller;
     const threadId = await openThread(session, caller, message.threadId);
     if (threadId === undefined) return;
+    if (message.ticket !== undefined && message.threadId === null) session.ticketThread = threadId;
     session.unlisten?.();
     session.threadId = threadId;
     session.pageContext = message.pageContext;
@@ -335,10 +395,15 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     if (message.history === true || message.threadId === null) {
       const running = active.get(threadId);
       // A run still going is replayed from its start: its text is not in the conversation yet.
-      const upTo = running === undefined ? head : Math.min(head, running.firstSeq - 1);
+      let upTo = running === undefined ? head : Math.min(head, running.firstSeq - 1);
+      // A running run longer than the window cannot be replayed from its start: show it from now on.
+      if (upTo < head && (await threads.after(threadId, upTo)) === undefined) upTo = head;
       const turns = historyOf(
         await conversations.messages(threadId),
-        Math.min(config.server.memory.threads.historyTurns, ASSISTANT_WIRE_LIMITS.historyTurns),
+        Math.min(
+          confOf(caller).server.memory.threads.historyTurns,
+          ASSISTANT_WIRE_LIMITS.historyTurns,
+        ),
         withoutPageContext,
       );
       write(session, { type: "history", threadId, upTo, turns });
@@ -351,31 +416,62 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     session.held = undefined;
     for (const each of [...replay, ...held].toSorted((a, b) => a.seq - b.seq))
       deliver(session, each);
+    await reissue(threadId, replay);
+  };
+
+  /**
+   * Shows the decisions of the thread's parked runs again when the replay does not carry them (a restart, an
+   * eviction, a replica that never saw them): each binding is re-issued from the stored run, keeping its first
+   * expiry, and a fresh `state` is published, so a waiting run is never stuck for good.
+   */
+  const reissue = async (threadId: string, replay: readonly AssistantEnvelope[]): Promise<void> => {
+    if (active.has(threadId)) return;
+    const shown = new Set(
+      replay.flatMap((each) =>
+        each.type === "state" ? each.state.decisions.map((decision) => decision.token) : [],
+      ),
+    );
+    const now = clock.now().getTime();
+    for (const parked of await options.runs.parked(threadId)) {
+      if (parked.pending === undefined || shown.has(parked.pending.approvalId)) continue;
+      const approval = (await options.runs.approvals(parked.id)).find(
+        (each) => each.approvalId === parked.pending?.approvalId,
+      );
+      const request = await decisionService.issue(parked, {
+        ...parked.pending,
+        tool: approval?.tool ?? "",
+      });
+      if (
+        Date.parse(request.expiresAt) <= now ||
+        (await options.decisionStore.isUsed(request.token))
+      )
+        continue;
+      await hub.publish(threadId, {
+        type: "state",
+        state: { runId: parked.id, status: RunStatus.WaitingApproval, decisions: [request] },
+      });
+    }
   };
 
   /** The encoder steps of one run of the thread. */
-  const stepsFor = (threadId: string, runId: string): ChunkStep[] => {
-    let openAsks = asked.get(threadId);
-    if (openAsks === undefined) {
-      openAsks = new Set();
-      asked.set(threadId, openAsks);
-    }
+  const stepsFor = (threadId: string, runId: string, conf: AssistantConfig): ChunkStep[] => {
+    const openAsks = touch(asked, threadId, () => new Set<string>(), cap);
     return [
       outputCheckStep({
-        checks: config.server.privacy.outputChecks,
+        checks: conf.server.privacy.outputChecks,
         specialWords: options.specialWords ?? [],
         knownIds: knownIds.get(threadId) ?? new Set(),
-        hideReasoning: config.server.models.reasoning === "hidden",
+        hideReasoning: conf.server.models.reasoning === "hidden",
       }),
       blocksStep({
         runId,
         validator: options.validator,
-        allowed: [...config.public.blocks.allowed, ...config.public.blocks.product],
-        perAnswer: config.server.blocks.limits.perAnswer,
+        allowed: [...conf.public.blocks.allowed, ...conf.public.blocks.product],
+        perAnswer: conf.server.blocks.limits.perAnswer,
         handles: handlesOf(threadId),
         now: () => clock.now(),
       }),
-      askLimitStep(config.server.tools.askUser, openAsks),
+      askLimitStep(conf.server.tools.askUser, openAsks, runId, () => clock.now()),
       scopeStep(async () =>
         scopeOf(
           await options.runs.toolCalls(runId),
@@ -388,12 +484,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
 
   /** The thread's record handles, made on first use. */
   const handlesOf = (threadId: string): RecordHandles => {
-    let table = handles.get(threadId);
-    if (table === undefined) {
-      table = createRecordHandles();
-      handles.set(threadId, table);
-    }
-    return table;
+    return touch(handles, threadId, () => createRecordHandles(), cap);
   };
 
   /** Marks the thread busy before any await, so a second write right behind this one is refused. */
@@ -427,9 +518,13 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
    * `resolvePageContext` (ids its `Facts` lookup refuses are dropped), nothing on a denied route, and without the
    * host's page sources only the app and route (an id nobody checked never reaches the model).
    */
-  const pageLineOf = async (session: Session | undefined, threadId: string): Promise<string> => {
+  const pageLineOf = async (
+    session: Session | undefined,
+    threadId: string,
+    conf: AssistantConfig,
+  ): Promise<string> => {
     const page = session?.pageContext;
-    if (page === undefined || config.server.privacy.deniedRoutes.includes(page.route)) return "";
+    if (page === undefined || conf.server.privacy.deniedRoutes.includes(page.route)) return "";
     if (options.pageSources === undefined)
       return pageContextLine({ app: page.app, route: page.route, records: [] });
     const { v: _v, ...context } = page;
@@ -437,11 +532,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       () => undefined,
     );
     if (resolved === undefined) return "";
-    let known = knownIds.get(threadId);
-    if (known === undefined) {
-      known = new Set();
-      knownIds.set(threadId, known);
-    }
+    const known = touch(knownIds, threadId, () => new Set<string>(), cap);
     for (const record of resolved.records) known.add(record.id.toLowerCase());
     return pageContextLine(resolved);
   };
@@ -513,13 +604,15 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     threadId: string,
     text: string,
     ref: string,
+    claimed?: ActiveRun,
   ): Promise<void> => {
-    const run = begin(threadId);
+    const run = claimed ?? begin(threadId);
+    const conf = confOf(caller);
     try {
       run.firstSeq = (await threads.head(threadId)) + 1;
       // The checks before any model call: the topic, then the page the person is on.
       const plan = await planTurn(text, {
-        config,
+        config: conf,
         intents: options.intents,
         intentOptions: options.intentOptions,
         locale: caller.locale,
@@ -528,7 +621,11 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         await answerWithout(threadId, caller, plan);
         return;
       }
-      const prompt = `${await pageLineOf(session, threadId)}${text}`;
+      const prompt = `${await pageLineOf(session, threadId, conf)}${text}`;
+      const loopAgent = {
+        ...agent,
+        maxSteps: Math.min(agent.maxSteps, conf.server.models.maxSteps),
+      };
       let stream;
       try {
         stream = await runtime.stream(loopAgent, prompt, {
@@ -544,14 +641,23 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         return;
       }
       const { runId } = stream;
-      await encodeRun(stream.uiStream, stepsFor(threadId, runId), (chunk) =>
-        hub.publish(threadId, { type: "chunk", runId, chunk }),
+      await encodeRun(
+        stream.uiStream,
+        stepsFor(threadId, runId, conf),
+        (chunk) => hub.publish(threadId, { type: "chunk", runId, chunk }),
+        () => [notShown(runId)],
       );
       await settle(threadId, runId, stream.reply);
     } finally {
-      active.delete(threadId);
+      if (active.get(threadId) === run) active.delete(threadId);
     }
   };
+
+  /** The run event that stands in for a chunk the wire refused, so nothing is dropped silently. */
+  const notShown = (runId: string): UIMessageChunk => ({
+    type: "data-run-event",
+    data: { runId, kind: "part_not_shown", at: clock.now().toISOString() },
+  });
 
   /**
    * Resumes the run an accepted press names: `AgentRuntime.resume` (whose gate re-checks the approval), its settled
@@ -561,9 +667,9 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     outcome: Extract<DecisionOutcome, { ok: true }>,
     token: string,
     locale: string | undefined,
+    run: ActiveRun,
   ): Promise<void> => {
     const { threadId, runId } = outcome;
-    const run = begin(threadId);
     let asker: AssistantCaller | undefined;
     try {
       run.firstSeq = (await threads.head(threadId)) + 1;
@@ -598,12 +704,15 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
             ? "ok"
             : "refused",
         });
-      await encodeRun(replyChunks(runId, text), stepsFor(threadId, runId), (chunk) =>
-        hub.publish(threadId, { type: "chunk", runId, chunk }),
+      await encodeRun(
+        replyChunks(runId, text),
+        stepsFor(threadId, runId, confOf(asker)),
+        (chunk) => hub.publish(threadId, { type: "chunk", runId, chunk }),
+        () => [notShown(runId)],
       );
       await settle(threadId, runId, reply);
     } finally {
-      active.delete(threadId);
+      if (active.get(threadId) === run) active.delete(threadId);
     }
     if (outcome.change !== undefined && asker !== undefined)
       await runTurn(undefined, { ...asker, locale }, threadId, outcome.change, token);
@@ -611,7 +720,16 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
 
   /** Checks one press and, when accepted, resumes its run; the refusal code otherwise. */
   const decide = async (press: DecisionPress): Promise<AssistantRefusal | undefined> => {
-    const outcome = await decisionService.press(press);
+    // The thread is claimed busy before the press is checked, with no await in between, so a `send` on another tab
+    // cannot start a second run on the conversation while this one resumes.
+    const threadId = await decisionService.threadOf(press.token);
+    if (threadId !== undefined && active.has(threadId)) return AssistantRefusal.Busy;
+    const run = threadId === undefined ? undefined : begin(threadId);
+    const outcome = await decisionService
+      .press(press)
+      .catch((): DecisionOutcome => ({ ok: false, code: AssistantRefusal.DecisionExpired }));
+    if (!outcome.ok && threadId !== undefined && active.get(threadId) === run)
+      active.delete(threadId);
     await audited({
       kind: "decision",
       principalId: humanOf(press.presser.actor).id,
@@ -621,7 +739,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       code: outcome.ok ? press.decision : outcome.code,
     });
     if (!outcome.ok) return outcome.code;
-    void resumeRun(outcome, press.token, press.presser.locale);
+    void resumeRun(outcome, press.token, press.presser.locale, run ?? begin(outcome.threadId));
     return undefined;
   };
 
@@ -640,9 +758,24 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       }
       default:
     }
+    // The caller is re-checked before each write (at most every `revalidateMs`), so a revoked session or a person
+    // removed from the scope stops at once.
+    if (
+      options.revalidate !== undefined &&
+      clock.now().getTime() - session.checkedAt >= (options.revalidateMs ?? 30_000)
+    ) {
+      const fresh = await options.revalidate(caller).catch(() => undefined);
+      if (fresh === undefined || humanOf(fresh.actor).id !== humanOf(caller.actor).id)
+        return refuseAndClose(session, AssistantRefusal.Unauthenticated);
+      if (fresh.scope?.id !== caller.scope?.id)
+        return refuseAndClose(session, AssistantRefusal.Forbidden);
+      session.caller = fresh;
+      session.checkedAt = clock.now().getTime();
+      return onThreadMessage(session, message);
+    }
     if (!(await allowed(caller))) return refuse(session, AssistantRefusal.RateLimited, ref);
     if (message.type === "send") {
-      if (!config.public.modes.includes(message.mode))
+      if (!confOf(caller).public.modes.includes(message.mode))
         return refuse(session, AssistantRefusal.ModeNotOffered, ref);
       if (active.has(threadId)) return refuse(session, AssistantRefusal.Busy, ref);
       if (repeated(threadId, message.clientId)) return;
@@ -661,7 +794,6 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       void runTurn(session, caller, threadId, text, message.askId);
       return;
     }
-    if (active.has(threadId)) return refuse(session, AssistantRefusal.Busy, ref);
     const code = await decide({
       token: message.token,
       decision: message.decision,
@@ -686,6 +818,8 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       isClosed: false,
       streamId: sse?.streamId,
       pageContext: undefined,
+      ticketThread: undefined,
+      checkedAt: 0,
       boundThread: sse?.threadId,
       socket,
       handshake,
@@ -731,20 +865,27 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     const threadParam = url.searchParams.get("threadId");
     let threadId: string | null = threadParam === null || threadParam === "" ? null : threadParam;
     const ticket = request.headers.get("x-assistant-ticket");
+    const afterParam = Number(url.searchParams.get("after") ?? "0");
+    const after = Number.isSafeInteger(afterParam) && afterParam > 0 ? afterParam : 0;
     let caller = handshake.caller;
+    const byTicket = ticket !== null;
+    if (handshake.origin !== undefined && origins.size > 0 && !origins.has(handshake.origin))
+      return refusal(403);
     if (ticket !== null) {
       const redeemed = await tickets?.redeem(ticket, threadId);
       if (redeemed === undefined) return refusal(401);
       caller = redeemed;
-    } else if (
-      caller !== undefined &&
-      (handshake.origin === undefined || !origins.has(handshake.origin))
-    )
+    } else if (caller !== undefined && !sameOrigin(request, handshake, origins))
       return refusal(401);
     if (caller === undefined) return refusal(401);
-    if (!config.enabled) return refusal(423);
+    if (options.revalidate !== undefined) {
+      caller = await options.revalidate(caller).catch(() => undefined);
+      if (caller === undefined) return refusal(401);
+    }
+    if (!confOf(caller).enabled) return refusal(423);
     const human = humanOf(caller.actor);
     if (threadId === null) {
+      if (!(await allowed(caller))) return refusal(429);
       threadId = (
         await conversations.open({
           agent: agent.key,
@@ -754,8 +895,15 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       ).id;
     } else {
       const found = await conversations.get(threadId);
-      if (found === undefined || found.principalId !== human.id || found.agent !== agent.key)
+      if (
+        found === undefined ||
+        found.principalId !== human.id ||
+        found.agent !== agent.key ||
+        !sameScope(found.scopeId, caller)
+      )
         return refusal(404);
+      // Refusals known at open are HTTP statuses on SSE, so the client handles them like a socket's close code.
+      if (after > 0 && (await threads.after(threadId, after)) === undefined) return refusal(410);
     }
     const streamId = randomId("str_");
     const encoder = new TextEncoder();
@@ -778,7 +926,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       },
     };
     const connection = connect(socket, { ...handshake, caller }, { streamId, threadId });
-    streams.set(streamId, { connection, caller });
+    streams.set(streamId, { connection, caller, byTicket });
     const body = new ReadableStream<Uint8Array>({
       start(opened) {
         controller = opened;
@@ -807,6 +955,12 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       humanOf(handshake.caller.actor).id !== humanOf(entry.caller.actor).id
     )
       return refusal(403);
+    // A cookie stream's writes need an allowed `Origin` (browsers send it on every POST), so a cross-site form
+    // cannot write; a ticket stream's random id is its capability.
+    if (!entry.byTicket && (handshake.origin === undefined || !origins.has(handshake.origin)))
+      return refusal(403);
+    const length = Number(request.headers.get("content-length") ?? "0");
+    if (length > ASSISTANT_SERVER_LIMITS.inboundBytes) return refusal(413);
     const text = await request.text();
     if (bytesOf(text) > ASSISTANT_SERVER_LIMITS.inboundBytes) return refusal(413);
     void entry.connection.receive(text);
@@ -816,6 +970,10 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   return {
     accept: (socket, handshake) => connect(socket, handshake),
     decide,
+    async forget(threadId) {
+      for (const map of [seen, asked, handles, knownIds]) map.delete(threadId);
+      await options.decisionStore.forget(threadId);
+    },
     async record(caller, threadId, handle) {
       const found = await conversations.get(threadId);
       if (found === undefined || found.principalId !== humanOf(caller.actor).id) return undefined;

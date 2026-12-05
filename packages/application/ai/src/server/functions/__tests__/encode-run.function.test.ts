@@ -57,10 +57,15 @@ describe(encodeRun, () => {
 
   it("keeps the ask_user limits and records the asks it passed", async () => {
     const asked = new Set<string>();
-    const step = askLimitStep({ maxPerTurn: 1, maxOptions: 3 }, asked);
-    expect(step.transform(ask("a1", 4))).toEqual([]);
+    const step = askLimitStep(
+      { maxPerTurn: 1, maxOptions: 3 },
+      asked,
+      "airun_1",
+      () => new Date(0),
+    );
+    expect(step.transform(ask("a1", 4))).toMatchObject([{ type: "data-run-event" }]);
     expect(step.transform(ask("a2"))).toHaveLength(1);
-    expect(step.transform(ask("a3"))).toEqual([]);
+    expect(step.transform(ask("a3"))).toMatchObject([{ type: "data-run-event" }]);
     expect([...asked]).toEqual(["a2"]);
   });
 });

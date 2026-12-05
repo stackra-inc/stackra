@@ -21,6 +21,12 @@ export interface AssistantServer {
   readonly accept: (socket: AssistantSocket, handshake: AssistantHandshake) => AssistantConnection;
 
   /**
+   * Drops this process's state for a thread (record handles, asks, repeated sends) and its decision bindings in the
+   * shared store; the host's erasure listener calls it for each erased thread on every instance.
+   */
+  readonly forget: (threadId: string) => Promise<void>;
+
+  /**
    * Presses a decision from another surface (an MCP elicitation, a channel button, a push action, a named approver's
    * own app): `undefined` when it was accepted and its run resumes, the refusal code otherwise. A socket's `decide`
    * comes here with the source `in_app`.

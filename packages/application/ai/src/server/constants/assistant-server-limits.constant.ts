@@ -16,6 +16,8 @@ export const ASSISTANT_SERVER_LIMITS = Object.freeze({
   inboundBytes: 128 * 1024,
   /** How many recent `clientId`s each thread remembers. */
   clientIds: 200,
+  /** How many threads' in-process state (handles, asks, repeated sends) a server keeps; the least recent go first. */
+  threads: 1000,
   /** How often an SSE stream gets a comment line, in milliseconds. */
   sseHeartbeatMs: 15_000,
 });

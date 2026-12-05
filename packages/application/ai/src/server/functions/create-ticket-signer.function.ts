@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `createTicketSigner(options, now)`, the sign-in ticket of ADR 0538's amendment: `mint` signs the caller and
  *          one thread (`null` for a new one) with an expiry 60 seconds out and a random nonce; `redeem` checks the
- *          signature, the expiry and the thread, then claims the nonce, so a ticket works once and a captured `hello`
- *          cannot be replayed.
+ *          signature, the expiry and the thread, then claims the nonce until the expiry plus a skew margin, so a ticket
+ *          works once and a captured `hello` cannot be replayed even by a server whose clock runs behind. A key id
+ *          (`kid`) lets a rotation keep verifying the previous key's tickets.
  * Boundary: Web Crypto HMAC SHA-256 only (isomorphic). A ticket is `v1.<payload>.<signature>`, both base64url; the
  *           payload is the caller, signed, not secret, and never logged. Any failure answers `undefined`, never why,
  *           so a probe learns nothing. The single-use claim is the host's `EdgeNonceStore.claim`.
@@ -25,7 +26,12 @@ interface TicketPayload {
   readonly e: number;
   /** The single-use nonce. */
   readonly n: string;
+  /** The id of the signing key. */
+  readonly k?: string;
 }
+
+/** How long a claimed nonce outlives the ticket's expiry, in seconds, to cover clock skew between servers. */
+const SKEW_SECONDS = 120;
 
 /** base64url of `bytes`, unpadded. */
 function encode(bytes: Uint8Array): string {
@@ -50,6 +56,10 @@ function decode(text: string): Uint8Array<ArrayBuffer> {
  */
 export function createTicketSigner(options: TicketOptions, now: () => Date): TicketSigner {
   const seconds = ASSISTANT_WIRE_LIMITS.ticketSeconds;
+  const keys = new Map<string, CryptoKey>([
+    ...(options.previous ?? []).map((each) => [each.kid, each.key] as const),
+    [options.kid ?? "", options.key],
+  ]);
   const sign = async (body: string): Promise<string> =>
     encode(
       new Uint8Array(
@@ -64,6 +74,7 @@ export function createTicketSigner(options: TicketOptions, now: () => Date): Tic
         t: threadId,
         e: now().getTime() + seconds * 1000,
         n: nonce,
+        ...(options.kid === undefined ? {} : { k: options.kid }),
       };
       const body = `v1.${encode(new TextEncoder().encode(JSON.stringify(payload)))}`;
       return `${body}.${await sign(body)}`;
@@ -75,9 +86,13 @@ export function createTicketSigner(options: TicketOptions, now: () => Date): Tic
         if (version !== "v1" || payloadText === undefined || signature === undefined)
           return undefined;
         if (rest.length > 0) return undefined;
+        // The key id is read before the signature is checked only to choose the key; nothing else is trusted yet.
+        const claimed = JSON.parse(new TextDecoder().decode(decode(payloadText))) as TicketPayload;
+        const key = keys.get(claimed.k ?? "");
+        if (key === undefined) return undefined;
         const isValid = await globalThis.crypto.subtle.verify(
           "HMAC",
-          options.key,
+          key,
           decode(signature),
           new TextEncoder().encode(`v1.${payloadText}`),
         );
@@ -86,7 +101,8 @@ export function createTicketSigner(options: TicketOptions, now: () => Date): Tic
         if (typeof payload.e !== "number" || payload.e <= now().getTime()) return undefined;
         if (payload.t !== threadId) return undefined;
         // Claimed last: a ticket for the wrong thread or a forged one never burns a real nonce.
-        if (!(await options.claim(`assistant-ticket:${payload.n}`, seconds))) return undefined;
+        const ttl = Math.ceil((payload.e - now().getTime()) / 1000) + SKEW_SECONDS;
+        if (!(await options.claim(`assistant-ticket:${payload.n}`, ttl))) return undefined;
         return payload.c;
       } catch {
         return undefined;

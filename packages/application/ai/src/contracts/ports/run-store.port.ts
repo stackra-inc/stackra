@@ -57,6 +57,9 @@ export abstract class RunStore extends Port {
   /** The run's tool calls, in order. */
   abstract toolCalls(runId: string): Promise<readonly ToolCallRecord[]>;
 
+  /** The conversation's runs parked on an approval, oldest first, so a reconnect can show their decisions again. */
+  abstract parked(conversationId: string): Promise<readonly RunRecord[]>;
+
   /** The run's approvals, in order of first record. */
   abstract approvals(runId: string): Promise<readonly RunApprovalRecord[]>;
 

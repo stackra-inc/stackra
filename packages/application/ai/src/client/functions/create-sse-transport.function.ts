@@ -8,6 +8,8 @@
  *          backoff; writes are refused unless the stream is open, and a POST that fails arrives as a local `refused`
  *          naming the message, so the widget never waits on a write that was lost. The stream request carries the
  *          minted ticket in a header (never the URL); the `hello` POST follows the server's first event, and every
+ *          refusal the server finds after the stream opened arrives as a data `refused` with a close code followed by
+ *          the stream's end, which counts exactly as that close code on a socket (4410 starts over); and every
  *          POST names the stream id `ready` gave. CRLF framing is read; an event over the cap is skipped by what its
  *          head shows, and a gap counts as a failed attempt.
  * Boundary: the same `TransportCore` as the socket transport, so ordering, de-duplication and refusals are one rule.
@@ -23,8 +25,14 @@ import { nextBackoffDelay } from "#client/functions/next-backoff-delay.function"
 import type { AssistantTransport } from "#client/types/assistant-transport.type";
 import type { SseTransportOptions } from "#client/types/sse-transport-options.type";
 import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
+import { Enum } from "@stackra/contracts";
+
 import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 import { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
+
+/** The close code a refusal stands for, `undefined` for a refusal that does not close. */
+const closeCodeOf = (code: AssistantRefusal): number | undefined =>
+  (Enum.meta(AssistantRefusal, code) as { readonly closeCode?: number }).closeCode;
 
 /** HTTP statuses of the stream request that are refusals, to the close code each stands for. */
 /** HTTP statuses of a failed write, to the refusal raised for it; any other failure is `write_failed`. */
@@ -134,6 +142,11 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
     });
     let isGap = false;
     let hasOpened = false;
+    // A closing refusal sent as data (found after the stream opened): the stream's end then means that close code.
+    let closing: number | undefined;
+    const unsubscribe = core.subscribe((message) => {
+      if (message.type === "refused") closing = closeCodeOf(message.code) ?? closing;
+    });
     try {
       const ticket = await mint();
       const response = await request(`${options.url}?${query.toString()}`, {
@@ -192,9 +205,20 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
       }
     } catch {
       // A network error, a failed mint or an abort; an abort by `detach` has already moved on.
+    } finally {
+      unsubscribe();
     }
     if (stream !== controller || isClosed) return;
     stream = null;
+    if (closing !== undefined) {
+      // The same rule as a socket's close code: 4410 starts the thread over at once, others close for good.
+      if (core.isRefusalClose(closing)) return;
+      if (closing === 4410) {
+        attempt = 0;
+        void open();
+        return;
+      }
+    }
     if (!hasOpened || isGap) core.attempt("failed");
     scheduleRetry();
   }

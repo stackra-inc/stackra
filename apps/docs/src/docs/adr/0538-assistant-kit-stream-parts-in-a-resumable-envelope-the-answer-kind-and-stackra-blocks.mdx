@@ -303,6 +303,33 @@ Recorded under the owner's order of 2026-12-04 ("apply all recommendations"), af
 - **Enforcement.** `turbo` rejects package cycles today; planned: a `validate-repository` check that `@stackra/ai`
   never depends on `@stackra/experience` or `@stackra/blocks`.
 
+## Amendment of 2026-12-05: the server module after its review
+
+Recorded under the owner's order of 2026-12-04 ("apply all recommendations"), after the independent review of phase 2
+lane B (STA-3318 to STA-3323). It adds server details decisions 11, 24 and 28 lacked.
+
+- **Refusals on SSE.** A refusal known when the stream opens is the stream request's HTTP status: 401
+  (`unauthenticated`), 403 (`forbidden`), 404 (`thread_not_found`), 410 (`replay_gone`, checked against `after`), 423
+  (`disabled`) and 429. A refusal found later is a data `refused` with a close code, after which the server ends the
+  stream; the client treats it exactly as that close code on a socket: 4410 starts the thread over and reloads the
+  history, the others close for good. A cookie stream's `GET` may come without `Origin` when `Sec-Fetch-Site` is
+  `same-origin`; its `POST`s always need an allowed `Origin`, and a ticket stream's random id is its capability.
+- **Decision bindings** (decision 24) live in the shared `DecisionStore` port, beside `RateLimitStore` and
+  `EdgeNonceStore`: any instance finds a binding, and an atomic `claim` makes the token single use across instances.
+  The lifetime runs from when the run parked. When a thread reconnects, the server re-issues the decision of each run
+  still parked (`RunStore.parked`), so a restart, an eviction or a replica never strands a waiting run.
+- **Who changes.** Only the asker may `change`; a named approver approves or rejects. A change is a new turn in the
+  asker's thread.
+- **Callers.** The thread's scope must be the caller's scope (`thread_not_found` otherwise); the host runs `receive`
+  inside the caller's tenant session. `revalidate` re-checks the caller at `hello` and before writes, closing with
+  4401 when the session is gone. `configFor` resolves the effective configuration per caller.
+- **Tickets** carry a key id for rotation; the nonce is claimed until the expiry plus a skew margin; a ticket
+  connection's later `hello` may not open another thread.
+- **Erasure** reaches the bound `ThreadStore` and the shared `DecisionStore`; each instance's `AssistantServer.forget`
+  and each Durable Object's own `forget` are the host's fan-out.
+- **Ports.** `@stackra/ai/server` also adds `ThreadStore` (the envelope log) and `DecisionStore`. `FileStore` comes
+  with the attachments of phase 3.
+
 ## Supersedes and sources
 
 `Supersedes: none`. Amends

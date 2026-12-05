@@ -5,7 +5,8 @@
  *          steps in order, refuses whatever the wire contract would refuse, and publishes the rest, one after another,
  *          so each becomes the thread's next `chunk` message with its `seq`.
  * Boundary: no `seq` is made here: `publish` stores first (the `ThreadStore` numbers it) and broadcasts after. A chunk
- *           the wire schema refuses is dropped and counted, never sent: the client would skip it and show an error.
+ *           the wire schema refuses is counted and never sent; what `dropped` gives stands in for it, so no part is
+ *           dropped silently.
  *           A stream that fails part way stops reading; what was published stays published.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 10, 11, 12 and 28).
@@ -41,13 +42,20 @@ export async function encodeRun(
   stream: ReadableStream<UIMessageChunk> | Iterable<UIMessageChunk>,
   steps: readonly ChunkStep[],
   publish: (chunk: UIMessageChunk) => Promise<unknown>,
+  dropped: () => readonly UIMessageChunk[] = () => [],
 ): Promise<RunEncoding> {
   let published = 0;
-  let dropped = 0;
+  let refused = 0;
   const send = async (chunks: readonly UIMessageChunk[]): Promise<void> => {
     for (const chunk of chunks) {
       if (!ASSISTANT_CHUNK_SCHEMA.safeParse(chunk).success) {
-        dropped += 1;
+        refused += 1;
+        // Never silent: what stands in for the refused chunk (a `part_not_shown` run event) is sent instead.
+        for (const stand of dropped())
+          if (ASSISTANT_CHUNK_SCHEMA.safeParse(stand).success) {
+            await publish(stand);
+            published += 1;
+          }
         continue;
       }
       await publish(chunk);
@@ -70,5 +78,5 @@ export async function encodeRun(
   // Each step's closing chunks go through the steps after it.
   for (const [index, step] of steps.entries())
     if (step.flush !== undefined) await send(await through(await step.flush(), steps, index + 1));
-  return { published, dropped };
+  return { published, dropped: refused };
 }

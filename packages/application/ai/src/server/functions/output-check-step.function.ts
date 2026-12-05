@@ -4,7 +4,8 @@
  *          `foreign_ids` hides every record id the run did not read for the person (not in its tool outputs, not on the
  *          page), `special_words` hides the market pack's words; with either check on, a text part's deltas are held
  *          until its end, so an id or word split across deltas is still found, and the checked text goes out as one
- *          delta. Hidden reasoning (`models.reasoning: hidden`) is dropped.
+ *          delta. A tool call's arguments (its `tool-input-available`; the raw input deltas are dropped) and error
+ *          texts get the same checks. Hidden reasoning (`models.reasoning: hidden`) is dropped.
  * Boundary: one step per run. `pii` is the runtime's guardrail layers' (`AgentRuntime` runs them on the settled
  *           answer); this step adds no second PII pass. A hidden id becomes `[id]`, a hidden word `[…]`; nothing is
  *           logged. Tool outputs are read only to learn the ids the person may see.
@@ -59,6 +60,14 @@ export function outputCheckStep(options: OutputCheckOptions): ChunkStep {
         return [chunk];
       }
       if (!checksIds && !checksWords) return [chunk];
+      // What the model wrote outside text (tool arguments) and error texts get the same checks.
+      if (chunk.type === "tool-input-available")
+        return [
+          { ...chunk, input: JSON.parse(clean(JSON.stringify(chunk.input ?? null))) as unknown },
+        ];
+      if (chunk.type === "error" || chunk.type === "tool-output-error")
+        return [{ ...chunk, errorText: clean(chunk.errorText) }];
+      if (chunk.type === "tool-input-delta") return [];
       if (chunk.type === "text-start") {
         held.set(chunk.id, "");
         return [chunk];

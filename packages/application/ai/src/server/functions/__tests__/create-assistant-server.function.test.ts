@@ -142,9 +142,10 @@ describe("createAssistantServer", () => {
       ...CONFIG,
       server: {
         ...CONFIG.server,
-        limits: { ...CONFIG.server.limits, rate: { perPersonPerMinute: 2, perTenantPerHour: 0 } },
+        limits: { ...CONFIG.server.limits, rate: { perPersonPerMinute: 3, perTenantPerHour: 0 } },
       },
     };
+    // Opening the thread takes the first token, so the third write is the one refused.
     const { server } = await serverOf([streamedText("A"), streamedText("B")], { config: limited });
     const { socket, send: write } = cookieSocket(server);
     await write(hello);

@@ -85,6 +85,7 @@ describe("@stackra/ai", () => {
       "InjectionGuardrailDriver",
       "InjectionGuardrailOptions",
       "MemoryConversationStoreDriver",
+      "MemoryDecisionStoreDriver",
       "MemoryPageReaderDriver",
       "MemoryRunStoreDriver",
       "MemoryThreadStoreDriver",
