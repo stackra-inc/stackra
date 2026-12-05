@@ -82,6 +82,23 @@ package built and no database. The spike installs it in an isolated container, r
 `experimentalAssembleRuntimeFolder` from `@stackra/gen/node` over both members and runs the engine in
 `.stackra/runtime/`; the report is `stackra-example/reports/stackra-runtime-spike-2026-12-05.md`.
 
+## The Compose self-host fixture
+
+`compose-self-host/` is not in the runner's `FIXTURES` table either. It is the app of the Compose proof (STA-3273, loop
+1 step 10; ADR 0091, amendment of 2026-12-05 "the build folder"; ADR 0179, amendment of 2026-12-05). It starts from the
+spike's app and adds four things:
+
+- a root runway on the `compose` preset;
+- a signed-in route (`GET /catalogue/me`, behind a gateway check signed with `STACKRA_AUTH_SIGNING_KEY`, which the
+  catalogue's runway declares);
+- the `channels` database, with one migration, which the subscriber writes each delivered item into;
+- the probe routes, and the in-process scheduler a self-hosted image needs (`app.cron` in the stand-in server entry,
+  started by `STACKRA_SCHEDULER=in-process`).
+
+The proof copies the input without the `.golden` suffixes and exports it with `experimentalExportBuildFolder`. Then
+`stackra runway compose build|render|secrets|up` runs it on one Docker host. The report is
+`stackra-example/reports/compose-self-host-2026-12-05.md`.
+
 ## Refresh the expected output
 
 On ci-box only (nothing runs on the Mac), from the repository root:

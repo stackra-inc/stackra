@@ -1,0 +1,181 @@
+/**
+ * Stackra file contract:
+ * Purpose: `scanBuildFacts(files, group, engine)`, the build facts of one planned build folder (loop 1 step 10,
+ *          STA-3273): the services (`new Service("…")` in `services/<service>/encore.service.ts`), each database
+ *          (`new SQLDatabase("…", { migrations: "./…" })`, its folder resolved from the declaring file), each topic
+ *          (`new Topic…("…")`) with the subscriptions to it (`new Subscription(<topic>, "…")`, the topic found by the
+ *          exported name it is bound to), each cron (`new CronJob("…")`) and each secret the code reads
+ *          (`secret("…")`). Runway deploys from these facts without reading the code: a database it creates and
+ *          migrates, a topic it routes, a secret it maps.
+ * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
+ *           subscription's topic must be an exported binding of one `new Topic`. It refuses, so the export writes
+ *           nothing: a subscription whose topic it cannot find (`build_topic_unresolved`), and one name declared twice
+ *           (`build_name_taken`). Only the engine files under `services/` are scanned; the copied sources under `src/`
+ *           hold no resource declaration in the shape gen writes. Codes and messages name no engine vendor (A48).
+ * Runtime: isomorphic
+ * Governing contract: ADR 0352 (gen is Runway's build step); ADR 0091 (amendments of 2026-12-05); loop 1 plan, step 10.
+ */
+import { RUNTIME_SERVICES_DIR } from "#core/constants/runtime-services-dir.constant";
+import type { BuildCron } from "#core/types/build-cron.type";
+import type { BuildDatabase } from "#core/types/build-database.type";
+import type { BuildFolderFacts } from "#core/types/build-folder-facts.type";
+import type { GenError } from "#core/types/gen-error.type";
+import type { GeneratedFile } from "#core/types/generated-file.type";
+
+/** `new Service("name")`. */
+const SERVICE = /new\s+Service\(\s*["']([^"']+)["']/g;
+
+/** `new SQLDatabase("name"` with an optional `migrations: "./folder"` in the same call's options. */
+const DATABASE =
+  /new\s+SQLDatabase\(\s*["']([^"']+)["']\s*(?:,\s*\{[^}]*?migrations:\s*["']([^"']+)["'])?/g;
+
+/** `export const binding = new Topic<…>("name"` (the type argument is optional). */
+const TOPIC = /(?:export\s+const\s+(\w+)\s*=\s*)?new\s+Topic\s*(?:<[^>]*>)?\(\s*["']([^"']+)["']/g;
+
+/** `new Subscription(binding, "name"`. */
+const SUBSCRIPTION = /new\s+Subscription\(\s*(\w+)\s*,\s*["']([^"']+)["']/g;
+
+/** `new CronJob("name"`. */
+const CRON = /new\s+CronJob\(\s*["']([^"']+)["']/g;
+
+/** `secret("NAME")`. */
+const SECRET = /\bsecret\(\s*["']([^"']+)["']\s*\)/g;
+
+/** A refusal of the build folder's facts. */
+function refusal(
+  code: string,
+  file: string,
+  subject: string,
+  message: string,
+  fix: string,
+): GenError {
+  return { code, file, line: 0, column: 0, subject, message, fix };
+}
+
+/** Folds `.` and `..` out of a `/`-separated path. */
+function normalize(path: string): string {
+  const out: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") out.pop();
+    else out.push(segment);
+  }
+  return out.join("/");
+}
+
+/** Text order, for stable facts. */
+function byText(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/**
+ * The facts of a planned build folder.
+ *
+ * @param files - the planned files of the build folder (`planRuntimeFolder`'s), paths relative to its root.
+ * @param group - the topology group the folder builds (`app`).
+ * @param engine - the exact engine version the folder pins.
+ * @returns the facts (without the migrate command, which the exporter adds) and the refusals.
+ * @example
+ * scanBuildFacts(plan.files, "app", "1.58.10").facts.databases;
+ * // [{ name: "channels", service: "channels", migrations: "services/channels/migrations" }]
+ */
+export function scanBuildFacts(
+  files: readonly GeneratedFile[],
+  group: string,
+  engine: string,
+): { readonly facts: BuildFolderFacts; readonly errors: readonly GenError[] } {
+  const errors: GenError[] = [];
+  const services = new Set<string>();
+  const databases = new Map<string, BuildDatabase>();
+  const topics = new Map<string, Set<string>>();
+  const bindings = new Map<string, string>();
+  const subscriptions: { binding: string; name: string; file: string }[] = [];
+  const crons = new Map<string, BuildCron>();
+  const secrets = new Set<string>();
+  const seen = new Map<string, string>();
+
+  /** Records `kind`'s `name` once; a second declaration is refused. */
+  const claim = (kind: string, name: string, file: string): boolean => {
+    const key = `${kind}:${name}`;
+    const first = seen.get(key);
+    if (first === undefined) {
+      seen.set(key, file);
+      return true;
+    }
+    errors.push(
+      refusal(
+        "build_name_taken",
+        file,
+        name,
+        `The ${kind} ${name} is declared in ${first} and again in ${file}.`,
+        `Give each ${kind} one declaration: ${kind} names are app-wide in one image.`,
+      ),
+    );
+    return false;
+  };
+
+  for (const file of files) {
+    if (!file.path.startsWith(`${RUNTIME_SERVICES_DIR}/`) || !/\.[cm]?[jt]sx?$/.test(file.path))
+      continue;
+    const service = file.path.split("/")[1] ?? "";
+    const folder = file.path.slice(0, file.path.lastIndexOf("/"));
+    const text = file.content;
+    for (const [, name] of text.matchAll(SERVICE)) if (name !== undefined) services.add(name);
+    for (const [, name, migrations] of text.matchAll(DATABASE)) {
+      if (name === undefined || !claim("database", name, file.path)) continue;
+      databases.set(name, {
+        name,
+        service,
+        ...(migrations === undefined ? {} : { migrations: normalize(`${folder}/${migrations}`) }),
+      });
+    }
+    for (const [, binding, name] of text.matchAll(TOPIC)) {
+      if (name === undefined || !claim("topic", name, file.path)) continue;
+      topics.set(name, new Set());
+      if (binding !== undefined) bindings.set(binding, name);
+    }
+    for (const [, binding, name] of text.matchAll(SUBSCRIPTION))
+      if (binding !== undefined && name !== undefined && claim("subscription", name, file.path))
+        subscriptions.push({ binding, name, file: file.path });
+    for (const [, name] of text.matchAll(CRON))
+      if (name !== undefined && claim("cron job", name, file.path))
+        crons.set(name, { name, service });
+    for (const [, name] of text.matchAll(SECRET)) if (name !== undefined) secrets.add(name);
+  }
+
+  for (const { binding, name, file } of subscriptions) {
+    const topic = bindings.get(binding);
+    if (topic === undefined) {
+      errors.push(
+        refusal(
+          "build_topic_unresolved",
+          file,
+          name,
+          `The subscription ${name} subscribes to ${binding}, which no exported topic declaration names.`,
+          "Subscribe to a topic bound as `export const <name> = new Topic(…)`, as gen writes it.",
+        ),
+      );
+      continue;
+    }
+    topics.get(topic)?.add(name);
+  }
+
+  const sortedNames = <T extends { name: string }>(values: Iterable<T>): T[] =>
+    [...values].toSorted((a, b) => byText(a.name, b.name));
+  return {
+    facts: {
+      version: 1,
+      group,
+      engine,
+      services: [...services].toSorted(byText),
+      databases: sortedNames(databases.values()),
+      topics: [...topics.entries()]
+        .map(([name, subs]) => ({ name, subscriptions: [...subs].toSorted(byText) }))
+        .toSorted((a, b) => byText(a.name, b.name)),
+      crons: sortedNames(crons.values()),
+      secrets: [...secrets].toSorted(byText),
+    },
+    errors,
+  };
+}

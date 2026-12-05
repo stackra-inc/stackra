@@ -1,0 +1,5 @@
+# Compose self-host proof fixture (STA-3273): the channels member's runway (ADR 0296 decision 1).
+# Purpose: a service member with no secret of its own; its database credentials are Runway's (the app role).
+# Boundary: names only (ADR 0173).
+version: 3
+environments: {}

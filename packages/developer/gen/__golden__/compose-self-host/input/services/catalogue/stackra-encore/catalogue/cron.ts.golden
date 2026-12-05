@@ -1,0 +1,34 @@
+/**
+ * Compose self-host proof fixture (STA-3273), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the one cron: every minute it publishes an item, which the channels service receives and stores.
+ * Boundary: the endpoint is internal, as gen writes cron endpoints. Two schedulers can fire it and never both: the
+ *           engine's own (`CronJob`, which only a managed cloud fires; a self-hosted image fires none) and the
+ *           in-process one of the server entry (`app.cron`, which starts only under `STACKRA_SCHEDULER=in-process`,
+ *           the variable Runway's Compose file sets).
+ */
+import { api } from "encore.dev/api";
+import { CronJob } from "encore.dev/cron";
+
+import { app } from "../../.stackra/entry/server";
+import { buildItem } from "../../src/modules/catalogue/publish-item";
+import { itemPublished } from "./events";
+
+/** The in-process scheduler's schedule; the engine's parser needs the literal in `CronJob`, so keep the two equal. */
+const EVERY_MINUTE = "* * * * *";
+
+export const publishTick = api({ expose: false }, async (): Promise<{ id: string }> => {
+  return app.handlers.run(async () => {
+    const item = buildItem(`tick-${Date.now()}`);
+    await itemPublished.publish({ ...item, via: "cron" });
+    return { id: item.id };
+  });
+});
+
+export const publishTickJob = new CronJob("catalogue-publish-tick", {
+  title: "Publish a catalogue item",
+  schedule: "* * * * *",
+  endpoint: publishTick,
+});
+
+// The self-hosted path: the server entry's in-process timer calls the same endpoint on the same schedule.
+app.cron("catalogue-publish-tick", EVERY_MINUTE, () => publishTick());
