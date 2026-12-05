@@ -117,6 +117,11 @@ describe("planBuildFolder", () => {
     expect(JSON.parse(body(plan, "stackra-build.json"))).toEqual(expected);
     expect(body(plan, "stackra-migrate.mjs")).toContain("schema_migrations_history");
     expect(body(plan, "stackra-migrate.mjs")).toContain("stackra:timeout=");
+    // the app role gets the migration role's rights, the system functions' EXECUTE through the system-access role
+    expect(body(plan, "stackra-migrate.mjs")).toContain("async function mirrorRights(client)");
+    expect(body(plan, "stackra-migrate.mjs")).toContain(
+      "has_table_privilege(current_user, r.t, p)",
+    );
     expect(body(plan, "services/channels/migrations/1_items.up.sql")).toContain(
       "CREATE TABLE items",
     );
