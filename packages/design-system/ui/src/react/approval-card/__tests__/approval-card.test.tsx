@@ -190,7 +190,7 @@ describe("ApprovalCard (web)", () => {
     expect(screen.getByText("This can't be undone.")).toBeTruthy();
   });
 
-  it("keeps the note in its own direction right to left", () => {
+  it("writes the note in the page's direction right to left", () => {
     render(
       <I18nProvider locale="ar">
         <ApprovalCard
@@ -203,6 +203,7 @@ describe("ApprovalCard (web)", () => {
       </I18nProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(screen.getByRole("textbox").getAttribute("dir")).toBe("auto");
+    // No dir of its own: a note that starts with a number or a Latin word keeps the page's right-to-left direction.
+    expect(screen.getByRole("textbox").hasAttribute("dir")).toBe(false);
   });
 });

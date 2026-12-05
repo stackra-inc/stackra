@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: proves the web TextArea is a multi-line textbox named by its label with its description and error tied to
  *          it, shows the lines asked for, keeps the required, disabled and read-only states, reports each change as a
- *          string, takes the variant and the full-width default, passes unknown props through, writes in the
- *          direction of its own text (`dir="auto"`), and refuses `type`, `fullWidth` and `children`.
+ *          string, takes the variant and the full-width default, passes unknown props through, takes the page's
+ *          direction unless the caller sets `dir` (an Arabic note starting with a number stays right to left), and
+ *          refuses `type`, `fullWidth` and `children`.
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes and attributes are checked,
  *           not looks.
  * Runtime: browser
@@ -13,15 +14,33 @@
 // @covers sta-350:FR-066 sta-350:FR-067
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
+import { I18nProvider } from "react-aria-components";
 
 import type { TextAreaContractProps } from "#contracts/types/text-area-contract-props.type";
 import { TextArea } from "#react/text-area/text-area";
 import type { TextAreaProps } from "#react/text-area/text-area.props";
 
 describe("TextArea (web)", () => {
-  it("writes in the direction of its own text", () => {
-    render(<TextArea label="Note" />);
+  it("takes the page's direction by default, and the caller's dir when set", () => {
+    const { rerender } = render(<TextArea label="Note" />);
+    expect(screen.getByRole("textbox", { name: "Note" }).hasAttribute("dir")).toBe(false);
+    rerender(<TextArea label="Note" dir="auto" />);
     expect(screen.getByRole("textbox", { name: "Note" }).getAttribute("dir")).toBe("auto");
+  });
+
+  it("keeps an Arabic note that starts with a number right to left in an Arabic page", () => {
+    render(
+      <I18nProvider locale="ar">
+        <div dir="rtl">
+          <TextArea label="ملاحظة" defaultValue="1042 لم يصل" />
+        </div>
+      </I18nProvider>,
+    );
+    const area = screen.getByRole("textbox", { name: "ملاحظة" });
+    // No dir of its own: the area inherits the page's rtl, so a leading number never flips the field to ltr.
+    expect(area.hasAttribute("dir")).toBe(false);
+    expect(area.closest("[dir]")?.getAttribute("dir")).toBe("rtl");
+    expect((area as HTMLTextAreaElement).value).toBe("1042 لم يصل");
   });
 
   it("is a textarea named by its label, with the description tied to it", () => {

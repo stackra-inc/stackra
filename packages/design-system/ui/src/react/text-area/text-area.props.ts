@@ -16,4 +16,14 @@ import type { TextAreaContractProps } from "#contracts/types/text-area-contract-
  * and `type` because an area has no kind of text.
  */
 export type TextAreaProps = TextAreaContractProps &
-  Omit<TextFieldRootProps, keyof TextAreaContractProps | "children" | "fullWidth" | "type">;
+  Omit<
+    TextFieldRootProps,
+    keyof TextAreaContractProps | "children" | "fullWidth" | "type" | "dir"
+  > & {
+    /**
+     * The direction of the area's own text. Left out (the default), the area takes the page's direction, as it always
+     * has. `auto` follows the first strong letter, for free text in any language; note that a line starting with a
+     * Latin word ("PO-1042 لم يصل") then reads left to right. `ltr` or `rtl` fix it.
+     */
+    readonly dir?: "auto" | "ltr" | "rtl" | undefined;
+  };
