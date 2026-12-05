@@ -17,13 +17,23 @@
  *          assistive technology), opens with Enter, Space or the arrow keys and closes with Escape back onto itself
  *          (React Aria's menu). Logical order and HeroUI's `rtl:rotate-180` separator mirror the trail right to left;
  *          no physical side is written. The width is the window's (`useMediaQuery`), so the server and a runtime
- *          without `matchMedia` draw the full trail.
+ *          without `matchMedia` draw the full trail. When the window crosses the threshold while focus is on a step that
+ *          goes (or in the open menu), focus moves to the "show more" button on collapse and to the first step that
+ *          was hidden on expand, never to the page's body (review L4).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0313; ADR 0165 (HeroUI v3 on web); owner
  *          decision 6 of STA-350 (thin wrappers); STA-3298 (the collapsed form); ADR 0060 (right-to-left); WCAG 2.2
  *          SC 1.4.10, 2.1.1, 2.4.3 and 2.4.8.
  */
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Breadcrumbs as HeroBreadcrumbs } from "@heroui/react";
 
 import { omitUndefined } from "#core/functions/omit-undefined.function";
@@ -107,6 +117,60 @@ export function Breadcrumbs({
     items.length >= FEWEST_TO_COLLAPSE &&
     (collapse === "always" || (collapse === "narrow" && isNarrow));
 
+  // Where focus was when the trail changes form (review L4): inside the trail, or in the overflow menu's popover.
+  const nav = useRef<HTMLElement>(null);
+  const hadFocus = useRef(false);
+  const menuOpen = useRef(false);
+  const wasCollapsed = useRef(isCollapsed);
+  // Focus inside the trail is tracked with native listeners, since a node that unmounts takes focus with it.
+  useEffect(() => {
+    const root = nav.current;
+    if (root === null) return;
+    const enter = () => {
+      hadFocus.current = true;
+    };
+    const leave = (event: FocusEvent) => {
+      const next = event.relatedTarget as Node | null;
+      if (root.contains(next)) return;
+      if (next !== null) {
+        hadFocus.current = false;
+        return;
+      }
+      // Focus went nowhere: a click on the page (the step is still there) clears it after this task; a step removed
+      // by the form change (some browsers blur it) keeps it, and the layout effect has run by then.
+      const left = event.target as Node;
+      setTimeout(() => {
+        if (left.isConnected) hadFocus.current = false;
+      }, 0);
+    };
+    root.addEventListener("focusin", enter);
+    root.addEventListener("focusout", leave);
+    return () => {
+      root.removeEventListener("focusin", enter);
+      root.removeEventListener("focusout", leave);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (wasCollapsed.current === isCollapsed) return;
+    wasCollapsed.current = isCollapsed;
+    const root = nav.current;
+    const lost = hadFocus.current || menuOpen.current;
+    menuOpen.current = false;
+    if (root === null || !lost) return;
+    // React Aria draws the trail's items in a pass after this commit, so the new form is looked up a task later.
+    const timer = setTimeout(() => {
+      // Focus that stayed on a step that is still drawn is left alone; only focus whose node went is moved.
+      if (root.contains(document.activeElement)) return;
+      const focusable = [...root.querySelectorAll<HTMLElement>("a[href], [role='link'], button")];
+      // Collapsed: the "show more" button, which now holds the hidden steps. Expanded: the first step that was hidden.
+      const target = isCollapsed
+        ? root.querySelector<HTMLElement>("[data-slot='breadcrumbs-more']")
+        : (focusable[1] ?? focusable[0]);
+      target?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [isCollapsed]);
+
   /** One step; the last is the current page, given no link. */
   const step = (item: BreadcrumbItem, index: number) => (
     // A key only, no `id`: HeroUI spreads an item's props onto its link, so an `id` would become a DOM id.
@@ -127,8 +191,13 @@ export function Breadcrumbs({
       {/* A function child: HeroUI draws it as it is, with no link around the button and no separator of its own. */}
       {() => (
         <>
-          <Dropdown>
+          <Dropdown
+            onOpenChange={(isOpen: boolean) => {
+              menuOpen.current = isOpen;
+            }}
+          >
             <Dropdown.Trigger
+              data-slot="breadcrumbs-more"
               aria-label={t(UI_KEYS.ui.breadcrumbs.more)}
               className="breadcrumbs__link px-1 outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
@@ -154,7 +223,7 @@ export function Breadcrumbs({
   const first = items[0];
   const last = items.at(-1);
   return (
-    <nav aria-label={label} {...(isCollapsed ? { "data-collapsed": "" } : {})}>
+    <nav ref={nav} aria-label={label} {...(isCollapsed ? { "data-collapsed": "" } : {})}>
       <HeroBreadcrumbs
         {...rest}
         {...(separator === undefined ? {} : { separator })}

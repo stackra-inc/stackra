@@ -6,7 +6,8 @@
  *          alert for `last_owner_refused` and `external_role_not_allowed`, invites through the dialog and reports
  *          it, validates the invite through its schema handle and not the browser (STA-3298): an empty email shows the
  *          host's `required` words and a malformed one its `emailInvalid` words on the field, marked invalid, with no
- *          call made, and a server's `input_invalid` refusal puts its message on the field; revokes a pending
+ *          call made, and a server's `input_invalid` refusal puts its message on the field, or in the alert when it
+ *          names no field the dialog shows (`{}`, a hidden `kind`, review M2); revokes a pending
  *          invitation, and keeps a name in its own direction under `dir="rtl"`.
  * Boundary: unit tier, jsdom, the real @stackra/ui components and the `MemoryTenantMembersDriver` of `./testing`
  *           bound in a container. jsdom has no IntersectionObserver nor layout, which the tables' load-more sentinel
@@ -312,6 +313,35 @@ describe("MembersPage (web)", () => {
     });
     expect(await within(dialog).findByText("This address cannot be invited.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["an empty fieldErrors", {}, false],
+    ["a refused kind while the kind field is hidden", { kind: "Not allowed." }, false],
+  ])("shows the alert for %s, so the refusal never vanishes", async (_, fieldErrors, external) => {
+    const { driver, wrap } = await setUp();
+    vi.spyOn(driver, "invite").mockRejectedValueOnce(
+      Object.assign(new Error("input_invalid"), { code: "input_invalid", fieldErrors }),
+    );
+    render(
+      wrap(
+        <MembersPage
+          roles={ROLES}
+          allowExternal={external}
+          inviteRoles={["staff"]}
+          labels={LABELS}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Email/ }), {
+      target: { value: "linus@example.com" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    });
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(LABELS.failed);
   });
 
   it("revokes a pending invitation", async () => {

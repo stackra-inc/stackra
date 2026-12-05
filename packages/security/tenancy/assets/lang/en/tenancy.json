@@ -1,5 +1,17 @@
 {
   "levels": {
     "tenant": "Tenant"
+  },
+  "forms": {
+    "email_required": "Enter an email address",
+    "email_invalid": "Enter a valid email address",
+    "role_required": "Choose a role",
+    "role_too_long": "Choose a role from the list",
+    "name_required": "Enter the organisation's name",
+    "too_long": "Use at most 200 characters",
+    "locale_required": "Enter a language",
+    "locale_invalid": "Enter a language tag such as en or ar-SA",
+    "time_zone_required": "Enter a time zone",
+    "time_zone_invalid": "Enter a time zone such as Asia/Riyadh"
   }
 }

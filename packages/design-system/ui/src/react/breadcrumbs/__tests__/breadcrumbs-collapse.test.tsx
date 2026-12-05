@@ -6,8 +6,9 @@
  *          window when it changes; the collapsed trail keeps the first step, a "show more" button named by the `ui`
  *          catalogue, and the current page, in that DOM order, so the tab order is the reading order; the button opens
  *          its menu from the keyboard with the hidden steps as named links, a step with `onPress` is pressed from it,
- *          and Escape closes it back onto the button; under `dir="rtl"` the order stays logical and the separator
- *          carries HeroUI's mirroring class.
+ *          and Escape closes it back onto the button; when the window crosses the threshold under a focused step that
+ *          goes, focus moves to the button or the first hidden step (review L4), and stays on a step that stays; under
+ *          `dir="rtl"` the order stays logical and the separator carries HeroUI's mirroring class.
  * Boundary: jsdom with real HeroUI and React Aria; jsdom has no `matchMedia`, so a stand-in answers the queries and
  *           reports changes, and it has no layout, so `scrollTo` is stubbed for the menu. Classes and attributes are
  *           checked, not looks.
@@ -147,6 +148,34 @@ describe("Breadcrumbs collapsed form (web)", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
     // React Aria hands focus back once the popover has gone, a frame after Escape.
     await waitFor(() => expect(document.activeElement).toBe(more));
+  });
+
+  it("moves focus to the button when the trail collapses under a focused middle step", async () => {
+    render(<Breadcrumbs items={TRAIL} />);
+    const team = screen.getByRole("link", { name: "Team" });
+    act(() => team.focus());
+    resize(600);
+    // React Aria draws the new form a pass later; focus follows once it is there.
+    await waitFor(() => expect(document.activeElement).toBe(moreButton()));
+  });
+
+  it("moves focus to the first hidden step when the trail expands under the focused button", async () => {
+    width = 600;
+    render(<Breadcrumbs items={TRAIL} />);
+    act(() => (moreButton() as HTMLElement).focus());
+    resize(1000);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("link", { name: "Settings" })),
+    );
+  });
+
+  it("leaves focus alone when it is on a step that stays", async () => {
+    render(<Breadcrumbs items={TRAIL} />);
+    const home = screen.getByRole("link", { name: "Home" });
+    act(() => home.focus());
+    resize(600);
+    await waitFor(() => expect(moreButton()).toBeTruthy());
+    expect(document.activeElement).toBe(home);
   });
 
   it("presses a hidden step that has only onPress", async () => {

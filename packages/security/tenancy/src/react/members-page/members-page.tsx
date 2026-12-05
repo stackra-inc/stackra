@@ -5,7 +5,9 @@
  *          each pending one, and an invite dialog (email, role, and kind when outside members are allowed) validated
  *          through a schema handle (`useSchemaForm(TenantInviteInput)`): an empty or malformed email and an empty role
  *          are refused on the field before any call, in the host's words (`labels.required`, `labels.emailInvalid`)
- *          when it gives them, and a server's `input_invalid` refusal puts its `fieldErrors` on the fields.
+ *          when it gives them (the schema's `tenancy::forms.*` words in the active language otherwise), and a server's
+ *          `input_invalid` refusal puts its `fieldErrors` on the fields the dialog shows, else the alert (review M2,
+ *          L7).
  * Boundary: composition of @stackra/ui (PageHeader, Table, Select, Button, StatusBadge, Modal, Form, TextField,
  *           AlertDialog, Alert, ErrorState) over the container's `TenantMembers` port. The form validates through ARIA
  *           (the `Form` default), never the browser's own checks, so every message is the page's and is announced. Both tables page by the port's
@@ -44,6 +46,7 @@ import type { TenantMember } from "#contracts/types/tenant-member.type";
 import type { MembersPageProps } from "#react/members-page/members-page.props";
 // Shared by both kit forms: a refused field's message, and the fields a server's refusal names.
 import { fieldMessageOf } from "#react/functions/field-message-of.function";
+import { useTenancyText } from "#react/hooks/use-tenancy-text";
 import { refusedFieldsOf } from "#react/functions/refused-fields-of.function";
 
 /** One page of a cursor list. */
@@ -148,6 +151,8 @@ export function MembersPage({
   // The invite form: its values, its checks (`TenantInviteInput`) and its field errors live in the schema handle.
   const inviteStart = { email: "", role: inviteChoices[0]?.id ?? "", kind: "internal" as const };
   const form = useSchemaForm(TenantInviteInput, { defaultValues: inviteStart });
+  // The schema's messages are `tenancy::` keys, shown in the active language when the host gives no words.
+  const tt = useTenancyText();
   const [isSending, setSending] = useState(false);
   const [inviteFailure, setInviteFailure] = useState<string | null>(null);
 
@@ -189,6 +194,11 @@ export function MembersPage({
       );
     });
 
+  /** The invite fields the dialog draws, so a server's field refusal lands only where it can be seen. */
+  const inviteFields: readonly string[] = allowExternal
+    ? ["email", "role", "kind"]
+    : ["email", "role"];
+
   /** Sends a checked invite: `handleSubmit` calls it only when every field holds. */
   const invite = async (values: TenantInviteInput) => {
     setSending(true);
@@ -206,9 +216,12 @@ export function MembersPage({
     } catch (error) {
       // A server's field refusals go on their fields, where the person fixes them; anything else is an alert.
       const refused = refusedFieldsOf(error);
-      if (refused === undefined) setInviteFailure(failureOf(error, labels));
+      // Only a field the dialog shows can carry an error; a refusal naming none (`{}`, a hidden `kind`, another
+      // path) falls back to the alert, so it never vanishes.
+      const shown = Object.entries(refused ?? {}).filter(([path]) => inviteFields.includes(path));
+      if (shown.length === 0) setInviteFailure(failureOf(error, labels));
       else
-        for (const [path, message] of Object.entries(refused))
+        for (const [path, message] of shown)
           form.setError(path as keyof TenantInviteInput, { type: "server", message });
     } finally {
       setSending(false);
@@ -220,10 +233,12 @@ export function MembersPage({
    * (`labels.required`) or a malformed one (`invalid`), else the schema's own fallback.
    */
   const errorOf = (name: keyof TenantInviteInput, invalid?: string): string | undefined =>
-    fieldMessageOf(form.formState.errors[name], form.getValues(name), {
-      required: labels.required,
-      invalid,
-    });
+    fieldMessageOf(
+      form.formState.errors[name],
+      form.getValues(name),
+      { required: labels.required, invalid },
+      tt,
+    );
 
   const memberRows = members.items.map((member) => ({ ...member, id: member.membershipId }));
   const memberColumns = [
@@ -376,6 +391,7 @@ export function MembersPage({
                 onChange={(next) =>
                   form.field("kind").onChange?.(next === "external" ? "external" : "internal")
                 }
+                errorMessage={errorOf("kind")}
               />
             )}
           </Modal.Body>

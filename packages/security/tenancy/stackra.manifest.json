@@ -838,6 +838,10 @@
     }
   ],
   "schemas": {
+    "tenancy.TenantMemberKind": {
+      "type": "string",
+      "enum": ["internal", "external"]
+    },
     "tenancy.RevokedCopy": {
       "type": "string",
       "enum": ["keep", "delete"]
@@ -860,8 +864,9 @@
       "properties": {
         "email": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 254
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
         },
         "role": {
           "type": "string",
@@ -869,7 +874,7 @@
           "maxLength": 64
         },
         "kind": {
-          "description": "@Field(zod): described by its zod schema"
+          "$ref": "#/schemas/tenancy.TenantMemberKind"
         }
       }
     },

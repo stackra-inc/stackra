@@ -1,5 +1,17 @@
 {
   "levels": {
     "tenant": "المستأجر"
+  },
+  "forms": {
+    "email_required": "أدخل عنوان البريد الإلكتروني",
+    "email_invalid": "أدخل عنوان بريد إلكتروني صحيحًا",
+    "role_required": "اختر دورًا",
+    "role_too_long": "اختر دورًا من القائمة",
+    "name_required": "أدخل اسم المؤسسة",
+    "too_long": "استخدم 200 حرف على الأكثر",
+    "locale_required": "أدخل اللغة",
+    "locale_invalid": "أدخل رمز لغة مثل en أو ar-SA",
+    "time_zone_required": "أدخل المنطقة الزمنية",
+    "time_zone_invalid": "أدخل منطقة زمنية مثل Asia/Riyadh"
   }
 }

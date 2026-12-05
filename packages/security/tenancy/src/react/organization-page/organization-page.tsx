@@ -5,7 +5,9 @@
  *          `TenantProfile` port, then the legal entities and the domains the host lists. The profile form validates
  *          through a schema handle (`useSchemaForm(TenantProfileInput)`): an empty name, language or time zone, a
  *          malformed language tag and an unknown zone are refused on the field before any call, in the host's words
- *          when it gives them, and a server's `input_invalid` refusal puts its `fieldErrors` on the fields (STA-3298).
+ *          when it gives them (the schema's `tenancy::forms.*` words in the active language otherwise), and a server's
+ *          `input_invalid` refusal puts its `fieldErrors` on the fields it shows, else the alert (STA-3298, review M2,
+ *          L7). A language tag stored as `ar_SA` is shown and kept as `ar-SA` and never blocks a save (review L8).
  * Boundary: composition of @stackra/ui (PageHeader, Form, FormSection, Section, PropertyList, TextField,
  *           StatusBadge) over the container's `TenantProfile`. A save sends only the fields that changed; a failed
  *           read shows an ErrorState with a retry, a failed save a danger Alert (announced), a done save a status
@@ -33,12 +35,14 @@ import {
 } from "@stackra/ui/react";
 import { type ReactElement, useCallback, useEffect, useState } from "react";
 
+import { normaliseLocaleTag } from "#contracts/functions/normalise-locale-tag.function";
 import { TenantProfile } from "#contracts/ports/tenant-profile.port";
 import { TenantProfileInput } from "#contracts/schemas/tenant-profile-input.schema";
 import type { TenantProfileView } from "#contracts/types/tenant-profile-view.type";
 import type { OrganizationPageProps } from "#react/organization-page/organization-page.props";
 // Shared by both kit forms: a refused field's message, and the fields a server's refusal names.
 import { fieldMessageOf } from "#react/functions/field-message-of.function";
+import { useTenancyText } from "#react/hooks/use-tenancy-text";
 import { refusedFieldsOf } from "#react/functions/refused-fields-of.function";
 
 /** The editable fields, as the form holds them: the `TenantProfileInput` shape. */
@@ -51,7 +55,8 @@ const EMPTY_DRAFT: Draft = { name: "", legalName: "", defaultLocale: "", timeZon
 const draftOf = (profile: TenantProfileView): Draft => ({
   name: profile.name,
   legalName: profile.legalName ?? "",
-  defaultLocale: profile.defaultLocale,
+  // A tag stored as `ar_SA` shows, and compares, as `ar-SA`, so a save of another field never sends or blocks on it.
+  defaultLocale: normaliseLocaleTag(profile.defaultLocale),
   timeZone: profile.timeZone,
 });
 
@@ -77,6 +82,8 @@ export function OrganizationPage({
   const form = useSchemaForm(TenantProfileInput, { defaultValues: EMPTY_DRAFT });
   // react-hook-form's `reset` keeps its identity for the form's life, unlike the handle object around it.
   const { reset } = form;
+  // The schema's messages are `tenancy::` keys, shown in the active language when the host gives no words.
+  const tt = useTenancyText();
   const [isLoadFailed, setLoadFailed] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [saved, setSaved] = useState<"idle" | "done" | "failed">("idle");
@@ -124,10 +131,12 @@ export function OrganizationPage({
    * (`labels.required`) or a malformed one (`invalid`), else the schema's own fallback.
    */
   const errorOf = (name: keyof Draft, invalid?: string): string | undefined =>
-    fieldMessageOf(form.formState.errors[name], form.getValues(name), {
-      required: labels.required,
-      invalid,
-    });
+    fieldMessageOf(
+      form.formState.errors[name],
+      form.getValues(name),
+      { required: labels.required, invalid },
+      tt,
+    );
 
   /** Saves the checked values: `handleSubmit` calls it only when every field holds, with the values trimmed. */
   const save = async (draft: Draft) => {
@@ -148,9 +157,14 @@ export function OrganizationPage({
     } catch (error) {
       // A server's field refusals go on their fields, where the person fixes them; anything else is the alert.
       const refused = refusedFieldsOf(error);
-      if (refused === undefined) setSaved("failed");
+      // Only a field the form shows can carry an error; a refusal naming none (`{}`, the logo, another path) falls
+      // back to the alert, so it never vanishes.
+      const shown = Object.entries(refused ?? {}).filter(([path]) =>
+        Object.hasOwn(EMPTY_DRAFT, path),
+      );
+      if (shown.length === 0) setSaved("failed");
       else
-        for (const [path, message] of Object.entries(refused))
+        for (const [path, message] of shown)
           form.setError(path as keyof Draft, { type: "server", message });
     } finally {
       setSaving(false);

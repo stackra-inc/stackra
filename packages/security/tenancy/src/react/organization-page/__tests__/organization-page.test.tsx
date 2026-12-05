@@ -4,7 +4,8 @@
  *          fields beside the fixed handle and market, saves only the changed fields and announces it, shows the
  *          host's words in an alert when a save fails, validates through its schema handle and not the browser
  *          (STA-3298): saves nothing with the name cleared, a malformed language tag or an unknown time zone, each
- *          named on its field in the host's words, and puts a server's `input_invalid` refusal on its field; offers a
+ *          named on its field in the host's words, puts a server's `input_invalid` refusal on its field (or in the
+ *          alert when it names no field shown, review M2), saves for a tenant stored with `ar_SA` (review L8); offers a
  *          retry when the read fails, lists the legal entities and domains it
  *          is given in the order of `sections` (and leaves out a section with no data), and keeps its fields
  *          labelled under `dir="rtl"`.
@@ -165,6 +166,35 @@ describe("OrganizationPage (web)", () => {
     fireEvent.change(await field("^Name"), { target: { value: "Acme Academy" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect((await screen.findByRole("alert")).textContent).toContain(LABELS.saveFailed);
+  });
+
+  it("shows the alert for an input_invalid refusal that names no field it shows", async () => {
+    const { driver, wrap } = await setUp();
+    vi.spyOn(driver, "update").mockRejectedValueOnce(
+      Object.assign(new Error("input_invalid"), {
+        code: "input_invalid",
+        fieldErrors: { "logo.light": "Too large." },
+      }),
+    );
+    render(wrap(<OrganizationPage labels={LABELS} />));
+    fireEvent.change(await field("^Name"), { target: { value: "Acme Academy" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain(LABELS.saveFailed);
+  });
+
+  it("saves a name change for a tenant stored with an ar_SA tag, showing it as ar-SA", async () => {
+    const { driver, wrap } = await setUp(
+      new MemoryTenantProfileDriver().set({ ...ACME, defaultLocale: "ar_SA" }),
+    );
+    render(wrap(<OrganizationPage labels={LABELS} />));
+    expect(((await field("Default language")) as HTMLInputElement).value).toBe("ar-SA");
+    fireEvent.change(await field("^Name"), { target: { value: "Acme Academy" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+    expect(driver.updates).toEqual([{ name: "Acme Academy" }]);
   });
 
   it("offers a retry when the profile cannot be read", async () => {
