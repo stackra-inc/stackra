@@ -74,7 +74,8 @@ engine's build and its service discovery use `orders`.
 The hosted list fails closed. Gen writes the member keys each image bundles into its server entry, and the process
 refuses to start, naming the bundle's members, when the list names anything else (a typo, or an engine service name), or
 when it is unset on a self-hosted image of several members. A container that would host nothing never comes up, so the
-smoke and `up --wait` fail.
+smoke and `up --wait` fail. `render` refuses an app of several members whose server entries an older gen wrote with no
+member list (`compose_bundle_missing`): generate the services again, then export.
 
 An app of several members always runs one image per member. `--image` then names each one,
 `<member>=<image>,<member>=<image>`; one image for such an app is refused.
@@ -90,9 +91,10 @@ An app of several members always runs one image per member. `--image` then names
        runs as your own user, so on Linux the files it writes stay yours. The package store stays in the container's
        `/tmp`, so it never reaches the image;
      - the engine's image build: the build folder is mounted read-only and copied inside the container. This run has
-       no Docker socket either: it pushes the engine image to a throwaway registry on the loopback interface. The
-       host pulls the image from there by the digest the push left (read in the same container straight after the
-       push, from a repository name no one can guess) and checks the image carries it, then removes the registry. No
+       no Docker socket either: it pushes the engine image to a throwaway registry that publishes no port on the
+       host. The host then pulls the image from a read-only twin of that registry (the same storage, mounted
+       read-only, on a random loopback port, which refuses every push) by the digest the push left, read in the same
+       container straight after the push, and checks the image carries it. Both registries are then removed. No
        container ever holds the host's Docker socket.
 
      Both runs set `DISABLE_ENCORE_TELEMETRY=1`.
@@ -115,8 +117,10 @@ An app of several members always runs one image per member. `--image` then names
 
 - **`secrets`** writes the environment's `secrets.env` with mode 0600. It takes the values from the command's own
   environment, one value for each name:
-  - Runway's three database passwords: `STACKRA_DB_ADMIN_PASSWORD`, `STACKRA_DB_APP_PASSWORD` and
-    `STACKRA_DB_MIGRATOR_PASSWORD`. Each needs at least 16 characters, from `A-Z`, `a-z`, `0-9` and `. _ ~ + = -`.
+  - Runway's two database passwords: `STACKRA_DB_ADMIN_PASSWORD` and `STACKRA_DB_APP_PASSWORD`. Each needs at least
+    16 characters, from `A-Z`, `a-z`, `0-9` and `. _ ~ + = -`. The migration role's password is not in the file: each
+    `up` makes a new one, hands it only to the `roles` and `migrate` one-offs through Compose's environment, and
+    removes those containers once the up is done, so no copy stays on the host.
   - Every name that a service member's `runway.yaml` lists under `secrets`. A name Runway or the runtime uses itself
     (`STACKRA_DB_*`, `NODE_*`, `PG*` and others) is refused.
 
@@ -161,12 +165,15 @@ An app of several members always runs one image per member. `--image` then names
   `--volumes` also deletes that environment's database and queue data. `--images` also removes the app image and the
   builder image. It never prunes anything else.
 
-To roll back, run `up --rollback previous` (the good `up` before the last), or `up --rollback <at>` with an `at` time
-from `deploys.jsonl`. Every member goes back together to that record's images, each on its own image, hosted list and
-queue namespace; the images are pinned as if given with `--image`. They must still exist on the host. They run against
-the schema as the migrations left it: migrations only go forward (ADR 0159), so an older image must still work with the
-newer tables. A record written before each member's image was recorded names one image, and is refused for an app of
-several members.
+To roll back, run `up --rollback previous`, or `up --rollback <at>` with an `at` time from `deploys.jsonl`. Each
+`previous` steps one deploy further back: a rollback's record names the deploy it went back to, so a second
+`previous` never returns to the deploy just rolled away from. Every member goes back together to that record's images,
+each on its own image, hosted list and queue namespace; the images are pinned as if given with `--image`. They must
+still exist on the host. They run against the schema as the migrations left it: migrations only go forward (ADR 0159),
+so an older image must still work with the newer tables, which holds only when the newer migrations were expand-only.
+Each record holds every database's applied version after its `up`, and a rollback to code older than the database's
+schema prints a warning naming both versions. A record written before each member's image was recorded names one
+image, and is refused for an app of several members.
 
 The roles file needs Postgres 16 or later; it refuses an older server first.
 
@@ -237,9 +244,16 @@ system-access role to one; each `up` refuses when any other role holds it. After
 app role the rights the migration role holds on what it made. An integration test runs the roles file and the migrator
 on Postgres and checks every one of these rights.
 
-The migrator refuses a migration numbered at or below the applied version that never ran (set
-`STACKRA_MIGRATE_ADOPT=1` once to adopt a database another runner migrated). After the files, it moves queued jobs that
-carry no member namespace into their member's namespace, or refuses while any is left when members share a database.
+The migrator refuses a migration numbered at or below the applied version that never ran. A database another runner
+migrated (no history) is adopted on its own when its applied version is one of the build's files, since the same files
+ran in the same order up to it; with a version the build does not know it refuses, naming the remedy
+(`STACKRA_MIGRATE_ADOPT=1` on the migrate one-off, once, only if every older file did run). After the files, it moves
+queued jobs that carry no member namespace into their member's namespace, or refuses while any is left when members
+share a database. It checks first, without a table lock, and takes the lock only when such a job exists. A queue name
+may not hold a `:`, which separates the member namespace from the queue.
+
+The migration role owns every migrated table, so its password is owner-level access to the data. `up` therefore never
+keeps it: see `secrets` above.
 
 ## Exit codes
 
