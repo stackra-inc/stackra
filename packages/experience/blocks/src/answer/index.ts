@@ -33,5 +33,7 @@ export { AnswerTimelineBlock } from "#answer/blocks/answer-timeline.block";
 export { AnswerWidgetRefBlock } from "#answer/blocks/answer-widget-ref.block";
 export { ANSWER_BLOCK_CLASSES } from "#answer/constants/answer-block-classes.constant";
 export { ANSWER_BLOCK_ICONS } from "#answer/constants/answer-block-icons.constant";
+export { ANSWER_PRODUCT_BLOCKS } from "#answer/constants/answer-product-blocks.constant";
 export { ExperienceAnswerValidatorDriver } from "#answer/drivers/experience-answer-validator.driver";
 export { answerBlocks } from "#answer/functions/answer-blocks.function";
+export { registerAnswerProductBlocks } from "#answer/functions/register-answer-product-blocks.function";
