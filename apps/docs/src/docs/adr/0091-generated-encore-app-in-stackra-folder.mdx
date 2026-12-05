@@ -312,9 +312,15 @@ rules change, and one fix lands:
      hash. Its `package.json` names the direct dependencies at those versions. The image's install runs
      `pnpm install --frozen-lockfile` against it, so a build never resolves a package afresh. The dev folder's links
      point into the workspace store, which an image build would copy whole.
+   - A local tarball package (an app made from packed tarballs, as the release gate makes one) is copied into the
+     folder's `tarballs/`, and every lockfile reference to it points there, so the frozen install checks the same
+     file by its integrity hash. An npm alias is followed to its target's entry.
    - The export refuses:
      - a member with no lockfile entry;
      - a project package (`link:`, `workspace:`);
+     - two services that declare one HTTP route (`build_route_taken`): paths are app-wide in one image, and the
+       engine aborts at start on an overlap. Members built into one image share a host app (amendment of
+       2026-11-30), which gives the probes one owner and a package with routes one host;
      - two locked versions of one package;
      - an engine package locked at a version other than `stackra.engine`;
      - a `packageManager` that is not an exact `pnpm@x.y.z`.
@@ -324,7 +330,8 @@ rules change, and one fix lands:
      - the package manager;
      - whether the code starts the in-process scheduler.
 
-     The facts are scanned from the engine files.
+     The facts are scanned from the engine files. A subscription's topic is found in its own file, then through that
+     file's import of the name, so two services' same-named bindings never cross.
 
    - With a database, it also holds a migrator, `stackra-migrate.mjs`, which takes its Postgres client from the
      lockfile. The migrator keeps `stackra db migrate`'s bookkeeping:
@@ -332,7 +339,9 @@ rules change, and one fix lands:
      - `schema_migrations(version, dirty)`;
      - `schema_migrations_history`, with the same checksums.
 
-     So a database first migrated in development or by the engine is never migrated twice.
+     So a database first migrated in development or by the engine is never migrated twice. Gen writes every hosted
+     package's migrations into the service database's folder before the app's own, so the one run applies both, each
+     file under its `-- stackra:timeout` header (five minutes otherwise), as `stackra db migrate` does.
 
    Copies keep their source maps, computed from the build folder's depth. The exporter is
    `experimentalExportBuildFolder` from `@stackra/gen/node`. Like the runtime folder's writer, no CLI command calls it
@@ -350,6 +359,12 @@ rules change, and one fix lands:
      member never ticks another member's crons.
    - The tick's lock and fire records let one replica through.
    - A Compose plan with a service whose crons are never started this way is refused.
+   - The jobs a tick or a call stores need a worker, and a self-hosted host has no worker deployment. Gen's
+     `queues.ts` therefore also starts `startInProcessQueueWorker` from `@stackra/queue`, which works each of the
+     member's queues with `QueueWorkerService.work` under `STACKRA_QUEUE_WORKER=in-process`, set by the Compose
+     target when the group has a database. The Postgres driver hands each job to one replica.
+   - Gen keeps model factories out of the server wiring. A factory's base comes from `@stackra/database/testing`,
+     which needs the test runner, so the partner row stopped the production image at start.
 4. **What the proof showed, and what it did not.** The proof ran the hand-written two-service fixture
    `__golden__/compose-self-host`: the spike's app, plus a signed-in route, a database, the probes and a stand-in of
    the in-process scheduler. It ran from one image, with two app replicas, on one Docker host. The image booted with no
@@ -363,6 +378,20 @@ rules change, and one fix lands:
    The build folder also refuses a member `package.json` that differs from its lockfile entry, and a package with no
    integrity hash. It carries the workspace's overrides and the patches of the packages it keeps. The evidence is in
    `stackra-example/reports/compose-self-host-2026-12-05.md`.
+
+5. **Round 4: a real gen-built two-service app.** An app made by `stackra create --tarballs` from this branch, with a
+   second service (`digest`) that hears the example service's `notes.note.created.v1` and runs a cron every minute,
+   bearer auth from an issuer the root runway names, and both services in one host app, was exported and built:
+   - the export carried the 57 `@stackra/*` tarballs its members reach, and the frozen install of the folder passed;
+   - the engine built the two-service image, and the image refused to start without its variables;
+   - the in-process scheduler on the Postgres queue store, with the packages' own migrations, passes the integration
+     test (two members, two replicas each, every job run once by the worker).
+
+   The image found three faults on the way (the factory import, the overlapping routes, the package store copied into
+   the image), each fixed above. The last build stopped when the host's disk ran out, so the signed-in call, the
+   event and the cron on Compose with this app are **not proven yet**. The image is still about 1.4 GB:
+   `@stackra/scheduler` imports gen's cron-name helpers at run time, which brings gen and its compilers into every
+   service image, and the lockfile subset keeps the optional peers (vitest, vite) the workspace resolved.
 
 ## Supersedes and sources
 
