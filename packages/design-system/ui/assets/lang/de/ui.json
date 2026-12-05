@@ -1161,7 +1161,8 @@
     "label": "Nachrichteneingabe",
     "placeholder": "Frag mich etwas…",
     "send": "Nachricht senden",
-    "stop": "Antwort stoppen"
+    "stop": "Antwort stoppen",
+    "stop_word": "Stoppen"
   },
   "reasoning": {
     "summary": "Gedankengang",

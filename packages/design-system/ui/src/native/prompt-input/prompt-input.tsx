@@ -6,10 +6,12 @@
  * Boundary: on a phone Return adds a line and the button sends; the text is read-only while a reply runs. The box is
  *           React Native's TextInput named by the label; the button is named for what a press does. Flex rows follow
  *           the layout direction, so it mirrors in Arabic.
- *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212).
+ *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212). With
+ *           `isStopWordVisible` Stop is a pill Button with the square at its start and the catalogue's short "Stop"
+ *           word, still named by `stopLabel` (which holds the word), so it mirrors in Arabic.
  * Runtime: react-native
- * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 4.1.2; STA-1371 (component gaps,
- *          owner approval 2026-10-31).
+ * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 2.5.3 and 4.1.2; STA-1371
+ *          (component gaps, owner approval 2026-10-31); STA-3212.
  */
 import { IconRegistryProvider } from "@stackra/icons/native";
 import { useState, type ReactElement } from "react";
@@ -17,6 +19,7 @@ import { TextInput, View } from "react-native";
 
 import { AI_PARTS_KEYS } from "#core/constants/ai-parts-keys.constant";
 import { useUiText } from "#react/hooks/use-ui-text";
+import { Button } from "#native/button/button";
 import { IconButton } from "#native/icon-button/icon-button";
 import { PROMPT_INPUT_ICONS } from "#native/prompt-input/prompt-input-icons.constant";
 import type { PromptInputProps } from "#native/prompt-input/prompt-input.props";
@@ -38,6 +41,7 @@ export function PromptInput({
   sendLabel,
   stopLabel,
   sendVariant = "primary",
+  isStopWordVisible = false,
   isDisabled = false,
   attachments,
   startActions,
@@ -80,7 +84,19 @@ export function PromptInput({
           <View className="min-w-0 flex-1 flex-row items-center gap-1">{startActions}</View>
           {endActions}
           <IconRegistryProvider registry={PROMPT_INPUT_ICONS}>
-            {status === "streaming" ? (
+            {status === "streaming" && isStopWordVisible ? (
+              // The visible word: a pill like the icon buttons beside it, the square on its start side.
+              <Button
+                startIcon="square"
+                label={stopLabel ?? t(K.stop)}
+                variant={sendVariant}
+                size="sm"
+                shape="pill"
+                {...(onStop ? { onPress: onStop } : {})}
+              >
+                {t(K.stop_word)}
+              </Button>
+            ) : status === "streaming" ? (
               <IconButton
                 icon="square"
                 label={stopLabel ?? t(K.stop)}

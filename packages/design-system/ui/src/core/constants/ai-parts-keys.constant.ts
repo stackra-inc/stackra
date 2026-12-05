@@ -14,7 +14,7 @@ import { keys } from "@stackra/i18n";
 export const AI_PARTS_KEYS = keys({
   ui: {
     chat_message: ["user", "assistant"],
-    prompt_input: ["label", "placeholder", "send", "stop"],
+    prompt_input: ["label", "placeholder", "send", "stop", "stop_word"],
     reasoning: ["summary", "steps"],
     sources: ["label", "count", "document"],
   },

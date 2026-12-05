@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: proves the native PromptInput sends the trimmed text and clears, refuses empty text, locks while a reply
- *          runs and turns its button into Stop while streaming.
+ *          runs and turns its button into Stop while streaming; on request Stop is a Button showing the catalogue's
+ *          "Stop" beside the square, still named "Stop generating" (STA-3212).
  * Boundary: react-native is the DOM stand-in of `#testing/fakes/native-dom`; IconButton is a recording stand-in.
  * Runtime: node
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -22,6 +23,12 @@ vi.mock("#native/prompt-input/prompt-input-icons.constant", () => ({ PROMPT_INPU
 vi.mock("#native/icon-button/icon-button", () => ({
   IconButton: (props: Record<string, unknown>) => {
     state.buttons.push(props);
+    return null;
+  },
+}));
+vi.mock("#native/button/button", () => ({
+  Button: (props: Record<string, unknown>) => {
+    state.buttons.push({ ...props, kind: "button" });
     return null;
   },
 }));
@@ -46,5 +53,19 @@ describe("PromptInput (native)", () => {
     render(<PromptInput onSubmit={() => {}} onStop={onStop} status="streaming" />);
     expect(button()["label"]).toBe("Stop generating");
     expect(button()["onPress"]).toBe(onStop);
+  });
+
+  it("shows a visible Stop word on request (STA-3212)", () => {
+    const onStop = vi.fn();
+    render(
+      <PromptInput onSubmit={() => {}} onStop={onStop} status="streaming" isStopWordVisible />,
+    );
+    expect(button()).toMatchObject({
+      kind: "button",
+      children: "Stop",
+      label: "Stop generating",
+      startIcon: "square",
+      onPress: onStop,
+    });
   });
 });

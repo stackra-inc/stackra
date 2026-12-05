@@ -1161,7 +1161,8 @@
     "label": "Campo messaggio",
     "placeholder": "Chiedi qualsiasi cosa…",
     "send": "Invia messaggio",
-    "stop": "Interrompi risposta"
+    "stop": "Interrompi risposta",
+    "stop_word": "Interrompi"
   },
   "reasoning": {
     "summary": "Ragionamento",

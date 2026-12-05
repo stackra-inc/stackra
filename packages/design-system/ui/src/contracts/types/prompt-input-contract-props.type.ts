@@ -7,7 +7,7 @@
  *           (`FileTrigger`, `ModelPicker`, `VoiceInput`).
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371 (component gaps, owner approval
- *          2026-10-31).
+ *          2026-10-31); STA-3212 (the buttons' words and the visible Stop word).
  */
 import type { ReactNode } from "react";
 
@@ -48,4 +48,10 @@ export interface PromptInputContractProps {
   readonly stopLabel?: string | undefined;
   /** The Send and Stop buttons' variant, for example `core` where sending is the page's main action. Defaults to `primary`. */
   readonly sendVariant?: ButtonVariant | undefined;
+  /**
+   * True to show the catalogue's short "Stop" word beside the Stop button's square while a reply streams, in the
+   * reader's language, so the button does not rest on an icon alone. Its accessible name stays `stopLabel` (or
+   * "Stop generating"), which holds the word. Defaults to false: the square alone.
+   */
+  readonly isStopWordVisible?: boolean | undefined;
 }

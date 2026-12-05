@@ -8,16 +8,19 @@
  *           when the text is also read-only. The box is a named textbox and the button is named for what a press
  *           does. The shell shows focus as a ring around the whole composer. Logical spacing, so it mirrors in Arabic.
  *           `data-status` carries the run state for themes, tests and agents (STA-3297).
- *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212).
+ *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212). With
+ *           `isStopWordVisible` Stop is a pill Button with the square at its inline start and the catalogue's short
+ *           "Stop" word, still named by `stopLabel` (which holds the word, WCAG 2.5.3), so it mirrors in Arabic.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 2.1.1, 2.4.7 and 4.1.2;
- *          STA-1371 (component gaps, owner approval 2026-10-31).
+ * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 2.1.1, 2.4.7, 2.5.3
+ *          and 4.1.2; STA-1371 (component gaps, owner approval 2026-10-31); STA-3212.
  */
 import { cn } from "@heroui/react";
 import { IconRegistryProvider } from "@stackra/icons/react";
 import { useState, type DragEvent, type ReactElement } from "react";
 
 import { AI_PARTS_KEYS } from "#core/constants/ai-parts-keys.constant";
+import { Button } from "#react/button/button";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { IconButton } from "#react/icon-button/icon-button";
 import { PROMPT_INPUT_ICONS } from "#react/prompt-input/prompt-input-icons.constant";
@@ -39,6 +42,7 @@ export function PromptInput({
   sendLabel,
   stopLabel,
   sendVariant = "primary",
+  isStopWordVisible = false,
   isDisabled = false,
   attachments,
   startActions,
@@ -112,7 +116,19 @@ export function PromptInput({
           <div className="flex min-w-0 flex-1 items-center gap-1">{startActions}</div>
           {endActions}
           <IconRegistryProvider registry={PROMPT_INPUT_ICONS}>
-            {status === "streaming" ? (
+            {status === "streaming" && isStopWordVisible ? (
+              // The visible word: a pill like the icon buttons beside it, the square on its inline-start side.
+              <Button
+                startIcon="square"
+                label={stopLabel ?? t(K.stop)}
+                variant={sendVariant}
+                size="sm"
+                shape="pill"
+                {...(onStop ? { onPress: onStop } : {})}
+              >
+                {t(K.stop_word)}
+              </Button>
+            ) : status === "streaming" ? (
               <IconButton
                 icon="square"
                 label={stopLabel ?? t(K.stop)}

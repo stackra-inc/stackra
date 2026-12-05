@@ -4,7 +4,8 @@
  *          refuses to send empty text or while a reply runs, turns its button into Stop while streaming, and hands
  *          dropped files on.
  *          Its run state in `data-status` (STA-3317).
- *          Its buttons' words and variant (STA-3212).
+ *          Its buttons' words and variant (STA-3212), and the Stop button's visible word on request: a pill with the
+ *          square and the catalogue's "Stop", still named "Stop generating" (or `stopLabel`), which holds its word.
  * Boundary: jsdom with the real HeroUI button.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -80,5 +81,22 @@ describe("PromptInput (web)", () => {
       <PromptInput onSubmit={vi.fn()} onStop={vi.fn()} status="streaming" stopLabel="أوقف" />,
     );
     expect(screen.getByRole("button", { name: "أوقف" })).toBeTruthy();
+  });
+
+  it("shows a visible Stop word on request, named for the full action (STA-3212)", () => {
+    const onStop = vi.fn();
+    const { rerender } = render(
+      <PromptInput onSubmit={vi.fn()} onStop={onStop} status="streaming" isStopWordVisible />,
+    );
+    const stop = screen.getByRole("button", { name: "Stop generating" });
+    expect(stop.textContent).toBe("Stop");
+    fireEvent.click(stop);
+    expect(onStop).toHaveBeenCalled();
+    // The word is only drawn while a reply streams; Send stays an icon.
+    rerender(<PromptInput onSubmit={vi.fn()} isStopWordVisible />);
+    expect(screen.getByRole("button", { name: "Send message" }).textContent).toBe("");
+    // Without the option, Stop stays an icon.
+    rerender(<PromptInput onSubmit={vi.fn()} onStop={onStop} status="streaming" />);
+    expect(screen.getByRole("button", { name: "Stop generating" }).textContent).toBe("");
   });
 });

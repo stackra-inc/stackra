@@ -1161,7 +1161,8 @@
     "label": "Campo de mensaje",
     "placeholder": "Pregunta lo que quieras…",
     "send": "Enviar mensaje",
-    "stop": "Detener respuesta"
+    "stop": "Detener respuesta",
+    "stop_word": "Detener"
   },
   "reasoning": {
     "summary": "Razonamiento",

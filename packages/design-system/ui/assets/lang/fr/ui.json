@@ -1161,7 +1161,8 @@
     "label": "Saisie du message",
     "placeholder": "Posez votre question…",
     "send": "Envoyer le message",
-    "stop": "Arrêter la réponse"
+    "stop": "Arrêter la réponse",
+    "stop_word": "Arrêter"
   },
   "reasoning": {
     "summary": "Raisonnement",

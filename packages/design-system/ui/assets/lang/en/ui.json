@@ -1161,7 +1161,8 @@
     "label": "Message input",
     "placeholder": "Ask anything…",
     "send": "Send message",
-    "stop": "Stop generating"
+    "stop": "Stop generating",
+    "stop_word": "Stop"
   },
   "reasoning": {
     "summary": "Reasoning",

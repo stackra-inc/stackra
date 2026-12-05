@@ -1161,7 +1161,8 @@
     "label": "Berichtinvoer",
     "placeholder": "Vraag maar raak…",
     "send": "Bericht versturen",
-    "stop": "Antwoord stoppen"
+    "stop": "Antwoord stoppen",
+    "stop_word": "Stoppen"
   },
   "reasoning": {
     "summary": "Redenering",
