@@ -20,7 +20,8 @@
  *           before the boot connected throws, so the container's `Database` is never a second, unconnected driver
  *           (STA-2868). Reads stay on the primary
  *           unless `onReplica` asks (MikroORM's replica preference is off), because the scope settings live in the
- *           primary's transaction.
+ *           primary's transaction. Boot never checks for or creates the database (`ensureDatabase: false`): the
+ *           server's provisioner owns it, and its physical name may differ from the one the URL names (STA-3294).
  * Runtime: node
  * Governing contract: ADR 0014; ADR 0097; ADR 0238; ADR 0239; ADR 0327 (decisions 3 and 5); ADR 0136 (decision 2); the
  *                     STA-335 entity-schema spike; ADR 0057 (decision 6: read replica); ADR 0473 (decision 2: the pool,
@@ -116,6 +117,13 @@ export class PostgresDatabaseDriver extends Driver(Database) {
       // a raw-SQL driver (idempotency, rate limits, holds) connects with no entities registered
       discovery: { inferDefaultValues: false, warnWhenNoEntities: false },
       allowGlobalContext: false,
+      // Never look the database up or create it at boot: whoever runs the server provisions it (the engine's dev
+      // driver, Runway's self-host and cloud stacks). With the check on, MikroORM looks for the URL's database in
+      // `pg_database` and, when the provisioner gave it another physical name (the engine's external dev Postgres
+      // names it after the app, `example-<app id>-run`, behind a proxy that answers the logical name), tries to
+      // create it, which the engine's proxy refuses ("unknown database"), and the app exits (STA-3294, question 10). A
+      // database that truly is missing still fails at the first query, with Postgres's own message.
+      ensureDatabase: false,
       debug: options.debug ?? false,
       loggerFactory: (settings) => observedLogger(settings, options.observers ?? []),
     });
