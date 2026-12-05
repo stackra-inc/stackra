@@ -1,0 +1,259 @@
+---
+title: "0538 — Assistant kit: AI SDK stream parts in a resumable envelope, the answer document kind and @stackra/blocks"
+description: "Proposed, number to confirm when it lands on main · 2026-12-05"
+---
+
+{/* Stackra file contract. Purpose: ADR 0538 (Proposed 2026-12-05, STA-3302), the assistant kit's names, wire format, transport, the `answer` document kind and the `@stackra/blocks` package, with the plan's 34 answers recorded as decisions under the owner's order of 2026-12-04; it amends ADR 0490 decisions 5, 12, 13 and 15 and ADR 0504 decision 1. Boundary: decision text only; the code is STA-3302 phases 1 to 3 in packages/application/ai, packages/experience/experience, packages/experience/blocks and packages/design-system/ui; the Tamo rename map is a separate ADR. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0003, 0100, 0110, 0127, 0156, 0376, 0490, 0504, 0507. */}
+
+<Note>
+  Proposed on 2026-12-05 (STA-3302, phase 1 step 1.0). The owner's standing order of 2026-12-04,
+  "apply all recommendations for all pending stuff and decisions", accepts the recommended answers
+  to the 34 questions of the plan report, and this page records them as accepted under that order.
+  The owner's nine answers of 2026-12-04 (STA-3302, plan section 10) are recorded too. Amends
+  [0490](/adr/0490-ai-everywhere-client-tools-from-frontend-declarations-page-context-personalisation-as-actions-and-tours-as-data)
+  decisions 5, 12, 13 and 15, and
+  [0504](/adr/0504-module-ui-kits-domain-blocks-live-in-their-module-and-gen-aggregates-them-into-the-showcase)
+  decision 1. Number: 0538 is the next free number after 0537 in the ADR index of
+  `integrate/core-0.34.0-2026-12-04`. It is not yet reserved on main (`pnpm adr:reserve`); the entry
+  in `apps/docs/adr/numbers.yaml` on this branch holds it until then. Unlanded branches also use
+  0535 and 0537 to 0540, so the number is confirmed, or changed, when this page lands on main.
+</Note>
+
+## Context
+
+The products need one assistant: a chat with answers drawn as blocks, approvals, questions back to the person, voice,
+and the same behaviour on web and phone. The Agentic session wrote the shared plan (figentra/agentic `e9cef29`,
+`docs/research/2026-12-04/assistant-kit/plan.md`), and the owner approved it on 2026-12-04. The Stackra plan report
+(`stackra-example/reports/assistant-kit-stackra-plan-2026-12-05.md`) compared it with core at
+`integrate/core-0.34.0-2026-12-04` (`5413813c1`) and found 20 gaps.
+
+Core already has most of the server side. `AgentRuntime` streams an AI SDK UI message stream, parks approvals and
+client tools, guards text and meters
+(`packages/application/ai/src/core/services/agent-runtime.service.ts`). L2 documents, `Block` and `validateDocument`
+exist in `@stackra/experience` (`packages/experience/experience/src/core`). The `Speech` port exists in
+`@stackra/integrations` (`packages/communication/integrations/src/contracts/voice/speech.type.ts`).
+
+Four things on paper disagree with the approved plan:
+
+- [0490](/adr/0490-ai-everywhere-client-tools-from-frontend-declarations-page-context-personalisation-as-actions-and-tours-as-data)
+  decision 12 says the stream travels over Streamable HTTP and names `./react` and `./native` entries.
+- 0490 decision 15 routes all voice through the server.
+- [0504](/adr/0504-module-ui-kits-domain-blocks-live-in-their-module-and-gen-aggregates-them-into-the-showcase)
+  decision 1 says "There is no separate kit package"; the owner chose a new `@stackra/blocks`.
+- `answer` already names the reply to a question: `TamoPartKind.Answer` and `TamoAnswerPart`
+  (`packages/application/ai/src/contracts/enums/tamo-part-kind.enum.ts`,
+  `packages/application/ai/src/contracts/types/tamo-answer-part.type.ts`). The plan uses `answer` for a document kind.
+
+Academorix ADR 0083 gave Academorix its own `@academorix/assistant` widget. Academorix ADR 0052 is the rule under
+which Academorix copies from the Stackra template instead of importing Stackra packages. Both are Academorix's files.
+Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision (npm scopes and CLI names).
+
+## Decision
+
+### The owner's answers (STA-3302, plan section 10)
+
+1. **Academorix.** After 14 December 2026, Academorix may import the kit's released Stackra packages. A short
+   Academorix ADR supersedes Academorix ADR 0052 for those packages. The kit replaces Academorix ADR 0083's own
+   widget over time. Both pages are Academorix's to write; nothing in core edits them.
+2. **The widget ships in a new package, `@stackra/blocks`,** with an assistant entry (decisions 32 and 33).
+3. **Neutral names.** The public API says `Ai*` and `Assistant*`. Each product names its assistant through
+   `identity.name` in its configuration. Tamo stays a product name, not an API name.
+4. **`@ai-sdk/react` is allowed** in the catalogue, pinned by a range (decision 16).
+5. **Dictation.** For minors it runs on the device only. For adults the default cloud provider is ElevenLabs (EU, zero
+   retention), chosen only after the Arabic bake-off (decisions 25 to 27).
+6. **Agentic first.** The Agentic template becomes a Stackra app (STA-3291) before customer apps get the kit.
+7. **Customer apps.** The customer's credits pay, and the customer is the data controller (decision 34).
+8. **Traces.** OpenTelemetry first. Langfuse later, only if evals need it (decision 42).
+9. **Oversight** keeps its own contract for launch. The kit does not replace it.
+
+### Wire and transport (amends 0490 decision 12)
+
+10. **The wire format is AI SDK 7 UI message stream parts inside a resumable envelope.** The kit pins the part types
+    it accepts in its own enum (`AssistantPartType`): `text`, `reasoning`, `source-url`, `source-document`, `file`,
+    `tool-*`, `tool-approval-request`, `step-start`, `finish`, `error`, and four data parts: `data-blocks`,
+    `data-ask`, `data-scope` and `data-run-event`. A test pins the list against the `ai` types, so a range bump that
+    renames a part fails CI.
+11. **The envelope.** Every message is a zod schema in `@stackra/ai/contracts` (`src/contracts/wire/*`).
+    - Client to server: `hello { threadId, after?, pageContext? }`, `send { clientId, text, attachments, mode }`,
+      `decide { token, decision, note? }`, `reply { askId, values?, text?, skip? }`, `stop` and `ping`.
+    - Server to client: `chunk { seq, runId, chunk }`, `state { seq, state }`, `refused { code }` and `pong`.
+12. **`seq` semantics.** `seq` is an integer that rises by one for each `chunk` or `state` message within a thread,
+    across all the thread's runs. It never restarts at a new run; each message carries its `runId` instead. A client
+    resumes with `hello { threadId, after }`, where `after` is the last `seq` it applied. The server replays every
+    stored message with a greater `seq`, in order, then goes live. The client drops any message whose `seq` is not
+    greater than the last one it applied, so a replay never shows a duplicate. `refused` and `pong` carry no `seq`
+    and are never replayed.
+13. **Transport.** WebSocket first, SSE as the fallback, both carrying the same envelope. This replaces "over
+    Streamable HTTP" in 0490 decision 12. The socket client is new code in `@stackra/ai/client`, rewritten from the
+    Agentic `connectSession` with replay after `seq`, heartbeat, backoff and refusal close codes. It is not built on
+    `@stackra/realtime`, which carries data-free refreshes with no replay (`packages/runtime/realtime/src`); only a
+    backoff helper may be shared.
+
+### Entries, state and dependencies (amends 0490 decision 12)
+
+14. **Entries of `@stackra/ai`.** `./client` (no React, no DOM) and `./hooks` (React, no DOM) replace the `./react`
+    and `./native` entries named in 0490 decision 12. `AiProvider` and `useAgent` become `AssistantProvider` and
+    `useAssistant`; `usePageContext` stays. `./react` keeps `ChatSurface` as a deprecated re-export for one minor.
+    There is no `./native` entry: the hooks serve web and native alike. Later entries are `./answer` (decision 21),
+    `./server` (decision 28) and `./edge` (the Durable Object thread store).
+15. **One owner per piece of state.** `useChat` owns the messages. The kit client owns widget state and decisions.
+    The Agentic reducer comes in later, for run events only.
+16. **Pins.** `ai` and `@ai-sdk/react` are pinned by a range within major 7 in `pnpm-workspace.yaml`;
+    `@ai-sdk/react` goes in the `frontend` catalogue (STA-2962). This settles "catalog entry needs the owner" in 0490
+    decision 12.
+
+### Page context (amends 0490 decision 5)
+
+17. **`PageContext` version 1** is 0490 decision 5's shape plus `v: 1` and `locale`. Nothing else changes. The plan's
+    `uiActions` is not adopted: the client tool table of 0490 decision 1 serves that need. A copy of the type moves
+    to `@stackra/ai/contracts`, so clients do not import the core entry
+    (`packages/application/ai/src/core/schemas/page-context.schema.ts` keeps the `Schema` class).
+
+### The `answer` document kind and the generative-UI part
+
+18. **`answer` means only the L2 document kind.** The reply to a question is renamed:
+    - `TamoAnswerPart` becomes `AskReply`;
+    - it travels as the `reply` client message (decision 11), and the hook method is `reply`;
+    - `TamoPartKind.Answer` (`data-tamo-answer`) is retired with the read adapter of decision 22.
+
+    After this, `answer` names only `ExperienceKind.Answer`, the block keys `answer.<name>`, the `@stackra/ai/answer`
+    entry and `answerBlocks()`.
+
+19. **`ExperienceKind.Answer`** is added to `@stackra/experience`
+    (`packages/experience/experience/src/contracts/enums/experience-kind.enum.ts`) in the kit's first release, as a
+    minor. `validateDocument` refuses blocks whose `kinds` lack the document's kind, so the server check needs it.
+20. **`BlockCategory.Assistant`** is added
+    (`packages/experience/experience/src/core/enums/block-category.enum.ts`), so page builders do not offer answer
+    blocks in their palette.
+21. **Catalogue v1.** Each block's props schema is a hand-written zod constant in `@stackra/ai/contracts`
+    (`src/contracts/answer/*.schema.ts`). Its `Block` class sits in the new `@stackra/ai/answer` entry, joined to the
+    schema by `registerSchemas`, as `PageContext` already is. Non-Stackra hosts get the schemas without gen.
+    `answerBlocks(allowed?)` returns the allow-list map that the server passes to `validateDocument`. The catalogue
+    has 20 blocks (plan section 8.2, without `mcp_app`).
+22. **One `data-blocks` part per answer:** `{ v: 1, catalogue: "1.0", blocks: DocumentNode[] }`, validated on the
+    server with `validateDocument` and kind `answer`, values resolved, no code (0110). Block keys are `answer.<name>`
+    with no version; the catalogue version in the part carries 0110 decision 1's major for the whole document, because
+    the `registerBlocks` key pattern has none
+    (`packages/experience/experience/src/core/functions/register-blocks.function.ts`). The client keeps a read adapter
+    for the old `data-tamo-*` parts for one minor.
+
+### Decisions to the person
+
+23. **A decision is approve, change or reject.** `decide` takes one of the three, with a note of at most 2,000
+    characters. `change` is a reject with an edit request that the model sees. `DecisionRequest` has the kinds
+    `approval`, `ask`, `plan`, `budget` and `named_approval`, a token, `expiresAt`, an optional preview and `undoable`.
+24. **The approval token** is the run approval id from `RunApprovalRecord`. The server binds it to a hash of the tool,
+    the arguments and the preview. It is single use and valid for 900 seconds.
+
+### Voice (amends 0490 decision 15)
+
+25. **On-device recognition in the client is allowed.** One client `DictationPort` in `@stackra/ai/contracts`, with
+    `onDevice`, serves Web Speech with local processing and `expo-speech-recognition`. `VoiceInput` gains a transcript
+    mode. This changes 0490 decision 15, which allowed only audio capture in the client.
+26. **Cloud speech stays behind the `Speech` port** of [0376](/adr/0376-provider-resolution-ports-credential-references-managed-or-own-accounts-and-the-telephony-ports).
+    Cloud drivers live in `@stackra/ai-voice`, run only on the server, set `retainsAudio: false` and are metered by
+    `VoiceMeter`. No provider is named in client code, as 0490 decision 15 says.
+27. **Minors.** When the minors mode is strict, or the age is unknown and treated as a minor, only an adapter with
+    `onDevice: true` may load. If none can, the microphone is hidden. There is never a cloud fallback. Bake-off clips
+    come from the owner or the Academorix team, with consent recorded, kept outside every repository; the kit ships
+    only the harness.
+
+### Server module and drivers
+
+28. **`@stackra/ai/server` builds on `AgentRuntime`,** not a second turn loop. It reuses `ConversationStore` and
+    `RunStore` and adds only `AuditSink`, `DataRightsHook`, `HandoffTarget` and `FileStore`. The entry is light: no
+    `database`, `model` or `ui` import.
+29. **Each model gateway is a `ModelProviderDriver`,** not a new `ModelGateway` port; `routeModel` and `resolveModel`
+    already choose by data class and region.
+30. **No provider driver in `@stackra/ai`**
+    ([0100](/adr/0100-ai-model-and-ownership), [0156](/adr/0156-ai-runtime-provider-drivers-memory-and-guardrails)).
+    Gateways go in `@stackra/ai-gateways` and voice in `@stackra/ai-voice`, each with its own ADR when it is built.
+31. **Configuration, not code.** `AssistantConfig` is zod in `@stackra/ai/contracts`, with public and server halves.
+    Its defaults are data
+    (`packages/application/ai/src/core/constants/assistant-config-defaults.constant.ts`, planned).
+    `effectiveConfig` takes the product, organisation, tenant and person layers and only narrows. Storage and the
+    editor come later.
+
+### Packages: `@stackra/blocks` (amends 0504 decision 1)
+
+32. **Cross-module blocks live in `@stackra/blocks`.** It is a new package at `packages/experience/blocks`, with the
+    entries `./assistant` (web) and `./native/assistant`. Its first blocks are `AssistantWidget`, `AssistantPanel`,
+    `AssistantLauncher`, `AssistantThread`, `AssistantComposer` and `AssistantStatus`. Single-module kits stay in
+    their module's `./react`, as 0504 decision 1 says. 0504 decisions 2 to 7 apply to `@stackra/blocks` unchanged:
+    files, one-way dependency on `@stackra/ui`, configuration by props and showcase entries in `showcase/`. The
+    experience row of [0127](/adr/0127-package-categories-including-infrastructure) decision 1 gains `blocks`.
+33. **Tier check.** The placement holds.
+    - [0003](/adr/0003-tier-dependency-direction) puts every `packages/<category>/<name>` in `tier:lib`, and a
+      library may depend on another library. `@stackra/blocks` depends on `@stackra/ai`, `@stackra/experience` and
+      `@stackra/ui`, all `tier:lib`. Nothing it imports is an app, a service or `encore.dev`.
+    - 0003 alone would also allow `packages/design-system/blocks`. The rule that rules it out is 0504 decision 3:
+      the design system never depends on a kit, and `@stackra/ui` and `@stackra/showcase` must stay domain-free. The
+      showcase gen reads kit entries only from outside the design system
+      (`packages/design-system/showcase/scripts/load-kit-entries.function.ts`).
+    - No cycle. `@stackra/experience` does not depend on `@stackra/ai`
+      (`packages/experience/experience/package.json`), so the new `@stackra/ai/answer` entry may depend on
+      `@stackra/experience`. Neither depends on `@stackra/blocks`.
+34. **The meter records who pays.** Each usage row carries a payer id, `tenant` or `customer`. In a customer app the
+    customer is the controller, and the kit ships its disclosure on by default.
+
+### Names, releases and delivery
+
+35. **Neutral names from phase 1.** Every new name in `@stackra/ai/contracts` is neutral. The UI `Tamo*` exports get
+    `Ai*` and `Assistant*` names in phase 2, with `Tamo*` aliases for one minor. The rename map is its own ADR.
+36. **Words.** The kit's own words ship in `en` and `ar` in phase 2, under the Arabic voice guide. Other locales come
+    after a copy review.
+37. **Data props** on the AI parts (STA-3297) come in phase 2 with the kit renderers, following the `data-slot` hooks.
+38. **Releases.** Each phase is its own minor, starting with the first release after 0.34.0.
+39. **Demos and tests.** Expo demos go in `apps/mobile`. Kit tests use the AI SDK mock language model in process; the
+    Agentic HTTP `model-mock` serves only the gateway tests in phase 2.
+40. **Agentic sources.** The Agentic session hands over named files (`connectSession`, `reduceSessionView`,
+    `buildChatTurns` and their schemas) outside this repository. The Stackra session rewrites them to Stackra file
+    rules, with tests.
+41. **Recovery.** The w1s branch (STA-2963) is recovered read-only before phase 2 lane A starts, not before phase 1.
+42. **Traces** go through `@stackra/logger`'s OpenTelemetry setup, with no message text in span attributes. No new
+    package.
+43. **Citations.** Pages always write "Academorix ADR 0083" and "Academorix ADR 0052" in full. A bare number names a
+    Stackra ADR.
+
+### Generic parts (amends 0490 decision 13)
+
+44. 0490 decision 13 stands for the generic parts: `ApprovalCard`, `PlanView`, `ToolCallCard`, `ScopeLine` and the
+    citation marker are `@stackra/ui` parts, with a web and a native implementation. The composed sidekick
+    (`AssistantPanel` and the widget around it) lives in `@stackra/blocks`, not in `@stackra/ui`. The
+    `ApprovalCard` contract gains `onChange`, `expiresAt` and `undoable`.
+
+## Consequences
+
+- Products get one assistant on web and phone by importing `@stackra/blocks` and `@stackra/ai`, configured by data.
+- A dropped socket resumes from the last `seq` without duplicates. The server must store envelope messages per thread
+  until the thread is closed or erased.
+- `@stackra/experience` takes a minor for `ExperienceKind.Answer` and `BlockCategory.Assistant`. `@stackra/ai` gains
+  a dependency on `@stackra/experience` for its `./answer` entry.
+- Callers of `TamoAnswerPart`, `onAnswer` and the `data-tamo-*` parts must move within one minor.
+- Two new packages need their own ADRs when built: `@stackra/ai-gateways` and `@stackra/ai-voice`.
+- Phase 1 waits for 0.34.0 to land on main. The plan's sizes are estimates.
+
+## Enforcement
+
+- planned — STA-3302 step 1.3: a contract test pins `AssistantPartType` against the `ai` types, and fixture tests for
+  every envelope schema in `packages/application/ai/src/contracts/wire/__tests__`.
+- planned — STA-3302 step 1.7: a fake-socket test of `createSocketTransport`: replay after `seq` with no duplicates,
+  backoff limits, no retry after a refusal close, no write queued while offline.
+- planned — STA-3302 step 1.5: `validateDocument` over catalogue v1, including `kind_not_allowed` for a page block in
+  an answer.
+- planned — STA-3302 step 1.6: property tests that `effectiveConfig` only narrows.
+- planned — STA-3302 phase 3: a unit test that no cloud adapter loads for a minor's session, and that every kit
+  `Speech` driver has `retainsAudio: false`.
+- The tier rule is checked today by `turbo boundaries` and `tools/scripts/validate-repository.mjs` (0003). The rule
+  that the design system never imports `@stackra/blocks` is planned in 0504's Enforcement.
+
+## Supersedes and sources
+
+`Supersedes: none`. Amends
+[0490](/adr/0490-ai-everywhere-client-tools-from-frontend-declarations-page-context-personalisation-as-actions-and-tours-as-data)
+decisions 5, 12, 13 and 15, and
+[0504](/adr/0504-module-ui-kits-domain-blocks-live-in-their-module-and-gen-aggregates-them-into-the-showcase)
+decision 1. Sources: STA-3302 (the owner's nine answers); the owner's order of 2026-12-04, "apply all
+recommendations for all pending stuff and decisions"; figentra/agentic `e9cef29`,
+`docs/research/2026-12-04/assistant-kit/plan.md`; `stackra-example/reports/assistant-kit-stackra-plan-2026-12-05.md`
+(sections 1 to 4); core at `integrate/core-0.34.0-2026-12-04` `5413813c1`.

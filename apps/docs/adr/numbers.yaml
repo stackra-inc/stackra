@@ -1640,3 +1640,8 @@
   status: accepted
   owner: claude
   issue: STA-3192
+"0538":
+  slug: assistant-kit-stream-parts-in-a-resumable-envelope-the-answer-kind-and-stackra-blocks
+  status: proposed
+  owner: claude
+  issue: STA-3302

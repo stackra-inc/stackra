@@ -6,6 +6,15 @@ description: "Accepted · 2026-10-31"
 {/* Stackra file contract: Purpose: the decision record that a module's domain UI blocks (chat, pricing, cart, checkout, sign-in, marketing sections) live in that module's package as its UI kit, depend on @stackra/ui one way, and reach the showcases through gen. Boundary: decision text only. Runtime: docs. Governing contract: ADR template; ADR 0003, 0165, 0259, 0302, 0305, 0469. */}
 
 <Note>
+  Amended 2026-12-05 (STA-3302) by
+  [0538](/adr/0538-assistant-kit-stream-parts-in-a-resumable-envelope-the-answer-kind-and-stackra-blocks),
+  proposed, recorded as accepted under the owner's order of 2026-12-04. Decision 1: cross-module
+  blocks, the assistant widget first, live in a separate kit package, `@stackra/blocks` at
+  `packages/experience/blocks`. Single-module kits stay in their module's `./react`. Decisions 2 to
+  7 apply to `@stackra/blocks` unchanged.
+</Note>
+
+<Note>
   Accepted 2026-10-31 by the owner: "all confirmed" (design-system session c6, STA-1371). The
   owner's direction of 2026-10-31: "what about commerce block and ai block each will be placed in
   it's own module or service and we will aggergate via the gen right?", answered yes (generic parts
