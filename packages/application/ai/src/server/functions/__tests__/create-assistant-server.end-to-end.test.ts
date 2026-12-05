@@ -4,12 +4,14 @@
  *          `createSseTransport`) and the assistant server, in process: a new thread is named and answered; a dropped
  *          socket resumes after its last `seq` with no duplicate chunk; a native client signs in with a minted ticket
  *          per connection; the SSE fallback carries the same answer.
- * Boundary: test only. The sockets are an in-memory pipe from the client's `SocketLike` to `AssistantServer.accept`;
- *           SSE goes through a `fetch` that calls `AssistantServer.sse`. The model is AI SDK's mock; no network.
+ * Boundary: test only. `Date` is faked to the fixture's time (timers stay real), so a decision's expiry is judged
+ *           alike on both sides. The sockets are an in-memory pipe from the client's `SocketLike` to
+ *           `AssistantServer.accept`; SSE goes through a `fetch` that calls `AssistantServer.sse`. The model is AI
+ *           SDK's mock; no network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 11 to 15, 28 and 39).
  */
-import { describe, expect, it } from "@stackra/testing";
+import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { simulateReadableStream, type UIMessageChunk } from "ai";
 
 import { createAssistantClient } from "#client/functions/create-assistant-client.function";
@@ -113,6 +115,16 @@ const textOf = (chunks: readonly UIMessageChunk[]): string =>
   chunks.flatMap((chunk) => (chunk.type === "text-delta" ? [chunk.delta] : [])).join("");
 
 describe("assistant client to server, in process", () => {
+  // The server's clock is the fixture's fixed time, and the client drops a decision whose expiry has passed by its own
+  // `Date.now()`: the client's wall clock starts at the same time (and keeps moving), so the tests pass on any day.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: kit.NOW, shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("names a new thread and streams the answer into the client", async () => {
     const { server } = await serverOf([streamedText("Hello from the server")]);
     const pipe = pipeTo(server, { caller: { actor: HUMAN }, origin: ORIGIN });
