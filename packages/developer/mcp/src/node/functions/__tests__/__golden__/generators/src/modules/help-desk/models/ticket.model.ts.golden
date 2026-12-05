@@ -1,0 +1,43 @@
+/**
+ * Stackra file contract:
+ * Purpose: `Ticket`, a model of the help_desk module: A request a customer opened. Key `help_desk.ticket`, table
+ *          `help_desk.tickets`, public ids `tkt_…`.
+ * Boundary: data and the rules of its fields. Tenant-owned through `BelongsToTenant`: the row carries `tenant_id` from
+ *           the running call, never from input, and the database forces a row-level policy on it, so another tenant's
+ *           rows stay invisible. Its table is created by
+ *           `src/modules/help-desk/database/migrations/0001-create-tickets.migration.ts`.
+ * Runtime: node
+ * Governing contract: ADR 0294 (decisions 4 and 20); ADR 0321 (`BelongsToTenant`); ADR 0305 (one declaration per file).
+ *                     Written by `stackra make model`.
+ */
+import { HasPublicId, Model, Timestamps } from "@stackra/model";
+import { BelongsToTenant } from "@stackra/tenancy/node";
+import { Int, Num, Str } from "@stackra/validation";
+
+/** A request a customer opened. */
+export class Ticket extends Model.with(HasPublicId("tkt"), BelongsToTenant, Timestamps) {
+  /** The title. */
+  @Str({ max: 120 })
+  title!: string;
+
+  /**
+   * The ticket's text as the customer wrote it, empty when the customer gave only a title for the
+   * ticket.
+   */
+  @Str({ max: 2000 })
+  body?: string;
+
+  /** The priority. */
+  @Int
+  priority!: number;
+
+  /** The amount. */
+  @Num
+  amount?: number;
+
+  /** The urgent. */
+  urgent!: boolean;
+
+  /** The due at. */
+  dueAt?: Date;
+}

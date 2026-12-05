@@ -80,6 +80,7 @@
   "dependencies": {
     "@stackra/contracts": "workspace:*",
     "@stackra/skills": "workspace:*",
+    "@stackra/support": "workspace:*",
     "yaml": "catalog:",
     "zod": "catalog:"
   },

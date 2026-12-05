@@ -1,0 +1,28 @@
+/**
+ * Stackra file contract:
+ * Purpose: `CreateTicketAction`, `help_desk.ticket.create@1`: Adds a ticket. `POST /app/tickets` by the endpoint
+ *          convention, and an MCP tool.
+ * Boundary: a write; its permission is `TicketPermissions.create`, derived from the key. A create is not idempotent by
+ *           itself, so a call without `Idempotency-Key` is refused before anything is written. The generated body
+ *           answers an empty output; write the behaviour in `handle` and fill the output shape.
+ * Runtime: node
+ * Governing contract: ADR 0294 (as amended by programming model v3.1); ADR 0098; ADR 0360 (idempotency); ADR 0305 (one
+ *                     declaration per file). Written by `stackra make`.
+ */
+import { Action, type ActionContext, Idempotency } from "@stackra/actions";
+import { ActorKind } from "@stackra/contracts";
+
+import type { CreateTicketInput } from "#modules/help-desk/schemas/create-ticket-input.schema";
+import { CreateTicketOutput } from "#modules/help-desk/schemas/create-ticket-output.schema";
+
+/** Adds a ticket. */
+export class CreateTicketAction extends Action({
+  key: "ticket.create",
+  actors: [ActorKind.User, ActorKind.Agent],
+  idempotency: Idempotency.Required,
+}) {
+  /** Answers the action; replace the body with its behaviour. */
+  handle(_input: CreateTicketInput, _ctx: ActionContext): Promise<CreateTicketOutput> {
+    return Promise.resolve(CreateTicketOutput.create({}));
+  }
+}

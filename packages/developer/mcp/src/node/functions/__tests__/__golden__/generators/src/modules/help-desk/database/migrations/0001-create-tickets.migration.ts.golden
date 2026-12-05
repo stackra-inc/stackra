@@ -1,0 +1,31 @@
+/**
+ * Stackra file contract:
+ * Purpose: the migration of the help_desk module that creates `tickets`, the table of `Ticket`.
+ * Boundary: a frozen snapshot that uses only `@stackra/database`; every name is a literal. `belongsToTenant()` adds
+ *           `tenant_id`, enables and forces row-level security and writes the equality policy; nothing here writes a
+ *           policy by hand. The `(tenant_id, id)` index serves a tenant's pages.
+ * Runtime: node
+ * Governing contract: ADR 0159 (as amended); ADR 0239; ADR 0294. Written by `stackra make model`.
+ */
+import { type Blueprint, Migration, type SchemaBuilder } from "@stackra/database";
+
+/** Creates the tickets table. */
+export class CreateTicketsMigration extends Migration {
+  /** Creates the table with its public id, tenant, timestamps and fields. */
+  up(schema: SchemaBuilder): void {
+    schema.create("tickets", (t: Blueprint) => {
+      t.hasPublicId("tkt");
+      t.belongsToTenant();
+      t.timestamps();
+      t.string("title", 120).notNull().comment("The title.");
+      t.string("body", 2000)
+        .nullable()
+        .comment("The ticket's text as the customer wrote it, empty when the customer gave only a title for the ticket.");
+      t.integer("priority").notNull().comment("The priority.");
+      t.decimal("amount", 12, 2).nullable().comment("The amount.");
+      t.boolean("urgent").notNull().comment("The urgent.");
+      t.timestamp("due_at").nullable().comment("The due at.");
+      t.index(["tenant_id", "id"]);
+    });
+  }
+}

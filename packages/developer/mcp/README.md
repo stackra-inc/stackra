@@ -67,6 +67,10 @@ process.exitCode = await execWithSecrets(argv); // or { secretsDir: "/path/to/fi
 | `gen`             | `stackra gen` (`--check` with `check: true`)                                           |
 | `validate`        | `stackra validate`                                                                     |
 | `verify`          | `stackra verify`                                                                       |
+| `generate_module` | a module folder and its README in a service, then gen over the service                 |
+| `generate_model`  | a model and its create-table migration, then gen                                       |
+| `generate_action` | an action, its input and output shapes and the permissions class when missing, then gen |
+| `generate_query`  | a query, its shapes and the permissions class when missing, then gen                   |
 | `runtime_*`       | every tool of the engine's local tools server, proxied                                 |
 
 A proxied tool is listed as `runtime_<name>` and forwarded to the engine's tools server as `<name>`; no other prefix
@@ -74,6 +78,29 @@ is accepted. Every command tool runs through the `run` option, so a write passes
 CLI passes its command core, and the default spawns `stackra`. `refusal_explain` runs nothing: it answers offline from
 gen's published refusal catalogue (STA-3294), which the CLI passes in as the `refusals` option (the rows of
 `@stackra/gen/refusals.json`); without that option it says the catalogue is not loaded.
+
+The four generators are `runGenerator`, exported here and shared with `stackra make` (STA-3294 question 7). Each takes
+a checked input (`GENERATOR_INPUTS`: the service `member`, the `module` folder, the name in the casing gen expects, a
+model's `prefix`, `tenancy` and `fields`, an action's or query's `key` and input `fields`, and `dryRun`), writes only new
+files inside `services/<member>`, never through a symbolic link and never over an existing file, and then runs gen over
+the member and answers its exit code, output and each code it printed explained from the catalogue. `dryRun` answers
+the plan with a creation diff per file and writes nothing. A refusal (`invalid_input`, `member_unknown`,
+`not_a_service`, `file_exists`, `path_escape`, `permission_missing`, `table_name_unavailable`) is a tool result marked
+as an error, with the result as its structured content, and is decided before the first write. The host passes gen's
+`tableName` (the model's migration names the table gen derives) and a `gen` runner; the CLI passes both, and without a
+runner gen is spawned in the member folder.
+
+```ts
+import { refusalDocument, tableName } from "@stackra/gen";
+import { generatorText, runGenerator } from "@stackra/mcp/node";
+
+const result = await runGenerator(
+  "model",
+  { member: "example", module: "notes", name: "Note", prefix: "not", fields: [{ name: "title", type: "string" }] },
+  { tableName, refusals: refusalDocument().refusals },
+);
+process.stdout.write(generatorText(result));
+```
 
 The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
 from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway

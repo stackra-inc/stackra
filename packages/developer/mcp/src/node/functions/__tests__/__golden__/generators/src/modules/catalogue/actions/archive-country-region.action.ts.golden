@@ -1,0 +1,31 @@
+/**
+ * Stackra file contract:
+ * Purpose: `ArchiveCountryRegionAction`, `catalogue.country_region.archive@1`: Runs `archive` on a country region.
+ *          `POST /app/country-regions/archive` by the endpoint convention, and an MCP tool.
+ * Boundary: a write; its permission is `CountryRegionPermissions.archive`, derived from the key. A client may send
+ *           `Idempotency-Key`. The generated body answers an empty output; write the behaviour in `handle` and fill the
+ *           output shape.
+ * Runtime: node
+ * Governing contract: ADR 0294 (as amended by programming model v3.1); ADR 0098; ADR 0360 (idempotency); ADR 0305 (one
+ *                     declaration per file). Written by `stackra make`.
+ */
+import { Action, type ActionContext, Idempotency } from "@stackra/actions";
+import { ActorKind } from "@stackra/contracts";
+
+import type { ArchiveCountryRegionInput } from "#modules/catalogue/schemas/archive-country-region-input.schema";
+import { ArchiveCountryRegionOutput } from "#modules/catalogue/schemas/archive-country-region-output.schema";
+
+/** Runs `archive` on a country region. */
+export class ArchiveCountryRegionAction extends Action({
+  key: "country_region.archive",
+  actors: [ActorKind.User, ActorKind.Agent],
+  idempotency: Idempotency.Optional,
+}) {
+  /** Answers the action; replace the body with its behaviour. */
+  handle(
+    _input: ArchiveCountryRegionInput,
+    _ctx: ActionContext,
+  ): Promise<ArchiveCountryRegionOutput> {
+    return Promise.resolve(ArchiveCountryRegionOutput.create({}));
+  }
+}

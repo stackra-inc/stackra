@@ -1,0 +1,20 @@
+/**
+ * Stackra file contract:
+ * Purpose: `CountryRegion`, a model of the catalogue module: A country region record. Key `catalogue.country_region`,
+ *          table `catalogue.country_regions`, public ids `crg_…`.
+ * Boundary: data and the rules of its fields. Global by design (`Model.global`): one table shared by every tenant, with
+ *           no tenant column. Its table is created by
+ *           `src/modules/catalogue/database/migrations/0002-create-country-regions.migration.ts`.
+ * Runtime: node
+ * Governing contract: ADR 0294 (decisions 4 and 20); ADR 0305 (one declaration per file). Written by `stackra make
+ *                     model`.
+ */
+import { HasPublicId, Model, Timestamps } from "@stackra/model";
+import { Str } from "@stackra/validation";
+
+/** A country region record. */
+export class CountryRegion extends Model.global(HasPublicId("crg"), Timestamps) {
+  /** The name. */
+  @Str({ max: 255 })
+  name!: string;
+}

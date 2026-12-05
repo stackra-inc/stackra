@@ -1,0 +1,13 @@
+/**
+ * Stackra file contract:
+ * Purpose: `CreateTicketOutput`, the output of `help_desk.ticket.create@1`.
+ * Boundary: a shape class in its own file; built with `create`, never `new`, and compiled by gen to the output schema.
+ *           Never the model itself, so no database column leaves the module.
+ * Runtime: node
+ * Governing contract: ADR 0294 (as amended by programming model v3.1); ADR 0305 (one declaration per file). Written by
+ *                     `stackra make`.
+ */
+import { Schema } from "@stackra/validation";
+
+/** What `help_desk.ticket.create@1` answers. */
+export class CreateTicketOutput extends Schema {}

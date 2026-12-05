@@ -1,0 +1,17 @@
+/**
+ * Stackra file contract:
+ * Purpose: `GetTicketInput`, the input of `help_desk.ticket.get@1`.
+ * Boundary: a shape class in its own file; the rule is the type plus its decorator, which gen compiles to the input
+ *           schema. The tenant and the actor are never fields: they come from the call.
+ * Runtime: node
+ * Governing contract: ADR 0294 (as amended by programming model v3.1); ADR 0305 (one declaration per file). Written by
+ *                     `stackra make`.
+ */
+import type { PublicId } from "@stackra/contracts";
+import { Schema } from "@stackra/validation";
+
+/** The input of `help_desk.ticket.get@1`. */
+export class GetTicketInput extends Schema {
+  /** The record's public id, the `:ticketId` parameter of the derived route. */
+  ticketId!: PublicId<"tkt">;
+}

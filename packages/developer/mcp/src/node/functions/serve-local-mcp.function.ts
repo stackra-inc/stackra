@@ -2,21 +2,23 @@
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
  *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads, `refusal_explain` on gen's
- *          published refusal catalogue, and the CLI's `new`, `gen`, `validate` and `verify`) and every tool of the
+ *          published refusal catalogue, the CLI's `new`, `gen`, `validate` and `verify`, and the generators
+ *          `generate_module`, `generate_model`, `generate_action` and `generate_query`) and every tool of the
  *          engine's local tools server, proxied as `runtime_<name>` (the engine's own name after the prefix);
  *          `resources/list`, `resources/templates/list` and `resources/read` with `stackra://guidelines`, the
  *          manifests, the refusal catalogue (STA-3294) and the rules and skills of `@stackra/skills`; and
  *          `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
  *          Resolves when the client disconnects.
- * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
- *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
+ * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates, or through
+ *           `runGenerator`, the implementation `stackra make` shares, which writes only new files inside one service
+ *           member and then runs gen over it; this file writes nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
  *           read files. The skill set is loaded on the first resource or prompt request, never by `initialize` or a
  *           tool request, and a failed load is retried by the next request. The hosted mode of ADR 0282 is a
  *           separate deployment, not this server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
  *                     the engine's local tools); STA-2919 (resources and prompts); STA-3294 question 8 (the refusal
- *                     catalogue, served as published).
+ *                     catalogue, served as published); STA-3294 question 7 (real generators).
  */
 import type { AgentDocument } from "@stackra/skills";
 import { loadSkillSet } from "@stackra/skills/node";
@@ -30,12 +32,14 @@ import { McpProtocolError } from "#node/errors/mcp-protocol.error";
 import { argumentsOf } from "#node/functions/arguments-of.function";
 import { connectMcp } from "#node/functions/connect-mcp.function";
 import { explainRefusal } from "#node/functions/explain-refusal.function";
+import { generatorText } from "#node/functions/generator-text.function";
 import { getLocalPrompt } from "#node/functions/get-local-prompt.function";
 import { listLocalResources } from "#node/functions/list-local-resources.function";
 import { openEncoreMcp } from "#node/functions/open-encore-mcp.function";
 import { promptArguments } from "#node/functions/prompt-arguments.function";
 import { readLocalResource } from "#node/functions/read-local-resource.function";
 import { readManifests } from "#node/functions/read-manifests.function";
+import { runGenerator } from "#node/functions/run-generator.function";
 import { spawnStackra } from "#node/functions/spawn-stackra.function";
 import type { CommandOutcome } from "#node/types/command-outcome.type";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
@@ -47,6 +51,14 @@ import type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.t
  * connect, so the listed name is the only one a call needs.
  */
 const RUNTIME = "runtime_";
+
+/** The generator kind behind each `generate_*` tool. */
+const GENERATOR_KINDS = {
+  generate_module: "module",
+  generate_model: "model",
+  generate_action: "action",
+  generate_query: "query",
+} as const;
 
 /** The most output one tool result carries; the tail is kept, where failures are. */
 const OUTPUT_LIMIT = 20_000;
@@ -168,6 +180,23 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
           ? ["gen", "--check"]
           : ["gen"];
         return commandResult(command, await run(command));
+      }
+      case "generate_module":
+      case "generate_model":
+      case "generate_action":
+      case "generate_query": {
+        // The generator checks its own input and answers a refusal as a result, never as a protocol error.
+        const result = await runGenerator(GENERATOR_KINDS[name], args, {
+          root,
+          refusals,
+          ...(options.tableName === undefined ? {} : { tableName: options.tableName }),
+          ...(options.gen === undefined ? {} : { gen: options.gen }),
+        });
+        return {
+          content: [{ type: "text", text: generatorText(result) }],
+          structuredContent: result,
+          isError: !result.ok,
+        };
       }
       case "validate":
       case "verify": {

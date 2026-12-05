@@ -1,0 +1,13 @@
+/**
+ * Stackra file contract:
+ * Purpose: `ArchiveCountryRegionOutput`, the output of `catalogue.country_region.archive@1`.
+ * Boundary: a shape class in its own file; built with `create`, never `new`, and compiled by gen to the output schema.
+ *           Never the model itself, so no database column leaves the module.
+ * Runtime: node
+ * Governing contract: ADR 0294 (as amended by programming model v3.1); ADR 0305 (one declaration per file). Written by
+ *                     `stackra make`.
+ */
+import { Schema } from "@stackra/validation";
+
+/** What `catalogue.country_region.archive@1` answers. */
+export class ArchiveCountryRegionOutput extends Schema {}

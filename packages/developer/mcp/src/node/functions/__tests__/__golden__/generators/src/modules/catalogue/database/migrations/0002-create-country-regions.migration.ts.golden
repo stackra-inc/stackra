@@ -1,0 +1,21 @@
+/**
+ * Stackra file contract:
+ * Purpose: the migration of the catalogue module that creates `country_regions`, the table of `CountryRegion`.
+ * Boundary: a frozen snapshot that uses only `@stackra/database`; every name is a literal. The table is global: it has
+ *           no tenant column.
+ * Runtime: node
+ * Governing contract: ADR 0159 (as amended); ADR 0239; ADR 0294. Written by `stackra make model`.
+ */
+import { type Blueprint, Migration, type SchemaBuilder } from "@stackra/database";
+
+/** Creates the country_regions table. */
+export class CreateCountryRegionsMigration extends Migration {
+  /** Creates the table with its public id, timestamps and fields. */
+  up(schema: SchemaBuilder): void {
+    schema.create("country_regions", (t: Blueprint) => {
+      t.hasPublicId("crg");
+      t.timestamps();
+      t.string("name", 255).notNull().comment("The name.");
+    });
+  }
+}

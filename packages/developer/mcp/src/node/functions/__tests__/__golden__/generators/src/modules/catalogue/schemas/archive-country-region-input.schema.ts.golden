@@ -1,0 +1,13 @@
+/**
+ * Stackra file contract:
+ * Purpose: `ArchiveCountryRegionInput`, the input of `catalogue.country_region.archive@1`.
+ * Boundary: a shape class in its own file; the rule is the type plus its decorator, which gen compiles to the input
+ *           schema. The tenant and the actor are never fields: they come from the call.
+ * Runtime: node
+ * Governing contract: ADR 0294 (as amended by programming model v3.1); ADR 0305 (one declaration per file). Written by
+ *                     `stackra make`.
+ */
+import { Schema } from "@stackra/validation";
+
+/** The input of `catalogue.country_region.archive@1`. */
+export class ArchiveCountryRegionInput extends Schema {}

@@ -21,7 +21,7 @@
  * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2919; STA-3294
  *                     question 8.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -37,6 +37,7 @@ import { serveLocalMcp } from "#node/functions/serve-local-mcp.function";
 import type { LocalRefusal } from "#node/types/local-refusal.type";
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
+import type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.type";
 import type { StackraRunner } from "#node/types/stackra-runner.type";
 
 // The real loader behind a spy, so a test can count its calls or make one call fail.
@@ -100,7 +101,8 @@ const REFUSAL: LocalRefusal = {
 
 /**
  * A started server and its client; `encore` is the upstream peer or `null`, `skills` `null` keeps the default, and
- * `refusals` is the refusal catalogue passed in (none by default).
+ * `refusals` is the refusal catalogue passed in (none by default); `more` adds options (the generators' `gen` and
+ * `tableName`).
  */
 function start(
   run: StackraRunner,
@@ -108,6 +110,7 @@ function start(
   tools: readonly LocalTool[] = [],
   skills: readonly AgentDocument[] | null = SKILLS,
   refusals: readonly LocalRefusal[] = [],
+  more: Partial<ServeLocalMcpOptions> = {},
 ) {
   const toServer = new PassThrough();
   const toClient = new PassThrough();
@@ -121,6 +124,7 @@ function start(
     tools,
     refusals,
     ...(skills === null ? {} : { skills }),
+    ...more,
   });
   const client = connectMcp(toClient, toServer);
   return { client, served, disconnect: () => toServer.end() };
@@ -151,6 +155,9 @@ function fakeEngineTools() {
 }
 
 /** The text of a tool result. */
+/** Gen's table naming, reduced to the plain plural the test's names take. */
+const tableName = (module: string, name: string): string => `${module}.${name.toLowerCase()}s`;
+
 const textOf = (result: unknown): string =>
   (result as { content: { text: string }[] }).content[0]?.text ?? "";
 
@@ -182,12 +189,79 @@ describe("serveLocalMcp", () => {
       "gen",
       "validate",
       "verify",
+      "generate_module",
+      "generate_model",
+      "generate_action",
+      "generate_query",
     ]);
     expect(tools[2]?.inputSchema).toMatchObject({ type: "object", required: ["kind", "name"] });
 
     await expect(client.request("completion/complete")).rejects.toMatchObject({ code: -32_601 });
     disconnect();
     await expect(served).resolves.toBeUndefined();
+  });
+
+  it("serves the generators: writes into the member, runs the given gen and answers the result", async () => {
+    const service = join(root, "services", "desk");
+    mkdirSync(service, { recursive: true });
+    writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
+    writeFileSync(join(service, "package.json"), "{}");
+    const gen = vi.fn(() => Promise.resolve({ exitCode: 0, output: "clean\n" }));
+    const { client, disconnect } = start(vi.fn<StackraRunner>(), null, [], SKILLS, [], {
+      gen,
+      tableName,
+    });
+
+    const made = (await client.request("tools/call", {
+      name: "generate_model",
+      arguments: { member: "desk", module: "notes", name: "Note", prefix: "not" },
+    })) as { isError: boolean; structuredContent: { ok: boolean; files: { path: string }[] } };
+    expect(made.isError).toBe(false);
+    expect(made.structuredContent.files.map((file) => file.path)).toEqual([
+      "src/modules/notes/models/note.model.ts",
+      "src/modules/notes/database/migrations/0001-create-notes.migration.ts",
+    ]);
+    expect(textOf(made)).toContain("generate_model desk: written, gen passed");
+    expect(gen).toHaveBeenCalledWith(realpathSync(service));
+
+    // A refusal is a tool result marked as an error, never a protocol error, and runs no gen.
+    const again = (await client.request("tools/call", {
+      name: "generate_model",
+      arguments: { member: "desk", module: "notes", name: "Note", prefix: "not" },
+    })) as { isError: boolean; structuredContent: { refusal: { code: string } } };
+    expect(again.isError).toBe(true);
+    expect(again.structuredContent.refusal.code).toBe("file_exists");
+    const bad = (await client.request("tools/call", {
+      name: "generate_query",
+      arguments: { member: "desk", module: "notes", key: "Note.Get" },
+    })) as { isError: boolean; structuredContent: { refusal: { code: string } } };
+    expect(bad.structuredContent.refusal.code).toBe("invalid_input");
+    const dry = (await client.request("tools/call", {
+      name: "generate_action",
+      arguments: { member: "desk", module: "notes", key: "note.create", dryRun: true },
+    })) as { structuredContent: { files: { diff?: string }[] } };
+    expect(dry.structuredContent.files[0]?.diff).toContain("--- /dev/null");
+    const module = (await client.request("tools/call", {
+      name: "generate_module",
+      arguments: { member: "desk", name: "tags", description: "Tags." },
+    })) as { isError: boolean };
+    expect(module.isError).toBe(false);
+    expect(gen).toHaveBeenCalledTimes(2);
+    disconnect();
+  });
+
+  it("refuses a model without gen's table naming", async () => {
+    const service = join(root, "services", "desk");
+    mkdirSync(service, { recursive: true });
+    writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
+    writeFileSync(join(service, "package.json"), "{}");
+    const { client, disconnect } = start(vi.fn<StackraRunner>());
+    const made = (await client.request("tools/call", {
+      name: "generate_model",
+      arguments: { member: "desk", module: "notes", name: "Note", prefix: "not" },
+    })) as { structuredContent: { refusal: { code: string } } };
+    expect(made.structuredContent.refusal.code).toBe("table_name_unavailable");
+    disconnect();
   });
 
   it("reads manifests, filtered by member and narrowed to a section", async () => {

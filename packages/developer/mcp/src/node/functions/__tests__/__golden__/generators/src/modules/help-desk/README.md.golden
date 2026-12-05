@@ -1,0 +1,38 @@
+# Help Desk module
+
+<!--
+Stackra file contract:
+Purpose: the README of the `help_desk` module of the `desk` service: what it is for, where its
+files go and how to add to it.
+Boundary: documentation only; gen derives the module from its folder, so it needs no module file until it
+exports a service another module injects.
+Runtime: none
+Governing contract: ADR 0294 (decision 13: a module is its folder; decision 20: derived keys).
+-->
+
+Tickets customers open and the replies they get.
+
+Key: `help_desk`, the folder name in snake_case. Gen derives every identity here from it: a model
+`Note` is `help_desk.note`, an action or query `note.create` is `help_desk.note.create@1`, and its
+permission is `help_desk.note.create`. The manifest locks these keys once `stackra gen` has run.
+
+## Where files go
+
+- `models/`: the persisted models, `<name>.model.ts`.
+- `database/migrations/`: `NNNN-<name>.migration.ts`, numbered per module.
+- `actions/`: the writes, `<verb>-<resource>.action.ts`.
+- `queries/`: the reads, `<verb>-<resource>.query.ts`.
+- `schemas/`: the input and output shapes of the actions and queries.
+- `access/`: the permissions, `<resource>.permissions.ts`.
+
+## Add to it
+
+Each of these refuses to overwrite a file, writes only inside this service and then runs
+`stackra gen`. The `generate_model`, `generate_action` and `generate_query` tools of `stackra mcp` do the
+same.
+
+```bash
+stackra make model <Name> --member desk --module help-desk --prefix <abc> --field title:string:120
+stackra make action <resource>.<verb> --member desk --module help-desk
+stackra make query <resource>.<verb> --member desk --module help-desk
+```

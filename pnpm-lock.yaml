@@ -4683,6 +4683,9 @@ importers:
       '@stackra/skills':
         specifier: workspace:*
         version: link:../skills
+      '@stackra/support':
+        specifier: workspace:*
+        version: link:../../foundation/support
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
