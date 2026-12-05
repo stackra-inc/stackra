@@ -86,18 +86,23 @@ package built and no database. The spike installs it in an isolated container, r
 
 `compose-self-host/` is not in the runner's `FIXTURES` table either. It is the app of the Compose proof (STA-3273, loop
 1 step 10; ADR 0091, amendment of 2026-12-05 "the build folder"; ADR 0179, amendment of 2026-12-05). It starts from the
-spike's app and adds four things:
+spike's app and adds:
 
-- a root runway on the `compose` preset;
+- a root runway on the `compose` preset, with two app replicas;
 - a signed-in route (`GET /catalogue/me`, behind a gateway check signed with `STACKRA_AUTH_SIGNING_KEY`, which the
   catalogue's runway declares);
-- the `channels` database, with one migration, which the subscriber writes each delivered item into;
-- the probe routes, and the in-process scheduler a self-hosted image needs (`app.cron` in the stand-in server entry,
-  started by `STACKRA_SCHEDULER=in-process`).
+- the `channels` database, with two migrations: the table the subscriber writes each delivered item into, and
+  `scheduler_fires`;
+- the probe routes;
+- a stand-in of `@stackra/scheduler`'s `startInProcessScheduler` in the server entry, started by
+  `STACKRA_SCHEDULER=in-process`. Its tick records the minute in `scheduler_fires` first, so of the two replicas only
+  one fires each minute;
+- the workspace lockfile (`pnpm-lock.yaml`, written by pnpm 12.16.1), which the build folder's lockfile is a subset of.
 
-The proof copies the input without the `.golden` suffixes and exports it with `experimentalExportBuildFolder`. Then
-`stackra runway compose build|render|secrets|up` runs it on one Docker host. The report is
-`stackra-example/reports/compose-self-host-2026-12-05.md`.
+The fixture installs no Stackra package, so its scheduler is a stand-in for the shipped one, which gen's `cron.ts`
+wires with `SchedulerService`. The proof copies the input without the `.golden` suffixes and exports it with
+`experimentalExportBuildFolder`. Then `stackra runway compose build|render|secrets|up` runs it on one Docker host. The
+report is `stackra-example/reports/compose-self-host-2026-12-05.md`.
 
 ## Refresh the expected output
 

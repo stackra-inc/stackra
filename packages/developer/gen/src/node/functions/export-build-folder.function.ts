@@ -2,30 +2,48 @@
  * Stackra file contract:
  * Purpose: `experimentalExportBuildFolder`, the experimental writer of one build folder, `.stackra/build/<group>/`
  *          (loop 1 step 10, STA-3273): the clean export Runway's Compose target builds the image from. It reads the
- *          given service members (`readRuntimeMembers`, plus each package.json's declared `dependencies`), reads the
- *          exact engine version from the root package.json (`stackra.engine`), plans the folder (`planBuildFolder`)
- *          and replaces the folder with the plan: a clean export, so no file of an earlier export or a local install
- *          survives into the image.
+ *          given service members (`readRuntimeMembers`), reads the exact engine version and the package manager from
+ *          the root package.json (`stackra.engine`, `packageManager`) and the workspace lockfile's main document
+ *          (`pnpm-lock.yaml`), plans the folder (`planBuildFolder`) and replaces the folder with the plan: a clean
+ *          export, so no file of an earlier export or a local install survives into the image.
  * Boundary: writes only inside `<repository>/.stackra/build/<group>/`, which it deletes first; writes nothing and
  *           leaves the old folder when the plan has a refusal. It never installs: the image build's own stage
- *           installs the pinned packages. Nothing in a default gen run or in the CLI calls it yet: it is exported
- *           from `@stackra/gen/node` under an `experimental` name, like the runtime-folder writer of step 7, until
- *           `stackra gen` wires the build folder behind a runway switch.
+ *           installs the locked packages with a frozen lockfile. Nothing in a default gen run or in the CLI calls it
+ *           yet: it is exported from `@stackra/gen/node` under an `experimental` name, like the runtime-folder writer
+ *           of step 7, until `stackra gen` wires the build folder behind a runway switch.
  * Runtime: node
  * Governing contract: ADR 0091 (amendments of 2026-12-05); ADR 0352 (gen is Runway's build step); the 2026-12-04 loop 1
  *                     plan, step 10 and item A2.
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+import { parseAllDocuments } from "yaml";
 
 import { BUILD_FOLDER } from "#core/constants/build-folder.constant";
 import { planBuildFolder } from "#core/functions/plan-build-folder.function";
-import type { BuildMember } from "#core/types/build-member.type";
 import { readRuntimeMembers } from "#node/functions/read-runtime-members.function";
 import type { BuildExport } from "#node/types/build-export.type";
 
 /** The parsed parts of a package.json the exporter reads. */
-type Manifest = { dependencies?: Record<string, string>; stackra?: { engine?: unknown } };
+type Manifest = { packageManager?: unknown; stackra?: { engine?: unknown } };
+
+/**
+ * The workspace lockfile's main document: of the documents in `pnpm-lock.yaml` (pnpm writes its own install first),
+ * the one whose `importers` name the members; undefined when there is no lockfile.
+ */
+function lockfileOf(repositoryRoot: string, memberRoots: readonly string[]): unknown {
+  const path = join(repositoryRoot, "pnpm-lock.yaml");
+  if (!existsSync(path)) return undefined;
+  const documents = parseAllDocuments(readFileSync(path, "utf8")).map(
+    (document) => document.toJS() as { importers?: Record<string, unknown> } | null,
+  );
+  return (
+    documents.find((document) =>
+      memberRoots.every((root) => document?.importers?.[root] !== undefined),
+    ) ?? documents.at(-1)
+  );
+}
 
 /** The package.json at `folder`. */
 function manifestOf(folder: string): Manifest {
@@ -49,12 +67,15 @@ export function experimentalExportBuildFolder(
   group = "app",
 ): BuildExport {
   const folder = `${BUILD_FOLDER.root}/${group}`;
-  const engine = manifestOf(repositoryRoot).stackra?.engine;
-  const members: BuildMember[] = readRuntimeMembers(repositoryRoot, memberRoots).map((member) => ({
-    ...member,
-    dependencies: manifestOf(join(repositoryRoot, member.root)).dependencies ?? {},
-  }));
-  const plan = planBuildFolder(members, typeof engine === "string" ? engine : "", group);
+  const manifest = manifestOf(repositoryRoot);
+  const engine = manifest.stackra?.engine;
+  const plan = planBuildFolder(readRuntimeMembers(repositoryRoot, memberRoots), {
+    engineVersion: typeof engine === "string" ? engine : "",
+    group,
+    lockfile: lockfileOf(repositoryRoot, memberRoots),
+    packageManager:
+      typeof manifest.packageManager === "string" ? manifest.packageManager : undefined,
+  });
   if (plan.errors.length > 0) return { folder, written: [], errors: plan.errors };
 
   const root = join(repositoryRoot, folder);

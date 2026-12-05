@@ -5,7 +5,8 @@
  *          (`new SQLDatabase("…", { migrations: "./…" })`, its folder resolved from the declaring file), each topic
  *          (`new Topic…("…")`) with the subscriptions to it (`new Subscription(<topic>, "…")`, the topic found by the
  *          exported name it is bound to), each cron (`new CronJob("…")`) and each secret the code reads
- *          (`secret("…")`). Runway deploys from these facts without reading the code: a database it creates and
+ *          (`secret("…")`), and whether the code starts the in-process scheduler (`startInProcessScheduler(`).
+ *          Runway deploys from these facts without reading the code: a database it creates and
  *          migrates, a topic it routes, a secret it maps.
  * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
  *           subscription's topic must be an exported binding of one `new Topic`. It refuses, so the export writes
@@ -37,6 +38,9 @@ const SUBSCRIPTION = /new\s+Subscription\(\s*(\w+)\s*,\s*["']([^"']+)["']/g;
 
 /** `new CronJob("name"`. */
 const CRON = /new\s+CronJob\(\s*["']([^"']+)["']/g;
+
+/** `startInProcessScheduler(`: the code starts the self-hosted cron timer (gen's `cron.ts`). */
+const IN_PROCESS = /\bstartInProcessScheduler\(/;
 
 /** `secret("NAME")`. */
 const SECRET = /\bsecret\(\s*["']([^"']+)["']\s*\)/g;
@@ -75,7 +79,7 @@ function byText(a: string, b: string): number {
  * @param files - the planned files of the build folder (`planRuntimeFolder`'s), paths relative to its root.
  * @param group - the topology group the folder builds (`app`).
  * @param engine - the exact engine version the folder pins.
- * @returns the facts (without the migrate command, which the exporter adds) and the refusals.
+ * @returns the facts (without the migrate command and the package manager, which the planner adds) and the refusals.
  * @example
  * scanBuildFacts(plan.files, "app", "1.58.10").facts.databases;
  * // [{ name: "channels", service: "channels", migrations: "services/channels/migrations" }]
@@ -84,7 +88,10 @@ export function scanBuildFacts(
   files: readonly GeneratedFile[],
   group: string,
   engine: string,
-): { readonly facts: BuildFolderFacts; readonly errors: readonly GenError[] } {
+): {
+  readonly facts: Omit<BuildFolderFacts, "packageManager">;
+  readonly errors: readonly GenError[];
+} {
   const errors: GenError[] = [];
   const services = new Set<string>();
   const databases = new Map<string, BuildDatabase>();
@@ -93,6 +100,7 @@ export function scanBuildFacts(
   const subscriptions: { binding: string; name: string; file: string }[] = [];
   const crons = new Map<string, BuildCron>();
   const secrets = new Set<string>();
+  let inProcess = false;
   const seen = new Map<string, string>();
 
   /** Records `kind`'s `name` once; a second declaration is refused. */
@@ -142,6 +150,7 @@ export function scanBuildFacts(
       if (name !== undefined && claim("cron job", name, file.path))
         crons.set(name, { name, service });
     for (const [, name] of text.matchAll(SECRET)) if (name !== undefined) secrets.add(name);
+    if (IN_PROCESS.test(text)) inProcess = true;
   }
 
   for (const { binding, name, file } of subscriptions) {
@@ -175,6 +184,7 @@ export function scanBuildFacts(
         .toSorted((a, b) => byText(a.name, b.name)),
       crons: sortedNames(crons.values()),
       secrets: [...secrets].toSorted(byText),
+      ...(inProcess ? { scheduler: "in-process" as const } : {}),
     },
     errors,
   };

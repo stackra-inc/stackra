@@ -1,0 +1,21 @@
+/**
+ * Stackra file contract:
+ * Purpose: `BuildLockfile`, what `planBuildLockfile` returns: the build folder's `pnpm-lock.yaml` document (a subset of
+ *          the workspace lockfile: one importer, `.`, and every package its production dependencies reach), the
+ *          direct dependencies at their locked versions (the build folder's `package.json` writes them), and the
+ *          refusals.
+ * Boundary: type only; the document is a plain object the exporter serialises as YAML.
+ * Runtime: isomorphic
+ * Governing contract: ADR 0352 (gen is Runway's build step); the 2026-12-04 loop 1 plan, step 10; STA-3273 (H3).
+ */
+import type { GenError } from "#core/types/gen-error.type";
+
+/** The build folder's lockfile, planned. */
+export interface BuildLockfile {
+  /** The lockfile document; absent when refused. */
+  readonly document?: Readonly<Record<string, unknown>>;
+  /** Each direct production dependency and its locked version, sorted by name. */
+  readonly dependencies: Readonly<Record<string, string>>;
+  /** The refusals; nothing is written when there is one. */
+  readonly errors: readonly GenError[];
+}
