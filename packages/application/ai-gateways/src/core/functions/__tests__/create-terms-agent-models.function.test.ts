@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of the server-resolved terms facts: `termsFactsOf` makes a person a minor from identity, or from
- *          an unknown age in the strict mode; `termsRequestOf` lets a call only tighten the server's facts; terms are
+ * Purpose: unit tests of the server-resolved terms facts: `termsFactsOf` follows the shared minors rule
+ *          (`treatedAsMinor`: identity, everyone in the strict mode, an unknown age whenever `unknownAgeIsMinor` is set,
+ *          and agrees with it on every case) and asks identity only about a user; `termsRequestOf` lets a call only tighten the server's facts; terms are
  *          found by the upstream model or provider; and a normal kit call, `AgentRuntime.prompt` over
  *          `createTermsAgentModels` and a fallback chain, succeeds within the server's facts while a client's
  *          `minor: false` is ignored.
@@ -18,6 +19,7 @@ import { createTermsAgentModels } from "#core/functions/create-terms-agent-model
 import { termsFactsOf } from "#core/functions/terms-facts-of.function";
 import { termsKeysOf } from "#core/functions/terms-key-of.function";
 import { termsRequestOf } from "#core/functions/terms-request-of.function";
+import { treatedAsMinor } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 import type { ProviderTerms } from "#core/types/provider-terms.type";
 import { createMockGateway } from "#mock/functions/create-mock-gateway.function";
@@ -25,13 +27,16 @@ import { createMockGateway } from "#mock/functions/create-mock-gateway.function"
 const ADULT = { kind: "user", id: "usr_1", realm: "customer" } as Actor;
 const CHILD = { kind: "user", id: "usr_2", realm: "customer" } as Actor;
 const AGENT = { kind: "agent", id: "agt_1", onBehalfOf: CHILD } as Actor;
-const STRICT = { mode: "strict" as const, unknownAgeIsMinor: true };
+const OFF = { mode: "off" as const, unknownAgeIsMinor: true };
 
-/** Facts from a host that knows only the child's age. */
-const factsOf = (actor: Actor) =>
+/** Facts from a host that knows only the adult's and the child's ages, in `minors` (the off mode by default). */
+const factsOf = (
+  actor: Actor,
+  minors: { readonly mode: "off" | "strict"; readonly unknownAgeIsMinor: boolean } = OFF,
+) =>
   termsFactsOf({
     actor,
-    minors: STRICT,
+    minors,
     isMinor: (human) => (human.id === "usr_2" ? true : human.id === "usr_1" ? false : undefined),
     dataClassOf: () => "general",
     zeroRetentionFor: () => false,
@@ -47,10 +52,43 @@ const termsFor = (provider: string, minors: boolean): ProviderTerms => ({
 });
 
 describe(termsFactsOf, () => {
-  it("makes a minor from identity, or from an unknown age in the strict mode", () => {
+  it("makes a minor from identity, from the strict mode, and from an unknown age when it counts", () => {
+    const stranger = { kind: "user", id: "usr_9", realm: "customer" } as Actor;
     expect(factsOf(ADULT)).toEqual({ dataClass: "general", zeroRetention: false, minor: false });
     expect(factsOf(AGENT).minor).toBe(true);
-    expect(factsOf({ kind: "user", id: "usr_9", realm: "customer" } as Actor).minor).toBe(true);
+    expect(factsOf(stranger).minor).toBe(true);
+    expect(factsOf(stranger, { mode: "off", unknownAgeIsMinor: false }).minor).toBe(false);
+    expect(factsOf(ADULT, { mode: "strict", unknownAgeIsMinor: false }).minor).toBe(true);
+  });
+
+  it("agrees with treatedAsMinor on every answer and mode, and asks identity only about a user", () => {
+    const asked: string[] = [];
+    for (const known of [true, false, undefined])
+      for (const mode of ["off", "strict"] as const)
+        for (const unknownAgeIsMinor of [true, false]) {
+          const minors = { mode, unknownAgeIsMinor };
+          const facts = termsFactsOf({
+            actor: AGENT,
+            minors,
+            isMinor: (human) => {
+              asked.push(human.id);
+              return known;
+            },
+            dataClassOf: () => undefined,
+            zeroRetentionFor: () => false,
+          });
+          expect(facts.minor).toBe(treatedAsMinor(known, minors));
+        }
+    expect(new Set(asked)).toEqual(new Set(["usr_2"]));
+    const job = { kind: "job", id: "job_1" } as Actor;
+    const alone = termsFactsOf({
+      actor: job,
+      minors: { mode: "off", unknownAgeIsMinor: true },
+      isMinor: () => false,
+      dataClassOf: () => undefined,
+      zeroRetentionFor: () => false,
+    });
+    expect(alone.minor).toBe(true);
   });
 });
 

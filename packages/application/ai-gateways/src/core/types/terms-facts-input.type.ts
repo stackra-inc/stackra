@@ -17,7 +17,7 @@ export interface TermsFactsInput {
   readonly scope?: ScopeRef | undefined;
   /** The configuration's minors mode (`privacy.minors`). */
   readonly minors: { readonly mode: "off" | "strict"; readonly unknownAgeIsMinor: boolean };
-  /** Whether the person is a minor, from identity; `undefined` when the age is unknown. */
+  /** Whether the person (always a user actor) is a minor, from identity; `undefined` when the age is unknown. */
   readonly isMinor: (actor: Actor) => boolean | undefined;
   /** The data class of calls in the scope (`general`, `health`); `undefined` when the scope names none. */
   readonly dataClassOf: (scope: ScopeRef | undefined) => string | undefined;

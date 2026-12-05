@@ -457,6 +457,12 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
   store key (`isStoreKey`, slashes included), no longer the plain wire id. Still open: the model sees references, not
   contents; showing an image or an office file's text to the model needs a `FileStore` read or file parts in
   `AgentRuntime.stream`.
+- **One minors rule for the gateways (decision 27).** The gateways' `termsFactsOf` had its own rule (a known minor, or
+  an unknown age only in the strict mode), the reading the phase 3 amendment withdrew: it counted a known adult in the
+  strict mode, and an unknown age in the off mode with `unknownAgeIsMinor` set, as adults. It now calls
+  `treatedAsMinor`, so dictation, speech and model routing agree, and like `speechFactsOf` it asks identity only about
+  a user (a chain that ends in an agent or a job is an unknown age). The person judged still differs on a chain deeper
+  than one link: the gateways take the end of the chain, the speech service `onBehalfOf ?? actor`.
 
 ## Supersedes and sources
 
