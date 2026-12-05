@@ -1,9 +1,9 @@
 <!--
 Stackra file contract:
-Purpose: the README of @stackra/ai: the AI kinds, the tool-table vocabulary, decide and retrieve, approvals, routing, guardrails and their drivers, the token meter, the agent runtime, the page reader and the events.
+Purpose: the README of @stackra/ai: the AI kinds, the tool-table vocabulary, decide and retrieve, approvals, routing, guardrails and their drivers, the token meter, the agent runtime, the page reader, the events, and the assistant kit's headless core (ADR 0538).
 Boundary: documentation only; the rules for agents are in AGENTS.md.
 Runtime: none (Markdown)
-Governing contract: ADR 0100, ADR 0155, ADR 0156, ADR 0216, ADR 0294, ADR 0360, ADR 0399; ADR 0450; STA-1377.
+Governing contract: ADR 0100, ADR 0155, ADR 0156, ADR 0216, ADR 0294, ADR 0360, ADR 0399; ADR 0450; STA-1377; ADR 0538.
 -->
 
 # @stackra/ai
@@ -315,6 +315,41 @@ the row that changes, so the outbox writes it in the same flush: `ApprovalReques
 tool call, `ApprovalResolved` on the approval as it is granted or denied, and `RunCompleted` on the run as it completes
 or fails (with its steps and a failure's code). None carries prompt, response or tool input text. The memory store
 records none: it has no outbox.
+
+## Assistant kit (ADR 0538)
+
+The headless half of the one assistant every product shares. The drawn widget is `@stackra/blocks` (phase 2). Catalogue
+v1's `Block` classes (ADR 0538 decision 21's `./answer` entry) are not here yet: `@stackra/ai` cannot depend on
+`@stackra/experience`, which reaches back to it through `@stackra/rules`, so their home waits for an ADR amendment.
+
+| Entry | What it holds |
+| --- | --- |
+| `./contracts` | The wire contract: `AssistantPartType` (the pinned AI SDK 7 part types), the envelope schemas (`ASSISTANT_CLIENT_MESSAGE_SCHEMA`, `ASSISTANT_SERVER_MESSAGE_SCHEMA`), the data parts (`data-blocks`, `data-ask`, `data-scope`, `data-run-event`), `PageContextV1`, `DecisionRequest`, `AskReply`, `AssistantConfig` and catalogue v1's props schemas (`ANSWER_CATALOGUE`). |
+| `./client` | No React, no DOM: `createAssistantClient`, the transports (`createSocketTransport` first, `createSseTransport` as the fallback, `createFallbackTransport`, `createMockTransport`) and `toChatTransport` for `useChat`. |
+| `./hooks` | React, no DOM (web and React Native): `AssistantProvider`, `useAssistant`, `usePageContext`, `useDecisions`, `useAttachments`, `useDictation`. |
+
+Every `chunk` and `state` message carries a `seq` that rises across the whole thread. A client resumes with
+`hello { threadId, after }`; the transport applies a message only when its `seq` is one above the last, so a replay
+never shows a duplicate. A write is refused while the connection is not open; nothing is queued. A refusal close code
+(1008, or 4400 to 4499) is never retried.
+
+```ts
+import { createAssistantClient, createMockTransport } from "@stackra/ai/client";
+import { AssistantProvider, useAssistant } from "@stackra/ai/hooks";
+
+const client = createAssistantClient({ transport: createMockTransport({ respond: () => [] }) });
+client.open(null);
+
+function Ask() {
+  const { messages, send, decisions, decide } = useAssistant();
+  // draw messages with @stackra/blocks (phase 2)
+}
+// <AssistantProvider client={client}><Ask /></AssistantProvider>
+```
+
+The configuration is data: `assistantConfigOf(product)` lays a product's configuration over
+`ASSISTANT_CONFIG_DEFAULTS` and checks it; `effectiveConfig({ product, organisation, tenant, person })` only narrows.
+Tests run the AI SDK mock language model in process; nothing calls a real model.
 
 ## Not here
 

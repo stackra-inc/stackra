@@ -3,7 +3,7 @@ Stackra file contract:
 Purpose: the agent rules of @stackra/ai: where code goes, entries, the package invariants (page reader included), PII.
 Boundary: documentation only; the user-facing guide is README.md.
 Runtime: none (Markdown)
-Governing contract: ADR 0100, ADR 0155, ADR 0156, ADR 0216, ADR 0294, ADR 0360, ADR 0399; ADR 0450; STA-1377; ADR 0490 (client tools, page context); STA-1631.
+Governing contract: ADR 0100, ADR 0155, ADR 0156, ADR 0216, ADR 0294, ADR 0360, ADR 0399; ADR 0450; STA-1377; ADR 0490 (client tools, page context); STA-1631; ADR 0538 (assistant kit).
 -->
 
 # AGENTS — @stackra/ai
@@ -12,7 +12,11 @@ The AI kinds of a module's `ai/` group (`Prompt`, `Skill`, `Facts<M>`), the tool
 `Approval`, `approvalFor`) and `decide()` on AI SDK core. Member at `packages/application/ai` (`tier:lib`), in the
 programming model v3.1 shape (ADR 0294, 0305). Entries `.` (plus `retrieve`, the Facts retrieval helper over the
 `@stackra/search` ports, and the agent runtime), `./contracts` (the runtime's ports and run vocabulary) and `./node` (the
-ADR 0100 tables, the Postgres stores; storage home: ADR 0399).
+ADR 0100 tables, the Postgres stores; storage home: ADR 0399). The assistant kit (ADR 0538) adds `./client` (no React, no
+DOM) and `./hooks` (React, no DOM); never add a dependency on `@stackra/experience` (it reaches back through
+`@stackra/rules`: a package cycle); its wire contract,
+`PageContextV1`, decisions, `AssistantConfig` and the catalogue's props schemas are zod constants in `./contracts`
+(`src/contracts/{wire,page-context,config,answer}`).
 
 ## Where code goes
 
@@ -28,6 +32,8 @@ ADR 0100 tables, the Postgres stores; storage home: ADR 0399).
 | A service/driver | `src/core/{services,drivers}/`              |
 | Node-only code   | `src/node/{models,drivers,casts,database}/` |
 | A test           | `__tests__/<name>.<kind>.test.ts` beside it |
+| Kit wire/config  | `src/contracts/{wire,config,answer}/`       |
+| Kit client/hooks | `src/{client,hooks}/` (no DOM in either)    |
 
 ## Entries and barrels
 
@@ -85,6 +91,9 @@ ADR 0100 tables, the Postgres stores; storage home: ADR 0399).
   without it. Migration 0004 (`pending_surface_id`, `pending_tool`, `pending_expires_at`) widens `ck_runs_status` and
   `ck_tool_calls_outcome`.
 - Only add a symbol a consumer imports today (the template, a package, or the registry row).
+- Assistant kit (ADR 0538): `./client` and `./hooks` never import the DOM, `@stackra/ui` or the core entry; every
+  sequenced message passes the transport's `SeqGate`; no transport queues a write while not open; no provider is
+  named in client code. New kit names are neutral (`Assistant*`, `Ai*`), never `Tamo*`.
 
 ## Rules that fail the build
 
