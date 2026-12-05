@@ -165,6 +165,22 @@ describe(PostgresQueueDriver, () => {
     expect(plain.statements[0]?.params[1]).toBe("delivery");
   });
 
+  it("refuses a queue name that holds the namespace separator (round 7)", async () => {
+    const { database, statements } = databaseWith([]);
+    const driver = new PostgresQueueDriver(database, { namespace: "digest" } as QueueConfig);
+    await expect(driver.push({ ...job, queue: "example:delivery" })).rejects.toThrow(
+      /holds no ":"/,
+    );
+    await expect(driver.reserve("a:b", NOON)).rejects.toThrow(TypeError);
+    await expect(driver.deadLetters("a:b", 5)).rejects.toThrow(TypeError);
+    await expect(driver.claimDead({ queue: "a:b", limit: 1 })).rejects.toThrow(TypeError);
+    expect(statements).toEqual([]);
+    // a unique key may hold one
+    const pushed = databaseWith([{ id: "job_a" }]);
+    await new PostgresQueueDriver(pushed.database).push({ ...job, uniqueKey: "touch.run:minute" });
+    expect(pushed.statements[0]?.params[8]).toBe("touch.run:minute");
+  });
+
   it("writes and reads back the fairness columns", async () => {
     const { database, statements } = databaseWith([
       {
