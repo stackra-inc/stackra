@@ -26,17 +26,23 @@
  *           - a locked package or snapshot the lockfile does not hold (`build_lockfile_incomplete`);
  *           - an extra no member resolved, or resolved at two versions (`build_lockfile_extra_missing`);
  *           - a patched package whose patch file the workspace does not name (`build_patch_missing`).
+ *           - a package the members' runtime code imports (`required`: the drivers their wiring binds) that the
+ *             production install would leave out (`build_optional_peer_required`).
  *           `catalogs` are dropped: the subset's `package.json` names exact versions. An optional peer a package
- *           declares (`peerDependenciesMeta.<name>.optional`), which the workspace resolved for its own tests (vitest,
- *           vite, @stackra/testing), is left out of that package's edges and of the subset unless something else
- *           reaches it, so the production install does not carry a test runner (STA-3273). A local tarball package (an app
- *           made from packed tarballs, `resolution.tarball: file:…`) is carried: `tarballs` maps each copy's path in the
- *           build folder (`tarballs/<file>`) to its path from the workspace root, and every reference to it in the
- *           subset points at the copy, so the frozen install checks the same file by its integrity hash.
+ *           declares (`peerDependenciesMeta.<name>.optional`) that is a test or build tool the workspace resolved for
+ *           its own tests (`BUILD_DROPPABLE_PEERS`: vitest, vite, @stackra/testing, type packages) is left out of that
+ *           package's edges and of the subset unless something else reaches it, so the production install does not
+ *           carry a test runner (STA-3273); every other optional peer is kept, since it may be a runtime driver a
+ *           package imports lazily (R4-M4), and `droppedPeers` names what was left out. A local tarball package (an
+ *           app made from packed tarballs, `resolution.tarball: file:…`) is carried: `tarballs` maps each copy's path
+ *           in the build folder (`tarballs/<file>`, or `tarballs/<hash>-<file>` when two share a file name) to its path
+ *           from the workspace root, and every reference to it in the subset points at the copy, so the frozen install
+ *           checks the same file by its integrity hash.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (gen is Runway's build step); ADR 0091 (amendment of 2026-12-05, the build folder);
  *                     the 2026-12-04 loop 1 plan, step 10.
  */
+import { BUILD_DROPPABLE_PEERS } from "#core/constants/build-droppable-peers.constant";
 import type { BuildLockfile } from "#core/types/build-lockfile.type";
 import type { GenError } from "#core/types/gen-error.type";
 
@@ -106,6 +112,21 @@ function baseOf(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }
 
+/** A short, stable hex name for `text` (32-bit FNV-1a): tells apart two tarballs that share a file name. */
+function shortHash(text: string): string {
+  let hash = 0x81_1c_9d_c5;
+  for (const char of text) hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01_00_01_93) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+}
+
+/** Whether a production install may leave out the optional peer `name`: a test or build tool only. */
+function droppable(name: string): boolean {
+  return (
+    BUILD_DROPPABLE_PEERS.names.includes(name) ||
+    BUILD_DROPPABLE_PEERS.scopes.some((scope) => name.startsWith(scope))
+  );
+}
+
 /** A map's entries as an object, sorted by key. */
 function sorted(entries: Map<string, unknown>): Record<string, unknown> {
   return Object.fromEntries([...entries.entries()].toSorted(([a], [b]) => byText(a, b)));
@@ -128,6 +149,7 @@ export function planBuildLockfile(input: {
   }[];
   readonly extras?: readonly string[];
   readonly patches?: Readonly<Record<string, string>>;
+  readonly required?: readonly string[];
 }): BuildLockfile {
   const errors: GenError[] = [];
   const document = objectOf(input.lockfile);
@@ -199,6 +221,8 @@ export function planBuildLockfile(input: {
   // The closure: each snapshot the given keys reach, and its package entry.
   const keptSnapshots = new Map<string, unknown>();
   const keptPackages = new Map<string, unknown>();
+  // The optional peers left out of some package's edges; one is dropped only when nothing else reaches it.
+  const dropped = new Set<string>();
   const walk = (start: readonly string[]): void => {
     const pending = [...start];
     while (pending.length > 0) {
@@ -221,7 +245,12 @@ export function planBuildLockfile(input: {
       // as a test runner for a testing entry: the subset leaves the edge out, and keeps the package only when
       // something else reaches it.
       const meta = objectOf(objectOf(packages[packageKey])["peerDependenciesMeta"]);
-      const optionalPeer = (name: string): boolean => objectOf(meta[name])["optional"] === true;
+      // Only a test or build tool is left out (R4-M4): any other optional peer may be a runtime driver.
+      const optionalPeer = (name: string): boolean => {
+        const left = objectOf(meta[name])["optional"] === true && droppable(name);
+        if (left) dropped.add(name);
+        return left;
+      };
       const snapshot = objectOf(snapshots[key]);
       const kept = Object.fromEntries(
         Object.entries(snapshot).flatMap(([field, value]): [string, unknown][] => {
@@ -236,6 +265,20 @@ export function planBuildLockfile(input: {
     }
   };
   walk([...direct.entries()].map(([name, { version }]) => snapshotKeyOf(name, version)));
+  // The peers truly left out: dropped from an edge, and reached by nothing else.
+  const kept = new Set([...keptPackages.keys()].map((key) => nameOf(key)));
+  const droppedPeers = [...dropped].filter((name) => !kept.has(name)).toSorted(byText);
+  // A package the members' runtime code imports (the drivers their wiring binds) must be in the tree.
+  for (const name of input.required ?? [])
+    if (droppedPeers.includes(name))
+      errors.push(
+        refusal(
+          "build_optional_peer_required",
+          name,
+          `The runtime code imports ${name}, which only an optional peer of a package declares, and the production install leaves test and build tools out.`,
+          `Add ${name} to the dependencies of the member that imports it, install, then export again.`,
+        ),
+      );
 
   // Each extra at the version the members resolved it to: a direct dependency, or the one version in their closure.
   for (const name of input.extras ?? []) {
@@ -314,14 +357,26 @@ export function planBuildLockfile(input: {
       )
       .toSorted(([a], [b]) => byText(a, b)),
   );
-  if (errors.length > 0) return { dependencies, patches: {}, tarballs: {}, errors };
+  if (errors.length > 0) return { dependencies, patches: {}, tarballs: {}, droppedPeers, errors };
   // Local tarball packages (an app made from packed tarballs): each is copied into the build folder's `tarballs/`,
   // and every reference to it (keys, versions, resolutions, overrides) points there, so the frozen install finds
   // the same files and checks their integrity hashes.
   const tarballs: Record<string, string> = {};
-  for (const entry of keptPackages.values()) {
-    const path = tarballOf(entry);
-    if (path !== undefined) tarballs[`tarballs/${baseOf(path)}`] = path;
+  const sources = [
+    ...new Set(
+      [...keptPackages.values()].flatMap((entry) => {
+        const path = tarballOf(entry);
+        return path === undefined ? [] : [path];
+      }),
+    ),
+  ];
+  // Two tarballs with one file name from different folders each get a name of their own (a hash of the source path), so
+  // neither copy overwrites the other.
+  for (const path of sources) {
+    const base = baseOf(path);
+    const shared = sources.filter((other) => baseOf(other) === base).length > 1;
+    const unique = shared ? `${shortHash(path)}-${base}` : base;
+    tarballs[`tarballs/${unique}`] = path;
   }
   const relocate = <T>(value: T): T => {
     let text = JSON.stringify(value);
@@ -357,6 +412,7 @@ export function planBuildLockfile(input: {
     },
     dependencies: located,
     tarballs,
+    droppedPeers,
     ...(Object.keys(overrides).length === 0
       ? {}
       : { overrides: overrides as Readonly<Record<string, string>> }),
