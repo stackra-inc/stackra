@@ -32,12 +32,24 @@ export class RunwayComposeSmokeCommand extends Command({
   @Str
   env = COMPOSE_DEPLOY.environment;
 
+  /** An image to run instead of the pinned or built one. */
+  @Option({
+    description:
+      "Run this image (<repository>@sha256:<digest>) instead of the pinned or last built one",
+  })
+  @Str
+  image?: string;
+
   /** The runner `docker` goes through; a test replaces it. */
   run = runProgram;
 
   /** Smokes and returns the findings (the `--json` data). */
   async handle(io: CommandIo): Promise<ComposeSmokeResult> {
     const context = readComposeContext(repositoryRoot(io.cwd), this.env);
-    return composeSmoke(context, { run: this.run, log: (line) => io.output.line(line) });
+    return composeSmoke(context, {
+      run: this.run,
+      log: (line) => io.output.line(line),
+      ...(this.image === undefined ? {} : { image: this.image }),
+    });
   }
 }

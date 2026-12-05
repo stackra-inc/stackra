@@ -6,22 +6,26 @@
  *          1. `postgres` (when the group has a database): the pinned Postgres image, its data on a named volume, never
  *             published; the superuser password is the only secret it sees.
  *          2. `roles`, a one-off of the same image: runs the roles SQL (`databaseRolesSqlOf`) as the superuser once
- *             Postgres is healthy, making the app role and the migration role.
+ *             Postgres is healthy, making the app role and the migration role; the role passwords reach psql only
+ *             through its environment, never its arguments (review M2).
  *          3. `nsqd` (when the group has a topic): the pinned queue, its data on a named volume, never published.
  *          4. `migrate`, a one-off of the app's own image: runs the build's migrate command as the migration role
  *             once the roles exist, so the migrations finish before the app takes traffic (questionnaire X8).
- *          5. `app`: the app image, started after the migrations finished and the queue is healthy, published on
- *             127.0.0.1 only, as a non-root user with a read-only root file system, every capability dropped and no
- *             new privileges; with crons it runs the in-process scheduler (`STACKRA_SCHEDULER=in-process`, one runner:
- *             the service's own timer on an always-on target, A3).
+ *          5. `app`: the app image (`infra.app.replicas` containers, one host port each), started after the
+ *             migrations finished and the queue is healthy, published on 127.0.0.1 only, as a non-root user with a
+ *             read-only root file system, every capability dropped and no new privileges, healthy once `/readyz`
+ *             answers; with crons it starts the in-process scheduler (`STACKRA_SCHEDULER=in-process`, A3), whose tick
+ *             lock lets one replica through per minute.
  *          Each service's `environment` lists only the secrets it needs, as `${NAME}` that `docker compose
  *          --env-file <secrets file>` fills, so the Compose file holds no value.
  * Boundary: pure. It refuses, returning no file: an image not pinned by digest (`compose_image_unpinned`; the app's
  *           own image may be a local image id, `sha256:<64 hex>`, since a local build has no registry digest yet), a
  *           secret the code reads that no member runway declares (`compose_secret_undeclared`), a host port out of
  *           range (`compose_port_invalid`), a project or environment that is not a lower-case name
- *           (`compose_name_invalid`), and a database with no migrate command (`compose_migrate_missing`). Codes and
- *           messages name no engine vendor (plan A48).
+ *           (`compose_name_invalid`), a database with no migrate command (`compose_migrate_missing`), crons whose
+ *           code never starts the in-process scheduler (`compose_scheduler_missing`, review H1), a member secret named
+ *           like Runway's or the runtime's own variables (`compose_secret_reserved`), and a replica count below one
+ *           (`compose_replicas_invalid`). Codes and messages name no engine vendor (plan A48).
  * Runtime: isomorphic
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and items A2, A3 and A48; ADR 0352 (decision 3: Compose is a
  *                     provider); ADR 0173 (names only); ADR 0170 (images pinned by digest).
@@ -47,12 +51,26 @@ const NAME = /^[a-z][\da-z-]*$/;
 /** The highest TCP port. */
 const MAX_PORT = 65_535;
 
+/** Names a member secret may not take: Runway's own database names and variables the runtime or Runway set. */
+const RESERVED_SECRET =
+  /^(?:STACKRA_DB_[A-Z_]+|STACKRA_SCHEDULER|NODE_[A-Z_]+|ENCORE_[A-Z_]+|PG[A-Z_]+|PATH|HOME)$/;
+
+/** The most processes one container may start. */
+const PIDS_LIMIT = 512;
+
 /** The hardening every long-running and one-off service of the app image gets. */
 const HARDENED = {
   read_only: true,
   tmpfs: ["/tmp"],
   cap_drop: ["ALL"],
   security_opt: ["no-new-privileges:true"],
+  pids_limit: PIDS_LIMIT,
+} as const;
+
+/** The hardening Postgres and its one-off keep: their entrypoint switches user, so capabilities stay. */
+const NO_NEW_PRIVILEGES = {
+  security_opt: ["no-new-privileges:true"],
+  pids_limit: PIDS_LIMIT,
 } as const;
 
 /** `${NAME}`: a value the secrets file fills when Compose reads the file. */
@@ -101,7 +119,12 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
         "compose_image_unpinned",
         `infra.${what}.image ${image} is not pinned: add @sha256:<digest> so every host runs the same image`,
       );
-  if (!Number.isInteger(input.hostPort) || input.hostPort < 1 || input.hostPort > MAX_PORT)
+  const replicas = input.replicas ?? COMPOSE_DEPLOY.replicas;
+  if (
+    !Number.isInteger(input.hostPort) ||
+    input.hostPort < 1 ||
+    input.hostPort + Math.max(replicas, 1) - 1 > MAX_PORT
+  )
     refuse("compose_port_invalid", `infra.gateway.port: expected a port from 1 to ${MAX_PORT}`);
   const declared = new Set(input.memberSecrets);
   for (const name of facts.secrets)
@@ -110,6 +133,19 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
         "compose_secret_undeclared",
         `the code reads the secret ${name}, which no member runway declares: add it to that member's \`secrets\``,
       );
+  for (const name of input.memberSecrets)
+    if (RESERVED_SECRET.test(name))
+      refuse(
+        "compose_secret_reserved",
+        `the secret name ${name} is Runway's or the runtime's own; rename it in the member's \`secrets\``,
+      );
+  if (facts.crons.length > 0 && facts.scheduler !== "in-process")
+    refuse(
+      "compose_scheduler_missing",
+      `the group has crons (${facts.crons.map((cron) => cron.name).join(", ")}) but its code never starts the in-process scheduler, so none would fire on a self-hosted target: generate the services again (gen's cron.ts starts it)`,
+    );
+  if (!Number.isInteger(replicas) || replicas < 1)
+    refuse("compose_replicas_invalid", "infra.app.replicas: expected a whole number of 1 or more");
   const hasDatabase = facts.databases.length > 0;
   if (hasDatabase && facts.migrate === undefined)
     refuse(
@@ -131,6 +167,7 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
       image: input.postgresImage,
       environment: { POSTGRES_USER: "postgres", POSTGRES_PASSWORD: fromSecrets(secrets.admin) },
       volumes: ["postgres-data:/var/lib/postgresql/data"],
+      ...NO_NEW_PRIVILEGES,
       healthcheck: {
         test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"],
         interval: "5s",
@@ -142,11 +179,8 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
     };
     services["roles"] = {
       image: input.postgresImage,
-      command: [
-        "sh",
-        "-ec",
-        `psql -v app_password="$$${secrets.app}" -v migrator_password="$$${secrets.migrator}" -f /stackra/${COMPOSE_DEPLOY.rolesFile}`,
-      ],
+      // The role passwords reach psql only through its environment (`getenv` in the roles SQL), never its arguments.
+      command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", `/stackra/${COMPOSE_DEPLOY.rolesFile}`],
       environment: {
         PGHOST: "postgres",
         PGUSER: "postgres",
@@ -157,6 +191,7 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
       },
       volumes: [`./${COMPOSE_DEPLOY.rolesFile}:/stackra/${COMPOSE_DEPLOY.rolesFile}:ro`],
       depends_on: { postgres: { condition: "service_healthy" } },
+      ...NO_NEW_PRIVILEGES,
     };
     services["migrate"] = {
       image: input.image,
@@ -167,6 +202,7 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
         PGPORT: "5432",
         PGUSER: COMPOSE_DEPLOY.migratorRole,
         PGPASSWORD: fromSecrets(secrets.migrator),
+        STACKRA_DB_APP_ROLE: COMPOSE_DEPLOY.appRole,
       },
       depends_on: { roles: { condition: "service_completed_successfully" } },
       ...HARDENED,
@@ -180,6 +216,8 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
       image: input.nsqImage,
       command: ["/nsqd", "--data-path=/data", "--broadcast-address=nsqd"],
       volumes: ["nsq-data:/data"],
+      cap_drop: ["ALL"],
+      ...NO_NEW_PRIVILEGES,
       healthcheck: {
         test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4151/ping"],
         interval: "5s",
@@ -200,14 +238,20 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
     image: input.image,
     pull_policy: LOCAL_ID.test(input.image) ? "never" : "missing",
     ...(Object.keys(appEnvironment).length === 0 ? {} : { environment: appEnvironment }),
-    ports: [`127.0.0.1:${input.hostPort}:${COMPOSE_DEPLOY.containerPort}`],
+    // One host port per replica: Compose publishes the range across them (127.0.0.1 only).
+    ports: [
+      replicas === 1
+        ? `127.0.0.1:${input.hostPort}:${COMPOSE_DEPLOY.containerPort}`
+        : `127.0.0.1:${input.hostPort}-${input.hostPort + replicas - 1}:${COMPOSE_DEPLOY.containerPort}`,
+    ],
+    ...(replicas === 1 ? {} : { deploy: { replicas } }),
     ...(Object.keys(appDepends).length === 0 ? {} : { depends_on: appDepends }),
     healthcheck: {
       test: [
         "CMD",
         "node",
         "-e",
-        `fetch('http://127.0.0.1:${COMPOSE_DEPLOY.containerPort}/healthz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))`,
+        `fetch('http://127.0.0.1:${COMPOSE_DEPLOY.containerPort}/readyz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))`,
       ],
       interval: "10s",
       timeout: "3s",

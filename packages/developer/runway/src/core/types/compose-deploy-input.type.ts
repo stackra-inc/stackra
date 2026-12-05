@@ -23,8 +23,10 @@ export type ComposeDeployInput = {
   readonly postgresImage: string;
   /** The queue image, pinned by digest. */
   readonly nsqImage: string;
-  /** The host port the app is published on, on 127.0.0.1. */
+  /** The host port the app is published on, on 127.0.0.1 (the first of a range with several replicas). */
   readonly hostPort: number;
+  /** How many app containers run; one when absent. */
+  readonly replicas?: number;
   /** The group's build facts. */
   readonly facts: ComposeBuildFacts;
   /** Every secret name the group's member runways declare, each once. */

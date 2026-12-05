@@ -29,8 +29,8 @@ function fakeTime(): { now: () => number; sleep: () => Promise<void> } {
 describe("composeSmoke", () => {
   it("passes when the image refuses to start bare and answers /healthz with placeholders, offline", async () => {
     const docker = fakeDocker([
-      [/^inspect .* stackra-compose-proof-smoke-closed$/, "exited 1"],
-      [/^exec stackra-compose-proof-smoke node -e/, '200 {"status":"ok"}\n'],
+      [/^inspect .* stackra-compose-proof-production-smoke-closed$/, "exited 1"],
+      [/^exec stackra-compose-proof-production-smoke node -e/, '200 {"status":"ok"}\n'],
     ]);
     const lines: string[] = [];
     const result = await composeSmoke(
@@ -75,7 +75,7 @@ describe("composeSmoke", () => {
       "docker",
       "rm",
       "-f",
-      "stackra-compose-proof-smoke-closed",
+      "stackra-compose-proof-production-smoke-closed",
     ]);
   });
 

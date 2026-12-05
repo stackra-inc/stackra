@@ -17,12 +17,14 @@ export type ComposeContext = {
   readonly project: string;
   /** The environment the command targets. */
   readonly environment: string;
-  /** Runway's absolute folder for the target (`<root>/.stackra/deploy/compose`). */
+  /** Runway's absolute folder for this environment (`<root>/.stackra/deploy/compose/<env>`). */
   readonly deployDir: string;
   /** The absolute build folder of the group (`<root>/.stackra/build/app`). */
   readonly buildDir: string;
   /** The host port the app is published on (127.0.0.1 only). */
   readonly hostPort: number;
+  /** How many app containers run (`infra.app.replicas`, else one). */
+  readonly replicas: number;
   /** The app's published base address (`http://127.0.0.1:<hostPort>`), built into the runtime config. */
   readonly baseUrl: string;
   /** The Postgres image (the runway's override, else Runway's default). */

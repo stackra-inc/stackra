@@ -6,7 +6,10 @@
  *          engine the app pins (`stackra.engine` in the root package.json).
  * Boundary: data only. The engine is Encore (ADR 0517 decision 13: internals keep its name); no user-facing text built
  *           from this constant names it. A version missing here is refused by the build with the versions it knows.
- *           Checksums were computed on 2026-12-05 from the published tarballs; adding a version is a reviewed change.
+ *           Checksums were computed on 2026-12-05 by streaming each tarball from the address above (trust on first
+ *           use: the engine publishes no second source, the GitHub release has no such asset, and no signature was
+ *           found); the arm64 one was exercised by the Compose proof, the amd64 one not yet. Adding a version is a
+ *           reviewed change.
  * Runtime: isomorphic
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and ruling 1 (the engine is hidden); ADR 0517 (decisions 11
  *                     and 13); the encore-on-this-mac note (1.58.10 is the pinned engine).

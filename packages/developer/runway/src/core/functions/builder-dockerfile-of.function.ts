@@ -3,10 +3,10 @@
  * Purpose: `builderDockerfileOf(input)`, the Dockerfile of the Compose target's builder image (loop 1 step 10,
  *          STA-3273): the pinned Node base, the tools the engine's build needs (`ca-certificates`, `curl`, `git`), and
  *          the engine release the app pins, downloaded and checked against its SHA-256 (`ENGINE_RELEASES`) before it
- *          is unpacked. Runway runs the builder once per build over the build folder: it installs the folder's pinned
- *          production packages (real `node_modules`, no workspace links) and runs the engine's image build, which
- *          writes the engine image into the host's Docker. The engine and its daemon only ever run inside this
- *          container, never on the host (the shared engine daemon is never touched).
+ *          is unpacked, with the engine's telemetry off (`DISABLE_ENCORE_TELEMETRY=1`). Runway runs the builder twice
+ *          per build over the build folder: once for the frozen install of the locked production packages (no
+ *          Docker socket), once for the engine's image build, which writes the engine image into the host's Docker.
+ *          The engine and its daemon only ever run inside this container, never on the host.
  * Boundary: pure; returns the Dockerfile's text with a header comment saying what it is. Every input is a pinned
  *           reference or a checksum; nothing secret is in it.
  * Runtime: isomorphic
@@ -50,7 +50,8 @@ export function builderDockerfileOf(input: {
     " && tar -C /opt/engine -xzf /tmp/engine.tgz \\",
     " && rm /tmp/engine.tgz",
     "",
-    "ENV PATH=/opt/engine/bin:$PATH ENCORE_INSTALL=/opt/engine",
+    "# The engine's documented telemetry switch (loop 1 ruling 6); it needs no daemon, unlike `telemetry disable`.",
+    "ENV PATH=/opt/engine/bin:$PATH ENCORE_INSTALL=/opt/engine DISABLE_ENCORE_TELEMETRY=1",
     "",
     "# The build folder is mounted here.",
     "WORKDIR /app",

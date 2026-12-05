@@ -74,7 +74,7 @@ describe("runway compose", () => {
     expect(secrets.exitCode).toBe(0);
     expect(secrets.stdout).toContain("(mode 0600)");
     for (const value of Object.values(TEST_VALUES)) expect(secrets.stdout).not.toContain(value);
-    expect(existsSync(join(root, ".stackra/deploy/compose/secrets.env"))).toBe(true);
+    expect(existsSync(join(root, ".stackra/deploy/compose/production/secrets.env"))).toBe(true);
     expect((await run([Smoke], ["compose", "smoke"], root)).exitCode).toBe(0);
     const up = await run([Up], ["compose", "up"], root);
     expect(up.exitCode).toBe(0);
