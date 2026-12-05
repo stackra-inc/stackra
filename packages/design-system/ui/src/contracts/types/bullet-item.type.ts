@@ -3,13 +3,13 @@
  * Purpose: `BulletItem`, one row of a bullet chart: a measure, its target and the qualitative bands behind it.
  * Boundary: types only.
  * Runtime: isomorphic
- * Governing contract: ADR 0305 (one declaration per file); STA-1371.
+ * Governing contract: ADR 0305 (one declaration per file); STA-1371;
+ *                     STA-3297 (`id` names the item; `key` is a deprecated alias).
  */
+import type { ItemIdentity } from "#contracts/types/item-identity.type";
 
 /** One measure against its target. */
-export interface BulletItem {
-  /** A stable id, unique within the chart. */
-  readonly key: string;
+export type BulletItem = ItemIdentity & {
   /** What is measured: "Revenue", "New customers". */
   readonly label: string;
   /** The measure so far. */
@@ -21,4 +21,4 @@ export interface BulletItem {
    * is the scale's end unless the value or target passes it.
    */
   readonly ranges?: readonly number[] | undefined;
-}
+};

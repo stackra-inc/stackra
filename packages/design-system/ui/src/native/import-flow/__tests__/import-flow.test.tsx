@@ -3,7 +3,8 @@
  * Purpose: proves the native ImportFlow: it maps each column to a field by name (one Select per column, a skip entry
  *          first, required fields starred, the sample as the description), warns while a required field is unmapped
  *          and holds the check until it is mapped, then shows the dry run (created, updated, skipped, failed, the
- *          issues or a no-issues line) with back and import, import held when nothing would change.
+ *          issues or a no-issues line) with back and import, import held when nothing would change; busy through
+ *          `isLoading` or the deprecated `isBusy` alike (STA-3297).
  * Boundary: React Native does not render in vitest, so it and the house Select, Stat, Button and Text are recording
  *           stand-ins that render plain DOM; what each is handed is checked.
  * Runtime: node
@@ -137,6 +138,22 @@ describe("ImportFlow (native)", () => {
     choose("Full name", null);
     fireEvent.click(screen.getByText("ui::import_flow.check"));
     expect(onDryRun).toHaveBeenCalledWith({ Mail: "email", "Full name": null });
+  });
+
+  it.each([
+    ["isLoading", { isLoading: true }],
+    ["isBusy (deprecated alias)", { isBusy: true }],
+  ] as const)("shows the check busy through %s (STA-3297)", (_name, busy) => {
+    render(
+      <ImportFlow
+        columns={["A"]}
+        fields={FIELDS}
+        {...busy}
+        onDryRun={vi.fn()}
+        onImport={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("ui::import_flow.check").dataset["loading"]).toBe("true");
   });
 
   it("shows the owner's mapping when controlled", () => {

@@ -19,6 +19,8 @@ import { useUiText } from "#react/hooks/use-ui-text";
 import { SourceChip } from "#react/sources/source-chip";
 import { SourceMark } from "#react/sources/source-mark";
 import type { SourcesProps } from "#react/sources/sources.props";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** The list's words. */
 const K = AI_PARTS_KEYS.ui.sources;
@@ -39,7 +41,7 @@ export function Sources({
         <span className="flex items-center gap-2 text-xs font-medium text-muted">
           <span aria-hidden="true" className="flex -space-x-1">
             {sources.slice(0, 3).map((source) => (
-              <SourceMark key={source.key} source={source} />
+              <SourceMark key={itemIdOf(source, "Sources", isDevelopment())} source={source} />
             ))}
           </span>
           {summary ?? t(K.count, { count: sources.length })}
@@ -50,7 +52,7 @@ export function Sources({
     >
       <ul aria-label={t(K.label)} className="m-0 flex list-none flex-wrap gap-2 p-0">
         {sources.map((source) => (
-          <li key={source.key} className="flex">
+          <li key={itemIdOf(source, "Sources", isDevelopment())} className="flex">
             <SourceChip source={source} />
           </li>
         ))}

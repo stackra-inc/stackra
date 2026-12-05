@@ -21,6 +21,8 @@ import { paintOf } from "#react/chart/paint-of.function";
 import { topLitOf } from "#react/chart/top-lit-of.function";
 import { useChartLocale } from "#react/chart/use-chart-locale";
 import type { TreemapChartProps } from "#react/treemap-chart/treemap-chart.props";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** Tiles of a whole. */
 export function TreemapChart({
@@ -73,7 +75,7 @@ export function TreemapChart({
           const color = paintOf(chartColorOf(tile.item, items.indexOf(tile.item), palette));
           return (
             <div
-              key={tile.item.key}
+              key={itemIdOf(tile.item, "TreemapChart", isDevelopment())}
               aria-hidden
               // The pointed tile stands while the others dim.
               className="absolute overflow-hidden rounded-[var(--radius-control)] border-2 border-surface p-1.5 transition-opacity duration-(--duration-moderate) group-hover/treemap:opacity-45 hover:opacity-100 motion-reduce:transition-none"

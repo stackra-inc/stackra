@@ -14,6 +14,8 @@ import { barListRowsOf } from "#core/functions/bar-list-rows-of.function";
 import type { BarListProps } from "#native/bar-list/bar-list.props";
 import { useNumberFormat } from "#native/hooks/use-number-format";
 import { Text } from "#native/text/text";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** Ranked labels with bars. */
 export function BarList({
@@ -35,7 +37,7 @@ export function BarList({
         const value = format(row.value, valueFormat);
         return (
           <View
-            key={row.key}
+            key={itemIdOf(row, "BarList", isDevelopment())}
             accessible
             accessibilityLabel={`${row.label}, ${value}`}
             className="flex-row items-center gap-3"

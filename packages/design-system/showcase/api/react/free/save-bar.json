@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "040f8b3c605f17f3",
+    "hash": "cebd4c8c7f02e4db",
     "propsFiles": [
       "ui/src/react/save-bar/save-bar.props.ts",
       "ui/src/react/save-bar/save-status.props.ts"
@@ -36,6 +36,14 @@
           "type": "boolean"
         },
         {
+          "description": "True while a save runs that the bar did not start (a form library's submit); Save shows busy.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isSaving` is removed in version 0.36.0\nof this package.",
           "description": "True while a save runs that the bar did not start (a form library's submit); Save shows busy.",
           "name": "isSaving",
           "required": false,

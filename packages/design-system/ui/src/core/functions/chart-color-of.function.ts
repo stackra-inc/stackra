@@ -4,7 +4,8 @@
  *          `chart-ramp-<n>` (the default palette) or the categorical `chart-<n>`.
  * Boundary: pure; names only, each runtime turns the name into its theme's value.
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (decision 3: the same output on web and native); ADR 0192 (digits); ADR 0060 (Arabic); STA-1371.
+ * Governing contract: ADR 0302 (decision 3: the same output on web and native); ADR 0192 (digits); ADR 0060 (Arabic); STA-1371;
+ *                     STA-3297 (it reads only the colour).
  */
 import type { ChartColor } from "#contracts/enums/chart-color.enum";
 import type { ChartPalette } from "#contracts/enums/chart-palette.enum";
@@ -27,7 +28,8 @@ const RAMP_ORDER = [3, 1, 5, 2, 4] as const;
  * @returns a theme colour name, such as `chart-ramp-2`
  */
 export function chartColorOf(
-  series: ChartSeries | undefined,
+  // only the colour is read, so an item that names itself with `id` (STA-3297) passes as well as a series
+  series: Pick<ChartSeries, "color"> | undefined,
   index: number,
   palette: ChartPalette = "accent",
 ): ChartColor {

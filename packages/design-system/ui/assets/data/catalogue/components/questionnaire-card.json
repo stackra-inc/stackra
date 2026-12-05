@@ -57,6 +57,14 @@
             },
             {
               "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isSubmitting` is removed in version 0.36.0\nof this package.",
+              "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
               "name": "isSubmitting",
               "required": false,
               "source": "stackra",
@@ -130,6 +138,14 @@
               "type": "string"
             },
             {
+              "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isSubmitting` is removed in version 0.36.0\nof this package.",
               "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
               "name": "isSubmitting",
               "required": false,

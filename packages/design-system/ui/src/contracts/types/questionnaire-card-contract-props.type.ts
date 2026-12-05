@@ -4,7 +4,8 @@
  *          assistant asks one at a time, the answers to start from, and what to do with the answers once reviewed.
  * Boundary: types only.
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371 (wave D, owner approval 2026-10-30).
+ * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371 (wave D, owner approval 2026-10-30);
+ *                     STA-3297 (`isLoading`, the old name a deprecated alias).
  */
 import type { QuestionnaireAnswers } from "#contracts/types/questionnaire-answers.type";
 import type { QuestionnaireQuestion } from "#contracts/types/questionnaire-question.type";
@@ -24,5 +25,12 @@ export interface QuestionnaireCardContractProps {
   /** The send button's words. Defaults to the catalogue's "Send answers". */
   readonly submitLabel?: string | undefined;
   /** True while the answers are being sent: the send button shows a spinner and refuses presses. */
+  readonly isLoading?: boolean | undefined;
+  /**
+   * True while the answers are being sent: the send button shows a spinner and refuses presses.
+   *
+   * @deprecated Use `isLoading` (ADR 0303 decision 7, STA-3297); `isSubmitting` is removed in version 0.36.0
+   *   of this package.
+   */
   readonly isSubmitting?: boolean | undefined;
 }

@@ -13,6 +13,8 @@ import type { ReactElement } from "react";
 import { barListRowsOf } from "#core/functions/bar-list-rows-of.function";
 import type { BarListProps } from "#react/bar-list/bar-list.props";
 import { useNumberFormat } from "#react/hooks/use-number-format";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** Ranked labels with bars. */
 export function BarList({
@@ -31,7 +33,10 @@ export function BarList({
       className={cn("m-0 grid list-none gap-1.5 p-0", className)}
     >
       {barListRowsOf(items, sort, max).map((row) => (
-        <li key={row.key} className="flex items-center gap-3 text-sm">
+        <li
+          key={itemIdOf(row, "BarList", isDevelopment())}
+          className="flex items-center gap-3 text-sm"
+        >
           <div className="relative min-w-0 flex-1">
             <span
               aria-hidden

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6ee7cb85208320ff",
+    "hash": "0921b73c2431b0b3",
     "propsFiles": ["ui/src/react/questionnaire-card/questionnaire-card.props.ts"]
   },
   "importLine": "import { QuestionnaireCard } from \"@stackra/ui/react\";",
@@ -55,6 +55,14 @@
           "type": "string"
         },
         {
+          "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isSubmitting` is removed in version 0.36.0\nof this package.",
           "description": "True while the answers are being sent: the send button shows a spinner and refuses presses.",
           "name": "isSubmitting",
           "required": false,

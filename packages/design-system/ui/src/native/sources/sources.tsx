@@ -19,6 +19,8 @@ import { SourceChip } from "#native/sources/source-chip";
 import { SourceMark } from "#native/sources/source-mark";
 import type { SourcesProps } from "#native/sources/sources.props";
 import { Text } from "#native/text/text";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** The list's words. */
 const K = AI_PARTS_KEYS.ui.sources;
@@ -39,7 +41,7 @@ export function Sources({
         <View className="flex-row items-center gap-2">
           <View className="flex-row gap-0.5">
             {sources.slice(0, 3).map((source) => (
-              <SourceMark key={source.key} source={source} />
+              <SourceMark key={itemIdOf(source, "Sources", isDevelopment())} source={source} />
             ))}
           </View>
           <Text type="caption" tone="muted" className="font-medium">
@@ -55,7 +57,7 @@ export function Sources({
         className="flex-row flex-wrap gap-2"
       >
         {sources.map((source) => (
-          <SourceChip key={source.key} source={source} />
+          <SourceChip key={itemIdOf(source, "Sources", isDevelopment())} source={source} />
         ))}
       </View>
     </Disclosure>

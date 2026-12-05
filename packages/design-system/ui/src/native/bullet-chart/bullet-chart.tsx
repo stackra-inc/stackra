@@ -22,6 +22,8 @@ import { mixOf } from "#native/chart/mix-of.function";
 import { useChartLocale } from "#native/chart/use-chart-locale";
 import { useChartPaint } from "#native/chart/use-chart-paint";
 import { Text } from "#native/text/text";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** The bands' shares of the text colour over the card, nearest the start (poor) first, as on the web. */
 const BAND_SHARE = [0.3, 0.17, 0.07] as const;
@@ -52,7 +54,10 @@ export function BulletChart({
         {items.map((item) => {
           const scale = bulletScaleOf(item);
           return (
-            <View key={item.key} className="flex-row items-center gap-3">
+            <View
+              key={itemIdOf(item, "BulletChart", isDevelopment())}
+              className="flex-row items-center gap-3"
+            >
               <Text type="caption" tone="muted" numberOfLines={1} className="w-24 text-xs">
                 {item.label}
               </Text>

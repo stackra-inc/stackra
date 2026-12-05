@@ -156,4 +156,12 @@ describe("SaveBar (native)", () => {
     expect(state.played).toEqual(["warning", "warning"]);
     expect(state.sets).toHaveLength(1);
   });
+
+  it.each([
+    ["isLoading", { isLoading: true }],
+    ["isSaving (deprecated alias)", { isSaving: true }],
+  ] as const)("shows Save busy through %s (STA-3297)", (_name, busy) => {
+    render(<SaveBar isDirty {...busy} onSave={vi.fn()} onDiscard={vi.fn()} {...WORDS} />);
+    expect(screen.getByText("Save").getAttribute("data-loading")).toBe("true");
+  });
 });

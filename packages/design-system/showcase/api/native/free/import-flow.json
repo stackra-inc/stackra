@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b5d332ab83123718",
+    "hash": "1c216ab3b5855747",
     "propsFiles": [
       "ui/src/native/import-flow/import-flow.props.ts",
       "ui/src/native/import-flow/import-mapping-list.props.ts",
@@ -79,6 +79,14 @@
           "type": "ImportDryRun"
         },
         {
+          "description": "True while the dry run or the import runs.",
+          "name": "isLoading",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isBusy` is removed in version 0.36.0\nof this package.",
           "description": "True while the dry run or the import runs.",
           "name": "isBusy",
           "required": false,

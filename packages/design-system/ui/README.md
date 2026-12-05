@@ -496,6 +496,27 @@ never edited by hand. `pnpm validate` runs `gen --check` (the files match the pr
 exported component folder has an entry, every entry's platforms and import line match the entry barrels, and no prop
 states a default in words without the structured default). `stackra mcp` serves them as `ui_search` and `ui_describe`.
 
+## Prop names and deprecated aliases
+
+One concept has one prop name across the kit (ADR 0303 decision 7). STA-3297 aligned the names that had drifted; each
+old name still works as a deprecated alias (typed `@deprecated`, read through `deprecatedAlias` or `itemIdOf`, and a
+one-time `console.warn` in development) and is removed in `@stackra/ui 0.36.0` (`DEPRECATED_PROPS_REMOVED_IN`).
+
+| Concept         | Canonical name | Deprecated alias (component)                                                                        | Why this name                                                                 |
+| --------------- | -------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Busy state      | `isLoading`    | `isPending` (ApprovalCard), `isSubmitting` (QuestionnaireCard), `isBusy` (ImportFlow), `isSaving` (SaveBar) | ADR 0303 decision 7 already names `isLoading` and refuses HeroUI's `isPending` |
+| Item identity   | `id`           | `key` on `BarListItem`, `BulletItem`, `SunburstItem`, `TreeDiagramItem`, `TreemapItem`, `SourceItem` | React Aria and HeroUI v3 key a collection's items by `id`                     |
+| Item label      | `label`        | none needed                                                                                         | see below                                                                     |
+
+Labels keep three names on purpose, each for one meaning: `label` is the short text that names an item and is its
+accessible name (options, menu items, tabs, chart data); `title` is a heading with its own body, subtitle or section
+under it (a card, a notification, a timeline event, an accordion or menu section, a scheduling block); `name` is a
+proper name that is data (a person, an organisation, a file). No item used `title` or `name` as a bare label, so no
+alias was needed. A choice's `value` (`ChoiceOption`) stays: React Aria's `Radio` and `Checkbox` take `value`.
+
+Removal plan: the 0.36.0 changeset deletes every alias in the table and `ItemIdentity`'s `key` branch, and its notes
+list the renames; until then the aliases behave exactly like the canonical names (each has a test that proves it).
+
 ## Other additions
 
 | Symbol                                                        | Entry                 | Does                                                                                                                                     |

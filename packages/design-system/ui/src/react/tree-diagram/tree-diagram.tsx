@@ -20,6 +20,8 @@ import { paintOf } from "#react/chart/paint-of.function";
 import { useChartLocale } from "#react/chart/use-chart-locale";
 import { usePlotWidth } from "#react/chart/use-plot-width";
 import type { TreeDiagramProps } from "#react/tree-diagram/tree-diagram.props";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** The separator of a node's path in the data table. */
 const TRAIL = " › ";
@@ -81,7 +83,7 @@ export function TreeDiagram({
             const isAfter = node.isLeaf || node.depth === 0;
             const side = isAfter !== isRtl ? 1 : -1;
             return (
-              <g key={node.item.key}>
+              <g key={itemIdOf(node.item, "TreeDiagram", isDevelopment())}>
                 <circle
                   cx={node.x}
                   cy={node.y}

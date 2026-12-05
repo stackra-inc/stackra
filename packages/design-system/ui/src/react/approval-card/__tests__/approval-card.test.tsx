@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: proves the web ApprovalCard approves and denies while requested, shows only a status line once approved,
- *          denied or expired, and disables both buttons while the answer is being sent.
+ *          denied or expired, and disables both buttons while the answer is being sent, through `isLoading` or the
+ *          deprecated `isPending` alike (STA-3297).
  * Boundary: jsdom with real HeroUI and React Aria; no run is answered, the callbacks are spies.
  * Runtime: browser
- * Governing contract: ADR 0507; ADR 0021; ADR 0022 (test placement).
+ * Governing contract: ADR 0507; ADR 0021; ADR 0022 (test placement); STA-3297.
  */
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
@@ -54,6 +55,28 @@ describe("ApprovalCard (web)", () => {
     expect(screen.queryByRole("button", { name: "Deny" })).toBeNull();
     expect(screen.getByText(word)).toBeTruthy();
     expect(screen.queryByText("Not today") !== null).toBe(status === "denied");
+  });
+
+  it.each([
+    ["isLoading", { isLoading: true }],
+    ["isPending (deprecated alias)", { isPending: true }],
+  ] as const)("disables both buttons with %s (STA-3297)", (_name, busy) => {
+    const onDeny = vi.fn();
+    render(
+      <ApprovalCard
+        fields={FIELDS}
+        status="requested"
+        {...busy}
+        onApprove={vi.fn()}
+        onDeny={onDeny}
+      />,
+    );
+    const deny = screen.getByRole("button", { name: "Deny" });
+    expect(deny.hasAttribute("disabled") || deny.getAttribute("aria-disabled") === "true").toBe(
+      true,
+    );
+    fireEvent.click(deny);
+    expect(onDeny).not.toHaveBeenCalled();
   });
 
   it("disables both buttons while the answer is being sent", () => {

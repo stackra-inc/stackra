@@ -9,6 +9,7 @@
 import type { SunburstItem } from "#contracts/types/sunburst-item.type";
 import { sunburstValueOf } from "#core/functions/sunburst-value-of.function";
 import type { SunburstArc } from "#core/types/sunburst-arc.type";
+import { itemIdOf } from "#core/functions/item-id-of.function";
 
 /**
  * The arcs of `items`, top slices first, then each ring outwards in order.
@@ -33,7 +34,7 @@ export function sunburstLayoutOf(items: readonly SunburstItem[]): SunburstArc[] 
       const sweep = (value / total) * span;
       const own = depth === 0 ? index : branch;
       const path = [...trail, item.label];
-      const ids = [...keys, item.key];
+      const ids = [...keys, itemIdOf(item)];
       arcs.push({
         item,
         depth,

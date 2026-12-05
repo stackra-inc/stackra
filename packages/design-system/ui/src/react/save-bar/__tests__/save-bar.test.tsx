@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: proves the web SaveBar draws nothing but an empty live region while clean, a named region with the
  *          message, Discard and Save while dirty, announces the message, keeps Save busy while its promise is pending
- *          (and after a rejection lets it go), honours `isSaving` and `isSaveDisabled`, and draws extra content.
+ *          (and after a rejection lets it go), honours `isLoading` (and its deprecated alias `isSaving`, STA-3297) and
+ *          `isSaveDisabled`, and draws extra content.
  * Boundary: jsdom with real HeroUI and Motion; the slide and the shake are not timed.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 4.1.2, 4.1.3; ADR 0022 (test placement).
@@ -58,6 +59,14 @@ describe("SaveBar (web)", () => {
       await Promise.resolve();
     });
     expect(save.hasAttribute("data-pending")).toBe(false);
+  });
+
+  it.each([
+    ["isLoading", { isLoading: true }],
+    ["isSaving (deprecated alias)", { isSaving: true }],
+  ] as const)("shows busy for an outside save through %s (STA-3297)", (_name, busy) => {
+    render(<SaveBar isDirty {...busy} onSave={vi.fn()} onDiscard={vi.fn()} {...WORDS} />);
+    expect(screen.getByRole("button", { name: "Save" }).getAttribute("data-pending")).toBe("true");
   });
 
   it("shows busy for an outside save and refuses Save when disabled", () => {

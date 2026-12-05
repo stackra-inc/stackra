@@ -8,7 +8,7 @@
  *           `attentionKey` when it blocked one, so the bar shakes.
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0139 (action UX); WCAG 2.2 SC 4.1.3;
- *          design-system gap inventory row 8.
+ *          design-system gap inventory row 8; STA-3297 (`isLoading`, the old name a deprecated alias).
  */
 import type { ReactNode } from "react";
 
@@ -21,6 +21,13 @@ export interface SaveBarContractProps {
   /** Called when the user presses Discard; the app restores the saved values. */
   readonly onDiscard: () => void;
   /** True while a save runs that the bar did not start (a form library's submit); Save shows busy. */
+  readonly isLoading?: boolean | undefined;
+  /**
+   * True while a save runs that the bar did not start (a form library's submit); Save shows busy.
+   *
+   * @deprecated Use `isLoading` (ADR 0303 decision 7, STA-3297); `isSaving` is removed in version 0.36.0
+   *   of this package.
+   */
   readonly isSaving?: boolean | undefined;
   /** True to refuse Save, for example while the form is invalid; Discard stays available. */
   readonly isSaveDisabled?: boolean | undefined;

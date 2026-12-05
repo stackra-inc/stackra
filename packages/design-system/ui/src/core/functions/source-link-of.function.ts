@@ -8,6 +8,7 @@
  * Governing contract: ADR 0302 (decision 3); OWASP XSS prevention (URL schemes); STA-1371.
  */
 import type { SourceItem } from "#contracts/types/source-item.type";
+import { itemIdOf } from "#core/functions/item-id-of.function";
 
 /** The safe link, the title and the fallback letter of a source. */
 export function sourceLinkOf(source: SourceItem): {
@@ -26,6 +27,6 @@ export function sourceLinkOf(source: SourceItem): {
   } catch {
     href = undefined;
   }
-  const title = source.title ?? (host || source.key);
+  const title = source.title ?? (host || itemIdOf(source));
   return { href, title, letter: (title.trim()[0] ?? "?").toLocaleUpperCase() };
 }

@@ -391,6 +391,7 @@ export type { ResultContractProps } from "#contracts/types/result-contract-props
 export type { MeterContractProps } from "#contracts/types/meter-contract-props.type";
 export type { ButtonGroupContractProps } from "#contracts/types/button-group-contract-props.type";
 export type { BarListItem } from "#contracts/types/bar-list-item.type";
+export type { ItemIdentity } from "#contracts/types/item-identity.type";
 export type { BarListContractProps } from "#contracts/types/bar-list-contract-props.type";
 export type { StepperStep } from "#contracts/types/stepper-step.type";
 export type { StepperStepStatus } from "#contracts/types/stepper-step-status.type";

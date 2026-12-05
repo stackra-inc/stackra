@@ -22,6 +22,8 @@ import { useChartPaint } from "#native/chart/use-chart-paint";
 import { Text } from "#native/text/text";
 import type { TreeDiagramProps } from "#native/tree-diagram/tree-diagram.props";
 import { loadSkia } from "#native/skia/load-skia.function";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 // Skia is an optional peer, required on first use (STA-1791).
 const { Canvas, Circle, Path } = loadSkia();
@@ -82,7 +84,7 @@ export function TreeDiagram({
           ))}
           {layout.nodes.map((node) => (
             <Circle
-              key={node.item.key}
+              key={itemIdOf(node.item, "TreeDiagram", isDevelopment())}
               cx={node.x}
               cy={node.y}
               r={node.isLeaf ? 4 : 5}
@@ -97,7 +99,7 @@ export function TreeDiagram({
             const isRight = isAfter !== isRtl;
             return (
               <View
-                key={node.item.key}
+                key={itemIdOf(node.item, "TreeDiagram", isDevelopment())}
                 pointerEvents="none"
                 className="absolute flex-row rounded-[var(--radius-control-inner)] bg-surface px-1"
                 style={{

@@ -11,6 +11,7 @@
 import { cn } from "@heroui/react";
 import type { ReactElement } from "react";
 
+import { deprecatedAlias } from "#core/functions/deprecated-alias.function";
 import { TAMO_KEYS } from "#core/constants/tamo-keys.constant";
 import type { ApprovalCardProps } from "#react/approval-card/approval-card.props";
 import { Button } from "#react/button/button";
@@ -18,6 +19,7 @@ import { Chip } from "#react/chip/chip";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { PropertyList } from "#react/property-list/property-list";
 import { TamoMark } from "#react/tamo-mark/tamo-mark";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** K: the Tamo words. */
 const K = TAMO_KEYS.ui.tamo;
@@ -37,10 +39,19 @@ export function ApprovalCard({
   status,
   onApprove,
   onDeny,
-  isPending = false,
+  isLoading,
+  isPending,
   reason,
   className,
 }: ApprovalCardProps): ReactElement {
+  // STA-3297: `isLoading` is the kit's busy name; `isPending` still works, with a development warning
+  const isInFlight =
+    deprecatedAlias(
+      "ApprovalCard",
+      { name: "isLoading", value: isLoading },
+      { name: "isPending", value: isPending },
+      isDevelopment(),
+    ) ?? false;
   const t = useUiText();
   const heading = title ?? t(K.approval_title);
   return (
@@ -77,10 +88,10 @@ export function ApprovalCard({
         <>
           <p className="m-0 text-sm text-muted">{t(K.approval_waiting)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" isDisabled={isPending} onPress={onApprove}>
+            <Button size="sm" isDisabled={isInFlight} onPress={onApprove}>
               {t(K.approve)}
             </Button>
-            <Button size="sm" variant="secondary" isDisabled={isPending} onPress={onDeny}>
+            <Button size="sm" variant="secondary" isDisabled={isInFlight} onPress={onDeny}>
               {t(K.deny)}
             </Button>
           </div>

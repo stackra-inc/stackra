@@ -14,6 +14,7 @@
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { VisuallyHidden } from "react-aria-components";
 
+import { deprecatedAlias } from "#core/functions/deprecated-alias.function";
 import type { QuestionnaireQuestion } from "#contracts/types/questionnaire-question.type";
 import { AI_ASSIST_KEYS } from "#core/constants/ai-assist-keys.constant";
 import { QUESTIONNAIRE_OTHER_VALUE } from "#core/constants/questionnaire-other-value.constant";
@@ -30,6 +31,7 @@ import { RadioGroup } from "#react/radio-group/radio-group";
 import { Text } from "#react/text/text";
 import { TextArea } from "#react/text-area/text-area";
 import { TextField } from "#react/text-field/text-field";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 const K = AI_ASSIST_KEYS.ui.questionnaire_card;
 
@@ -45,9 +47,18 @@ export function QuestionnaireCard({
   defaultAnswers,
   onSubmit,
   submitLabel,
-  isSubmitting = false,
+  isLoading,
+  isSubmitting,
   className,
 }: QuestionnaireCardProps): ReactElement {
+  // STA-3297: `isLoading` is the kit's busy name; `isSubmitting` still works, with a development warning
+  const isInFlight =
+    deprecatedAlias(
+      "QuestionnaireCard",
+      { name: "isLoading", value: isLoading },
+      { name: "isSubmitting", value: isSubmitting },
+      isDevelopment(),
+    ) ?? false;
   const t = useUiText();
   const id = useId();
   const q = useQuestionnaire(questions, defaultAnswers);
@@ -210,7 +221,7 @@ export function QuestionnaireCard({
             {q.isLast ? t(K.review) : t(K.next)}
           </Button>
         ) : (
-          <Button isLoading={isSubmitting} onPress={() => onSubmit(q.answers())}>
+          <Button isLoading={isInFlight} onPress={() => onSubmit(q.answers())}>
             {submitLabel ?? t(K.submit)}
           </Button>
         )}

@@ -4,7 +4,8 @@
  *          its columns to fields, then a dry run that shows what would happen before anything is saved.
  * Boundary: types only. The flow never parses files or saves rows: the app reads the file and runs the dry run.
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371.
+ * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371; STA-3297 (`isLoading`, the old
+ *                     name a deprecated alias).
  */
 import type { ImportDryRun } from "#contracts/types/import-dry-run.type";
 import type { ImportField } from "#contracts/types/import-field.type";
@@ -31,5 +32,12 @@ export interface ImportFlowContractProps {
   /** Called from the review step to change the mapping again. */
   readonly onBack?: (() => void) | undefined;
   /** True while the dry run or the import runs. */
+  readonly isLoading?: boolean | undefined;
+  /**
+   * True while the dry run or the import runs.
+   *
+   * @deprecated Use `isLoading` (ADR 0303 decision 7, STA-3297); `isBusy` is removed in version 0.36.0
+   *   of this package.
+   */
   readonly isBusy?: boolean | undefined;
 }

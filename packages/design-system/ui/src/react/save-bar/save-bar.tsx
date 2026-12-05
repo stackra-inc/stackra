@@ -19,12 +19,14 @@ import { motionTiming, STACKRA_THEME } from "@stackra/tokens";
 import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
+import { deprecatedAlias } from "#core/functions/deprecated-alias.function";
 import { SAVE_BAR_KEYS } from "#core/constants/save-bar-keys.constant";
 import { Button } from "#react/button/button";
 import { Card } from "#react/card/card";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { Text } from "#react/text/text";
 import type { SaveBarProps } from "#react/save-bar/save-bar.props";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 const BASE = motionTiming(STACKRA_THEME, "base");
 const REVEAL = motionTiming(STACKRA_THEME, "reveal");
@@ -40,7 +42,8 @@ export function SaveBar({
   isDirty,
   onSave,
   onDiscard,
-  isSaving = false,
+  isLoading,
+  isSaving,
   isSaveDisabled,
   attentionKey,
   message: messageProp,
@@ -51,6 +54,14 @@ export function SaveBar({
   className,
   ...rest
 }: SaveBarProps): ReactElement {
+  // STA-3297: `isLoading` is the kit's busy name; `isSaving` still works, with a development warning
+  const isInFlight =
+    deprecatedAlias(
+      "SaveBar",
+      { name: "isLoading", value: isLoading },
+      { name: "isSaving", value: isSaving },
+      isDevelopment(),
+    ) ?? false;
   const t = useUiText();
   const keys = SAVE_BAR_KEYS.ui.save_bar;
   const message = messageProp ?? t(keys.message);
@@ -105,7 +116,7 @@ export function SaveBar({
                 </Button>
                 <Button
                   size="sm"
-                  isLoading={isSaving || isRunning}
+                  isLoading={isInFlight || isRunning}
                   isDisabled={isSaveDisabled === true}
                   onPress={save}
                 >

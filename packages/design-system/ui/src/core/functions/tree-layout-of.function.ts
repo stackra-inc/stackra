@@ -10,6 +10,7 @@
  */
 import type { TreeDiagramItem } from "#contracts/types/tree-diagram-item.type";
 import type { TreeLayout } from "#core/types/tree-layout.type";
+import { itemIdOf } from "#core/functions/item-id-of.function";
 
 /** A coordinate written short. */
 const n = (figure: number) => figure.toFixed(2);
@@ -96,7 +97,7 @@ export function treeLayoutOf(items: readonly TreeDiagramItem[], box: TreeBox): T
       const xm = (parent.x + child.x) / 2;
       return [
         {
-          key: `${parent.item.key}-${child.item.key}`,
+          key: `${itemIdOf(parent.item)}-${itemIdOf(child.item)}`,
           branch: node.branch,
           path: `M ${n(parent.x)} ${n(parent.y)} C ${n(xm)} ${n(parent.y)} ${n(xm)} ${n(child.y)} ${n(child.x)} ${n(child.y)}`,
         },

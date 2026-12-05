@@ -81,6 +81,14 @@
             },
             {
               "description": "True while the dry run or the import runs.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isBusy` is removed in version 0.36.0\nof this package.",
+              "description": "True while the dry run or the import runs.",
               "name": "isBusy",
               "required": false,
               "source": "stackra",
@@ -246,6 +254,14 @@
               "type": "ImportDryRun"
             },
             {
+              "description": "True while the dry run or the import runs.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isBusy` is removed in version 0.36.0\nof this package.",
               "description": "True while the dry run or the import runs.",
               "name": "isBusy",
               "required": false,

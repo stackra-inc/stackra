@@ -22,6 +22,8 @@ import { paintOf } from "#react/chart/paint-of.function";
 import { topLitOf } from "#react/chart/top-lit-of.function";
 import { useChartLocale } from "#react/chart/use-chart-locale";
 import { useUiText } from "#react/hooks/use-ui-text";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /**
  * The bands' shares of the text colour over the card, nearest the start (poor) first: three opaque neutral steps far
@@ -55,7 +57,7 @@ export function BulletChart({
           const scale = bulletScaleOf(item);
           return (
             <div
-              key={item.key}
+              key={itemIdOf(item, "BulletChart", isDevelopment())}
               aria-hidden
               className="grid grid-cols-[minmax(0,7rem)_1fr_auto] items-center gap-3"
             >

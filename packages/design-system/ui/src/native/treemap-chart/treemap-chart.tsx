@@ -20,6 +20,8 @@ import { useChartLocale } from "#native/chart/use-chart-locale";
 import { useChartPaint } from "#native/chart/use-chart-paint";
 import { Text } from "#native/text/text";
 import type { TreemapChartProps } from "#native/treemap-chart/treemap-chart.props";
+import { itemIdOf } from "#core/functions/item-id-of.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** Tiles of a whole. */
 export function TreemapChart({
@@ -60,7 +62,7 @@ export function TreemapChart({
             sort !== undefined,
           ).map((tile) => (
             <View
-              key={tile.item.key}
+              key={itemIdOf(tile.item, "TreemapChart", isDevelopment())}
               className="absolute overflow-hidden rounded-[var(--radius-control)] border-2 border-surface p-1.5"
               style={{
                 start: `${tile.x}%`,

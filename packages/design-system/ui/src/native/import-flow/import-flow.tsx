@@ -11,6 +11,7 @@
 import { type ReactElement, useState } from "react";
 import { View } from "react-native";
 
+import { deprecatedAlias } from "#core/functions/deprecated-alias.function";
 import type { ImportMapping } from "#contracts/types/import-mapping.type";
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { importMappingOf } from "#core/functions/import-mapping-of.function";
@@ -21,6 +22,7 @@ import type { ImportFlowProps } from "#native/import-flow/import-flow.props";
 import { ImportMappingList } from "#native/import-flow/import-mapping-list";
 import { ImportReview } from "#native/import-flow/import-review";
 import { Text } from "#native/text/text";
+import { isDevelopment } from "#core/functions/is-development.function";
 
 /** The words' keys. */
 const K = UI_KEYS.ui.import_flow;
@@ -36,9 +38,18 @@ export function ImportFlow({
   dryRun,
   onImport,
   onBack,
-  isBusy = false,
+  isLoading,
+  isBusy,
   className,
 }: ImportFlowProps): ReactElement {
+  // STA-3297: `isLoading` is the kit's busy name; `isBusy` still works, with a development warning
+  const isInFlight =
+    deprecatedAlias(
+      "ImportFlow",
+      { name: "isLoading", value: isLoading },
+      { name: "isBusy", value: isBusy },
+      isDevelopment(),
+    ) ?? false;
   const t = useUiText();
   const [own, setOwn] = useState<ImportMapping>(() => importMappingOf(columns, fields));
   const current = mapping ?? own;
@@ -53,13 +64,13 @@ export function ImportFlow({
         <ImportReview result={dryRun} />
         <View className="flex-row justify-end gap-2">
           {onBack ? (
-            <Button variant="secondary" onPress={onBack} isDisabled={isBusy}>
+            <Button variant="secondary" onPress={onBack} isDisabled={isInFlight}>
               {t(K.back)}
             </Button>
           ) : null}
           <Button
             onPress={() => onImport(current)}
-            isLoading={isBusy}
+            isLoading={isInFlight}
             isDisabled={dryRun.created + dryRun.updated === 0}
           >
             {t(K.import)}
@@ -81,7 +92,7 @@ export function ImportFlow({
       />
       <Button
         onPress={() => onDryRun(current)}
-        isLoading={isBusy}
+        isLoading={isInFlight}
         isDisabled={unmappedRequiredOf(fields, current).length > 0}
       >
         {t(K.check)}
