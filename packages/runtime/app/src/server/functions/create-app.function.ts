@@ -53,6 +53,8 @@ import { AppDrainingError } from "#server/errors/app-draining.error";
 import { DrainTimeoutError } from "#server/errors/drain-timeout.error";
 import { NotReadyError } from "#server/errors/not-ready.error";
 import type { ServerApp } from "#server/types/server-app.type";
+import { ServiceNotHostedError } from "#server/errors/service-not-hosted.error";
+import { isHostedService } from "#server/functions/is-hosted-service.function";
 import type { ServerAppOptions } from "#server/types/server-app-options.type";
 import type { ServerHandlers } from "#server/types/server-handlers.type";
 
@@ -71,6 +73,9 @@ const DEADLINE = Symbol("drain deadline");
  * export const app = await createApp(CommerceModule, { wiring, boot });
  */
 export async function createApp(root: ModuleClass, options: ServerAppOptions): Promise<ServerApp> {
+  // A process that does not host this member (`STACKRA_HOSTED_SERVICES`, a self-hosted target's one process per member)
+  // boots nothing for it: no container, no database connection, no scheduler, no queue worker (STA-3273).
+  if (!isHostedService(options.wiring.member)) return unhostedApp(options.wiring.member);
   const environment = runningEnvironment();
   const { container, reporter, wiring } = await bootApp(options.wiring, {
     roots: [root],
@@ -200,10 +205,31 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
 
   return {
     key: wiring.member,
+    hosted: true,
     ready,
     probe: (method, path) => answerProbe(method, path, { alive: ready, readiness }),
     drain,
     close,
     handlers,
+  };
+}
+
+/**
+ * The placeholder app of a member this process does not host: never ready, no probe, nothing to drain or close, and
+ * every call refused, since the engine routes the member's calls to the process that hosts it.
+ */
+function unhostedApp(member: string): ServerApp {
+  return {
+    key: member,
+    hosted: false,
+    ready: () => false,
+    probe: async () => undefined,
+    drain: async () => undefined,
+    close: async () => undefined,
+    handlers: {
+      byKind: new Map(),
+      run: () => Promise.reject(ServiceNotHostedError.create()),
+      guard: () => Promise.reject(ServiceNotHostedError.create()),
+    },
   };
 }
