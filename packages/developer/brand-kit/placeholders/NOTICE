@@ -4,8 +4,9 @@ Copyright (c) 2026 Figentra Technologies L.L.C. mark.svg, mark.mono.png, logo.sv
 copies of approved Stackra marks (in the Stackra repository: apps/docs/src/assets/brand/app-icon/app-icon-light.svg,
 app-icon/app-icon-android-foreground-1024.png, logos/stackra-wordmark-light.svg and logos/stackra-wordmark-dark.svg).
 They are NOT covered by the MIT licence in LICENSE (ADR 0024, decision 2), and neither are the images Stackra renders
-from them. An app may keep them unmodified in assets/brand/ as placeholders while it is built; they may not be
-modified, name a product, or ship in its production release or store listing. Replace them with your own art:
+from them. An app may keep them unmodified in assets/brand/ as placeholders while it is built. They may not be
+modified, except by Stackra's own asset renderer, which recolours and resizes them to make the app's slots; they may
+not name a product, or ship in its production release or store listing. Replace them with your own art:
 `stackra assets list` names every slot made from them.
 
 The Stackra and Figentra names and logos are trademarks; see TRADEMARKS.md at the Stackra repository root.

@@ -102,6 +102,30 @@ targets: [repository, email] # the slot families this repository ships
 - **Rendering.** resvg (WebAssembly) only, no native image library. A source is placed by a wrapper SVG (`composeSquare`,
   `composeCard`); `.ico` and `.icns` are framed by `encodeIco` and `encodeIcns`.
 
+- **Release gate.** `releasePlaceholderFindings(root, families)` (and the throwing `assertNoPlaceholdersForRelease`)
+  decides from the source files in `assets/brand/`, hashed now, never from the git-ignored manifest, and checks the
+  required slots of the families a release ships whatever `targets` says: a store submission checks `mobile`, a web
+  production release `web`. Recommended slots (the email logo, the banner) only warn. Runway runs it in the mobile
+  job and the product build and deploy.
+- **Safety.** A source that is a symlink or leaves `assets/brand/`, an SVG with live `<text>` (convert it to paths),
+  a JPEG, a PNG over 8192 px or a non-square icon source is a finding; the kit never writes through a symlinked
+  README, `.github/assets/app` or output folder. Screenshot slots never read `.stackra/`, so the README block is the
+  same on every machine.
+- **`colors.onBrand`** is optional and informative (checked for 3:1 when given): monochrome slots are filled white,
+  as Android's notification icon must be. `padding.adaptive` stops at 0.56 (the maskable circle);
+  `padding.monochrome` (0.83) sizes the notification and monochrome web icons.
+
+### Where this differs from the design report (2026-12-04)
+
+| Area | Design | Built |
+| --- | --- | --- |
+| Output folder | `.stackra/brand/<family>/<target>/` | `.stackra/brand/app/<kind>/…`, one set per repository, apart from Runway's per-surface folders |
+| Committed images (D3) | `.github/assets/brand/` | `.github/assets/app/`, apart from the "Built with Stackra" credit marks |
+| Placeholder logo | the template's `stackra-horizontal.*` | core's approved wordmark (the horizontal marks are recognised by hash) |
+| `stackra gen` | syncs when an input changed | renders every slot on every run, writing only files whose bytes changed |
+| Release gate | a must-have slot of a shipped target | required slots of the family the release ships, decided from the sources |
+| Expo and electron-builder keys | written by gen | not built yet: the Expo config still takes the template's icons |
+
 From code: `await runAssetKit({ root, check: true })` returns an `AssetKitResult`; `await assetReport(root)` the slot
 rows; `releaseBlockers(report)` the slots a production release refuses.
 

@@ -3,7 +3,8 @@ Stackra is MIT-licensed (LICENSE), with these exclusions (ADR 0024):
 - Brand assets (logos, marks, app icons, social images) are all rights reserved. Each excluded folder carries its
   own NOTICE: apps/docs/src/assets/brand/NOTICE and .github/NOTICE. The copies of the app icons and splash marks in
   apps/mobile/assets/ and tools/scaffold/templates/apps/*/assets/, and the app placeholders in
-  packages/developer/brand-kit/placeholders/ (with their own NOTICE), fall under apps/docs/src/assets/brand/NOTICE.
+  packages/developer/brand-kit/placeholders/ (with their own NOTICE), with the images Stackra's asset renderer makes
+  from them, fall under apps/docs/src/assets/brand/NOTICE.
 - Fonts keep their own licence: the SIL Open Font License texts beside the files in
   packages/design-system/tokens/assets/public/fonts/OFL-*.txt.
 - Code from paid licences (HeroUI Pro, Uniwind Pro and similar) is never committed. It is consumed as a dependency

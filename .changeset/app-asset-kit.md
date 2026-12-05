@@ -15,8 +15,9 @@ Linux set), the Stackra placeholders in `placeholders/` with their NOTICE and a 
 `sync` and `check [--production]`; `stackra gen` renders the slots, the committed README banners and social preview
 (`.github/assets/app/`) and the README slot block, and `gen --check` fails when they drift; `stackra doctor` shows a
 Brand group that warns while placeholders remain; `stackra check` and `stackra validate` run a new `assets` phase.
-Runway's mobile job refuses a production build while the asset manifest lists Stackra placeholders
-(`brandPlaceholderIssues`). The repository checks keep `@stackra/brand-kit/schema/*.json` as JSON (`MUST_STAY_JSON`).
+Runway refuses a production mobile build, every store submission and a production web build or publish while a
+required slot of that family is still a Stackra placeholder, decided from the sources in `assets/brand/`
+(`releasePlaceholderFindings`, `brandReleaseIssues`); Runway now depends on `@stackra/brand-kit`. The repository checks keep `@stackra/brand-kit/schema/*.json` as JSON (`MUST_STAY_JSON`).
 
 Compatibility: a repository without `assets/brand/brand.yaml` is unchanged (every new step skips it). A family kit run
 (`stackra-brand-kit` without `--outputs`) still makes only the eight outputs it made before; the web manifest gains an

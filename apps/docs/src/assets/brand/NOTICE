@@ -6,7 +6,8 @@ splash/, icons/, patterns/, illustrations/, templates/email/) are NOT covered by
 same holds for their copies in apps/mobile/assets/, tools/scaffold/templates/apps/*/assets/ and
 packages/developer/brand-kit/placeholders/, for the copies an app keeps in its assets/brand/, and for the images
 Stackra renders from them (.stackra/brand/, .github/assets/app/). An app may keep these copies unmodified as
-placeholders while it is built; they may not name a product or ship in its production release or store listing.
+placeholders while it is built, and Stackra's own asset renderer may recolour and resize them to make the app's
+slots; they may not name a product or ship in its production release or store listing.
 
 The design tokens, the theme stylesheets and the fonts moved to @stackra/tokens (packages/design-system/tokens,
 ADR 0302): the tokens and stylesheets are MIT, the fonts keep their SIL Open Font License.
