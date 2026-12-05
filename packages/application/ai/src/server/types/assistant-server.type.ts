@@ -1,13 +1,14 @@
 /**
  * Stackra file contract:
  * Purpose: `AssistantServer`, what `createAssistantServer` returns: `accept` for a WebSocket, `sse` for the
- *          server-sent-events fallback (the stream `GET` and each write `POST`), and `mintTicket` for the host's
- *          ticket endpoint.
+ *          server-sent-events fallback (the stream `GET` and each write `POST`), `mintTicket` for the host's
+ *          ticket endpoint, and `publicConfig` for the host's configuration endpoint.
  * Boundary: a type only. The host owns its HTTP routes and socket library and calls these; the server owns the
  *           envelope, the thread log and the runs.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 11, 13 and 28, amendment of 2026-12-05).
  */
+import type { AssistantPublicConfig } from "#contracts/config/assistant-public-config.type";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
 import type { AssistantConnection } from "#server/types/assistant-connection.type";
 import type { AssistantHandshake } from "#server/types/assistant-handshake.type";
@@ -56,4 +57,12 @@ export interface AssistantServer {
    * @throws RangeError when the server was built without a ticket key.
    */
   readonly mintTicket: (caller: AssistantCaller, threadId: string | null) => Promise<string>;
+
+  /**
+   * The public configuration `caller`'s client receives (`publicConfigFor`): the caller's effective configuration with
+   * the dictation rules decided for the person from the bound `speechPolicy` (`speechMinorOf`, the answer
+   * `SpeechService` enforces), so a minor's client never sees a cloud option. The host serves it from its own
+   * authenticated endpoint, for the caller it verified.
+   */
+  readonly publicConfig: (caller: AssistantCaller) => Promise<AssistantPublicConfig>;
 }

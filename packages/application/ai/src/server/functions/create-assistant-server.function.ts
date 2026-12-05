@@ -14,7 +14,8 @@
  *          `AnswerValidator`, refused when none is bound), the `ask_user` limits and the scope line. Before any model
  *          call a turn passes the topic checks (`planTurn`: a fixed answer, a refused topic, a hand-off to the
  *          `HandoffTarget`) and the page-context re-check (`resolvePageContext`). Decisions, writes after an approval
- *          and hand-offs go to the bound `AuditSink` as ids and counts.
+ *          and hand-offs go to the bound `AuditSink` as ids and counts. `publicConfig` answers a caller's public
+ *          configuration with the dictation rules decided from the host's speech policy.
  * Boundary: no second turn loop: the runtime streams, parks and stores (ADR 0538 decision 28). The entry is light: it
  *           imports no `database`, `model` or `ui`. A thread is a conversation: its id is the conversation id, its
  *           owner the conversation's principal. Nothing here logs message text, a ticket or a secret. Running runs,
@@ -31,6 +32,7 @@ import type { AssistantConfig } from "#contracts/config/assistant-config.type";
 import { RunStatus } from "#contracts/enums/run-status.enum";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantAuditEvent } from "#contracts/types/assistant-audit-event.type";
+import { publicConfigFor } from "#core/functions/public-config-for.function";
 import { resolvePageContext } from "#core/functions/resolve-page-context.function";
 import type { AgentReply } from "#core/types/agent-reply.type";
 import { ASSISTANT_CLIENT_MESSAGE_SCHEMA } from "#contracts/wire/assistant-client-message-schema.constant";
@@ -52,6 +54,7 @@ import { pageContextLine } from "#server/functions/page-context-line.function";
 import { planTurn } from "#server/functions/plan-turn.function";
 import { scopeOf } from "#server/functions/scope-of.function";
 import { scopeStep } from "#server/functions/scope-step.function";
+import { speechMinorOf } from "#server/functions/speech-minor-of.function";
 import { withoutPageContext } from "#server/functions/without-page-context.function";
 import { outputCheckStep } from "#server/functions/output-check-step.function";
 import { replyChunks } from "#server/functions/reply-chunks.function";
@@ -984,6 +987,13 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     async mintTicket(caller, threadId) {
       if (tickets === undefined) throw new RangeError("createAssistantServer: no ticket key");
       return tickets.mint(caller, threadId);
+    },
+    async publicConfig(caller) {
+      // The person's minor answer comes from the policy `SpeechService` enforces; the configuration's own minors rule
+      // still applies on top, so the stricter of the two wins.
+      return publicConfigFor(confOf(caller), {
+        minor: await speechMinorOf(options.speechPolicy, caller),
+      });
     },
   };
 }

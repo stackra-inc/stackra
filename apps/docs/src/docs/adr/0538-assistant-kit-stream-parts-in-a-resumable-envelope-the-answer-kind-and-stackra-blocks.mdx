@@ -434,6 +434,19 @@ its independent review. It settles what decisions 25 to 28 left open and correct
   driver; the adapters' locale, prototype and abort rules; the attachment checks, whole-file text, CSV guard, GIF
   frames, owner binding, served headers, pixel cap and conversion limits.
 
+## Amendment of 2026-12-05: the branches joined
+
+Recorded under the owner's order of 2026-12-04, when the server and gateways line and the phase 3 line were joined
+(STA-3302). It closes the gaps between them.
+
+- **Speech policy on the server (decisions 26 and 27).** `createAssistantServer` takes the host's `speechPolicy`: the
+  `SpeechPolicySource` binding `SpeechService` reads, passed as is (`@stackra/ai` types only the two answers it asks,
+  `AssistantSpeechPolicy`, since `@stackra/integrations` depends on `@stackra/ai`). `AssistantServer.publicConfig`
+  answers a verified caller's public configuration through `publicConfigFor`, with the person's minor answer from
+  `speechMinorOf`: the subject and rule of `speechFactsOf` (`actor.onBehalfOf ?? actor`, identity asked only about a
+  user, `treatedAsMinor` over the policy's minors mode), and the configuration's own minors rule on top. With no policy
+  every person is an unknown age. This settles the phase 3 amendment's open item on the server's binding.
+
 ## Supersedes and sources
 
 `Supersedes: none`. Amends

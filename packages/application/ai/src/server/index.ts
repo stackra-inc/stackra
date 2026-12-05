@@ -30,6 +30,7 @@ export { pageContextLine } from "#server/functions/page-context-line.function";
 export { planTurn } from "#server/functions/plan-turn.function";
 export { scopeOf } from "#server/functions/scope-of.function";
 export { scopeStep } from "#server/functions/scope-step.function";
+export { speechMinorOf } from "#server/functions/speech-minor-of.function";
 export { withoutPageContext } from "#server/functions/without-page-context.function";
 export { outputCheckStep } from "#server/functions/output-check-step.function";
 export { replyChunks } from "#server/functions/reply-chunks.function";
@@ -39,6 +40,7 @@ export type { AssistantHandshake } from "#server/types/assistant-handshake.type"
 export type { AssistantServer } from "#server/types/assistant-server.type";
 export type { AssistantServerOptions } from "#server/types/assistant-server-options.type";
 export type { AssistantSocket } from "#server/types/assistant-socket.type";
+export type { AssistantSpeechPolicy } from "#server/types/assistant-speech-policy.type";
 export type { BlocksResolution } from "#server/types/blocks-resolution.type";
 export type { BlocksStepOptions } from "#server/types/blocks-step-options.type";
 export type { ChunkStep } from "#server/types/chunk-step.type";

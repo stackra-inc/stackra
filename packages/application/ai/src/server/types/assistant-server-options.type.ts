@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `AssistantServerOptions`, what `createAssistantServer` takes: the effective configuration, the agent and the
  *          `AgentRuntime` that runs it, the existing stores (`ConversationStore`, `RunStore`) and the thread log, the
- *          clock, the rate-limit store, the sign-in ticket options and the allowed origins.
+ *          clock, the rate-limit store, the sign-in ticket options, the allowed origins and the host's speech policy.
  * Boundary: a type only. Every port is the host's binding; the server adds no turn loop and no store of its own
  *           (ADR 0538 decision 28). Rate limits reuse `@stackra/actions`' `RateLimitStore`, and the ticket's single-use
  *           claim reuses the shape of `@stackra/app`'s `EdgeNonceStore.claim`.
@@ -27,6 +27,7 @@ import type { PageContextSources } from "#core/types/page-context-sources.type";
 import type { RouteIntentOptions } from "#core/types/route-intent-options.type";
 import type { DecisionPolicy } from "#server/types/decision-policy.type";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
+import type { AssistantSpeechPolicy } from "#server/types/assistant-speech-policy.type";
 import type { TicketOptions } from "#server/types/ticket-options.type";
 
 /** How to build the assistant server. */
@@ -112,4 +113,11 @@ export interface AssistantServerOptions {
 
   /** How often an SSE stream gets a keep-alive comment, in milliseconds; 0 turns it off. */
   readonly sseHeartbeatMs?: number | undefined;
+
+  /**
+   * The host's speech policy: the `SpeechPolicySource` binding `SpeechService` reads (it fits this type).
+   * `publicConfig` takes each person's minor answer from it; without it every person is an unknown age and
+   * `privacy.minors` decides (with the defaults, dictation stays on the device).
+   */
+  readonly speechPolicy?: AssistantSpeechPolicy | undefined;
 }
