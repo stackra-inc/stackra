@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4b0fc93cd2c0ed3c",
+    "hash": "e605ae65aeabc258",
     "heroDoc": "vendor/heroui/react/text-area.json",
     "propsFiles": ["ui/src/react/text-area/text-area.props.ts"]
   },
@@ -224,6 +224,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The direction of the area's own text. Left out (the default), the area takes the page's direction, as it always\nhas. `auto` follows the first strong letter, for free text in any language; note that a line starting with a\nLatin word (\"PO-1042 لم يصل\") then reads left to right. `ltr` or `rtl` fix it.",
+          "name": "dir",
+          "required": false,
+          "source": "stackra",
+          "type": "\"auto\" | \"ltr\" | \"rtl\""
         },
         {
           "description": "Autocomplete hint for the browser.",

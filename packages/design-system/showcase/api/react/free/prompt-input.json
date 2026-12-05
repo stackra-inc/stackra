@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c465a3d219b5b203",
+    "hash": "a2c8ba1cb738ea6b",
     "propsFiles": ["ui/src/react/prompt-input/prompt-input.props.ts"]
   },
   "importLine": "import { PromptInput } from \"@stackra/ui/react\";",
@@ -108,6 +108,28 @@
           "required": false,
           "source": "stackra",
           "type": "ReactNode"
+        },
+        {
+          "description": "The Send button's accessible name. Defaults to the catalogue's \"Send message\" in the reader's language.",
+          "name": "sendLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The Stop button's accessible name. Defaults to the catalogue's \"Stop generating\" in the reader's language.",
+          "name": "stopLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "default": "primary",
+          "description": "The Send and Stop buttons' variant, for example `core` where sending is the page's main action. Defaults to `primary`.",
+          "name": "sendVariant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
         },
         {
           "description": "Styles the root.",

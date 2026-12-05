@@ -868,6 +868,8 @@
         "className": "Styles the root.",
         "from": "Who wrote it: `user` draws a bubble at the reading end, `assistant` an unboxed body beside the avatar.",
         "isLoading": "True while the assistant has not written yet: a \"Thinking…\" shimmer stands in for the text.",
+        "loadingContent": "What shows while loading instead of the shimmer, for example a streaming `Reasoning` with the steps so far\n(STA-2998). Left out, the shimmer shows.",
+        "loadingLabel": "The shimmer's word while loading. Defaults to the catalogue's \"Thinking…\".",
         "text": "The message as plain text, drawn in its own direction when there are no children (a JSON-first data prop)."
       }
     },
@@ -4697,8 +4699,11 @@
         "onSubmit": "Called with the trimmed text on send (the button, or Enter on web); an uncontrolled composer then clears.",
         "onValueChange": "Called with the text on each change.",
         "placeholder": "The hint in the empty box. Defaults to the catalogue's \"Ask anything…\".",
+        "sendLabel": "The Send button's accessible name. Defaults to the catalogue's \"Send message\" in the reader's language.",
+        "sendVariant": "The Send and Stop buttons' variant, for example `core` where sending is the page's main action. Defaults to `primary`.",
         "startActions": "The toolbar's start group, such as an attach button and a `ModelPicker`.",
         "status": "The run state: `ready` (the default), `submitted`, `streaming` or `error`. The text is locked while it runs.",
+        "stopLabel": "The Stop button's accessible name. Defaults to the catalogue's \"Stop generating\" in the reader's language.",
         "value": "The text, for a controlled composer; pair it with `onValueChange`."
       }
     },
@@ -6777,6 +6782,7 @@
         "containerClassName": "Additional CSS classes for the outer container that wraps the\nbackground layer and the text input (e.g. `flex-1` in row layouts).\nWhen no background layer is present the text input is the root element,\nso these classes are merged onto it instead — root-level layout stays\nconsistent across themes either way.",
         "defaultValue": "The starting value, for an uncontrolled field.",
         "description": "Help text under the field, tied to it for assistive technology.",
+        "dir": "The direction of the area's own text. Left out (the default), the area takes the page's direction, as it always\nhas. `auto` follows the first strong letter, for free text in any language; note that a line starting with a\nLatin word (\"PO-1042 لم يصل\") then reads left to right. `ltr` or `rtl` fix it.",
         "enterKeyHint": "An enumerated attribute that defines what action label or icon to preset for the enter key on\nvirtual keyboards. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/enterkeyhint).",
         "errorMessage": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
         "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",
@@ -6842,6 +6848,7 @@
         "className": "The CSS [className](https://developer.mozilla.org/en-US/docs/Web/API/Element/className) for the\nelement. A function may be provided to compute the class based on component state.",
         "defaultValue": "The starting value, for an uncontrolled field.",
         "description": "Help text under the field, tied to it for assistive technology.",
+        "dir": "The direction of the area's own text. Left out (the default), the area takes the page's direction, as it always\nhas. `auto` follows the first strong letter, for free text in any language; note that a line starting with a\nLatin word (\"PO-1042 لم يصل\") then reads left to right. `ltr` or `rtl` fix it.",
         "enterKeyHint": "An enumerated attribute that defines what action label or icon to preset for the enter key on\nvirtual keyboards. See\n[MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/enterkeyhint).",
         "errorMessage": "What is wrong, shown under the field while `isInvalid` is true, and read out with the field.",
         "excludeFromTabOrder": "Whether to exclude the element from the sequential tab order. If true,\nthe element will not be focusable via the keyboard by tabbing. This should\nbe avoided except in rare scenarios where an alternative means of accessing\nthe element or its functionality via the keyboard is available.",

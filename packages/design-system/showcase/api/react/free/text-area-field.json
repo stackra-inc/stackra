@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5c3dc6d70258ee44",
+    "hash": "191ee914e1163088",
     "propsFiles": ["ui/src/react/text-area-field/text-area-field.props.ts"]
   },
   "importLine": "import { TextAreaField } from \"@stackra/ui/react\";",
@@ -221,6 +221,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The direction of the area's own text. Left out (the default), the area takes the page's direction, as it always\nhas. `auto` follows the first strong letter, for free text in any language; note that a line starting with a\nLatin word (\"PO-1042 لم يصل\") then reads left to right. `ltr` or `rtl` fix it.",
+          "name": "dir",
+          "required": false,
+          "source": "stackra",
+          "type": "\"auto\" | \"ltr\" | \"rtl\""
         },
         {
           "description": "Identifies the currently active element when DOM focus is on a composite widget, textbox,\ngroup, or application.",

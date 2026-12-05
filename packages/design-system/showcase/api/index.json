@@ -253,7 +253,7 @@
   "free/chat-message": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 9,
+    "propsCount": 11,
     "react": true
   },
   "free/checkbox": {
@@ -1168,7 +1168,7 @@
   "free/prompt-input": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 15,
+    "propsCount": 18,
     "react": true
   },
   "free/prompt-suggestions": {
@@ -1737,12 +1737,12 @@
   "free/text-area": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 60,
+    "propsCount": 61,
     "react": true
   },
   "free/text-area-field": {
     "partsCount": 1,
-    "propsCount": 60,
+    "propsCount": 61,
     "react": true
   },
   "free/text-field": {

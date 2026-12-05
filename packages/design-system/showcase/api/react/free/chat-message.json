@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8211b5f54e6feee9",
+    "hash": "e64e2772a2c8a9f3",
     "propsFiles": ["ui/src/react/chat-message/chat-message.props.ts"]
   },
   "importLine": "import { ChatMessage } from \"@stackra/ui/react\";",
@@ -57,6 +57,20 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "What shows while loading instead of the shimmer, for example a streaming `Reasoning` with the steps so far\n(STA-2998). Left out, the shimmer shows.",
+          "name": "loadingContent",
+          "required": false,
+          "source": "stackra",
+          "type": "ReactNode"
+        },
+        {
+          "description": "The shimmer's word while loading. Defaults to the catalogue's \"Thinking…\".",
+          "name": "loadingLabel",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "The author's name read before the message. Defaults to the catalogue's \"You\" or \"Assistant\".",
