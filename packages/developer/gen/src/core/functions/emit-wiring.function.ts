@@ -8,7 +8,8 @@
  *          a row per package config class injected, read from that package's manifest `config` section and its
  *          drivers' `config`, never guessed from a name; STA-1297, STA-1308) and the `DriverRegistry` augmentation
  *          keyed by port key for the member's own drivers,
- *          the `@Replaces` replacements and the partners read from type arguments, typed `satisfies Wiring`. Gen adds
+ *          the `@Replaces` replacements and the partners read from type arguments (never a factory's: factories are test
+ *          and seed code, kept out of the production bundle, STA-3273), typed `satisfies Wiring`. Gen adds
  *          the bindings no class declares: one per per-model token (`repositoryOf(M)`, `journalOf(M)` with `[Locks]`),
  *          an Integration's `IntegrationRuntime`, an Agent's `AgentRuntime` (STA-903), each generated service client (`#stackra/clients/<service>`, with the
  *          `ClientTransport` the topology picks), the generated inbound webhook route, and the platform services of
@@ -995,7 +996,11 @@ export function emitWiring(
           `    { provide: ${ref({ name: facet.options.$class, from: facet.options.from })}, override: ${ref(own(declared))}, deps: ${list(depsOf(declared).map(token))} },`,
         );
     const partner = declared.partner;
-    if (partner === undefined || declared.kind === "driver") continue;
+    // A factory is test and seed code: its base comes from `@stackra/database/testing`, which needs the test runner,
+    // and the seed entry lists the factories itself. A partner row would put it in the production bundle, where the
+    // image has no test runner and the server cannot start (the Compose proof, STA-3273).
+    if (partner === undefined || declared.kind === "driver" || declared.kind === "factory")
+      continue;
     const owner = ir.classes.find(
       (candidate) => candidate.name === partner.name && candidate.kind === "model",
     );
