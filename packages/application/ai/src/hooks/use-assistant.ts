@@ -5,7 +5,8 @@
  *          stop, regenerate, decide and reply.
  * Boundary: a React hook with no DOM, so web and React Native share it (ADR 0538 decision 14). `useChat` owns the
  *           messages, the client owns widget state and decisions (decision 15). A send is checked by the send rule
- *           before `useChat` adds the person's message, so a refused send leaves no orphan message.
+ *           before `useChat` adds the person's message, so a refused send leaves no orphan message, and is refused while
+ *           the shared `Chat` still has a request running (a resumed stream), so two requests never share it.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 14, 15, 16, 18 and 23).
  */
@@ -38,6 +39,7 @@ export function useAssistant(options?: { readonly maxLength?: number }): UseAssi
     refusal: snapshot.refusal,
     pageContext,
     send(input) {
+      if (store.status !== "ready") return { ok: false, reason: "busy" };
       const check = checkSend(input.text, client.getSnapshot(), maxLength);
       if (check.ok)
         void chat.sendMessage(

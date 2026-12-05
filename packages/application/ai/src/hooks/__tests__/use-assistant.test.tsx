@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: hook tests of the `./hooks` entry over the mock transport: `useAssistant` streams an answer into
  *          `useChat`'s messages, follows the client's state and decisions, brings the result streamed after `decide`
- *          into the messages (H5), shares one thread between callers (M9), refuses an empty send without adding a
+ *          into the messages (H5), shares one thread between callers (M9), rebuilds the conversation from the
+ *          thread's history after `replay_gone` (R3), refuses an empty send without adding a
  *          message, and passes decide and reply on; `usePageContext` publishes a page's context once and sends it with
  *          the next `hello`; `useAttachments` holds to the configuration's limits and is off without one;
  *          `useDictation` hides a cloud port when dictation must stay on the device; a hook outside the provider
@@ -91,7 +92,7 @@ function setup(options: { config?: AssistantPublicConfig; dictation?: DictationP
       {children}
     </AssistantProvider>
   );
-  return { client, heard, hellos, wrapper };
+  return { client, heard, hellos, wrapper, transport };
 }
 
 /** An attachment reference. */
@@ -139,6 +140,26 @@ describe("useAssistant", () => {
     act(() => void result.current.panel.send({ text: "Refund order 1042" }));
     await waitFor(() => expect(result.current.launcher.messages.length).toBeGreaterThan(1));
     expect(result.current.launcher.messages).toEqual(result.current.panel.messages);
+  });
+
+  it("rebuilds the real conversation from the thread's history after replay_gone (R3)", async () => {
+    const { wrapper, transport } = setup();
+    const { result } = renderHook(() => useAssistant(), { wrapper });
+    await waitFor(() => expect(result.current.state).toBe("idle"));
+    act(() => void result.current.send({ text: "Refund order 1042" }));
+    await waitFor(() => expect(result.current.decisions).toEqual([DECISION]));
+    act(() => transport.replayGone());
+    await waitFor(() =>
+      expect(
+        result.current.messages.map((message) => [
+          message.role,
+          message.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join(""),
+        ]),
+      ).toEqual([
+        ["user", "Refund order 1042"],
+        ["assistant", "Refund ready."],
+      ]),
+    );
   });
 
   it("refuses an empty send without adding a message", async () => {
