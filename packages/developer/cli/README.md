@@ -365,24 +365,33 @@ stackra make query note.get --member example --module notes --dry-run
 | Kind     | `<name>`                     | Writes                                                                                                       |
 | -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `module` | a kebab-case folder          | `src/modules/<name>/README.md`; gen derives the module from its folder, so no module class is written        |
-| `model`  | a PascalCase class           | `models/<name>.model.ts` and the module's next `NNNN-create-<table>.migration.ts` (`--prefix`, `--tenancy`) |
+| `model`  | a PascalCase class           | `models/<name>.model.ts` and the module's next `NNNN-create-<table>.migration.ts` (`--prefix`, `--global`)  |
 | `action` | the key `<resource>.<verb>`  | the action, its input and output shapes, and `access/<resource>.permissions.ts` when the resource has none   |
 | `query`  | the key `<resource>.<verb>`  | the query, its input and output shapes, and the permissions class when missing                               |
 
-A `--field` is `<name>:<type>[:<max>][?]` (string, integer, decimal, boolean or date; `?` makes it optional). A model
-is tenant-owned (`BelongsToTenant`) when the service uses `@stackra/tenancy` and global otherwise, unless `--tenancy`
-says. The input of `get`, `update` and `delete` gets the `<resource>Id` route parameter, typed with the model's prefix
-when the module has the model. Everything gen derives (key prefix, permission, risk, route) is left to gen.
+A `--field` is `<name>:<type>[:<max>][?]` (string, integer, decimal, boolean or date; `?` makes it optional). A field
+never takes a name gen or a trait adds (`id`, `createdAt`, `updatedAt`, `deletedAt`, `tenantId`, `scopeId`,
+`version`), a prototype name (`constructor`, `__proto__`) or a reserved word. A model is tenant-owned
+(`BelongsToTenant`, row-level security) unless `--global` makes it global by design; global is never inferred. When the
+service does not declare `@stackra/tenancy`, a tenant-owned model adds it to the service's `package.json` (one line,
+shown in the dry-run diff; install before gen can resolve it). A model, action or query goes into an existing module;
+`--create-module` creates a missing one (its folder and README). The input of `get`, `update` and `delete` gets the
+`<resource>Id` route parameter, typed with the model's prefix when the module has the model. Everything gen derives
+(key prefix, permission, risk, route) is left to gen.
 
-Refusals, each decided before the first write so a refused call leaves the repository as it was: `invalid_input` (a
-name in the wrong casing, an unknown field type), `member_unknown` (it names the services there are), `not_a_service`,
-`file_exists` (nothing is ever overwritten), `path_escape` (a member, folder or permissions class that is a symbolic
-link, or that resolves outside the repository), `permission_missing` (the resource's permissions class lacks the static
-the call needs; the refusal names the line to add) and `write_failed`. Writes open each file with exclusive create.
-`--dry-run` prints the plan and a creation diff per file and runs no gen; `--json` answers the result as its data. The
-result also notes a package the generated files import that the service does not declare (it never edits
-`package.json`). It exits 1 on a refusal or when gen does not pass, with gen's output and each code it printed
-explained from the catalogue.
+Refusals: `invalid_input` (a name in the wrong casing or over 64 characters, a reserved field name, a Windows device
+name, a description that is not one printable line), `member_unknown` (it names the services there are),
+`not_a_service`, `member_unreadable` (a `package.json` that is not JSON), `module_unknown` (it names the modules there
+are), `file_exists` (nothing is ever overwritten), `file_changed`, `path_escape` (a member, folder or permissions class
+that is a symbolic link, or that resolves outside the repository), `permission_missing` (the resource's permissions
+class lacks the static the call needs; the refusal names the line to add), `plan_failed` (a file-system error while
+planning) and `write_failed`. Every refusal but `write_failed` is decided before the first write. A write is all or
+nothing: each file goes to a temporary sibling first and is then linked into place (a link fails rather than replace a
+file), and when any step fails everything the call made is removed and `package.json` gets its old text back, so
+`write_failed` also leaves the repository as it was. Calls on one service run one at a time. `--dry-run` prints the
+plan and a diff per file and runs no gen; `--json` answers the result as its data. The result also notes a package the
+generated files import that the service does not declare. It exits 1 on a refusal or when gen does not pass, with
+gen's output and each code it printed explained from the catalogue.
 
 ## Settings packs
 
