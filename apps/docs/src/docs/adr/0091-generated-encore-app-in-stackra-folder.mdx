@@ -344,17 +344,24 @@ rules change, and one fix lands:
    start with `Cannot find package '~encore'`. The engine's bundler resolves `~encore/auth` only through a tsconfig
    path, which `check-encore-endpoints` already asks a member for.
 3. **The self-hosted cron trigger is gen's.** Gen's `cron.ts` now ends with `startInProcessScheduler` from
-   `@stackra/scheduler`. It starts only under `STACKRA_SCHEDULER=in-process` (Runway's Compose target). Each minute it
-   ticks `SchedulerService`, whose lock and fire records let one replica through. A Compose plan whose crons are never
-   started this way is refused.
+   `@stackra/scheduler`. It starts only under `STACKRA_SCHEDULER=in-process` (Runway's Compose target).
+   - Each minute it ticks `SchedulerService` with that member's own cron keys
+     (`tick(undefined, { crons: [keys] })`). One image hosts several members, each with its own store and lock, so a
+     member never ticks another member's crons.
+   - The tick's lock and fire records let one replica through.
+   - A Compose plan with a service whose crons are never started this way is refused.
 4. **What the proof showed, and what it did not.** The proof ran the hand-written two-service fixture
    `__golden__/compose-self-host`: the spike's app, plus a signed-in route, a database, the probes and a stand-in of
    the in-process scheduler. It ran from one image, with two app replicas, on one Docker host. The image booted with no
    network, read-only and non-root. A signed-in call was answered. The event reached the other service and its table.
    The cron fired once a minute, not once per replica.
 
-   The fixture is not gen output, and its scheduler is a stand-in. So the shipped `startInProcessScheduler` with
-   `SchedulerService` on a gen-built app is proven by unit tests only, not on Compose. The evidence is in
+   The fixture is not gen output, and its scheduler is a stand-in. So the shipped path (`startInProcessScheduler`
+   with `SchedulerService` and its Postgres schedule and lock drivers, two members with two replicas each, and the queue
+   worker) is proven by a Postgres integration test, not on Compose with a gen-built app.
+
+   The build folder also refuses a member `package.json` that differs from its lockfile entry, and a package with no
+   integrity hash. It carries the workspace's overrides and the patches of the packages it keeps. The evidence is in
    `stackra-example/reports/compose-self-host-2026-12-05.md`.
 
 ## Supersedes and sources
