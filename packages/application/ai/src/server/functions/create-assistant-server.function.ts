@@ -11,7 +11,9 @@
  *          service, and an accepted press resumes the run with `AgentRuntime.resume`. Each run's chunks pass the
  *          output checks (foreign ids, special words, hidden reasoning), the answer-document check (references
  *          resolved from the run's tool outputs, record ids made handles, `checkAnswer` through the bound
- *          `AnswerValidator`, refused when none is bound) and the `ask_user` limits.
+ *          `AnswerValidator`, refused when none is bound), the `ask_user` limits and the scope line. Before any model
+ *          call a turn passes the topic checks (`planTurn`: a fixed answer, a refused topic, a hand-off to the
+ *          `HandoffTarget`) and the page-context re-check (`resolvePageContext`).
  * Boundary: no second turn loop: the runtime streams, parks and stores (ADR 0538 decision 28). The entry is light: it
  *           imports no `database`, `model` or `ui`. A thread is a conversation: its id is the conversation id, its
  *           owner the conversation's principal. Nothing here logs message text, a ticket or a secret. Running runs,
@@ -19,10 +21,14 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 11, 12, 13 and 28, amendment of 2026-12-05); ADR 0100 (decisions 4 and 9).
  */
-import type { Actor } from "@stackra/contracts";
+import type { Actor, Json } from "@stackra/contracts";
 import { Enum } from "@stackra/contracts";
 
+import type { UIMessageChunk } from "ai";
+
 import { RunStatus } from "#contracts/enums/run-status.enum";
+import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
+import { resolvePageContext } from "#core/functions/resolve-page-context.function";
 import type { AgentReply } from "#core/types/agent-reply.type";
 import { ASSISTANT_CLIENT_MESSAGE_SCHEMA } from "#contracts/wire/assistant-client-message-schema.constant";
 import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
@@ -38,6 +44,11 @@ import { createThreadHub } from "#server/functions/create-thread-hub.function";
 import { createTicketSigner } from "#server/functions/create-ticket-signer.function";
 import { encodeRun } from "#server/functions/encode-run.function";
 import { historyOf } from "#server/functions/history-of.function";
+import { pageContextLine } from "#server/functions/page-context-line.function";
+import { planTurn } from "#server/functions/plan-turn.function";
+import { scopeOf } from "#server/functions/scope-of.function";
+import { scopeStep } from "#server/functions/scope-step.function";
+import { withoutPageContext } from "#server/functions/without-page-context.function";
 import { outputCheckStep } from "#server/functions/output-check-step.function";
 import { replyChunks } from "#server/functions/reply-chunks.function";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
@@ -50,6 +61,7 @@ import type { ChunkStep } from "#server/types/chunk-step.type";
 import type { DecisionOutcome } from "#server/types/decision-outcome.type";
 import type { DecisionPress } from "#server/types/decision-press.type";
 import type { RecordHandles } from "#server/types/record-handles.type";
+import type { TurnPlan } from "#server/types/turn-plan.type";
 
 /** A message the server answers once the thread is open. */
 type ThreadMessage = Exclude<AssistantClientMessage, { type: "hello" }>;
@@ -94,6 +106,9 @@ interface Session {
 
   /** What the host knew at the start. */
   readonly handshake: AssistantHandshake;
+
+  /** The page the person is on, from the last `hello`; re-checked before each turn. */
+  pageContext: PageContextV1 | undefined;
 }
 
 /** The close code of each closing refusal. */
@@ -296,6 +311,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     if (threadId === undefined) return;
     session.unlisten?.();
     session.threadId = threadId;
+    session.pageContext = message.pageContext;
     write(session, {
       type: "ready",
       threadId,
@@ -314,6 +330,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       const turns = historyOf(
         await conversations.messages(threadId),
         config.server.memory.threads.historyTurns,
+        withoutPageContext,
       );
       write(session, { type: "history", threadId, upTo, turns });
       after = upTo;
@@ -350,6 +367,13 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         now: () => clock.now(),
       }),
       askLimitStep(config.server.tools.askUser, openAsks),
+      scopeStep(async () =>
+        scopeOf(
+          await options.runs.toolCalls(runId),
+          await options.runs.approvals(runId),
+          (tool) => options.toolLabels?.(tool) ?? tool,
+        ),
+      ),
     ];
   };
 
@@ -389,6 +413,83 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   };
 
   /** Runs one turn of the thread for `caller` and encodes it; the run's `state` closes it. */
+  /**
+   * The page line before a prompt: the page context of the last `hello`, re-checked against the caller through
+   * `resolvePageContext` (ids its `Facts` lookup refuses are dropped), nothing on a denied route, and without the
+   * host's page sources only the app and route (an id nobody checked never reaches the model).
+   */
+  const pageLineOf = async (session: Session | undefined, threadId: string): Promise<string> => {
+    const page = session?.pageContext;
+    if (page === undefined || config.server.privacy.deniedRoutes.includes(page.route)) return "";
+    if (options.pageSources === undefined)
+      return pageContextLine({ app: page.app, route: page.route, records: [] });
+    const { v: _v, ...context } = page;
+    const resolved = await resolvePageContext(context as never, options.pageSources).catch(
+      () => undefined,
+    );
+    if (resolved === undefined) return "";
+    let known = knownIds.get(threadId);
+    if (known === undefined) {
+      known = new Set();
+      knownIds.set(threadId, known);
+    }
+    for (const record of resolved.records) known.add(record.id.toLowerCase());
+    return pageContextLine(resolved);
+  };
+
+  /** Answers a turn the topic checks settled without the model: a fixed answer, a refusal or a hand-off. */
+  const answerWithout = async (
+    threadId: string,
+    caller: AssistantCaller,
+    plan: Exclude<TurnPlan, { kind: "model" }>,
+  ): Promise<void> => {
+    const runId = randomId("fix_");
+    const event = (kind: string, data?: Record<string, Json>): UIMessageChunk => ({
+      type: "data-run-event",
+      data: { runId, kind, at: clock.now().toISOString(), ...(data === undefined ? {} : { data }) },
+    });
+    let chunks: UIMessageChunk[];
+    if (plan.kind === "fixed") {
+      const framed = replyChunks(runId, plan.text);
+      chunks = [
+        ...framed.slice(0, -1),
+        ...plan.sources.map((url, index): UIMessageChunk => ({
+          type: "source-url",
+          sourceId: `${runId}-s${index}`,
+          url,
+        })),
+        ...framed.slice(-1),
+      ];
+    } else if (plan.kind === "refuse") {
+      chunks = [{ type: "start", messageId: runId }, event("topic_refused"), { type: "finish" }];
+    } else {
+      const human = humanOf(caller.actor);
+      const accepted =
+        options.handoff === undefined
+          ? false
+          : (
+              await options.handoff
+                .handoff({
+                  threadId,
+                  principalId: human.id,
+                  ...(caller.scope === undefined ? {} : { scopeId: caller.scope.id }),
+                  reason: plan.intent,
+                })
+                .catch(() => ({ accepted: false }))
+            ).accepted;
+      chunks = [
+        { type: "start", messageId: runId },
+        event("handoff", { accepted }),
+        { type: "finish" },
+      ];
+    }
+    await encodeRun(chunks, [], (chunk) => hub.publish(threadId, { type: "chunk", runId, chunk }));
+    await hub.publish(threadId, {
+      type: "state",
+      state: { runId, status: RunStatus.Completed, decisions: [] },
+    });
+  };
+
   const runTurn = async (
     session: Session | undefined,
     caller: AssistantCaller,
@@ -399,9 +500,21 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     const run = begin(threadId);
     try {
       run.firstSeq = (await threads.head(threadId)) + 1;
+      // The checks before any model call: the topic, then the page the person is on.
+      const plan = await planTurn(text, {
+        config,
+        intents: options.intents,
+        intentOptions: options.intentOptions,
+        locale: caller.locale,
+      });
+      if (plan.kind !== "model") {
+        await answerWithout(threadId, caller, plan);
+        return;
+      }
+      const prompt = `${await pageLineOf(session, threadId)}${text}`;
       let stream;
       try {
-        stream = await runtime.stream(loopAgent, text, {
+        stream = await runtime.stream(loopAgent, prompt, {
           actor: caller.actor,
           conversationId: threadId,
           ...(caller.scope === undefined ? {} : { scope: caller.scope }),
@@ -532,6 +645,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       held: undefined,
       isClosed: false,
       streamId: sse?.streamId,
+      pageContext: undefined,
       boundThread: sse?.threadId,
       socket,
       handshake,

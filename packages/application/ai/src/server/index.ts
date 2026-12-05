@@ -11,6 +11,7 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0538 (decision 28).
  */
 export { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
+export { PAGE_CONTEXT_MARKER } from "#server/constants/page-context-marker.constant";
 export { PUBLIC_ID_PATTERN } from "#server/constants/public-id-pattern.constant";
 export { OfferedToolDispatcher } from "#server/drivers/offered-tool-dispatcher.driver";
 export { askLimitStep } from "#server/functions/ask-limit-step.function";
@@ -24,6 +25,11 @@ export { createTicketSigner } from "#server/functions/create-ticket-signer.funct
 export { encodeRun } from "#server/functions/encode-run.function";
 export { historyOf } from "#server/functions/history-of.function";
 export { resolveBlocks } from "#server/functions/resolve-blocks.function";
+export { pageContextLine } from "#server/functions/page-context-line.function";
+export { planTurn } from "#server/functions/plan-turn.function";
+export { scopeOf } from "#server/functions/scope-of.function";
+export { scopeStep } from "#server/functions/scope-step.function";
+export { withoutPageContext } from "#server/functions/without-page-context.function";
 export { outputCheckStep } from "#server/functions/output-check-step.function";
 export { replyChunks } from "#server/functions/reply-chunks.function";
 export type { AssistantCaller } from "#server/types/assistant-caller.type";
@@ -46,3 +52,5 @@ export type { RunEncoding } from "#server/types/run-encoding.type";
 export type { ThreadHub } from "#server/types/thread-hub.type";
 export type { TicketOptions } from "#server/types/ticket-options.type";
 export type { TicketSigner } from "#server/types/ticket-signer.type";
+export type { TurnPlan } from "#server/types/turn-plan.type";
+export type { TurnPlanOptions } from "#server/types/turn-plan-options.type";
