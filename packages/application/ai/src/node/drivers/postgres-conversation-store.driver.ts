@@ -103,6 +103,15 @@ export class PostgresConversationStoreDriver extends Driver(ConversationStore) {
     return row === null ? undefined : recordOf(row as Conversation);
   }
 
+  /** Implements `ConversationStore.ofPrincipal`, documented there. */
+  async ofPrincipal(principalId: string): Promise<readonly ConversationRecord[]> {
+    const rows = (await this.conversations.find(
+      { principalId } as never,
+      { orderBy: { createdAt: "asc" } } as never,
+    )) as Conversation[];
+    return rows.map((row) => recordOf(row));
+  }
+
   /** Implements `ConversationStore.messages`, documented there. */
   async messages(conversationId: string): Promise<readonly ModelMessage[]> {
     const rows = (await this.rows.find(

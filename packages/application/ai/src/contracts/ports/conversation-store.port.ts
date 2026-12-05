@@ -39,6 +39,9 @@ export abstract class ConversationStore extends Port {
   /** The conversation with `id`, or `undefined` when none is visible. */
   abstract get(id: string): Promise<ConversationRecord | undefined>;
 
+  /** The visible conversations of `principalId`, oldest first, for a subject's export (ADR 0189). */
+  abstract ofPrincipal(principalId: string): Promise<readonly ConversationRecord[]>;
+
   /** The conversation's messages, oldest first. */
   abstract messages(conversationId: string): Promise<readonly ModelMessage[]>;
 

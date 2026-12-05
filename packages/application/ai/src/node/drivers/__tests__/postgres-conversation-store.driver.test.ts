@@ -128,6 +128,15 @@ describe(PostgresConversationStoreDriver, () => {
     await expect(store.append("aiconv_missing", "airun_1", [])).rejects.toThrow(RangeError);
   });
 
+  it("lists a principal's conversations, oldest first, for an export", async () => {
+    const { store } = storeOf();
+    const first = await store.open({ agent: "matter_assistant", principalId: "usr_1" });
+    await store.open({ agent: "matter_assistant", principalId: "usr_2" });
+    const second = await store.open({ agent: "matter_assistant", principalId: "usr_1" });
+    expect((await store.ofPrincipal("usr_1")).map((row) => row.id)).toEqual([first.id, second.id]);
+    expect(await store.ofPrincipal("usr_9")).toEqual([]);
+  });
+
   it("forgets a principal's conversations and messages, keeping a held message's conversation", async () => {
     const { store, conversations, messages } = storeOf();
     const first = await store.open({ agent: "assistant", principalId: "usr_1" });

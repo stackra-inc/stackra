@@ -73,6 +73,13 @@ export class MemoryConversationStoreDriver extends Driver(ConversationStore) {
     for (const message of messages) lines.push({ runId, message: structuredClone(message) });
   }
 
+  /** Implements `ConversationStore.ofPrincipal`, documented there. */
+  async ofPrincipal(principalId: string): Promise<readonly ConversationRecord[]> {
+    return [...this.rows.values()]
+      .filter((row) => row.principalId === principalId)
+      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  }
+
   /** Implements `ConversationStore.forget`, documented there; this store holds no legal hold. */
   async forget(principalId: string): Promise<number> {
     let removed = 0;
