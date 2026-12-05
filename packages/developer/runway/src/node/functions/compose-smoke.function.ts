@@ -1,0 +1,165 @@
+/**
+ * Stackra file contract:
+ * Purpose: `composeSmoke(context, options)`, `stackra runway compose smoke` and the first step of `up` (loop 1 step 10,
+ *          STA-3273): boots the built app image with no network before anything else touches it, as hardened as the
+ *          Compose file runs it (`--network none`, read-only root, `/tmp` in memory, every capability dropped, no new
+ *          privileges, the image's non-root user). Two checks:
+ *          1. without its variables the image must refuse to start (fail closed, questionnaire X4 check 10), when its
+ *             runtime config needs any (a database password or a secret);
+ *          2. with a throwaway placeholder for each variable (never a real secret: nothing is reachable with no
+ *             network), `/healthz` must answer 200 from inside the container within the time limit (questionnaire
+ *             Z6: the production tree boots with no network). The in-process scheduler is not started.
+ * Boundary: runs `docker` through the given runner; starts two containers named `stackra-<project>-smoke-*` and
+ *           removes both whatever happens. Reads the image id from `image.json`. Throws `RunwayComposeFailedError` when
+ *           a check fails, with the container's last log lines, and `RunwayUnresolvedError` when no image is built.
+ * Runtime: node
+ * Governing contract: the 2026-12-04 loop 1 plan, step 10; questionnaire sections Z (row 6) and X4 (check 10);
+ *                     ADR 0289 (decision 8: an image is smoked before it is promoted).
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
+import { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.error";
+import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import type { CommandRunner } from "#node/types/command-runner.type";
+import type { ComposeContext } from "#node/types/compose-context.type";
+import type { ComposeImage } from "#node/types/compose-image.type";
+import type { ComposeSmokeResult } from "#node/types/compose-smoke-result.type";
+
+/** The hardening the smoke runs the image with, the same as the Compose file's. */
+const HARDENED = [
+  "--network",
+  "none",
+  "--read-only",
+  "--tmpfs",
+  "/tmp",
+  "--cap-drop",
+  "ALL",
+  "--security-opt",
+  "no-new-privileges:true",
+];
+
+/** The placeholder every variable gets in the boot check: not a secret, and nothing can be reached with it. */
+const PLACEHOLDER = "smoke-placeholder-not-a-secret";
+
+/** The probe run inside the container: prints `<status> <body>`, or `ERR <message>`. */
+const PROBE = `fetch('http://127.0.0.1:${COMPOSE_DEPLOY.containerPort}/healthz').then(async (r) => console.log(r.status, await r.text()), (e) => console.log('ERR', e.message))`;
+
+/**
+ * Smokes the built image with no network.
+ *
+ * @param context - the Compose context (`readComposeContext`).
+ * @param options - the runner, a line logger, the time limit, and for tests the sleep and the clock.
+ * @returns what the smoke proved.
+ * @throws RunwayComposeFailedError when the image starts without its variables or never answers `/healthz`.
+ * @throws RunwayUnresolvedError when no image has been built.
+ * @example
+ * await composeSmoke(readComposeContext(root, "production"), { run: runProgram, log: console.log });
+ * // { image: "sha256:…", withoutVariables: "refused", healthz: "200 {\"status\":\"ok\"}", seconds: 2 }
+ */
+export async function composeSmoke(
+  context: ComposeContext,
+  options: {
+    readonly run: CommandRunner;
+    readonly log: (line: string) => void;
+    readonly timeoutSeconds?: number;
+    readonly sleep?: (milliseconds: number) => Promise<void>;
+    readonly now?: () => number;
+  },
+): Promise<ComposeSmokeResult> {
+  const { run, log } = options;
+  const sleep =
+    options.sleep ??
+    ((ms: number) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      }));
+  const now = options.now ?? (() => Date.now());
+  const limit = (options.timeoutSeconds ?? 60) * 1000;
+  const recordPath = join(context.deployDir, COMPOSE_DEPLOY.imageFile);
+  if (!existsSync(recordPath))
+    throw new RunwayUnresolvedError("no app image yet: run `stackra runway compose build` first");
+  const { id } = JSON.parse(readFileSync(recordPath, "utf8")) as ComposeImage;
+  const variables = [
+    ...(context.facts.databases.length > 0 ? [COMPOSE_DEPLOY.databaseSecrets.app] : []),
+    ...context.facts.secrets,
+  ];
+  const name = `stackra-${context.project}-smoke`;
+  const remove = async (container: string): Promise<void> => {
+    await run("docker", ["rm", "-f", container], {}).catch(() => "");
+  };
+
+  // 1. Without its variables, the image must not start.
+  let withoutVariables: ComposeSmokeResult["withoutVariables"] = "skipped";
+  if (variables.length > 0) {
+    const closed = `${name}-closed`;
+    await remove(closed);
+    try {
+      await run("docker", ["run", "-d", "--name", closed, ...HARDENED, id], {});
+      const start = now();
+      let state = "";
+      while (now() - start < limit) {
+        state = (
+          await run(
+            "docker",
+            ["inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", closed],
+            {},
+          )
+        ).trim();
+        if (state.startsWith("exited")) break;
+        await sleep(500);
+      }
+      if (!state.startsWith("exited") || state.endsWith(" 0"))
+        throw new RunwayComposeFailedError(
+          "smoke",
+          `the image ${id} started without its variables (${state || "no state"}); it must refuse to start`,
+        );
+      withoutVariables = "refused";
+      log(`no-network smoke: without its variables the image refused to start (${state})`);
+    } finally {
+      await remove(closed);
+    }
+  }
+
+  // 2. With placeholders and no network, /healthz must answer 200.
+  await remove(name);
+  try {
+    await run(
+      "docker",
+      [
+        "run",
+        "-d",
+        "--name",
+        name,
+        ...HARDENED,
+        ...variables.flatMap((variable) => ["-e", `${variable}=${PLACEHOLDER}`]),
+        id,
+      ],
+      {},
+    );
+    const start = now();
+    let answer = "";
+    while (now() - start < limit) {
+      answer = (
+        await run("docker", ["exec", name, "node", "-e", PROBE], {}).catch(() => "ERR not running")
+      ).trim();
+      if (answer.startsWith("200 ")) break;
+      await sleep(1000);
+    }
+    if (!answer.startsWith("200 ")) {
+      const logs = await run("docker", ["logs", "--tail", "20", name], {}).catch(() => "");
+      throw new RunwayComposeFailedError(
+        "smoke",
+        `the image ${id} did not answer /healthz with no network within ${limit / 1000}s (${answer}):\n${logs}`,
+      );
+    }
+    const seconds = Math.round((now() - start) / 1000);
+    log(
+      `no-network smoke: /healthz answered ${answer} after ${seconds}s, read-only, non-root, no network`,
+    );
+    return { image: id, withoutVariables, healthz: answer, seconds };
+  } finally {
+    await remove(name);
+  }
+}

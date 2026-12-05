@@ -39,6 +39,10 @@
  *          `deployConfirmation`), the Cloudflare account resources of `runway resources` (STA-3856: the
  *          `CloudflareResources` port, `CloudflareResourceKind`, `cloudflareResourcePlanOf` and its types), their enums,
  *          errors and types.
+ *          `deployConfirmation`), the Compose target's pure planners (`composeDeployOf`, `databaseRolesSqlOf`,
+ *          `runtimeConfigOf`, `secretsFileOf`, `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`,
+ *          `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`, `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273),
+ *          their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -49,6 +53,10 @@ export { APPROVED_POSTGRES_EXTENSIONS } from "#core/constants/approved-postgres-
 export { REGION_PRESETS } from "#core/constants/region-presets.constant";
 export { RunwayConfig$ } from "#core/constants/runway-config-schema.constant";
 export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
+export { BUILD_FACTS_SCHEMA } from "#core/constants/build-facts-schema.constant";
+export { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
+export { COMPOSE_IMAGES } from "#core/constants/compose-images.constant";
+export { ENGINE_RELEASES } from "#core/constants/engine-releases.constant";
 export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
 export { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
 export { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
@@ -184,6 +192,7 @@ export { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 export { RunwayLockedError } from "#core/errors/runway-locked.error";
 export { RunwaySmokeFailedError } from "#core/errors/runway-smoke-failed.error";
 export { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+export { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.error";
 export { baseUrlOf } from "#core/functions/base-url-of.function";
 export { checkActionStores } from "#core/functions/check-action-stores.function";
 export { checkPlacement } from "#core/functions/check-placement.function";
@@ -206,6 +215,13 @@ export { createExtensionsScript } from "#core/functions/create-extensions-script
 export { deploy } from "#core/functions/deploy.function";
 export { deployTargets } from "#core/functions/deploy-targets.function";
 export { devComposeOf } from "#core/functions/dev-compose-of.function";
+export { builderDockerfileOf } from "#core/functions/builder-dockerfile-of.function";
+export { composeDeployOf } from "#core/functions/compose-deploy-of.function";
+export { composeSecretNamesOf } from "#core/functions/compose-secret-names-of.function";
+export { databaseRolesSqlOf } from "#core/functions/database-roles-sql-of.function";
+export { imageDockerfileOf } from "#core/functions/image-dockerfile-of.function";
+export { runtimeConfigOf } from "#core/functions/runtime-config-of.function";
+export { secretsFileOf } from "#core/functions/secrets-file-of.function";
 export { devPorts } from "#core/functions/dev-ports.function";
 export { mobileIdsOf } from "#core/functions/mobile-ids-of.function";
 export { parseRunway } from "#core/functions/parse-runway.function";
@@ -256,6 +272,12 @@ export type { DriftRow } from "#core/types/drift-row.type";
 export type { EnvironmentSizes } from "#core/types/environment-sizes.type";
 export type { WorkerDrift } from "#core/types/worker-drift.type";
 export type { ComposeDocument } from "#core/types/compose-document.type";
+export type { ComposeBuildFacts } from "#core/types/compose-build-facts.type";
+export type { ComposeDeployDocument } from "#core/types/compose-deploy-document.type";
+export type { ComposeDeployInput } from "#core/types/compose-deploy-input.type";
+export type { ComposeDeployPlan } from "#core/types/compose-deploy-plan.type";
+export type { ComposeDeployService } from "#core/types/compose-deploy-service.type";
+export type { ComposeIssue } from "#core/types/compose-issue.type";
 export type { ComposeService } from "#core/types/compose-service.type";
 export type { DevComposeInput } from "#core/types/dev-compose-input.type";
 export type { DevComposePlan } from "#core/types/dev-compose-plan.type";
