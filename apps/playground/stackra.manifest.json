@@ -1881,6 +1881,18 @@
       "from": "@stackra/ai"
     },
     {
+      "port": "FileStore",
+      "key": "ai.FileStore",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryFileStoreDriver",
+          "from": "@stackra/ai"
+        }
+      },
+      "from": "@stackra/ai"
+    },
+    {
       "port": "RunStore",
       "key": "ai.RunStore",
       "candidates": ["memory", "postgres"],
@@ -1945,6 +1957,18 @@
       "classes": {
         "memory": {
           "class": "MemoryThreadStoreDriver",
+          "from": "@stackra/ai"
+        }
+      },
+      "from": "@stackra/ai"
+    },
+    {
+      "port": "OfficeConverter",
+      "key": "ai.OfficeConverter",
+      "candidates": ["mock"],
+      "classes": {
+        "mock": {
+          "class": "MockOfficeConverterDriver",
           "from": "@stackra/ai"
         }
       },
