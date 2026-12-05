@@ -5,6 +5,7 @@
  *          - with it, one loop per queue runs the work with the worker's signal, and `stop` aborts that signal and
  *            ends every loop;
  *          - a failed run is reported, the loop waits the restart pause, then works the queue again;
+ *          - work that returns with no error is started again only after the idle pause;
  *          - two replicas' workers over one shared store run each stored job exactly once.
  * Boundary: test only; the memory queue driver stands for the shared store (its `reserve` hands a job to one caller,
  *           as the Postgres driver's `for update skip locked` does), and the wait is a stub, so no real timer runs.
@@ -92,6 +93,26 @@ describe("startInProcessQueueWorker", () => {
     expect(errors.map((error) => (error as Error).message)).toEqual(["store down"]);
     worker.stop();
     await worker.done;
+  });
+
+  it("pauses between runs of work that returns with no error, so it never spins (review LOW)", async () => {
+    const pauses: number[] = [];
+    let runs = 0;
+    const worker = startInProcessQueueWorker({
+      queues: ["default"],
+      env: ON,
+      wait: async (milliseconds) => {
+        pauses.push(milliseconds);
+        if (pauses.length === 3) worker.stop();
+      },
+      // the work returns at once, as it does when its queue is missing
+      work: async () => {
+        runs += 1;
+      },
+    });
+    await worker.done;
+    expect(runs).toBe(3);
+    expect(pauses).toEqual([1000, 1000, 1000]);
   });
 
   it("runs each stored job once across two replicas over one store", async () => {
