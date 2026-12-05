@@ -13,6 +13,8 @@
 \set ON_ERROR_STOP on
 SET log_statement = 'none';
 SET log_min_error_statement = 'panic';
+-- Postgres 16 or later: SET membership, which the system-access grant below relies on.
+DO $version$ BEGIN IF current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION 'Stackra Compose needs Postgres 16 or later; this server is %', current_setting('server_version'); END IF; END $version$;
 \getenv migrator_password STACKRA_DB_MIGRATOR_PASSWORD
 \getenv app_password STACKRA_DB_APP_PASSWORD
 -- The migration role: owns each database's tables; makes no database, role or replication connection.
@@ -21,14 +23,15 @@ ALTER ROLE "stackra_migrator" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOR
 -- The app role: reads and writes rows; changes no table.
 SELECT 'CREATE ROLE "stackra_app"' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_app')\gexec
 ALTER ROLE "stackra_app" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
--- The packages' system-access role: no login, no RLS bypass; owns the cross-tenant system functions the package
--- migrations make. The migration role may grant and become it (to hand it those functions), not inherit it.
-SELECT 'CREATE ROLE "stackra_system_access" NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_system_access')\gexec
-ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-SELECT CASE WHEN current_setting('server_version_num')::int >= 160000 THEN 'GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN TRUE, INHERIT FALSE, SET TRUE' ELSE 'GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN OPTION' END\gexec
--- The package migrations' own CREATE ROLE needs CREATEROLE even for an existing role; from Postgres 16 it cannot
--- raise any role above the migration role's own rights.
-SELECT 'ALTER ROLE "stackra_migrator" WITH CREATEROLE' WHERE current_setting('server_version_num')::int >= 160000\gexec
+-- The packages' system-access role: no login, no password, no RLS bypass; owns the cross-tenant system functions
+-- the package migrations make. The migration role may become it (to hand it those functions), not inherit it,
+-- grant it or make any role (no CREATEROLE).
+DO $system$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_system_access') THEN CREATE ROLE "stackra_system_access" NOLOGIN NOBYPASSRLS; END IF; END $system$;
+ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD NULL;
+REVOKE ADMIN OPTION FOR "stackra_system_access" FROM "stackra_migrator";
+GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+-- No other role may hold it, and the migration role never with ADMIN: a login made by hand is refused here.
+DO $holders$ DECLARE found text; BEGIN SELECT string_agg(h.rolname || CASE WHEN m.admin_option THEN ' (admin)' ELSE '' END, ', ' ORDER BY h.rolname) INTO found FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles h ON h.oid = m.member WHERE r.rolname = 'stackra_system_access' AND (h.rolname <> 'stackra_migrator' OR m.admin_option); IF found IS NOT NULL THEN RAISE EXCEPTION 'unexpected holders of stackra_system_access: %; revoke them by hand, then run up again', found; END IF; END $holders$;
 -- The database "channels": owned by the migration role; the app role reads and writes its rows.
 SELECT 'CREATE DATABASE "channels" OWNER "stackra_migrator"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'channels')\gexec
 ALTER DATABASE "channels" OWNER TO "stackra_migrator";

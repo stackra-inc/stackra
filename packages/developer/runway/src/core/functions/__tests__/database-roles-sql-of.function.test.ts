@@ -4,7 +4,8 @@
  *          two roles get no superuser, database, role or replication power; no password appears, only the psql
  *          variables; every database is owned by the migration role with the app role's row grants; and the role
  *          statements come once, before any database, however many databases there are; the packages' system-access
- *          role exists and the migration role may become it without inheriting it.
+ *          role is made by the superuser and the migration role may only `SET` it (no `ADMIN`, no `CREATEROLE`, any
+ *          other holder refused, R3b-M1); Postgres below 16 is refused first (R3b-L1).
  * Boundary: test only; pure input.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10 and item A3.
@@ -33,31 +34,43 @@ describe("databaseRolesSqlOf", () => {
     expect(sql).not.toMatch(/PASSWORD '/);
   });
 
-  it("makes the packages' system-access role, which the migration role may become but does not inherit", () => {
+  it("makes the system-access role itself; the migration role may only SET it, never make or grant a role", () => {
     const sql = databaseRolesSqlOf(["catalogue"]);
     expect(sql).toContain(
-      `SELECT 'CREATE ROLE "stackra_system_access" NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_system_access')\\gexec`,
+      `DO $system$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_system_access') THEN CREATE ROLE "stackra_system_access" NOLOGIN NOBYPASSRLS; END IF; END $system$;`,
     );
     expect(sql).toContain(
-      'ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;',
+      'ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD NULL;',
     );
     expect(sql).toContain(
-      `'GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN TRUE, INHERIT FALSE, SET TRUE'`,
+      'GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;',
     );
-    // never to the app role
-    expect(sql).not.toContain('TO "stackra_app" WITH INHERIT');
-    // CREATEROLE for the migration role on Postgres 16 and later only, after its NOCREATEROLE
-    const grant = `SELECT 'ALTER ROLE "stackra_migrator" WITH CREATEROLE' WHERE current_setting('server_version_num')::int >= 160000\\gexec`;
-    expect(sql).toContain(grant);
-    expect(sql.indexOf(grant)).toBeGreaterThan(
-      sql.indexOf('ALTER ROLE "stackra_migrator" WITH LOGIN'),
+    // an ADMIN option an earlier run gave is taken back before the grant
+    expect(
+      sql.indexOf('REVOKE ADMIN OPTION FOR "stackra_system_access" FROM "stackra_migrator";'),
+    ).toBeLessThan(sql.indexOf('GRANT "stackra_system_access" TO "stackra_migrator"'));
+    // never to the app role, and the migration role never gets CREATEROLE or ADMIN (R3b-M1)
+    expect(sql).not.toContain('TO "stackra_app" WITH');
+    expect(sql).not.toMatch(/WITH CREATEROLE|ADMIN TRUE|ADMIN OPTION'/);
+    // any other holder, or an ADMIN holder, is refused on every run
+    expect(sql).toContain("AND (h.rolname <> 'stackra_migrator' OR m.admin_option)");
+    expect(sql).toContain("RAISE EXCEPTION 'unexpected holders of stackra_system_access: %");
+  });
+
+  it("refuses Postgres below 16 before it makes anything (R3b-L1)", () => {
+    const sql = databaseRolesSqlOf(["catalogue"]);
+    const refusal = sql.indexOf(
+      "current_setting('server_version_num')::int < 160000 THEN RAISE EXCEPTION",
     );
+    expect(refusal).toBeGreaterThan(0);
+    expect(refusal).toBeLessThan(sql.indexOf("CREATE ROLE"));
   });
 
   it("makes each database once, owned by the migration role, with the app role's row grants", () => {
     const sql = databaseRolesSqlOf(["channels", "orders"]);
     // the two login roles and the system-access role, once each, before any database
-    expect(sql.match(/'CREATE ROLE/g)).toHaveLength(3);
+    expect(sql.match(/'CREATE ROLE/g)).toHaveLength(2);
+    expect(sql.match(/THEN CREATE ROLE/g)).toHaveLength(1);
     expect(sql.indexOf('CREATE ROLE "stackra_app"')).toBeLessThan(sql.indexOf("CREATE DATABASE"));
     for (const name of ["channels", "orders"]) {
       expect(sql).toContain(`'CREATE DATABASE "${name}" OWNER "stackra_migrator"'`);

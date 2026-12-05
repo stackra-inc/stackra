@@ -1,7 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `encoreMigrationSql`: an online step's Encore copy loses its marker and every `concurrently`,
- *          and a transactional step is returned byte for byte.
+ *          and a transactional step is returned byte for byte; a role is created only when missing, and the
+ *          system-access role is granted to the migrating role only when it cannot already act as it, and revoked
+ *          only when it granted it to itself (R3b-M1, STA-3273).
  * Boundary: test only; files are built with `emitMigrations`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0159 (the amendment of 2026-11-10).
@@ -85,11 +87,65 @@ describe("encoreMigrationSql", () => {
     expect(copy).toContain("exception when duplicate_object or unique_violation then null;");
     expect(copy).not.toMatch(/duplicate_object then null;/);
     expect(copy.replace(/ -- [^\n]*/, "")).toBe(
-      role.replace("duplicate_object then", "duplicate_object or unique_violation then"),
+      role
+        .replace("duplicate_object then", "duplicate_object or unique_violation then")
+        .replace(
+          '  create role "stackra_system_access" nologin nobypassrls;',
+          [
+            "  if not exists (select from pg_roles where rolname = 'stackra_system_access') then",
+            '    create role "stackra_system_access" nologin nobypassrls;',
+            "  end if;",
+          ].join("\n"),
+        ),
     );
     // An online step keeps both rewrites.
     expect(encoreMigrationSql(`-- stackra:transactional=false\n${role}`)).toContain(
       "or unique_violation",
+    );
+  });
+
+  it("creates a role only when pg_roles lacks it, so the migrating role needs no CREATEROLE (R3b-M1)", () => {
+    const role = [
+      "do $$",
+      "begin",
+      '  create role "stackra_system_access" nologin nobypassrls;',
+      "exception when duplicate_object then null;",
+      "end",
+      "$$;",
+      "",
+    ].join("\n");
+    expect(encoreMigrationSql(role)).toContain(
+      [
+        "  if not exists (select from pg_roles where rolname = 'stackra_system_access') then",
+        '    create role "stackra_system_access" nologin nobypassrls;',
+        "  end if;",
+      ].join("\n"),
+    );
+  });
+
+  it("grants the system-access role only without SET, and revokes only its own grant (R3b-M1)", () => {
+    const steps = [
+      'grant "stackra_system_access" to current_user;',
+      'alter function "queue"."reserve_job"(varchar, timestamptz) owner to "stackra_system_access";',
+      'revoke "stackra_system_access" from current_user;',
+      "",
+    ].join("\n");
+    const copy = encoreMigrationSql(steps);
+    expect(copy).not.toMatch(/^grant "stackra_system_access" to current_user;$/m);
+    expect(copy).not.toMatch(/^revoke "stackra_system_access" from current_user;$/m);
+    expect(copy).toContain(
+      "if not pg_has_role(current_user, 'stackra_system_access', 'SET') then grant \"stackra_system_access\" to current_user;",
+    );
+    expect(copy).toContain(
+      "elsif not pg_has_role(current_user, 'stackra_system_access', 'MEMBER') then grant",
+    );
+    expect(copy).toContain(
+      "where r.rolname = 'stackra_system_access' and self.rolname = current_user) then",
+    );
+    expect(copy).toContain('    revoke "stackra_system_access" from current_user;');
+    // The owner change between them is kept as it is.
+    expect(copy).toContain(
+      'alter function "queue"."reserve_job"(varchar, timestamptz) owner to "stackra_system_access";',
     );
   });
 });
