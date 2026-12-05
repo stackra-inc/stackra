@@ -2,12 +2,14 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./contracts` entry of @stackra/ai (the agent runtime's ports, the run vocabulary,
  *          the records the ports exchange, and the `PageReader` port with its reading, hints and refusals, and the client tool vocabulary: `ClientToolKind`,
- *          `SurfaceKind`, the tool row and table, the surface descriptor, the part, answer and pending call, and Tamo's typed chat data parts) until
+ *          `SurfaceKind`, the tool row and table, the surface descriptor, the part, answer and pending call, Tamo's typed chat data parts, and
+ *          the assistant kit's neutral names, starting with `AskReply` (ADR 0538)) until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package
  *           (ADR 0294 decision 15).
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; STA-781; ADR 0450 (page reader); ADR 0490 (client tools).
+ * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; STA-781; ADR 0450 (page reader); ADR 0490 (client tools);
+ *                     ADR 0538 (the assistant kit).
  */
 export { A2aDirection } from "#contracts/enums/a2a-direction.enum";
 export { ClientToolKind } from "#contracts/enums/client-tool-kind.enum";
@@ -27,6 +29,7 @@ export { PageReader } from "#contracts/ports/page-reader.port";
 export { RunStore } from "#contracts/ports/run-store.port";
 export { ToolDispatcher } from "#contracts/ports/tool-dispatcher.port";
 export type { AgentTool } from "#contracts/types/agent-tool.type";
+export type { AskReply } from "#contracts/types/ask-reply.type";
 export type { ClientToolAnswer } from "#contracts/types/client-tool-answer.type";
 export type { ClientToolPart } from "#contracts/types/client-tool-part.type";
 export type { ClientToolPending } from "#contracts/types/client-tool-pending.type";

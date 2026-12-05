@@ -35,7 +35,12 @@ export const TamoPartKind = Enum.of({
   WidgetRef: "widget_ref",
   /** Follow-up prompts the person may send. */
   Suggestions: "suggestions",
-  /** The person's answer to a question. */
+  /**
+   * The person's answer to a question.
+   *
+   * @deprecated Retired with the `data-tamo-*` read adapter (ADR 0538 decisions 18 and 22): the reply is the
+   * envelope's `reply` message carrying an `AskReply`, and "answer" names only the L2 document kind.
+   */
   Answer: "answer",
 });
 
