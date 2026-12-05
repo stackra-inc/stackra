@@ -143,6 +143,21 @@ describe("encoreMigrationSql", () => {
       "where r.rolname = 'stackra_system_access' and self.rolname = current_user) then",
     );
     expect(copy).toContain('    revoke "stackra_system_access" from current_user;');
+    // The EXECUTE grant is made as the function's owner, then the role is reset.
+    expect(
+      encoreMigrationSql(
+        'grant execute on function "queue"."reserve_job"(varchar, timestamptz) to current_user;\n',
+      ),
+    ).toContain(
+      [
+        "do $execute$ declare me text := current_user; owner text; begin",
+        `  select pg_get_userbyid(proowner) into owner from pg_proc where oid = '"queue"."reserve_job"(varchar, timestamptz)'::regprocedure;`,
+        "  if owner <> me and pg_has_role(me, owner, 'MEMBER') then execute format('set role %I', owner); end if;",
+        `  execute format('grant execute on function "queue"."reserve_job"(varchar, timestamptz) to %I', me);`,
+        "  reset role;",
+        "end $execute$;",
+      ].join("\n"),
+    );
     // The owner change between them is kept as it is.
     expect(copy).toContain(
       'alter function "queue"."reserve_job"(varchar, timestamptz) owner to "stackra_system_access";',
