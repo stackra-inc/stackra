@@ -3,7 +3,8 @@
  * Purpose: the consumer contract of the `./contracts` entry of @stackra/ai: the six runtime ports, the run
  *          enums, the client tool enums, the Tamo part enums, the `PageReader` port and `PageReadRefusal` are exported, nothing else is as a value, and the exchanged records resolve;
  *          the reply to an ask has the neutral name `AskReply` (ADR 0538 decision 18), and the assistant wire
- *          contract's enums, limits, schemas and `assistantPartTypeOf` are exported (decisions 10 to 12, 22, 23).
+ *          contract's enums, limits, schemas and `assistantPartTypeOf`, the version 1 page context and the decision
+ *          schemas are exported (decisions 10 to 12, 17, 22 to 24).
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 15); STA-781; ADR 0450; ADR 0490; ADR 0538.
@@ -50,8 +51,12 @@ describe("@stackra/ai/contracts", () => {
       "BLOCKS_PART_SCHEMA",
       "ClientToolKind",
       "ConversationStore",
+      "DECISION_PREVIEW_SCHEMA",
+      "DECISION_REQUEST_SCHEMA",
       "DecisionChoice",
+      "DecisionKind",
       "InstructionSource",
+      "PAGE_CONTEXT_V1_SCHEMA",
       "PageReadRefusal",
       "PageReader",
       "RUN_EVENT_PART_SCHEMA",

@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: fixture tests of `ASSISTANT_CLIENT_MESSAGE_SCHEMA`: each of the six client messages is accepted in its
- *          valid form and survives a JSON round trip unchanged; a message with an unknown type or an extra key, a
+ *          valid form (a `hello` with a version 1 page context too) and survives a JSON round trip unchanged; a message with an unknown type or an extra key, a
  *          resume with a negative `after`, a `send` with empty or over-long text, too many attachments or an unknown
  *          mode, a `change` without its note, a note over 2,000 characters, and a `reply` with no form or two forms
  *          are refused.
@@ -24,6 +24,17 @@ const VALID: readonly AssistantClientMessage[] = [
   { type: "hello", threadId: null },
   { type: "hello", threadId: "thr_1", after: 41 },
   {
+    type: "hello",
+    threadId: "thr_1",
+    pageContext: {
+      v: 1,
+      locale: "en",
+      app: "console",
+      route: "order_detail",
+      params: { orderId: "1042" },
+    },
+  },
+  {
     type: "send",
     clientId: "c_1",
     text: "How many orders today?",
@@ -45,6 +56,14 @@ const REFUSED: readonly (readonly [string, unknown])[] = [
   ["unknown type", { type: "answer", askId: "ask_1", values: ["x"] }],
   ["extra key", { type: "stop", tenantId: "ten_1" }],
   ["negative after", { type: "hello", threadId: "thr_1", after: -1 }],
+  [
+    "a page context without its version",
+    {
+      type: "hello",
+      threadId: null,
+      pageContext: { locale: "en", app: "a", route: "r", params: {} },
+    },
+  ],
   ["fractional after", { type: "hello", threadId: "thr_1", after: 1.5 }],
   ["id with a space", { type: "hello", threadId: "thr 1" }],
   ["empty text", { type: "send", clientId: "c", text: "", attachments: [], mode: "ask" }],

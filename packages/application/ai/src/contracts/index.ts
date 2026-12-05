@@ -4,7 +4,8 @@
  *          the records the ports exchange, and the `PageReader` port with its reading, hints and refusals, and the client tool vocabulary: `ClientToolKind`,
  *          `SurfaceKind`, the tool row and table, the surface descriptor, the part, answer and pending call, Tamo's typed chat data parts, and
  *          the assistant kit's neutral names (`AskReply`) and its wire contract: the pinned part list, the envelope
- *          schemas and the four data part schemas (ADR 0538)) until
+ *          schemas, the four data part schemas, the version 1 page context and the decision requests (ADR 0538))
+ *          until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package
  *           (ADR 0294 decision 15).
@@ -83,10 +84,14 @@ export { AssistantPartType } from "#contracts/wire/assistant-part-type.enum";
 export { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 export { ASSISTANT_RUN_STATE_SCHEMA } from "#contracts/wire/assistant-run-state-schema.constant";
 export { ASSISTANT_SERVER_MESSAGE_SCHEMA } from "#contracts/wire/assistant-server-message-schema.constant";
+export { PAGE_CONTEXT_V1_SCHEMA } from "#contracts/page-context/page-context-v1-schema.constant";
 export { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
 export { ATTACHMENT_REF_SCHEMA } from "#contracts/wire/attachment-ref-schema.constant";
 export { BLOCKS_PART_SCHEMA } from "#contracts/wire/blocks-part-schema.constant";
 export { DecisionChoice } from "#contracts/wire/decision-choice.enum";
+export { DecisionKind } from "#contracts/wire/decision-kind.enum";
+export { DECISION_PREVIEW_SCHEMA } from "#contracts/wire/decision-preview-schema.constant";
+export { DECISION_REQUEST_SCHEMA } from "#contracts/wire/decision-request-schema.constant";
 export { RUN_EVENT_PART_SCHEMA } from "#contracts/wire/run-event-part-schema.constant";
 export { SCOPE_PART_SCHEMA } from "#contracts/wire/scope-part-schema.constant";
 export type { AnswerNode } from "#contracts/wire/answer-node.type";
@@ -97,5 +102,9 @@ export type { AssistantRunState } from "#contracts/wire/assistant-run-state.type
 export type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
 export type { AttachmentRef } from "#contracts/wire/attachment-ref.type";
 export type { BlocksPart } from "#contracts/wire/blocks-part.type";
+export type { DecisionAnswer } from "#contracts/wire/decision-answer.type";
+export type { DecisionPreview } from "#contracts/wire/decision-preview.type";
+export type { DecisionRequest } from "#contracts/wire/decision-request.type";
+export type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 export type { RunEventPart } from "#contracts/wire/run-event-part.type";
 export type { ScopePart } from "#contracts/wire/scope-part.type";

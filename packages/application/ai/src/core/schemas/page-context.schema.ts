@@ -1,17 +1,19 @@
 /**
  * Stackra file contract:
  * Purpose: `PageContext`, what the SDK sends with each AI turn about the screen the user is on: the app, the route and
- *          its params, and the record, selection, filters, view and open modal when the page declares them.
+ *          its params, and the record, selection, filters, view and open modal when the page declares them; version
+ *          1 adds `v` and `locale` (ADR 0538 decision 17), optional here so older callers keep working.
  * Boundary: a shape class; it registers this package's own schema for itself when the module loads. A pointer, not
  *           evidence: public ids and declared keys only, never record field values and never a field the user cannot
  *           see. The server resolves it under the caller's permissions (`resolvePageContext`, ADR 0490 decision 6).
  * Runtime: isomorphic
- * Governing contract: ADR 0490 (decisions 5 and 6); ADR 0305 (one declaration per file); STA-1631.
+ * Governing contract: ADR 0490 (decisions 5 and 6); ADR 0305 (one declaration per file); STA-1631; ADR 0538 (decision
+ *                     17: version 1, its zod schema in the contracts entry).
  */
 import type { Json, PublicId } from "@stackra/contracts";
 import { registerSchemas, Schema } from "@stackra/validation";
 
-import { PAGE_CONTEXT_SCHEMA } from "#core/constants/page-context-schema.constant";
+import { PAGE_CONTEXT_SCHEMA } from "#contracts/page-context/page-context-schema.constant";
 import type { PageContextModal } from "#core/schemas/page-context-modal.schema";
 import type { PageContextSelection } from "#core/schemas/page-context-selection.schema";
 
@@ -22,6 +24,12 @@ import type { PageContextSelection } from "#core/schemas/page-context-selection.
  * PageContext.create({ app: "console", route: "order_detail", params: { orderId }, record: orderId });
  */
 export class PageContext extends Schema {
+  /** The context's version: 1, or absent for the shape before versioning. */
+  v?: 1;
+
+  /** The person's locale, BCP 47 (`ar-SA`). */
+  locale?: string;
+
   /** The app member's key. */
   app!: string;
 

@@ -8,11 +8,12 @@
  *           message (the approved kit plan, section 4.3, rule 1), so no message carries them. `change` must carry its
  *           note: the edit request the model sees.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decisions 11, 12, 18 and 23).
+ * Governing contract: ADR 0538 (decisions 11, 12, 17, 18 and 23).
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
 
+import { PAGE_CONTEXT_V1_SCHEMA } from "#contracts/page-context/page-context-v1-schema.constant";
 import { ASK_REPLY_SCHEMA } from "#contracts/wire/ask-reply-schema.constant";
 import { AssistantMode } from "#contracts/wire/assistant-mode.enum";
 import { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
@@ -25,6 +26,7 @@ const HELLO = z.strictObject({
   type: z.literal("hello"),
   threadId: WIRE_ID_SCHEMA.nullable(),
   after: z.number().int().min(0).exactOptional(),
+  pageContext: PAGE_CONTEXT_V1_SCHEMA.exactOptional(),
 });
 
 /** `send`: one turn; `clientId` lets the server drop a repeated send. */

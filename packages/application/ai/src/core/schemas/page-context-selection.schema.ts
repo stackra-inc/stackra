@@ -10,7 +10,7 @@
 import type { Json, PublicId } from "@stackra/contracts";
 import { Int, List, registerSchemas, Schema } from "@stackra/validation";
 
-import { PAGE_CONTEXT_SELECTION_SCHEMA } from "#core/constants/page-context-selection-schema.constant";
+import { PAGE_CONTEXT_SELECTION_SCHEMA } from "#contracts/page-context/page-context-selection-schema.constant";
 
 /**
  * The selection of one page.
