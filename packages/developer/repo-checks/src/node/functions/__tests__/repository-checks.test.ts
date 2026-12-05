@@ -164,6 +164,26 @@ test("tiers follow the directory", () => {
   assert.equal(tierFor(""), null);
 });
 
+test("a shell line under templates/ is an app named @stackra/stackra-<name> (ADR 0481, amended 2026-12-04)", () => {
+  assert.equal(tierFor("templates/console"), "tier:app");
+  assert.equal(expectedName("templates/console"), "@stackra/stackra-console");
+  assert.equal(tierFor("templates/console/src"), "unknown");
+});
+
+test("a shell line keeps core's MIT LICENSE although its tier is app (ADR 0481, amended 2026-12-04)", () => {
+  const files = ["README.md", "AGENTS.md", "CHANGELOG.md", "LICENSE"];
+  const pkg = { name: "@stackra/stackra-console", description: "the console line", license: "MIT" };
+  const found = checkMemberFiles({
+    dir: "templates/console",
+    pkg,
+    files,
+    agents: "## PII\n",
+    licenseText: "MIT",
+    rootLicense: "MIT",
+  });
+  assert.deepEqual(found, []);
+});
+
 test("a deployed integration under packages/integrations is an app, by the owner's exception (STA-2936)", () => {
   assert.equal(tierFor("packages/integrations/shopify"), "tier:app");
   assert.equal(tierFor("packages/integrations/shopify/src"), "tier:lib");
@@ -903,18 +923,17 @@ test("isMemberSource: member TS only; Node-loaded tooling presets and lint fixtu
     "packages/x/y/src/a.tsx",
     "services/s/src/m.mts",
     "workers/w/src/main.ts",
+    "templates/console/src/main.tsx",
     "packages/developer/coding-standard/src/core/constants/__tests__/stackra-plugin.constant.test.ts",
-    "packages/developer/repo-checks/src/node/functions/__tests__/spec-trace.function.test.ts",
     "packages/developer/repo-checks/src/node/functions/check-member.function.ts",
+    // The spec checks left with the spec gate (2026-12-04), so a `spec-*` file here is ordinary member source again.
+    "packages/developer/repo-checks/src/node/functions/spec-check-stage.function.ts",
   ])
     assert.equal(isMemberSource(p), true);
   for (const p of [
     "packages/tooling/vitest/src/preset-react.ts",
     "packages/developer/coding-standard/src/core/constants/stackra-plugin.constant.ts",
     "packages/developer/coding-standard/src/core/functions/file-kind.function.ts",
-    "packages/developer/repo-checks/src/node/functions/spec-check-stage.function.ts",
-    "packages/developer/repo-checks/src/node/constants/spec-dir.constant.ts",
-    "packages/developer/repo-checks/src/node/types/spec-task.type.ts",
     "packages/tooling/oxlint/src/__tests__/fixtures/packages/demo/pkg/src/index.ts",
     "tools/scripts/scaffold.mjs",
     ".opencode/plugins/guard/decide.ts",

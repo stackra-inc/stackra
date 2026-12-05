@@ -88,5 +88,5 @@ export class OrderResource extends Resource(Order, {
 
 ## Check
 
-`pnpm turbo run test typecheck build --filter=@figentra/console`, then `pnpm verify`. Review: `design-brand-reviewer`,
+`pnpm turbo run test typecheck build --filter=@stackra/stackra-console`, then `pnpm verify`. Review: `design-brand-reviewer`,
 `accessibility-reviewer`, `performance-reviewer`.

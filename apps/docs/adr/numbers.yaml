@@ -1311,7 +1311,7 @@
   status: proposed
 "0436":
   slug: products-ship-packages-and-figentra-os-ships-the-shells
-  status: proposed
+  status: accepted
 "0437":
   slug: the-edge-worker-its-kv-copy-and-the-server-checks
   status: proposed
@@ -1326,7 +1326,7 @@
   status: accepted
 "0441":
   slug: product-repository-layout-assets-tree-and-root-runway-surfaces
-  status: proposed
+  status: accepted
 "0442":
   slug: native-android-till-for-pos-terminals-from-the-commerce-till-template
   status: proposed
@@ -1437,7 +1437,7 @@
   status: proposed
 "0481":
   slug: template-lines-release-as-registry-packages-and-runway-checks-them-out
-  status: proposed
+  status: accepted
 "0482":
   slug: mobile-onboarding-is-a-runway-step-and-eas-owns-signing
   status: proposed
@@ -1540,7 +1540,7 @@
   issue: STA-1920
 "0515":
   slug: stackra-create-and-the-published-starter
-  status: reserved
+  status: accepted
   issue: STA-1952
 "0516":
   slug: aws-quotas-are-fixed-inputs
@@ -1635,3 +1635,8 @@
   status: proposed
   owner: claude
   issue: STA-2941
+"0537":
+  slug: stackra-strata-look
+  status: accepted
+  owner: claude
+  issue: STA-3192

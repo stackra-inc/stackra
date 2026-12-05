@@ -1,13 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of the `stackra check` phases: their order, and how the tool phases read their tool's output
- *          (oxfmt, cspell, gitleaks, oxlint, turbo typecheck and test, the spec gates) with the tool replaced, plus
- *          "skipped (not installed)" when it cannot start.
+ *          (oxfmt, cspell, gitleaks, oxlint, turbo typecheck and test) with the tool replaced, plus
+ *          "skipped (not installed)" with the typed `notInstalled` mark when it cannot start (review L2). oxfmt's exit
+ *          2 (a file it could not parse) fails the format phase instead of passing it (review L4).
  * Boundary: test only; `runCaptured` is replaced, so no tool runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0282 (decision 3); ADR 0022 (test placement).
  */
-import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,6 @@ import { CHECK_PHASES } from "#node/constants/check-phases.constant";
 import { FORMAT_PHASE } from "#node/constants/format-phase.constant";
 import { LINT_PHASE } from "#node/constants/lint-phase.constant";
 import { SECRETS_PHASE } from "#node/constants/secrets-phase.constant";
-import { SPEC_PHASE } from "#node/constants/spec-phase.constant";
 import { SPELLING_PHASE } from "#node/constants/spelling-phase.constant";
 import { TEST_PHASE } from "#node/constants/test-phase.constant";
 import { TYPECHECK_PHASE } from "#node/constants/typecheck-phase.constant";
@@ -73,7 +72,6 @@ describe("check phases", () => {
       "gen",
       "typecheck",
       "catalogues",
-      "spec",
       "test",
     ]);
   });
@@ -81,7 +79,11 @@ describe("check phases", () => {
   it("report skipped (not installed) when the tool cannot start", async () => {
     for (const phase of [FORMAT_PHASE, SPELLING_PHASE, LINT_PHASE, TYPECHECK_PHASE, TEST_PHASE]) {
       tool.outputs = [undefined];
-      expect(await phase.run(runIn())).toEqual({ findings: [], skipped: "not installed" });
+      expect(await phase.run(runIn())).toEqual({
+        findings: [],
+        skipped: "not installed",
+        notInstalled: true,
+      });
     }
   });
 
@@ -102,6 +104,27 @@ describe("check phases", () => {
       "--list-different",
     ]);
     expect(await FORMAT_PHASE.run(runIn(undefined, { files: [] }))).toEqual({ findings: [] });
+  });
+
+  it("format fails on oxfmt's exit 2, a file it could not parse, keeping the files it listed (L4)", async () => {
+    tool.outputs = [
+      {
+        code: 2,
+        stdout: "b.ts",
+        stderr:
+          "  x Unexpected token\nError occurred when checking code style in the above files.\n",
+      },
+    ];
+    const { findings } = await FORMAT_PHASE.run(runIn());
+    expect(findings.map((f) => [f.path, f.rule, f.severity])).toEqual([
+      ["b.ts", "format", "error"],
+      [".", "exit", "error"],
+    ]);
+    expect(findings[1]?.message).toBe(
+      "oxfmt exited 2: Error occurred when checking code style in the above files.",
+    );
+    tool.outputs = [{ code: 1, stdout: "", stderr: "Failed to load configuration file.\n" }];
+    expect((await FORMAT_PHASE.run(runIn())).findings.map((f) => f.rule)).toEqual(["exit"]);
   });
 
   it("spelling reads cspell's issue lines", async () => {
@@ -218,6 +241,7 @@ describe("check phases", () => {
     ).toEqual({
       findings: [],
       skipped: "not installed",
+      notInstalled: true,
     });
     expect(tool.calls.map((call) => call.command)).toEqual(["turbo"]);
   });
@@ -230,39 +254,6 @@ describe("check phases", () => {
     expect(findings.map((f) => f.message)).toEqual([
       "@stackra/a#test failed; run `turbo run @stackra/a#test` for the output",
       "@stackra/b#test failed; run `turbo run @stackra/b#test` for the output",
-    ]);
-  });
-
-  it("spec runs in any repository with .agents/specs and is skipped without", async () => {
-    expect(await SPEC_PHASE.run(runIn())).toEqual({ findings: [], skipped: "no specs" });
-    const root = mkdtempSync(join(tmpdir(), "phase-"));
-    mkdirSync(join(root, ".agents/specs/os-7-billing"), { recursive: true });
-    expect(await SPEC_PHASE.run(runIn(root))).toEqual({ findings: [] });
-    // A real repository: main, then a branch that adds a spec with an unknown Status.
-    const git = (...args: string[]): void => {
-      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-        cwd: root,
-        stdio: "ignore",
-      });
-    };
-    git("init", "-b", "main");
-    git("commit", "--allow-empty", "-m", "init");
-    git("checkout", "-b", "work");
-    writeFileSync(
-      join(root, ".agents/specs/os-7-billing/spec.md"),
-      "# Spec\n\n**Status**: Bogus\n",
-    );
-    git("add", ".");
-    git("commit", "-m", "docs: add spec");
-    const { findings } = await SPEC_PHASE.run({ ...runIn(root), base: "main" });
-    expect(findings).toEqual([
-      expect.objectContaining({
-        phase: "spec",
-        rule: "spec-gate",
-        path: ".agents/specs/os-7-billing",
-        message: expect.stringContaining("`**Status**` is not one of"),
-        adr: "0198",
-      }),
     ]);
   });
 });

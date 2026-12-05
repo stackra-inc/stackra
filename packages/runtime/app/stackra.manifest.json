@@ -389,7 +389,9 @@
         "x-figentra-realm",
         "x-figentra-request-id",
         "x-figentra-timestamp",
-        "x-figentra-signature"
+        "x-figentra-signature",
+        "x-figentra-host",
+        "x-figentra-header-signature"
       ]
     },
     "app.EdgeKvPrefix": {

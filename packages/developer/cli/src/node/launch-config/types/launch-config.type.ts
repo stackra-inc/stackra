@@ -12,6 +12,6 @@ export type LaunchConfig = {
   /** The file format version Claude reads. */
   readonly version: "0.0.1";
 
-  /** The servers, surfaces first, then members by folder. */
+  /** The servers: surfaces first, then the app's API (A24), then members by folder. */
   readonly configurations: readonly LaunchConfiguration[];
 };

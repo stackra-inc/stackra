@@ -24,7 +24,7 @@ registerModelPartners([
 
 const { container } = await bootApp(wiring, { roots: [ShopModule], env: process.env });
 const shutdown = new AbortController();
-await boot(container, { signal: shutdown.signal, url: directDatabaseUrl(), relay: false });
+await boot(container, { signal: shutdown.signal, url: directDatabaseUrl(), relay: false, seed: false });
 try {
   process.exitCode = await runSeedEntry({
     container,

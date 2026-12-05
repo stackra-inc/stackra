@@ -79,6 +79,7 @@ export { SidePanelState } from "#contracts/enums/side-panel-state.enum";
 export { SidePanelVariant } from "#contracts/enums/side-panel-variant.enum";
 export { SidebarCollapsible } from "#contracts/enums/sidebar-collapsible.enum";
 export { SidebarVariant } from "#contracts/enums/sidebar-variant.enum";
+export { TabBarVariant } from "#contracts/enums/tab-bar-variant.enum";
 export { LinkUnderline } from "#contracts/enums/link-underline.enum";
 export { Orientation } from "#contracts/enums/orientation.enum";
 export { SocialMark } from "#contracts/enums/social-mark.enum";

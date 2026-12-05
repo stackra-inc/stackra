@@ -2,14 +2,22 @@
  * Stackra file contract:
  * Purpose: `parseCheckOptions(values, defaults)`, the `CheckOptions` of one `stackra check` run from its parsed flags and
  *          an alias's defaults: `--only`/`--skip` checked against the phase names, `--format` against text, json and
- *          github, and `test` kept only when `--with-tests` or `--only` asks for it.
+ *          github (`--json` is `--format json`), `--allow-skip` against the phase names, and `test` kept only when
+ *          `--with-tests` or `--only` asks for it. The retired `spec` phase is still accepted by name in 0.34.0 and
+ *          selects nothing, so an old `--only …,spec` keeps working for one release.
  * Boundary: pure; a bad flag value throws `CliUsageError` (exit 2).
  * Runtime: node
- * Governing contract: ADR 0282 (decision 3).
+ * Governing contract: ADR 0282 (decision 3); the owner's ruling of 2026-12-04 that Flow and the spec gate are retired.
  */
 import { CHECK_PHASES } from "#node/constants/check-phases.constant";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import type { CheckOptions } from "#node/types/check-options.type";
+
+/**
+ * Phases that no longer exist but whose name is still accepted for one release (deprecated, drop after 0.34.0):
+ * `spec` left with the spec gate on 2026-12-04, and a script that still names it must not fail with a usage error.
+ */
+const RETIRED_PHASES = new Set(["spec"]);
 
 /** The phases a comma-separated flag names, each checked against the known phases. */
 function phaseList(flag: string, value: string): string[] {
@@ -17,7 +25,9 @@ function phaseList(flag: string, value: string): string[] {
   const names = value
     .split(",")
     .map((name) => name.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    // A retired name is dropped before the check, so it selects or skips nothing instead of being refused.
+    .filter((name) => !RETIRED_PHASES.has(name));
   for (const name of names)
     if (!known.includes(name))
       throw new CliUsageError(`--${flag}: unknown phase ${name} (expected ${known.join(", ")})`);
@@ -44,8 +54,13 @@ export function parseCheckOptions(
   const only =
     typeof values["only"] === "string" ? phaseList("only", values["only"]) : defaults.only;
   const skip = typeof values["skip"] === "string" ? phaseList("skip", values["skip"]) : [];
+  // Checked against the phase names like --only and --skip, so a typo never silently allows nothing.
+  const allowSkip =
+    typeof values["allow-skip"] === "string" ? phaseList("allow-skip", values["allow-skip"]) : [];
   const withTests = values["with-tests"] === true || defaults.withTests === true;
-  const format = values["format"] ?? "text";
+  if (values["json"] === true && values["format"] !== undefined && values["format"] !== "json")
+    throw new CliUsageError(`--json and --format ${String(values["format"])} disagree; pass one`);
+  const format = values["json"] === true ? "json" : (values["format"] ?? "text");
   if (format !== "text" && format !== "json" && format !== "github")
     throw new CliUsageError(
       `--format: unknown format ${String(format)} (expected text, json or github)`,
@@ -65,5 +80,6 @@ export function parseCheckOptions(
     keepGoing: values["keep-going"] === true,
     format,
     withTests,
+    allowSkip,
   };
 }

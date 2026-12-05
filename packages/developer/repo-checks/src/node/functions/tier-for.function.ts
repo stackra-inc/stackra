@@ -5,7 +5,8 @@
  *          app by the tier test, kept under `packages/` by the owner's exception of 2026-11-30 (STA-2936).
  * Boundary: pure.
  * Runtime: node
- * Governing contract: ADR 0003 (tiers); ADR 0284 (a Worker reuses the app tier); STA-2936 (deployed integrations).
+ * Governing contract: ADR 0003 (tiers); ADR 0284 (a Worker reuses the app tier); STA-2936 (deployed integrations);
+ *                     ADR 0441 amendment of 2026-12-04 (a shell line under templates/ is an app).
  */
 
 /**
@@ -16,6 +17,7 @@
  * @example
  * tierFor("workers/edge"); // "tier:app"
  * tierFor("packages/integrations/shopify"); // "tier:app"
+ * tierFor("templates/console"); // "tier:app"
  */
 export function tierFor(dir: string): string | null {
   if (dir === "") return null;
@@ -26,6 +28,8 @@ export function tierFor(dir: string): string | null {
   // STA-2936: a deployed integration is an app, grouped under packages/integrations by the owner's exception.
   if (/^packages\/integrations\/[^/]+$/.test(dir)) return "tier:app";
   if (dir.startsWith("packages/")) return "tier:lib";
+  // ADR 0441 (amended 2026-12-04): a shell line under templates/<name> is built and served like an app.
+  if (/^templates\/[^/]+$/.test(dir)) return "tier:app";
   if (dir.startsWith("services/")) return "tier:service";
   return "unknown";
 }

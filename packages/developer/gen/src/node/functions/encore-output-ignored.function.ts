@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `encoreOutputIgnored(root, paths)`, the warning that git ignores some of the generated files a member of an
- *          existing Encore app commits (`encore_output_ignored`): Encore Cloud builds that app from git and runs no gen,
+ *          existing Encore app commits (`runtime_output_ignored`): Encore Cloud builds that app from git and runs no gen,
  *          so an ignored `stackra-encore/` or `.stackra/` file breaks the cloud build while every local run passes.
  * Boundary: reads only, through `git check-ignore` run in the member; returns no warning when git is missing, the
  *           member is no git checkout, or the member folder itself is ignored (a scratch copy, not part of the repo).
@@ -30,7 +30,7 @@ function ignored(root: string, paths: readonly string[]): string[] | undefined {
 }
 
 /**
- * The `encore_output_ignored` warning for the committed output among `paths` of the member at `root`, or none.
+ * The `runtime_output_ignored` warning for the committed output among `paths` of the member at `root`, or none.
  *
  * @param root - the member root.
  * @param paths - the paths this run generates, relative to `root`.
@@ -47,12 +47,12 @@ export function encoreOutputIgnored(root: string, paths: readonly string[]): Gen
   const [first = ""] = found;
   return [
     {
-      code: "encore_output_ignored",
+      code: "runtime_output_ignored",
       file: first,
       line: 0,
       column: 0,
       subject: first,
-      message: `git ignores ${found.length} generated file(s) of this Encore app member, so Encore Cloud, which builds from git and runs no gen, cannot build it`,
+      message: `git ignores ${found.length} generated file(s) of this app member, so the hosted build, which builds from git and runs no gen, cannot build it`,
       fix: `stop ignoring ${ENCORE_HOST_COMMITTED.join(", ")} of this member (for example \`!/<member>/.stackra/\`, then \`/<member>/.stackra/*\`, \`!/<member>/.stackra/entry/\` and \`!/<member>/.stackra/gen/\`) and commit them`,
       severity: "warning",
     },

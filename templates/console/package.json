@@ -1,0 +1,110 @@
+{
+  "name": "@stackra/stackra-console",
+  "version": "0.33.1",
+  "private": false,
+  "description": "The Stackra console shell line stackra/console@0: the web console every app's services and console packages load into through its import map, with no console source in the app",
+  "keywords": [
+    "console",
+    "import-map",
+    "shell",
+    "shell-line",
+    "stackra"
+  ],
+  "homepage": "https://github.com/figentra/stackra/tree/main/templates/console#readme",
+  "bugs": {
+    "url": "https://github.com/figentra/stackra/issues"
+  },
+  "license": "MIT",
+  "author": "Figentra (https://figentra.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/figentra/stackra.git",
+    "directory": "templates/console"
+  },
+  "files": [
+    "dist",
+    "stackra.manifest.json"
+  ],
+  "type": "module",
+  "imports": {
+    "#src/*": [
+      "./src/*",
+      "./src/*.ts",
+      "./src/*.tsx",
+      "./src/*/index.ts"
+    ]
+  },
+  "exports": {
+    "./shell.json": "./dist/shell.json",
+    "./import-map.json": "./dist/import-map.json",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "dev": "vite --port 3710 --strictPort",
+    "build": "NODE_ENV=production vite build",
+    "preview": "vite preview --port 3710 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "clean": "rm -rf dist coverage .turbo",
+    "prepack": "NODE_ENV=production vite build"
+  },
+  "dependencies": {
+    "@heroui/react": "catalog:frontend",
+    "@heroui/styles": "catalog:frontend",
+    "@internationalized/date": "catalog:frontend",
+    "@stackra/clients": "workspace:*",
+    "@stackra/experience": "workspace:*",
+    "@stackra/i18n": "workspace:*",
+    "@stackra/navigation": "workspace:*",
+    "@stackra/panel": "workspace:*",
+    "@stackra/query": "workspace:*",
+    "@stackra/tokens": "workspace:*",
+    "@stackra/ui": "workspace:*",
+    "lucide-react": "catalog:frontend",
+    "motion": "catalog:frontend",
+    "react": "catalog:frontend",
+    "react-aria": "catalog:frontend",
+    "react-aria-components": "catalog:frontend",
+    "react-dom": "catalog:frontend",
+    "react-hook-form": "catalog:frontend",
+    "react-router": "catalog:frontend",
+    "recharts": "catalog:frontend"
+  },
+  "devDependencies": {
+    "@stackra/typescript-config": "workspace:*",
+    "@stackra/vitest-config": "workspace:*",
+    "@tailwindcss/vite": "catalog:frontend",
+    "@testing-library/dom": "catalog:frontend",
+    "@testing-library/react": "catalog:frontend",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:frontend",
+    "@types/react-dom": "catalog:frontend",
+    "@vitejs/plugin-react": "catalog:frontend",
+    "jsdom": "catalog:frontend",
+    "oxfmt": "catalog:quality",
+    "oxlint": "catalog:quality",
+    "tailwindcss": "catalog:frontend",
+    "typescript": "catalog:build",
+    "vite": "catalog:frontend",
+    "vitest": "catalog:quality"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "stackra": {
+    "kind": "package",
+    "tier": "app",
+    "runtimes": [
+      "browser",
+      "node"
+    ],
+    "summary": "Work here on the Stackra console shell line stackra/console@0: the startup record, the import map app bundles load through, the chrome, the resource navigation, the sign-in slot and the PWA service worker."
+  }
+}

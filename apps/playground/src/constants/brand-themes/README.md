@@ -99,6 +99,19 @@ Linear's product. To re-sync, fetch the stylesheets and read the property in eac
 | radius: buttons and fields 6px, cards and menus 8px |                      |                      | `--radius-6`, `--radius-8`                                                                                          |
 | `body { font-feature-settings }` (CSS)              |                      |                      | `--font-settings` (`"cv01", "ss03"`)                                                                                |
 
+## Strata (`strata.json`)
+
+Stackra's own look (ADR 0537, STA-3192), offered as a pick before it becomes the default. `strata.json` is
+`STRATA_THEME` from `@stackra/tokens` written as a `stackra.theme-diff/2` layer over the Stackra theme, so the
+playground shows exactly what `themes/strata/web.css` renders: the colours, the 13px type, the 28, 32 and 40px
+controls, the square 4px tags, the 120 to 160ms motion and the line look (`layout.look: "line"`, whose rules come from
+the renderer in steps 5 and 6). It has no CSS layer. `__tests__/build-brand-theme.function.test.ts` builds the layer and
+holds it equal to `STRATA_THEME` part by part and to every pair of `STRATA_CONTRAST_PAIRS`; when a value of the theme
+changes, change the same value here. The layer lists the palette steps `buildBrandTheme` would otherwise derive
+(`accent-hover`, `accent-pressed`, `accent-soft`, `accent-soft-foreground`, `warning-hover`) and the label on the accent,
+so the builder keeps Strata's own. The `success-hover` and `danger-hover` steps are derived by the builder, as for
+every brand; the stylesheet derives them in CSS.
+
 ## Mobile
 
 The app builds the same JSON into its theme (`apps/mobile/src/constants/brand-themes.constant.ts`), so colours, radius,

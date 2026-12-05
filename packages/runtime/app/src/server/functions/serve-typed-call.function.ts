@@ -8,7 +8,8 @@
  *          credential, an `Authorization` or `Stackra-On-Behalf-Of` header or any auth data, with no signed-in actor
  *          is the generic 401 as in the raw mode, never anonymous: STA-2947), refuse an API key (an `api_client`
  *          actor, or auth data holding a field of `TYPED_KEY_FIELDS` or the host's `keyFields`), refuse an actor whose tenant
- *          differs from the one the edge signed, run the call, and answer its output as JSON data with the
+ *          differs from the one the edge signed, resolve a signed-in caller's scope (`servedCallOptions` over the shared
+ *          `resolveCallerScope`, STA-3274), run the call, and answer its output as JSON data with the
  *          `Cache-Control` value the generated adapter sends as its `Header<"Cache-Control">` field, or a refusal as
  *          Encore's error code with the raw adapter's status and the error envelope.
  * Boundary: never reads a credential: the auth data comes only from Encore's auth handler (`getAuthData()`), so the
@@ -29,7 +30,9 @@
  *           signed-in request (`apiCacheControl`), and `no-store` for an anonymous one, since a typed endpoint states
  *           no cache profile and Encore's generated client requires a declared response header on every answer.
  * Runtime: node
- * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0437 (server-check
+ * Governing contract: ADR 0327 (amendment of 2026-12-05: the served call's scope, resolved inside the call's refusal
+ *                     mapping, so an unresolved one is the `scope_unresolved` envelope); ADR 0237 (STA-2934 note:
+ *                     typed endpoints behind the app's auth handler); ADR 0437 (server-check
  *                     order; STA-2946 note: header-only signing for typed routes); ADR 0457 (request guards); ADR 0098 (the actor from the credential); ADR 0140.
  */
 import { kindOf } from "@stackra/container";
@@ -41,6 +44,7 @@ import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constan
 import { TYPED_EDGE_REQUESTS } from "#server/constants/typed-edge-requests.constant";
 import { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
 import { apiCacheControl } from "#server/functions/api-cache-control.function";
+import { servedCallOptions } from "#server/functions/served-call-options.function";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import type { TypedCallAnswer } from "#server/types/typed-call-answer.type";
 import type { TypedCallOptions } from "#server/types/typed-call-options.type";
@@ -167,7 +171,11 @@ export async function serveTypedCall(options: TypedCallOptions): Promise<TypedCa
 
   let output: unknown;
   try {
-    output = await options.execute(actor);
+    // A signed-in caller acts in its resolved scope (STA-3274); an anonymous visitor's options stay empty.
+    output = await options.execute(
+      actor,
+      await servedCallOptions(options.container, actor, request, undefined),
+    );
   } catch (error) {
     if (!isRefusal(error)) throw error;
     return answerOf(error);

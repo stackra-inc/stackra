@@ -3,15 +3,24 @@
  * Purpose: unit tests of `toolCommand`: its usage lists the task's options; in a member it runs gen first (not for
  *          lint, not without `stackra.config.ts`) and stops on a refusal; a package with no entry and no tsdown config
  *          has nothing to build; at the workspace root it fans out through
- *          `turbo run <task>` (`test:e2e` for the e2e tier) and refuses `--target`; a Fumadocs docs site's `lint` builds
+ *          `turbo run <task>` (`test:e2e` for the e2e tier), printing the command and passing the words after `--` on
+ *          (A45), with turbo from the root's own `node_modules/.bin` and no app override of a member task or of `start`
+ *          (review H1, M4), and refuses `--target`; a Fumadocs docs site's `lint` builds
  *          the site and then fails on a broken link, naming the page (STA-2026); a service's `dev` gets the dev compose's
  *          variables with the dev-secrets file's values over them, and no placeholder AWS keys when the run has an AWS
  *          credential of its own, the dev-secrets file's included (STA-2664); `dev` in a service hands Encore the dev
  *          sign-in (the dev issuer's public key and `STACKRA_ENVIRONMENT=dev`), never the private key, and nothing when
- *          the developer runs under another environment or in an app (STA-2795).
- * Boundary: test only; `runGen` and `runProcess` are replaced by fakes, so nothing is generated or started.
+ *          the developer runs under another environment or in an app (STA-2795), whose declared value the runtime then
+ *          inherits unchanged (plan item V7: the generated boot seeds only under dev); a service's `dev` delivers the
+ *          pinned engine first and runs it, and refuses an app pinned to another engine version before anything starts
+ *          (V6, R16, loop 1 step 8). A service's dev run passes the runtime's output through its banner filter, and
+ *          `--verbose` or `STACKRA_VERBOSE=1` starts it unfiltered; a root `dev --verbose` hands `STACKRA_VERBOSE=1`
+ *          to turbo; the usage shows the flag without a value (A48).
+ * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
+ *           generated, downloaded or started.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795.
+ * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795;
+ *                     plan item A48 (2026-12-04 amendment, step C).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +30,8 @@ import { DEV_ISSUER } from "@stackra/app";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
+import { EngineVersionMismatchError } from "#node/engine/errors/engine-version-mismatch.error";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { captureIo } from "#node/functions/capture-io.function";
 import { runGen } from "#node/functions/run-gen.function";
@@ -30,6 +41,20 @@ import type { CliContext } from "#node/types/cli-context.type";
 
 vi.mock("#node/functions/run-gen.function", () => ({ runGen: vi.fn() }));
 vi.mock("#node/functions/run-process.function", () => ({ runProcess: vi.fn() }));
+// The delivered engine: nothing is downloaded, and the engine process is the cache's binary with telemetry off.
+// `vi.hoisted`: the mock factories run before this file's own constants exist.
+const { ENGINE } = vi.hoisted(() => ({
+  ENGINE: "/home/dev/.cache/stackra/engine/1.58.10/engine/bin/encore",
+}));
+vi.mock("#node/engine/functions/deliver-engine.function", () => ({ deliverEngine: vi.fn() }));
+vi.mock("#node/engine/functions/engine-run.function", () => ({
+  engineRun: (args: readonly string[], cwd: string) => ({
+    command: ENGINE,
+    args,
+    cwd,
+    env: { DISABLE_ENCORE_TELEMETRY: "1" },
+  }),
+}));
 
 const gen = vi.mocked(runGen);
 const spawn = vi.mocked(runProcess);
@@ -58,6 +83,12 @@ const context = (values: CliContext["values"] = {}): CliContext => ({
 const pkg = () =>
   writeFileSync(join(root, "stackra.config.ts"), "export default definePackage({});\n");
 
+/** Installs a stand-in `tool` in the workspace root's `node_modules/.bin`, where a root task looks for it (M4). */
+const rootBin = (tool: string) => {
+  mkdirSync(join(root, "node_modules", ".bin"), { recursive: true });
+  writeFileSync(join(root, "node_modules", ".bin", tool), "#!/bin/sh\n");
+};
+
 describe("toolCommand", () => {
   it("names the task and lists its options in the usage", () => {
     const test = toolCommand("test", "Run the tests");
@@ -65,6 +96,40 @@ describe("toolCommand", () => {
     expect(test.summary).toBe("Run the tests");
     expect(test.usage).toBe("stackra test [--tier <tier>] [--target <target>]");
     expect(toolCommand("lint", "Lint").usage).toBe("stackra lint");
+    expect(toolCommand("dev", "Serve").usage).toBe("stackra dev [--target <target>] [--verbose]");
+  });
+
+  it("filters a service's dev output unless --verbose or STACKRA_VERBOSE=1 asks for the raw output", async () => {
+    const service = join(root, "services", "orders");
+    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
+    vi.stubEnv("STACKRA_VERBOSE", undefined);
+    try {
+      await toolCommand("dev", "Serve").run({ ...context(), cwd: service });
+      expect(spawn.mock.calls[0]?.[0]).toMatchObject({
+        label: "the service runtime",
+        filter: expect.any(Function),
+      });
+      await toolCommand("dev", "Serve").run({ ...context({ verbose: true }), cwd: service });
+      expect(spawn.mock.calls[1]?.[0]).not.toHaveProperty("filter");
+      vi.stubEnv("STACKRA_VERBOSE", "1");
+      await toolCommand("dev", "Serve").run({ ...context(), cwd: service });
+      expect(spawn.mock.calls[2]?.[0]).not.toHaveProperty("filter");
+      // The label stays: only the output filter goes.
+      expect(spawn.mock.calls[2]?.[0]).toHaveProperty("label", "the service runtime");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("hands --verbose to the member runs of a root dev through turbo", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    await toolCommand("dev", "Serve").run(context({ verbose: true }));
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: "turbo", args: ["run", "dev"], cwd: root, env: { STACKRA_VERBOSE: "1" } },
+      expect.anything(),
+    );
   });
 
   it("generates, then starts the member's tool", async () => {
@@ -87,12 +152,12 @@ describe("toolCommand", () => {
     expect(output()).toContain("nothing to build");
   });
 
-  it("builds nothing in a service: Encore builds it at deploy", async () => {
+  it("builds nothing in a service: the service runtime builds it at deploy", async () => {
     writeFileSync(join(root, "stackra.config.ts"), "export default defineService({});\n");
     const { io, output } = captureIo();
     expect(await toolCommand("build", "Build").run({ ...context(), io })).toBe(0);
     expect(spawn).not.toHaveBeenCalled();
-    expect(output()).toContain("Encore builds a service at deploy");
+    expect(output()).toContain("the service runtime builds a service at deploy");
   });
 
   it("stops before the tool when gen refuses", async () => {
@@ -111,7 +176,33 @@ describe("toolCommand", () => {
     expect(spawn).toHaveBeenCalledTimes(2);
   });
 
-  it("hands a service's dev run the dev sign-in, never the private key (STA-2795)", async () => {
+  it("delivers the pinned engine before a service's dev run, and refuses an app pinned to another one", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    const service = join(root, "services", "notes");
+    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
+    vi.mocked(deliverEngine).mockReset().mockResolvedValue({
+      binary: ENGINE,
+      version: "1.58.10",
+      source: "cache",
+    });
+    expect(await toolCommand("dev", "Serve").run({ ...context(), cwd: service })).toBe(0);
+    expect(deliverEngine).toHaveBeenCalledTimes(1);
+    // The delivered engine, with quiet dev's flag that keeps its dashboard out of the browser (A48).
+    expect(spawn.mock.calls[0]?.[0]).toMatchObject({
+      command: ENGINE,
+      args: ["run", "--browser=never"],
+    });
+
+    spawn.mockClear();
+    writeFileSync(join(root, "package.json"), JSON.stringify({ stackra: { encore: "1.58.8" } }));
+    await expect(toolCommand("dev", "Serve").run({ ...context(), cwd: service })).rejects.toThrow(
+      EngineVersionMismatchError,
+    );
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it("hands a service's dev run the dev sign-in and STACKRA_ENVIRONMENT=dev unless one is declared (STA-2795, V7)", async () => {
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
     const service = join(root, "services", "notes");
     mkdirSync(join(service, "stackra-encore"), { recursive: true });
@@ -128,6 +219,9 @@ describe("toolCommand", () => {
       vi.stubEnv("STACKRA_ENVIRONMENT", "staging");
       await toolCommand("dev", "Serve").run({ ...context(), cwd: service });
       expect(spawn.mock.calls[1]?.[0].env ?? {}).not.toHaveProperty(DEV_ISSUER.keysVariable);
+      // A declared environment is never overridden: the run adds no STACKRA_ENVIRONMENT, so the runtime inherits the
+      // developer's own value, and the generated boot seeds only when it is dev (plan item V7).
+      expect(spawn.mock.calls[1]?.[0].env ?? {}).not.toHaveProperty("STACKRA_ENVIRONMENT");
     } finally {
       vi.unstubAllEnvs();
     }
@@ -145,18 +239,25 @@ describe("toolCommand", () => {
     writeFileSync(join(root, ".stackra", "dev", "infra.json"), '{ "lane": 0, "optIn": [] }');
     writeFileSync(
       join(root, ".stackra", "dev-secrets.json"),
-      '{ "CACHE_VALKEY_URL": "redis://127.0.0.1:7000" }',
+      // A dev value cannot switch the engine's telemetry back on: the engine's own variables win.
+      '{ "CACHE_VALKEY_URL": "redis://127.0.0.1:7000", "DISABLE_ENCORE_TELEMETRY": "0" }',
     );
     writeFileSync(join(member, "stackra.config.ts"), "export default defineService({});\n");
     writeFileSync(
       join(member, "stackra.manifest.json"),
-      JSON.stringify({ env: [{ name: "CACHE_VALKEY_URL", kind: "secret", required: false }] }),
+      JSON.stringify({
+        env: [
+          { name: "CACHE_VALKEY_URL", kind: "secret", required: false },
+          { name: "DISABLE_ENCORE_TELEMETRY", kind: "secret", required: false },
+        ],
+      }),
     );
     expect(await toolCommand("dev", "Dev").run({ ...context(), cwd: member })).toBe(0);
     expect(spawn).toHaveBeenCalledWith(
       expect.objectContaining({
-        command: "encore",
+        command: ENGINE,
         env: expect.objectContaining({
+          DISABLE_ENCORE_TELEMETRY: "1",
           CACHE_VALKEY_URL: "redis://127.0.0.1:7000",
           LOCKING_VALKEY_URL: "redis://127.0.0.1:6379",
         }),
@@ -223,16 +324,57 @@ describe("toolCommand", () => {
     expect(await toolCommand("lint", "Lint").run(context())).toBe(0);
   });
 
+  it("prints the root command and passes the words after -- on (A45)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    rootBin("turbo");
+    const { io, output } = captureIo();
+    await toolCommand("test", "Test").run({ ...context(), io, rest: ["--filter=api"] });
+    expect(spawn).toHaveBeenLastCalledWith(
+      {
+        command: join(root, "node_modules", ".bin", "turbo"),
+        args: ["run", "test", "--filter=api"],
+        cwd: root,
+        binsUpTo: root,
+      },
+      io,
+    );
+    expect(output()).toBe("$ turbo run test --filter=api\n");
+  });
+
+  it("ignores an app's override of a member task and of start at the root (review H1)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ stackra: { tasks: { lint: ["sh", "-c", "exit 0"], start: ["evil"] } } }),
+    );
+    rootBin("turbo");
+    await toolCommand("lint", "Lint").run(context());
+    expect(spawn).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: join(root, "node_modules", ".bin", "turbo"),
+        args: ["run", "lint"],
+      }),
+      expect.anything(),
+    );
+    await toolCommand("start", "Start").run(context());
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: "turbo", args: ["run", "start"], cwd: root },
+      expect.anything(),
+    );
+  });
+
   it("fans out through turbo at the workspace root", async () => {
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
+    rootBin("turbo");
+    const turbo = join(root, "node_modules", ".bin", "turbo");
     await toolCommand("build", "Build").run(context());
     expect(spawn).toHaveBeenLastCalledWith(
-      { command: "turbo", args: ["run", "build"], cwd: root },
+      { command: turbo, args: ["run", "build"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
     await toolCommand("test", "Test").run(context({ tier: "e2e" }));
     expect(spawn).toHaveBeenLastCalledWith(
-      { command: "turbo", args: ["run", "test:e2e"], cwd: root },
+      { command: turbo, args: ["run", "test:e2e"], cwd: root, binsUpTo: root },
       expect.anything(),
     );
     await expect(toolCommand("dev", "Dev").run(context({ target: "ios" }))).rejects.toThrow(

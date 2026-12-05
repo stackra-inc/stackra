@@ -1,4 +1,4 @@
-# Golden fixture root runway: only the key gen reads (providers.encore.app, STA-1322).
-providers:
-  encore:
-    app: golden-fixture
+# Golden fixture root runway. Gen reads no key of it for encore.app: the app id is configuration a deploy
+# writes (the runway file's engine block is removed in 0.34.0), so every generated app file has an empty id.
+version: 3
+environments: {}

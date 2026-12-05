@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `memberNaming`: the framework and OS names with no product, the product key from the root
- *          runway, `--scope` as a product key or an npm scope, and `catalog:stackra` when the workspace has that
- *          catalog.
+ *          runway, `--scope` as a product key or an npm scope, `catalog:stackra` when the workspace has that
+ *          catalog, and the app's own `stackra.scope` before the product key (A15).
  * Boundary: test only; writes a throwaway workspace in the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0349 (decision 2); STA-1210.
+ * Governing contract: ADR 0022 (test placement); ADR 0349 (decision 2); STA-1210; STA-2877 plan item A15.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,6 +43,29 @@ describe("memberNaming", () => {
       stackraVersion: "catalog:stackra",
     });
     expect(memberNaming(root, "package", "rules").packageName).toBe("@figentra/velora-rules");
+  });
+
+  it("names a member under the app's own scope by default, before the runway's product key (A15, L24)", () => {
+    // What `stackra create` writes: a runway with a product key, and the app's scope in package.json.
+    writeFileSync(join(root, "runway.yaml"), "version: 3\nproduct:\n  key: zylok9\n");
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "catalogs:\n  stackra: {}\n");
+    writeFileSync(
+      join(root, "package.json"),
+      '{"name":"zylo-k9","stackra":{"encore":"1.58.10","scope":"@zylo-k9"}}',
+    );
+    expect(memberNaming(root, "service", "x")).toEqual({
+      packageName: "@zylo-k9/service-x",
+      stackraVersion: "catalog:stackra",
+    });
+    expect(memberNaming(root, "package", "kit").packageName).toBe("@zylo-k9/kit");
+    // --scope still wins, as a product key or as an npm scope.
+    expect(memberNaming(root, "service", "x", "commerce").packageName).toBe(
+      "@figentra/commerce-service-x",
+    );
+    expect(memberNaming(root, "service", "x", "@other").packageName).toBe("@other/service-x");
+    // A scope that is not @kebab is ignored, and the product key names the member as before.
+    writeFileSync(join(root, "package.json"), '{"name":"zylo-k9","stackra":{"scope":"Zylo"}}');
+    expect(memberNaming(root, "service", "x").packageName).toBe("@figentra/zylok9-service-x");
   });
 
   it("lets --scope win", () => {

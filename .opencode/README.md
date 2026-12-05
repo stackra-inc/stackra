@@ -8,7 +8,8 @@ rules from `AGENTS.md` and the skills from `.agents/skills` directly.
 | Path                       | Holds                                                                                                     | Edit here?                                          |
 | -------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `agents/`                  | subagents generated from `.agents/agents/*.md` with OpenCode's frontmatter and permissions                | no: `guard-paths` refuses it; edit `.agents/agents` |
-| `plugins/guard/index.ts`   | the guard plugin: denies secret reads and writes and owner-only commands, and edits in the main checkout  | yes                                                 |
+| `plugins/agent-guard/`     | the agent guard plugin: puts every shell and edit call to `.agents/hooks/guard.mjs`, failing closed       | yes                                                 |
+| `plugins/guard/index.ts`   | the guard plugin: denies secret reads and writes and owner-only commands, and edits in the main checkout; a grep or glob is judged by the folder it searches too | yes |
 | `plugins/guard/decide.ts`  | the plugin's decisions: the shared `.agents/hooks/_rules.mjs` tiers (ask is deny) plus the executor layer | yes                                                 |
 | `plugins/guard/__tests__/` | `node:test` suite for `decide.ts`, run by `pnpm test:hooks`                                               | yes                                                 |
 
@@ -19,8 +20,8 @@ rules from `AGENTS.md` and the skills from `.agents/skills` directly.
   ADR 0066); every other bot wrapper, Infisical and network git are the lead's.
 - The tiers live in `.agents/hooks/_rules.mjs` (shared with Claude's hooks) and again in `opencode.jsonc`, whose
   permission list is order-sensitive (the last match wins). Change a rule in both, with its test.
-- `stackra agents check` (and `stackra spec gate ci`, in `pnpm validate`) fails on drift between `.agents/` and this
-  folder.
+- `stackra agents check` (in `pnpm validate`) fails on drift between `.agents/` and this folder, and when no plugin
+  here runs `.agents/hooks/guard.mjs`.
 
 Docs: [concurrent sessions](../apps/docs/src/docs/agents/concurrent-sessions.mdx),
 [ADR 0016](../apps/docs/src/docs/adr/0016-agents-source-of-truth.mdx).

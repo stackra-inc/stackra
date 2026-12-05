@@ -6,12 +6,14 @@
  *          `api.raw()`, `expose: true` and `auth: false` to Encore, calling `answerCall` of `./http`. That helper reads
  *          the body once under the cap, runs the request guards over its exact bytes, authenticates, then runs the call
  *          as `new ActionPipeline(container).execute(<class>, input, { actor, ...requestCallOptions(request), ...call })`
- *          (an action or query; `call` is an API key's credential, origin and sandbox) or `container.get(<class>)
+ *          (an action or query; `call` is an API key's credential, origin and sandbox, or the scope a signed-in caller
+ *          resolved to, `servedCallOptions`, STA-3274) or `container.get(<class>)
  *          .handle(request)` (a controller). In typed mode (`defineService({ encore: { endpoints: { mode:
  *          EncoreEndpointMode.Typed } } })`, STA-2934) each action and query is instead `api<Input, Output>({ method,
  *          path, expose: true, auth })`, typed by wire types written into this file from the manifest's JSON Schemas
  *          (`encoreWireTypes`), `auth: true` unless it lists the anonymous actor, and answered by `answerTyped` of
- *          `./http`, which takes the actor from the app's own Encore auth handler and runs the same pipeline call;
+ *          `./http`, which takes the actor from the app's own Encore auth handler and runs the same pipeline call,
+ *          `call` included;
  *          controllers stay raw. A typed endpoint answers `<Output>Answer` (`NoContentAnswer` for no output), its
  *          output with a `cacheControl: Header<"Cache-Control">` field that `answerTyped` sets, so every answer carries
  *          ADR 0325 rule 22's `Cache-Control` (`private, no-store` for an authenticated one) as a real header. The endpoint is named by the camel-cased key and its version (`shop.order.cancel@1` is
@@ -154,8 +156,8 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
         `      anonymous: ${anonymous},`,
         `      action: ${type},`,
         input === undefined ? "      input: {}," : "      input,",
-        "      execute: (container, input, actor, request) =>",
-        `        new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request) }),`,
+        "      execute: (container, input, actor, request, call) =>",
+        `        new ActionPipeline(container).execute(${type}, input as never, { actor, ...requestCallOptions(request), ...call }),`,
         "    }),",
         ");",
         "",

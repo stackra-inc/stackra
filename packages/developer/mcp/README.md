@@ -6,7 +6,7 @@ Stackra repository. `@stackra/cli` wires it to `stackra mcp`, `stackra mcp sync`
 `stackra agents check`; the package ships no binary of its own.
 
 **Tier:** `tier:lib` (`packages/developer/mcp`). Entries `.` and `./node` (ADR 0127, 2026-10-24 note). Depends on
-`@stackra/contracts`, `@stackra/runway`, zod and yaml.
+`@stackra/contracts`, `@stackra/skills` (the conventions the resources and prompts serve), zod and yaml.
 
 ## What is here
 
@@ -59,18 +59,55 @@ process.exitCode = await execWithSecrets(argv); // or { secretsDir: "/path/to/fi
 
 `serveLocalMcp` speaks MCP over stdio (newline-delimited JSON-RPC 2.0) and offers:
 
-| Tool       | Does                                                                      |
-| ---------- | ------------------------------------------------------------------------- |
-| `manifest` | reads the committed `stackra.manifest.json` files, by member and section  |
-| `new`      | `stackra new <kind> <name> [flags]`                                       |
-| `gen`      | `stackra gen` (`--check` with `check: true`)                              |
-| `validate` | `stackra validate`                                                        |
-| `verify`   | `stackra verify`                                                          |
-| `encore_*` | every tool of the local Encore MCP (`encore mcp run --app=<id>`), proxied |
+| Tool        | Does                                                                     |
+| ----------- | ------------------------------------------------------------------------ |
+| `manifest`  | reads the committed `stackra.manifest.json` files, by member and section |
+| `new`       | `stackra new <kind> <name> [flags]`                                      |
+| `gen`       | `stackra gen` (`--check` with `check: true`)                             |
+| `validate`  | `stackra validate`                                                       |
+| `verify`    | `stackra verify`                                                         |
+| `runtime_*` | every tool of the engine's local tools server, proxied                   |
 
-Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the CLI passes
-its command core, and the default spawns `stackra`. The Encore app id is the root runway's `providers.encore.app`; when
-there is none, or Encore does not answer within ten seconds, the local tools still work.
+A proxied tool is listed as `runtime_<name>` and forwarded to the engine's tools server as `<name>`; no other prefix
+is accepted. Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the
+CLI passes its command core, and the default spawns `stackra`.
+
+The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
+from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway
+file. Where the app file is looked for: the `services` folder itself, then its member folders, then their sub-folders,
+one level after the other and each level in name order; the first folder that holds the file wins. Dot folders,
+`node_modules` and gen's own folders are skipped, and a symbolic link is never followed (a linked member or a linked
+`services` folder is not searched). The repository root is not searched: gen refuses an app file there. When there is
+no app file, the file cannot be read, the engine is missing or does not answer within ten seconds, the proxy prints one
+line on standard error that says why (without the app file, it says to run `stackra gen`) and the local tools still
+work.
+
+It also serves resources, so a client with no skills support still gets Stackra's conventions and the repository's
+facts:
+
+| Resource                      | Holds                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------- |
+| `stackra://guidelines`        | the always-on rules of `@stackra/skills` in full, what to read on request, how a change ends |
+| `stackra://manifest`          | every committed `stackra.manifest.json`, as one JSON array                                   |
+| `stackra://manifest/<member>` | one member's committed manifest                                                              |
+| `stackra://rules/<name>`      | one rule of `@stackra/skills`                                                                |
+| `stackra://skills/<name>`     | one skill of `@stackra/skills`                                                               |
+
+`resources/templates/list` names the three per-item URIs. A URI it does not serve answers `-32002` (resource not
+found). Manifests are read on every request, so they follow `stackra gen`; the skill set is loaded on the first resource
+or prompt request (the `skills` option replaces it).
+
+And prompts, recipes over the same tools that each end with `stackra gen`, `stackra gen --check` and the tests (through
+a `test` tool when the server has one, otherwise `verify`):
+
+| Prompt            | Arguments                                | Recipe                                                                                                                    |
+| ----------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `add-feature`     | `feature` (required), `member`           | read the guidelines and skills, find the member (its manifest attached) or create one with `new`, write actions and tests |
+| `fix-gen-drift`   | `output`                                 | run or quote the check, regenerate a stale file, fix the source a refusal names, keep identities stable                   |
+| `explain-refusal` | `code` (required, snake_case), `message` | the members whose manifests declare the code (the `backend-errors` skill attached), which side is wrong, a test           |
+
+Both are layer 1 (ADR 0282 decision 6): the open documents and the committed manifests as written, and the open
+commands. Layer-2 playbooks stay with the hosted server (decision 7).
 
 ```ts
 import { serveLocalMcp } from "@stackra/mcp/node";

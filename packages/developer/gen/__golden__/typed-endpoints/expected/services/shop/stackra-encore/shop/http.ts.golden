@@ -17,8 +17,8 @@ import {
   CorsConfig,
   corsHeaders,
   HttpConfig,
-  type KeyCallOptions,
   nodeBodyStream,
+  type ServedCallOptions,
   serveGuardedCall,
   serveTypedCall,
   VisitorConfig,
@@ -76,7 +76,7 @@ interface Call {
     input: unknown,
     actor: Actor,
     request: Request,
-    call: KeyCallOptions | undefined,
+    call: ServedCallOptions | undefined,
   ) => Promise<unknown>;
 }
 
@@ -108,6 +108,8 @@ export async function answerCall(req: IncomingMessage, resp: ServerResponse, cal
       guard: (guarded) => app.handlers.guard(guarded, container),
       authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),
       visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
+      // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).
+      container,
       execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),
     }),
   );
@@ -131,6 +133,7 @@ interface TypedCall {
     input: Record<string, unknown>,
     actor: Actor,
     request: Request,
+    call: ServedCallOptions | undefined,
   ) => Promise<unknown>;
 }
 
@@ -158,7 +161,9 @@ export async function answerTyped<Output>(call: TypedCall): Promise<Output> {
       anonymous: call.anonymous,
       action: call.action,
       guard: (guarded) => app.handlers.guard(guarded, container),
-      execute: (verified) => call.execute(container, input, verified, request),
+      // serveTypedCall resolves a signed-in caller's scope over this container (STA-3274).
+      container,
+      execute: (verified, served) => call.execute(container, input, verified, request, served),
     }),
   );
   // ADR 0325 r22: the answer's Cache-Control, which the answer type declares as an Encore header field.

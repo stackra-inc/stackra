@@ -36,9 +36,13 @@ extending the kind's base class. The group table is the docs page `standards/str
 
 ## This package
 
-- A theme value changes in `src/core/constants/stackra-theme.constant.ts` only, then
-  `pnpm --filter @stackra/tokens exec vitest run -u` rewrites `assets/public/themes/stackra/{web,native}.css`; never
-  edit those files by hand. The tests hold the theme to the brand kit reports in `assets/data/stackra/`.
+- A theme value changes in `src/core/constants/stackra-theme.constant.ts` only, or, for a block the stackra and
+  Strata themes share (`SHARED_THEME_BLOCKS` and `accessibilityModes`: the palette head and tail, the champagne core,
+  status colours, fonts, the type scale, the layout frame, spacing, radius, motion cues, haptics, materials, icon
+  stroke), in that block's own `src/core/constants/*.constant.ts`, which changes both themes. Neither theme imports
+  the other. Then `pnpm --filter @stackra/tokens exec vitest run -u` rewrites
+  `assets/public/themes/stackra/{web,native}.css`; never edit those files by hand. The tests hold the theme to the
+  brand kit reports in `assets/data/stackra/`.
 - The accent family (`accent`, hover, pressed, soft, soft-foreground, `focus`) is the brand's: figentra/brand
   `brands/stackra/tokens/{theme.json,heroui/web.css}` (rules §31, ADR 0463). Copy its oklch values; the theme test
   holds the derived hex to the brand's hex, so a recomputed or retuned value fails. A new brand pick means a new ADR.

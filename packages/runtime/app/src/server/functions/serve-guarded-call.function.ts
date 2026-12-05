@@ -8,7 +8,9 @@
  *          a new or re-signed visitor carries the token back in a header and an httpOnly cookie; an API key's call
  *          carries its key's call options to the call; an anonymous call acts in the tenant the edge signed, and a
  *          credential whose tenant differs from it is 403), parse the input (JSON body, or the query string for
- *          GET and DELETE typed by the input schema, then the path parameters), run the call, and answer: output as 200 JSON, a refusal as its
+ *          GET and DELETE typed by the input schema, then the path parameters), resolve a signed-in caller's scope for an
+ *          action or a query (`servedCallOptions` over the shared `resolveCallerScope`, STA-3274; a raw controller takes
+ *          none), run the call, and answer: output as 200 JSON, a refusal as its
  *          kind's status with its envelope, and a `stream: true` action's stream as server-sent events
  *          (`eventStreamResponse`), which still carries the visitor's token.
  * Boundary: a guard or authentication failure is one generic answer, 401 or 403 with the code `request_refused`, saying
@@ -17,10 +19,14 @@
  *           Encore (500). A refusal of the call is mapped by `Enum.meta(ErrorKind, kind).httpStatus`. The call runs
  *           inside `holdCallerToken`, so its service-to-service calls forward the user's token only as ADR 0209's
  *           amendment allows (a first hop, or a second into an action that declares it), never past the call; a
- *           streamed call ends when its stream does.
+ *           streamed call ends when its stream does. The scope step runs inside the call's refusal mapping, so an
+ *           unresolved scope is the `scope_unresolved` envelope (403), and every caller, generated or hand-written,
+ *           passes its `container`: there is no path through this function that skips the step. A successful answer
+ *           of a call that resolved a scope names it in `Stackra-Scope` (`SCOPE_RESPONSE_HEADER`).
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order and the
- *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098.
+ *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0327
+ *                     (amendment of 2026-12-05: the served call's scope).
  */
 import { kindOf } from "@stackra/container";
 import { ActorKind, actingScopeId, Enum, mintPublicId } from "@stackra/contracts";
@@ -32,14 +38,17 @@ import {
   RateLimitedError,
 } from "@stackra/errors";
 
+import { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import { coerceQueryInput } from "#server/functions/coerce-query-input.function";
 import { eventStreamResponse } from "#server/functions/event-stream-response.function";
 import { holdCallerToken } from "#server/functions/hold-caller-token.function";
 import { pathParamsOf } from "#server/functions/path-params-of.function";
 import { readCappedBody } from "#server/functions/read-capped-body.function";
+import { servedCallOptions } from "#server/functions/served-call-options.function";
 import type { GuardedCallOptions } from "#server/types/guarded-call-options.type";
 import type { KeyCallOptions } from "#server/types/key-call-options.type";
+import type { ServedCallOptions } from "#server/types/served-call-options.type";
 import type { VisitorIdentity } from "#server/types/visitor-identity.type";
 
 /** Methods whose input is the body; every other method's input is the query string. */
@@ -63,6 +72,15 @@ function invalidBody(): Response {
     { code: "invalid_body", category: "validation", retryable: false },
     { status: 400 },
   );
+}
+
+/** `response` naming the scope the call ran in (`Stackra-Scope`), or as it is when the call resolved none. */
+function scoped(response: Response, path: string | undefined): Response {
+  if (path === undefined) return response;
+  // a raw answer may have immutable headers: copy it once
+  const answer = new Response(response.body, response);
+  answer.headers.set(SCOPE_RESPONSE_HEADER, path);
+  return answer;
 }
 
 /** `response` carrying `visitor`'s token back, when it has one to carry. */
@@ -173,11 +191,20 @@ export async function serveGuardedCall(options: GuardedCallOptions): Promise<Res
   }
 
   let output: unknown;
+  // The scope the call ran in, named on its answer (`Stackra-Scope`) so the client sees where it acted.
+  let ranIn: string | undefined;
   try {
     // The one place a call's forwardable user token is held: for this call only, emptied when it ends (ADR 0209).
-    output = await holdCallerToken(guarded.headers, actor, options.action, () =>
-      options.execute(input, actor, guarded, call),
-    );
+    output = await holdCallerToken(guarded.headers, actor, options.action, async () => {
+      // An action's or a query's signed-in caller acts in its resolved scope (STA-3274); a raw controller reads its
+      // own request and takes none.
+      const served: ServedCallOptions | undefined =
+        options.raw === true
+          ? call
+          : await servedCallOptions(options.container, actor, guarded, call);
+      ranIn = served?.scope?.path;
+      return options.execute(input, actor, guarded, served);
+    });
   } catch (error) {
     if (!isRefusal(error) || isRefusal(error, RateLimitedError)) throw error;
     return carry(
@@ -197,6 +224,9 @@ export async function serveGuardedCall(options: GuardedCallOptions): Promise<Res
     options.action !== undefined &&
     kindOf(options.action)?.options["stream"] === true
   )
-    return carry(eventStreamResponse(output), visitor);
-  return carry(output instanceof Response ? output : Response.json(output ?? null), visitor);
+    return carry(scoped(eventStreamResponse(output), ranIn), visitor);
+  return carry(
+    scoped(output instanceof Response ? output : Response.json(output ?? null), ranIn),
+    visitor,
+  );
 }

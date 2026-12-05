@@ -9,8 +9,9 @@
   "instructions": ["AGENTS.md"],
   // Same tiers as .claude/settings.json (ADR 0293). Unattended (ADR 0066) and `--auto` approves any ask, so ASK is
   // deny here. Rules run in order and the LAST matching rule wins, so broad allows come first and the denies after
-  // them. The guard plugin (.opencode/plugins/fflow-guard.mjs) adds what patterns cannot express (runner wrappers,
-  // global git options, own-worktree checks, rm -rf roots) from the guard engine the Claude hooks run (`fflow guard`).
+  // them. The guard plugins add what patterns cannot express: .opencode/plugins/agent-guard/ (runner wrappers, global
+  // git options, `sh -c`) from the guard the Claude Code hook runs (.agents/hooks/guard.mjs), and
+  // .opencode/plugins/guard/ (own-worktree checks, rm -rf roots, secret reads) from .agents/hooks/_rules.mjs.
   // Source: https://opencode.ai/v2/docs/permissions
   "permissions": [
     { "action": "shell", "resource": "*", "effect": "allow" },
@@ -39,8 +40,6 @@
     { "action": "shell", "resource": "pnpm knip*", "effect": "allow" },
     { "action": "shell", "resource": "pnpm new *", "effect": "allow" },
     { "action": "shell", "resource": "pnpm agents:check*", "effect": "allow" },
-    { "action": "shell", "resource": "pnpm spec:gate*", "effect": "allow" },
-    { "action": "shell", "resource": "pnpm spec:trace*", "effect": "allow" },
     { "action": "shell", "resource": "pnpm * exec *", "effect": "deny" },
     { "action": "shell", "resource": "pnpm exec *", "effect": "deny" },
     { "action": "shell", "resource": "pnpm * dlx *", "effect": "deny" },

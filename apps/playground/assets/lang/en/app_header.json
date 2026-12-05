@@ -24,6 +24,11 @@
   "arabic_account_label": "قائمة الحساب",
   "arabic_profile": "الملف الشخصي",
   "arabic_sign_out": "تسجيل الخروج",
+  "narrow": "A narrow bar keeps its search and account",
+  "crumbs_label": "Order trail",
+  "crumb_home": "Home",
+  "crumb_orders": "Orders",
+  "crumb_order": "Order 1042",
   "sample": {
     "account": "Account",
     "session": "Session"

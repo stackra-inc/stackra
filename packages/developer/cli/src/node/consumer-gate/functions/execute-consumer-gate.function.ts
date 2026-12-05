@@ -12,7 +12,8 @@
  * Boundary: writes only under `options.out`; never touches the checkout or the core tree (core must be built already),
  *           never fetches, never reads a secret. Processes run through `deps.exec`. Throws on a setup error.
  * Runtime: node
- * Governing contract: ADR 0500 (decision 3); ADR 0484; ADR 0166; spec `.agents/specs/sta-1813-product-gate`.
+ * Governing contract: ADR 0500 (decision 3); ADR 0484; ADR 0166; STA-1813 (its spec folder left with the
+ *                     spec gate on 2026-12-04; git history keeps it).
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";

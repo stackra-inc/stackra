@@ -8,15 +8,14 @@ A skill teaches an agent **how**: patterns, gotchas and the order to decide thin
 
 ## Three kinds, and where each lives
 
-| Kind                                | Lives in                                                                      | Managed by                                                         | Edit it?                  |
-| ----------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------- |
-| Spec engine commands                | the `flow-*` skills in `.agents/skills/flow-*`, linked into `.claude/skills/` | `pnpm agents:sync` (`stackra agents sync`)                         | Yes, in `.agents/skills/` |
-| Upstream skills the repository uses | `.agents/skills/<upstream-name>`                                              | `npx skills add`, `update`, `remove`, pinned in `skills-lock.json` | No. Never in place        |
-| House skills                        | `.agents/skills/<category>-<name>`                                            | A normal change                                                    | Yes                       |
+| Kind                                | Lives in                           | Managed by                                                         | Edit it?           |
+| ----------------------------------- | ---------------------------------- | ------------------------------------------------------------------ | ------------------ |
+| Upstream skills the repository uses | `.agents/skills/<upstream-name>`   | `npx skills add`, `update`, `remove`, pinned in `skills-lock.json` | No. Never in place |
+| House skills                        | `.agents/skills/<category>-<name>` | A normal change                                                    | Yes                |
 
-### The spec engine
+### No spec engine
 
-The spec flow is Figentra Flow ([ADR 0510](/adr/0510-flow-replaces-spec-kit)), described on [Spec lifecycle](/agents/spec-lifecycle). The `sdlc` plugin no longer applies in this repository ([ADR 0121](/adr/0121-sdlc-tooling-roles-and-linear) D3). Its `failure-loop` and `durable-findings` skills and eight of its roles are being ported into `.agents/` under MIT (D2, D9); until they land, the procedures on [Spec lifecycle](/agents/spec-lifecycle) are the reference.
+Figentra Flow and its `flow-*` skills were retired in 0.34.0; the rule they enforced, no code without an answered questionnaire and a plan, stays written ([Questionnaire and plan](/agents/spec-lifecycle)). The `sdlc` plugin no longer applies in this repository ([ADR 0121](/adr/0121-sdlc-tooling-roles-and-linear) D3). Its `failure-loop` and `durable-findings` skills and eight of its roles are being ported into `.agents/` under MIT (D2, D9); until they land, the procedures on [Questionnaire and plan](/agents/spec-lifecycle) are the reference.
 
 ### Vendored upstream skills
 
@@ -50,7 +49,7 @@ A house skill that this repository writes carries a category prefix: `backend-`,
 
 ### House skills in this repository
 
-Each is grounded in the ADRs it cites, uses a worked example (most use the orders module, `orders.order.cancel@1`), ends with the check that enforces it, and says that the package's own docs win once the package ships. The seven skills whose ADR column cites 0294 teach the programming model v3 target. `backend-errors`, `backend-assets-and-storage` and `backend-gen-and-encore-target` still teach the shapes from before v3 (`StackraError`, `app-manifest.json`, ts-morph) until they are rewritten (planned — STA-345); the docs, spec and mobile skills do not touch the programming model.
+Each is grounded in the ADRs it cites, uses a worked example (most use the orders module, `orders.order.cancel@1`), ends with the check that enforces it, and says that the package's own docs win once the package ships. The seven skills whose ADR column cites 0294 teach the programming model v3 target. `backend-errors`, `backend-assets-and-storage` and `backend-gen-and-runtime-target` still teach the shapes from before v3 (`StackraError`, `app-manifest.json`, ts-morph) until they are rewritten (planned — STA-345); the docs, spec and mobile skills do not touch the programming model.
 
 | Skill                                     | Teaches                                                                                     | ADRs                                           |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -59,12 +58,11 @@ Each is grounded in the ADRs it cites, uses a worked example (most use the order
 | `backend-decorator-package-with-explorer` | Field, method and facet decorators, kind bases and the Explorer with its gen test           | 0005, 0117, 0144, 0294                         |
 | `backend-errors`                          | `StackraError`, the ten categories, the envelope, client entries, testing                   | 0137, 0140, 0232                               |
 | `backend-assets-and-storage`              | Module `assets/`, `<module>::path` keys, filesystem disks, client storage                   | 0222, 0234, 0256                               |
-| `backend-gen-and-encore-target`           | What `stackra gen` reads and emits, the Encore target, `--check`, inspect and diff          | 0090, 0091, 0124, 0157, 0158, 0237             |
+| `backend-gen-and-runtime-target`          | What `stackra gen` reads and emits, the runtime target, `--check`, inspect and diff         | 0090, 0091, 0124, 0157, 0158, 0237             |
 | `frontend-resource-console`               | `extends Resource`, widgets, documents, route folders, rendered by `@stackra/panel`         | 0053, 0110, 0164, 0165, 0183, 0294             |
 | `db-models-and-migrations`                | Typed models, relations, RLS equality, `database/` migrations, factories and seeders        | 0014, 0097, 0133, 0134, 0159, 0160, 0238, 0294 |
 | `ai-mcp-tools`                            | Which actions become MCP tools, approvals, the `Facts`, `Skill` and `Prompt` kinds          | 0098, 0155, 0156, 0245, 0294                   |
 | `code-naming-and-casing`                  | The naming table, the dictionary, `#` imports, `Enum.of`, classes, components               | 0006, 0007, 0128, 0231, 0233, 0294             |
-| `docs-spec-flow`                          | Lanes, change risk, Flow command order, Linear, traceability, merge                         | 0065, 0510, 0119, 0120, 0198                   |
 | `mobile-eas-setup`                        | EAS profiles, channels, environments, fingerprint policy, `.easignore`                      | 0061, 0180                                     |
 | `mobile-release`                          | Binary or OTA, gates, staged rollout, minimum version, rollback, human-only steps           | 0180                                           |
 | `mobile-store-listing`                    | Store metadata, privacy answers, screenshots, demo accounts                                 | 0134, 0180, 0190                               |
@@ -81,7 +79,7 @@ A skill that is confidently wrong is worse than a missing one, because an agent 
 | Worker templates (`cloudflare-worker-development`, `hono-worker-development`, `node-worker-development`, `wrangler`) | No Worker in the API path, and no Worker template                                                                |
 | `go-service-development`, `python-service-development`                                                               | No Go or Python workspace                                                                                        |
 | `nextjs-development`, `react-development`, `vite-react-development`, `react-native-development`                      | Superseded by the specific web and mobile skills                                                                 |
-| `multi-tenant-safety-checker`, `security-iam-model`                                                                  | Return with their first use; `security-tenancy-isolation-test` ships in `@stackra/flow-preset`                   |
+| `multi-tenant-safety-checker`, `security-iam-model`                                                                  | Return with their first use; `security-tenancy-isolation-test` returns with its first use too                    |
 | `domain-billing-payments`, `domain-design`, `domain-scheduling-attendance`, `ai-mcp-tools`                           | Product domains, not framework                                                                                   |
 | `stripe-*`, `resend`, `aws-*`, `astro`                                                                               | A vendor or platform this repository does not use                                                                |
 | `documentation-and-adrs`                                                                                             | Duplicates `docs-adr`                                                                                            |

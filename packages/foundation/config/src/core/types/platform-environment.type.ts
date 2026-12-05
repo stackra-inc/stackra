@@ -6,7 +6,9 @@
  * Boundary: a type only, structural, so no package imports `encore.dev` for it (ADR 0124). What Encore reports:
  *           `encore run` is name `local`, type `development`, cloud `local`; `encore test` is `test` / `test` / `local`;
  *           Encore Cloud and a self-hosted image with infra metadata report their own; a self-hosted image without
- *           that metadata reports an empty name, `development` and `local`, which is not a developer machine.
+ *           that metadata reports an empty name, `development` and `local`, which is not a developer machine. The values are
+ *           whatever the platform's metadata says, so they are only as trustworthy as its writer; the reader decides
+ *           "developer machine" from them as `read-environment.function.ts` documents.
  * Runtime: isomorphic
  * Governing contract: ADR 0091 (decision 2) and ADR 0124 (Encore stays in the generated app); ADR 0296 (amendment
  *                     2026-11-26); STA-2844.

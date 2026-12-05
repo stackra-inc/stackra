@@ -10,10 +10,13 @@
  *          step only when its package is used; the record policies first when the manifest lists one (STA-2045); the
  *          queue worker connected for a service that runs `@stackra/queue` (STA-2046); no file for a package, an app or a
  *          service with nothing to connect; the dev user's owner seed after the database for a service with
- *          `@stackra/iam` and `@stackra/app`, only through `devSignInUser` (STA-2810).
+ *          `@stackra/iam` and `@stackra/app`, only through `devSignInUser` (STA-2810); under `stackra dev` every module's
+ *          seeders before it, through `runDevSeeders` over `#stackra/seeders` imported only when the running
+ *          environment is `dev`, and never for a service without a seeder or `@stackra/app` (V7).
  * Boundary: test only; runs on the IR fixtures.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0014 (decision 5); ADR 0078; ADR 0332; ADR 0295 (decision 8); ADR 0263; ADR 0260 (decision 4); ADR 0238; ADR 0473.
+ * Governing contract: ADR 0022 (test placement); ADR 0014 (decision 5); ADR 0078; ADR 0332; ADR 0295 (decision 8); ADR 0263; ADR 0260 (decision 4); ADR 0238; ADR 0473;
+ *                     the loop 1 amendment of 2026-12-04 (A7, V7).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -79,11 +82,6 @@ describe("emitBoot", () => {
         "  });",
         // Native CrudService writes reach the change log through the writer (STA-2047).
         "  connectNativeWriteWatcher(container.get(OutboxWriterService));",
-        // the billing service runs iam and app: under stackra dev its dev user gets owner at the root (STA-2810)
-        "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
-        "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
-        "  const devUser = devSignInUser(container);",
-        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
         "  container.get(SegmentService).connect(container);",
         "  container.get(QueueWorkerService).connect(container);",
         "  const bus = container.get(EventBus);",
@@ -96,6 +94,12 @@ describe("emitBoot", () => {
         "  };",
         "  if (options.signal.aborted) disconnect();",
         '  else options.signal.addEventListener("abort", disconnect, { once: true });',
+        // the billing service runs iam and app: in dev its dev user gets owner at the root (STA-2810), once the bus,
+        // inbox and workers are connected and before the relay starts (review M1)
+        "  // stackra dev only: the seeded dev user holds owner at the root (STA-2810); devSignInUser answers no one in",
+        "  // any other environment, and a deployment carrying the dev issuer's keys never boots.",
+        "  const devUser = devSignInUser(container);",
+        "  if (devUser !== undefined) await seedDevOwner(container, devUser);",
         "  if (options.relay !== false) {",
         "    const relay = container.get(OutboxRelayService);",
         "    relay.connect(container);",
@@ -267,6 +271,97 @@ describe("emitBoot", () => {
     expect(emitBoot(withIam("@stackra/iam", "@stackra/app"), manifest)).toContain(
       'import { connectPolicies, seedDevOwner } from "@stackra/iam";',
     );
+  });
+
+  describe("module seeds at boot under stackra dev (V7)", () => {
+    /** A minimal seeder of the orders module, as discovery reads one. */
+    const seeder = {
+      name: "OrdersMinimalSeeder",
+      kind: "seeder",
+      module: "orders",
+      file: "src/modules/orders/database/seeders/minimal.seeder.ts",
+      importPath: "#modules/orders/database/seeders/minimal.seeder",
+      options: {},
+      deps: [],
+      facets: [],
+      methods: ["run"],
+      refusals: [],
+      statics: {},
+      traits: [],
+    } as const;
+    /** The commerce service with `names` declared and the seeder above. */
+    const seeded = (...names: string[]): typeof COMMERCE_IR => ({
+      ...withIam(...names),
+      classes: [...COMMERCE_IR.classes, seeder],
+    });
+    const step = [
+      "  if (options.seed !== false) {",
+      "    const environment = runningEnvironment();",
+      '    if (environment === "dev") {',
+      '      const { seeders } = await import("#stackra/seeders");',
+      '      await runDevSeeders({ container, member: "commerce", seeders, environment });',
+      "    }",
+      "  }",
+    ].join("\n");
+
+    it("runs the seed list after the bus and workers connect and before the relay, only in dev", () => {
+      const boot = emitBoot(seeded("@stackra/app")) ?? "";
+      expect(boot).toContain('import { runningEnvironment } from "@stackra/app/server";');
+      expect(boot).toContain(
+        'import { databaseUrl, PostgresDatabaseDriver, runDevSeeders } from "@stackra/database/node";',
+      );
+      expect(boot).toContain(step);
+      expect(boot.indexOf("await PostgresDatabaseDriver.connect(")).toBeLessThan(
+        boot.indexOf(step),
+      );
+      // Review M1: in the state `stackra db seed` seeds in, after the bus, inbox and workers connect, before the relay.
+      const full =
+        emitBoot(
+          seeded("@stackra/app", "@stackra/outbox", "@stackra/queue", "@stackra/segments"),
+        ) ?? "";
+      for (const connected of [
+        "bus.connect(container);",
+        "inbox.connect(container);",
+        "container.get(QueueWorkerService).connect(container);",
+        "container.get(SegmentService).connect(container);",
+      ])
+        expect(full.indexOf(connected), connected).toBeLessThan(full.indexOf(step));
+      expect(full.indexOf(step)).toBeLessThan(full.indexOf("relay.connect(container);"));
+      // The seed entry turns it off, so boot's options take `seed` exactly where it seeds.
+      expect(boot).toContain(
+        "  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean; readonly seed?: boolean },",
+      );
+      // The list is imported only inside the dev branch, never at the top of the file a deployment loads.
+      expect(boot).not.toMatch(/^import .*#stackra\/seeders/m);
+    });
+
+    it('never seeds in test, preview, staging or production: the one guard is === "dev"', () => {
+      const boot = emitBoot(seeded("@stackra/app")) ?? "";
+      for (const environment of ["test", "preview", "staging", "production"])
+        expect(boot).not.toContain(JSON.stringify(environment));
+      expect(boot.match(/runDevSeeders\(/g)).toHaveLength(1);
+      expect(boot.indexOf('if (environment === "dev") {')).toBeLessThan(
+        boot.indexOf("await runDevSeeders("),
+      );
+    });
+
+    it("seeds before the dev owner, so the owner's snapshot finds a seeded scope root (STA-2810)", () => {
+      const boot = emitBoot(seeded("@stackra/iam", "@stackra/app")) ?? "";
+      expect(boot).toContain(
+        'import { devSignInUser, runningEnvironment } from "@stackra/app/server";',
+      );
+      expect(boot.indexOf("await runDevSeeders(")).toBeLessThan(
+        boot.indexOf("seedDevOwner(container"),
+      );
+    });
+
+    it("writes no seeding without a seeder or without @stackra/app", () => {
+      for (const ir of [withIam("@stackra/app"), seeded()]) {
+        const boot = emitBoot(ir) ?? "";
+        expect(boot).not.toContain("runDevSeeders");
+        expect(boot).not.toContain("readonly seed?: boolean");
+      }
+    });
   });
 
   it("subscribes each live query's refresh routes on the bus when the service runs realtime (STA-1445)", () => {

@@ -1,10 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `checkEncoreEndpoints` (STA-2934): no section and a valid typed section pass; the section on a
- *          package, an unknown mode, an actor in raw mode and a malformed actor are `encore_endpoints_invalid`; an
- *          actor naming a member file that does not export it is `encore_actor_unresolved` (a package specifier is
- *          not checked); in typed mode a stream call is `encore_typed_stream`, a schema no manifest holds or a
- *          non-object input or output is `encore_typed_shape`, and a nested GET field is `encore_typed_query_shape`;
+ *          package, an unknown mode, an actor in raw mode and a malformed actor are `service_endpoints_invalid`; an
+ *          actor naming a member file that does not export it is `endpoint_actor_unresolved` (a package specifier is
+ *          not checked); in typed mode a stream call is `typed_endpoint_stream`, a schema no manifest holds or a
+ *          non-object input or output is `typed_endpoint_shape`, and a nested GET field is `typed_endpoint_query_shape`;
  *          raw mode checks none of them.
  * Boundary: test only; runs on the commerce IR fixture and the manifest `buildManifest` derives from it.
  * Runtime: node (vitest)
@@ -76,10 +76,10 @@ describe(checkEncoreEndpoints, () => {
 
   it("refuses the section outside a service, an unknown mode, and an actor raw mode never reads", () => {
     expect(codes({ mode: "typed", encorePath: true }, BUILT, { ...IR, layout: "package" })).toEqual(
-      ["encore_endpoints_invalid"],
+      ["service_endpoints_invalid"],
     );
-    expect(codes({ mode: "Fancy" })).toEqual(["encore_endpoints_invalid"]);
-    expect(codes({ mode: "raw", actor: ACTOR })).toEqual(["encore_endpoints_invalid"]);
+    expect(codes({ mode: "Fancy" })).toEqual(["service_endpoints_invalid"]);
+    expect(codes({ mode: "raw", actor: ACTOR })).toEqual(["service_endpoints_invalid"]);
   });
 
   it("refuses an actor that is not { from, name } with an identifier name", () => {
@@ -94,7 +94,7 @@ describe(checkEncoreEndpoints, () => {
       { ...ACTOR, keyFields: [42] },
     ])
       expect(codes({ mode: "typed", actor, encorePath: true })).toEqual([
-        "encore_endpoints_invalid",
+        "service_endpoints_invalid",
       ]);
   });
 
@@ -107,14 +107,14 @@ describe(checkEncoreEndpoints, () => {
   it("refuses an own specifier whose file does not export the actor function; a package specifier is not checked", () => {
     expect(
       codes({ mode: "typed", actor: { ...ACTOR, name: "otherName" }, encorePath: true }),
-    ).toEqual(["encore_actor_unresolved"]);
+    ).toEqual(["endpoint_actor_unresolved"]);
     expect(
       codes({
         mode: "typed",
         actor: { from: "#modules/orders/missing", name: "actorOfAuthData" },
         encorePath: true,
       }),
-    ).toEqual(["encore_actor_unresolved"]);
+    ).toEqual(["endpoint_actor_unresolved"]);
     expect(
       codes({
         mode: "typed",
@@ -127,7 +127,7 @@ describe(checkEncoreEndpoints, () => {
   it("refuses a typed service whose tsconfig does not map ~encore/*, which Encore's bundler needs", () => {
     const errors = checkEncoreEndpoints({ ...IR, encoreEndpoints: { mode: "typed" } }, BUILT);
     expect(errors.map((error) => [error.code, error.file])).toEqual([
-      ["encore_typed_tsconfig_path", "tsconfig.json"],
+      ["typed_endpoint_tsconfig_path", "tsconfig.json"],
     ]);
     expect(errors[0]?.fix).toContain('"~encore/*": ["./encore.gen/*"]');
     expect(codes({ mode: "raw" })).toEqual([]);
@@ -139,7 +139,7 @@ describe(checkEncoreEndpoints, () => {
       withCancel({ stream: true }),
     );
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_typed_stream", "orders.order.cancel@1"],
+      ["typed_endpoint_stream", "orders.order.cancel@1"],
     ]);
     expect(errors[0]?.file).toBe("src/modules/orders/actions/cancel-order.action.ts");
   });
@@ -150,10 +150,10 @@ describe(checkEncoreEndpoints, () => {
         { mode: "typed", encorePath: true },
         withCancel({ input: { $ref: "#/schemas/orders.Gone" } }),
       ),
-    ).toEqual(["encore_typed_shape"]);
+    ).toEqual(["typed_endpoint_shape"]);
     expect(
       codes({ mode: "typed", encorePath: true }, withCancel({ output: { type: "string" } })),
-    ).toEqual(["encore_typed_shape"]);
+    ).toEqual(["typed_endpoint_shape"]);
     expect(
       codes(
         { mode: "typed", encorePath: true },
@@ -162,7 +162,7 @@ describe(checkEncoreEndpoints, () => {
           { "orders.Ids": { type: "array", items: { type: "string" } } },
         ),
       ),
-    ).toEqual(["encore_typed_shape"]);
+    ).toEqual(["typed_endpoint_shape"]);
   });
 
   it("refuses an output field named cacheControl, which a typed answer sends as its Cache-Control header", () => {
@@ -174,7 +174,7 @@ describe(checkEncoreEndpoints, () => {
       ),
     );
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_typed_reserved_field", "orders.order.cancel@1.cacheControl"],
+      ["typed_endpoint_reserved_field", "orders.order.cancel@1.cacheControl"],
     ]);
     // an input field of that name is the caller's own data, never a header
     expect(
@@ -233,7 +233,7 @@ describe(checkEncoreEndpoints, () => {
       })),
     };
     expect(codes({ mode: "typed", encorePath: true }, manifest, noSchemas)).toEqual([
-      "encore_typed_shape",
+      "typed_endpoint_shape",
     ]);
   });
 
@@ -265,8 +265,8 @@ describe(checkEncoreEndpoints, () => {
       nested,
     );
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
-      ["encore_typed_query_shape", "orders.order.list@1.filter"],
-      ["encore_typed_query_shape", "orders.order.list@1.views"],
+      ["typed_endpoint_query_shape", "orders.order.list@1.filter"],
+      ["typed_endpoint_query_shape", "orders.order.list@1.views"],
     ]);
   });
 

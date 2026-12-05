@@ -7,14 +7,15 @@ icon: "folder-tree"
 ```text
 stackra/
 ├── apps/
-│   ├── console/            @figentra/console — Vite + React + HeroUI
 │   ├── docs/               @figentra/docs — this site (Mintlify)
 │   └── mobile/             @figentra/mobile — Expo + HeroUI Native (Liquid Glass)
+├── templates/
+│   └── console/            @stackra/stackra-console — the console shell line stackra/console@0
 ├── packages/
 │   ├── <category>/<name>/  @stackra/<name>
 │   └── tooling/            @stackra/{typescript,oxlint,vitest,tsdown}-config
 ├── services/               reference services in plain TypeScript (Encore is generated into .stackra/encore)
-├── tools/scripts/          repository helpers (Linear, bots, spec gates); the checks are stackra commands
+├── tools/scripts/          repository helpers (Linear, bots); the checks are stackra commands
 ├── .agents/hooks/          Claude Code hooks (session context, bash guard)
 ├── .claude/settings.json   wires the hooks
 └── opencode.jsonc          OpenCode configuration

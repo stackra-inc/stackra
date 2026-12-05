@@ -102,7 +102,9 @@ Workers hold their own secrets as bindings, set by their deploy workflow from `f
 
 Pinned in `mise.toml` ([ADR-0027](/adr/0027-cli-tools-pinned-in-mise)): `node`, `pnpm`, `gitleaks`, `shfmt`, `oxlint`, `oxfmt`, `actionlint`, `zizmor`, `osv-scanner`, `sops`, `age`, `uv`, `maestro` (needs a JDK) and the Session Manager plugin. Run `mise install` once.
 
-Not pinned (no mise backend carries them; `mise.toml` says so): `opencode`, `encore`, `aws` and `claude`. The Google Cloud CLI (`gcloud`) is not pinned either; install it once. `wrangler` runs from each Worker's dev dependencies (`pnpm exec wrangler`), and only CI deploys with it. `pnpm doctor` lists what is missing and how to install it.
+Not pinned (no mise backend carries them; `mise.toml` says so): `opencode`, `aws` and `claude`. The engine behind
+`stackra dev` is not installed by hand at all: Stackra downloads its pinned, checksum-verified copy into
+`~/.cache/stackra/engine/` on first use (`stackra engine fetch` does it ahead of time, for offline work). The Google Cloud CLI (`gcloud`) is not pinned either; install it once. `wrangler` runs from each Worker's dev dependencies (`pnpm exec wrangler`), and only CI deploys with it. `pnpm doctor` lists what is missing and how to install it.
 
 ## Ordered setup
 

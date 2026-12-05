@@ -6377,12 +6377,13 @@
     },
     "tab_bar": {
       "TabBar": {
-        "className": "Styles the bar.",
+        "className": "Styles the bar. It does not reach the hidden block a fixed bar draws after itself to reserve its space: to hide\nor move the bar with a class, pass `position=\"static\"` and place it yourself.",
         "id": "Used to reference react managed views from native code.",
         "items": "The tabs, in order from the inline start; only the first five are drawn.",
         "label": "The spoken name of the region, for example \"Main navigation\"; required when the page holds two of its kind.",
         "position": "`fixed` (the default) pins it to the bottom of the viewport on small screens; `static` keeps it in the flow.",
-        "testID": "Used to locate this view in end-to-end tests."
+        "testID": "Used to locate this view in end-to-end tests.",
+        "variant": "`floating` (the default) is a pill clear of the screen edges, the current tab on a lozenge; `docked` is the\nfull-width bar with a top rule. Web only: the native TabBar takes no variant."
       }
     },
     "table": {

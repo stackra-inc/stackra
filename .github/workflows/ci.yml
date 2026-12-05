@@ -20,11 +20,11 @@
 name: CI
 
 on:
-  # Owner decision 2026-10-31: every pull request into main is checked here until this repository switches to the
-  # required fflow/gate (STA-1729 phase 6); pushes to main run on demand only (Actions > CI > Run workflow).
+  # Owner decision 2026-10-31: every pull request into main is checked here; pushes to main run on demand only
+  # (Actions > CI > Run workflow). Figentra Flow and its gate are retired (owner ruling 2026-12-04).
   pull_request:
     branches: [main]
-    # ready_for_review re-runs the gate when a draft PR is marked ready, so the Tasked rule applies.
+    # ready_for_review re-runs the gate when a draft PR is marked ready.
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   # The nightly run on main behind the `ci-nightly` heartbeat (STA-2955); a schedule always runs the default branch.
@@ -208,11 +208,9 @@ jobs:
           if [ "${#transactional[@]}" -gt 0 ]; then lint --assume-in-transaction "${transactional[@]}"; fi
           if [ "${#online[@]}" -gt 0 ]; then lint "${online[@]}"; fi
 
-      # spec-gate: a ready-for-review PR needs its own spec (the branch key's folder), when changed, at Tasked or later; other changed specs get the stage check, and a change to another spec's Status line needs a commit with `Refs:` naming that spec's key; STACKRA_BRANCH feeds the lane check (check-pr owns the branch name).
+      # The spec gate is retired with Flow (owner ruling 2026-12-04), and with it SPEC_GATE_REQUIRE_READY and
+      # STACKRA_BRANCH, which only the spec gate read.
       - name: Validate repository
-        env:
-          SPEC_GATE_REQUIRE_READY: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && '1' || '' }}
-          STACKRA_BRANCH: ${{ github.head_ref }}
         run: pnpm validate
 
       # ADR 0525 (as ADR 0173's 2026-11-04 amendment, STA-2104): every environment name is declared and has a sops

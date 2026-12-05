@@ -5,8 +5,8 @@
  *          every source file, rule 2 lifted for each path of `allowed`, a file under a `src/testing/` folder and a test
  *          file (a `__tests__` folder, or named `*.test.*`); rule 1 has no exemption of any kind.
  * Boundary: reads every `.ts`, `.tsx`, `.js`, `.cjs`, `.mjs`, `.mts`, `.cts` and `.sql` file under `packages/`,
- *           `services/`, `apps/` and `workers/` (`node_modules`, `dist`, `.stackra`, `.turbo`, `coverage`, `.git`
- *           skipped); writes nothing. The scan reads comments and strings alike, so a doc that names a forbidden form
+ *           `services/`, `apps/` and `workers/` (`node_modules`, `dist`, `.stackra`, `.turbo`, `.cache`, `coverage`,
+ *           `.git` skipped); writes nothing. The scan reads comments and strings alike, so a doc that names a forbidden form
  *           is a finding too: write "a session-level setting" instead.
  * Runtime: node
  * Governing contract: ADR 0495 (decision 3); ADR 0239 (decision 1); ADR 0473 (RDS Proxy); `.agents/rules/tenancy.md`.
@@ -24,8 +24,19 @@ const SCANNED = ["packages", "services", "apps", "workers"] as const;
 /** The source extensions scanned. */
 const SOURCE = /\.(?:ts|tsx|js|cjs|mjs|mts|cts|sql)$/;
 
-/** Folders never entered. */
-const SKIPPED = new Set(["node_modules", "dist", ".stackra", ".turbo", "coverage", ".git"]);
+/**
+ * Folders never entered. `.cache` holds generated output (gen's golden cache), never source, and gen's tests rewrite
+ * it while a parallel run scans, so reading it raced (ENOENT on a file listed a moment before).
+ */
+const SKIPPED = new Set([
+  "node_modules",
+  "dist",
+  ".stackra",
+  ".turbo",
+  ".cache",
+  "coverage",
+  ".git",
+]);
 
 /** Whether `path` is test infrastructure: under a `src/testing/` folder. */
 const isTestingHelper = (path: string): boolean => path.includes("/src/testing/");

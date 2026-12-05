@@ -22,7 +22,7 @@ icon: "rocket"
 | Target                               | Status       | Deploy path                                                                                                        |
 | ------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Backend services (`services/<name>`) | Not deployed | Decision pending (DP2: how the generated Encore app is deployed). Staging first, then production                   |
-| Console (`apps/console`, a Vite SPA) | Not deployed | Static build with the API URL set at build time; host not chosen                                                   |
+| Console (`stackra/console@0` line)   | Not deployed | Static site (`delivery: static`) with the startup record beside it; host not chosen                                |
 | Docs (`apps/docs`, Mintlify)         | Mintlify app | `deploy-docs.yml` through Runway's `mintlify` provider, once its owner steps are done ([Runway](/runbooks/runway)) |
 | Mobile (`apps/mobile`)               | Not released | EAS, see [Mobile release](/runbooks/mobile-release)                                                                |
 | Static Worker (`workers/static`)     | CI           | `deploy-static.yml` through Runway's `cloudflare-workers` provider ([Runway](/runbooks/runway))                    |

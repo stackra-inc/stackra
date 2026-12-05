@@ -4,6 +4,8 @@ description: "How AI agents work in this repository: one .agents/ source, delega
 icon: "bot"
 ---
 
+{/* The slug rules-that-dont-rot drops the apostrophe. cspell:ignore dont */}
+
 AI agents write, review and plan a large share of the work here. This section is the operating manual for that. The laws behind it live in [Delegation](/constitution/delegation) and [Secrets](/constitution/secrets). Nothing here is optional background reading: the hooks and rules described in these pages run in every session.
 
 ## The working model
@@ -44,7 +46,7 @@ The main session coordinates. Subagents do the work.
 
 - One task per agent run. A change to a shared interface, or one that touches two packages, is one task. A half that leaves the repository in a broken state is not a valid task.
 - One agent per package at a time. Two parallel agents never edit the same directory.
-- Parallel fan-out is capped at five concurrent executors. The lead enforces this for spec waves (`/flow-implement`); no script does yet.
+- Parallel fan-out is capped at five concurrent executors. The lead enforces this for build waves; no script does yet.
 - Run independent agents in a single message so they start together. Do not delegate a check you can run in one command yourself.
 - Executors do not use `git stash`, `git add -A`, force-push or `--no-verify`. See [Concurrent sessions](/agents/concurrent-sessions).
 
@@ -85,7 +87,6 @@ Every AI artifact is authored once, in `.agents/`:
 ├── rules/     short always-on rules that point at these pages
 ├── agents/    roster definitions for agents the repository adds
 ├── skills/    project skills
-├── specs/     Figentra Flow specs: sta-<n>-<slug>/, keyed by the Linear issue (ADR 0120)
 ├── plans/     working plans
 └── models.yaml   tier to model mapping
 ```
@@ -124,7 +125,7 @@ Precedence when more than one is set: `manual` beats `always` beats `applies_to`
   <Card title="Skills" icon="wand-sparkles" href="/agents/skills">
     Plugin and vendored skills, how to install them, and what is deliberately absent.
   </Card>
-  <Card title="Spec lifecycle" icon="list-checks" href="/agents/spec-lifecycle">
+  <Card title="Questionnaire and plan" icon="list-checks" href="/agents/spec-lifecycle">
     requirements, design, tasks, and where a finding goes.
   </Card>
   <Card title="Concurrent sessions" icon="git-fork" href="/agents/concurrent-sessions">

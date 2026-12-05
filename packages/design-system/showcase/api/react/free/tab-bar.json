@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b054e031a226aefc",
+    "hash": "141f8f0c09f88d31",
     "propsFiles": ["ui/src/react/tab-bar/tab-bar.props.ts"]
   },
   "importLine": "import { TabBar } from \"@stackra/ui/react\";",
@@ -31,7 +31,14 @@
           "type": "\"fixed\" | \"static\""
         },
         {
-          "description": "Styles the bar.",
+          "description": "`floating` (the default) is a pill clear of the screen edges, the current tab on a lozenge; `docked` is the\nfull-width bar with a top rule. Web only: the native TabBar takes no variant.",
+          "name": "variant",
+          "required": false,
+          "source": "stackra",
+          "type": "\"floating\" | \"docked\""
+        },
+        {
+          "description": "Styles the bar. It does not reach the hidden block a fixed bar draws after itself to reserve its space: to hide\nor move the bar with a class, pass `position=\"static\"` and place it yourself.",
           "name": "className",
           "required": false,
           "source": "stackra",

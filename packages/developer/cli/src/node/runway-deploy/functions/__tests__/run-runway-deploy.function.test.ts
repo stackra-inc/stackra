@@ -10,7 +10,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); STA-1921; STA-606.
  */
-import { beforeEach, describe, expect, it } from "@stackra/testing";
+import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { deploy } from "@stackra/runway";
 import type { RootRunway } from "@stackra/runway";
 import { proveGithubJob, readRunway, readRunways, syncSecrets } from "@stackra/runway/node";
@@ -46,7 +46,6 @@ const SHA = "c".repeat(40);
 
 const ROOT = {
   project: "core",
-  providers: { encore: { app: "core-app" } },
   environments: { production: { destinations: { web: "cloudflare-workers", docs: "mintlify" } } },
   targets: {
     "cloudflare-workers": {
@@ -91,6 +90,11 @@ beforeEach(() => {
     ] as never);
 });
 
+// A test that configures the engine-cloud app id sets it in the environment; it never leaks into the next one.
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("runRunwayDeploy", () => {
   it("refuses a missing environment and an unknown kind", async () => {
     await expect(run({}).code).rejects.toThrow(CliUsageError);
@@ -123,6 +127,8 @@ describe("runRunwayDeploy", () => {
   });
 
   it("deploys the commit through every provider with the kind filter", async () => {
+    // The engine-cloud app id is configuration from the job's environment, never the runway file (0.34.0).
+    vi.stubEnv("STACKRA_RUNWAY_ENCORE_APP", "core-app");
     const { code, output } = run({ env: "production", kind: "web", sha: SHA });
     expect(await code).toBe(0);
     const [root, environment, sha, providers, kinds] = vi.mocked(deploy).mock.calls[0] ?? [];
@@ -136,8 +142,8 @@ describe("runRunwayDeploy", () => {
     expect(output()).toBe(`production/web ${SHA.slice(0, 12)} up (static=v1)\n`);
   });
 
-  it("wires no encore-cloud provider when runway names no Encore app", async () => {
-    vi.mocked(readRunway).mockReturnValue({ ...ROOT, providers: {} } as RootRunway);
+  it("wires no encore-cloud provider when no engine-cloud app id is configured", async () => {
+    vi.stubEnv("STACKRA_RUNWAY_ENCORE_APP", "");
     expect(await run({ env: "production", sha: SHA }).code).toBe(0);
     const providers = vi.mocked(deploy).mock.calls[0]?.[3];
     expect(providers?.map((provider) => provider.destination)).toEqual([

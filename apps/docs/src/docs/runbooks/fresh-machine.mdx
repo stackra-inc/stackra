@@ -17,7 +17,7 @@ A new machine needs only this repository, a few logins and the commands below. N
    - Clone `figentra/secrets` to `~/.stackra/secrets` (or set `STACKRA_SECRETS_DIR`). It holds encrypted files only.
    - Add a `bedrock` profile to `~/.aws/config`, then `aws sso login --profile bedrock`. OpenCode reaches Kimi K3 on Amazon Bedrock through it.
    - Sign in to Claude Code.
-6. **MCP servers:** `pnpm spec:sync` renders the gitignored `.mcp.json` from the committed `.mcp.yaml` (`pnpm install` does it too). Tokens come from the `agents` scope through `tools/scripts/mcp.sh` and `tools/scripts/secrets-exec.mjs`, decrypted in memory, never from a file.
+6. **MCP servers:** `pnpm agents:sync` renders the gitignored `.mcp.json` from the committed `.mcp.yaml` (`pnpm install` does it too). Tokens come from the `agents` scope through `tools/scripts/mcp.sh` and `tools/scripts/secrets-exec.mjs`, decrypted in memory, never from a file.
 7. **Check:** `pnpm doctor`.
 
 ## What `pnpm doctor` checks

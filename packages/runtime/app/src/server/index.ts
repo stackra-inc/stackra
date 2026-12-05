@@ -8,10 +8,14 @@
  *          `CallAuthenticator` (the generated Encore auth handler's check, API keys included) with its call types,
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
  *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
+ *          `servedCallOptions` (the scope a signed-in caller's served call acts in, STA-3274) with its type,
+ *          `resolveCallerScope` (the one scope resolution every server transport asks, STA-3274) with
+ *          `SCOPE_RESPONSE_HEADER` (the `Stackra-Scope` answer header naming where a served call ran),
  *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
  *          `ENCORE_ERROR_CODES` and `TYPED_KEY_FIELDS`, `nodeBodyStream`
  *          (the adapter's request body as a web stream, STA-2794), and `apiCacheControl`, the rule 22 `private, no-store` header),
- *          `providePlatformEnvironment` (the generated Encore `environment.ts` settles the running environment, STA-2844), until
+ *          `providePlatformEnvironment` (the generated Encore `environment.ts` settles the running environment, STA-2844),
+ *          `runningEnvironment` (the one reader, which a generated boot asks before it seeds under `stackra dev`, V7), until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `.` through `#core/*`; `.` never imports it.
  * Runtime: node
@@ -27,6 +31,7 @@ export { VisitorConfig } from "#config/visitor.config";
 export { Controller } from "#server/bases/controller.base";
 export { RequestGuard } from "#server/bases/request-guard.base";
 export { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
+export { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
 export { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
 export { CacheEdgeNonceStoreDriver } from "#server/drivers/cache-edge-nonce-store.driver";
 export { EnvEdgeSigningKeysDriver } from "#server/drivers/env-edge-signing-keys.driver";
@@ -49,8 +54,11 @@ export { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
 export { devSignInUser } from "#server/functions/dev-sign-in-user.function";
 export { nodeBodyStream } from "#server/functions/node-body-stream.function";
 export { providePlatformEnvironment } from "#server/functions/provide-platform-environment.function";
+export { resolveCallerScope } from "#server/functions/resolve-caller-scope.function";
+export { runningEnvironment } from "#server/functions/running-environment.function";
 export { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
 export { serveTypedCall } from "#server/functions/serve-typed-call.function";
+export { servedCallOptions } from "#server/functions/served-call-options.function";
 export { verifyCallToken } from "#server/functions/verify-call-token.function";
 export { BearerTokenGuard } from "#server/services/bearer-token.guard";
 export { CallAuthenticator } from "#server/services/call-authenticator.service";
@@ -64,6 +72,7 @@ export type { CallCredentials } from "#server/types/call-credentials.type";
 export type { ControllerClass } from "#server/types/controller-class.type";
 export type { GuardedCallOptions } from "#server/types/guarded-call-options.type";
 export type { KeyCallOptions } from "#server/types/key-call-options.type";
+export type { ServedCallOptions } from "#server/types/served-call-options.type";
 export type { TypedCallAnswer } from "#server/types/typed-call-answer.type";
 export type { TypedCallOptions } from "#server/types/typed-call-options.type";
 export type { VisitorIdentity } from "#server/types/visitor-identity.type";

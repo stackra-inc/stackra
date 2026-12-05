@@ -1,70 +1,66 @@
 /**
  * Stackra file contract:
- * Purpose: `SpecGateCommand`, `stackra spec gate <ci|check|tasks|plan|lane|branch|dir> [target] [--base ref] [--key k]
- *          [--slug s]`: the spec gate of ADR 0502 over `.agents/specs` (replacing `fflow gate`, same rules): `ci` checks
- *          the agent files and every spec folder changed since the base; the other modes check one folder, a tasks
- *          file, a spec's questionnaire, the lane, the branch name, or print the branch's spec folder. Problems go to
- *          stderr; exit 0 clean, 1 on a problem, 2 on a usage error.
- * Boundary: the work is `runSpecGate` (@stackra/agents); reads specs, tests and git, never writes or calls a tracker.
+ * Purpose: `SpecGateCommand`, `stackra spec gate …`, retired: it accepts every argument and option the spec gate
+ *          took, prints `SPEC_RETIRED_NOTICE` to stderr and exits 0, so a repository whose CI still calls it keeps
+ *          passing for one release while it removes the call. Hidden from the command list.
+ * Boundary: prints one line; reads no spec, test or git state and writes nothing. Removed after 0.34.0.
  * Runtime: node
- * Governing contract: ADR 0502 (gate behaviour unchanged); ADR 0120.
+ * Governing contract: the owner's ruling of 2026-12-04 that Flow and the spec gate are retired (loop 1 amendment, item
+ *                     A4; supersedes ADR 0502 and the gate part of ADR 0536); a removed command keeps its old call
+ *                     working for one release.
  */
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { Str } from "@stackra/validation";
 
-import { runSpecGate } from "@stackra/agents/node";
+import { SPEC_RETIRED_NOTICE } from "#node/constants/spec-retired-notice.constant";
 
-/** Runs the spec gate. */
+/** The retired spec gate: a notice and exit 0. */
 export class SpecGateCommand extends Command({
   name: "spec:gate",
-  description: "Hold the specs a branch changes to their stage (ADR 0502)",
+  description: "Retired in 0.34.0: prints a notice and checks nothing",
+  hidden: true,
   bin: true,
 }) {
-  /** The gate mode to run. */
+  // The arguments and options are the old gate's, unchanged, so every old call still parses instead of failing.
+
+  /** The old gate mode; ignored. */
   @Argument({
-    description: "ci, check <dir>, tasks <tasks.md>, plan <spec.md>, lane, branch or dir",
+    description: "Ignored (the old gate mode)",
     choices: ["ci", "check", "tasks", "plan", "lane", "branch", "dir"],
   })
   mode!: string;
 
-  /** The folder or file the mode reads. */
+  /** The old spec folder or file; ignored. */
   @Argument({
-    description: "The spec folder (check) or file (tasks, plan)",
+    description: "Ignored (the old spec folder or file)",
     optional: true,
   })
   target?: string;
 
-  /** The ref the diff starts from. */
-  @Option({ description: "The ref the diff starts from (default: origin/main)" })
+  /** The old diff base; ignored. */
+  @Option({
+    description: "Ignored",
+  })
   @Str
   base?: string;
 
-  /** The issue key, for `dir`. */
-  @Option({ description: "The issue key (dir)" })
+  /** The old issue key; ignored. */
+  @Option({
+    description: "Ignored",
+  })
   @Str
   key?: string;
 
-  /** The new folder's slug, for `dir`. */
-  @Option({ description: "The new folder's kebab-case slug (dir)" })
+  /** The old folder slug; ignored. */
+  @Option({
+    description: "Ignored",
+  })
   @Str
   slug?: string;
 
-  /** Runs the mode; returns its exit code. */
+  /** Prints the retirement notice; returns 0. */
   handle(io: CommandIo): number {
-    return runSpecGate(
-      [
-        this.mode,
-        ...(this.target === undefined ? [] : [this.target]),
-        ...(this.base === undefined ? [] : [`--base=${this.base}`]),
-        ...(this.key === undefined ? [] : ["--key", this.key]),
-        ...(this.slug === undefined ? [] : ["--slug", this.slug]),
-      ],
-      {
-        root: io.cwd,
-        env: process.env,
-        out: (line) => io.stdout.write(`${line}\n`),
-        err: (line) => io.stderr.write(`${line}\n`),
-      },
-    );
+    io.stderr.write(`${SPEC_RETIRED_NOTICE.replace("{command}", "spec gate")}\n`);
+    return 0;
   }
 }

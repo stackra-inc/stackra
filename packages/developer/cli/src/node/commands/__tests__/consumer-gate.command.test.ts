@@ -7,7 +7,7 @@
  * Boundary: test only; `runConsumerGate` is mocked, so no product is built; the matrix and allow-list are throwaway
  *           files in the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); spec `.agents/specs/sta-1813-product-gate`; STA-1966.
+ * Governing contract: ADR 0022 (test placement); STA-1813; STA-1966.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

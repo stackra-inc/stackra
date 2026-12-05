@@ -7,6 +7,7 @@
  * Runtime: node
  * Governing contract: ADR 0182 (test tiers and coverage).
  */
+import { NOT_INSTALLED_OUTCOME } from "#node/constants/not-installed-outcome.constant";
 import { exitFinding } from "#node/functions/exit-finding.function";
 import { runCaptured } from "#node/functions/run-captured.function";
 import { toolFinding } from "#node/functions/tool-finding.function";
@@ -23,7 +24,7 @@ export const TEST_PHASE: CheckPhase = {
   async run({ root, files, base }) {
     const filter = files === undefined ? [] : [`--filter=...[${base ?? "origin/main"}]`];
     const output = await runCaptured("turbo", ["run", "test", "--continue", ...filter], root);
-    if (output === undefined) return { findings: [], skipped: "not installed" };
+    if (output === undefined) return NOT_INSTALLED_OUTCOME;
     if (output.code === 0) return { findings: [] };
     const tasks = (FAILED.exec(`${output.stdout}\n${output.stderr}`)?.[1] ?? "")
       .split(",")

@@ -1,8 +1,8 @@
 # Implementation Plan: [FEATURE]
 
-**Spec**: `.agents/specs/sta-n-<slug>/spec.md` · **Linear**: STA-n · **Date**: [DATE]
+**Questionnaire**: [link to the answered questionnaire] · **Linear**: STA-n · **Date**: [DATE]
 
-**Input**: Feature specification from `.agents/specs/sta-n-<slug>/spec.md`
+**Input**: the answered questionnaire; no code is written before it and this plan exist (a written rule, no gate)
 
 ## Summary
 
@@ -41,7 +41,7 @@
 
 ## Constitution Check
 
-<!-- spec-gate check (Planned) fails on a row that is not PASS or N/A, and on an N/A without a reason. -->
+<!-- Every row is PASS or N/A, and an N/A carries its reason; the reviewer checks it (no gate does since 0.34.0). -->
 
 | Law                                   | Result | Note |
 | ------------------------------------- | ------ | ---- |

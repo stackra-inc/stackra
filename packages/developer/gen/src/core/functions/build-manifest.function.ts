@@ -748,7 +748,8 @@ export function buildManifest(ir: MemberIR): {
       fail(
         owner,
         "cron_job_collision",
-        `the cron action ${entry["key"]} and ${holder} both run as the Encore CronJob ${id}`,
+        // The message names no vendor (plan item A48): the id is the scheduled job's, whatever runtime runs it.
+        `the cron action ${entry["key"]} and ${holder} both run as the scheduled job ${id}`,
         "give one of the two actions another written key",
       );
     else cronIds.set(id, entry["key"]);

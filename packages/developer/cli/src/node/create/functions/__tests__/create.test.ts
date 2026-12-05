@@ -3,18 +3,23 @@
  * Purpose: hold `stackra create`'s pure parts to their contract: a profile writes only its paths and overlays, less
  *          its `exclude` globs, the
  *          rename list and the catalog pin apply, the starter's own files never reach the app, a malformed manifest or
- *          an unknown profile is refused; the gen tree groups by member and kind; a starter's files describe the
+ *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the
+ *          spelling list learns the app's words; the package answers land in package.json in the formatter's order with
+ *          the matching licence file, and every repository form is read or refused; the gen tree groups by member and kind; a starter's files describe the
  *          doctor workspace of the app they make.
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0515; STA-1952 spec FR-006, FR-007, FR-010 and FR-015; STA-2859.
+ * Governing contract: ADR 0022; ADR 0515; STA-1952 spec FR-006, FR-007, FR-010 and FR-015; STA-2859;
+ *                     STA-2877 plan items A14, A16 and A22.
  */
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 
 import { test } from "@stackra/testing";
 
+import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
+import { repositoryFields } from "#node/create/functions/repository-fields.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
 import { starterWorkspace } from "#node/create/functions/starter-workspace.function";
@@ -110,6 +115,100 @@ test("the rename list, the catalog pin and the registry line apply; binary files
   );
 });
 
+test("the rename is one pass: a name or scope that holds the placeholder comes out as itself (A14, L23)", () => {
+  // The template's own rule list: most specific first, and a last rule that turns every other `acme` into the key.
+  const manifest = `version: 1
+rename:
+  - from: "@figentra/acme-"
+    to: "{scope}/"
+  - from: "@acme/"
+    to: "{scope}/"
+  - from: acme-platform
+    to: "{name}"
+  - from: acme
+    to: "{key}"
+profiles:
+  minimal:
+    include: ["**"]
+`;
+  const files = starter({
+    "stackra.starter.yaml": manifest,
+    "README.md":
+      "# acme-platform\n\nTeam @acme/platform-team owns @figentra/acme-service-example (key acme).\n",
+  });
+  for (const [name, scope, key] of [
+    ["acme2-shop", "@acme2-shop", "acme2shop"],
+    ["acme2-shop", "@acme-labs", "acme2shop"],
+    ["9-acme-9", "@acme9", "9acme9"],
+  ] as const) {
+    const out = starterFiles(files, { ...options, name, scope });
+    assert.equal(JSON.parse(read(out, "package.json")).name, name);
+    assert.equal(
+      JSON.parse(read(out, "services/example/package.json")).name,
+      `${scope}/service-example`,
+    );
+    assert.match(
+      read(out, "runway.yaml"),
+      new RegExp(`project: ${name}\\nproduct:\\n {2}key: ${key}\\n`),
+    );
+    assert.equal(
+      read(out, "README.md"),
+      `# ${name}\n\nTeam ${scope}/platform-team owns ${scope}/service-example (key ${key}).\n`,
+    );
+  }
+});
+
+test("the spelling list knows the app's name, key and a scope that is no dictionary word (A16, L22)", () => {
+  const cspell = [
+    "# the app's spelling",
+    'version: "0.2"',
+    "words:",
+    "  # Stackra vocabulary.",
+    "  - stackra",
+    "  # This app's name.",
+    "  - acme",
+    "  - acme-platform",
+    "  # This app's words.",
+    "  - allkeys",
+    "",
+  ].join("\n");
+  const manifest = MANIFEST.replace(
+    '  - from: "key: acme"\n    to: "key: {key}"\n',
+    '  - from: acme\n    to: "{key}"\n',
+  );
+  const files = starterFiles(
+    starter({ "stackra.starter.yaml": manifest, "cspell.config.yaml": cspell }),
+    { ...options, name: "northwind-field-ops", scope: "@zylo-k9" },
+  );
+  assert.equal(
+    read(files, "cspell.config.yaml"),
+    [
+      "# the app's spelling",
+      'version: "0.2"',
+      "words:",
+      "  # Stackra vocabulary.",
+      "  - stackra",
+      "  # This app's name.",
+      "  - northwindfieldops",
+      "  - northwind-field-ops",
+      "  - zylo-k9",
+      "  # This app's words.",
+      "  - allkeys",
+      "",
+    ].join("\n"),
+  );
+  // A scope the list already holds, in any case, is not added twice; a starter without the list is left alone.
+  const again = starterFiles(
+    starter({
+      "stackra.starter.yaml": manifest,
+      "cspell.config.yaml": cspell.replace("allkeys", "Zylo-K9"),
+    }),
+    { ...options, name: "northwind-field-ops", scope: "@zylo-k9" },
+  );
+  assert.equal(read(again, "cspell.config.yaml").match(/zylo-k9/gi)?.length, 1);
+  assert.equal(starterFiles(starter(), options).has("cspell.config.yaml"), false);
+});
+
 test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () => {
   const files = starterFiles(
     starter({ ".npmrc": "@figentra:registry=https://npm.stackra.figentra.com/" }),
@@ -189,6 +288,228 @@ test("a malformed manifest, an unknown profile and a missing overlay are refused
     () => starterFiles(broken, options),
     /overlay runway\.yaml: the starter has no starter\/minimal\/runway\.yaml/,
   );
+});
+
+/** A minimal profile's root package.json, as the starter ships it. */
+const MINIMAL_PACKAGE = `${JSON.stringify(
+  {
+    name: "shop",
+    version: "0.0.0",
+    private: true,
+    description: "A Stackra app: one pnpm and Turborepo workspace with one service.",
+    license: "UNLICENSED",
+    type: "module",
+    scripts: { dev: "stackra dev" },
+  },
+  null,
+  2,
+)}\n`;
+
+test("the package answers land in package.json in the formatter's order, with the licence file (A22)", () => {
+  const files = new Map([["package.json", encoder.encode(MINIMAL_PACKAGE)]]);
+  const out = appMetadata(files, {
+    name: "shop",
+    description: "Orders and stock for the shop",
+    license: "MIT",
+    author: "Jane Doe <jane@example.com> (https://jane.example.com)",
+    repository: "acme",
+    year: 2026,
+  });
+  const manifest = JSON.parse(read(out, "package.json")) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(manifest), [
+    "name",
+    "version",
+    "private",
+    "description",
+    "homepage",
+    "bugs",
+    "license",
+    "author",
+    "repository",
+    "type",
+    "scripts",
+  ]);
+  assert.equal(manifest["description"], "Orders and stock for the shop");
+  assert.equal(manifest["license"], "MIT");
+  assert.equal(manifest["author"], "Jane Doe <jane@example.com> (https://jane.example.com)");
+  assert.deepEqual(manifest["repository"], {
+    type: "git",
+    url: "git+https://github.com/acme/shop.git",
+  });
+  assert.equal(manifest["homepage"], "https://github.com/acme/shop#readme");
+  assert.deepEqual(manifest["bugs"], { url: "https://github.com/acme/shop/issues" });
+  assert.match(read(out, "LICENSE"), /^MIT License\n\nCopyright \(c\) 2026 Jane Doe\n/);
+  assert.match(read(out, "package.json"), /\n$/);
+  // The scope joins the starter's stackra block for `stackra new` (A15).
+  const scoped = appMetadata(
+    new Map([
+      [
+        "package.json",
+        encoder.encode(
+          MINIMAL_PACKAGE.replace('"type"', '"stackra": { "encore": "1.58.10" },\n  "type"'),
+        ),
+      ],
+    ]),
+    { name: "shop", scope: "@acme", year: 2026 },
+  );
+  assert.deepEqual(JSON.parse(read(scoped, "package.json")).stackra, {
+    encore: "1.58.10",
+    scope: "@acme",
+  });
+  // ISC with no author names the app's authors as the holder.
+  const isc = appMetadata(files, { name: "shop", license: "ISC", year: 2026 });
+  assert.match(read(isc, "LICENSE"), /^ISC License\n\nCopyright \(c\) 2026 the shop authors\n/);
+});
+
+test("a Figentra product (scope @figentra) gets no stackra.scope, so `stackra new` keeps ADR 0349's names (L9)", () => {
+  const pinned = new Map([
+    [
+      "package.json",
+      encoder.encode(
+        MINIMAL_PACKAGE.replace('"type"', '"stackra": { "encore": "1.58.10" },\n  "type"'),
+      ),
+    ],
+  ]);
+  const product = appMetadata(pinned, { name: "velora", scope: "@figentra", year: 2026 });
+  // The starter's stackra block is kept as it was, with no scope: `memberNaming` then takes the runway's product key
+  // and names a new service `@figentra/<key>-service-<name>`, not `@figentra/service-<name>`.
+  assert.deepEqual(JSON.parse(read(product, "package.json")).stackra, { encore: "1.58.10" });
+  // Any other scope is still written.
+  const other = appMetadata(pinned, { name: "shop", scope: "@acme", year: 2026 });
+  assert.equal(JSON.parse(read(other, "package.json")).stackra.scope, "@acme");
+});
+
+test("the starter's own licence keeps its file; another licence replaces it; no answer changes nothing", () => {
+  const mit = new Map([
+    ["package.json", encoder.encode(MINIMAL_PACKAGE.replace("UNLICENSED", "MIT"))],
+    ["LICENSE", encoder.encode("MIT License\n\nCopyright (c) 2025 The template's holder\n")],
+  ]);
+  const kept = appMetadata(mit, { name: "shop", license: "MIT", year: 2026 });
+  assert.equal(read(kept, "LICENSE"), "MIT License\n\nCopyright (c) 2025 The template's holder\n");
+  assert.equal(read(kept, "package.json"), read(mit, "package.json"));
+  const closed = appMetadata(mit, { name: "shop", license: "UNLICENSED", year: 2026 });
+  assert.equal(closed.has("LICENSE"), false);
+  assert.equal(JSON.parse(read(closed, "package.json")).license, "UNLICENSED");
+  // Empty answers and the starter's licence leave the bytes as the starter shipped them.
+  const minimal = new Map([["package.json", encoder.encode(MINIMAL_PACKAGE)]]);
+  const same = appMetadata(minimal, {
+    name: "shop",
+    license: "UNLICENSED",
+    author: "",
+    repository: " ",
+    year: 2026,
+  });
+  assert.equal(read(same, "package.json"), MINIMAL_PACKAGE);
+  assert.equal(same.has("LICENSE"), false);
+});
+
+/** The `full` profile's root files as the template ships them: MIT, its holder, and a notice that names MIT. */
+const FULL = () =>
+  new Map([
+    ["package.json", encoder.encode(MINIMAL_PACKAGE.replace("UNLICENSED", "MIT"))],
+    ["LICENSE", encoder.encode("MIT License\n\nCopyright (c) 2026 Figentra Technologies L.L.C\n")],
+    [
+      "NOTICE",
+      encoder.encode(
+        "This project is MIT-licensed (LICENSE), with these exclusions:\n\n- The brand images are not covered by the MIT\n  licence; see .github/assets/NOTICE.\n",
+      ),
+    ],
+  ]);
+
+test("an author given for the starter's own MIT licence is the copyright holder, not the template's (M1)", () => {
+  for (const license of [undefined, "MIT"])
+    assert.match(
+      read(
+        appMetadata(FULL(), {
+          name: "shop",
+          ...(license === undefined ? {} : { license }),
+          author: "Jane Doe <jane@example.com>",
+          year: 2027,
+        }),
+        "LICENSE",
+      ),
+      /^MIT License\n\nCopyright \(c\) 2027 Jane Doe\n\nPermission is hereby granted/,
+    );
+  // With no author the starter's file stays as shipped (the owner's L30 question decides its holder line).
+  assert.match(
+    read(appMetadata(FULL(), { name: "shop", license: "MIT", year: 2027 }), "LICENSE"),
+    /Figentra/,
+  );
+});
+
+test("another licence makes the root NOTICE name it instead of MIT (M2)", () => {
+  const closed = read(
+    appMetadata(FULL(), { name: "shop", license: "UNLICENSED", year: 2027 }),
+    "NOTICE",
+  );
+  assert.doesNotMatch(closed, /MIT/);
+  assert.match(
+    closed,
+    /^This project is not licensed to others \(UNLICENSED: all rights reserved\), with/,
+  );
+  assert.match(closed, /not covered by the project's\n {2}licence/);
+  const isc = read(appMetadata(FULL(), { name: "shop", license: "ISC", year: 2027 }), "NOTICE");
+  assert.match(isc, /^This project is ISC-licensed \(LICENSE\), with/);
+  assert.doesNotMatch(isc, /MIT/);
+  // The starter's own licence leaves the notice as shipped.
+  assert.match(
+    read(appMetadata(FULL(), { name: "shop", license: "MIT", year: 2027 }), "NOTICE"),
+    /MIT-licensed/,
+  );
+});
+
+test("a starter package.json that does not parse is refused with the file named (L7)", () => {
+  assert.throws(
+    () =>
+      appMetadata(new Map([["package.json", encoder.encode("{ nope")]]), {
+        name: "shop",
+        year: 2027,
+      }),
+    /the starter's package\.json does not parse/,
+  );
+});
+
+/** The three fields a GitHub repository answer fills. */
+const github = (owner: string, repo: string) => ({
+  repository: { type: "git", url: `git+https://github.com/${owner}/${repo}.git` },
+  homepage: `https://github.com/${owner}/${repo}#readme`,
+  bugs: { url: `https://github.com/${owner}/${repo}/issues` },
+});
+
+test("repositoryFields reads a handle, owner/repo and git URLs, and refuses anything else", () => {
+  assert.deepEqual(repositoryFields("acme", "shop"), github("acme", "shop"));
+  assert.deepEqual(repositoryFields("@acme-labs", "shop"), github("acme-labs", "shop"));
+  assert.deepEqual(repositoryFields("acme/store.web", "shop"), github("acme", "store.web"));
+  assert.deepEqual(repositoryFields("github:acme/store", "shop"), github("acme", "store"));
+  assert.deepEqual(
+    repositoryFields("https://github.com/acme/store.git", "shop"),
+    github("acme", "store"),
+  );
+  assert.deepEqual(
+    repositoryFields("git@github.com:acme/store.git", "shop"),
+    github("acme", "store"),
+  );
+  // Another host: the repository only, because its page and issue addresses cannot be derived.
+  assert.deepEqual(repositoryFields("https://gitlab.com/acme/store.git", "shop"), {
+    repository: { type: "git", url: "https://gitlab.com/acme/store.git" },
+  });
+  // A trailing .git is never doubled, in any form (L3).
+  assert.deepEqual(repositoryFields("acme/shop.git", "x"), github("acme", "shop"));
+  assert.deepEqual(repositoryFields("github:acme/shop.git", "x"), github("acme", "shop"));
+  // A link copied from the browser still gives homepage and bugs (L4).
+  for (const url of [
+    "https://github.com/acme/shop/tree/main",
+    "http://github.com/acme/shop",
+    "https://www.github.com/acme/shop/",
+    "https://github.com/acme/shop.git#readme",
+  ])
+    assert.deepEqual(repositoryFields(url, "x"), github("acme", "shop"));
+  // A name GitHub refuses: `..` is refused, and a bare handle maps the app name's `~` to `-` (L3, L5).
+  assert.throws(() => repositoryFields("acme/..", "x"), /not one GitHub accepts/);
+  assert.deepEqual(repositoryFields("acme", "my~shop"), github("acme", "my-shop"));
+  assert.deepEqual(repositoryFields("acme/.github", "x"), github("acme", ".github"));
+  assert.throws(() => repositoryFields("not a repository", "shop"), /GitHub handle/);
+  assert.throws(() => repositoryFields("-acme", "shop"), /GitHub handle/);
 });
 
 test("a starter's files describe the app's doctor workspace", () => {
@@ -278,7 +599,8 @@ test("genTree has one node per member, a child per kind with its count and note,
         },
         {
           label: "stackra-encore/",
-          note: "the Encore services",
+          // The printed tree names no engine (A33); the folder name is the generator's, not prose.
+          note: "the engine's services",
           count: 2,
           children: [
             { label: "stackra-encore/example/api.ts" },

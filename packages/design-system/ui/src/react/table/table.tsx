@@ -18,11 +18,14 @@
  *           data cell to describe. A pinned column needs a width to stick at the right offset (160 when it has none).
  *           The table always fills its parent's width and keeps a floor, so a shrink-to-fit parent (a centred frame)
  *           never squeezes it to its content; when every scrolling column has a width, the last one takes the rest of
- *           the row. `fixedColumns` (a DataTable's tool columns) draw no move grip.
+ *           the row. `fixedColumns` (a DataTable's tool columns) draw no move grip. Each body cell of a column that is not
+ *           in `fixedColumns` carries the column's value kind as `data-type`, for a theme to select: the `type` a
+ *           `CollectionColumn` (as a DataTable's) has, and `text` when the column sets none, as a plain `TableColumn`
+ *           does. The fixed tool columns (expand, actions) carry none.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (UI contract, HeroUI v3 on web); ADR 0303 (decision 7); ADR 0313;
  *          data-collection plan (owner, 2026-10-29); WCAG 2.2 SC 1.3.1, 2.1.1, 2.5.7, 4.1.2, 4.1.3; owner decision 6 of
- *          STA-350 (thin wrappers).
+ *          STA-350 (thin wrappers); ADR 0537 (the hooks the line look selects); STA-3193.
  */
 import { Checkbox as HeroCheckbox, Table as HeroTable, cn as heroCn } from "@heroui/react";
 import {
@@ -47,6 +50,7 @@ import type { SortDescriptor } from "#contracts/types/sort-descriptor.type";
 import type { TableColumn } from "#contracts/types/table-column.type";
 import { COLLECTION_KEYS } from "#core/constants/collection-keys.constant";
 import { cellTextOf } from "#core/functions/cell-text-of.function";
+import { cellTypeOf } from "#core/functions/cell-type-of.function";
 import { keysOfSelection } from "#core/functions/keys-of-selection.function";
 import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { reorderItems } from "#core/functions/reorder-items.function";
@@ -313,6 +317,9 @@ export function Table<TItem extends CollectionItem = CollectionItem>({
     scrolling.length > 0 && scrolling.every((column) => column.width !== undefined)
       ? scrolling.at(-1)?.id
       : undefined;
+  // The value kind a body cell is marked with: none for a fixed tool column (expand, actions).
+  const cellTypeFor = (column: TableColumn) =>
+    fixedColumns?.includes(column.id) ? undefined : cellTypeOf(column);
   const isMovable = (id: string) => onColumnMove !== undefined && !fixedColumns?.includes(id);
 
   // The offset of each pinned column from its edge: the widths of the pinned columns before it (and the boxes).
@@ -677,6 +684,7 @@ export function Table<TItem extends CollectionItem = CollectionItem>({
                     >
                       {(column) => (
                         <HeroTable.Cell
+                          data-type={cellTypeFor(column)}
                           className={cn(
                             ALIGN_CLASS[column.align ?? "start"],
                             isVirtualized && VIRTUAL_CELL_CLASS[density],

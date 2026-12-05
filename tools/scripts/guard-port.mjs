@@ -11,7 +11,9 @@
  * Runtime: node
  * Governing contract: ADR 0293 (agent permission tiers and executor pushes); STA-449 (guard port).
  * Upstream: figentra/stackra `.agents/hooks`, written against 34cc99690f70381c77ea37e18d212ec0e9a30dbb, re-anchored
- *   for cc7d67f (the `runway-deploy` ask) and 6f8b9cc (the plan gate's fs and path imports). The target repo's
+ *   for cc7d67f (the `runway-deploy` ask), 6f8b9cc (the plan gate's fs and path imports) and ff9a1d009 (the agent
+ *   guard swap retired the plan gate, so `_rules.mjs` no longer imports `readFileSync` and `relative`: the port adds
+ *   `readFileSync` back for its own config check, beside `statSync`). The target repo's
  *   `.agents/hooks/README.md` records the SHA it was ported from, which this script prints.
  * The hunks: the owner's config (`.claude/settings*.json`, `.claude/agents`, `.agents/hooks`, OpenCode config,
  *   `.mcp.json`) and the Stackra checkout are never written, by a tool, the shell or git; `master` counts as main; no
@@ -743,12 +745,12 @@ ${REPO_ROW[repo]}`,
     ],
     // the engine: what the copy needs, the shell forms the port rules read, a named push refspec
     [
-      `import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";`,
-      `import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"; // port: statSync`,
+      `import { existsSync, readdirSync, realpathSync } from "node:fs";`,
+      `import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"; // port: readFileSync, statSync`,
     ],
     [
-      `import { basename, dirname, join, relative, resolve, sep } from "node:path";`,
-      `import { basename, dirname, join, normalize, relative, resolve, sep } from "node:path"; // port: normalize`,
+      `import { basename, dirname, join, resolve, sep } from "node:path";`,
+      `import { basename, dirname, join, normalize, resolve, sep } from "node:path"; // port: normalize`,
     ],
     [
       code`    else break;

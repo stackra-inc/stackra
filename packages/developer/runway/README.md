@@ -44,7 +44,7 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `.`         | `WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem` | the Worker deploy's version proof: the `x-stackra-version` header, the `/-/version` route, the override header and the check of one answer (STA-2786) |
 | `.`         | `withDeployLock`, `DeployLock`, `RunwayLockedError`                                                                                                         | one apply per environment at a time (ADR 0435)                                                                                                                         |
 | `.`         | `RunwayProvider`                                                                                                                                            | the provider port: plan, apply, verify, rollback and current (ADR 0352 d3)                                                                                             |
-| `.`         | `RunwayConfig`, `RunwayConfig$`                                                                                                                             | what the providers need beyond the runway: the Encore app id and tree, the mobile and docs folders (key `runway`)                                                      |
+| `.`         | `RunwayConfig`, `RunwayConfig$`                                                                                                                             | what the providers need beyond the runway: the engine's working tree, the mobile and docs folders (key `runway`)                                                        |
 | `./node`    | `EncoreCloudProviderDriver`, `EasProviderDriver`, `MintlifyProviderDriver`                                                                                  | the `encore-cloud`, `eas` and `mintlify` providers                                                                                                                     |
 | `./node`    | `runProgram`, `CommandRunner`                                                                                                                               | how a provider runs its CLI, with no shell                                                                                                                             |
 | `./node`    | `runMobileJob(request)`, `startWhiteLabelJob(request)` (the `white_label.build.requested.v1` starter), `whiteLabelVariantOf(event)`, `MobileJobRequest`, `MobileJobResult`                                                                                              | the mobile job: Expo config from `mobile`, capability stripping, EAS build                                                                                             |
@@ -112,6 +112,29 @@ import { readRunway } from "@stackra/runway/node";
 const root = readRunway("runway.yaml", "root");
 const issues = checkPlacement(root, ["commerce", "notifications"]); // [] when every member is placed
 ```
+
+## Root defaults, the hosting preset and `runway show`
+
+Runway's root defaults are one table, `RUNWAY_DEFAULTS`: each key has a level (`RunwayKeyLevel`, must have or
+recommended) and, where Runway has one, a default value. The loaders (`readRunway`, `readRunways`) lay the root file
+over it: a root that names no environment gets dev, preview, staging and production; a root that names some gets
+exactly those; a root with no `environments` key gets none, so the schema still refuses it. The one-line `hosting`
+preset (`HostingPreset`; `compose`, self-hosting on one Docker host, when absent) gives each deployed environment that
+writes no `destinations` block its services destination. A value the file writes always wins, so a root that writes
+every default out resolves exactly like one that writes `environments: {}`. The published `schema/root.json` carries
+the same values as its `default`s and marks every description "Must have:", "Recommended:" or "Optional:".
+
+Behaviour change in 0.34.0: a dev environment that omits them gets `lanes.portStep: 100` (it was 0) and reserves the
+gateway ports 4000 and 9400. To keep the old values, write `lanes: { portStep: 0 }` and keep members off 4000 and 9400,
+or set `infra.gateway.port` and `dashboard` to the ports in use.
+
+`stackra runway show [--resolved] [--member <name>] [--diff] [--json]` prints a runway file with each value's source
+(`built-in`, `preset`, `root` or `member`); `--diff` lists the keys written with the default value and the must-have
+and recommended keys still without one. `compareWithDefaults`, `resolveRootRunway`, `resolveMemberRunway` and
+`renderResolvedRunway` are the same steps as functions.
+
+The `providers.encore` block is removed in 0.34.0: a root that holds it is refused with `runway_engine_block_removed`
+(`ENGINE_BLOCK_REMOVED`) by every reader. Delete it.
 
 ## Surfaces, mobile apps and ops contributions
 
@@ -407,8 +430,8 @@ checkPorts(root, { console: consoleRunway }); // [] when every effective port ha
 
 ## The dev compose
 
-`environments.dev.infra` names what `stackra dev` runs beside the code. `gateway` and `postgres` are Encore's own
-(`encore run` starts them). Every other block is one container of the dev compose: `devComposeOf(input)` plans it from
+`environments.dev.infra` names what `stackra dev` runs beside the code. `gateway` and `postgres` are the engine's own
+(`stackra dev` starts them). Every other block is one container of the dev compose: `devComposeOf(input)` plans it from
 the block's `kind` (the block name when absent, `DEV_INFRA_KINDS`) or, for any other image, its own `containerPorts`.
 Each port is the host port, written in the runway so `checkPorts` sees it, moved by lane × `portStep` unless
 `perLane: false`; every container is published on 127.0.0.1 only and runs without a credential.
@@ -527,6 +550,7 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 | `runway rollback <sha> [--dry-run]`          | The same for an earlier commit; refuses the head of origin/main (ADR 0352)                                                                   | 0; 2 on the head         |
 | `runway status [env]`                        | What each GitHub environment runs, from GitHub's deployment records: commit, time, state                                                     | 0                        |
 | `runway validate`                            | Every runway file against its schema, the root's placement, its destinations and target blocks against the drivers (O8), a product's staging and production `region` and a ksa environment's GCP project (ADR 0524), service `requires`, a `config` block that sets a runtime-only field such as the running environment (STA-2844); deprecated fields and an unused AWS account opt-in warn | 0; 1 with each finding   |
+| `runway show [--resolved] [--member <m>] [--diff]` | A runway file with each value's source; `--resolved` applies the defaults and the hosting preset, `--diff` compares the root with the defaults. Read-only, names only | 0; 1 on a refused file |
 | `runway drift [env]`                         | Each Cloudflare Worker's live settings against what runway.yaml renders (read-only, `CLOUDFLARE_API_TOKEN_READ`)                            | 0; 1 when a Worker drifted |
 | `runway secrets sync <env> [--dry-run]` (alias `runway env sync`) | The member secrets of `env`, and the names each member's manifest declares (STA-2104), from the job's environment (the sops scope `products/<project>/<env>` that `.github/actions/secrets-decrypt` decrypted, ADR 0525) into the runtimes; a real sync runs only in a CI job its GitHub OIDC token proves. `--from-env` is accepted and ignored (deprecated) | 0                        |
 | `runway secrets decrypt --scope <s> [--dir <d>] [--names A,B]` | One figentra/secrets scope (ADR 0525), decrypted with the job's own Cloud KMS identity from the ciphertext `.github/actions/secrets-decrypt` downloads, masked and exported into `GITHUB_ENV`; names only on output, and it refuses to run without `GITHUB_ENV` | 0; throws on a bad scope, a missing name or a refused key |
@@ -537,8 +561,9 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 | `runway env orphans <env> [--dir <d>]` | CI only: warns on each name in `<env>`'s sops scope (its ciphertext file names under `<d>`, default `.secrets`) that no code declares; decrypts nothing | 0 |
 
 Approvals and "CI only" are proved by the job's GitHub OIDC token (`proveGithubJob`, audience `stackra-runway`), never
-by a flag or `GITHUB_ACTIONS`; a deploy job needs `permissions: id-token: write`. A destination is one of
-`encore-cloud`, `cloudflare-workers`, `eas` or `mintlify`; `validate` refuses any other (owner decision O8, 2026-11-04).
+by a flag or `GITHUB_ACTIONS`; a deploy job needs `permissions: id-token: write`. A destination is one with a driver
+(`cloudflare-workers`, `eas` or `mintlify`) or the planned self-hosted `compose`, which `validate` warns about until
+its driver ships; `validate` refuses any other (owner decision O8, 2026-11-04).
 A docs app ships through `mintlify` until its site moves to Fumadocs (ADR 0514). The self-hosted site is then
 `docs: cloudflare-workers`, with the docs app as a `targets.cloudflare-workers.members` entry of `kind: docs`.
 
@@ -555,23 +580,19 @@ target that verifies down: it rolls every target back, then throws one `RunwayDe
 ```ts
 import { buildConfig } from "@stackra/config";
 import { promote, RunwayConfig } from "@stackra/runway";
-import { EasProviderDriver, EncoreCloudProviderDriver, readRunway } from "@stackra/runway/node";
+import { EasProviderDriver, MintlifyProviderDriver, readRunway } from "@stackra/runway/node";
 
 const root = readRunway("runway.yaml", "root");
-const config = buildConfig(RunwayConfig, { values: { encoreApp: "acme" } });
-const providers = [new EncoreCloudProviderDriver(config), new EasProviderDriver(config)];
+const config = buildConfig(RunwayConfig, { env: process.env });
+const providers = [new EasProviderDriver(config), new MintlifyProviderDriver(config)];
 const results = await promote(root, "staging", "production", providers); // one record per target
 ```
 
 | Provider       | apply                                                                                                            | verify                                                                | rollback                           |
 | -------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
-| `encore-cloud` | `git push encore://<app> <sha>:refs/heads/<branch>` (`encore.branch`)                                            | the branch holds the commit, then `GET <encore.origin>/readyz` is 200 | force-push the earlier commit      |
 | `eas`          | `eas build --profile <channel>` or `eas update --channel` (`targets.eas`)                                        | build status, or the group                                            | republish the earlier group        |
 | `mintlify`     | `stackra build` and `stackra lint`, then `.stackra/site` force-pushed as one commit to `targets.mintlify.branch` | the branch's `Source:` trailer is the SHA                             | refused: promote the last good SHA |
 | `cloudflare-workers` | per member: build, D1 migrations, `wrangler versions upload`, staged at 0%, smoked, then moved in its `rollout` steps with a smoke after each | the commit from `wrangler deployments list`, then the smoke against the recorded version | `wrangler rollback <recorded version>` |
-
-The `encore-cloud` verify reads `/readyz` (@stackra/app's readiness route, every bound `HealthIndicator`) when the
-environment's `encore` block, or its region's, names an `origin`; without one it checks the branch only.
 
 The `cloudflare-workers` provider (`CloudflareWorkersProviderDriver`, `./node`) never smokes a version Cloudflare
 would not route to. A version override (`Cloudflare-Workers-Version-Overrides`) is honoured only for a version in the

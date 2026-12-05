@@ -191,7 +191,7 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   resource only through `encoreNameOf(manifest, kind, subject)`; the derived formula is `defaultEncoreName` and nothing
   else spells one. A service converted from an existing Encore app adopts that app's names in `defineService({ encore })`
   (and `paths.prefix`, the root of its derived routes in place of `/<area>`); an adopted key that names no resource is
-  refused (`encore_name_unknown`), never ignored. A new Encore emitter adds its subjects to `encoreResourcesOf` and
+  refused (`runtime_name_unknown`), never ignored. A new Encore emitter adds its subjects to `encoreResourcesOf` and
   names through `encoreNameOf`.
 - Encore cache, secrets and buckets (STA-2935): `emitEncoreCache` (`cache.ts`: one `CacheCluster` and the
   `cache.entries` / `cache.sets` keyspaces, handed to `provideEncoreCache`; the cluster takes the policy its manifest
@@ -362,15 +362,17 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
   `./.stackra/tsdown.config` is kept), and `tool_reason_missing` for a root `*.extend.ts` outside the closed set
   (vite, expo, metro, desktop, pwa) or without a `Reason:` header. Owned-key changes in a hatch are not checked: gen
   does not apply hatches yet. Keep `KIND_FILES` in step with `KIND_BASES` and the coding-standard lint table.
-- `encoreApp` (STA-1322): a service's full run writes `.stackra/encore/encore.app` from the root runway's
-  `providers.encore.app`, refused as `encore_app_missing` without it (never a default id); an `encore.app` at the member
-  or repository root is `encore_app_stray`. The root runway is read by a block-YAML lookup because gen does not depend
-  on `@stackra/runway`; move to `readRunway` once it does. A member below an `encore.app` that sits between it and the
+- `encoreApp` (STA-1322, V13): a service's full run writes `encore.app` at the member root with an empty id and reads
+  nothing from the root runway; a root runway that still has the `providers.encore` block (removed in 0.34.0, empty or
+  filled) is refused as `runway_engine_block_removed` (`RUNWAY_ENGINE_BLOCK_REMOVED`, the same text as
+  `@stackra/runway`'s `ENGINE_BLOCK_REMOVED`, which validate and the dev pre-flight print); an `encore.app` at the repository root is `service_app_stray` (`encore_app_stray` before
+  0.34.0; refusal text names no runtime vendor). The block's presence is found by a block-YAML lookup because gen does
+  not depend on `@stackra/runway`; move to `readRunway` once it does. A member below an `encore.app` that sits between it and the
   repository root is a service of that existing app (STA-2932): no `encore.app`, the app's tsconfig `paths` block
-  (`encoreHostPaths`, `emitEncoreHostPaths`; `encore_host_tsconfig`), its Encore output committed
+  (`encoreHostPaths`, `emitEncoreHostPaths`; `host_app_tsconfig`), its Encore output committed
   (`ENCORE_HOST_COMMITTED`, so `--check` reports a missing file there), a leftover in `stackra-encore/` deleted, an
-  authored member `encore.app` refused (`encore_app_nested`), a runtime dependency the app's package.json leaves out
-  refused (`encore_host_dependency_missing`), and git ignoring the output warned (`encore_output_ignored`). Every
+  authored member `encore.app` refused (`service_app_nested`), a runtime dependency the app's package.json leaves out
+  refused (`host_app_dependency_missing`), and git ignoring the output warned (`runtime_output_ignored`). Every
   app-wide Encore name a service emits carries its member key (service, database, topics, queues, the
   `memberCronJobId` CronJobs and the `schedulesCronJobId` tick); keep it so for any new Encore resource. HTTP paths
   are app-wide as well and are not prefixed: two members hosting a package with routes collide in Encore's parser. Keep the walk in `encoreHostMembers` in step with what `readMemberFacts` calls a service.

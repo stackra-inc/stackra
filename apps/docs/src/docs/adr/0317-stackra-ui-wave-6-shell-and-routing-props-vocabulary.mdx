@@ -1,6 +1,6 @@
 ---
 title: "0317 — @stackra/ui wave 6: the shell and routing props vocabulary, and @stackra/navigation"
-description: "Accepted · 2026-10-24 · amended 2026-10-28"
+description: "Accepted · 2026-10-24 · amended 2026-10-28, 2026-12-03"
 ---
 
 <Note>
@@ -153,6 +153,32 @@ Owner-approved on 2026-10-28 (STA-1371). Decisions 1 to 9 are unchanged; these r
    table) and `hiddenColumns`. `ColumnChooser` (`columns`, `hiddenColumns`, `onHiddenColumnsChange`) and `SavedViews`
    (`views`, `query`, `onQueryChange`, `facetFilterId`, `facets` of `FacetOption`, `onSaveView`) sit above it; the
    active view is the one whose query equals the current one.
+
+## Amendment 2026-12-03: the web TabBar is a floating pill
+
+Owner-approved on 2026-12-03 (STA-3125). On 2026-12-03 the owner wrote, about the phone app's bar: "for the
+mobile app navigation bar, it should be liquid glass and it should be pilled". The same day the owner accepted the
+lead session's recommendation that the library's web `TabBar` become a floating pill too, and confirmed the design at
+the approval of STA-3125. Decisions 1 to 6, 8 and 9 are unchanged; decision 7 is read with these
+rows.
+
+1. **`TabBar` has a web form.** Decision 7 said it had none. The web `TabBar`, built under STA-1371 at the owner's
+   request of 2026-10-29, takes the shared `TabBarContractProps` and lists the first five `items` below `md`, where
+   the Sidebar's column is gone; from `md` up it is hidden.
+2. **The web `TabBar` floats as a pill by default.** `variant` (`TabBarVariant`: `floating`, the default, or
+   `docked`) is web only, as `position` is; the native `TabBar` takes no `variant`, and its page says so. `floating`
+   is a fully rounded capsule (`--radius-pill`) 62 px high that hugs its tabs, clears the side edges by at least
+   20 px and the bottom by the larger of 20 px and the bottom safe-area inset less 14 px. The current tab sits on an
+   `accent-soft` lozenge 54 px high, in `accent-soft-foreground`, and every tab stays at least 56 px high. `docked`
+   is the earlier full-width bar.
+3. **The material is unchanged.** Both looks ask for the `tab-bar` role
+   ([0501](/adr/0501-tokens-v2-one-theme-schema-drives-every-visual-value-on-web-and-native) section 9). The Stackra
+   theme stays `studio` and `solid` ([0320](/adr/0320-stackra-brand-glass-material-and-the-showcase-stage)
+   decision 8), so its pill is opaque until a theme or an app chooses a glass material. Tab labels are
+   `foreground`, never `muted`, because the role draws the glass level (0320 decision 4).
+4. **A fixed bar clears its own space.** A `fixed` `TabBar` draws an empty, hidden block of its height and offset
+   below `md`, so a page that scrolls the document ends above it; a page that scrolls inside its own container pads
+   itself.
 
 ## Supersedes and sources
 

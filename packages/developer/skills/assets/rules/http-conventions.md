@@ -1,15 +1,15 @@
 ---
 title: HTTP Conventions
 always: true
-description: HTTP API conventions for Stackra services (authored as action and query classes; endpoints derived by convention; Encore is generated)
+description: HTTP API conventions for Stackra services (authored as action and query classes; endpoints derived by convention; the runtime code is generated)
 ---
 
 # HTTP Conventions
 
-Services are plain TypeScript. You never write `encore.dev`, `api()` or `encore.service.ts` in a service: behaviour is
-an action or a query class (ADR 0098 as amended by 0294), and `stackra gen` emits the Encore `api()` adapters into the
-gitignored `.stackra/encore/` (ADR 0091, 0124). The rules below are what the generated endpoints must satisfy, so they
-shape how you author actions.
+Services are plain TypeScript. You never write the runtime's own imports, `api()` or a runtime service file in a
+service: behaviour is an action or a query class (ADR 0098 as amended by 0294), and `stackra gen` emits the runtime's
+`api()` adapters into the gitignored `.stackra/` folder (ADR 0091, 0124). The rules below are what the generated
+endpoints must satisfy, so they shape how you author actions.
 
 The programming model v3 (ADR 0294) is what `@stackra/actions` and gen implement (shipped since 0.3.0); the package
 docs win where they differ. Core's own `services/example` and `services/health` keep the older shape until STA-344.
@@ -45,7 +45,7 @@ class (ADR 0308).
 | Any other query name                   | `GET /xs/<name-kebab>`      |
 
 `endpoint: { method, path }` overrides the route and `endpoint: false` removes it. An action whose actors include
-no user, agent or anonymous caller gets no public endpoint; an anonymous-only one is public (`auth: false`, STA-2578). Each path parameter (`:xId`) is a field of the input, which Encore
+no user, agent or anonymous caller gets no public endpoint; an anonymous-only one is public (`auth: false`, STA-2578). Each path parameter (`:xId`) is a field of the input, which the runtime
 binds it from, or gen refuses the call (`endpoint_param_unbound`).
 
 ```typescript
@@ -165,7 +165,7 @@ Never build HTTP responses by hand and never import `APIError` in a service.
 
 ## Enforcement
 
-- `stackra validate --repository` (`checkService`) refuses Encore files in a service (ADR 0124)
+- `stackra validate --repository` (`checkService`) refuses runtime files in a service (ADR 0124)
 - gen (`checkCallShape`, STA-340) refuses a query above L1 (`query_above_l1`), a precondition on a query
   (`query_precondition`), `cache` on an action (`action_cache`), an L3 or L4 action a user can call without `stepUp`
   (`step_up_missing`) and a client write with no `idempotency` (`idempotency_missing`)
@@ -175,7 +175,7 @@ Never build HTTP responses by hand and never import `APIError` in a service.
 ## See Also
 
 - Constitution: http-and-events
-- ADR-0091, ADR-0124: Encore is generated into `.stackra/encore`
+- ADR-0091, ADR-0124: the runtime code is generated into `.stackra/`
 - ADR-0294: programming model v3 (kinds, endpoint convention, derived identities); ADR-0098: actions are the unit
 - ADR-0010: Services are independent members
 - ADR-0082 (API areas and auth), ADR-0237 (generated gateway), ADR-0140 (error envelope), ADR-0141 (event names)

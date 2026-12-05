@@ -2,10 +2,14 @@
  * Stackra file contract:
  * Purpose: unit tests of `runProcess`: piped output reaches the io, the exit code is returned, arguments are not
  *          shell-parsed, a missing program resolves 127, `node_modules/.bin` above the directory is on `PATH`, and a
- *          process past its `timeoutMs` is stopped and resolves 124 while one that ends first keeps its code.
+ *          process past its `timeoutMs` is stopped and resolves 124 while one that ends first keeps its code; a
+ *          labelled run's messages name the label and never the program (A48 step B); a filtered run's two streams
+ *          pass the filter line by line, also when the io inherits the terminal, and the service runtime's recorded
+ *          start of a real run (recorded 2026-12-04) leaves its progress lines, Stackra's API line and the logs
+ *          (A48 step C, review L4).
  * Boundary: test only; starts `node` and throwaway scripts in the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5).
+ * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); plan item A48 (2026-12-04 amendment).
  */
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +19,9 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { captureIo } from "#node/functions/capture-io.function";
 import { runProcess } from "#node/functions/run-process.function";
+import { runtimeBannerFilter } from "#node/functions/runtime-banner-filter.function";
+import { RUNTIME_BANNER } from "#node/functions/__tests__/runtime-banner.fixture";
+import { RUNTIME_LOGS } from "#node/functions/__tests__/runtime-logs.fixture";
 
 let root: string;
 
@@ -84,6 +91,48 @@ describe("runProcess", () => {
       127,
     );
     expect(output()).toContain("cannot start stackra-no-such-tool");
+  });
+
+  it("names a labelled run by its label, never by the program it starts", async () => {
+    const { io, output } = captureIo();
+    expect(
+      await runProcess(
+        { command: "stackra-no-such-tool", args: [], cwd: root, label: "the service runtime" },
+        io,
+      ),
+    ).toBe(127);
+    expect(output()).toBe(
+      "stackra: cannot start the service runtime: ENOENT (run stackra doctor)\n",
+    );
+  });
+
+  it("passes both streams of a filtered run through the filter, line by line", async () => {
+    const script = join(root, "banner.cjs");
+    // The banner on stderr, the logs on stdout, as two independent streams; each ends without a line ending.
+    writeFileSync(
+      script,
+      `process.stderr.write(${JSON.stringify(RUNTIME_BANNER)});\nprocess.stdout.write(${JSON.stringify(RUNTIME_LOGS)});\n`,
+    );
+    const err: string[] = [];
+    const out: string[] = [];
+    const io = { out: (text: string) => out.push(text), err: (text: string) => err.push(text) };
+    for (const inherit of [false, true]) {
+      err.length = 0;
+      out.length = 0;
+      expect(
+        await runProcess(
+          { command: process.execPath, args: [script], cwd: root, filter: runtimeBannerFilter },
+          { ...io, inherit },
+        ),
+      ).toBe(0);
+      // The recorded progress lines come under Stackra's name; the banner becomes Stackra's one API line.
+      expect(err.join("")).toMatch(
+        /^stackra dev: Building service runtime application graph\.\.\.\n/,
+      );
+      expect(err.join("")).toContain("stackra dev: the API is running at http://127.0.0.1:4987\n");
+      expect(err.join("")).not.toMatch(/encore/i);
+      expect(out.join("")).toBe(RUNTIME_LOGS);
+    }
   });
 
   it.skipIf(process.platform === "win32")(

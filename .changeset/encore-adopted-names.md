@@ -11,6 +11,6 @@ adopts the names an existing Encore app already uses and `paths.prefix`, the roo
 `/<area>`; `encore` must be written inline (a reference such as `encore: NAMES` is refused, never dropped), and a
 `defineService` argument that is not static data (a shorthand `{ encore }`, a spread, a reference) or an adopted name
 written as a reference is refused rather than read as no names; unknown
-keys, names Encore refuses and collisions are refused (`encore_name_unknown`,
-`encore_name_invalid`, `encore_name_collision`). Every Encore emitter names a resource through the new `encoreNameOf`,
+keys, names Encore refuses and collisions are refused (`runtime_name_unknown`,
+`runtime_name_invalid`, `runtime_name_collision`). Every Encore emitter names a resource through the new `encoreNameOf`,
 so derived names are unchanged; regenerate a service's manifest once to record its section.

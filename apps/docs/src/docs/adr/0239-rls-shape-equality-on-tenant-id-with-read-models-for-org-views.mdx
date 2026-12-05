@@ -221,16 +221,30 @@ Each answer was decided 2026-11-07 (leader, under owner decision 12).
 Besides the isolation driver, these files are allowed system readers. They read the tree only through the `ScopeTree`
 port, to resolve placement, ancestry and `tenantOf`:
 
-| File                                                                                        | Reads the tree for                       |
-| ------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `packages/security/tenancy/src/core/drivers/region-guard.driver.ts`                         | the call's tenant, for its region        |
-| `packages/security/tenancy/src/core/drivers/tenancy-cron-scopes.driver.ts`                  | the nodes a per-scope cron runs in       |
-| `packages/security/tenancy/src/core/drivers/tenant-placement-connection-resolver.driver.ts` | the tenant's database placement          |
-| `packages/security/tenancy/src/core/drivers/tenant-scope-ownership.driver.ts`               | whether a scope is in the actor's tenant |
-| `packages/security/tenancy/src/core/drivers/tenant-scope-resolver.driver.ts`                | the requested scope's node               |
-| `packages/security/tenancy/src/core/functions/tenant-of.function.ts`                        | a scope's tenant (`tenantOf`)            |
-| `packages/security/iam/src/core/drivers/iam-access-control.driver.ts`                       | a grant's node and its ancestors         |
-| `packages/security/identity/src/node/actions/bootstrap-operator.action.ts`                  | the platform node (the exception below)  |
+| File                                                                                        | Reads the tree for                                        |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `packages/security/tenancy/src/core/drivers/region-guard.driver.ts`                         | the call's tenant, for its region                         |
+| `packages/security/tenancy/src/core/drivers/tenancy-cron-scopes.driver.ts`                  | the nodes a per-scope cron runs in                        |
+| `packages/security/tenancy/src/core/drivers/tenant-placement-connection-resolver.driver.ts` | the tenant's database placement                           |
+| `packages/security/tenancy/src/core/drivers/tenant-scope-ownership.driver.ts`               | whether a scope is in the actor's tenant                  |
+| `packages/security/tenancy/src/core/drivers/tenant-scope-resolver.driver.ts`                | the requested scope's node                                |
+| `packages/security/tenancy/src/core/functions/tenant-of.function.ts`                        | a scope's tenant (`tenantOf`)                             |
+| `packages/security/iam/src/core/drivers/iam-access-control.driver.ts`                       | a grant's node and its ancestors                          |
+| `packages/security/iam/src/core/functions/seed-dev-owner.function.ts`                       | the scope root's node, by path, in the dev-only boot seed |
+| `packages/security/identity/src/node/actions/bootstrap-operator.action.ts`                  | the platform node (the exception below)                   |
+| `packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts`                   | nothing: names the port so generated wiring binds it      |
+| `packages/developer/gen/src/core/functions/system-driver-defaults.function.ts`              | nothing: names the port to pick its `postgres` driver     |
+| `packages/runtime/app/src/server/functions/resolve-caller-scope.function.ts`                | nothing itself: hands the port to `resolveRequestScope`   |
+
+The `seed-dev-owner` row and gen's two rows were reviewed and added on 2026-12-04 (STA-3274; the files came with
+STA-2810). `seedDevOwner` reads one node, the scope root by its path, only in the generated boot under
+`stackra dev`, to seed the dev user's owner grant; it reads no tenant's nodes. gen's two files name the port only so
+the generated wiring binds its `postgres` driver; they read no node.
+
+The `resolve-caller-scope` row was added on 2026-12-05 (STA-3274, ADR 0327's amendment of that date). The file reads
+no node itself: it hands the bound port to `@stackra/scope`'s `resolveRequestScope`, which reads, through the port, the
+nodes the resolver chain asks for inside a session over the caller's grants, and the caller's own verified scope node
+by its id, in a rolled-back session over the root label. It reads no tenant's rows.
 
 The rules:
 

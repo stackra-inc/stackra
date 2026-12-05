@@ -19,6 +19,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { compileClassComponents } from "@stackra/gen/node";
 import type { Finding } from "@stackra/repo-checks/node";
 
+import { NOT_INSTALLED_OUTCOME } from "#node/constants/not-installed-outcome.constant";
 import { exitFinding } from "#node/functions/exit-finding.function";
 import { hookDiagnosticFinding } from "#node/functions/hook-diagnostic-finding.function";
 import { isHooksTarget } from "#node/functions/is-hooks-target.function";
@@ -81,7 +82,7 @@ export const HOOKS_PHASE: CheckPhase = {
       writeFileSync(config, CONFIG);
       // run from the repository root so the repository's oxlint is found; the folder is passed absolute
       const output = await runCaptured("oxlint", ["-c", config, "-f", "json", temp], root);
-      if (output === undefined) return { findings: [], skipped: "not installed" };
+      if (output === undefined) return NOT_INSTALLED_OUTCOME;
       let diagnostics: readonly HookDiagnostic[];
       try {
         diagnostics =

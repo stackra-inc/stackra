@@ -3,7 +3,9 @@
  * Purpose: `runDevSurface(context)`, the run of `stackra dev --surface <surface>` at the product root: read the
  *          surface from the root runway, plan the shell and API, run `stackra gen` (which writes the surface's
  *          bundle-mode Vite config), write the `DevSurface` descriptor beside that config, then start Vite, or with
- *          `--os` the local shell's own Vite, which serves the product packages from source, and wait for them.
+ *          `--os` the local shell's own Vite, which serves the product packages from source, and wait for them. A
+ *          Stackra line (`stackra/console@0`) is built from gen's bundle and served by the CLI with the one-time
+ *          sign-in (`serveStackraLine`).
  * Boundary: the CLI parses, plans and starts processes; the import map, hot reload and API proxy are the bundle-mode
  *           Vite config's work (gen and `@stackra/vite-plugin`, stackra-04). A gen refusal is reported and dev goes on
  *           (`runDevGen`); another gen failure or a missing surface config stops before any process starts and exits 1.
@@ -18,6 +20,7 @@ import { DEV_SURFACE_FILES } from "#node/dev-surface/constants/dev-surface-files
 import { planDevSurface } from "#node/dev-surface/functions/plan-dev-surface.function";
 import { readSurface } from "#node/dev-surface/functions/read-surface.function";
 import { runDevGen } from "#node/dev-surface/functions/run-dev-gen.function";
+import { serveStackraLine } from "#node/dev-surface/functions/serve-stackra-line.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { runProcess } from "#node/functions/run-process.function";
 import type { CliContext } from "#node/types/cli-context.type";
@@ -61,6 +64,8 @@ export async function runDevSurface(
   });
 
   if (gen && !(await runDevGen(context))) return 1;
+  // A Stackra line: the CLI builds and serves it itself (ADR 0515 decision 4); no Vite process, no descriptor file.
+  if (descriptor.line !== undefined) return serveStackraLine(context, surface, descriptor);
   // A local shell serves the packages itself; only a published shell needs gen's bundle-mode Vite config.
   if (!descriptor.shell.local && !existsSync(join(cwd, DEV_SURFACE_FILES.viteConfig(surface)))) {
     io.err(

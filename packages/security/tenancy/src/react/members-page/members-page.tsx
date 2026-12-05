@@ -315,7 +315,9 @@ export function MembersPage({
         <Modal.Header>
           <Modal.Title>{labels.inviteTitle}</Modal.Title>
         </Modal.Header>
-        <Form onSubmit={(event) => void invite(event)}>
+        {/* Native on purpose: `invite` does not check the email itself, so the browser's required and email checks
+            stop an empty or malformed invite. Remove when the page validates through ARIA. */}
+        <Form validationBehavior="native" onSubmit={(event) => void invite(event)}>
           <Modal.Body className="flex flex-col gap-4">
             {inviteFailure !== null && <Alert tone="danger" title={inviteFailure} />}
             <TextField

@@ -8,9 +8,12 @@
  *           its `static ids`); `again` runs every one. A seeder the wiring binds gets its injected services, an unwired
  *           one is built without arguments (the STA-1698 rule). A failing seeder rolls back with its ledger row, the
  *           runner stops there, and the error names it; the seeders before it stay applied. No tenant is opened: a
- *           tenant-owned write is refused by row-level security until seeding runs inside `CallIsolation`.
+ *           tenant-owned write is refused by row-level security until seeding runs inside `CallIsolation`. `onSeeder`
+ *           hears each seeder's outcome as it happens (the boot seeding of `stackra dev` prints a line per seeder);
+ *           it is called after a seeder's transaction commits, or at its skip, never for the one that failed.
  * Runtime: node
- * Governing contract: ADR 0190 (profiles); ADR 0325 (decision 7: seeds are resumable and tested); STA-1698; STA-1709.
+ * Governing contract: ADR 0190 (profiles); ADR 0325 (decision 7: seeds are resumable and tested); STA-1698; STA-1709;
+ *                     the loop 1 amendment of 2026-12-04 (A7, V7: the same runner at boot in `dev`).
  */
 import { createHash } from "node:crypto";
 
@@ -45,6 +48,7 @@ export async function runSeeders(options: {
   readonly ranBy: string;
   readonly module?: string | undefined;
   readonly again?: boolean | undefined;
+  readonly onSeeder?: ((key: string, outcome: "ran" | "skipped") => void) | undefined;
 }): Promise<{ readonly ran: readonly string[]; readonly skipped: readonly string[] }> {
   const folders = FOLDERS[options.profile];
   if (folders === undefined)
@@ -65,6 +69,7 @@ export async function runSeeders(options: {
     const checksum = createHash("sha256").update(entry.type.toString()).digest("hex");
     if (options.again !== true && applied.get(entry.key) === checksum) {
       skipped.push(entry.key);
+      options.onSeeder?.(entry.key, "skipped");
       continue;
     }
     const seeder = seederOf(options.container, entry.type, entry.deps);
@@ -85,6 +90,8 @@ export async function runSeeders(options: {
       );
     }
     ran.push(entry.key);
+    // After the commit, so a line never claims a seeder whose transaction then rolled back.
+    options.onSeeder?.(entry.key, "ran");
   }
   return { ran, skipped };
 }

@@ -4,10 +4,12 @@
  *          HeroUI's physical one from React Aria's direction, `label` to screen-reader text with the visible content
  *          hidden, or the whole badge hidden without it), lets presses through to the anchor, and passes every other
  *          HeroUI prop through unchanged.
- * Boundary: no styling of its own beyond `pointer-events-none`; the look is HeroUI's, themed by `@stackra/tokens`.
+ * Boundary: no styling of its own beyond `pointer-events-none`; the look is HeroUI's, themed by `@stackra/tokens`. A
+ *           badge that draws no visible content (no children, a boolean or an empty string: a dot, whether labelled or silent; `0` is not one) also carries
+ *           `data-dot` for a theme to select; one with text, a number or an element carries nothing.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0165 (HeroUI v3 on web); ADR 0304; ADR 0060; owner decision 6 of
- *          STA-350 (thin wrappers).
+ *          STA-350 (thin wrappers); ADR 0537 (the hooks the line look selects); STA-3193.
  */
 /* oxlint-disable react/only-export-components -- the compound is Object.assign(Root, parts), so the export is the
    root function, which React Refresh takes as a component; the boundary holds (rule-gap B-6). */
@@ -33,12 +35,16 @@ function BadgeRoot({
   const { direction } = useLocale();
   // With a label the visible content is hidden and the label is read in its place; without one the badge is silent.
   const hidesContent = label ? true : undefined;
+  // No visible content (nothing, a boolean or an empty string) is a dot, which a theme draws square. `0` is a number
+  // and shows, so it is not one. Only the marker is decided here; the content branches below are as they were.
+  const isDot = children == null || typeof children === "boolean" || children === "";
   return (
     <HeroBadge
       {...rest}
       {...omitUndefined({ color: tone, variant, size })}
       placement={physicalPlacementOf(placement, direction)}
       {...(label ? {} : { "aria-hidden": true })}
+      {...(isDot ? { "data-dot": "" } : {})}
       // A badge overlaps its anchor's corner, so a press on it must reach the anchor.
       className={cn("pointer-events-none", className) ?? ""}
     >

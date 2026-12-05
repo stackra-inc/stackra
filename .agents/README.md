@@ -11,11 +11,9 @@ projection ([ADR 0016](../apps/docs/src/docs/adr/0016-agents-source-of-truth.mdx
 | [`hooks/`](hooks)         | the guard, hint and context hooks                             | symlinked into `.claude/hooks/`                                          |
 | [`skills/`](skills)       | invocable skills (`<name>/SKILL.md`)                          | symlinked into `.claude/skills/`; OpenCode reads `.agents/skills` itself |
 | [`reference/`](reference) | fenced upstream material (the Encore skills, ADR 0258)        | not projected; read on purpose by `compiler-engineer`                    |
-| [`specs/`](specs)         | specs, one `sta-<n>-<slug>/` folder per Linear issue          | read in place; held to their stage by `stackra spec gate ci`             |
-| [`templates/`](templates) | the spec, plan and tasks templates                            | symlinked into `.claude/templates/` and `.opencode/templates/`           |
-| `agents.yaml`             | the tracker key scheme, the specs folder and the rule set     | read by `stackra spec gate` and `stackra spec trace`                     |
-| `quality-words.yaml`      | the vague words a spec's FR, NFR and AC lines may not use     | read by `stackra spec gate` (FR-29)                                      |
-| `constitution.md`         | the constitution, rendered from the docs laws                 | written by `stackra constitution`; read by the `flow-*` skills           |
+| [`templates/`](templates) | the plan template                                             | symlinked into `.claude/templates/` and `.opencode/templates/`           |
+| `agents.yaml`             | the repository template (and the retired tracker and specs keys) | read by the layout check in `stackra validate --repository`           |
+| `constitution.md`         | the constitution, rendered from the docs laws                 | written by `stackra constitution`; read by agents on demand              |
 | `models.yaml`             | which model each assistant runs for each agent tier           | read by `stackra agents sync`                                            |
 | `routing.yaml`            | task type → executor, model and agent; the daily OpenCode cap | read by `pnpm delegate` and `pnpm ai:spend`                              |
 
@@ -23,7 +21,7 @@ A folder's `README.md` is documentation and is never projected.
 
 ## Generated, not hand-edited
 
-Generated files open with a provenance marker. `stackra agents check` (and `stackra spec gate ci`, part of
+Generated files open with a provenance marker. `stackra agents check` (part of
 `pnpm validate`) fails on drift or on a hand-edited projection rather than silently overwriting it; `pnpm agents:sync`
 repairs it. The sync also writes `CLAUDE.md` (it imports `AGENTS.md`), renders `.mcp.yaml` into the gitignored local
 `.mcp.json` (on install outside CI; the check compares it only if present) and, where the folders exist, Cursor's

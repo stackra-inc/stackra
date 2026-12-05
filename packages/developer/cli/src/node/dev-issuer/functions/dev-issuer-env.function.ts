@@ -16,21 +16,12 @@
  *                     STA-2795; STA-2844; STA-2810.
  */
 import { DEV_ISSUER } from "@stackra/app";
-import { ConfigInvalidError, ENVIRONMENT_VARIABLE, readEnvironment } from "@stackra/config";
+import { ENVIRONMENT_VARIABLE } from "@stackra/config";
 
 import { ensureDevIssuer } from "#node/dev-issuer/functions/ensure-dev-issuer.function";
+import { readsAsDev } from "#node/dev-issuer/functions/reads-as-dev.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import type { Member } from "#node/types/member.type";
-
-/** Whether the one reader answers `dev` for `env`; a refused variable is not `dev`. */
-function readsAsDev(env: Readonly<Record<string, string | undefined>>): boolean {
-  try {
-    return readEnvironment(env) === DEV_ISSUER.environment;
-  } catch (error) {
-    if (error instanceof ConfigInvalidError) return false;
-    throw error;
-  }
-}
 
 /**
  * The dev sign-in variables of the member at `memberRoot`.

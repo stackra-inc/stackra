@@ -5,9 +5,10 @@
  *          compaction, plus the repo state.
  * Boundary: reads git state and prints context; never blocks and writes nothing.
  * Runtime: node (agent hook)
- * Governing contract: ADR 0016 (agents source of truth); ADR 0002 (2026-10-27 amendment, docs paths).
+ * Governing contract: ADR 0016 (agents source of truth); ADR 0002 (2026-10-27 amendment, docs paths); STA-3268 (no
+ *                     Linear digest and no OpenCode spend line at session start: neither runs an agent-writable script).
  */
-import { execFileSync, execSync } from "node:child_process";
+import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readStdin, context } from "./_io.mjs";
 
@@ -42,47 +43,10 @@ const lines = [
 ];
 if (dirty) lines.push("Working tree:", dirty);
 
-// Best-effort: today's OpenCode spend against the cap; any failure (no opencode, slow stats) just omits the line.
-try {
-  const { costOf, evaluate, fetchStats, formatLine, loadBudget } =
-    await import("../../tools/scripts/ai-spend.mjs");
-  const budget = loadBudget(`${root}/.agents/routing.yaml`);
-  const today = costOf(fetchStats(0, { timeout: 4000 }));
-  lines.push(
-    formatLine(evaluate({ today, week: costOf(fetchStats(7, { timeout: 4000 })) }, budget)),
-  );
-} catch {
-  // best effort: the spend line is left out
-}
-
-// Best-effort: open Linear work (In Progress + owner steps). Offline, no vault login or no key → nothing, within ~3s.
-try {
-  const script = `${root}/tools/scripts/linear.mjs`;
-  const hasKey = process.env.LINEAR_AGENT_TOKEN || process.env.LINEAR_API_KEY;
-  const [cmd, args] = hasKey
-    ? [process.execPath, [script, "digest"]]
-    : [
-        "infisical",
-        [
-          "run",
-          "--env=dev",
-          "--path=/agents",
-          "--silent",
-          "--",
-          process.execPath,
-          script,
-          "digest",
-        ],
-      ];
-  const out = execFileSync(cmd, args, {
-    cwd: root,
-    timeout: 3000,
-    stdio: ["ignore", "pipe", "ignore"],
-  })
-    .toString()
-    .trim();
-  if (out) lines.push("Linear (pnpm linear start|review|done keeps it current):", out);
-} catch {
-  // best effort: the Linear lines are left out
-}
+// No OpenCode spend line: importing the agent-writable tools/scripts/ai-spend.mjs at every session start would run
+// code an agent can edit outside the guard, the same reason as the Linear digest below (STA-3268). `pnpm ai:spend`
+// still prints it on request.
+// No Linear digest: running the agent-writable tools/scripts/linear.mjs at every session start, with a Linear key in
+// the session, would run code an agent can edit outside the guard (review of the guard swap, L3). It was dormant
+// under Flow, so nothing is lost; `pnpm linear` still prints it on request.
 context("SessionStart", lines.join("\n"));

@@ -8,9 +8,13 @@
  *          UAE region (me-central-1) does not offer.
  * Boundary: pure; returns every failure instead of throwing, for `runway validate` to print. A runway without
  *           `product` (Stackra core) is not a product estate and is skipped; an environment it does not declare is too.
+ *           A self-hosted environment (every destination it names is planned, such as `compose`, as the default
+ *           hosting preset gives it) is placed by whoever runs the host, not by figentra/infra, so it needs no region
+ *           and no vendor account to validate (plan A42, owner ruling 2).
  * Runtime: isomorphic
- * Governing contract: ADR 0524; OS ADR 0001 (tenant regions); STA-2104.
+ * Governing contract: ADR 0524; OS ADR 0001 (tenant regions); STA-2104; plan A42.
  */
+import { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 import { RegionKey } from "#core/enums/region-key.enum";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import type { RootRunway } from "#core/types/root-runway.type";
@@ -21,6 +25,12 @@ const UNOFFERED_IN_ME = /^cache\.(?:t4g|m6g)\./;
 
 /** The environments a product must place in a region. */
 const PLACED = [RunwayEnvironment.Staging, RunwayEnvironment.Production] as const;
+
+/** Whether an environment ships only to self-hosted destinations (at least one, all planned such as `compose`). */
+function selfHosted(destinations: Readonly<Record<string, string>> | undefined): boolean {
+  const names = Object.values(destinations ?? {});
+  return names.length > 0 && names.every((name) => PLANNED_DESTINATIONS.includes(name));
+}
 
 /**
  * Every declared staging or production environment of a product runway that names no region.
@@ -34,7 +44,8 @@ export function checkEnvironmentRegion(root: RootRunway): RunwayIssue[] {
   const unplaced = PLACED.filter(
     (environment) =>
       root.environments[environment] !== undefined &&
-      root.environments[environment]?.region === undefined,
+      root.environments[environment]?.region === undefined &&
+      !selfHosted(root.environments[environment]?.destinations),
   ).map((environment) => ({
     path: `environments.${environment}.region`,
     message:

@@ -10,22 +10,29 @@
   "properties": {
     "$schema": {
       "type": "string",
-      "description": "The schema reference `stackra validate` reads (`@stackra/runway/schema/root.json`). Editors use the `# yaml-language-server: $schema=` comment instead.",
+      "description": "Optional: The schema reference `stackra validate` reads (`@stackra/runway/schema/root.json`). Editors use the `# yaml-language-server: $schema=` comment instead.",
       "examples": ["@stackra/runway/schema/root.json"]
     },
     "version": {
       "const": 3,
-      "description": "Runway format version. Version 3 moves placement and sizes into the root topology groups (ADR 0296)."
+      "description": "Must have: Runway format version. Version 3 moves placement and sizes into the root topology groups (ADR 0296)."
     },
     "project": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "Prefix for stacks (`<project>/staging`), images (`<project>-core`), Workers and tags.",
+      "description": "Must have: Prefix for stacks (`<project>/staging`), images (`<project>-core`), Workers and tags.",
       "examples": ["acme-platform"]
+    },
+    "hosting": {
+      "type": "string",
+      "enum": ["compose"],
+      "description": "Recommended: The hosting preset, one line (plan A42): where a deployed environment (preview, staging, production) that writes no `destinations` block sends its services. `compose` (the default when this key is absent, and the only preset today) is self-hosting on one Docker host. An environment with its own `destinations` keeps them. Runway also fills its built-in dev values (gateway port 4000, dashboard 9400, lane port step 100), so a root writes only what differs; `stackra runway show --resolved` prints the result with each value's source.",
+      "examples": ["compose"],
+      "default": "compose"
     },
     "product": {
       "type": "object",
-      "description": "The product this repository ships (ADR 0335 d2). A product with no `edition` is a base product; an edition names the base product it is made of and the range of released base versions it accepts.",
+      "description": "Recommended: The product this repository ships (ADR 0335 d2). A product with no `edition` is a base product; an edition names the base product it is made of and the range of released base versions it accepts.",
       "additionalProperties": false,
       "required": ["key"],
       "properties": {
@@ -59,7 +66,7 @@
     },
     "surfaces": {
       "type": "object",
-      "description": "The web surfaces the product ships into the OS (or base product) shells, by surface key: console, landing, till, portal and so on, each with its shell line, packages and hosts (ADR 0441 d3, ADR 0436). `ops` is the one OS ops console (D1): a product only contributes to it, declaratively. Runway builds and publishes the bundles and writes the platform `host:` rows.",
+      "description": "Optional: The web surfaces the product ships into the OS (or base product) shells, by surface key: console, landing, till, portal and so on, each with its shell line, packages and hosts (ADR 0441 d3, ADR 0436). `ops` is the one OS ops console (D1): a product only contributes to it, declaratively. Runway builds and publishes the bundles and writes the platform `host:` rows.",
       "properties": {
         "ops": {
           "type": "object",
@@ -97,7 +104,7 @@
     },
     "mobile": {
       "type": "object",
-      "description": "The mobile apps the product ships from the OS mobile template, by app key (staff, shopper, …): identity, capability flags, store accounts, the EAS project and the per-tenant white-label variants (ADR 0441 d3, ADR 0439).",
+      "description": "Optional: The mobile apps the product ships from the OS mobile template, by app key (staff, shopper, …): identity, capability flags, store accounts, the EAS project and the per-tenant white-label variants (ADR 0441 d3, ADR 0439).",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*$"
       },
@@ -107,7 +114,7 @@
     },
     "providers": {
       "type": "object",
-      "description": "Every account and vendor, named once. Values are public ids or `ref:<path>`; never a secret.",
+      "description": "Optional: Every account and vendor, named once. Values are public ids or `ref:<path>`; never a secret.",
       "$comment": "Typed for the providers whose shape the runway tools rely on; any other provider is an object of ids so a new vendor needs no schema change.",
       "properties": {
         "aws": {
@@ -211,14 +218,8 @@
           }
         },
         "encore": {
-          "type": "object",
-          "description": "Encore Cloud.",
-          "properties": {
-            "app": {
-              "type": "string",
-              "description": "Encore Cloud app id (public)."
-            }
-          }
+          "not": {},
+          "description": "Removed in Stackra 0.34.0: delete this block. A root runway that still holds it is refused."
         },
         "cloudflare": {
           "type": "object",
@@ -419,7 +420,7 @@
     },
     "regions": {
       "type": "object",
-      "description": "Every data region, named once: its cloud, cloud region, account or project, and jurisdiction (ADR 0354 d4). Environments list the regions they deploy to.",
+      "description": "Optional: Every data region, named once: its cloud, cloud region, account or project, and jurisdiction (ADR 0354 d4). Environments list the regions they deploy to.",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*$"
       },
@@ -438,17 +439,59 @@
     },
     "environments": {
       "type": "object",
-      "description": "Per-environment destinations, shared resources and member defaults. Exactly these four names in every tool (ADR 0170 DP5; `local` is `dev`).",
+      "description": "Must have: Per-environment destinations, shared resources and member defaults. Exactly these four names in every tool (ADR 0170 DP5; `local` is `dev`).",
       "propertyNames": {
         "$ref": "#/$defs/envName"
       },
       "additionalProperties": {
         "$ref": "#/$defs/environment"
+      },
+      "default": {
+        "dev": {
+          "infra": {
+            "gateway": {
+              "port": 4000,
+              "dashboard": 9400
+            }
+          },
+          "lanes": {
+            "portStep": 100
+          }
+        },
+        "preview": {
+          "destinations": {
+            "services": "compose"
+          },
+          "tier": "staging",
+          "deploy": {
+            "on": "pull-request"
+          },
+          "ttl": "7d",
+          "data": "synthetic"
+        },
+        "staging": {
+          "destinations": {
+            "services": "compose"
+          },
+          "tier": "staging",
+          "deploy": {
+            "on": "merge-to-main"
+          }
+        },
+        "production": {
+          "destinations": {
+            "services": "compose"
+          },
+          "tier": "launch",
+          "deploy": {
+            "on": "promote"
+          }
+        }
       }
     },
     "resources": {
       "type": "object",
-      "description": "Managed resources the product's runtime needs, by name, provisioned per environment in the product's account (ADR 0493).",
+      "description": "Optional: Managed resources the product's runtime needs, by name, provisioned per environment in the product's account (ADR 0493).",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*$"
       },
@@ -458,7 +501,7 @@
     },
     "workloads": {
       "type": "object",
-      "description": "Container workloads (ECS Fargate) for servers no managed option fits, by name (ADR 0493 d5).",
+      "description": "Optional: Container workloads (ECS Fargate) for servers no managed option fits, by name (ADR 0493 d5).",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9-]*$"
       },
@@ -468,11 +511,11 @@
     },
     "targets": {
       "type": "object",
-      "description": "Provider settings per destination, selected by `environments.<env>.destinations.*`. The destinations Runway knows are closed (a misspelt key fails); another destination name stays open. Each provider still checks its own settings.",
+      "description": "Optional: Provider settings per destination, selected by `environments.<env>.destinations.*`. The destinations Runway knows are closed (a misspelt key fails); another destination name stays open. Each provider still checks its own settings.",
       "properties": {
         "encore-cloud": {
           "type": "object",
-          "description": "Encore Cloud: the cloud of the linked account.",
+          "description": "The engine's managed cloud: the cloud of the linked account (kept for one internal host mode; not offered).",
           "additionalProperties": false,
           "properties": {
             "cloud": {
@@ -1051,16 +1094,16 @@
           "pattern": "^/"
         }
       },
-      "description": "The edge (ADR 0175). Closed: a misspelt key fails. infra-cloudflare reads it with its own defaults."
+      "description": "Optional: The edge (ADR 0175). Closed: a misspelt key fails. infra-cloudflare reads it with its own defaults."
     },
     "secrets": {
       "type": "object",
-      "description": "Secret defaults. Secret NAMES are declared by members (ADR 0168 d5, 0257); values live in figentra/secrets as sops files, scope `products/<project>/<env>` (ADR 0525).",
+      "description": "Optional: Secret defaults. Secret NAMES are declared by members (ADR 0168 d5, 0257); values live in figentra/secrets as sops files, scope `products/<project>/<env>` (ADR 0525).",
       "additionalProperties": false,
       "properties": {
         "sync": {
           "enum": ["on-deploy"],
-          "description": "When runway copies the values the deploy job decrypted (.github/actions/secrets-decrypt) into the runtimes (Encore, Workers, EAS, compose, Kubernetes)."
+          "description": "When runway copies the values the deploy job decrypted (.github/actions/secrets-decrypt) into the runtimes (the engine, Workers, EAS, compose, Kubernetes)."
         },
         "defaultPath": {
           "type": "string",
@@ -1239,7 +1282,7 @@
           }
         }
       },
-      "description": "The release policy. Closed: a misspelt key fails. Only `buildOrder` is read today."
+      "description": "Optional: The release policy. Closed: a misspelt key fails. Only `buildOrder` is read today."
     },
     "observability": {
       "type": "object",
@@ -1483,7 +1526,7 @@
           }
         }
       },
-      "description": "Observability (ADR 0184). Closed: a misspelt key fails. infra-observability reads it with its own defaults."
+      "description": "Optional: Observability (ADR 0184). Closed: a misspelt key fails. infra-observability reads it with its own defaults."
     }
   },
   "$defs": {
@@ -1563,7 +1606,6 @@
         "compose",
         "vite-dev",
         "expo-dev",
-        "encore-cloud",
         "aws-ecs",
         "helm",
         "cloudflare-workers",
@@ -1647,7 +1689,7 @@
         },
         "groups": {
           "type": "object",
-          "description": "Group name → its members and size. Each group is a process allocation inside the one generated Encore app (ADR 0296 d3).",
+          "description": "Group name → its members and size. Each group is a process allocation inside the one generated engine app (ADR 0296 d3).",
           "additionalProperties": {
             "$ref": "#/$defs/group"
           }
@@ -1757,7 +1799,7 @@
       "properties": {
         "destinations": {
           "type": "object",
-          "description": "Where each kind of member runs. A member runway may override its own.",
+          "description": "Must have (preview, staging, production; the hosting preset fills `services`): Where each kind of member runs. A member runway may override its own. Absent in preview, staging or production: services go where the root's `hosting` preset says (`compose` by default).",
           "propertyNames": {
             "enum": ["services", "web", "mobile", "desktop", "docs"]
           },
@@ -1767,7 +1809,7 @@
         },
         "infra": {
           "type": "object",
-          "description": "Dev only: what `stackra dev` runs beside the code. `gateway` and `postgres` are Encore's own (`encore run` starts them); every other block is a container of the dev compose (`.stackra/dev/compose.yaml`), by its `kind` (the block name when absent): valkey, seaweedfs, mailpit, clamav, otel-lgtm, or any image that spells `containerPorts`. Each port is the host port, written here, moved by lane unless `perLane: false`; `when: opt-in` starts only with `stackra dev --infra <name>`.",
+          "description": "Recommended (dev; the gateway port 4000 and dashboard 9400 are built in): Dev only: what `stackra dev` runs beside the code. `gateway` and `postgres` are the engine's own (`stackra dev` starts them); every other block is a container of the dev compose (`.stackra/dev/compose.yaml`), by its `kind` (the block name when absent): valkey, seaweedfs, mailpit, clamav, otel-lgtm, or any image that spells `containerPorts`. Each port is the host port, written here, moved by lane unless `perLane: false`; `when: opt-in` starts only with `stackra dev --infra <name>`.",
           "additionalProperties": {
             "type": "object",
             "description": "One container: `image` (pinned by digest), its host ports, `perLane`, `when` (always or opt-in) and, by kind, `buckets` (seaweedfs) or `containerPorts`, `scheme`, `command` and `environment` (any other image)."
@@ -1775,7 +1817,7 @@
         },
         "lanes": {
           "type": "object",
-          "description": "Dev only: lane N adds N × `portStep` to every dev port, member and infra. Lane = repository index × `worktrees` + worktree; `stackra validate` computes every effective port over the table and fails on a duplicate (STA-863).",
+          "description": "Recommended (dev; `portStep` 100 is built in): Dev only: lane N adds N × `portStep` to every dev port, member and infra. Lane = repository index × `worktrees` + worktree; `stackra validate` computes every effective port over the table and fails on a duplicate (STA-863).",
           "properties": {
             "enabled": {
               "type": "boolean",
@@ -1825,30 +1867,30 @@
         },
         "https": {
           "type": "object",
-          "description": "Dev only: a local CA and `<key>.localhost` names behind one proxy."
+          "description": "Optional: Dev only: a local CA and `<key>.localhost` names behind one proxy."
         },
         "proxy": {
           "type": "object",
-          "description": "Not read yet (Runway plan PR 8, STA-2001). Dev only: routes by Host to member dev ports; needed only for `*.localhost` or https."
+          "description": "Optional: Not read yet (Runway plan PR 8, STA-2001). Dev only: routes by Host to member dev ports; needed only for `*.localhost` or https."
         },
         "encore": {
           "type": "object",
-          "description": "Encore Cloud environment name, account and process allocation (`from-topology`: one allocation per topology group)."
+          "description": "Optional: the engine's managed cloud: environment name, account and process allocation (`from-topology`: one allocation per topology group). Kept for one internal host mode; not offered."
         },
         "ttl": {
           "type": "string",
           "pattern": "^[0-9]+[hd]$",
-          "description": "Not read yet (Runway plan PR 16, STA-2001). Preview only: how long a per-pull-request environment lives.",
+          "description": "Recommended (preview; `7d` is built in): Not read yet (Runway plan PR 16, STA-2001). Preview only: how long a per-pull-request environment lives.",
           "examples": ["7d"]
         },
         "data": {
           "type": "string",
-          "description": "Preview only: which data a preview gets.",
+          "description": "Recommended (preview; `synthetic` is built in): Preview only: which data a preview gets.",
           "examples": ["synthetic"]
         },
         "limits": {
           "type": "object",
-          "description": "The plan's monthly estimate cap in US dollars; with none the plan only warns (ADR 0493 d3).",
+          "description": "Optional: The plan's monthly estimate cap in US dollars; with none the plan only warns (ADR 0493 d3).",
           "additionalProperties": false,
           "required": ["monthly"],
           "properties": {
@@ -1860,11 +1902,11 @@
         },
         "tier": {
           "enum": ["staging", "launch", "growth"],
-          "description": "The size the environment runs at, from the finance tiers (the cost plan of 2026-11-06): its compute, database, cache and NAT defaults (`TIER_SIZES`). Production defaults to `launch`, every other environment to `staging`; the `shared` keys below override it."
+          "description": "Recommended (built in: production `launch`, the others `staging`): The size the environment runs at, from the finance tiers (the cost plan of 2026-11-06): its compute, database, cache and NAT defaults (`TIER_SIZES`). Production defaults to `launch`, every other environment to `staging`; the `shared` keys below override it."
         },
         "shared": {
           "type": "object",
-          "description": "Resources shared by every member: ONE database server per environment (ADR 0238 d1), the cache cluster, the queue provider, networking and bucket defaults.",
+          "description": "Optional: Resources shared by every member: ONE database server per environment (ADR 0238 d1), the cache cluster, the queue provider, networking and bucket defaults.",
           "additionalProperties": false,
           "properties": {
             "network": {
@@ -1880,7 +1922,7 @@
             },
             "database": {
               "type": "object",
-              "description": "The Postgres server: engine, class, storage, Multi-AZ, backups, extensions and pooling. The typed keys override the tier; Encore Cloud applies them from its dashboard, and `runway plan` reports drift.",
+              "description": "The Postgres server: engine, class, storage, Multi-AZ, backups, extensions and pooling. The typed keys override the tier; the engine's cloud applies them from its dashboard, and `runway plan` reports drift.",
               "properties": {
                 "class": {
                   "type": "string",
@@ -1932,7 +1974,7 @@
         },
         "defaults": {
           "type": "object",
-          "description": "Defaults every member of that kind inherits in this environment.",
+          "description": "Optional: Defaults every member of that kind inherits in this environment.",
           "additionalProperties": false,
           "properties": {
             "service": {
@@ -1969,15 +2011,16 @@
           }
         },
         "topology": {
-          "$ref": "#/$defs/topology"
+          "$ref": "#/$defs/topology",
+          "description": "Optional."
         },
         "region": {
           "enum": ["me", "eu", "ksa"],
-          "description": "The tenant region this environment lives in (OS 0001): `me` (AWS me-central-1), `eu` (AWS eu-central-1) or `ksa` (GCP me-central2). Required on staging and production of a product runway (`runway validate`). figentra/infra places the environment in that region of the product's one account (`ref:aws.account`, ADR 0524). Distinct from `regions`, the deploy order across the root `regions` entries."
+          "description": "Recommended (staging, production; must have on a cloud destination, not on self-hosting): The tenant region this environment lives in (OS 0001): `me` (AWS me-central-1), `eu` (AWS eu-central-1) or `ksa` (GCP me-central2). Required on staging and production of a product runway (`runway validate`). figentra/infra places the environment in that region of the product's one account (`ref:aws.account`, ADR 0524). Distinct from `regions`, the deploy order across the root `regions` entries."
         },
         "regions": {
           "type": "array",
-          "description": "The regions this environment deploys to, by key of the root `regions`, in release order (a release rolls region by region).",
+          "description": "Optional: The regions this environment deploys to, by key of the root `regions`, in release order (a release rolls region by region).",
           "items": {
             "type": "string"
           },
@@ -1985,7 +2028,7 @@
         },
         "domains": {
           "type": "object",
-          "description": "How member hosts are named in this environment.",
+          "description": "Recommended (preview, staging, production: `zone`): How member hosts are named in this environment.",
           "properties": {
             "zone": {
               "type": "string",
@@ -2010,7 +2053,7 @@
         },
         "deploy": {
           "type": "object",
-          "description": "What triggers a deploy and what gates it (ADR 0170).",
+          "description": "Recommended (built in: preview `pull-request`, staging `merge-to-main`, production `promote`): What triggers a deploy and what gates it (ADR 0170).",
           "properties": {
             "on": {
               "enum": ["pull-request", "merge-to-main", "promote"],
@@ -2030,7 +2073,7 @@
         },
         "mobile": {
           "type": "object",
-          "description": "Mobile release defaults members inherit.",
+          "description": "Optional: Mobile release defaults members inherit.",
           "properties": {
             "channel": {
               "type": "string",
@@ -2040,7 +2083,7 @@
         },
         "desktop": {
           "type": "object",
-          "description": "Desktop release defaults members inherit.",
+          "description": "Optional: Desktop release defaults members inherit.",
           "properties": {
             "channel": {
               "type": "string",
@@ -2051,11 +2094,11 @@
         },
         "cloud": {
           "$ref": "#/$defs/cloud",
-          "description": "Deprecated (ADR 0524): an environment's `region` fixes its cloud, and the product's one account or project is `providers.aws.account` or `providers.gcp.project`; `runway validate` warns for one release."
+          "description": "Optional: Deprecated (ADR 0524): an environment's `region` fixes its cloud, and the product's one account or project is `providers.aws.account` or `providers.gcp.project`; `runway validate` warns for one release."
         },
         "dedicated": {
           "type": "object",
-          "description": "Dedicated deployments of this environment's services: one tenant each, in its own account or project, released with the environment (ADR 0400).",
+          "description": "Optional: Dedicated deployments of this environment's services: one tenant each, in its own account or project, released with the environment (ADR 0400).",
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9-]*$"
           },
@@ -2107,7 +2150,7 @@
         },
         "encore": {
           "type": "object",
-          "description": "Encore Cloud settings of its own app environment (the branch it deploys from)."
+          "description": "The engine's managed-cloud settings of its own app environment (the branch it deploys from)."
         }
       }
     },
@@ -2178,6 +2221,12 @@
         "content": {
           "$ref": "#/$defs/assetPath",
           "description": "A landing site's seed experience documents, imported once (ADR 0440)."
+        },
+        "delivery": {
+          "type": "string",
+          "enum": ["edge", "static"],
+          "description": "How the surface is served outside dev: from the edge (the default), or as a static site with its startup record beside it (ADR 0441, amended 2026-12-04).",
+          "examples": ["static"]
         }
       }
     },
@@ -2472,10 +2521,26 @@
       "required": ["image", "reason"],
       "allOf": [
         {
-          "if": { "required": ["expose"], "properties": { "expose": { "const": "public" } } },
-          "then": { "required": ["port", "health"] }
+          "if": {
+            "required": ["expose"],
+            "properties": {
+              "expose": {
+                "const": "public"
+              }
+            }
+          },
+          "then": {
+            "required": ["port", "health"]
+          }
         },
-        { "if": { "required": ["health"] }, "then": { "required": ["port"] } }
+        {
+          "if": {
+            "required": ["health"]
+          },
+          "then": {
+            "required": ["port"]
+          }
+        }
       ],
       "properties": {
         "image": {

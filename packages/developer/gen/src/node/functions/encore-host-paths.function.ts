@@ -6,7 +6,7 @@
  *          the app, so Encore's parser resolves the members' `#` imports (it follows the app's root tsconfig `paths`
  *          only, never a package.json `imports` map). Each key lists the members in path order, so the result is the
  *          same whichever member runs gen.
- * Boundary: reads only; `generate` writes the file and `--check` compares it. Refuses as `encore_host_tsconfig` an app
+ * Boundary: reads only; `generate` writes the file and `--check` compares it. Refuses as `host_app_tsconfig` an app
  *           without a tsconfig.json, one with no `compilerOptions` object, or one whose `baseUrl` is not the app
  *           folder (the targets are relative to it). A condition object in `imports` takes its `node`, `import` or
  *           `default` target, the first that is a string. The parser resolves a key to the first member that has the
@@ -63,7 +63,7 @@ function hostPaths(host: string, members: readonly string[]): Record<string, str
 
 /** One whole-file refusal of the host tsconfig. */
 const refusal = (file: string, message: string, fix: string): GenError => ({
-  code: "encore_host_tsconfig",
+  code: "host_app_tsconfig",
   file,
   line: 0,
   column: 0,
@@ -91,7 +91,7 @@ export function encoreHostPaths(
       errors: [
         refusal(
           file,
-          `the Encore app at ${relative(root, host) || "."} has no tsconfig.json, and Encore's parser resolves the members' \`#\` imports only through its paths`,
+          `the existing app at ${relative(root, host) || "."} has no tsconfig.json, and the service runtime's parser resolves the members' \`#\` imports only through its paths`,
           `add ${file} with a \`compilerOptions\` object; gen writes its \`paths\` block`,
         ),
       ],
@@ -104,7 +104,7 @@ export function encoreHostPaths(
       errors: [
         refusal(
           file,
-          `${file} sets \`baseUrl\` to "${baseUrl}", but gen writes the members' \`#\` paths relative to the Encore app folder`,
+          `${file} sets \`baseUrl\` to "${baseUrl}", but gen writes the members' \`#\` paths relative to the app folder`,
           `remove \`baseUrl\` from ${file} (paths resolve from the file's folder) or set it to "."`,
         ),
       ],

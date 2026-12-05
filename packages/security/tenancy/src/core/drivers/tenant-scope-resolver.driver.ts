@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `TenantScopeResolverDriver`, the tenancy step of the scope resolver chain: the scope node of the tenant the
- *          verified caller acts in (`actor.scopeId`), asked after the header and the claim and before the root.
+ *          verified caller acts in (`actor.scopeId`), asked after the header, the claim and the grant step and before
+ *          the root.
  * Boundary: a `ScopeResolver` driver. The tenant id comes from the verified credential, never from input, so it is not
  *           checked against grants; an id that is not a tenant id, a node the tree does not show, or a node at another
  *           level passes the request on (`undefined`). A host places it in the chain with its override of
@@ -25,14 +26,13 @@ import { isTenantId } from "#core/functions/is-tenant-id.function";
  * // src/overrides/@stackra/scope/core/drivers/chain-scope-resolver.driver.ts of a host
  * export class ChainScopeResolverDriver extends BaseChainScopeResolverDriver {
  *   private readonly tenant: TenantScopeResolverDriver;
- *   constructor(header: HeaderScopeResolverDriver, claim: ClaimScopeResolverDriver, root: RootScopeResolverDriver,
- *     tenant: TenantScopeResolverDriver) {
- *     super(header, claim, root);
- *     this.tenant = tenant;
+ *   constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig) {
+ *     super(tree, granted, config);
+ *     this.tenant = new TenantScopeResolverDriver(tree);
  *   }
  *   protected override steps(): readonly ScopeResolver[] {
  *     const steps = super.steps();
- *     return [...steps.slice(0, -1), this.tenant, ...steps.slice(-1)]; // header, claim, tenancy, root
+ *     return [...steps.slice(0, -1), this.tenant, ...steps.slice(-1)]; // header, claim, grant, tenancy, root
  *   }
  * }
  */

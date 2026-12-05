@@ -2,17 +2,21 @@
  * Stackra file contract:
  * Purpose: `TypedCallOptions`, what `serveTypedCall` needs to run one call of a typed Encore endpoint: the request as
  *          Encore saw it (method, URL and headers; Encore already parsed and validated the body), the actor the host
- *          app's auth handler verified, whether the call lists the anonymous actor, the action it runs, and the two
- *          seams the generated adapter fills (`guard`, `execute`).
+ *          app's auth handler verified, whether the call lists the anonymous actor, the action it runs, the call's
+ *          container (the scope step reads its resolver chain, STA-3274), and the two seams the generated adapter fills
+ *          (`guard`, `execute`).
  * Boundary: a type only. The seams are functions, so the library depends on neither `@stackra/actions` nor Encore. The
  *           actor is already mapped from the host's auth data by the generated adapter; nothing here reads a credential,
  *           and the auth data is read only for the fields that mark an API key and for whether one was presented.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0098 (the actor from
- *                     the credential); ADR 0457 (request guards).
+ *                     the credential); ADR 0457 (request guards); ADR 0327 (amendment of 2026-12-05: the served call's
+ *                     scope).
  */
-import type { AnyClass } from "@stackra/container";
+import type { AnyClass, Container } from "@stackra/container";
 import type { Actor } from "@stackra/contracts";
+
+import type { ServedCallOptions } from "#server/types/served-call-options.type";
 
 /** The inputs of one typed call. */
 export interface TypedCallOptions {
@@ -41,9 +45,15 @@ export interface TypedCallOptions {
   /** The action or query class the call runs; its `credentials: "ignore"` makes the call anonymous. */
   readonly action: AnyClass;
 
+  /**
+   * The call's request container. Required: the scope step resolves a signed-in caller's scope through its bound
+   * resolver chain (`servedCallOptions`), so no caller of `serveTypedCall` can skip it (STA-3274).
+   */
+  readonly container: Pick<Container, "get" | "has">;
+
   /** Runs every request guard on the body-less request (`app.handlers.guard`). */
   readonly guard: (request: Request) => Promise<void>;
 
-  /** Runs the call as `actor` (the action pipeline). */
-  readonly execute: (actor: Actor) => Promise<unknown>;
+  /** Runs the call as `actor` (the action pipeline) with its served call options (a signed-in caller's scope). */
+  readonly execute: (actor: Actor, call: ServedCallOptions | undefined) => Promise<unknown>;
 }

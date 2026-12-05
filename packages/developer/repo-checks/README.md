@@ -20,12 +20,11 @@ TypeScript 6 compiler API the doc standard parses with).
 
 | Phase (`stackra check`) | Runner              | Checks                                                                                                             |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `config`                | `configFindings`    | JSON vs JSONC vs YAML (`MUST_STAY_JSON`, `MUST_STAY_JSONC`), YAML flow maps, `.stackra/*` ignored                  |
+| `config`                | `configFindings`    | JSON vs JSONC vs YAML (`MUST_STAY_JSON`, `MUST_STAY_JSONC`; a starter overlay source under `starter/<profile>/` is held to its target's rule), YAML flow maps, `.stackra/*` ignored |
 | `structure`             | `structureFindings` | test placement, workflow triggers, runway schemas and files, imports, raw SQL reasons, Expo form factor, members' manifests and files, public id prefix uniqueness across apps and services |
 | `docs`                  | `docsFindings`      | contract headers, TSDoc on exports and members, no types in doc tags (ADR 0007)                                    |
-| `layout` (`--repository`) | `layoutFindings`  | the root against the preset's template (`LAYOUT_TEMPLATES`): no root `src/` or script folder, `apps/` and extras only when declared in package.json `stackra.layout.allow`, `tools/` with a README, no `figentra-flow` path and none with a name the repository lists in package.json `stackra.layout.banned` (ADR 0526, 0528, 0529) |
+| `layout` (`--repository`) | `layoutFindings`  | the root against the template `.agents/agents.yaml` names, else the stackra template (`LAYOUT_TEMPLATES`, `DEFAULT_LAYOUT_TEMPLATE`): the template's required entries (`LAYOUT_REQUIRED`: `README.md` and `AGENTS.md`, plus `.agents` and `docs` for the neutral template) and those package.json `stackra.layout.required` adds, no root `src/` or script folder, `apps/` and extras only when declared in package.json `stackra.layout.allow`, `tools/` with a README, no `figentra-flow` path and none with a name the repository lists in package.json `stackra.layout.banned` (ADR 0526, 0528, 0529) |
 | `catalogues`            | `catalogueFindings` | lang catalogues complete per locale, ICU placeholders match `en` (ADR 0403)                                        |
-| `spec`                  | `specFindings`      | spec stage gates, foreign-status, bug and lane gates, trace and drift (ADR 0120, 0198); see below                  |
 
 Each runner takes a `RepoContext` (`readRepoContext(root)`: the root and its git file list, or, when git cannot list it, the files `walkRepoFiles`
 finds honouring `.gitignore`) and returns `RawFinding`s
@@ -61,29 +60,15 @@ an `.execute(...)` with a literal statement, or a `raw(...)` imported from the O
 PGlite, the memory database driver and the container superuser bypass row-level security, so a unit-tier isolation
 assertion passes whatever the policies say.
 
-## Spec checks
+## Spec checks (retired)
 
-`specFindings` is the read-only spec check set, published so any repository with `.agents/specs` runs it through
-`stackra check` (the `spec` phase). It takes the base ref, the branch, whether the PR is ready for review and four
-injected functions (`git`, `exists`, `read`, `list`), and returns `Finding`s with the rule `spec-gate` or `spec-trace` and
-the spec folder as the path. It runs the stage gate of every spec folder changed since the base, refuses a path under a
-root `specs/`, then the foreign-status, bug-lane and lane gates, then the trace rules (drift from Implementing, drift and
-`@covers` coverage at Done). The pieces are exported too: `specCheckStage`, `specCheckClarified`, `specCheckPlan`,
-`specCheckTasks`, `specCheckLane`, `specCheckForeignStatus`, `specCheckBug`, `specTrace`, `specTraceProblems`, `specDrift`
-and the parsers (`specParseTasks`, `specDefinedIds`, `specCoversTags`, …).
-
-A spec folder is `<prefix>-<n>-<slug>` and its issue key is `<PREFIX>-<n>` (`os-12-billing` is `OS-12`). A key in a branch, a
-`Refs:` trailer, a `[KEY-n]` task tag or an `@covers <prefix>-<n>:ID` tag counts only for the prefixes the repository's
-existing spec folders use (`specPrefixesOf`); a lone `word-123` is never a key. With no spec folder yet, the lane gate waits.
-The Figentra-only parts (the branch-name check, the spec-kit tripwire, the Linear calls) are not here; they stay in core's
-`tools/scripts`. The `spec-*` files are loaded by core's wrappers with plain `node`, so they import each other by relative
-`.ts` paths and use erasable TypeScript only, like coding-standard's plugin files (ADR 0421 decision 2).
+The spec checks (`specFindings` and its `spec*` pieces) left with the spec gate (owner's ruling of 2026-12-04): Figentra
+Flow and the spec gate are retired, and the rule "no code without an answered questionnaire and a plan" stays written,
+with no check. `SPEC_PATTERN` stays: it is the test-placement rule that refuses a `.spec.` file name.
 
 ## Not here yet
 
 - The new checks the 2026-10-27 coverage audit lists (`kind-path`, `folder-shape`, `banned-folders`, `imports-map`,
   `member-root`, `adr-lint`, `changeset-required`, …): each lands as a function here with its phase.
-- The Linear side of the spec workflow (`spec-linear.mjs`, `plan` and `stage` comments, the branch-name check and the
-  spec-kit tripwire) stays in core's `tools/scripts`; only the read-only checks are published (see Spec checks).
 - The structure checks still carry core's naming (`@figentra/<app>`, `@stackra/<package>`) and core paths (the runway
   member, the docs app); a product that runs the `structure` phase today gets core's rules.

@@ -17,6 +17,7 @@ import type { TraceAttributes } from "@stackra/contracts";
 
 import type { OtlpConfig } from "#config/otlp.config";
 import { HISTOGRAM_BOUNDS } from "#core/constants/histogram-bounds.constant";
+import { collectorEndpoint } from "#core/functions/collector-endpoint.function";
 import { otlpExporter } from "#core/functions/otlp-exporter.function";
 import { otlpMetricsBody } from "#core/functions/otlp-metrics-body.function";
 import type { MetricPoint } from "#core/types/metric-point.type";
@@ -45,6 +46,9 @@ interface Series {
 export class OtlpMetricsDriver extends Driver(Metrics) {
   private readonly config: OtlpConfig;
 
+  /** Whether a collector is set (runway's endpoint, else a well-formed OTEL_EXPORTER_OTLP_ENDPOINT), read once. */
+  private readonly sends: boolean;
+
   private readonly exporter: OtlpExporter<MetricPoint>;
 
   private readonly series = new Map<string, Series>();
@@ -60,6 +64,7 @@ export class OtlpMetricsDriver extends Driver(Metrics) {
   constructor(config: OtlpConfig, secrets: SecretStore) {
     super();
     this.config = config;
+    this.sends = collectorEndpoint(config) !== "";
     this.exporter = otlpExporter(config, secrets, "metrics", (batch) =>
       otlpMetricsBody(batch, config.serviceName),
     );
@@ -117,7 +122,8 @@ export class OtlpMetricsDriver extends Driver(Metrics) {
     name: string,
     attributes: TraceAttributes,
   ): Series | undefined {
-    if (this.config.endpoint === "") return undefined;
+    // No collector: nothing is recorded.
+    if (!this.sends) return undefined;
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts a fresh entries array nothing else holds; toSorted is ES2023 and the base lib is ES2022
     const key = `${kind}\u0000${name}\u0000${JSON.stringify(Object.entries(attributes).sort(([a], [b]) => (a < b ? -1 : 1)))}`;
     let series = this.series.get(key);

@@ -51,4 +51,7 @@ export type DevSurface = {
 
   /** The shell preset the surface runs (`portal`); set for a local shell when the runway names one. */
   readonly preset?: string;
+
+  /** A Stackra line installed in the app (`@stackra/stackra-console`): its folder and version; set for that line only. */
+  readonly line?: { readonly folder: string; readonly version: string };
 };

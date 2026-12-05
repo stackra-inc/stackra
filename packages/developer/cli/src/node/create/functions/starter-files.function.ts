@@ -1,21 +1,26 @@
 /**
  * Stackra file contract:
  * Purpose: `starterFiles(files, options)`, the files of a new app from a starter's files: the chosen profile's
- *          included paths, less its excluded ones, with its overlays, the rename list applied to every text file, catalog `stackra` pinned to
- *          the CLI's exact version (and packed tarballs as pnpm overrides), the Stackra registry line in `.npmrc`.
+ *          included paths, less its excluded ones, with its overlays, the rename list applied to every text file in one
+ *          pass (`renameText`: a name that holds a placeholder stays itself), catalog `stackra` pinned to
+ *          the CLI's exact version (and packed tarballs as pnpm overrides), the Stackra registry line in `.npmrc`, and
+ *          the app's name, key and scope in its spelling list (`spellingWords`).
  *          `stackra.starter.yaml`, `starter/` and `pnpm-lock.yaml` are never written: the install resolves fresh.
  *          Nor is `.infisical.yaml`: it binds the template's own Infisical project, never the app's (STA-2027).
  * Boundary: pure; returns the files and writes nothing. Refuses a manifest that does not match `StarterManifest`, an
  *           unknown profile, and an overlay whose source is missing.
  * Runtime: node
  * Governing contract: ADR 0515 (decisions 3 to 5); ADR 0453 (decision 10); STA-1952 spec FR-006 and FR-007;
- *                     STA-2859 (`exclude`).
+ *                     STA-2859 (`exclude`); STA-2877 plan items A14 (the single-pass rename) and A16 (the app's
+ *                     words).
  */
 import { matchesGlob } from "node:path";
 
 import { isMap, parse, parseDocument } from "yaml";
 
 import { STACKRA_REGISTRY_NPMRC } from "#node/constants/stackra-registry-npmrc.constant";
+import { renameText } from "#node/create/functions/rename-text.function";
+import { spellingWords } from "#node/create/functions/spelling-words.function";
 import type { StarterManifest } from "#node/create/types/starter-manifest.type";
 import type { StarterOptions } from "#node/create/types/starter-options.type";
 
@@ -133,7 +138,8 @@ export function starterFiles(
       out.set(path, bytes);
       continue;
     }
-    for (const { from, to } of renames) body = body.replaceAll(from, to);
+    // One pass, not one rule after another: a later rule must never rewrite what an earlier one wrote (L23).
+    body = renameText(body, renames);
     if (path === "pnpm-workspace.yaml") body = pinWorkspace(body, options);
     out.set(path, encoder.encode(body));
   }
@@ -145,5 +151,7 @@ export function starterFiles(
         `${npmrc}${npmrc === "" || npmrc.endsWith("\n") ? "" : "\n"}${STACKRA_REGISTRY_NPMRC}`,
       ),
     );
-  return out;
+  // After the rename: the starter's placeholder entries are the name and the key by now, so only what the rename
+  // could not know (a custom scope) is added, next to them (A16, L22).
+  return spellingWords(out, { name: options.name, key, scope: options.scope });
 }

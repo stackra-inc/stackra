@@ -69,6 +69,15 @@ const social = (providers: string[]) =>
   withMobile({ staff: { ...STAFF, signIn: { social: providers } } });
 
 describe("parseRunway surfaces and mobile", () => {
+  it("accepts a Stackra line's console with no packages and a static delivery, and refuses another delivery", () => {
+    // The starter's root runway (ADR 0515 decision 2).
+    const created = { console: { shell: "stackra/console@0", delivery: "static" } };
+    expect(parseRunway("root", { ...ROOT, surfaces: created }).surfaces).toEqual(created);
+    expect(
+      issuePaths(withSurfaces({ console: { shell: "stackra/console@0", delivery: "ftp" } })),
+    ).toEqual(["surfaces.console.delivery"]);
+  });
+
   it("accepts Bistro's draft blocks and Academy's hosts, tablet and white-label", () => {
     const parsed = parseRunway("root", { ...ROOT, surfaces: SURFACES, mobile: { staff: STAFF } });
     expect(parsed.surfaces).toEqual(SURFACES);

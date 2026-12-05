@@ -2,19 +2,20 @@
  * Stackra file contract:
  * Purpose: `GuardedCallOptions`, what `serveGuardedCall` needs to answer one inbound HTTP call: the request (body
  *          unread), the body cap, the route template, whether the call lists the anonymous actor, the action it runs,
- *          whether it is raw,
+ *          whether it is raw, the call's container (the scope step reads its resolver chain, STA-3274),
  *          and the three seams the generated adapter fills (`guard`, `authenticate`, `execute`).
  * Boundary: a type only. The seams are functions, so the library depends on neither `@stackra/actions` nor Encore.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order);
- *                     ADR 0457 (request guards); ADR 0098 (the actor from the credential).
+ *                     ADR 0457 (request guards); ADR 0098 (the actor from the credential); ADR 0327 (amendment of
+ *                     2026-12-05: the served call's scope).
  */
-import type { AnyClass } from "@stackra/container";
+import type { AnyClass, Container } from "@stackra/container";
 import type { Actor } from "@stackra/contracts";
 
 import type { CallAuthData } from "#server/types/call-auth-data.type";
 import type { CallCredentials } from "#server/types/call-credentials.type";
-import type { KeyCallOptions } from "#server/types/key-call-options.type";
+import type { ServedCallOptions } from "#server/types/served-call-options.type";
 import type { VisitorIdentity } from "#server/types/visitor-identity.type";
 
 /** The inputs of one guarded call. */
@@ -43,6 +44,12 @@ export interface GuardedCallOptions {
   /** True for a hand-written controller: the body is not parsed and `execute` answers a `Response` itself. */
   readonly raw?: boolean;
 
+  /**
+   * The call's request container. Required: the scope step resolves a signed-in caller's scope through its bound
+   * resolver chain (`servedCallOptions`), so no caller of `serveGuardedCall` can skip it (STA-3274).
+   */
+  readonly container: Pick<Container, "get" | "has">;
+
   /** Runs every request guard on the request carrying the exact body bytes (`app.handlers.guard`). */
   readonly guard: (request: Request) => Promise<void>;
 
@@ -57,13 +64,13 @@ export interface GuardedCallOptions {
   readonly visitor?: (request: Request) => Promise<VisitorIdentity>;
 
   /**
-   * Runs the call with its parsed input (`{}` when raw), the verified actor and, for an API key, its call options; a
-   * raw call gets the guarded request.
+   * Runs the call with its parsed input (`{}` when raw), the verified actor and its served call options (an API key's
+   * options, a signed-in caller's resolved scope); a raw call gets the guarded request and an API key's options only.
    */
   readonly execute: (
     input: unknown,
     actor: Actor,
     request: Request,
-    call: KeyCallOptions | undefined,
+    call: ServedCallOptions | undefined,
   ) => Promise<unknown>;
 }

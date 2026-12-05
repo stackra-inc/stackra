@@ -1,14 +1,17 @@
 /**
  * Stackra file contract:
- * Purpose: `awsBaselineConfig(root, environment, origins)`, one environment's AWS foundation config from the root
+ * Purpose: `awsBaselineConfig(root, environment, origins, engine)`, one environment's AWS foundation config from the root
  *          runway: its account and whether it owns the account's account-wide resources, the cost tags, the budget
  *          (stopping spend only where production does not run), the Postgres backups (point-in-time recovery and
  *          35-day snapshot copies in the backup account), the files bucket (when a service default puts
  *          `filesystem.disk` on `s3`; media stores through it and a runway `media.disk` is ignored, ADR 0465), the static egress addresses, the jurisdiction, the GitHub repository and the
- *          Encore Cloud account link. Backups never leave the jurisdiction: an environment with backups whose AWS
+ *          engine-cloud account link. Backups never leave the jurisdiction: an environment with backups whose AWS
  *          regions are not the foundation's region, or sit in another jurisdiction, is refused.
  * Boundary: plain data in and out, so gen can write the result as `<env>.infra.config.json`; account ids, amounts and
- *           the Encore link stay `ref:<path>` until the Pulumi program resolves them. The app origins come from gen,
+ *           the engine link stay `ref:<path>` until the Pulumi program resolves them. The engine link is not runway
+ *           data: the runway file's engine block is removed in 0.34.0, so it comes from `RunwayConfig`
+ *           (`encoreAwsAccountId`, `encoreExternalId`, filled from the environment as the driver's app id is), which
+ *           the caller builds and passes as `engine`. The app origins come from gen,
  *           which knows the app members' hosts; the root runway does not list them.
  * Runtime: isomorphic
  * Governing contract: ADR 0171 (decisions 1 to 4), ADR 0172 (decisions 1, 2 and 5), ADR 0186 (decisions 1 to 3 as
@@ -16,7 +19,7 @@
  *                     ADR 0402 (backups stay in the jurisdiction; static egress addresses).
  */
 import { RunwayEnvironment, RunwayInvalidError } from "@stackra/runway";
-import type { RootRunway, RunwayIssue } from "@stackra/runway";
+import type { RootRunway, RunwayConfig, RunwayIssue } from "@stackra/runway";
 
 import { PITR_DAYS } from "#core/constants/pitr-days.constant";
 import { ROOT_SOURCE } from "#core/constants/root-source.constant";
@@ -26,6 +29,12 @@ import { costTags } from "#core/functions/cost-tags.function";
 import { parseInfraRunway } from "#core/functions/parse-infra-runway.function";
 import type { AwsBaselineConfig } from "#core/types/aws-baseline-config.type";
 import type { InfraRunway } from "#core/types/infra-runway.type";
+
+/** The engine-cloud AWS link, as `RunwayConfig` holds it: an AWS account id or `ref:<path>`, and an external id. */
+type EngineLink = Readonly<Pick<RunwayConfig, "encoreAwsAccountId" | "encoreExternalId">>;
+
+/** No engine-cloud link: what an app that never ships to the engine's cloud passes (the default). */
+const NO_ENGINE_LINK: EngineLink = Object.freeze({ encoreAwsAccountId: "", encoreExternalId: "" });
 
 /** An origin a browser uploads from: https, a host, an optional port and nothing else. */
 const ORIGIN = /^https:\/\/[a-z0-9.-]+(:\d+)?$/;
@@ -42,9 +51,11 @@ function onS3Of(settings: InfraRunway["environments"][string] | undefined): bool
  * @param root - the parsed root runway (`readRunway("runway.yaml", "root")`).
  * @param environment - the environment the Pulumi stack deploys.
  * @param origins - the app origins that upload files straight to the bucket (`https://console.acme.example`).
+ * @param engine - the engine-cloud AWS link from `RunwayConfig` (`buildConfig(RunwayConfig, { env })`); empty fields
+ *                 mean not set, which only an environment shipping services to the engine's cloud refuses.
  * @throws RunwayInvalidError when the environment names no account, a budget has no amount for its account, backups
  *         have no backup account or would be copied out of an environment region's jurisdiction, or an `encore-cloud`
- *         environment has no Encore account link.
+ *         environment has no engine-cloud account link in `engine`.
  * @throws TypeError when an origin is not `https://<host>[:port]`.
  * @example
  * const config = awsBaselineConfig(root, "staging", ["https://console.staging.acme.example"]);
@@ -54,6 +65,7 @@ export function awsBaselineConfig(
   root: RootRunway,
   environment: RunwayEnvironment,
   origins: readonly string[] = [],
+  engine: EngineLink = NO_ENGINE_LINK,
 ): AwsBaselineConfig {
   for (const origin of origins)
     if (!ORIGIN.test(origin))
@@ -70,7 +82,7 @@ export function awsBaselineConfig(
       },
     ]);
 
-  const { aws, github, encore } = runway.providers;
+  const { aws, github } = runway.providers;
   const settings = runway.environments[environment];
   const sameAccount = accounts.environments.filter((entry) => entry.name === own.name);
   const issues: RunwayIssue[] = [];
@@ -122,11 +134,12 @@ export function awsBaselineConfig(
   const egress = settings?.shared?.network?.egress;
 
   const onEncore = settings?.destinations?.services === "encore-cloud";
-  if (onEncore && (encore?.awsAccountId === undefined || encore.externalId === undefined))
+  const linked = engine.encoreAwsAccountId !== "" && engine.encoreExternalId !== "";
+  if (onEncore && !linked)
     issues.push({
-      path: "providers.encore",
+      path: `environments.${environment}.destinations.services`,
       message:
-        "Set awsAccountId and externalId from the Encore Cloud AWS connection (ref:<path> values)",
+        "Set the engine-cloud AWS link in the Runway configuration (encoreAwsAccountId and encoreExternalId, ref:<path> values)",
     });
 
   if (issues.length > 0) throw new RunwayInvalidError(ROOT_SOURCE, issues);
@@ -162,8 +175,8 @@ export function awsBaselineConfig(
         ? { org: github.org, repo: github.repo }
         : null,
     encore:
-      onEncore && encore?.awsAccountId !== undefined && encore.externalId !== undefined
-        ? { accountId: encore.awsAccountId, externalId: encore.externalId }
+      onEncore && linked
+        ? { accountId: engine.encoreAwsAccountId, externalId: engine.encoreExternalId }
         : null,
   };
 }

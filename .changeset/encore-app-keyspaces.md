@@ -10,7 +10,7 @@ app declares itself (an `IntKeyspace` counter, idempotency keys, one-time codes)
 `EncoreAppKeyspace` type), each on the cluster it names, evicting or `noeviction`. Gen never declares, renames or
 refuses it as unknown; it is a manifest row with `declared: "elsewhere"` and its `cluster`, its key pattern locked like
 any name and its cluster free to move. One on a generated subject, not declared elsewhere, or with a name Encore refuses
-is `encore_name_invalid`; two keyspaces with one key pattern on one cluster are `encore_name_collision`.
+is `runtime_name_invalid`; two keyspaces with one key pattern on one cluster are `runtime_name_collision`.
 `provideEncoreCache(member, operations)` now takes the member key and keeps one slot per member, so two members in one
 process never share keyspace calls; the `encore` driver runs on the member the new `cache.encore.member` option names,
 or on the only member that provided calls. Regenerate `stackra-encore/<member>/cache.ts` with `stackra gen`.

@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `CorsConfig`: keyed `app.cors`, built with its defaults (no origin, the usual methods, the
- *          CSRF header allowed, credentials on, 600-second preflight cache), origins from `STACKRA_CORS_ALLOWED_ORIGINS`,
+ *          CSRF and scope headers allowed, `stackra-scope` exposed, credentials on, 600-second preflight cache), origins
+ *          from `STACKRA_CORS_ALLOWED_ORIGINS`,
  *          a host override, and refusing an origin with a path or a max-age out of range; the shipped schema's
  *          defaults equal `CorsOptions`' initializers.
  * Boundary: test only.
@@ -31,7 +32,13 @@ describe("CorsConfig", () => {
     const config = buildConfig(BaseCorsConfig);
     expect(config.allowedOrigins).toEqual([]);
     expect(config.allowedMethods).toEqual(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
-    expect(config.allowedHeaders).toEqual(["content-type", "authorization", "x-stackra-csrf"]);
+    expect(config.allowedHeaders).toEqual([
+      "content-type",
+      "authorization",
+      "x-stackra-csrf",
+      "x-scope-path",
+    ]);
+    expect(config.exposedHeaders).toEqual(["stackra-scope"]);
     expect(config.allowCredentials).toBe(true);
     expect(config.maxAgeSeconds).toBe(600);
   });

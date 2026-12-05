@@ -132,7 +132,7 @@ export function checkEncoreNameLock(
         line: 0,
         column: 0,
         subject: `${resource.kind} ${resource.subject}`,
-        message: `the locked eviction policy \`${before.evictionPolicy}\` of the Encore cluster \`${resource.name}\` became \`${resource.evictionPolicy}\`; Encore would reconfigure the existing cluster`,
+        message: `the locked eviction policy \`${before.evictionPolicy}\` of the cache cluster \`${resource.name}\` became \`${resource.evictionPolicy}\`; the service runtime would reconfigure the existing cluster`,
         fix: `keep it with ${adoptLine(resource, before.name, before)} in defineService`,
       });
       continue;
@@ -145,7 +145,7 @@ export function checkEncoreNameLock(
       line: 0,
       column: 0,
       subject: `${resource.kind} ${resource.subject}`,
-      message: `the locked Encore ${resource.kind} name \`${before.name}\` became \`${resource.name}\`; Encore would provision it anew${LOSS[resource.kind] ?? ", without its messages"}`,
+      message: `the locked ${resource.kind} name \`${before.name}\` became \`${resource.name}\`; the service runtime would provision it anew${LOSS[resource.kind] ?? ", without its messages"}`,
       fix:
         `keep it with ${adoptLine(resource, before.name, before)} in defineService` +
         (resource.class === undefined

@@ -3,7 +3,11 @@
  * Purpose: unit tests of the secret sync (STA-606): `secretSyncPlan` gives each member its names, sops scope and
  *          writer; `readMemberSecrets` reads only in CI, only from the job's environment, returns only the declared
  *          names and fails on a missing one; `syncSecrets` writes each service secret into Encore with the value on
- *          stdin, reads everything before it writes, and its dry run reads nothing. Canary values prove no value
+ *          stdin, reads everything before it writes, and its dry run reads nothing. Only an environment whose services
+ *          ship to `encore-cloud` uses that writer; a self-hosted one is `self-hosted`, and its sync refuses in
+ *          neutral words (it arrives with the Compose target), naming neither the variable nor the engine. The app it writes into is
+ *          `RunwayConfig.encoreApp` from the job's environment (`ENGINE_APP_VARIABLE`), never the runway file, whose
+ *          engine block is removed in 0.34.0; unset, the sync refuses naming the variable. Canary values prove no value
  *          reaches an argument, a printed line or an error.
  * Boundary: test only; a recording command runner stands in for encore, a plain object for the job's environment, and
  *           a temporary folder for the repository. Nothing reaches a real vault or app.
@@ -16,11 +20,15 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "@stackra/testing";
 
+import { ENGINE_APP_VARIABLE } from "#core/constants/engine-app-variable.constant";
 import { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 import { secretSyncPlan } from "#node/functions/secret-sync-plan.function";
 import { syncSecrets } from "#node/functions/sync-secrets.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { DeployRunways } from "#node/types/deploy-runways.type";
+
+/** The job's configured engine-cloud app id (not a secret: an app name). */
+const APP_ENV = { [ENGINE_APP_VARIABLE]: "acme-x1" };
 
 /** Values no line, argument or error may contain. */
 const CANARIES = { STRIPE_SECRET_KEY: "canary-stripe-7f3a", MAIL_TOKEN: "canary-mail-91c2" };
@@ -28,9 +36,15 @@ const CANARIES = { STRIPE_SECRET_KEY: "canary-stripe-7f3a", MAIL_TOKEN: "canary-
 const RUNWAYS: DeployRunways = {
   root: {
     project: "acme",
-    environments: { staging: { encore: { environment: "staging-eu" } }, production: {} },
+    environments: {
+      staging: {
+        destinations: { services: "encore-cloud" },
+        encore: { environment: "staging-eu" },
+      },
+      production: { destinations: { services: "encore-cloud" } },
+      preview: { destinations: { services: "compose" } },
+    },
     providers: {
-      encore: { app: "acme-x1" },
       github: { org: "acme", repo: "platform" },
     },
     mobile: { field: {} },
@@ -189,7 +203,7 @@ describe("secretSyncPlan gateway", () => {
       log: () => {},
       run,
       ci: true,
-      env: { ...CANARIES, GATEWAY_VISITOR_SIGNING_KEY: "canary-gateway-5d1e" },
+      env: { ...APP_ENV, ...CANARIES, GATEWAY_VISITOR_SIGNING_KEY: "canary-gateway-5d1e" },
     });
     const gatewayCall = calls.find((call) => call.args.includes("GATEWAY_VISITOR_SIGNING_KEY"));
     expect(gatewayCall?.input).toBe("canary-gateway-5d1e");
@@ -203,7 +217,7 @@ describe("readMemberSecrets", () => {
       member: "api",
       runways: RUNWAYS,
       ci: true,
-      env: { ...CANARIES, UNDECLARED: "canary-other" },
+      env: { ...APP_ENV, ...CANARIES, UNDECLARED: "canary-other" },
     });
     expect([...values.keys()]).toEqual(["MAIL_TOKEN", "STRIPE_SECRET_KEY"]);
     expect(values.get("STRIPE_SECRET_KEY")).toBe(CANARIES.STRIPE_SECRET_KEY);
@@ -217,7 +231,7 @@ describe("readMemberSecrets", () => {
           member: "api",
           runways: RUNWAYS,
           ci: false,
-          env: { ...CANARIES },
+          env: { ...APP_ENV, ...CANARIES },
         }),
       ),
     ).toMatch(/only in a CI deploy job/);
@@ -236,7 +250,7 @@ describe("readMemberSecrets", () => {
             environment: "staging",
             member: "api",
             runways: RUNWAYS,
-            env: { ...CANARIES },
+            env: { ...APP_ENV, ...CANARIES },
           }),
         ),
       ).toMatch(/no GitHub OIDC token can be requested here/);
@@ -252,7 +266,7 @@ describe("readMemberSecrets", () => {
         member: "api",
         runways: RUNWAYS,
         ci: true,
-        env: { STRIPE_SECRET_KEY: CANARIES.STRIPE_SECRET_KEY },
+        env: { ...APP_ENV, STRIPE_SECRET_KEY: CANARIES.STRIPE_SECRET_KEY },
       }),
     );
     expect(message).toMatch(
@@ -274,7 +288,7 @@ describe("syncSecrets", () => {
       log: (line) => lines.push(line),
       run,
       ci: true,
-      env: { ...CANARIES },
+      env: { ...APP_ENV, ...CANARIES },
     });
     expect(calls).toEqual([
       expect.objectContaining({
@@ -308,7 +322,7 @@ describe("syncSecrets", () => {
       log: (line) => lines.push(line),
       run,
       ci: false,
-      env: { ...CANARIES },
+      env: { ...APP_ENV, ...CANARIES },
     });
     expect(calls).toEqual([]);
     expect(lines[0]).toBe(
@@ -328,7 +342,7 @@ describe("syncSecrets", () => {
         log: () => undefined,
         run,
         ci: true,
-        env: { MAIL_TOKEN: CANARIES.MAIL_TOKEN },
+        env: { ...APP_ENV, MAIL_TOKEN: CANARIES.MAIL_TOKEN },
       }),
     );
     expect(message).toMatch(/lacks api's STRIPE_SECRET_KEY/);
@@ -347,7 +361,7 @@ describe("syncSecrets", () => {
         log: () => undefined,
         run: failing,
         ci: true,
-        env: { ...CANARIES },
+        env: { ...APP_ENV, ...CANARIES },
       });
     } catch (error) {
       thrown = error;
@@ -367,21 +381,20 @@ describe("syncSecrets", () => {
       log: () => undefined,
       run,
       ci: true,
-      env: { ...CANARIES },
+      env: { ...APP_ENV, ...CANARIES },
     });
     expect(calls.length).toBeGreaterThan(0);
     for (const write of calls)
       expect(JSON.parse(write.app ?? "{}")).toMatchObject({ id: "acme-x1" });
   });
 
-  it("refuses to write without an Encore app id in the root runway", async () => {
+  it("refuses to write without the configured app id, naming its variable", async () => {
     const { run } = recorder();
-    const { encore: _, ...providers } = RUNWAYS.root.providers;
     expect(
       await rejection(
         syncSecrets({
           environment: "staging",
-          runways: { ...RUNWAYS, root: { ...RUNWAYS.root, providers } },
+          runways: RUNWAYS,
           repository: repository(false),
           dryRun: false,
           log: () => undefined,
@@ -390,6 +403,79 @@ describe("syncSecrets", () => {
           env: { ...CANARIES },
         }),
       ),
-    ).toMatch(/providers\.encore\.app/);
+    ).toMatch(ENGINE_APP_VARIABLE);
+  });
+});
+
+describe("syncSecrets (the app id, 0.34.0)", () => {
+  /** Runways whose root still carries an old engine block, as an object that skipped the file check. */
+  const withOldBlock = {
+    ...RUNWAYS,
+    root: {
+      ...RUNWAYS.root,
+      providers: { ...RUNWAYS.root.providers, encore: { app: "from-the-file" } },
+    },
+  } as unknown as DeployRunways;
+
+  it("writes into the configured app, never the one a runway object names", async () => {
+    const { run, calls } = recorder();
+    await syncSecrets({
+      environment: "staging",
+      runways: withOldBlock,
+      repository: repository(true),
+      dryRun: false,
+      log: () => {},
+      run,
+      ci: true,
+      env: { ...APP_ENV, ...CANARIES },
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    for (const call of calls) expect(JSON.parse(call.app ?? "{}")).toMatchObject({ id: "acme-x1" });
+  });
+
+  it("refuses without the variable, naming it, before any write", async () => {
+    const { run, calls } = recorder();
+    await expect(
+      syncSecrets({
+        environment: "staging",
+        runways: withOldBlock,
+        repository: repository(true),
+        dryRun: false,
+        log: () => {},
+        run,
+        ci: true,
+        env: { ...CANARIES },
+      }),
+    ).rejects.toThrow(ENGINE_APP_VARIABLE);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("syncSecrets (a self-hosted destination)", () => {
+  it("plans the service secrets as self-hosted and refuses the sync in neutral words", async () => {
+    expect(
+      secretSyncPlan("preview", RUNWAYS)
+        .filter(({ folder }) => folder.startsWith("services/"))
+        .map(({ writer }) => writer),
+    ).toEqual(["self-hosted", "self-hosted"]);
+    const { run, calls } = recorder();
+    const lines: string[] = [];
+    const message = await rejection(
+      syncSecrets({
+        environment: "preview",
+        runways: RUNWAYS,
+        repository: repository(true),
+        dryRun: false,
+        log: (line) => lines.push(line),
+        run,
+        ci: true,
+        env: { ...CANARIES },
+      }),
+    );
+    expect(message).toContain("self-hosted secret sync arrives with the Compose target");
+    expect(`${message}\n${lines.join("\n")}`).not.toMatch(
+      new RegExp(`${ENGINE_APP_VARIABLE}|encore`, "i"),
+    );
+    expect(calls).toEqual([]);
   });
 });

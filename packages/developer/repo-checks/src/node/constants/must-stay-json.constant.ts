@@ -6,7 +6,8 @@
  * Runtime: node
  * Governing contract: the JSON vs JSONC rule (STA-299); ADR 0294 (R10); ADR 0305 (rule 1); ADR 0296; ADR 0002
  *                     (2026-10-27 amendment, the docs layout sweep stackra-177); ADR 0514 (amendment of 2026-11-09: a docs
- *                     member's meta.json).
+ *                     member's meta.json); the owner's ruling of 2026-12-04 that Flow is retired (its entries are
+ *                     deprecated for one release).
  */
 
 /**
@@ -29,10 +30,6 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     "generic preset template: rename to .jsonc for a JSONC tool",
   ],
   [/^\.claude\/[\w.-]+\.json$/, "Claude Code settings/launch: fixed .json names"],
-  [
-    /^packages\/developer\/flow-preset\/preset\/surfaces\/settings\.json$/,
-    "Flow renders .claude/settings.json from this exact surface name",
-  ],
   [
     /^docs\/content\/(?:[\w.-]+\/)*meta\.json$/,
     "Fumadocs reads each folder's navigation from meta.json by that fixed name (ADR 0514, amendment of 2026-11-09)",
@@ -119,7 +116,12 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     /^workers\/[\w-]+\/edge\.json$/,
     "the edge worker's scripts JSON.parse its edge.json (STA-1794)",
   ],
-  [/^\.flow\//, "Figentra Flow's lock and spec pointer, read back with JSON.parse (ADR 0510)"],
+  // deprecated: Flow is retired (2026-12-04) and nothing reads `.flow/` or flow.config.json any more; both stay
+  // allowed for one release (0.34.0) so a repository can delete them on its own schedule. Drop both after 0.34.0.
+  [
+    /^\.flow\//,
+    "deprecated: Figentra Flow's lock and spec pointer, left from the retired Flow (ADR 0510)",
+  ],
   [/^\.(agents|claude)\/skills\//, "vendored skills: upstream content"],
   [
     /^packages\/foundation\/market-packs\/assets\/data\/packs\/[\w-]+\.json$/,
@@ -139,7 +141,7 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
   ],
   [
     /^(figentra-)?flow\.config\.json$/,
-    "Figentra Flow reads its configuration by this fixed name with JSON.parse (ADR 0503, STA-1729); flow.config.json since 0.2.2 (STA-1942)",
+    "deprecated: the retired Figentra Flow's configuration, read by nothing since 0.34.0 (ADR 0503, STA-1729)",
   ],
   [
     /(^|\/)__tests__\/fixtures\/(?:[\w.-]+\/)*[\w.-]+\.json$/,

@@ -6,7 +6,11 @@
  *          (the bar's actions) and the `userMenu`, so right-to-left mirrors the whole bar without a physical side
  *          written anywhere. `label` names the landmark and every other `header` attribute passes through. The
  *          `transparent` variant (a marketing site's) is sticky and see-through until the page scrolls, then takes the
- *          nav-bar material over a hairline (STA-2041).
+ *          nav-bar material over a hairline (STA-2041). On a narrow bar the title gives way first, then the search
+ *          (STA-3103): a string title truncates, a node title (breadcrumbs, a logo) shrinks only to its own minimum
+ *          content, so a trail of breadcrumbs wraps and makes the bar taller, a logo keeps its width, and nothing is
+ *          clipped, so a focus ring is never cut. The search slot has a 6rem basis, grows into spare room and shrinks
+ *          after the title but 20 times as readily as the start button; the actions slot never shrinks.
  * Boundary: HeroUI has no application bar (its Navbar is HeroUI Pro's), so this is the documented adapted form on a
  *           flex row and theme tokens. It imports no other shell piece: each part is a node the app fills (ADR 0317
  *           decision 4). A string title is drawn as semibold text and truncated; any other node is drawn as it is. The
@@ -25,7 +29,9 @@ import { useIsScrolled } from "#react/hooks/use-is-scrolled";
 /**
  * The top bar of the console: start slot, title, search, end slot and user menu, in that order from the inline start.
  * The search slot takes the room left over, so the end slot and the user menu stay at the inline end whether or not
- * there is a search.
+ * there is a search. On a narrow bar the title gives way first (a string truncates, a node shrinks to its own minimum
+ * content and may wrap), then the search; the end slot and the user menu stay on the bar. A bar whose fixed parts alone
+ * are wider than the bar still overflows.
  */
 export function AppHeader({
   title,
@@ -40,6 +46,8 @@ export function AppHeader({
 }: AppHeaderProps): ReactElement {
   const isScrolled = useIsScrolled();
   const isClear = variant === "transparent" && !isScrolled;
+  // `search={isOpen && <Field />}` passes `false`: an empty slot must not reserve room.
+  const hasSearch = search != null && search !== false && search !== "";
   return (
     <header
       {...rest}
@@ -58,12 +66,26 @@ export function AppHeader({
       {title == null ? null : (
         <div
           data-slot="app-header-title"
-          className={typeof title === "string" ? "min-w-0 truncate font-semibold" : "shrink-0"}
+          // The title gives way first (`shrink-100`; the search's is `shrink-20`). A string truncates; a node never
+          // goes below its own minimum content and is never clipped, so a focus ring or a logo is whole (STA-3103).
+          className={
+            typeof title === "string" ? "min-w-0 shrink-100 truncate font-semibold" : "shrink-100"
+          }
         >
           {title}
         </div>
       )}
-      <div data-slot="app-header-search" className="flex min-w-0 flex-1 items-center">
+      <div
+        data-slot="app-header-search"
+        // With a search it asks for 6rem, takes spare room and gives way after the title (`shrink-100`) but 20 times as
+        // readily as the start slot's button (`shrink` 1), so that button is never crushed to feed it; empty, it is
+        // the flexible gap (STA-3103).
+        className={
+          hasSearch
+            ? "flex min-w-0 grow shrink-20 basis-24 items-center"
+            : "flex min-w-0 flex-1 items-center"
+        }
+      >
         {search}
       </div>
       {endContent == null ? null : (

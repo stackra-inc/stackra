@@ -8,7 +8,8 @@
  *          the IR types resolve.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 15); ADR 0127 2026-10-24 note.
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 15); ADR 0127 2026-10-24 note; plan item V13
+ *                     (`RUNWAY_ENGINE_BLOCK_REMOVED`, the one refusal gen and the CLI share).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
@@ -42,6 +43,7 @@ describe("@stackra/gen", () => {
       "MIGRATIONS_DIR",
       "MIGRATION_SAFETY_FILE",
       "PUBLIC_ID_PREFIXES",
+      "RUNWAY_ENGINE_BLOCK_REMOVED",
       "SCOPE_OWNER_TRAITS",
       "TRAIT_COLUMNS",
       "TYPECHECK_TSCONFIG",
@@ -100,6 +102,7 @@ describe("@stackra/gen", () => {
       "emitSchemas",
       "emitSdks",
       "emitSettings",
+      "emitSurfaceBundle",
       "emitToolConfigs",
       "emitUiFacade",
       "emitWebhooks",

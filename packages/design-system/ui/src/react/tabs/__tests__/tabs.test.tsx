@@ -6,13 +6,17 @@
  *          a disabled list from the pointer and the keyboard, lays out by `orientation` and `variant`, shows the empty
  *          state or a named busy spinner when there are no tabs, passes unknown props and the ref through, and refuses
  *          HeroUI's `selectedKey`, children and a selection mode; the `steps` variant draws arrowed words with no
- *          indicator and keeps the arrow keys (STA-2041).
+ *          indicator and keeps the arrow keys (STA-2041); always names the variant in `data-variant` on the root (`primary`
+ *          when none was given, `steps` included), so a theme can tell `steps` from `secondary`, which share one HeroUI
+ *          class because this wrapper draws `steps` on `secondary`, and a caller's own `data-variant` does not
+ *          override it (STA-3193).
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes are checked, not looks.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0313; ADR 0022 (test placement).
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-135
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 
@@ -270,5 +274,44 @@ describe("Tabs (web)", () => {
     key(tab("Action"), "ArrowRight");
     expect(selected()).toEqual(["Endpoint"]);
     expect(screen.getByRole("tabpanel").textContent).toBe("route");
+  });
+
+  it("names the variant on the root, the steps look included, so a theme can tell them apart", () => {
+    const { container, rerender } = render(<Tabs items={ITEMS} label="Order sections" />);
+    const root = () => container.querySelector('[data-slot="tabs"]');
+    // HeroUI's default is primary, so the attribute says so when no variant was given.
+    expect(root()?.getAttribute("data-variant")).toBe("primary");
+    rerender(<Tabs items={ITEMS} label="Order sections" variant="primary" />);
+    expect(root()?.getAttribute("data-variant")).toBe("primary");
+    rerender(<Tabs items={ITEMS} label="Order sections" variant="secondary" />);
+    expect(root()?.getAttribute("data-variant")).toBe("secondary");
+    // HeroUI has no steps look and draws it on the secondary one; the attribute still says what was asked for.
+    rerender(<Tabs items={ITEMS} label="Order sections" variant="steps" />);
+    expect(root()?.getAttribute("data-variant")).toBe("steps");
+    expect(root()?.classList.contains("tabs--secondary")).toBe(true);
+  });
+
+  it("names the variant it draws over a caller's own data-variant, so a theme never reads a wrong look", () => {
+    // A hyphenated attribute is not checked against the props type, so a caller can pass one; the wrapper's wins.
+    const { container } = render(
+      <Tabs
+        items={ITEMS}
+        label="Order sections"
+        variant="secondary"
+        {...{ "data-variant": "custom" }}
+      />,
+    );
+    expect(container.querySelector('[data-slot="tabs"]')?.getAttribute("data-variant")).toBe(
+      "secondary",
+    );
+  });
+
+  it("keeps the classes the variants drew before the attribute existed", () => {
+    const { container, rerender } = render(<Tabs items={ITEMS} label="Order sections" />);
+    const root = () => container.querySelector('[data-slot="tabs"]');
+    expect(root()?.classList.contains("tabs--secondary")).toBe(false);
+    rerender(<Tabs items={ITEMS} label="Order sections" variant="secondary" />);
+    expect(root()?.classList.contains("tabs--secondary")).toBe(true);
+    expect(root()?.getAttribute("data-orientation")).toBe("horizontal");
   });
 });

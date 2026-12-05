@@ -16,7 +16,7 @@ import { ScopeNode } from "#node/models/scope-node.model";
 import { ScopeNodeService } from "#node/services/scope-node.service";
 
 describe("@stackra/scope/node", () => {
-  it("exports exactly the model, the service, the driver, the event, the re-path listener and the entitlement", () => {
+  it("exports exactly the model, the service, the driver, the event, the re-path listener, the entitlement and the request scope function", () => {
     expect(Object.keys(node).sort()).toEqual([
       "PostgresScopeTreeDriver",
       "RepathOnScopeMovedListener",
@@ -25,6 +25,7 @@ describe("@stackra/scope/node", () => {
       "ScopeMoved",
       "ScopeNode",
       "ScopeNodeService",
+      "resolveRequestScope",
     ]);
     expect(node.PostgresScopeTreeDriver).toBe(PostgresScopeTreeDriver);
     expect(node.ScopeDepthEntitlement).toBe(ScopeDepthEntitlement);

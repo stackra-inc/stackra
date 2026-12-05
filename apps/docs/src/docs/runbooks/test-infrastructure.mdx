@@ -60,7 +60,7 @@ region. The other verbs:
 | `stackra testbed scale [--region r]` | shows each group's desired count and raises it by one                                      |
 | `stackra testbed image`              | the current AMI and its age                                                                |
 
-For callers such as `fflow gate run`:
+For callers such as a CI job or another tool:
 
 - **`run … --json`** streams the job's output to stderr and prints one line on stdout:
   `{"region","box","slot","waitSeconds","runSeconds","exitCode"}`.
@@ -220,7 +220,7 @@ $1,900 a month.
 ## Migration from the old fleet
 
 The tester keeps using the eight old boxes until the new pool has passed the same work. Every step is a separate owner
-yes ([plan](https://github.com/figentra/stackra/tree/main/.agents/specs/sta-1626-testbed/plan.md)).
+yes (STA-1626).
 
 <Steps>
   <Step title="Infisical">
@@ -259,8 +259,8 @@ The boxes use the shared machine identity `figentra-ci-gate`, the one the Qualit
 the GitHub organization variable `INFISICAL_GATE_IDENTITY_ID`). It already has **Viewer** on the Infisical project
 `ci-build` (renamed from `figentra-ci-gate`, same id), which holds exactly what a job needs: `prod` `/ci`
 (`UNIWIND_AUTH_TOKEN`) and `prod` `/ci/turbo` (`TURBO_TOKEN`, `TURBO_REMOTE_CACHE_SIGNATURE_KEY`).
-The Figentra Flow gate key is not here: it lives in the project `flow`, read only by the `figentra-flow-box`
-identity through fflow's poster, and no job grant names it. The project is the boundary; the free plan has no
+The key of the retired Figentra Flow gate is not here either: it lives in the project `flow`, and no job grant
+names it. The project is the boundary; the free plan has no
 custom roles. Nothing is created: one login method is added, so no identity slot is spent. The owner does this in the
 Infisical web app (EU, `eu.infisical.com`); no value is typed anywhere.
 

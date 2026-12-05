@@ -2,16 +2,18 @@
 /**
  * Stackra file contract:
  * Purpose: PreToolUse (Write|Edit|MultiEdit|NotebookEdit): refuse writes to generated, vendored or secret paths — anything a
- * tool other than the agent owns, and source paths whose branch has no answered spec and plan (the plan gate,
- * ADR 0362). PreToolUse (Read|Grep|Glob): refuse the secrets inbox (ADR 0257) and secret files.
+ * tool other than the agent owns. PreToolUse (Read|Grep|Glob): refuse the secrets inbox (ADR 0257) and secret files.
+ * It runs beside the agent guard (`guard.mjs`), which reads shell commands and guards the agent settings, the guard
+ * and the git hooks but not the read tools, so the read side of the secrets model lives here alone.
  * The path rules live in `_rules.mjs`, shared with the OpenCode guard (ADR 0293); the AGENTS.md block check needs
- * the edit payload, so it stays here.
+ * the edit payload, so it stays here. The plan gate (ADR 0362) is retired with Flow (owner ruling 2026-12-04): "no
+ * code without an answered questionnaire and a plan" stays a written rule, with no hook.
  * Boundary: reads the hook payload and prints a decision; the path rules live in `_rules.mjs`.
  * Runtime: node (agent hook)
- * Governing contract: ADR 0293; ADR 0257; ADR 0362.
+ * Governing contract: ADR 0293; ADR 0257.
  */
 import { readStdin, collectStrings, deny, failOpen } from "./_io.mjs";
-import { decidePlanGate, decideRead, decideWrite } from "./_rules.mjs";
+import { decideRead, decideWrite } from "./_rules.mjs";
 
 const EVENT = "PreToolUse";
 
@@ -57,8 +59,6 @@ async function main() {
   if (!target) return;
   const d = decideWrite(target, { cwd });
   if (d.decision === "deny") deny(EVENT, `${d.reason}\nBlocked path: ${target}`);
-  const g = await decidePlanGate(target, { cwd });
-  if (g.decision === "deny") deny(EVENT, `${g.reason}\nBlocked path: ${target}`);
 
   // The generated rules block inside the root AGENTS.md is owned by agents-sync. Deny
   // only an edit whose payload touches the BEGIN/END markers or the block content; the

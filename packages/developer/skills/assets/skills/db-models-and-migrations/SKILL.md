@@ -75,7 +75,7 @@ Write each migration by hand (`stackra db diff`, which will write them, is not b
 `database/migrations/NNNN-<name>.migration.ts`, numbered per module from `0001` with no gaps (see
 `packages/runtime/workflow/src/node/database/migrations/`), as a class that extends `Migration`; it changes only that module's schema. Gen orders
 the streams, including migrations shipped in packages, into the host's ordered SQL (modules in dependency order, then by
-number); Encore's runner applies them in SaaS, a pre-upgrade job on-prem. A migration has **no `down()`** (ADR 0159 as
+number); the runtime's migration runner applies them in SaaS, a pre-upgrade job on-prem. A migration has **no `down()`** (ADR 0159 as
 amended).
 
 1. **Expand and contract.** Add the new column, backfill, switch reads, and only in a later release drop the old one.

@@ -8,16 +8,20 @@
  *          with the configured `keyFields`, so an API key is refused, never run with its scopes dropped; which the service's tsconfig maps to Encore's `encore.gen/`) to the actor with the service's configured
  *          `encore.endpoints.actor` function (imported as `hostActorOf`), or reads its `actor` field when none is
  *          configured, lets the path parameters win over the parsed input, and runs `serveTypedCall` inside
- *          `app.handlers.run`; the output is answered with `serveTypedCall`'s `Cache-Control` value in its
+ *          `app.handlers.run` with the call's `container`, over which it resolves a signed-in caller's scope inside its
+ *          grants (STA-3274); the output is answered with `serveTypedCall`'s `Cache-Control` value in its
  *          `cacheControl` field, which the endpoint's answer type declares as `Header<"Cache-Control">`, so Encore sends
  *          it as the header (ADR 0325 rule 22: `private, no-store` for every authenticated answer); a refusal is thrown
  *          as Encore's `APIError`, its code from `ENCORE_ERROR_CODES` and the error envelope as its details.
  * Boundary: pure; writes text only. The generated function reads no credential header and no tenant header: the
  *           actor and its tenant come only from the auth data the app's auth handler returned, which Encore runs
- *           before the endpoint (`auth: true`), or whenever a credential is presented (`auth: false`).
+ *           before the endpoint (`auth: true`), or whenever a credential is presented (`auth: false`). The one
+ *           client header the call reads is `X-Scope-Path`, and only through `serveTypedCall`'s scope step, which
+ *           accepts it inside the caller's grants alone.
  * Runtime: isomorphic
  * Governing contract: ADR 0237 (STA-2934 note: typed endpoints behind the app's auth handler); ADR 0098 (the actor
- *                     from the credential); ADR 0295 (decision 8: the adapters reach the member through `handlers`).
+ *                     from the credential); ADR 0295 (decision 8: the adapters reach the member through `handlers`);
+ *                     ADR 0327 (decision 7 and its amendment of 2026-12-05: the served call's scope, STA-3274).
  */
 import type { MemberIR } from "#core/types/member-ir.type";
 
@@ -72,6 +76,7 @@ export function encoreTypedBridge(ir: MemberIR): {
       "    input: Record<string, unknown>,",
       "    actor: Actor,",
       "    request: Request,",
+      "    call: ServedCallOptions | undefined,",
       "  ) => Promise<unknown>;",
       "}",
       "",
@@ -100,7 +105,9 @@ export function encoreTypedBridge(ir: MemberIR): {
       "      anonymous: call.anonymous,",
       "      action: call.action,",
       "      guard: (guarded) => app.handlers.guard(guarded, container),",
-      "      execute: (verified) => call.execute(container, input, verified, request),",
+      "      // serveTypedCall resolves a signed-in caller's scope over this container (STA-3274).",
+      "      container,",
+      "      execute: (verified, served) => call.execute(container, input, verified, request, served),",
       "    }),",
       "  );",
       "  // ADR 0325 r22: the answer's Cache-Control, which the answer type declares as an Encore header field.",

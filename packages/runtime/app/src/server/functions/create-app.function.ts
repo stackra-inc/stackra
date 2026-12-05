@@ -19,7 +19,8 @@
  *          platform reported to `providePlatformEnvironment` (`runningEnvironment`), so a configuration never sees an
  *          unset or misspelt environment and a deployment never boots as `dev` (STA-2844).
  * Boundary: no HTTP server of its own: Encore (generated into `stackra-encore`) serves, and reaches the member only
- *           through `handlers`. A boot error rejects, so the entry's top-level await fails the process; so do dev
+ *           through `handlers`. A boot error rejects, after the generated boot's failure aborts its signal and closes
+ *           the container, so the entry's top-level await fails the process with nothing left open; so do dev
  *           sign-in keys (`STACKRA_DEV_ISSUER_KEYS`) when the reader's answer is not `dev` (`devIssuerKeys`, STA-2795),
  *           checked before the generated boot runs. The outbox flush and every other shutdown step are each package's
  *           `onApplicationShutdown`, run by `close()`.
@@ -83,7 +84,15 @@ export async function createApp(root: ModuleClass, options: ServerAppOptions): P
     }
   }
   const shutdown = new AbortController();
-  await options.boot?.(container, { signal: shutdown.signal });
+  // A failing boot (a dev seeder, a refused connection) closes the container, so the pool and every disposable it
+  // holds are released before the rejection fails the process, as the dev-keys check above does (review L2).
+  try {
+    await options.boot?.(container, { signal: shutdown.signal });
+  } catch (error) {
+    shutdown.abort();
+    await container.close();
+    throw error;
+  }
 
   const byKind = new Map<string, AnyClass[]>();
   for (const binding of wiring.bindings ?? [])

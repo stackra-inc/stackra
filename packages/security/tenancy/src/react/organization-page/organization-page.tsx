@@ -142,7 +142,9 @@ export function OrganizationPage({
 
   const section = {
     profile: (
-      <Form key="profile" onSubmit={(event) => void save(event)}>
+      // Native on purpose: `save` does not check the values itself, so the browser's required check stops an empty
+      // name, language or time zone. Remove when the page validates through ARIA.
+      <Form key="profile" validationBehavior="native" onSubmit={(event) => void save(event)}>
         <FormSection title={labels.profile}>
           <PropertyList
             columns="auto"

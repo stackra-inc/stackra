@@ -6,7 +6,7 @@ description: Write a Stackra action or query in the programming model v3 - a cla
 # Author an action
 
 Behaviour in Stackra is an **action** (a write) or a **query** (a read) (ADR 0098, 0294). One class drives REST, MCP,
-the CLI, jobs, the console and the generated clients (ADR 0217); `stackra gen` emits the Encore adapters (ADR 0091).
+the CLI, jobs, the console and the generated clients (ADR 0217); `stackra gen` emits the runtime adapters (ADR 0091).
 You never write `api()`, a controller for business behaviour, or an HTTP response by hand.
 
 This is the v3 shape (ADR 0294) that `@stackra/actions` and gen implement; core's own example and health services keep
@@ -139,7 +139,7 @@ six months (ADR 0131, 0136). Never change the shape of a published version.
 
 - `@Action`, `@Query`, `@AsEndpoint`, `@AsTool`, `@AsJob` or any other kind decorator: the base class is the kind.
 - A hand-written `key` prefix, permission string, risk level or route that gen derives.
-- `api()`, `encore.service.ts`, `APIError`, or any Encore import in a member (ADR 0124).
+- `api()`, a runtime service file, `APIError`, or any import of the runtime in a member (ADR 0124).
 - A controller for business behaviour, or the retired `@Controller` decorator. A raw endpoint (`/api/auth/*`,
   streaming) is a class that extends `Controller({ path })` in `raw/`. An inbound webhook is a `WebhookEvent` class.
 - Reading tenant, actor or user id from the body, query or a client header.

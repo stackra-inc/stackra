@@ -6,6 +6,7 @@
  * Runtime: node
  * Governing contract: ADR 0129 (house lint plugin and coding standard).
  */
+import { NOT_INSTALLED_OUTCOME } from "#node/constants/not-installed-outcome.constant";
 import { exitFinding } from "#node/functions/exit-finding.function";
 import { runCaptured } from "#node/functions/run-captured.function";
 import { toolFinding } from "#node/functions/tool-finding.function";
@@ -38,7 +39,7 @@ export const LINT_PHASE: CheckPhase = {
       ["-f", "json", ...(fix ? ["--fix"] : []), ...(targets ?? ["."])],
       root,
     );
-    if (output === undefined) return { findings: [], skipped: "not installed" };
+    if (output === undefined) return NOT_INSTALLED_OUTCOME;
     let diagnostics: readonly Diagnostic[];
     try {
       diagnostics =

@@ -3,15 +3,24 @@
  * Purpose: `readRunways(root)`, the root runway and every member runway under `apps/`, `services/` and `workers/` of a
  *          repository, parsed as plain YAML for the `runway` binary, with the environment names each member's committed
  *          `stackra.manifest.json` declares (`env`, ADR 0173 amendment 2026-11-04).
+ *          The root takes Runway's layers (`resolveRootRunway`, plan item A42), as `readRunway` gives it, so the deploy
+ *          plan and the dev facts see the defaults and the hosting preset a short root leaves out.
  * Boundary: reads files only; never validates (that is `pnpm validate`'s checkRunwayFiles) and never reads a secret.
+ *           One exception: a root that still holds the engine block removed in 0.34.0 is refused with
+ *           `ENGINE_BLOCK_REMOVED`, as `parseRunway` refuses it, so no reader of this function sees the block.
+ *           Member runways are returned as written.
  * Runtime: node
- * Governing contract: ADR 0170; ADR 0296 (member roots); ADR 0284 (`workers/`); STA-268.
+ * Governing contract: ADR 0170; ADR 0296 (member roots); ADR 0284 (`workers/`); STA-268; plan A42.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parse } from "yaml";
 
+import { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
+import { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
+import { resolveRootRunway } from "#core/functions/resolve-root-runway.function";
 import type { DeployRunways } from "#node/types/deploy-runways.type";
 
 /** The member roots that may hold a member runway (ADR 0296; `workers/` per ADR 0284). */
@@ -61,5 +70,12 @@ export function readRunways(root: string): DeployRunways {
           }))
       : [],
   );
-  return { root: read("runway.yaml"), members };
+  const document = read("runway.yaml");
+  // The removed engine block is refused here too, so plan, status, the deploy and promote dispatch, the secrets
+  // sync, the env check and the dev facts never read it.
+  if (holdsEngineBlock(document))
+    throw new RunwayInvalidError("runway.yaml", [
+      { path: ENGINE_BLOCK_REMOVED.path, message: ENGINE_BLOCK_REMOVED.message },
+    ]);
+  return { root: resolveRootRunway(document).value as DeployRunways["root"], members };
 }

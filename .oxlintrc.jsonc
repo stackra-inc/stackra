@@ -18,6 +18,10 @@
     "packages/*/*/src/node/entities.gen.ts",
     // the reviewer list `stackra agents sync` writes from .agents/agents; `stackra agents check` pins its bytes
     ".agents/hooks/_reviewer-agents.mjs",
+    // the agent guard, the template's PR 78 file kept byte for byte (its SHA-256 is GUARD_SHA256 in @stackra/agents):
+    // the asset and the copy `stackra agents sync` delivers, which `stackra agents check` pins (STA-3268)
+    "packages/developer/agents/assets/hooks/guard.mjs",
+    ".agents/hooks/guard.mjs",
     "**/dist/**",
     // Expo: generated native projects and the CLI cache
     "**/ios/**",
@@ -38,9 +42,6 @@
     ".claude/skills/**",
     // a copy of .agents/hooks linked by `stackra agents sync`; the source is linted (rule-gap N-1)
     ".claude/hooks/**",
-    // the guard bundle and its OpenCode plugin, a build of Figentra Flow's guard kept byte for byte (STA-2941)
-    ".agents/hooks/fflow-guard.mjs",
-    ".opencode/plugins/fflow-guard.mjs",
     // private owner-only notes submodule (STA-178); never part of this repo's checks
     ".notes/**",
   ],

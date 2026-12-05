@@ -2,12 +2,15 @@
  * Stackra file contract:
  * Purpose: `checkCommand(name, summary, defaults)`, `stackra check` and the commands products already call that are
  *          check phases under another name (`validate`, `verify`, `code:check`, `code:fix`): each takes the same flags
- *          and runs `runCheck` with its own presets.
+ *          and runs `runCheck` with its own presets. With `--list` it prints the steps it would run instead
+ *          (`listCheckPhases`), read from the same `CHECK_PHASES`, so an app's CI and `stackra check` share one
+ *          definition of the gate.
  * Boundary: builds the command definition only; `runCheck` does the work.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3); the quality-gate coverage audit of 2026-10-27 (commands products call
- *                     that the CLI did not register).
+ *                     that the CLI did not register); amendment 2026-12-04 item A45 (check and CI, one definition).
  */
+import { listCheckPhases } from "#node/front-door/functions/list-check-phases.function";
 import { runCheck } from "#node/functions/run-check.function";
 import type { CliCommand } from "#node/types/cli-command.type";
 
@@ -21,11 +24,17 @@ const OPTIONS: NonNullable<CliCommand["options"]> = {
   base: { type: "string" },
   "with-tests": { type: "boolean" },
   "keep-going": { type: "boolean" },
+  // A45: print the steps (one `CHECK_PHASES` definition) instead of running them, so CI reads the gate, not a copy.
+  list: { type: "boolean" },
+  // The console's usual spelling of `--format json`: a passthrough command parses its own flags, so it is declared here.
+  json: { type: "boolean" },
+  // In CI a phase whose tool is missing fails; this names the phases that may be skipped instead.
+  "allow-skip": { type: "string" },
 };
 
 /** The flag synopsis shared by the check commands. */
 const FLAGS =
-  "[--fix] [--affected] [--only <phase,…>] [--skip <phase,…>] [--format text|json|github] [--base <ref>] [--with-tests] [--keep-going]";
+  "[--fix] [--affected] [--only <phase,…>] [--skip <phase,…>] [--format text|json|github] [--json] [--base <ref>] [--with-tests] [--keep-going] [--allow-skip <phase,…>] [--list]";
 
 /**
  * A check command.
@@ -46,6 +55,9 @@ export function checkCommand(
     summary,
     usage: `stackra ${name} ${FLAGS}`,
     options: OPTIONS,
-    run: (context) => runCheck(context, defaults),
+    run: (context) =>
+      context.values["list"] === true
+        ? listCheckPhases(context, defaults)
+        : runCheck(context, defaults),
   };
 }

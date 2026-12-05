@@ -20,8 +20,6 @@
     "AGENTS.md",
     // written by `stackra agents sync`
     "CLAUDE.md",
-    ".agents/hooks/fflow-guard.mjs",
-    ".opencode/plugins/fflow-guard.mjs",
     // written by `stackra gen:workspace` from the runways; formatting them by hand makes gen and oxfmt disagree
     ".vscode/tasks.json",
     ".claude/launch.json",

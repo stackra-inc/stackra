@@ -4,7 +4,8 @@
  *          bundle's `release:` row and the shell line's `shell:` row into the local KV copy with every asset on this
  *          server's origin, then serves, as the edge Worker does: the page (import map, startup record, modulepreload,
  *          stylesheets) for any path without an extension, the shell's own files for a path with one, the bundle and
- *          shell files under `/assets/`, and the API prefixes proxied to the upstream (503 without one).
+ *          shell files under `/assets/`, and the API prefixes proxied to the upstream (503 without one). A caller's
+ *          `intercept` answers a request before any of that when it says so (`stackra dev`'s sign-in route).
  * Boundary: reads the build manifest, the bundle folder and the line checkout `buildProduct` left; writes only the
  *           local KV file. Listens on loopback by default. A file path outside its folder is refused. No host rows: the
  *           local origin serves the one surface it was started for. Clients call the page's own origin (`ClientsConfig`
@@ -114,6 +115,8 @@ export async function previewServe(request: PreviewServeRequest): Promise<Previe
   const shellKey = `${EdgeKvPrefix.Shell}:${name}:${major}`;
 
   const handle = async (incoming: IncomingMessage, response: ServerResponse): Promise<void> => {
+    // The caller's own routes first (the dev sign-in), then the edge's.
+    if (request.intercept !== undefined && (await request.intercept(incoming, response))) return;
     const path = new URL(incoming.url ?? "/", "http://local").pathname;
 
     if (prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {

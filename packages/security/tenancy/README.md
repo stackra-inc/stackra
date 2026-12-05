@@ -178,21 +178,18 @@ An organisation keeps the tenant level and takes its own alias (`app::scope.orga
 ## The resolver step
 
 `TenantScopeResolverDriver` answers the node of `actor.scopeId` when that node is at the tenant level. A host places it
-after the header and the claim and before the root (ADR 0327 d7) by overriding the scope package's chain:
+after the header, the claim and the grant step and before the root (ADR 0327 d7 and its amendment of 2026-12-05) by
+overriding the scope package's chain. The claim step already answers the verified actor's scope id at any level, so the
+override matters only to a host whose own claim step is different:
 
 ```ts
 // src/overrides/@stackra/scope/core/drivers/chain-scope-resolver.driver.ts
 export class ChainScopeResolverDriver extends BaseChainScopeResolverDriver {
   private readonly tenant: TenantScopeResolverDriver;
 
-  constructor(
-    header: HeaderScopeResolverDriver,
-    claim: ClaimScopeResolverDriver,
-    root: RootScopeResolverDriver,
-    tenant: TenantScopeResolverDriver,
-  ) {
-    super(header, claim, root);
-    this.tenant = tenant;
+  constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig) {
+    super(tree, granted, config);
+    this.tenant = new TenantScopeResolverDriver(tree);
   }
 
   protected override steps(): readonly ScopeResolver[] {

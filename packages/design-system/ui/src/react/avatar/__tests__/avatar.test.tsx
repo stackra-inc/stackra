@@ -3,7 +3,8 @@
  * Purpose: proves the web Avatar is hidden without a label and one named image with it, draws the image, else the
  *          fallback, the initials of the name or the person icon in that order, maps tone, size, variant and shape to
  *          HeroUI's classes, takes the locale for its initials, passes unknown props and the ref through, and refuses
- *          `color`, `children` and the raw accessibility props.
+ *          `color`, `children` and the raw accessibility props; marks a square one with `data-shape="square"` for a
+ *          theme to select and a round one with nothing (STA-3193).
  * Boundary: jsdom with real HeroUI and Radix; jsdom never loads images, so `window.Image` is stubbed; the theme CSS
  *          is not loaded, so classes are checked, not looks.
  * Runtime: browser
@@ -11,6 +12,7 @@
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-041 sta-350:FR-042 sta-350:P-031 sta-350:P-034
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { Enum, Tone } from "@stackra/contracts";
 import { act, render, screen } from "@testing-library/react";
 import { createRef } from "react";
@@ -182,5 +184,32 @@ describe("Avatar (web)", () => {
     expectTypeOf<AvatarProps>().not.toHaveProperty("aria-label");
     // @ts-expect-error a label makes the role
     render(<Avatar role="img" />);
+  });
+
+  it("marks a square avatar with data-shape for a theme to select, and a round one with nothing", () => {
+    const { container, rerender } = render(<Avatar name="Ada Lovelace" />);
+    expect(rootOf(container)?.hasAttribute("data-shape")).toBe(false);
+    rerender(<Avatar name="Acme" shape="square" />);
+    expect(rootOf(container)?.getAttribute("data-shape")).toBe("square");
+    rerender(<Avatar name="Acme" shape="circle" />);
+    expect(rootOf(container)?.hasAttribute("data-shape")).toBe(false);
+  });
+
+  it("keeps the square class, the accessible name and the caller's attributes beside data-shape", () => {
+    const { container } = render(
+      <Avatar name="Acme" shape="square" label="Acme Ltd" data-testid="logo" className="mine" />,
+    );
+    const root = rootOf(container);
+    expect(root?.getAttribute("data-shape")).toBe("square");
+    expect(root?.classList.contains("rounded-[var(--radius-control)]")).toBe(true);
+    expect(root?.classList.contains("mine")).toBe(true);
+    expect(root?.getAttribute("role")).toBe("img");
+    expect(root?.getAttribute("aria-label")).toBe("Acme Ltd");
+    expect(root?.getAttribute("data-testid")).toBe("logo");
+  });
+
+  it("keeps a data-shape the caller passes, as it was before the hook existed", () => {
+    const { container } = render(<Avatar name="Acme" shape="square" data-shape="mine" />);
+    expect(rootOf(container)?.getAttribute("data-shape")).toBe("mine");
   });
 });

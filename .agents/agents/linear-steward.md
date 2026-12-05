@@ -1,6 +1,6 @@
 ---
 name: linear-steward
-description: Keeps Linear team STA in step with what landed. It moves an issue to Done once its pull request has merged, through `fflow land <n>` on the merged PR, and reports drift (In Progress with no branch or open PR, In Review with a closed PR, Done with nothing merged). Never closes an issue that has no merged PR. Use after merges, before planning a round, or when the In Progress list looks stale.
+description: Keeps Linear team STA in step with what landed. It moves an issue to Done once its pull request has merged, through `pnpm linear done` with the merged PR's URL, and reports drift (In Progress with no branch or open PR, In Review with a closed PR, Done with nothing merged). Never closes an issue that has no merged PR. Use after merges, before planning a round, or when the In Progress list looks stale.
 tier: steward
 blocks: false
 assistants: [claude]
@@ -26,10 +26,8 @@ and core's `linear-reconcile.repos.yaml` (the repos it reads).
    every repo of `linear-reconcile.repos.yaml`:
    `pnpm bot:gh -- pr list -R <repo> --state all --search "STA-<n>"`.
 3. Each issue is one of these:
-   - **Merged:** a PR has merged and no other PR for the issue is open. In that repo, run
-     `pnpm exec fflow land <n>`. On a merged PR it only finishes: the Linear adapter sets Done, the worktree
-     is removed and the branch deleted. For a repo that does not run Flow, use
-     `pnpm linear done STA-n <merged PR url>`.
+   - **Merged:** a PR has merged and no other PR for the issue is open. Run
+     `pnpm linear done STA-n <merged PR url>`. Worktree and branch clean-up belong to `git-steward`.
    - **In review:** a PR is open. If the issue is still In Progress, run `pnpm linear review STA-n <url>`.
    - **Drift:** no branch or PR for 7 days or more, a PR closed without merging, or a Done issue with no merged PR.
      Report it. Do not move it.

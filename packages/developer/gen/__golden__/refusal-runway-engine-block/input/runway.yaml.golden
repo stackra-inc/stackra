@@ -1,0 +1,5 @@
+# Golden fixture root runway that still carries the engine block 0.34.0 removed: a service is refused
+# runway_engine_block_removed (plan item V13).
+providers:
+  encore:
+    app: golden-fixture

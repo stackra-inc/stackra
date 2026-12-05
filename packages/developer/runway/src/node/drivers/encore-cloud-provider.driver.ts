@@ -9,7 +9,10 @@
  * Boundary: runs `git` through the given `CommandRunner` and `GET`s through `fetch`; the push credentials are the
  *           job's Encore login. The branch and origin are runway data: `encore.branch` / `encore.origin` of the
  *           environment, `encore.regions.<region>.*` for one region, or a dedicated deployment's own `encore` block.
- *           Without an origin verify checks the branch only. `/readyz` is @stackra/app's readiness route (STA-1379):
+ *           Without an origin verify checks the branch only. The app id is `RunwayConfig.encoreApp`, from
+ *           `ENGINE_APP_VARIABLE` only (the runway file's engine block is removed in 0.34.0); unset, the driver
+ *           refuses to be built, naming the variable. The destination is kept for one internal product's host mode
+ *           and is not offered to users. `/readyz` is @stackra/app's readiness route (STA-1379):
  *           every bound `HealthIndicator`, 503 when one is down.
  * Runtime: node
  * Governing contract: ADR 0352 (decision 3), ADR 0289 (decision 5: Encore Cloud), STA-136 (the generated app deploys
@@ -20,6 +23,7 @@ import { HealthStatus } from "@stackra/contracts";
 import type { HealthReport } from "@stackra/contracts";
 
 import type { RunwayConfig } from "#config/runway.config";
+import { ENGINE_APP_VARIABLE } from "#core/constants/engine-app-variable.constant";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayProvider } from "#core/ports/runway-provider.port";
 import type { DeployRecord } from "#core/types/deploy-record.type";
@@ -62,9 +66,8 @@ function fieldOf(block: unknown, key: string): unknown {
  * The `encore-cloud` runway provider: deploys by pushing the commit to the environment's branch.
  *
  * @example
- * const encore = new EncoreCloudProviderDriver(
- *   buildConfig(RunwayConfig, { values: { encoreApp: root.providers?.encore?.app ?? "" } }),
- * );
+ * // The app id comes from the environment (`ENGINE_APP_VARIABLE`), never from the runway file.
+ * const encore = new EncoreCloudProviderDriver(buildConfig(RunwayConfig, { env: process.env }));
  * await deploy(root, "staging", sha, [encore]);
  */
 export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
@@ -86,23 +89,42 @@ export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
   /** The clock the poll's timeout reads; a test replaces it. */
   now: () => number = () => Date.now();
 
-  private readonly remote: string;
+  /** The engine-cloud app id as configured (never the runway file); checked on first use, not at construction. */
+  private readonly configuredApp: string;
 
   private readonly cwd: string | undefined;
 
   /**
-   * @param config - holds the Encore Cloud app id (`encoreApp`, from `providers.encore.app`) and the git working
-   *                 tree that holds the commits (`encoreCwd`; the current folder when empty).
-   * @throws TypeError when the app id is unset or not one.
+   * @param config - holds the engine-cloud app id (`encoreApp`, from `ENGINE_APP_VARIABLE`; the runway file's
+   *                 engine block is removed in 0.34.0) and the git working tree that holds the commits
+   *                 (`encoreCwd`; the current folder when empty).
+   * Never throws: an unset or invalid id refuses only when this provider is used (`app`), so a bad value stops
+   * an engine-cloud target and no other provider's deploy.
    */
   constructor(config: RunwayConfig) {
     super();
-    if (!APP.test(config.encoreApp))
-      throw new TypeError(
-        `"${config.encoreApp}" is not an Encore Cloud app id (providers.encore.app)`,
-      );
-    this.remote = `encore://${config.encoreApp}`;
+    this.configuredApp = config.encoreApp;
     this.cwd = config.encoreCwd || undefined;
+  }
+
+  /**
+   * The checked app id.
+   *
+   * @throws TypeError when the app id is unset or not one, naming its variable.
+   */
+  private get app(): string {
+    if (!APP.test(this.configuredApp))
+      throw new TypeError(
+        this.configuredApp === ""
+          ? `No engine-cloud app id: set ${ENGINE_APP_VARIABLE}`
+          : `"${this.configuredApp}" is not an engine-cloud app id: fix ${ENGINE_APP_VARIABLE}`,
+      );
+    return this.configuredApp;
+  }
+
+  /** The app's push remote; refuses as `app` does. */
+  private get remote(): string {
+    return `encore://${this.app}`;
   }
 
   /** The push of `sha` to the target's branch. */
@@ -117,6 +139,7 @@ export class EncoreCloudProviderDriver extends Driver(RunwayProvider) {
     const tree = await encoreDeployTree({
       repository: this.cwd ?? process.cwd(),
       sha,
+      app: this.app,
       run: this.run,
     });
     if (tree === undefined) {

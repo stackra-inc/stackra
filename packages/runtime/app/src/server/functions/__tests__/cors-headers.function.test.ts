@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `corsHeaders`: an allowed origin is echoed with credentials, a preflight adds the methods,
- *          headers and max-age, credentials stay off when configured off, and a disallowed origin, a missing origin or
- *          a preflight for a method not allowed get only `Vary: Origin`.
+ *          headers (`x-scope-path` among them) and max-age and exposes nothing, an actual answer exposes
+ *          `stackra-scope` (STA-3274), credentials stay off when configured off, and a disallowed origin, a missing
+ *          origin or a preflight for a method not allowed get only `Vary: Origin`.
  * Boundary: test only; configurations built with `buildConfig`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0437.
@@ -44,9 +45,30 @@ describe("corsHeaders", () => {
     const headers = corsHeaders(preflight("https://app.acme.example", "POST"), config);
     expect(headers.get("access-control-allow-methods")).toBe("GET, HEAD, POST, PUT, PATCH, DELETE");
     expect(headers.get("access-control-allow-headers")).toBe(
-      "content-type, authorization, x-stackra-csrf",
+      "content-type, authorization, x-stackra-csrf, x-scope-path",
     );
     expect(headers.get("access-control-max-age")).toBe("600");
+    // a preflight's answer is never read by the page, so it exposes nothing
+    expect(headers.has("access-control-expose-headers")).toBe(false);
+  });
+
+  it("lets a console on another origin send X-Scope-Path and read Stackra-Scope (STA-3274)", () => {
+    const allowed = corsHeaders(preflight("https://app.acme.example", "POST"), config)
+      .get("access-control-allow-headers")
+      ?.split(", ");
+    expect(allowed).toContain("x-scope-path");
+    const answer = corsHeaders(
+      new Request(API_URL, { method: "POST", headers: { origin: "https://app.acme.example" } }),
+      config,
+    );
+    expect(answer.get("access-control-expose-headers")).toBe("stackra-scope");
+    // never widened: another origin still gets no CORS answer, and credentials stay as configured
+    const other = corsHeaders(
+      new Request(API_URL, { method: "POST", headers: { origin: "https://evil.example" } }),
+      config,
+    );
+    expect([...other.keys()]).toEqual(["vary"]);
+    expect(answer.get("access-control-allow-origin")).toBe("https://app.acme.example");
   });
 
   it("leaves credentials off when configured off", () => {

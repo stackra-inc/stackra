@@ -22,14 +22,18 @@
  *           ADR 0514 amendment of 2026-11-09, a docs member (`"stackra": { "kind": "docs" }`, the second input) take
  *           the docs-site run instead (`generateDocsSite`, STA-1316): it has no module graph, writes only
  *           `.stackra/site/`, and its manifest pass writes nothing. A service's full run also writes
- *           `encore.app` at the member root from the root runway's `providers.encore.app` (`encore_app_missing` without
- *           it), and any run refuses an `encore.app` at the repository root (`encore_app_stray`, STA-1322).
+ *           `encore.app` at the member root with an empty id (a root runway that still carries the engine block
+ *           removed in 0.34.0 is `runway_engine_block_removed`, V13), and any run refuses an `encore.app` at the
+ *           repository root (`service_app_stray`, STA-1322).
  *           A service inside an existing Encore app (an `encore.app` between it and the repository root, STA-2932) is
  *           that app's service: it gets no `encore.app` (a leftover one of gen's is deleted, any other is refused as
- *           `encore_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
+ *           `service_app_nested`), it writes the app's tsconfig.json `paths` block of every Stackra member's `#`
  *           imports, its `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` files are committed, so `--check`
  *           fails on a missing one as on a changed one, and a file left in `stackra-encore/` that this run did not
- *           produce is deleted (reported by `--check`); git ignoring one of them is the warning `encore_output_ignored`.
+ *           produce is deleted (reported by `--check`) when its header says gen wrote it; any other file there is kept
+ *           and named in the warning `generated_folder_authored_file` (plan item V2: gen deletes only what it wrote, so
+ *           the runtime's `.encore/` identity folder is never touched); git ignoring one of them is the warning
+ *           `runtime_output_ignored`.
  *           A service's full run also refuses a job queue its `runway.yaml` leaves out of an environment
  *           (`queue_unprovisioned`, STA-1727).
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
@@ -57,7 +61,18 @@
  *                     (the compiled migrations, and the 2026-10-23 note: the SHA-256 lock); ADR 0514 (amendment of
  *                     2026-11-09: the docs member); STA-2160 (frozen migrations).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { StackraManifest } from "@stackra/contracts";
@@ -231,17 +246,86 @@ function isGeneratedApp(content: string): boolean {
   }
 }
 
+/** How many bytes of a file gen reads to find its notice: the header only, never the whole file (a binary or a big one). */
+const NOTICE_WINDOW = 2048;
+
+/** How many opening lines may hold the notice: gen writes it on line 1 (`// …`) or line 2 (` * …` under `/**`). */
+const NOTICE_LINES = 3;
+
+/** A comment line that opens with the notice, as gen's headers write it (`// `, `/* `, ` * ` or `# ` before it). */
+const NOTICE_LINE = new RegExp(
+  `^\\s*(?:\\/\\/|\\/\\*+|\\*|#)\\s*${GENERATED_NOTICE.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+);
+
+/** Whether `path` is a regular file, by `lstat`: a link (to a file or a folder, or broken) or a device is not. */
+function isRegularFile(path: string): boolean {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the regular file at `path` is one gen wrote: one of its first lines is a comment that opens with
+ * `GENERATED_NOTICE`, as gen's headers do. A file that only quotes the notice elsewhere is the person's. Reads at
+ * most `NOTICE_WINDOW` bytes; a file that cannot be read is the person's, never a crash.
+ */
+function writtenByGen(path: string): boolean {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, "r");
+    const buffer = Buffer.alloc(NOTICE_WINDOW);
+    const head = buffer.subarray(0, readSync(fd, buffer, 0, NOTICE_WINDOW, 0)).toString("utf8");
+    return head
+      .split("\n")
+      .slice(0, NOTICE_LINES)
+      .some((line) => NOTICE_LINE.test(line));
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
 /**
  * The generated files a member of an existing Encore app no longer has, deleted unless `check`: a file in
- * `stackra-encore/` this run did not produce, and the member-root `encore.app` an earlier run wrote (the app's own
- * `encore.app` is the only one now).
+ * `stackra-encore/` this run did not produce whose header says gen wrote it, and the member-root `encore.app` an
+ * earlier run wrote (its shape says so; the app's own `encore.app` is the only one now). Any other file there is the
+ * person's: it is kept and named in a warning (plan item V2, A6: gen deletes only what it wrote), and so is a link or
+ * any other non-regular entry, which is never read or followed. Nothing outside those two places is looked at, so the
+ * runtime's local identity folder (`.encore/`) is never touched.
  */
-function staleEncore(root: string, files: readonly GeneratedFile[], check: boolean): string[] {
+function staleEncore(
+  root: string,
+  files: readonly GeneratedFile[],
+  check: boolean,
+): { readonly stale: string[]; readonly warnings: GenError[] } {
   const kept = new Set(files.map((file) => file.path));
-  const stale = filesUnder(join(root, ENCORE_SERVICES_DIR), root).filter((path) => !kept.has(path));
-  if (existsSync(join(root, "encore.app"))) stale.push("encore.app");
+  const leftovers = filesUnder(join(root, ENCORE_SERVICES_DIR), root).filter(
+    (path) => !kept.has(path),
+  );
+  // `lstat` first: a link or another non-regular entry is the person's, kept and warned, and never read (M4).
+  const stale = leftovers.filter(
+    (path) => isRegularFile(join(root, path)) && writtenByGen(join(root, path)),
+  );
+  const app = join(root, "encore.app");
+  if (isRegularFile(app) && isGeneratedApp(readFileSync(app, "utf8"))) stale.push("encore.app");
   if (!check) for (const path of stale) rmSync(join(root, path));
-  return stale;
+  const warnings = leftovers
+    .filter((path) => !stale.includes(path))
+    .map((path): GenError => ({
+      ...refusal(
+        "generated_folder_authored_file",
+        path,
+        isRegularFile(join(root, path))
+          ? `${path} sits in a folder gen writes, but gen did not write it, so gen keeps it`
+          : `${path} is a link or another non-regular entry in a folder gen writes; gen never writes one, so it keeps it`,
+        `move ${path} out of gen's service-runtime folder (gen owns it), or delete it if it is a leftover`,
+      ),
+      severity: "warning",
+    }));
+  return { stale, warnings };
 }
 
 /**
@@ -343,8 +427,8 @@ export async function generate(
   // An authored root tool config is never overwritten. One that merges the generated config is kept (and the vitest
   // shim is not written); any other is refused (STA-1296, STA-1297; every generated tool config since STA-1306). A
   // code hatch outside the closed set or without its `Reason:` header is refused too.
-  // The Encore app file of a service, from the root runway's `providers.encore.app`; a stray encore.app at the repository root
-  // is refused (STA-1322).
+  // The Encore app file of a service, with an empty id; a root runway still carrying the removed engine block and a
+  // stray encore.app at the repository root are refused (STA-1322, V13).
   // A v2 service (authored src/main.ts, STA-344) is not an Encore app yet, so it gets no encore.app.
   // Inside an existing Encore app (STA-2932) the member is that app's service: no encore.app of its own, the app's
   // tsconfig.json `paths` block instead, and its Encore output committed.
@@ -358,9 +442,9 @@ export async function generate(
     !isGeneratedApp(readFileSync(join(root, "encore.app"), "utf8"))
       ? [
           refusal(
-            "encore_app_nested",
+            "service_app_nested",
             "encore.app",
-            "an authored encore.app sits at the member root inside an existing Encore app, so Encore would see two apps",
+            "an authored encore.app sits at the member root inside an existing app, so the service runtime would see two apps",
             "move its settings into the app's own encore.app and delete this one",
           ),
         ]
@@ -514,9 +598,12 @@ export async function generate(
   const compiledWarnings = [...warnings, ...(migrations.warnings ?? [])];
   if (errors.length > 0) return { errors, warnings: compiledWarnings, files: [], changed: partial };
   result = { ...result, files };
+  // The host member's leftovers: gen's own are deleted (unless `check`), anything else is kept and warned (V2).
+  const leftovers = host ? staleEncore(root, result.files, check) : { stale: [], warnings: [] };
   // A listener of a contract-only producer's event that the producer's contract does not subscribe (STA-1910).
   const reported = [
     ...compiledWarnings,
+    ...leftovers.warnings,
     ...(options.pass === undefined ? checkSubscriptions(ir) : []),
     ...(host
       ? encoreOutputIgnored(
@@ -533,7 +620,7 @@ export async function generate(
       ...new Set([
         ...partial,
         ...write(root, result.files, check, committedIn(host)),
-        ...(host ? staleEncore(root, result.files, check) : []),
+        ...leftovers.stale,
         ...staleMigrations(
           root,
           result.files,

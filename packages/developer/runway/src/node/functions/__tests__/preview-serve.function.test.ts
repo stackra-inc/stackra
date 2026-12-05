@@ -191,6 +191,31 @@ describe("previewServe", () => {
     expect((await fetch(`${bare.url}/api/orders`)).status).toBe(503);
   });
 
+  it("lets the caller's intercept answer first, and serves as before when it declines", async () => {
+    const seen: string[] = [];
+    const hooked = await previewServe({
+      repository,
+      surface: "console",
+      port: 0,
+      kv: Object.assign(new LocalEdgeKvDriver(), { file: join(repository, "hooked-kv.json") }),
+      intercept: async (incoming, response) => {
+        seen.push(incoming.url ?? "");
+        if (incoming.url !== "/__stackra/dev/sign-in") return false;
+        response.writeHead(204).end();
+        return true;
+      },
+    });
+    try {
+      expect((await fetch(`${hooked.url}/__stackra/dev/sign-in`, { method: "POST" })).status).toBe(
+        204,
+      );
+      expect((await fetch(`${hooked.url}/sw.js`)).status).toBe(200);
+      expect(seen).toEqual(["/__stackra/dev/sign-in", "/sw.js"]);
+    } finally {
+      await hooked.close();
+    }
+  });
+
   it("refuses a surface the build lacks", async () => {
     await expect(previewServe({ repository, surface: "till", port: 0 })).rejects.toBeInstanceOf(
       RunwayUnresolvedError,

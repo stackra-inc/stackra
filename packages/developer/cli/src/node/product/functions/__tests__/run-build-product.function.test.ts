@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `stackra build --product`: `productPackages` lists each runway package once, `runBuildProduct`
- *          refuses an unknown environment, hands Runway the line scope, the flags and the Vite bundler, and reports
- *          every surface and mobile app it built, planned or skipped.
+ *          refuses an unknown environment, hands Runway the line scope (`@stackra` for an app on Stackra's lines alone),
+ *          the release a Stackra line is pinned to, the flags and the Vite bundler, and reports every surface and mobile
+ *          app it built, planned or skipped.
  * Boundary: test only; Runway's `readRunway` and `buildProduct` are mocked, nothing is built.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0436 (decision 4); ADR 0441 (decision 3).
@@ -106,6 +107,26 @@ describe("runBuildProduct", () => {
       "mobile app: @acme/os-mobile@3.0.2, capabilities [push, camera], EAS builds ios-1, android-1",
     );
     expect(output()).toMatch(/wrote .*build\.json\n$/);
+  });
+
+  it("builds an app on Stackra's lines alone under @stackra, pinned to this release", async () => {
+    // A created app (ADR 0515): the console on stackra/console@0 and no product packages to take a scope from.
+    vi.mocked(readRunway).mockReturnValue({
+      project: "acme",
+      surfaces: { console: { shell: "stackra/console@0", delivery: "static" } },
+    } as unknown as RootRunway);
+    vi.mocked(buildProduct).mockResolvedValue({
+      surfaces: {},
+      mobile: {},
+      skipped: { mobile: [] },
+    } as never);
+    expect(await run({ product: true }).code).toBe(0);
+    expect(buildProduct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: "@stackra",
+        stackraVersion: expect.stringMatching(/^\d+\.\d+\.\d+/),
+      }),
+    );
   });
 
   it("plans the bundles on a dry run and names the apps --surfaces-only skipped", async () => {

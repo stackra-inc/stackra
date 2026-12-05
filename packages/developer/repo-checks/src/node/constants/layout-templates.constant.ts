@@ -1,15 +1,18 @@
 /**
  * Stackra file contract:
- * Purpose: `LAYOUT_TEMPLATES`, the root entries each Flow preset's template holds (`neutral`: figentra/neutral-template,
- *          `stackra`: figentra/stackra-template), which the layout check allows without a declaration.
- * Boundary: data only; `checkRepositoryLayout` reads it.
+ * Purpose: `LAYOUT_TEMPLATES`, the root entries each repository template holds (`neutral`: figentra/neutral-template,
+ *          `stackra`: the Stackra app template every starter profile is cut from), which the layout check allows
+ *          without a declaration.
+ * Boundary: data only; `checkRepositoryLayout` reads it. An entry here is allowed, never required
+ *           (the required entries are the layout rule's own list).
  * Runtime: node
- * Governing contract: ADR 0526 (decision 4); ADR 0528 (decision 1).
+ * Governing contract: ADR 0526 (decision 4); ADR 0528 (decision 1); the owner's ruling of 2026-12-04 that Flow and the
+ *                     spec gate are retired (loop 1 amendment, items A19 and A61).
  */
 
 /**
- * What every template holds: the shared layout, the agent surfaces `fflow sync` renders for every preset
- * (`.mcp.yaml`, OpenCode's config and plugins) and the files a pnpm workspace needs (ADR 0528 d1).
+ * What every template holds: the shared layout, the agent surfaces (`.mcp.yaml`, OpenCode's config and plugins) and
+ * the files a pnpm workspace needs (ADR 0528 d1).
  */
 const NEUTRAL = [
   ".agents",
@@ -17,7 +20,8 @@ const NEUTRAL = [
   ".claude",
   ".commitlintrc.yaml",
   ".editorconfig",
-  // Figentra Flow's folder and config, still at the root of a repository that uses Flow (STA-2941)
+  // deprecated: Figentra Flow's folder and config. Flow is retired (2026-12-04) and nothing reads them; they stay
+  // allowed for one release (0.34.0) so a repository can delete them on its own schedule. Drop both after 0.34.0.
   ".flow",
   ".gitattributes",
   ".github",
@@ -39,6 +43,7 @@ const NEUTRAL = [
   "SECURITY.md",
   "cspell.config.yaml",
   "docs",
+  // deprecated with `.flow` above: allowed for one release, read by nothing.
   "flow.config.json",
   "knip.jsonc",
   // The agent index (master plan 2026-11-07, Phase 0 step 8). The dated STATE.md snapshot left with STA-2940.
@@ -58,7 +63,7 @@ const NEUTRAL = [
  * Root entries per preset. A member folder (from `pnpm-workspace.yaml`), `tools/` with its README and the
  * entries a repository declares in its package.json `stackra.layout.allow` are added per repository.
  */
-/** The stackra template's root, named by the bundled preset and by its package (`@stackra/flow-preset`, T142). */
+/** The stackra template's root: the Stackra app template, and so the root of every app `stackra create` writes. */
 const STACKRA = Object.freeze([
   ...NEUTRAL,
   ".easignore",
@@ -71,9 +76,11 @@ const STACKRA = Object.freeze([
   "stackra.lock.yaml",
 ]);
 
-/** The root entries of each preset's template, by preset id and preset package name. */
+/** The root entries of each template, by the name `.agents/agents.yaml`'s `template` gives it. */
 export const LAYOUT_TEMPLATES: Readonly<Record<string, readonly string[]>> = Object.freeze({
   neutral: Object.freeze(NEUTRAL),
   stackra: STACKRA,
+  // deprecated: the Flow preset package's name for the stackra template, kept for one release (0.34.0) for a
+  // repository whose `.agents/agents.yaml` still names it. Drop it after 0.34.0.
   "@stackra/flow-preset": STACKRA,
 });

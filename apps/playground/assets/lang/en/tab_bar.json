@@ -7,6 +7,26 @@
     "alerts": "Alerts",
     "settings": "Settings"
   },
+  "three": {
+    "label": "Store",
+    "home": "Home",
+    "orders": "Orders",
+    "alerts": "Alerts"
+  },
+  "fixed": {
+    "label": "Phone navigation",
+    "home": "Home",
+    "orders": "Orders",
+    "alerts": "Alerts"
+  },
+  "docked": {
+    "label": "Docked bar",
+    "home": "Home",
+    "orders": "Orders",
+    "products": "Products",
+    "alerts": "Alerts",
+    "settings": "Settings"
+  },
   "arabic": {
     "label": "تنقل المتجر",
     "home": "الرئيسية",

@@ -6,7 +6,10 @@
  *          `storageKey`) and from Cmd/Ctrl+B (not while typing, not when turned off); draws the rail with a rule for a
  *          group heading, the active entry lit and a badge as a dot; moves focus with the arrow keys, Home and End;
  *          slides away (`offcanvas`) inert, handing focus to the trigger outside; filters from its search box; shows
- *          loading rows; resizes from its rail by keyboard; and turns into a drawer below the mobile breakpoint.
+ *          loading rows; resizes from its rail by keyboard; and turns into a drawer below the mobile breakpoint; names a
+ *          group's heading, the active entry's marker and an entry's icon with the `sidebar-group-label`,
+ *          `sidebar-menu-marker` and `sidebar-menu-icon` slots a theme selects, and draws none where nothing is shown
+ *          (STA-3193).
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes, styles and attributes are
  *           checked, not looks. `useBreakpoint` is replaced to choose the window width.
  * Runtime: browser
@@ -15,6 +18,7 @@
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-158
+// Traces to STA-3193 (ADR 0537, the neutral hooks).
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { BreakpointState } from "#contracts/types/breakpoint-state.type";
@@ -345,5 +349,87 @@ describe("Sidebar (web)", () => {
     press(heading);
     expect(heading.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("link", { name: /Alpha/ })).toBeNull();
+  });
+
+  it("names a group's heading with the sidebar-group-label slot, plain or folding", () => {
+    render(
+      <Sidebar>
+        <Sidebar.Content label="Main">
+          <Sidebar.Group label="Projects">
+            <Sidebar.Menu>
+              <Sidebar.MenuItem label="Alpha" href="/alpha" />
+            </Sidebar.Menu>
+          </Sidebar.Group>
+          <Sidebar.Group label="Teams" isCollapsible>
+            <Sidebar.Menu>
+              <Sidebar.MenuItem label="Beta" href="/beta" />
+            </Sidebar.Menu>
+          </Sidebar.Group>
+        </Sidebar.Content>
+      </Sidebar>,
+    );
+    const projects = screen.getByRole("group", { name: "Projects" });
+    const plain = projects.querySelector('[data-slot="sidebar-group-label"]');
+    expect(plain?.textContent).toBe("Projects");
+    // The group keeps its own slot, and the heading keeps the classes it drew.
+    expect(projects.getAttribute("data-slot")).toBe("sidebar-group");
+    expect(plain?.className).toContain("text-xs");
+    const teams = screen.getByRole("group", { name: "Teams" });
+    const folding = teams.querySelector('[data-slot="sidebar-group-label"]');
+    expect(folding?.tagName).toBe("BUTTON");
+    expect(folding?.getAttribute("aria-expanded")).toBe("true");
+    expect(folding?.className).toContain("text-xs");
+  });
+
+  it("draws no group-label slot in the rail, where the heading is a rule and a spoken name", () => {
+    render(<Sidebar items={ITEMS} isCollapsed />);
+    const nav = screen.getByRole("navigation");
+    expect(nav.querySelector("[data-slot=sidebar-group-rule]")).not.toBeNull();
+    expect(nav.querySelector('[data-slot="sidebar-group-label"]')).toBeNull();
+  });
+
+  it("marks the active entry, and only it, with the sidebar-menu-marker slot", () => {
+    render(<Sidebar items={ITEMS} />);
+    const nav = screen.getByRole("navigation");
+    const markers = nav.querySelectorAll('[data-slot="sidebar-menu-marker"]');
+    expect(markers).toHaveLength(1);
+    const orders = within(nav).getByRole("link", { name: /Orders/ });
+    expect(orders.contains(markers[0] ?? null)).toBe(true);
+    // The marker is the same decorative element as before: hidden from assistive technology, at the start edge.
+    expect(markers[0]?.getAttribute("aria-hidden")).toBe("true");
+    expect(markers[0]?.className).toContain("start-0");
+    expect(
+      within(nav)
+        .getByRole("link", { name: "Home" })
+        .querySelector('[data-slot="sidebar-menu-marker"]'),
+    ).toBeNull();
+  });
+
+  it("marks an entry the rail lights because its sub-menu holds the active place", () => {
+    render(<Sidebar items={[...ITEMS.slice(0, 1), ...NESTED]} isCollapsed />);
+    const nav = screen.getByRole("navigation");
+    expect(nav.querySelectorAll('[data-slot="sidebar-menu-marker"]')).toHaveLength(2);
+  });
+
+  it("marks each entry's icon wrapper with the sidebar-menu-icon slot, and draws none for an entry with no icon", () => {
+    render(<Sidebar items={ITEMS} />);
+    const nav = screen.getByRole("navigation");
+    const slots = nav.querySelectorAll('[data-slot="sidebar-menu-icon"]');
+    // Home and Orders have an icon; Settings has none and, outside the rail, draws no wrapper.
+    expect(slots).toHaveLength(2);
+    const home = within(nav).getByRole("link", { name: "Home" });
+    expect(home.contains(slots[0] ?? null)).toBe(true);
+    expect(slots[0]?.getAttribute("aria-hidden")).toBe("true");
+    expect(slots[0]?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("marks the monogram of an entry with no icon in the rail with the same slot", () => {
+    render(<Sidebar items={ITEMS} isCollapsed />);
+    const nav = screen.getByRole("navigation");
+    const slots = [...nav.querySelectorAll('[data-slot="sidebar-menu-icon"]')];
+    // The rail flattens Settings into its two children, Profile and Billing, which have no icon: each is drawn as a
+    // monogram inside the same slot, after the two icons of Home and Orders.
+    expect(slots).toHaveLength(4);
+    expect(slots.map((slot) => slot.textContent)).toEqual(["", "", "P", "B"]);
   });
 });

@@ -63,6 +63,47 @@ export function decidePath(path: string, cwd?: string): Decision {
   return tier(decideRead(path, { cwd }));
 }
 
+/** OpenCode's arguments of a grep or glob call (the evaluation's `metadata`): the searched folder, grep's filter. */
+export interface SearchArgs {
+  readonly path?: unknown;
+  readonly include?: unknown;
+}
+
+/** `v` when it is a non-empty string. */
+const nonEmpty = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+
+/** A glob relative to `dir`, unless it is already absolute or home-rooted (as guard-paths.mjs joins them). */
+const under = (dir: string, glob: string): string =>
+  glob.startsWith("/") || glob.startsWith("~") ? glob : `${dir}/${glob}`;
+
+/**
+ * grep and glob: what they search, read the way guard-paths.mjs reads Claude Code's Grep and Glob, so a secret file
+ * or the secrets inbox cannot be searched through the folder argument (Flow's plugin did this with `searched()`;
+ * the guard-swap review, M2). Checked: grep's `path` (recursively: it searches the whole folder) and its `include`
+ * filter under that folder; glob's `path` and its pattern under that folder. The pattern itself is still checked as
+ * a path by `decidePath`, as before.
+ */
+export function decideSearch(
+  action: "grep" | "glob",
+  pattern: string,
+  args: SearchArgs | undefined,
+  cwd?: string,
+): Decision {
+  const path = nonEmpty(args?.path);
+  const base = path ?? cwd ?? ".";
+  const filter = action === "grep" ? nonEmpty(args?.include) : pattern;
+  const checks: [string | undefined, boolean][] = [
+    [path, action === "grep"],
+    [filter === undefined ? undefined : under(base, filter), false],
+  ];
+  for (const [p, recursive] of checks) {
+    if (p === undefined) continue;
+    const d = tier(decideRead(p, { recursive, cwd }));
+    if (d.kind === "deny") return d;
+  }
+  return ALLOW;
+}
+
 /**
  * edit tool: the shared write rules (secret, generated and tool-owned files), then refuse outside the session's
  * worktree root (an absolute path into the main checkout included) and in the main checkout itself; delegated work

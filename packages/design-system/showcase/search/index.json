@@ -15084,25 +15084,39 @@
   },
   {
     "category": "navigation",
-    "description": "A bottom bar of up to five main destinations for phones and mobile web, with badges.",
-    "headings": ["Store app", "Right to left"],
+    "description": "A floating pill of up to five main destinations for phones and mobile web, with badges.",
+    "headings": ["Store app", "Three tabs", "At phone width", "Docked bar", "Right to left"],
     "key": "free/tab-bar",
-    "keywords": ["tab bar", "bottom navigation", "bottom tabs", "mobile nav", "badges", "mobile"],
+    "keywords": [
+      "tab bar",
+      "bottom navigation",
+      "bottom tabs",
+      "mobile nav",
+      "badges",
+      "pill",
+      "mobile"
+    ],
     "lang": "en",
     "platforms": ["react", "native"],
-    "propNames": ["className", "id", "items", "label", "position", "style", "testID"],
+    "propNames": ["className", "id", "items", "label", "position", "style", "testID", "variant"],
     "tier": "free",
     "title": "Tab bar"
   },
   {
     "category": "navigation",
-    "description": "شريط سفلي لخمس وجهات رئيسية للجوال وويب الجوال، مع شارات.",
-    "headings": ["تطبيق المتجر", "من اليمين إلى اليسار"],
+    "description": "شريط عائم لخمس وجهات رئيسية كحد أقصى للجوال وويب الجوال، مع شارات.",
+    "headings": [
+      "تطبيق المتجر",
+      "ثلاثة تبويبات",
+      "بعرض الجوال",
+      "شريط مثبّت",
+      "من اليمين إلى اليسار"
+    ],
     "key": "free/tab-bar",
     "keywords": ["شريط التبويبات", "تنقل سفلي", "جوال"],
     "lang": "ar",
     "platforms": ["react", "native"],
-    "propNames": ["className", "id", "items", "label", "position", "style", "testID"],
+    "propNames": ["className", "id", "items", "label", "position", "style", "testID", "variant"],
     "tier": "free",
     "title": "شريط التبويبات"
   },

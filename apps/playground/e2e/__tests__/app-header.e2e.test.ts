@@ -4,7 +4,9 @@
  *          light, dark, left-to-right and right-to-left; the bar draws its parts from the inline start to the end in
  *          the order start slot, title, search, end slot, user menu, and the order mirrors in right-to-left; the search
  *          slot takes the room left over so the end parts stay at the end; every control in a bar reaches 24 px; a long
- *          title shortens without overflowing the bar, also on a 320 px window; the page holds no banner landmark and
+ *          title shortens without overflowing the bar, also on a 320 px window; a phone-wide bar (breadcrumbs, a search,
+ *          two actions, the account) keeps the account inside the bar, gives the search at least 48 px and does not
+ *          overflow at 375 px, in English and Arabic (STA-3103); the page holds no banner landmark and
  *          one `h1`; the bell and the search report from the keyboard; and the account menu opens from the keyboard,
  *          chooses an entry, and returns focus to its button on Escape and on a choice.
  * Boundary: the production build under `vite preview`; Chromium only. React Aria hides everything outside an open menu
@@ -141,6 +143,32 @@ for (const width of [1280, 320])
       (element) => element.scrollWidth > element.clientWidth,
     );
     expect(isShortened).toBe(true);
+  });
+
+for (const locale of LOCALES)
+  test(`a phone-wide bar keeps the account on the bar and the search usable at 375 px in ${locale}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await open(page, "light", locale);
+    const bar = example(page, "usage").locator('[data-sample="narrow"] header');
+    await expect(bar).toBeVisible();
+    // The sample box may be a little narrower than the window: force the bar to the window's width.
+    await bar.evaluate((element) => {
+      element.style.width = `${window.innerWidth}px`;
+    });
+    const account = locale === "en" ? "Account menu" : "قائمة الحساب";
+    const barBox = await boxOf(bar);
+    const accountBox = await boxOf(bar.locator(`button[aria-label="${account}"]`));
+    // The account's end edge is inside the bar: the right edge in English, the left edge in Arabic.
+    if (locale === "en")
+      expect(accountBox.x + accountBox.width).toBeLessThanOrEqual(barBox.x + barBox.width);
+    else expect(accountBox.x).toBeGreaterThanOrEqual(barBox.x);
+    const search = await boxOf(bar.locator('[data-slot="app-header-search"]'));
+    // 57 px in the harness (breadcrumbs, two actions, 375 px) less a margin of about 8 px.
+    expect(search.width).toBeGreaterThanOrEqual(48);
+    const fits = await bar.evaluate((element) => element.scrollWidth <= element.clientWidth);
+    expect(fits).toBe(true);
   });
 
 test("the bar of every part stays inside its box on a 320 px window", async ({ page }) => {

@@ -6,25 +6,45 @@
  *          the product packages' surface entries from source and a landing's seed document, as the descriptor names
  *          them (`STACKRA_DEV_SURFACE`); otherwise it is the published version at `<shell origin>/<owner>/<name>@<version>/`
  *          (`--shell` picks a version inside the surface's line, default the line). Vite always serves the product
- *          bundle with the surface's bundle-mode config. The API is `--api`, else the root runway's local gateway.
+ *          bundle with the surface's bundle-mode config. A Stackra line (`stackra/console@0`) needs no flag: it is the
+ *          `@stackra/<owner>-<name>` package installed in the app, served by the CLI itself on the loopback address
+ *          (port `STACKRA_LINE_DEV.port`), so the plan starts no process. The API is `--api`, else the root runway's
+ *          local gateway.
  * Boundary: starts nothing and writes nothing; reads only the shell app's `runway.yaml` in a local checkout. Every
  *           value comes from the runway files or a flag (configuration, not code): no origin, port or URL is built in.
  * Runtime: node
  * Governing contract: ADR 0436 (decisions 5 and 6: one version line; local development runs the real shell);
- *                     app-shells section 15 point 2; ADR 0170 (`local` is `dev`).
+ *                     app-shells section 15 point 2; ADR 0170 (`local` is `dev`); ADR 0515 (decision 4).
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { STACKRA_LINE_OWNER } from "@stackra/runway";
 import { parse } from "yaml";
 
 import { DEV_SURFACE_FILES } from "#node/dev-surface/constants/dev-surface-files.constant";
+import { STACKRA_LINE_DEV } from "#node/dev-surface/constants/stackra-line-dev.constant";
 import { surfaceEntries } from "#node/dev-surface/functions/surface-entries.function";
 import type { DevSurface } from "#node/dev-surface/types/dev-surface.type";
 import type { DevSurfaceOptions } from "#node/dev-surface/types/dev-surface-options.type";
 import type { RootSurface } from "#node/dev-surface/types/root-surface.type";
 import { CliUsageError } from "#node/errors/cli-usage.error";
+import { scopeOfLine } from "#node/product/functions/scope-of-line.function";
 import type { ToolRun } from "#node/types/tool-run.type";
+
+/** The folder and version of the line package `name` installed in the app at `root`, with its built shell. */
+function installedLine(
+  root: string,
+  name: string,
+): { readonly folder: string; readonly version: string } {
+  const folder = join(root, "node_modules", ...name.split("/"));
+  const manifest = join(folder, "package.json");
+  if (!existsSync(manifest) || !existsSync(join(folder, "dist", "shell.json")))
+    throw new CliUsageError(`install ${name} in the app (pnpm add -D ${name}) to run its console`);
+  const { version } = JSON.parse(readFileSync(manifest, "utf8")) as { version?: unknown };
+  if (typeof version !== "string") throw new CliUsageError(`${manifest} has no version`);
+  return { folder, version };
+}
 
 /** The seed page of a landing's `content` folder: `index.json`, else `home.json`, else the first JSON file. */
 function seedDocument(root: string, content: string | undefined): string | undefined {
@@ -130,6 +150,34 @@ export function planDevSurface(
           env: { STACKRA_DEV_SURFACE: join(root, DEV_SURFACE_FILES.descriptor(surface)) },
         },
       ],
+    };
+  }
+
+  // A Stackra line with no flag: the package the app installs, served by the CLI (ADR 0515 decision 4).
+  if (owner === STACKRA_LINE_OWNER.owner && options.shellOrigin === undefined) {
+    if (options.shell !== undefined)
+      throw new CliUsageError(
+        "--shell picks a published version; a Stackra line is the one the app installs",
+      );
+    const packageName = `${scopeOfLine(owner, STACKRA_LINE_OWNER.scope)}/${owner}-${name}`;
+    const installed = installedLine(root, packageName);
+    if (installed.version.split(/[.-]/)[0] !== String(line))
+      throw new CliUsageError(
+        `the installed ${packageName}@${installed.version} is outside the surface's line ${ref}`,
+      );
+    return {
+      descriptor: {
+        surface,
+        shell: {
+          ref,
+          url: `http://${STACKRA_LINE_DEV.host}:${STACKRA_LINE_DEV.port}/`,
+          local: false,
+        },
+        packages: entry.packages,
+        api,
+        line: installed,
+      },
+      runs: [],
     };
   }
 

@@ -1,0 +1,5 @@
+// TypeScript project for this member: extends exactly one @stackra/typescript-config preset and sets nothing else
+// (pnpm validate checks the preset). `decorators-react`: the shell compiles the framework packages it shares through
+// its import map, which declare their configs with legacy decorators (ADR 0005); Vite's client types are src/env.d.ts.
+// Owner: release-operations · Secrets: forbidden
+{ "extends": "@stackra/typescript-config/decorators-react" }

@@ -7,7 +7,10 @@
  *          environment (`checkActionStores` against its generated manifest, STA-2798) and, in every file, the `config`
  *          blocks against the fields only the runtime may set (`checkRuntimeOnlyConfig` over `runtimeOnlyFieldsOf`, the
  *          `env` rows of the manifests the files configure, STA-2844). Each finding is one line,
- *          `<file>: <path>: <message>`; it exits 1 on any. `stackra validate --repository` runs the same checks.
+ *          `<file>: <path>: <message>`; it exits 1 on any, the engine block removed in 0.34.0 among them
+ *          (`runway_engine_block_removed`, from `parseRunway`). Deprecated keys, unused cloud opt-ins and destinations whose driver is planned but not released (`plannedDestinations`:
+ *          the self-hosted `compose` default, plan A42) are warnings, not findings. `stackra validate --repository`
+ *          runs the same checks.
  * Boundary: reads the runway files and the `stackra.manifest.json` files they configure; changes nothing.
  * Runtime: node
  * Governing contract: ADR 0352; ADR 0296 (enforcement, and the amendment of 2026-11-26); ADR 0506 (decision 8);
@@ -27,6 +30,7 @@ import { checkPlacement } from "#core/functions/check-placement.function";
 import { checkRequires } from "#core/functions/check-requires.function";
 import { checkRuntimeOnlyConfig } from "#core/functions/check-runtime-only-config.function";
 import { deprecatedFields } from "#core/functions/deprecated-fields.function";
+import { plannedDestinations } from "#core/functions/planned-destinations.function";
 import { unusedCloudOptIns } from "#core/functions/unused-cloud-opt-ins.function";
 import type { RootRunway } from "#core/types/root-runway.type";
 import type { ServiceRunway } from "#core/types/service-runway.type";
@@ -101,6 +105,7 @@ export class RunwayValidateCommand extends Command({
       for (const { path, message } of [
         ...deprecatedFields(parsedRoot),
         ...unusedCloudOptIns(parsedRoot),
+        ...plannedDestinations(parsedRoot),
       ])
         io.output.warn(`runway.yaml: ${path}: ${message}`);
       for (const [file, service, manifest] of services)

@@ -26,23 +26,109 @@ vulnerability.ignore = true
 reason = "GHSA-mrhx-c7xc-m3w5: fixed only in zod 4; dev-only parent (@expo/cli) needs zod 3"
 effectiveUntil = 2027-01-31
 
-# deepmerge: no fixed release exists (4.3.1 is the latest). Only build tooling merges with it, over config objects
-# we write: Expo's config loader (@expo/config) and Rollup's node-resolve plugin. No runtime package depends on it.
+# tar 7: nineteen advisories fixed only in tar 8 (8.0.2 for GHSA-7c32-79xj-j3jp). In this lockfile Uniwind Pro is on
+# tar 8 through the `uniwind-pro>tar` override in pnpm-workspace.yaml. The tar 7.5.24 that stays comes only from
+# @pulumi/pulumi through npm's arborist, under pacote and node-gyp. @pulumi/pulumi is a dependency or peer of the ten
+# public @stackra/infra-* packages, so an app that installs one of them gets this tar 7 too. Pulumi calls just
+# `Arborist#loadActual()`, which reads node_modules on disk: pacote and node-gyp never run, so this tar never opens
+# an archive, in core or in an app. tar 8 cannot replace it there: it returns a promise and no stream from extract(),
+# and both parents pipe Node streams into it; their newest releases (pacote 22.0.2, node-gyp 13.1.0) still ask for
+# tar ^7. These ignores cover core's scan only: an app repository needs its own, or the template's, and its own
+# override for Uniwind Pro. The ids match every tar 7 copy, so a new tar 7 parent in core stays hidden until
+# 2027-01-04. Checked 2026-12-05. Before renewing: run `pnpm why tar` and confirm tar 7 still comes only from
+# arborist under @pulumi/pulumi, that Pulumi still calls only loadActual(), and whether pacote and node-gyp take
+# tar 8 yet (then override them and drop these entries).
 [[IgnoredVulns]]
-id = "GHSA-gcqx-w48m-w2h4"
-ignoreUntil = 2027-01-31
-reason = "deepmerge mergeObject prototype poisoning: no fixed release; build-time only via @expo/config and @rollup/plugin-node-resolve"
+id = "GHSA-25mm-r35j-6hgm"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
 
-# glob 9 to 13: the fix ships only in glob 14. No Stackra member depends on glob; the copies come from build and test
-# tooling (rimraf, test runners, docs and Expo CLIs) walking our own trees, and none passes a caller's AbortSignal.
 [[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2027-01-31
-reason = "glob AbortSignal cancellation bypass: fixed only in glob 14; tooling-only, globs over our own trees"
+id = "GHSA-3wwj-8j6r-q339"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
 
-# minimatch 3 to 10: the fix ships only in minimatch 11. No Stackra member depends on minimatch; tooling matches the
-# repository's own patterns with it, never a pattern from user input.
 [[IgnoredVulns]]
-id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2027-01-31
-reason = "minimatch globparts amplification DoS: fixed only in minimatch 11; tooling-only, our own patterns"
+id = "GHSA-4pf9-5fpx-xmr6"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"

@@ -8,7 +8,7 @@
  *          one fails here until the ADR names it; and no file in an `actions/`, `queries/` or `listeners/` folder names
  *          the port, except the one exception the amendment names.
  * Boundary: test only; reads the repository's `packages/` sources with node:fs (no `node_modules`, `dist`, `.stackra`,
- *           `__tests__` or `*.test.*` file), never a database.
+ *           `.cache`, `__tests__` or `*.test.*` file), never a database.
  * Runtime: node (vitest)
  * Governing contract: ADR 0239 (amendment of 2026-11-07); ADR 0327 (decision 8); ADR 0022 (test placement).
  */
@@ -24,7 +24,9 @@ const OWNER = "packages/security/scope/";
 const DRIVER = "packages/security/tenancy/src/node/drivers/call-isolation.driver.ts";
 /** The audit's platform list, which names the table with its reason and reads nothing (ADR 0239 amendment, item 2). */
 const AUDIT = "packages/data/database/src/testing/constants/platform-tables.constant.ts";
-const SKIPPED = new Set(["node_modules", "dist", ".stackra", "__tests__", ".turbo"]);
+// `.cache` holds generated output (gen's golden cache), not source; another package's test rewrites it while this
+// scan runs, so reading it raced (ENOENT) under parallel turbo runs.
+const SKIPPED = new Set(["node_modules", "dist", ".stackra", "__tests__", ".turbo", ".cache"]);
 const SOURCE = /\.(?:ts|tsx|mts|mjs|sql)$/;
 const TABLE = /\bscope_nodes\b|\bScopeNodeModel\b|\bScopeNodeService\b|\bPostgresScopeTreeDriver\b/;
 const PORT = /\bScopeTree\b/;
@@ -33,10 +35,21 @@ const PORT = /\bScopeTree\b/;
 const EXCEPTION = "packages/security/identity/src/node/actions/bootstrap-operator.action.ts";
 const CALL_UNIT = /\/(?:actions|queries|listeners)\//;
 
-/** The isolation driver and the allowed system readers of the `ScopeTree` port outside the owner (the amendment's table). */
+/**
+ * The isolation driver and the allowed system readers of the `ScopeTree` port outside the owner (the amendment's
+ * table), plus three files that came to name the port with STA-2810 and are listed here so the check stays exact:
+ * gen's two files name it only to bind its `postgres` driver in generated wiring and read no node; `seedDevOwner`
+ * reads one node, the scope root by its path, in the dev-only boot step that seeds the dev user's owner grant. None
+ * reads a tenant's nodes or skips the port. ADR 0239's table lists all three (rows reviewed 2026-12-04, STA-3274), and
+ * `resolveCallerScope`, which hands the port to the scope package's `resolveRequestScope` (row added 2026-12-05).
+ */
 const PORT_CONSUMERS = [
+  "packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts",
+  "packages/developer/gen/src/core/functions/system-driver-defaults.function.ts",
   "packages/security/iam/src/core/drivers/iam-access-control.driver.ts",
+  "packages/security/iam/src/core/functions/seed-dev-owner.function.ts",
   EXCEPTION,
+  "packages/runtime/app/src/server/functions/resolve-caller-scope.function.ts",
   "packages/security/tenancy/src/core/drivers/region-guard.driver.ts",
   "packages/security/tenancy/src/core/drivers/tenancy-cron-scopes.driver.ts",
   "packages/security/tenancy/src/core/drivers/tenant-placement-connection-resolver.driver.ts",

@@ -2,12 +2,17 @@
  * Stackra file contract:
  * Purpose: `doctorChecks(root, workspace, options?, deps?)`, the `stackra doctor` checklist of the workspace at `root`,
  *          in order: the base checks (mise tools, pnpm install, disk, network, GitHub), then one group per need
- *          `doctorNeeds` finds (Docker, Encore and the Encore ports; the `@stackra` and `@figentra` registry reads;
+ *          `doctorNeeds` finds (Docker, the service runtime and its ports; the `@stackra` and `@figentra` registry reads;
  *          Pulumi; Xcode and a simulator; the agent tooling, sops, its Google login and the secrets checkout included),
  *          then the members' dev ports. `quick` keeps only what `stackra dev` needs before it starts: mise tools,
  *          Docker and the ports. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
- *          and no agents:check. A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
- *          works), and every fix names generic steps, never one organisation's tools, repositories or paths.
+ *          and no agents:check. The engine is not a tool on PATH: `engineDoctorResults` reports the delivered copy.
+ *          A tool counts as installed when `commandOnPath` finds it (no `which`, so Windows
+ *          works), and every fix names generic steps, never one organisation's tools, repositories or paths. No row
+ *          names the service runtime's vendor (plan item A48). A root runway that still carries the `providers.encore`
+ *          block 0.34.0 removed adds the failing row `root runway current` with gen's own refusal
+ *          (Runway's `ENGINE_BLOCK_REMOVED`, the text gen repeats), quick included, so `stackra dev` stops before it starts (V13); no row is
+ *          added without the block, and no value of the block is read.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `xcode-select
  *           -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes hosts (`deps.probe`, `probeHosts` by
  *           default) and tries to bind ports; installs and changes nothing. Secrets: forbidden: output is parsed,
@@ -15,13 +20,15 @@
  *           shown.
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
- *                     STA-2859.
+ *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
+
+import { ENGINE_BLOCK_REMOVED, holdsEngineBlock } from "@stackra/runway";
 
 import { DOCTOR_HOSTS } from "#node/doctor/constants/doctor-hosts.constant";
 import { awsIdentityOk } from "#node/doctor/functions/aws-identity-ok.function";
@@ -33,6 +40,7 @@ import { networkCheck } from "#node/doctor/functions/network-check.function";
 import { publishedDependency } from "#node/doctor/functions/published-dependency.function";
 import { missingMiseTools } from "#node/doctor/functions/missing-mise-tools.function";
 import { probeHosts } from "#node/doctor/functions/probe-hosts.function";
+import { engineDoctorResults } from "#node/engine/functions/engine-doctor-results.function";
 import { simulatorAvailable } from "#node/doctor/functions/simulator-available.function";
 import type { DoctorNeed } from "#node/doctor/types/doctor-need.type";
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
@@ -40,8 +48,31 @@ import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
 import type { HostProbe } from "#node/doctor/types/host-probe.type";
 import { registryOrigin } from "#node/functions/registry-origin.function";
 
-/** Encore's local API and its development dashboard. */
-const ENCORE_PORTS = [4000, 9400];
+/** The service runtime's own gateway port when the root runway names none (`environments.dev.infra.gateway.port`). */
+const RUNTIME_GATEWAY_PORT = 4000;
+
+/** A plain object, or an empty one: the runway is read loosely here, since `readRunway` checks it elsewhere. */
+const mapping = (value: unknown): Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+/**
+ * How far every per-lane port of `lane` moves, and the service runtime's gateway port before the move, from the root
+ * runway's `environments.dev` (`lanes.portStep` unless `lanes.enabled` is false; `infra.gateway.port`): the same sum
+ * `writeDevFacts` writes and `stackra dev` passes as `--port`, so lane 1 is probed where it will listen (M2).
+ */
+function lanePorts(
+  runway: unknown,
+  lane: number,
+): { readonly shift: number; readonly gateway: number } {
+  const dev = mapping(mapping(mapping(runway)["environments"])["dev"]);
+  const lanes = mapping(dev["lanes"]);
+  const step =
+    lanes["enabled"] === false || typeof lanes["portStep"] !== "number" ? 0 : lanes["portStep"];
+  const port = mapping(mapping(dev["infra"])["gateway"])["port"];
+  return { shift: lane * step, gateway: typeof port === "number" ? port : RUNTIME_GATEWAY_PORT };
+}
 
 /** Below this much free disk, an install or an image pull may fail. */
 const MIN_FREE_BYTES = 5 * 1024 ** 3;
@@ -65,7 +96,8 @@ function portFree(port: number): Promise<boolean> {
  * @param root - the workspace root.
  * @param workspace - the workspace as `readDoctorWorkspace` describes it.
  * @param options - `quick` keeps the checks `stackra dev` runs before it starts; `fresh` skips what needs the
- *                  workspace on disk (the install, agents:check).
+ *                  workspace on disk (the install, agents:check); `lane` (0 by default) is the dev lane whose ports
+ *                  are probed.
  * @param deps - `probe` replaces the network probe (`probeHosts`), in tests.
  * @example
  * const results = await doctorChecks(root, readDoctorWorkspace(root));
@@ -73,7 +105,7 @@ function portFree(port: number): Promise<boolean> {
 export async function doctorChecks(
   root: string,
   workspace: DoctorWorkspace,
-  options: { readonly quick?: boolean; readonly fresh?: boolean } = {},
+  options: { readonly quick?: boolean; readonly fresh?: boolean; readonly lane?: number } = {},
   deps: { readonly probe?: (hosts: readonly string[]) => Promise<HostProbe[]> } = {},
 ): Promise<DoctorResult[]> {
   const needs = doctorNeeds(workspace);
@@ -107,6 +139,15 @@ export async function doctorChecks(
     });
   }
 
+  // The runway's removed engine block stops `stackra dev` before it starts, with Runway's own refusal text (V13):
+  // the message leads with the code and ends with the fix, so the row carries no separate fix.
+  if (holdsEngineBlock(workspace.runway))
+    add({
+      name: "root runway current",
+      status: "fail",
+      detail: ENGINE_BLOCK_REMOVED.message,
+    });
+
   if (needs.has("services")) {
     const r = sh("docker", ["info", "--format", "json"]);
     const state = dockerState(r.error === undefined ? r.status : null, r.stdout ?? "");
@@ -115,7 +156,7 @@ export async function doctorChecks(
       status: state === "running" ? "ok" : "fail",
       detail:
         state === "missing"
-          ? "no docker CLI; Encore's local infrastructure and Testcontainers need an engine"
+          ? "no docker CLI; the services' local infrastructure and Testcontainers need an engine"
           : state === "stopped"
             ? "the docker CLI is installed but no engine answers"
             : undefined,
@@ -126,7 +167,14 @@ export async function doctorChecks(
     });
   }
 
-  const ports = [...(needs.has("services") ? ENCORE_PORTS : []), ...workspace.devPorts];
+  // The lane's own ports: the runtime's gateway and each member's dev port, moved by lane × portStep. The runtime's
+  // dashboard port is not probed: one daemon serves every lane there and may keep it bound between runs, and
+  // `--browser=never` means nothing opens it.
+  const { shift, gateway } = lanePorts(workspace.runway, options.lane ?? 0);
+  const ports = [
+    ...(needs.has("services") ? [gateway + shift] : []),
+    ...workspace.devPorts.map((port) => port + shift),
+  ];
   const busy: number[] = [];
   for (const port of ports) if (!(await portFree(port))) busy.push(port);
   if (ports.length > 0)
@@ -160,7 +208,7 @@ export async function doctorChecks(
       name: "disk space",
       status: free >= MIN_FREE_BYTES ? "ok" : "warn",
       detail: `${(free / 1024 ** 3).toFixed(1)} GB free`,
-      fix: "free at least 5 GB (installs, Docker images and the Encore build cache)",
+      fix: "free at least 5 GB (installs, Docker images and the service runtime's build cache)",
     });
 
   const groups: readonly (DoctorNeed | "base")[] = ["base", ...needs];
@@ -204,14 +252,10 @@ export async function doctorChecks(
     });
   }
 
-  if (needs.has("services"))
-    add({
-      name: "encore CLI",
-      status: has("encore") ? "ok" : "fail",
-      detail: "stackra dev runs the generated Encore app",
-      fix: 'pin "aqua:encoredev/encore" in mise.toml, then mise install',
-      run: ["mise", "install"],
-    });
+  // The engine is Stackra's own delivered copy, never one on PATH or in mise.toml: its state, the app's pin, other
+  // engines on the machine (information only) and the daemon port's holder (V6, R16, loop 1 step 8). These rows
+  // replace the `encore CLI` row (quiet dev's `service runtime CLI` rename of it is not needed: nothing is on PATH).
+  if (needs.has("services")) for (const row of engineDoctorResults(root)) add(row);
 
   if (needs.has("infra"))
     add({

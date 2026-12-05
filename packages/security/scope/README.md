@@ -17,7 +17,8 @@ its resolver, and imports it; it never re-exports it.
 | ------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `.`           | `ScopeConfig`, `ScopeConfig$`                                                      | the levels in order, the root's path and the level aliases (data)     |
 | `.`           | `HeaderScopeResolverDriver`, `ClaimScopeResolverDriver`, `RootScopeResolverDriver` | the steps of the resolver chain                                       |
-| `.`           | `ChainScopeResolverDriver`                                                         | the chain: header, claim, root; `scope_unresolved` when none answers  |
+| `.`           | `GrantScopeResolverDriver`                                                         | the grant step: the caller's one granted scope (STA-3274)             |
+| `.`           | `ChainScopeResolverDriver`                                                         | the chain: header, claim, grant, root; `scope_unresolved` when none   |
 | `.`           | `MemoryScopeResolverDriver`                                                        | `memory`: the claim, then the root; no header (STA-1308)              |
 | `.`           | `MemoryScopeTreeDriver`                                                            | a `ScopeTree` over the list `seed` sets (tests, local runs, a client) |
 | `.`           | `ScopeCacheNamespaceDriver`                                                        | `scope`: @stackra/cache keys namespaced by the call's scope id        |
@@ -30,6 +31,7 @@ its resolver, and imports it; it never re-exports it.
 | `./contracts` | `ScopeEntry`, `ScopeLevel`, `ScopeNodeDraft`, `ScopeRequest`                       | types                                                                 |
 | `./node`      | `ScopeNode`, `ScopeNodeService`, `ScopeMoved`, `PostgresScopeTreeDriver`           | the node table, adding and moving nodes, the server's `ScopeTree`     |
 | `./node`      | `ScopeDepthEntitlement`                                                            | the plan right that bounds the tree's depth (declared only)           |
+| `./node`      | `resolveRequestScope`, `RequestScopePorts`                                         | a request's scope: the chain in a session over the caller's grants    |
 | `./react`     | `useScope`                                                                         | the active scope in a component, web and native                       |
 | `./native`    | `rememberActiveScope`                                                              | a device app restores its last scope from `prefs` and keeps it        |
 | `./testing`   | `scopeRefOf`, `fakeScopeTree`                                                      | stable test refs for a path; a memory tree of paths and ancestors     |
@@ -92,23 +94,40 @@ node itself is `scope_move_invalid`; a level the new parent does not take is `sc
 
 ## Resolving a request
 
+Every generated endpoint does this for a signed-in user, agent or service (`servedCallOptions` of
+`@stackra/app/server`, STA-3274); a hand-written transport does the same:
+
 ```ts
-const scope = await chain.resolve({
-  actor,
-  header: headers.get(SCOPE_PATH_HEADER) ?? undefined,
-  claim: verifiedClaims[SCOPE_PATH_CLAIM], // a string, or undefined when the token carries none
-});
-await database.withScope(scope, () => pipeline.execute(type, input, { actor }));
+const scope = await resolveRequestScope(
+  { actor, header: headers.get(SCOPE_PATH_HEADER) ?? undefined },
+  { resolver: container.get(ScopeResolver), granted: container.get(GrantedScopes), tree, database },
+);
+await pipeline.execute(type, input, { actor, scope });
 ```
 
-1. `X-Scope-Path`: accepted only when it is a scope path at or below a path the caller holds a grant for
-   (`GrantedScopes`), and dropped otherwise, never refused.
-2. The verified token's scope path claim, `SCOPE_PATH_CLAIM` (`urn:stackra:scope_path`), which identity's
-   `IDENTITY_CLAIMS.scopePath` re-uses.
-3. The root at `ScopeConfig.root`, which row-level security shows only to a caller granted the root.
+`resolveRequestScope` reads the caller's grants and runs the chain inside `Database.withScope(grants)`, so row-level
+security shows each step only the nodes the caller is granted. The grants are first settled against the current tree
+(each grant's node read by its id, at its current path), so a moved node's old path never opens a session. It then
+checks the answer in code, so the rules hold without row security too: the answer must be the tree's node, sit inside
+a grant, sit inside the scope the caller's credential names when it names one, and be the scope the request named when
+it named one. The chain asks, in order:
 
-No answer refuses `scope_unresolved` (403). A deployment adds a step (tenancy's goes before the root) with a host
-override of `ChainScopeResolverDriver` that overrides `steps()`.
+1. `X-Scope-Path`: accepted only when it is a scope path at or below a path the caller holds a grant for
+   (`GrantedScopes`). A request that names a scope is served in exactly that scope or refused `scope_unresolved`
+   (403), never dropped and served elsewhere, so a stale selection or a revoked grant never writes into the wrong
+   scope; every such refusal is the same, so it reveals nothing about which scopes exist (ADR 0327, note of
+   2026-12-05). A generated endpoint names the scope a call ran in on its answer, in `Stackra-Scope`.
+2. The verified credential's scope: the token's scope path claim, `SCOPE_PATH_CLAIM` (`urn:stackra:scope_path`,
+   which identity's `IDENTITY_CLAIMS.scopePath` re-uses) when the transport has it, else the scope id the verified
+   actor carries (identity's `actorOf` sets a user's from that same claim).
+3. The grant step: the one scope the caller holds grants in, when it holds grants in exactly one and the tree still
+   holds that node at the grant's path. A caller with
+   several grants and no claim must name one with `X-Scope-Path`.
+4. The root at `ScopeConfig.root`, which row-level security shows only to a caller granted the root.
+
+No answer refuses `scope_unresolved` (403), so a call never runs with no scope. A deployment adds a step (tenancy's goes
+before the root) with a host override of `ChainScopeResolverDriver` that overrides `steps()`. gen binds `chain` and
+IAM's `GrantedScopes` in a service that declares `@stackra/iam` and `@stackra/scope`.
 
 ## Cache namespaces
 

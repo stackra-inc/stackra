@@ -15,9 +15,20 @@
  *            `test`: a variable naming either is refused, and so is one that contradicts what the platform's type or
  *            name fixes (`staging` on a `production` platform).
  *          - A platform that reports neither (a self-hosted image without infra metadata: empty name, cloud `local`)
- *            is not a developer machine: unset is refused, so it fails closed instead of running as `dev`.
+ *            is not a developer machine: unset is refused, so it fails closed instead of running as `dev`, and a
+ *            declared `dev` or `test` is refused too (V3); `preview`, `staging` and `production` pass. A declared `dev`
+ *            or `test` is therefore refused wherever the platform is not a developer machine, deployed or not.
+ *          - How "developer machine" is decided, exactly: the platform's cloud is `local` and either its name is
+ *            `local` (any type but `production` and `ephemeral`, which are read first as deployed) or its name is
+ *            `test` with type `test`. Nothing else is one: not `test` with another type, not another name, not an
+ *            empty name. These three values come from the platform's own metadata (`appMeta().environment` under the
+ *            engine; on a self-hosted image, the infra config's `env_name`, `env_type` and `cloud`), and nothing
+ *            here can tell a true report from a copied one. The test file pins the accepted combinations, and a
+ *            writer of that metadata (Runway) must never write them for a deployment.
  * Boundary: pure; reads only its arguments and throws `ConfigInvalidError` (config `env`, path
- *           `STACKRA_ENVIRONMENT`) naming the rule, never the value.
+ *           `STACKRA_ENVIRONMENT`) naming the rule, never the value. It refuses: a name outside the list; a deployed
+ *           platform named `dev`, `test` or a contradicting environment; on a platform that is no developer machine and
+ *           no known deployment, an unset variable and a declared `dev` or `test`.
  * Runtime: isomorphic
  * Governing contract: ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only); ADR 0170
  *                     (decision 5); ADR 0146 (a bad environment fails boot); STA-2844.
@@ -72,8 +83,8 @@ const refuse = (message: string): ConfigInvalidError =>
  * @param raw - the runtime environment (`process.env`, a Worker's bindings); only `STACKRA_ENVIRONMENT` is read.
  * @param platform - what the serving platform reports (Encore's `appMeta().environment`), or undefined when none does.
  * @throws ConfigInvalidError when the variable names no Stackra environment, when a deployed platform is named `dev`,
- *         `test` or an environment its type or name contradicts, or when nothing tells the environment of a platform
- *         that is not a developer machine.
+ *         `test` or an environment its type or name contradicts, when a platform that is no developer machine is
+ *         named `dev` or `test`, or when nothing tells the environment of such a platform.
  * @example
  * readEnvironment({}, { name: "acme-prod", type: "production", cloud: "aws" }); // "production"
  * readEnvironment({ STACKRA_ENVIRONMENT: "staging" }); // "staging"
@@ -92,11 +103,23 @@ export function readEnvironment(
   if (platform === undefined) return named ?? StackraEnvironment.Dev;
   const reading = readingOf(platform);
   const where = `the platform reports ${platform.type || "no"} type, ${platform.cloud || "no"} cloud`;
+  // The unknown platform's own words: it may report a name (`box`) that is neither `local` nor `test`, so the message
+  // says which, rather than claiming there is none.
+  const unknownWhere = `${where} and ${platform.name ? `the environment name "${platform.name}"` : "no environment name"}`;
   if (reading.kind === "machine") return named ?? reading.unset;
   if (reading.kind === "unknown") {
-    if (named !== undefined) return named;
+    if (named !== undefined) {
+      // A declared dev or test is the same hole as an unset one: a variable copied from a laptop would make a
+      // self-hosted image run with memory stores and dev sign-in (V3). Only a deployed name passes here.
+      if (!DEPLOYED.has(named))
+        throw refuse(
+          `names a developer environment on a platform that is no developer machine (${unknownWhere}): an image ` +
+            "never runs as dev or test; set preview, staging or production",
+        );
+      return named;
+    }
     throw refuse(
-      `is not set, and ${where} and no environment name, so this is no developer machine and no known deployment: ` +
+      `is not set, and ${unknownWhere}, so this is no developer machine and no known deployment: ` +
         `set ${ENVIRONMENT_VARIABLE} in the runtime, or the infra config's metadata (env_type, cloud)`,
     );
   }

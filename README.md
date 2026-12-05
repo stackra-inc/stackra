@@ -75,7 +75,8 @@ says what is missing. Full steps: [quickstart](apps/docs/src/docs/quickstart.mdx
 
 | Path                         | Holds                                                                                   |
 | ---------------------------- | --------------------------------------------------------------------------------------- |
-| `apps/`                      | `@figentra/console`, `@figentra/mobile`, `@figentra/playground` and `@figentra/docs`    |
+| `apps/`                      | `@figentra/mobile`, `@figentra/playground` and `@figentra/docs`                         |
+| `templates/`                 | the shell lines: `@stackra/stackra-console` is `stackra/console@0`                      |
 | `packages/<category>/<name>` | the `@stackra/<name>` libraries; `packages/tooling/` holds the config presets           |
 | `services/`                  | `@figentra/service-<name>` reference services, plain TypeScript                         |
 | `workers/`                   | `@figentra/worker-<name>` Cloudflare Workers (`static`, static.stackra.figentra.com)    |
@@ -105,13 +106,12 @@ pnpm verify
 
 `pnpm verify` is the full check: CI and the gate run the same command.
 
-Every change carries a spec in `.agents/specs/` (ADR 0502), and every branch and pull request carries a Linear `STA-` key.
+Every branch and pull request carries a Linear `STA-` key, and no code is written without an answered questionnaire and
+a plan (a written rule; no gate enforces it).
 
-| Step                                  | Command                                          |
-| ------------------------------------- | ------------------------------------------------ |
-| Spec the change                       | `/flow-specify`, `/flow-clarify`, `/flow-plan`   |
-| Check the specs a branch changes      | `pnpm spec:gate ci`, `pnpm spec:trace ci`        |
-| Write every AI tool's files           | `pnpm agents:sync` (`pnpm agents:check` in CI)   |
+| Step                        | Command                                        |
+| --------------------------- | ---------------------------------------------- |
+| Write every AI tool's files | `pnpm agents:sync` (`pnpm agents:check` in CI) |
 
 ## Docs and playground
 

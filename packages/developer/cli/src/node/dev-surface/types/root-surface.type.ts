@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `RootSurface`, what `stackra dev --surface` needs from the root runway: the surface's shell, the product
- *          packages its bundle holds, the local API port (`environments.dev.infra.gateway.port`), the product key and a
- *          landing surface's seed `content`.
+ *          packages its bundle holds, the local API port (`environments.dev.infra.gateway.port`), the product key, a
+ *          landing surface's seed `content` and how it is delivered (`edge` or `static`).
  * Boundary: type only; `readSurface` builds it.
  * Runtime: node
- * Governing contract: ADR 0436 (decision 6); app-shells sections 8.2 and 15 point 2; ADR 0170 (`local` is `dev`).
+ * Governing contract: ADR 0436 (decision 6); app-shells sections 8.2 and 15 point 2; ADR 0170 (`local` is `dev`);
+ *                     ADR 0441 (amendment of 2026-12-04: `delivery`).
  */
 import type { ShellRef } from "#node/dev-surface/types/shell-ref.type";
 
@@ -28,4 +29,7 @@ export type RootSurface = {
 
   /** The shell preset (`portal`, ADR 0436 decision 10). */
   readonly preset?: string | undefined;
+
+  /** How it is served outside `dev`: from the edge, or as a static site with its startup record beside it. */
+  readonly delivery?: "edge" | "static" | undefined;
 };

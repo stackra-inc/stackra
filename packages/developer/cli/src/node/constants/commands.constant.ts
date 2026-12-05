@@ -4,11 +4,11 @@
  *          with its `--surface` mode, ADR 0436 decision 6), the
  *          check command and its aliases (validate, verify, code:check, code:fix), the product deploy, mobile onboard and
  *          preview serve commands (ADR 0482, STA-1676), the db commands, the seed-pack
- *          command, the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
- *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, STA-2941),
+ *          command, the engine fetch (`engine fetch`, the pinned engine for offline work), the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
+ *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, retired 2026-12-04 and kept one release as notices, STA-2941),
  *          the registry item commands (add, publish; ADR 0453), and the repository commands moved from
  *          `tools/scripts` (doctor, eas-preflight, structure, architecture-map, the single checks `pnpm validate` runs
- *          and `validate --repository`).
+ *          and `validate --repository`), and last the front-door task commands and `x` (A45).
  * Boundary: data only. Figentra-internal operations (Linear, bot identities, merge, the secrets inbox, delegation)
  *           are never added here (ADR 0282 decision 4); `stackra db seed` runs the member's seeders (STA-1709) and
  *           `stackra db diff` compares models with the migrations (STA-1808); `db structure` and `db diff --write`
@@ -43,6 +43,7 @@ import { AppNativeDepsCommand } from "#node/commands/app-native-deps.command";
 import { ArchitectureMapCommand } from "#node/commands/architecture-map.command";
 import { ConstitutionCommand } from "#node/commands/constitution.command";
 import { EncorePrepareCommand } from "#node/commands/encore-prepare.command";
+import { EngineFetchCommand } from "#node/commands/engine-fetch.command";
 import { AuditVerifyCommand } from "#node/commands/audit-verify.command";
 import { CatalogueCompletenessCommand } from "#node/commands/catalogue-completeness.command";
 import { ConsumerGateCommand } from "#node/commands/consumer-gate.command";
@@ -74,6 +75,8 @@ import { SpecTraceCommand } from "#node/commands/spec-trace.command";
 import { StructureCommand } from "#node/commands/structure.command";
 import { checkCommand } from "#node/functions/check-command.function";
 import { toolCommand } from "#node/functions/tool-command.function";
+import { XCommand } from "#node/commands/x.command";
+import { TASK_COMMANDS } from "#node/front-door/constants/task-commands.constant";
 import type { CliCommands } from "#node/types/cli-commands.type";
 
 /** The commands of `stackra`. */
@@ -111,6 +114,8 @@ export const COMMANDS: CliCommands = [
   DbRollbackCommand,
   DevSecretsInitCommand,
   DevTokenCommand,
+  // `stackra engine fetch`: the pinned, verified engine into the user cache, for offline work (loop 1 step 8).
+  EngineFetchCommand,
   DB_SEED_COMMAND,
   DB_DIFF_COMMAND,
   SEED_PACK_COMMAND,
@@ -153,4 +158,7 @@ export const COMMANDS: CliCommands = [
   RowSecurityDeclarationsCommand,
   DuplicationCommand,
   SkillLicencesCommand,
+  // The front door (A45): the task commands no other command answers, then `x`, the escape hatch.
+  ...TASK_COMMANDS,
+  XCommand,
 ];

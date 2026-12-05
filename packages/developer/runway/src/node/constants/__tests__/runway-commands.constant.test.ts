@@ -119,7 +119,7 @@ describe("RUNWAY_COMMANDS", () => {
     const failed = await run(
       RUNWAY_COMMANDS,
       ["validate"],
-      repository(`${ROOT}  dev:\n    destinations:\n      services: compose\n`),
+      repository(`${ROOT}  dev:\n    destinations:\n      services: helm\n`),
     );
     expect(failed.exitCode).toBe(1);
     expect(failed.stderr).toContain("environments.dev.destinations.services");

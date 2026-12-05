@@ -4,7 +4,7 @@
  *          notifications to the other end, and know when it closed.
  * Boundary: type only; `connectMcp` makes one. The server side answers through the handler given to `connectMcp`.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5: local mode over stdio); R-29 (proxy the local Encore tools).
+ * Governing contract: ADR 0282 (decision 5: local mode over stdio); R-29 (proxy the engine's local tools).
  */
 
 /** One end of an MCP stdio connection. */

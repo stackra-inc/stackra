@@ -1,0 +1,8 @@
+[
+  {
+    "member": "services/shop",
+    "code": "runway_engine_block_removed",
+    "file": "../../runway.yaml",
+    "subject": "../../runway.yaml"
+  }
+]

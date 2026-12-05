@@ -1965,6 +1965,39 @@
       "from": "@stackra/app"
     },
     {
+      "port": "SecretStore",
+      "key": "config.SecretStore",
+      "candidates": ["encore", "memory", "aws_secrets_manager"],
+      "classes": {
+        "encore": {
+          "class": "EncoreSecretStoreDriver",
+          "from": "@stackra/config"
+        },
+        "memory": {
+          "class": "MemorySecretStoreDriver",
+          "from": "@stackra/config"
+        },
+        "aws_secrets_manager": {
+          "class": "AwsSecretsManagerSecretStoreDriver",
+          "from": "@stackra/config/node",
+          "deps": [
+            {
+              "class": {
+                "name": "AwsSecretsManagerConfig",
+                "from": "@stackra/config"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:config.secrets.store",
+      "config": {
+        "class": "SecretsConfig",
+        "from": "@stackra/config"
+      },
+      "from": "@stackra/config"
+    },
+    {
       "port": "Signer",
       "key": "contracts.Signer",
       "candidates": ["ephemeral", "kms"],
@@ -2003,35 +2036,6 @@
       "selectedBy": "config:config.signer.driver",
       "config": {
         "class": "SignerConfig",
-        "from": "@stackra/config"
-      },
-      "from": "@stackra/config"
-    },
-    {
-      "port": "SecretStore",
-      "key": "config.SecretStore",
-      "candidates": ["memory", "aws_secrets_manager"],
-      "classes": {
-        "memory": {
-          "class": "MemorySecretStoreDriver",
-          "from": "@stackra/config"
-        },
-        "aws_secrets_manager": {
-          "class": "AwsSecretsManagerSecretStoreDriver",
-          "from": "@stackra/config/node",
-          "deps": [
-            {
-              "class": {
-                "name": "AwsSecretsManagerConfig",
-                "from": "@stackra/config"
-              }
-            }
-          ]
-        }
-      },
-      "selectedBy": "config:config.secrets.store",
-      "config": {
-        "class": "SecretsConfig",
         "from": "@stackra/config"
       },
       "from": "@stackra/config"

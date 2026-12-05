@@ -6,11 +6,20 @@
  *          material's classes, that the material's levels, modes and fallbacks are written (ADR 0320), and that the committed
  *          assets/public/themes/stackra/web.css equals its output byte for byte. The headings draw the display stacks
  *          (STA-1386). The palette and syntax colours are Tailwind colours, and `.button--core` draws HeroUI's primary
- *          on the champagne core with the accent as its fallback (STA-2015).
+ *          on the champagne core with the accent as its fallback (STA-2015). A theme that defines all four `action` roles
+ *          has `.button--core` read them first, each in front of the core and the accent, and a theme with none, or
+ *          with only some, keeps the rule as it was. Only a theme with the line look sizes buttons, icon buttons and
+ *          fields to 44 px under a coarse pointer, in the components layer and nowhere else; a filled theme writes no
+ *          such block. The stackra stylesheet, as rendered and as committed, and the committed stackra native
+ *          stylesheet are byte for byte those of core `ebc2e42fc` (the web one is also 0.33.1's) by their SHA-256, so
+ *          the Strata opt-in changes no existing app (STA-3194, STA-3296).
  * Boundary: renders in memory; `vitest run -u` rewrites the committed stylesheet.
  * Runtime: node
  * Governing contract: ADR 0302; ADR 0165 (HeroUI v3 on the web); ADR 0022 (test placement).
  */
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
 import { ColorRole } from "#contracts/enums/color-role.enum";
 import { MaterialLevel } from "#contracts/enums/material-level.enum";
 import { MaterialMode } from "#contracts/enums/material-mode.enum";
@@ -393,4 +402,154 @@ describe("renderWebCss", () => {
     expect(plain).toContain(rule);
     expect(plain).not.toMatch(/--core[\w-]*:/);
   });
+});
+
+/** The four roles of the main action (ADR 0537 decision 3), here with any colour that passes the schema. */
+const ACTION = ["action", "action-hover", "action-pressed", "action-foreground"] as const;
+const withAction = (names: readonly string[]): Theme => ({
+  ...STACKRA_THEME,
+  palette: {
+    ...STACKRA_THEME.palette,
+    ...Object.fromEntries(names.map((name) => [name, STACKRA_THEME.colors.accent])),
+  },
+});
+const layerOf = (theme: Theme) =>
+  renderWebCss(theme).split("@layer components {\n")[1]?.split("\n}\n")[0] ?? "";
+const coreRuleOf = (theme: Theme) =>
+  layerOf(theme).split("  .button--core {\n")[1]?.split("\n  }\n")[0] ?? "";
+
+// Traces to STA-3194 (ADR 0537, the look switch).
+describe("renderWebCss, the action roles of the core button", () => {
+  it("reads each action role first, then the core, then the accent, for a theme that defines all four", () => {
+    expect(coreRuleOf(withAction(ACTION))).toBe(
+      [
+        "    --button-bg: var(--action, var(--core-strong, var(--accent)));",
+        "    --button-bg-hover: var(--action-hover, var(--core-hover, var(--accent-hover)));",
+        "    --button-bg-pressed: var(--action-pressed, var(--core-pressed, var(--accent-hover)));",
+        "    --button-fg: var(--action-foreground, var(--core-foreground, var(--accent-foreground)));",
+      ].join("\n"),
+    );
+  });
+
+  it("writes the rule as on 0.33.1 when a palette holds only some of the four, so a label never meets another pair's fill", () => {
+    // defineTheme refuses such a theme; the renderer, given one directly, still never mixes the pairs.
+    for (const roles of [["action"], ["action", "action-foreground"], ACTION.slice(1)])
+      expect(coreRuleOf(withAction(roles)), roles.join()).toBe(coreRuleOf(STACKRA_THEME));
+  });
+
+  it("writes the rule as on 0.33.1 for a theme with no action role, with or without a core", () => {
+    const old = [
+      "    --button-bg: var(--core-strong, var(--accent));",
+      "    --button-bg-hover: var(--core-hover, var(--accent-hover));",
+      "    --button-bg-pressed: var(--core-pressed, var(--accent-hover));",
+      "    --button-fg: var(--core-foreground, var(--accent-foreground));",
+    ].join("\n");
+    expect(coreRuleOf(STACKRA_THEME)).toBe(old);
+    const palette = Object.fromEntries(
+      Object.entries(STACKRA_THEME.palette).filter(([name]) => !CORE.includes(name)),
+    );
+    expect(coreRuleOf({ ...STACKRA_THEME, palette })).toBe(old);
+    expect(css).not.toMatch(/var\(--action/);
+  });
+});
+
+/** The coarse-pointer block of the components layer: its selectors and declarations, rule by rule. */
+const coarseBlockOf = (theme: Theme) =>
+  layerOf(theme).split("  @media (pointer: coarse) {\n")[1]?.split("\n  }")[0] ?? "";
+
+const FIELDS = [
+  ".input",
+  ".input-group",
+  ".select__trigger",
+  ".date-input-group",
+  ".number-field__group",
+  ".search-field__group",
+  ".combo-box__input-group",
+];
+
+describe("renderWebCss, the coarse pointer", () => {
+  const line = { ...STACKRA_THEME.layout, look: "line" as const };
+  const lineShort = {
+    ...line,
+    touchTarget: "16px",
+    controlHeight: { sm: "20px", md: "24px", lg: "28px" },
+  };
+  const short = {
+    ...STACKRA_THEME.layout,
+    touchTarget: "16px",
+    controlHeight: { sm: "20px", md: "24px", lg: "28px" },
+  };
+  const lineThemes: readonly (readonly [string, Theme])[] = [
+    ["a line theme", { ...STACKRA_THEME, layout: line }],
+    ["a line theme with a short touch target", { ...STACKRA_THEME, layout: lineShort }],
+  ];
+  // The coarse block belongs to the line look alone (ADR 0537 decision 4 as amended): a filled theme, the stackra
+  // theme included, keeps the stylesheet it had, so the Strata opt-in changes no existing app.
+  const filledThemes: readonly (readonly [string, Theme])[] = [
+    ["the stackra theme", STACKRA_THEME],
+    [
+      "a theme that says filled",
+      { ...STACKRA_THEME, layout: { ...STACKRA_THEME.layout, look: "filled" } },
+    ],
+    ["a filled theme with a short touch target", { ...STACKRA_THEME, layout: short }],
+  ];
+
+  it.each(lineThemes)("sizes buttons, icon buttons and fields to 44 px for %s", (_name, theme) => {
+    expect(coarseBlockOf(theme)).toBe(
+      [
+        `    ${[".button", ...FIELDS].join(",\n    ")} {`,
+        "      min-height: 44px;",
+        "    }",
+        "    .button--icon-only {",
+        "      min-width: 44px;",
+        "    }",
+      ].join("\n"),
+    );
+  });
+
+  it.each(filledThemes)("writes no coarse-pointer block for %s", (_name, theme) => {
+    expect(renderWebCss(theme)).not.toContain("pointer: coarse");
+  });
+
+  it("writes one coarse-pointer block for a line theme, inside the components layer", () => {
+    const theme = { ...STACKRA_THEME, layout: line };
+    expect(renderWebCss(theme).split("@media (pointer: coarse)")).toHaveLength(2);
+    expect(layerOf(theme)).toContain("@media (pointer: coarse)");
+  });
+
+  it("keeps the nested input of a group at no minimum height, which wins by weight", () => {
+    expect(layerOf(STACKRA_THEME)).toContain(
+      "  .input-group .input,\n  .number-field__group .input,\n  .search-field__group .input {\n    min-height: 0;\n  }",
+    );
+  });
+});
+
+/**
+ * The SHA-256 of the stackra theme's committed stylesheets at core `ebc2e42fc`, the base of release 0.34.0, from
+ * `git show ebc2e42fc:packages/design-system/tokens/assets/public/themes/stackra/<file>`. The web one is also the
+ * `@stackra/tokens@0.33.1` release's (tag `@stackra/tokens@0.33.1`, commit 79f0ba8e6).
+ */
+const STACKRA_SHA256 = {
+  "web.css": "84d53fc13b79ffd2863b63b03083d8d4f0b1cf41f1c201777a19a0b7028ad8fa",
+  "native.css": "934fc7f66f0ffbb0768f4bad526747b6399f6b778c00d07bf3170b9979868d3f",
+} as const;
+
+/** The SHA-256 of `text`, as hex. */
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+describe("renderWebCss, the stackra stylesheets against ebc2e42fc", () => {
+  it("renders the stackra web stylesheet byte for byte as before", () => {
+    expect(sha256(css)).toBe(STACKRA_SHA256["web.css"]);
+  });
+
+  it.each(Object.entries(STACKRA_SHA256))(
+    "keeps the committed themes/stackra/%s byte for byte",
+    (file, hash) => {
+      const committed = readFileSync(
+        new URL(`../../../../assets/public/themes/stackra/${file}`, import.meta.url),
+        "utf8",
+      );
+      expect(sha256(committed)).toBe(hash);
+    },
+  );
 });

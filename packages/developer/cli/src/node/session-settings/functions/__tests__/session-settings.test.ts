@@ -11,7 +11,8 @@
  *          outside `packages/`, `services/`, `apps/` and `workers/`; commas inside strings and calls do not shift the
  *          third argument; the shipped allow list names only the isolation driver, `TenantIsolationService`, the
  *          database drivers and the iam snapshot store.
- * Boundary: writes fixture trees into temp directories; the last test reads this checkout, which must be clean. The
+ * Boundary: writes fixture trees into temp directories; the last test reads this checkout, which must be clean. A
+ *           `.cache` folder is never entered, so gen's golden cache, rewritten by gen's tests in parallel, cannot race it. The
  *           check scans this file too (rule 1 exempts no test), so the fixtures splice `SC` and `A` into the forms.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (tests live in tests folders); ADR 0495 (decision 3); STA-1699.
@@ -117,6 +118,8 @@ test("packages, services, apps and workers are scanned in ts, tsx, js, cjs, mjs,
     "packages/data/x/src/f.md": bad,
     "packages/data/x/node_modules/dep/index.ts": bad,
     "packages/data/x/dist/index.mjs": bad,
+    // Generated output (gen's golden cache), which another test rewrites while this scan runs: never entered.
+    "packages/developer/gen/.cache/golden/service/a.ts": bad,
   });
   const found = sessionSettingFindings(root, {}).map(({ dir }) => dir);
   assert.deepEqual([...new Set(found)].sort(), [

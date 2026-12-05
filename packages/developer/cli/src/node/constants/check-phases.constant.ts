@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: `CHECK_PHASES`, the phases of `stackra check` in run order: cheap and independent first (config, format, spelling,
  *          secrets need no install), then source-only (structure, docs, lint), then install-needing (gen, typecheck,
- *          catalogues, spec, and the opt-in test).
+ *          catalogues, and the opt-in test). The `spec` phase left with the spec gate (owner's ruling of 2026-12-04).
  * Boundary: data only.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 3); the quality-gate coverage audit of 2026-10-27 (proposed `stackra check`).
+ * Governing contract: ADR 0282 (decision 3); the quality-gate coverage audit of 2026-10-27 (proposed `stackra check`);
+ *                     the owner's ruling of 2026-12-04 that Flow and the spec gate are retired.
  */
 import { CATALOGUES_PHASE } from "#node/constants/catalogues-phase.constant";
 import { CONFIG_PHASE } from "#node/constants/config-phase.constant";
@@ -15,7 +16,6 @@ import { GEN_PHASE } from "#node/constants/gen-phase.constant";
 import { HOOKS_PHASE } from "#node/constants/hooks-phase.constant";
 import { LINT_PHASE } from "#node/constants/lint-phase.constant";
 import { SECRETS_PHASE } from "#node/constants/secrets-phase.constant";
-import { SPEC_PHASE } from "#node/constants/spec-phase.constant";
 import { SPELLING_PHASE } from "#node/constants/spelling-phase.constant";
 import { STRUCTURE_PHASE } from "#node/constants/structure-phase.constant";
 import { TEST_PHASE } from "#node/constants/test-phase.constant";
@@ -35,6 +35,5 @@ export const CHECK_PHASES: readonly CheckPhase[] = [
   GEN_PHASE,
   TYPECHECK_PHASE,
   CATALOGUES_PHASE,
-  SPEC_PHASE,
   TEST_PHASE,
 ];

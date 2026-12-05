@@ -1,0 +1,326 @@
+---
+title: "0537 — Stackra's look is Strata: lines, one warm signal, square geometry"
+description: "Accepted 2026-12-04 by the owner · 2026-12-03"
+---
+
+{/* Stackra file contract. Purpose: ADR 0537 (Proposed 2026-12-03, accepted 2026-12-04 by the owner, STA-3192), the owner's choice of Strata as the look of the Stackra component library: six rules, the colour, shape, type and motion values, the line look for components, the new palette roles, the theme switch `layout.look`, the delivery as a theme in @stackra/tokens and its timing (0.34 opt-in, 0.35 default, 0.36 classic removed); it amends ADR 0463 decision 1, ADR 0520 decision 3 and, for the line look, ADR 0319 decision 2. Boundary: decision text only; the code is STA-3193 to STA-3200 in packages/design-system/tokens and packages/design-system/ui; the plan of each step is its Linear issue. Runtime: docs. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0302, 0303, 0319, 0340, 0463, 0501, 0502, 0520; figentra/brand .workflow/rules.md §31, §39, §40. */}
+
+<Note>
+  Proposed on 2026-12-03 (STA-3192); accepted on 2026-12-04 by the owner. Amends
+  [0463](/adr/0463-stackra-brand-neutral-steel-accent) decision 1 (focus and the soft accent are
+  steel), [0520](/adr/0520-stackra-champagne-core-for-the-engine) decision 3 (the core stays out of
+  product UI controls) and, for themes with the line look only,
+  [0319](/adr/0319-stackra-brand-steel-blue-accent-and-glass-buttons) decision 2 (glass quiet
+  buttons; primary and danger solid). figentra/brand rules §31 and §39 change with it. Reserved
+  number: 0537 (STA-3192), the next free number after 0536 on main.
+</Note>
+
+## Context
+
+Stackra's components are HeroUI v3 underneath, and the stackra theme recolours HeroUI's own look: filled controls, pill
+chips, soft drop shadows, glass quiet buttons, segmented tabs and springy motion. On 2026-12-03 the owner looked at the
+design kit and said it "feels like HeroUI style" and asked for a look that is Stackra's own.
+
+Strata is that look. It was built as a CSS-only prototype over `@stackra/ui` 0.33.1 in the design kit repository
+(`theme-lab/strata.css`, commit `5e9015f`), drawn beside today's theme in light, dark, English and Arabic, and measured:
+contrast pairs, a focus ring on 71 keyboard stops, pointer sizes and reduced motion. The owner approved it the same day
+with the recommended options (ink main action in light mode, square tags, a true black ground in dark mode) and answered
+four questions with "yes to all four and apply all recommendations" (Linear STA-3192): one decision record that changes
+the brand rules, native taking Strata's colours now, the release timing, and wrapping table cells.
+
+Two accepted decisions stand in the way. [0463](/adr/0463-stackra-brand-neutral-steel-accent) makes `focus` and
+`accent-soft` steel. [0520](/adr/0520-stackra-champagne-core-for-the-engine) keeps the champagne core on marketing
+surfaces and says product UI controls keep the accent, and figentra/brand §39 says "never on product UI controls". The
+prototype also shows what CSS alone cannot do cleanly (selectors with no hook, a switch rule the theme renderer writes
+for every brand, table cells with no type), which the port fixes at source.
+
+## Decision
+
+1. **Strata is Stackra's look.** Six rules, each a test a reviewer can apply to a screen:
+   - **Lines, not fills.** Structure is a hairline; surfaces carry a one-pixel ring and no drop shadow. Only the main
+     action is solid.
+   - **Dense and quiet.** 13 px interface text, 32 px controls and table rows, 48 px app header, greys that lean warm.
+   - **One warm signal.** Champagne is the only warm colour in product UI, and it means one thing: "here", "this one" or
+     "on". Status colours stay for status.
+   - **Mono for facts.** Ids, amounts, dates, keyboard hints, column headings and overline labels are set in the mono
+     face, with tabular figures.
+   - **Square geometry.** 4 px controls and tags, 8 px containers. People's avatars stay round.
+   - **Dither as the only decoration.** No gradients, glows, glass or blur. Dither (brand §40) is the one ornament, and
+     it never sits behind text.
+
+<Note>
+  Noted 2026-12-03 (STA-3194): the rule `.button--core` reads `var(--action, var(--core-strong,
+  var(--accent)))` (decision 2) is written only for a theme whose palette defines all four action
+  roles. A theme with none, the stackra theme included, keeps the rule it had, and `defineTheme`
+  refuses a partial set. Recorded under STA-3194.
+</Note>
+
+2. **Colour.** The notes, then Strata's values by role. Values not listed keep the stackra theme's (status colours, `accent` and its
+   hover and pressed steps, `link`, the chart palette). The hex of each is derived by `oklchToHex` and held by the
+   tests of step 4.
+
+   - **The greys lean warm.** Dark surfaces sit at hue 95 and step 0.1, 0.14 and 0.18 above true black, with the
+     hairline at 0.225, so champagne reads as the same family. The light greys sit at hue 100.
+   - **The main action has its own roles.** `action`, `action-hover`, `action-pressed` and `action-foreground` are new
+     palette roles (colour roles are HeroUI's names only, so new roles go in `palette`, as the core's did). In light
+     mode the main action is ink; in dark mode it is champagne with black words. The core roles of 0520 are never
+     retuned: `.button--core` reads `var(--action, var(--core-strong, var(--accent)))`, so a theme without the new roles
+     draws exactly as today.
+   - **`label-foreground` is the third text level**, for column headings, overline labels and placeholders: a step
+     below `muted`, and 4.5:1 or more on every surface.
+   - **Focus moves from steel to the champagne core.** `focus` is `core-strong`: `#5E4608` `oklch(0.41 0.08 85)` in light
+     and `#E2D8AF` `oklch(0.88 0.055 96)` in dark (0520's values, unchanged).
+   - **The soft accent and selection become neutral.** `accent-soft` and `selection` are surface greys with the
+     foreground on them. The steel `accent` stays for what reads it today (the accent status tone, the progress dots).
+   - **Champagne is used inside product UI**, in four places only: the focus ring, the selected marker (the tab
+     underline, the current sidebar item, the selected table row), the checked fill (a checked checkbox, a switch
+     that is on), and the dark-mode main action. 0520's large-text rule stands: small text and fills use `core-strong`, never `core`.
+   - **Overlays on black.** A shadow does not show on a true black ground, so a dark overlay's ring is one step brighter
+     than a hairline (`oklch(0.28 0.005 95)`). The dark backdrop behind dialogs must be darker than today's
+     `oklch(0.08 0.004 248 / 0.6)`, which is lighter than a black page; step 4 sets it (proposed `oklch(0 0 0 / 0.7)`)
+     and shows it to the owner.
+
+   The values, by role:
+
+   | Role                                     | Light                           | Dark                            |
+   | ---------------------------------------- | ------------------------------- | ------------------------------- |
+   | `background`                             | `oklch(0.985 0.002 100)`        | `oklch(0 0 0)` (true black)     |
+   | `foreground`                             | `oklch(0.158 0.005 248)` (ink)  | `oklch(0.96 0.004 122)`         |
+   | `surface`                                | `oklch(1 0 0)`                  | `oklch(0.1 0.002 95)`           |
+   | `surface-secondary`                      | `oklch(0.97 0.003 100)`         | `oklch(0.14 0.003 95)`          |
+   | `surface-tertiary`, `default`, `segment` | `oklch(0.95 0.003 100)`         | `oklch(0.18 0.004 95)`          |
+   | `overlay`                                | `oklch(1 0 0)`                  | `oklch(0.135 0.003 95)`         |
+   | `border` (the hairline)                  | `oklch(0.91 0.004 100)`         | `oklch(0.225 0.005 95)`         |
+   | `separator`                              | `oklch(0.94 0.003 100)`         | `oklch(0.17 0.004 95)`          |
+   | `muted`                                  | `oklch(0.46 0.01 250)`          | `oklch(0.71 0.006 95)`          |
+   | `label-foreground` (new, palette)        | `oklch(0.5 0.01 250)`           | `oklch(0.61 0.006 95)`          |
+   | `field-border`                           | `oklch(0.6 0.008 250)`          | `oklch(0.5 0.006 95)`           |
+   | `field-background`                       | `oklch(1 0 0)`                  | transparent                     |
+   | `accent-soft`                            | `oklch(0.965 0.004 100)`        | `oklch(0.14 0.003 95)`          |
+   | `accent-soft-foreground`                 | the foreground                  | the foreground                  |
+   | `selection`, `selection-foreground`      | `surface-secondary`, foreground | `surface-secondary`, foreground |
+   | `focus`                                  | `core-strong`                   | `core-strong`                   |
+   | `action` (new, palette)                  | `oklch(0.158 0.005 248)` (ink)  | `oklch(0.88 0.055 96)`          |
+   | `action-hover` (new, palette)            | `oklch(0.26 0.006 248)`         | `oklch(0.83 0.055 96)`          |
+   | `action-pressed` (new, palette)          | `oklch(0.34 0.006 248)`         | `oklch(0.78 0.052 96)`          |
+   | `action-foreground` (new, palette)       | `oklch(0.985 0.002 100)`        | `oklch(0 0 0)`                  |
+
+3. **Contrast.** Every pair passes WCAG 2.2 AA for its use. Ratios computed on 2026-12-03 from the oklch values through
+   8-bit sRGB, over `background`, `surface`, `surface-secondary`, `surface-tertiary` and `overlay`; the tests of step 4
+   recompute them with the package's `oklchToHex` and `contrastRatio`, and those numbers are the authority.
+
+   - The tightest pairs are in dark mode on `surface-tertiary`: `label-foreground` at 4.94 and `field-border` at 3.12.
+     Neither may go darker.
+   - A hairline is decorative. A control that must be found by its edge (a field, a checkbox, an off switch, the
+     primary outline button) uses `field-border`, at 3:1 or more. `border` and `separator` are only 1.02 to 1.31:1
+     on every ground, so the line rules of steps 5 and 6 (STA-3197, STA-3198) never draw such an edge with a
+     hairline alone (WCAG 2.2 SC 1.4.11).
+   - Status is a dot or an icon plus a word in ink, so status colours are held at 3:1 as graphics. In light mode
+     `warning` is 4.43:1 on `surface-tertiary` and is never used there as text.
+
+   The pairs:
+
+   | Pair                                             | Light               | Dark                | Needs |
+   | ------------------------------------------------ | ------------------- | ------------------- | ----- |
+   | `foreground` on every ground                     | 16.79 to 19.47      | 16.69 to 18.69      | 4.5   |
+   | `muted` on every ground                          | 6.10 to 7.08        | 7.25 to 8.12        | 4.5   |
+   | `label-foreground` on every ground               | 5.15 to 5.98        | 4.94 to 5.53        | 4.5   |
+   | `field-border` against every ground              | 3.38 to 3.92        | 3.12 to 3.49        | 3     |
+   | `focus` (`core-strong`) against every ground     | 7.69 to 8.92        | 13.11 to 14.68      | 3     |
+   | `action-foreground` on `action`, hover, pressed  | 18.64, 14.90, 11.26 | 14.68, 12.50, 10.54 | 4.5   |
+   | `danger` as text on every ground                 | 7.03 to 8.15        | 5.48 to 6.13        | 4.5   |
+   | `border` against `surface` (decorative hairline) | 1.31                | 1.21                | none  |
+
+4. **Shape, size and type.**
+   - Corners through `radius.steps`: controls 4 px, containers (card, table, modal, popover) 8 px, chips and badges 4 px
+     (2 px small), tooltips 4 px, people's avatars round, square avatars 4 px.
+   - Control heights 28, 32 and 40 px on the web through the height tokens; a table header and a table row 32 px; the
+     app header 48 px; disabled opacity 0.45; `animation.pressScale` 1 (no shrink on press).
+   - Under a coarse pointer, buttons, icon buttons and fields are at least 44 px high (and icon buttons 44 px wide). This
+     rule goes into every theme with the line look in step 3; a filled theme, the stackra theme included, does not
+     get it, so the opt-in changes no existing app. A 44 px target for every theme would be its own decision.
+   - Type: interface text 13/20, reading text 14/20, captions 12/16, headings 24, 20, 16, 14, 13 and 13 px for h1 to h6,
+     the metric figure 20 px at weight 500 in mono, dialog text 14 px. Arabic twins follow
+     [0303](/adr/0303-stackra-ui-component-catalogue-decisions) decision 9 (+1 px, +0.2 line height).
+   - The mono label (column headings, overlines, KPI labels, menu section headers) is the theme's `label` type style,
+     uppercase at 0.04em. Arabic text takes the Arabic face and no uppercase, selected by `:lang(ar)`, never by
+     direction.
+
+5. **The line look.** A theme sets `layout.look`, `"filled"` (today, the default) or `"line"` (Strata). Under the line
+   look the theme stylesheet writes these component rules; under the filled look it writes none of them:
+   - **Buttons**, one ladder: `core` is the only solid; `primary` is a strong outline in `field-border`; `secondary` a
+     quiet fill (`surface-secondary` with a hairline); `outline` a hairline on nothing; `tertiary` muted text; `ghost`
+     plain text. **Danger is outlined**: a danger line with danger words, never a red slab; `danger-soft`
+     has danger words and no line. The quiet variants are not glass. The focus ring is never removed.
+   - **Fields**: a hairline edge in `field-border`, no inner shadow, transparent in dark mode, `min-height` from the
+     height tokens (never a fixed height, so text does not clip at 200%), the focus ring in `focus`, invalid in
+     `danger`.
+   - **Checkbox, radio and switch**: the checkbox is a square box; **the checked fill is the core** (`core-strong`,
+     with `core-foreground` for the mark), where today it is the accent. **The switch is square** under the line look:
+     an outlined track with a square thumb, on in `core-strong`. This is an exception, for the line look only, to the
+     theme renderer's rule that "a radio and a switch stay round in every brand"
+     (`render-web-css.function.ts`, `selectionControlRules`). The radio stays round.
+   - **Chips and badges are square tags**: 4 px (2 px small), a hairline and no fill. **Chip variants collapse**:
+     `soft`, `secondary`, `tertiary` and `primary` draw the same tag and differ by edge tone only; the tone is carried
+     by a 6 px square status dot or the icon. A badge with no label is an 8 px status square.
+   - **Tabs use an underline marker**: a hairline under the list and a 2 px `core-strong` line under the selected tab,
+     on the start side in a vertical list, mirrored in right to left. Both tab variants draw it; there is no segmented
+     thumb.
+   - **Tables**: a hairline frame, 32 px header and rows, mono column headings, mono for number and date columns (an id
+     column is not set in mono automatically; an app that wants it styles that column itself, owner, 2026-12-03),
+     and the selected row marked by a 2 px `core-strong` line on the inline start. **Cells wrap by default**; cutting a
+     value with an ellipsis is a choice per column.
+   - **Structure**: cards are a ring with no shadow, and the `secondary` and `tertiary` variants keep their own surface
+     levels; the KPI band is one hairline surface with a mono label over a mono figure; the sidebar and app header sit
+     on the ground behind a hairline, with 28 px items and the current page marked by a 2 px core line; menus have 28
+     px items and mono section headers and keyboard hints; overlays have a flat fill, one hairline and one soft shadow,
+     and no frosted blur.
+
+6. **Motion.** Durations 120 to 160 ms (`instant` 120, `fast` 140, the rest 160; overlays in 160 and out 120),
+   `ease-out` everywhere, no overshoot. `motion` steps and `animation.easings` take the named easing directly
+   ([0501](/adr/0501-tokens-v2-one-theme-schema-drives-every-visual-value-on-web-and-native) decisions 1 and 2);
+   springs are `{ stiffness, damping, mass }`, so Strata's are critically damped (damping ratio 1 or more) and settle
+   without a bounce. Under reduced motion nothing transitions.
+
+7. **Dither is the only decoration.** `EmptyState` and `StateLayout` get a media slot whose default under Strata is a
+   small dither tile (280 by 112 px, 4 px cells, a soft round edge) above the title; area charts get a dither fill
+   drawn from the library's dither field. Dither never sits behind text, is hidden from assistive technology or
+   labelled, and stands still under reduced motion (brand §40).
+
+8. **Strata ships as a theme in `@stackra/tokens`**, not as a `data-look` attribute. `STRATA_THEME` is a theme like
+   `STACKRA_THEME`, rendered to `themes/strata/web.css` and `themes/strata/native.css` (the package's `./themes/*`
+   export already covers them). An attribute layer was rejected: its rules would compete with tenant theme documents
+   and brand layers by selector weight and order instead of going through the theme merge, nothing on native would read
+   it, and `checkTheme` and the contrast pairs would never see its values.
+
+9. **Native** takes Strata's colours, corners and motion now, and keeps its current type sizes, control heights and
+   44 px touch target. 13 px text is too small on a phone.
+
+10. **Timing.**
+    - **0.34**: Strata is an opt-in theme. An app changes one import (`themes/strata/web.css`, or `base: STRATA_THEME`).
+      Today's theme is byte for byte unchanged.
+    - **0.35**: Strata is the default. `STACKRA_THEME` takes Strata's values; today's look is kept for one release as
+      `STACKRA_CLASSIC_THEME` and `themes/stackra-classic/{web,native}.css`; `themes/strata/*` stays as an alias equal to
+      `themes/stackra/*`. The release note is headed "Visual change" and gives the two ways to keep the old look:
+      import `themes/stackra-classic/web.css`, or build on `base: STACKRA_CLASSIC_THEME`. (`layout.look: "filled"`
+      keeps filled controls but not the old colours, so it is not a way back.)
+    - **0.36**: the classic theme and the `strata` alias are removed.
+
+11. **The name is "strata".** `strata` is already a `DitherPattern` value
+    (`packages/design-system/ui/src/contracts/enums/dither-pattern.enum.ts`, line 14), the brand's primary pattern:
+    "the framework's floors over the engine core" (brand §40). The theme keeps the name, because the two never meet: a
+    `DitherPattern` is the value of `DitherArt`'s `pattern` prop in `@stackra/ui`, while a theme name is a `Theme`'s
+    `name`, a folder under `themes/` and the constant `STRATA_THEME` in `@stackra/tokens`. No API takes one where the
+    other is expected, and a theme is never chosen by a pattern value. The shared word is deliberate: the look is the
+    pattern's idea (lines over one warm core) applied to the interface. The `strata` theme name lives only from 0.34 to
+    0.35; from 0.36 the look is simply the stackra theme.
+
+## What this amends
+
+Each amended page keeps its body and gets a dated Note pointing here. The decisions as written, and how they read once
+this record is accepted:
+
+- [0463](/adr/0463-stackra-brand-neutral-steel-accent) decision 1, the role table's first row "`accent`, `focus`" and
+  the line:
+
+  > `focus` is the accent.
+
+  Now: `focus` is `core-strong` in a theme that defines the core (decision 2), and the accent where a theme does not.
+  The table's rows for `accent-soft` (`#E6ECF3` `oklch(0.94 0.012 252)`, `#262C33` `oklch(0.29 0.015 252)`) and
+  `accent-soft-foreground` (`#3C4958` `oklch(0.4 0.03 252)`, `#CED9E5` `oklch(0.88 0.02 252)`) hold for the classic
+  theme only; Strata's soft accent is neutral. `accent`, `accent-hover` and `accent-pressed` stay steel, at the same
+  hex, and "never retuned here" still holds for them.
+
+- [0520](/adr/0520-stackra-champagne-core-for-the-engine) decision 3:
+
+  > **Steel stays the accent.** `accent`, `focus`, `link` and `signal` are unchanged (ADR 0463). The core is for the
+  > brand's engine on marketing surfaces (the landing, docs heroes, the kit's art) and for the components that name it:
+  > Button `variant="core"`, Heading and Text `tone="core"`, and the dot loader's emphasis dot. Product UI controls keep
+  > the accent.
+
+  Now: `accent`, `link` and `signal` are unchanged; `focus` is `core-strong`. The core is also used inside product UI
+  for the four signals of decision 2 (focus ring, selected marker, checked fill, the dark-mode main action), and
+  nowhere else. Decisions 1, 2 and 4 of 0520 are unchanged: the six core roles keep their values and are never
+  retuned, the large-text rule stands, and every consumer still falls back to the accent.
+
+- [0319](/adr/0319-stackra-brand-steel-blue-accent-and-glass-buttons) decision 2, for a theme whose `layout.look` is
+  `"line"` only:
+
+  > **The quiet button variants are glass on the web, with no backdrop filter.** Secondary, tertiary and outline sit
+  > on the material's control fill; ghost takes it under the pointer and the press; the close button's default variant
+  > takes it too. Primary and danger stay solid.
+
+  Now, under the line look: the quiet variants follow the ladder of decision 5 (no glass fill), and danger is
+  outlined; the main action (`core`) is the only solid button. Under the filled look 0319 decision 2 is unchanged.
+
+The theme renderer's code comment "a radio and a switch stay round in every brand" is a rule in code, not an ADR; the
+line look's square switch is the one exception (decision 5), and the comment changes with step 5.
+
+## Consequences
+
+- **Who changes when the default flips (0.35).** Every app that loads `@stackra/tokens/themes/stackra/web.css` or
+  `native.css`, or builds a theme on `STACKRA_THEME`. In this repository: the playground (`apps/playground`), the mobile
+  app (`apps/mobile`), apps made from the scaffold templates (`tools/scaffold/templates/apps/console` and
+  `apps/mobile`), the playground's brand presets built on `stackra`, and tenant theme documents and brand-kit output
+  that inherit from it. The registry and static workers copy the stackra theme's values by hand and need a check.
+  Brand sub-themes built on the stackra base in figentra/brand follow when the brand changes (outside this repository).
+- **Academorix does not change.** It never loads the stackra theme stylesheet (its `apps/console/src/stackra-bridge.css`
+  says so and bridges each token itself), it pins `@stackra/tokens` and `@stackra/ui` to exactly 0.33.1
+  (`pnpm-workspace.yaml`, lines 394 and 395, read at `98b8bc0efd`), and its bridge test
+  (`tools/codemods/stackra-ui/theme-bridge.test.mjs`) stops any upgrade that reads a token the bridge does not define.
+  Strata's rules live in the theme stylesheet, which Academorix does not load, and the component changes of step 2 add
+  attributes, not variable reads. When Academorix upgrades, it keeps drawing its own theme.
+- **The brand rules change first.** figentra/brand §31 (steel is the focus colour) and §39 (the core is never on
+  product UI controls) must be amended before step 4 merges, so the brand and core agree; the planned drift check of
+  0520 compares them.
+- **Tests that hold the old rules move with the steps.** `stackra-theme.constant.test.ts` keeps `focus` in its steel
+  accent set (`STEEL_ACCENT`) and holds the frozen colour snapshot; both stay for the stackra theme in 0.34 and move to
+  the classic theme in 0.35. The champagne core test is untouched, because `core-strong` is never retuned.
+- **What Strata costs**, seen in the prototype, and the answer to each: outlined tags lose the colour scan of tinted
+  pills (the tone moves to a dot or icon); light hairlines are faint (controls that need an edge use `field-border`);
+  segmented tabs are gone (both variants are an underline); tertiary and ghost buttons differ by text tone only (step 5
+  looks at them again on real pages); Arabic loses the uppercase mono label (it gets the Arabic face at the same size); the dither art needs tuning
+  on real pages (step 7). Type styles are px and do not follow the root font size; Strata's smaller sizes make that
+  known limit (STA-3143) more visible at 200% text.
+- **Chores.** The design kit re-renders its artifacts in Strata after step 8. The docs design system pages (English and
+  Arabic) and the tokens README describe the themes.
+
+## Enforcement
+
+- `@stackra/tokens` (step 4): `strata-theme.constant.test.ts` holds every value of decision 2 and the hex of each, and
+  `strata-contrast-pairs.constant.ts`, run through `checkTheme`, holds every pair of decision 3 at its minimum.
+- `@stackra/tokens` (steps 3, 5 and 6): `render-line-look-css.function.ts` tests assert that the filled look writes no
+  line rule, that the stackra theme's stylesheets are byte for byte unchanged, and that every button
+  variant keeps a focus ring.
+- `@stackra/ui` (step 2): each new hook attribute has a unit test, and no component reads a new CSS variable.
+- The playground's end-to-end and axe runs pass under Strata in light, dark, English and Arabic, at 200% text, under
+  reduced motion and with a coarse pointer (44 px), with a visible focus ring on every keyboard stop (steps 4 to 8).
+- Planned: the brand-to-core drift check of 0520, comparing figentra/brand `tokens/color.json` with the theme.
+- Until each exists, review against this page.
+
+## Delivery
+
+Nine steps, one Linear issue each, children of STA-3171. The issue numbers are not in step order.
+
+| Step | Issue    | What                                                                                                                 | Release      |
+| ---- | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1    | STA-3192 | This decision record and the brand amendments                                                                        | none         |
+| 2    | STA-3193 | Neutral hooks in the components: stat, KPI and sidebar slots, avatar shape, badge dot, table cell types, tab variant | 0.34         |
+| 3    | STA-3194 | `layout.look` in the theme schema, off by default; the action roles fallback; 44 px under a coarse pointer (line)    | 0.34         |
+| 4    | STA-3196 | The Strata theme, opt-in: values, contrast pairs, native, the playground pick                                        | 0.34         |
+| 5    | STA-3197 | The line look for controls: buttons, fields, checkbox, switch, chips, badges, labels                                 | 0.34         |
+| 6    | STA-3198 | The line look for structure: tabs, tables (cells wrap), cards, KPI band, shell, menus, overlays                      | 0.34         |
+| 7    | STA-3195 | Dither in the empty state, state layout and area charts                                                              | 0.34 or 0.35 |
+| 8    | STA-3199 | Strata becomes the default; `stackra-classic` kept one release; "Visual change" note                                 | 0.35         |
+| 9    | STA-3200 | The classic theme and the `strata` alias removed                                                                     | 0.36         |
+
+Each step is a draft pull request from its own worktree; none merges without the owner's word. Step 8 waits until the
+owner has seen Strata running in the playground.
+
+## Supersedes and sources
+
+`Supersedes: none`. Amends [0463](/adr/0463-stackra-brand-neutral-steel-accent) decision 1 (`focus` and the soft accent),
+[0520](/adr/0520-stackra-champagne-core-for-the-engine) decision 3 (the core inside product UI) and, for themes with
+the line look, [0319](/adr/0319-stackra-brand-steel-blue-accent-and-glass-buttons) decision 2. Sources: the owner's
+decisions of 2026-12-03 (Linear STA-3171 and STA-3192); the design kit repository's `theme-lab/` (`strata.css`,
+`README.md` and the posters) at `5e9015f`; figentra/brand `.workflow/rules.md` §31, §39 and §40.

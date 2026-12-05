@@ -62,14 +62,15 @@ async function main() {
       "Boundaries: a package never imports an app, a service, `encore.dev`, or another package's `src/`; barrels name each re-export and declare nothing (enforced by `turbo boundaries` and oxlint boundaries.jsonc).",
     );
 
+  // Spec-kit and the plan gate are retired with Flow (owner ruling 2026-12-04); the rule itself stays, written down
+  // and unchecked by any hook, so the hint states it instead of naming the old commands.
   if (
     /\b(new feature|feature request|i want (to|you to)|add support|implement|build (a|an|the)|let'?s build)\b/.test(
       p,
-    ) &&
-    !p.includes("speckit")
+    )
   )
     hints.push(
-      "Feature work starts with spec-kit, not code: `/speckit.specify`, then `/speckit.clarify` (Impact questionnaire, Linear STA-n), then `/speckit.plan`. Specs live in `.agents/specs/sta-<n>-<slug>/`; `/speckit.plan` refuses until clarifications are complete (apps/docs/src/docs/agents/spec-lifecycle.mdx).",
+      "No code without an answered questionnaire and a plan: put the Impact questions to the owner, get every one answered, write the plan, then build (a written rule; no hook checks it). Track the work in Linear (STA-n).",
     );
 
   if (hints.length) context(EVENT, "[STACKRA HINTS]\n- " + hints.join("\n- "));

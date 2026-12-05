@@ -427,8 +427,13 @@ Wave 6 adds the shell (ADR 0317), router-free: links go through the nearest `Rou
   two secondary and the rest go in an `ActionMenu`. `Section` uses the same rule.
 - `SingleColumnLayout` and `TwoColumnLayout` stack Sections; `TwoColumnLayout` places its `aside` at the logical end
   from `collapseBelow` up, and native stacks it under the main column.
-- `Screen`, `NavigationHeader` and (native only) `TabBar` are the adapted forms for a screen outside the shell; the tab
-  bar has no web form because the web shell uses the Sidebar.
+- `Screen` and `NavigationHeader` are the adapted forms for a screen outside the shell. `TabBar` exists on both
+  runtimes: on the web it lists the first five items below `md`, a floating pill by default (`variant="docked"` keeps
+  the full-width bar), and a fixed bar renders a hidden block of its height so a page that scrolls the document ends
+  above it.
+- A page that scrolls inside its own container (for example `AppShell isEmbedded`) pads its end itself, and an app sets
+  `scroll-padding-block-end` on its scroller to the same height so a focused link is never hidden under the bar (WCAG
+  2.2 SC 2.4.11). For `env(safe-area-inset-bottom)` to apply, the page's viewport meta needs `viewport-fit=cover`.
 
 The kit now also registers the `chevron-left`, `chevron-right` and (native) `check` icons itself.
 
@@ -468,6 +473,13 @@ adapter from its renderer entry.
 | `SchemaForm<T>`                                                      | `./native`            | the type a screen's hook returns for `Form form={...}`                                                                           |
 
 `CheckboxField` is a `Checkbox` labelled by its children; `TextAreaField` is the `TextArea` a binding is spread onto.
+
+On web, `Form` validates through ARIA (`validationBehavior="aria"`) by default, with or without `form`; HeroUI's default
+is `native`. Under `aria` a `Form` without `form` no longer blocks its submit on `isRequired`, `type`, `minLength` or
+`pattern`: React Aria marks a required field with `aria-required` only and shows no error for an empty one, so
+`onSubmit` must check the values itself, or the `Form` passes `validationBehavior="native"` for the browser's checks. A
+field inside a `Form` follows the form's behaviour. The native `Form` is a `View` with no browser validation, so it has
+no such prop.
 
 ## Other additions
 

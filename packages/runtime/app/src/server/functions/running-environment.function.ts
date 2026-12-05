@@ -6,8 +6,9 @@
  *          every call (`BearerTokenGuard`, `CallAuthenticator`), so the boot and the calls give the same answer and no
  *          configuration value takes part (STA-2795).
  * Boundary: reads `process.env` and `PLATFORM_ENVIRONMENT_HOST` only, and only through the reader; throws the reader's
- *           `ConfigInvalidError` (a typo, `dev` or `test` on a deployed platform, a platform that reports nothing).
- *           Internal: not exported from the entry.
+ *           `ConfigInvalidError` (a typo, `dev` or `test` on a deployed platform or on a platform that is no developer
+ *           machine, a platform that reports nothing).
+ *           Exported from `./server` (V7), so a service's generated boot asks the same reader before it seeds in dev.
  * Runtime: node
  * Governing contract: ADR 0296 (amendment 2026-11-26: the environment comes from the runtime only); ADR 0206
  *                     (amendment of 2026-11-26: the dev issuer); STA-2844; STA-2795.

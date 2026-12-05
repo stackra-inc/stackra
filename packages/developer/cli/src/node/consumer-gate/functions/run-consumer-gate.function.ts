@@ -7,7 +7,8 @@
  * Boundary: writes only under `options.out`; any error thrown by setup or a file operation is returned as code 2 with
  *           its message, never thrown.
  * Runtime: node
- * Governing contract: ADR 0500 (decision 3); ADR 0484; ADR 0166; spec `.agents/specs/sta-1813-product-gate`.
+ * Governing contract: ADR 0500 (decision 3); ADR 0484; ADR 0166; STA-1813 (its spec folder left with the
+ *                     spec gate on 2026-12-04; git history keeps it).
  */
 import { executeConsumerGate } from "#node/consumer-gate/functions/execute-consumer-gate.function";
 import type { ConsumerGateDeps } from "#node/consumer-gate/types/consumer-gate-deps.type";

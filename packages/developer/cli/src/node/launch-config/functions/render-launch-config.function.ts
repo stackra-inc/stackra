@@ -2,14 +2,16 @@
  * Stackra file contract:
  * Purpose: `renderLaunchConfig(inputs)`, Claude Code's `.claude/launch.json` from the runways: one configuration per
  *          web surface (`surface-<key>`: build the surfaces, then `stackra preview serve --surface <key>` on port 4173
- *          plus its place in `surfaces`) and one per member with a dev port (`<key>`, `worker-<key>` for a Worker: build
+ *          plus its place in `surfaces`), one for the app's API when it has one (`<project>-api`: the app's own
+ *          `pnpm run dev`, which serves every service behind the dev gateway port; plan item A24) and one per member
+ *          with a dev port (`<key>`, `worker-<key>` for a Worker: build
  *          what it imports, a Worker itself too, then its `dev` script). Each runs through `sh -c`, so a clean checkout
  *          (after `pnpm install`) starts it.
  * Boundary: pure. The port is the runway's; the member's `dev` script listens on it (gen passes no port to it). A
  *           surface keeps its port while new surfaces are added at the end of `surfaces`.
  * Runtime: node
  * Governing contract: ADR 0437 (decisions 2 and 3: `stackra preview serve`); ADR 0441 (decision 3); ADR 0296
- *                     (decision 1); ADR 0295 (amendment of 2026-11-03); STA-2081.
+ *                     (decision 1); ADR 0295 (amendment of 2026-11-03); STA-2081; STA-2877 plan item A24.
  */
 import { PREVIEW_SERVE_SETTINGS } from "@stackra/runway/node";
 
@@ -62,5 +64,9 @@ export function renderLaunchConfig(inputs: LaunchInputs): LaunchConfig {
   );
   // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
   members.sort((a, b) => a.name.localeCompare(b.name));
-  return { version: "0.0.1", configurations: [...surfaces, ...members] };
+  // The app's dev command (the root `dev` script, `stackra dev`) starts the services behind the gateway, so Claude
+  // finds a server to start in a services-only app too; it sits between the surfaces and the members.
+  const api =
+    inputs.api === undefined ? [] : [shell(inputs.api.name, inputs.api.port, "exec pnpm run dev")];
+  return { version: "0.0.1", configurations: [...surfaces, ...api, ...members] };
 }

@@ -1,0 +1,43 @@
+{
+  "member": "logger",
+  "package": "@stackra/logger",
+  "version": "0.20.0",
+  "drivers": [
+    {
+      "port": "LogReporter",
+      "key": "logger.LogReporter",
+      "candidates": ["console", "otlp"],
+      "classes": {
+        "console": { "class": "ConsoleLogReporterDriver", "from": "@stackra/logger" },
+        "otlp": { "class": "OtlpLogReporterDriver", "from": "@stackra/logger" }
+      }
+    },
+    {
+      "port": "Tracer",
+      "key": "contracts.Tracer",
+      "candidates": ["otlp"],
+      "classes": {
+        "otlp": {
+          "class": "OtlpTracerDriver",
+          "from": "@stackra/logger",
+          "deps": [
+            { "class": { "name": "OtlpConfig", "from": "@stackra/logger" } },
+            { "class": { "name": "SecretStore", "from": "@stackra/config/contracts" } }
+          ]
+        }
+      }
+    }
+  ],
+  "config": [{ "key": "logger.otlp", "class": "OtlpConfig", "from": "@stackra/logger" }],
+  "env": [
+    {
+      "name": "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "kind": "public",
+      "type": "string",
+      "required": false,
+      "config": "logger.otlp",
+      "class": "OtlpConfig",
+      "field": "fallbackEndpoint"
+    }
+  ]
+}

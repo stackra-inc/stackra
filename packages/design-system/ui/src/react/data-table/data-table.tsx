@@ -25,11 +25,15 @@
  *           drag handle and the menus follow the logical direction, and the hover reveal stops under
  *           prefers-reduced-motion. A row action is pending while its promise is, shown as a disabled item that says
  *           so, and refuses a second run. It never imports `FilterBar`, which is built beside it.
+ *           Every cell of an app's column carries that column's value kind as `data-type` (`text` when the column sets
+ *           none), written by the `Table` for every column except the two tool columns it is told are fixed; the
+ *           columns reach the `Table` and `renderCell` as they were, so the app's `renderCell(item, column)` sees no
+ *           change.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); product audit 2026-10-28 (group-by, aggregates, hidden columns);
  *          data-collection plan (owner, 2026-10-29); ADR 0165 (UI contract); ADR 0303 (decision 7); ADR 0313; ADR 0318
  *          (decisions 2 and 4 to 6); ADR 0505 (one data family: the engine only, one pager); ADR 0139 (action UX); WCAG 2.2 SC 1.3.1, 2.4.3, 4.1.2, 4.1.3; owner decision 6 of
- *          STA-350 (thin wrappers).
+ *          STA-350 (thin wrappers); ADR 0537 (the hooks the line look selects); STA-3193.
  */
 import { cn } from "@heroui/react";
 import { IconRegistryProvider } from "@stackra/icons/react";

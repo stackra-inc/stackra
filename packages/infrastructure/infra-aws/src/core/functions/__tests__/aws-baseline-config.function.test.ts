@@ -1,20 +1,34 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `awsBaselineConfig`: the template-shaped root gives staging and production their accounts,
- *          tags, budgets (stopping only outside production), backups, files bucket, repository and Encore link;
+ *          tags, budgets (stopping only outside production), backups, files bucket, repository and engine-cloud link;
  *          account ownership and sharing follow promotion order; static egress addresses and the jurisdiction come
  *          from the runway; backups that would leave an environment region's jurisdiction are refused; every missing
  *          input is reported with its path; an upload origin that is not https fails; a runway `media.disk` is
- *          ignored (ADR 0465).
+ *          ignored (ADR 0465). The engine-cloud link comes from `RunwayConfig`, filled from the environment
+ *          (`STACKRA_RUNWAY_ENCORE_AWS_ACCOUNT_ID`, `STACKRA_RUNWAY_ENCORE_EXTERNAL_ID`), never from the runway file,
+ *          whose engine block is refused since 0.34.0; without it an environment shipping there is refused.
  * Boundary: test only; roots are built through `parseRunway`, so each is a valid root runway.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0171, 0172, 0186, 0289, 0353, 0402.
  */
-import { parseRunway, RunwayInvalidError } from "@stackra/runway";
+import { buildConfig } from "@stackra/config";
+import { parseRunway, RunwayConfig, RunwayInvalidError } from "@stackra/runway";
 import type { RootRunway } from "@stackra/runway";
 import { describe, expect, it } from "@stackra/testing";
 
 import { awsBaselineConfig } from "#core/functions/aws-baseline-config.function";
+
+/** The engine-cloud link as a job's environment gives it, through `RunwayConfig`'s env map. */
+const ENGINE = buildConfig(RunwayConfig, {
+  env: {
+    STACKRA_RUNWAY_ENCORE_AWS_ACCOUNT_ID: "ref:encore.awsAccountId",
+    STACKRA_RUNWAY_ENCORE_EXTERNAL_ID: "ref:encore.externalId",
+  },
+});
+
+/** No engine-cloud link: the configuration with nothing set. */
+const NO_LINK = buildConfig(RunwayConfig, { env: {} });
 
 /** The object at `path` inside `value`, for a test to change in place. */
 function at(value: unknown, ...path: string[]): Record<string, unknown> {
@@ -45,11 +59,6 @@ function templateRoot(change: (root: Record<string, unknown>) => void = () => {}
         },
         requiredTags: ["env", "service", "tenant"],
       },
-      encore: {
-        app: "acme-platform",
-        awsAccountId: "ref:encore.awsAccountId",
-        externalId: "ref:encore.externalId",
-      },
       github: { org: "acme", repo: "acme-platform" },
     },
     environments: {
@@ -75,6 +84,14 @@ function templateRoot(change: (root: Record<string, unknown>) => void = () => {}
   return parseRunway("root", root);
 }
 
+/** `awsBaselineConfig` with the configured engine-cloud link, as the stack program calls it. */
+const baseline = (
+  root: RootRunway,
+  environment: Parameters<typeof awsBaselineConfig>[1],
+  origins: readonly string[] = [],
+  engine: Parameters<typeof awsBaselineConfig>[3] = ENGINE,
+) => awsBaselineConfig(root, environment, origins, engine);
+
 /** The paths a `RunwayInvalidError` names. */
 function pathsOf(run: () => unknown): string[] {
   try {
@@ -88,9 +105,7 @@ function pathsOf(run: () => unknown): string[] {
 
 describe("awsBaselineConfig", () => {
   it("derives staging from the template's root", () => {
-    const config = awsBaselineConfig(templateRoot(), "staging", [
-      "https://console.staging.acme.example",
-    ]);
+    const config = baseline(templateRoot(), "staging", ["https://console.staging.acme.example"]);
 
     expect(config).toEqual({
       project: "acme-platform",
@@ -122,7 +137,7 @@ describe("awsBaselineConfig", () => {
       at(draft, "environments", "production", "shared").network = { egress: { staticIps: 2 } };
     });
 
-    const config = awsBaselineConfig(root, "production");
+    const config = baseline(root, "production");
 
     expect(config.egress).toEqual({ staticIps: 2 });
     expect(config.jurisdiction).toBe("ae");
@@ -138,16 +153,16 @@ describe("awsBaselineConfig", () => {
       at(draft, "environments", "production").regions = ["uae", "ksa", "eu"];
     });
 
-    expect(() => awsBaselineConfig(root, "production")).toThrow(
+    expect(() => baseline(root, "production")).toThrow(
       /"eu" \(eu-central-1, eu\) would back up to me-central-1, ae/,
     );
-    expect(pathsOf(() => awsBaselineConfig(root, "production"))).toEqual([
+    expect(pathsOf(() => baseline(root, "production"))).toEqual([
       "environments.production.regions",
     ]);
   });
 
   it("gives production fourteen days of point-in-time recovery and never stops its spend", () => {
-    const config = awsBaselineConfig(templateRoot(), "production");
+    const config = baseline(templateRoot(), "production");
 
     expect(config.database).toEqual({ pitrDays: 14, snapshotDays: 35 });
     expect(config.budgets).toEqual({ monthlyUsd: "2000", thresholds: [50, 80, 100], stopAt: null });
@@ -159,8 +174,8 @@ describe("awsBaselineConfig", () => {
       at(draft, "environments", "staging", "encore").account = "prod";
     });
 
-    const staging = awsBaselineConfig(root, "staging");
-    const production = awsBaselineConfig(root, "production");
+    const staging = baseline(root, "staging");
+    const production = baseline(root, "production");
 
     expect([staging.ownsAccount, staging.sharesAccount]).toEqual([true, true]);
     expect([production.ownsAccount, production.sharesAccount]).toEqual([false, true]);
@@ -177,7 +192,7 @@ describe("awsBaselineConfig", () => {
       };
     });
 
-    const config = awsBaselineConfig(root, "staging");
+    const config = baseline(root, "staging");
 
     expect([config.budgets, config.files, config.github, config.encore]).toEqual([
       null,
@@ -195,38 +210,52 @@ describe("awsBaselineConfig", () => {
       };
     });
 
-    expect(awsBaselineConfig(root, "staging").files).toBeNull();
+    expect(baseline(root, "staging").files).toBeNull();
   });
 
   it("reports every missing input with its path", () => {
     const root = templateRoot((draft) => {
       delete at(draft, "providers", "aws", "accounts").backup;
       delete at(draft, "providers", "aws", "budgets", "monthlyUsd").prod;
-      delete at(draft, "providers", "encore").externalId;
     });
 
-    expect(pathsOf(() => awsBaselineConfig(root, "production"))).toEqual([
+    expect(pathsOf(() => baseline(root, "production", [], NO_LINK))).toEqual([
       "providers.aws.budgets.monthlyUsd.prod",
       "providers.aws.accounts.backup",
-      "providers.encore",
+      "environments.production.destinations.services",
     ]);
   });
 
   it("refuses an environment with no account and an unquoted account id", () => {
-    expect(pathsOf(() => awsBaselineConfig(templateRoot(), "dev"))).toEqual([
+    expect(pathsOf(() => baseline(templateRoot(), "dev"))).toEqual([
       "environments.dev.encore.account",
     ]);
     const unquoted = templateRoot((draft) => {
       at(draft, "providers", "aws", "accounts").prod = 12_345_678_901;
     });
-    expect(pathsOf(() => awsBaselineConfig(unquoted, "production"))).toEqual([
+    expect(pathsOf(() => baseline(unquoted, "production"))).toEqual([
       "providers.aws.accounts.prod",
     ]);
   });
 
   it("refuses an upload origin that is not https", () => {
-    expect(() => awsBaselineConfig(templateRoot(), "staging", ["http://localhost:3000"])).toThrow(
-      TypeError,
-    );
+    expect(() => baseline(templateRoot(), "staging", ["http://localhost:3000"])).toThrow(TypeError);
+  });
+
+  it("takes the engine-cloud link from the configuration, never from the runway file", () => {
+    expect(baseline(templateRoot(), "production").encore).toEqual({
+      accountId: "ref:encore.awsAccountId",
+      externalId: "ref:encore.externalId",
+    });
+    expect(() => baseline(templateRoot(), "production", [], NO_LINK)).toThrow(RunwayInvalidError);
+    // The old block can no longer carry it: the root itself is refused.
+    expect(() =>
+      templateRoot((draft) => {
+        at(draft, "providers").encore = {
+          awsAccountId: "ref:encore.awsAccountId",
+          externalId: "x",
+        };
+      }),
+    ).toThrow(/runway_engine_block_removed/);
   });
 });

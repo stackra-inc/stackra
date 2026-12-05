@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `planDevSurface`: a published shell URL inside the surface's line, a local checkout's shell
- *          dev server started beside Vite, the API from the gateway port or `--api`, and the refusals.
+ *          dev server started beside Vite, a Stackra line installed in the app planned without any flag, the API from
+ *          the gateway port or `--api`, and the refusals.
  * Boundary: test only; writes a fake OS checkout into a temporary folder; starts nothing.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0436 (decisions 5 and 6).
+ * Governing contract: ADR 0022 (test placement); ADR 0436 (decisions 5 and 6); ADR 0515 (decision 4: `stackra dev`
+ *                     serves the console with no flag naming a shell origin or a checkout).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -130,6 +132,53 @@ describe("planDevSurface", () => {
     );
     expect(plan.descriptor.entries).toEqual([]);
     expect(plan.descriptor.document).toBe(join(root, "assets", "landing", "index.json"));
+  });
+
+  it("plans a Stackra line from the app's installed package, with no flag", () => {
+    const line = join(root, "node_modules", "@stackra", "stackra-console");
+    mkdirSync(join(line, "dist"), { recursive: true });
+    writeFileSync(
+      join(line, "package.json"),
+      '{ "name": "@stackra/stackra-console", "version": "0.34.0" }\n',
+    );
+    writeFileSync(join(line, "dist", "shell.json"), "{}\n");
+    const stackra: RootSurface = {
+      shell: { owner: "stackra", name: "console", line: 0 },
+      packages: [],
+      gatewayPort: 4000,
+      delivery: "static",
+    };
+    const plan = planDevSurface(root, "console", stackra, {});
+    expect(plan.descriptor).toEqual({
+      surface: "console",
+      shell: { ref: "stackra/console@0", url: "http://127.0.0.1:3710/", local: false },
+      packages: [],
+      api: "http://localhost:4000/",
+      line: { folder: line, version: "0.34.0" },
+    });
+    // The CLI serves the line itself (no Vite process): the bundle is built from gen's entry.
+    expect(plan.runs).toEqual([]);
+  });
+
+  it("refuses a Stackra line the app has not installed, or one outside the surface's major", () => {
+    const stackra: RootSurface = {
+      shell: { owner: "stackra", name: "console", line: 0 },
+      packages: [],
+      gatewayPort: 4000,
+    };
+    expect(() => planDevSurface(root, "console", stackra, {})).toThrow(
+      /install @stackra\/stackra-console/,
+    );
+    const line = join(root, "node_modules", "@stackra", "stackra-console");
+    mkdirSync(join(line, "dist"), { recursive: true });
+    writeFileSync(
+      join(line, "package.json"),
+      '{ "name": "@stackra/stackra-console", "version": "1.0.0" }\n',
+    );
+    writeFileSync(join(line, "dist", "shell.json"), "{}\n");
+    expect(() => planDevSurface(root, "console", stackra, {})).toThrow(
+      /outside the surface's line stackra\/console@0/,
+    );
   });
 
   it("refuses conflicting or missing shell and API settings", () => {

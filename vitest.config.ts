@@ -21,6 +21,7 @@ export default defineConfig({
       "apps/*/vitest.config.ts",
       "packages/*/*/vitest.config.ts",
       "services/*/vitest.config.ts",
+      "templates/*/vitest.config.ts",
       "workers/*/vitest.config.ts",
     ],
   },

@@ -8,19 +8,19 @@
  *          else the derived one (`defaultEncoreName`). The section is what `checkIdentityLock` locks and what the
  *          Encore emitters name each resource from (`encoreNameOf`).
  * Boundary: pure; reads the IR's adopted names, classes, publishers and services and the manifest this run built.
- *           Refuses an adopted name for a subject the service has no resource of (`encore_name_unknown`, so a typo
+ *           Refuses an adopted name for a subject the service has no resource of (`runtime_name_unknown`, so a typo
  *           never silently provisions a new, empty resource), a name Encore would refuse or a malformed path root
- *           (`encore_name_invalid`, also an `encore` value not written inline, such as a reference to a shared constant), and two resources of one kind on one name (`encore_name_collision`; for
+ *           (`runtime_name_invalid`, also an `encore` value not written inline, such as a reference to a shared constant), and two resources of one kind on one name (`runtime_name_collision`; for
  *           subscriptions, two on one topic). The cluster and its keyspaces (`cache.entries`, `cache.sets`) are
  *           resources only of a service runway runs on the `encore` cache driver (`usesEncoreCache`), and a secret is
  *           one of each `@Secret` name it reads (`encoreSecretNames`, STA-2935); an adopted name for one it lacks is
  *           refused as unknown. An adopted cluster must state its eviction policy or `declared: "elsewhere"`
- *           (`encore_name_invalid`): a policy is never assumed for an existing cluster. A keyspace the app declares
+ *           (`runtime_name_invalid`): a policy is never assumed for an existing cluster. A keyspace the app declares
  *           itself (`keyspaces: { "<subject>": { name, cluster, declared: "elsewhere" } }`, STA-2949: counters,
  *           idempotency keys, one-time codes) is a locked row with its cluster, whether or not the service runs the
  *           `encore` cache driver; gen declares, renames and refuses none of them, but refuses one on a generated
- *           subject, one not declared elsewhere, or a name or cluster Encore would refuse (`encore_name_invalid`), and
- *           two keyspaces with one key pattern on one cluster (`encore_name_collision`). Nothing for a member that is
+ *           subject, one not declared elsewhere, or a name or cluster Encore would refuse (`runtime_name_invalid`), and
+ *           two keyspaces with one key pattern on one cluster (`runtime_name_collision`). Nothing for a member that is
  *           not a service.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 20 and 22: locked identities, `@Renamed` and refusals with a fix); ADR 0091
@@ -186,7 +186,7 @@ function appKeyspaceRefusals(subject: string, row: Readonly<Record<string, unkno
   if ((KEYSPACES as readonly string[]).includes(subject))
     return [
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         at,
         `\`${subject}\` is a keyspace gen declares for the \`encore\` cache driver; it cannot be declared elsewhere`,
         `adopt its key pattern as a string (\`keyspaces: { ${JSON.stringify(subject)}: "<key pattern>" }\`), or key the app's own keyspace by another subject`,
@@ -196,7 +196,7 @@ function appKeyspaceRefusals(subject: string, row: Readonly<Record<string, unkno
   if (row["declared"] !== "elsewhere")
     errors.push(
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         `${at}.declared`,
         `\`${at}\` is an object but not \`declared: "elsewhere"\`; gen declares only the cache's own keyspaces`,
         shape,
@@ -207,9 +207,9 @@ function appKeyspaceRefusals(subject: string, row: Readonly<Record<string, unkno
   if (typeof name !== "string" || !(pattern?.test(name) ?? false))
     errors.push(
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         `${at}.name`,
-        `the key pattern ${JSON.stringify(name)} of \`${subject}\` is not one Encore accepts`,
+        `the key pattern ${JSON.stringify(name)} of \`${subject}\` is not one the service runtime accepts`,
         `write the key pattern exactly as the app declares it, matching ${String(pattern)}`,
       ),
     );
@@ -218,9 +218,9 @@ function appKeyspaceRefusals(subject: string, row: Readonly<Record<string, unkno
   if (typeof cluster !== "string" || !(rule?.test(cluster) ?? false))
     errors.push(
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         `${at}.cluster`,
-        `the cluster ${JSON.stringify(cluster)} of \`${subject}\` is not a cluster name Encore accepts`,
+        `the cluster ${JSON.stringify(cluster)} of \`${subject}\` is not a cluster name the service runtime accepts`,
         `name the \`CacheCluster\` the keyspace lives on (\`"academorix-strict"\`), matching ${String(rule)}`,
       ),
     );
@@ -236,7 +236,7 @@ function clusterRefusals(cluster: unknown): GenError[] {
   if (!isMap(cluster) || typeof cluster["name"] !== "string")
     return [
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "encore.cluster",
         `\`encore.cluster\` must name the cluster and its eviction policy, but it is ${JSON.stringify(cluster)}`,
         shape,
@@ -246,7 +246,7 @@ function clusterRefusals(cluster: unknown): GenError[] {
   if (declared !== undefined && declared !== "elsewhere")
     return [
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "encore.cluster.declared",
         `\`encore.cluster.declared\` is ${JSON.stringify(declared)}; the only value is \`"elsewhere"\``,
         shape,
@@ -257,7 +257,7 @@ function clusterRefusals(cluster: unknown): GenError[] {
       ? []
       : [
           refusal(
-            "encore_name_invalid",
+            "runtime_name_invalid",
             "encore.cluster.evictionPolicy",
             "a cluster declared elsewhere takes its eviction policy from where it is declared",
             "remove `evictionPolicy`, or remove `declared` to declare the cluster in this service",
@@ -269,7 +269,7 @@ function clusterRefusals(cluster: unknown): GenError[] {
   )
     return [
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "encore.cluster.evictionPolicy",
         evictionPolicy === undefined
           ? `the adopted cluster \`${cluster["name"]}\` states no eviction policy; gen would re-declare it as ` +
@@ -325,7 +325,7 @@ export function encoreResourcesOf(
   if (ir.serviceDefinitionNotStatic !== undefined)
     errors.push(
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "defineService",
         `the defineService argument must be static data: ${ir.serviceDefinitionNotStatic}`,
         "pass one inline object of literals and enum cases to `export default defineService({ ... })`: no shorthand, spread, call, computed key or reference; gen reads the config without running it",
@@ -336,7 +336,7 @@ export function encoreResourcesOf(
   if (ir.encoreNotInline !== undefined)
     errors.push(
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "encore",
         `\`encore\` must be written inline as static data, but it is \`${ir.encoreNotInline}\``,
         "write the adopted names inline in `defineService({ encore: { ... } })`; gen reads the config without running it",
@@ -347,7 +347,7 @@ export function encoreResourcesOf(
   if (names.cluster !== undefined && !subjects.some((row) => row.kind === "cluster"))
     errors.push(
       refusal(
-        "encore_name_unknown",
+        "runtime_name_unknown",
         "encore.cluster",
         "`encore.cluster` names a cache cluster, but runway never selects the `encore` cache driver for the service",
         "set `config.cache.driver: encore` for an environment in runway.yaml, or remove `cluster`",
@@ -364,7 +364,7 @@ export function encoreResourcesOf(
     if (!isMap(names[map])) {
       errors.push(
         refusal(
-          "encore_name_invalid",
+          "runtime_name_invalid",
           `encore.${map}`,
           `\`encore.${map}\` is not a map of subjects to names`,
           `write \`${map}: { "<subject>": "<name>" }\``,
@@ -377,7 +377,7 @@ export function encoreResourcesOf(
       if (!known.has(subject))
         errors.push(
           refusal(
-            "encore_name_unknown",
+            "runtime_name_unknown",
             `encore.${map}.${subject}`,
             `\`encore.${map}\` names \`${subject}\`, but the service has no ${kind} of that subject`,
             `key it by a subject the service has (${[...known].map((value) => `\`${value}\``).join(", ") || "none yet"}), or remove the row`,
@@ -407,10 +407,10 @@ export function encoreResourcesOf(
     if (adopted !== undefined && (typeof adopted !== "string" || !(rule?.test(adopted) ?? false)))
       errors.push(
         refusal(
-          "encore_name_invalid",
+          "runtime_name_invalid",
           `${row.kind} ${row.subject}`,
-          `the adopted ${row.kind} name ${JSON.stringify(adopted)} is not one Encore accepts`,
-          `write the name exactly as the existing Encore app declares it, matching ${String(rule)}`,
+          `the adopted ${row.kind} name ${JSON.stringify(adopted)} is not one the service runtime accepts`,
+          `write the name exactly as the existing app declares it, matching ${String(rule)}`,
         ),
       );
     const name =
@@ -442,7 +442,7 @@ export function encoreResourcesOf(
     }
     errors.push(
       refusal(
-        "encore_name_collision",
+        "runtime_name_collision",
         `${resource.kind} ${resource.subject}`,
         `the ${resource.kind} of \`${resource.subject}\` and of \`${holder}\` are both named \`${resource.name}\``,
         "adopt a distinct name for one of them in `defineService({ encore })`",
@@ -454,7 +454,7 @@ export function encoreResourcesOf(
   if (prefix !== undefined && (typeof prefix !== "string" || !ENCORE_PATH_PREFIX.test(prefix)))
     errors.push(
       refusal(
-        "encore_name_invalid",
+        "runtime_name_invalid",
         "encore.paths.prefix",
         `the adopted path root ${JSON.stringify(prefix)} is not a path`,
         'write lowercase kebab segments, each after a `/`, with no trailing `/` (`"/commerce"`)',

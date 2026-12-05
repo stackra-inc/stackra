@@ -2,8 +2,11 @@
  * Stackra file contract:
  * Purpose: unit tests of `readEnvironment`, the one reader of the running environment (STA-2844): the closed list
  *          refuses a typo; with no platform unset is `dev`; a developer machine and a local test run keep the declared
- *          value; a deployed platform derives its environment, refuses `dev`, `test` and a contradiction; and a
- *          self-hosted image without metadata (empty name, cloud `local`) is not treated as `dev`.
+ *          value; a deployed platform derives its environment, refuses `dev`, `test` and a contradiction; a
+ *          self-hosted image without metadata (empty name, cloud `local`) is not treated as `dev`, and refuses a declared
+ *          `dev` or `test` as it refuses an unset variable (V3); and the exact combinations of cloud, name and type that
+ *          count as a developer machine are pinned, so a change to them fails a test (the values come from the
+ *          platform's metadata, and a writer of it must never write them for a deployment).
  * Boundary: test only; pure inputs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0296 (amendment
@@ -147,5 +150,104 @@ describe("readEnvironment", () => {
     // A name the platform does not know is not a developer machine either.
     refusal(() => readEnvironment({}, { name: "box", type: "development", cloud: "local" }));
     expect(readEnvironment({ STACKRA_ENVIRONMENT: "production" }, BARE_IMAGE)).toBe("production");
+  });
+
+  it("refuses a declared dev or test on a platform that is no developer machine (V3 / A5)", () => {
+    // A self-hosted image started with the variable copied from a laptop must not run as dev or test.
+    for (const name of ["dev", "test"]) {
+      const [issue] = refusal(() => readEnvironment({ STACKRA_ENVIRONMENT: name }, BARE_IMAGE));
+      expect(issue).toMatch(/^STACKRA_ENVIRONMENT: names a developer environment/);
+      // It says what to set instead, and never names the engine.
+      expect(issue).toContain("set preview, staging or production");
+      expect(issue).not.toMatch(/encore/i);
+      // A platform with an unknown name is refused the same way.
+      refusal(() =>
+        readEnvironment(
+          { STACKRA_ENVIRONMENT: name },
+          { name: "box", type: "development", cloud: "local" },
+        ),
+      );
+    }
+    // The deployed names still pass on such an image.
+    for (const name of ["production", "preview", "staging"])
+      expect(readEnvironment({ STACKRA_ENVIRONMENT: name }, BARE_IMAGE)).toBe(name);
+  });
+
+  it("keeps a declared dev or test working on a developer machine and in a test run", () => {
+    expect(readEnvironment({ STACKRA_ENVIRONMENT: "dev" }, MACHINE)).toBe("dev");
+    expect(readEnvironment({}, MACHINE)).toBe("dev");
+    expect(readEnvironment({ STACKRA_ENVIRONMENT: "test" }, TEST_RUN)).toBe("test");
+    expect(readEnvironment({}, TEST_RUN)).toBe("test");
+    // With no platform at all (a tool, a unit test) the declared value is still read as before.
+    expect(readEnvironment({ STACKRA_ENVIRONMENT: "test" })).toBe("test");
+  });
+
+  it("says which environment name the platform reported, never that it reported none when it did", () => {
+    const named = refusal(() =>
+      readEnvironment(
+        { STACKRA_ENVIRONMENT: "dev" },
+        { name: "box", type: "development", cloud: "local" },
+      ),
+    );
+    expect(named[0]).toContain('the environment name "box"');
+    expect(named[0]).not.toContain("no environment name");
+    const bare = refusal(() => readEnvironment({ STACKRA_ENVIRONMENT: "dev" }, BARE_IMAGE));
+    expect(bare[0]).toContain("no environment name");
+    // The unset message says the same.
+    const unset = refusal(() =>
+      readEnvironment({}, { name: "box", type: "development", cloud: "local" }),
+    );
+    expect(unset[0]).toContain('the environment name "box"');
+  });
+
+  it("pins what counts as a developer machine: cloud local, name local, or name and type test", () => {
+    // `[platform, what an unset variable reads as]`: the only accepted combinations.
+    const machines: Array<[PlatformEnvironment, string]> = [
+      [{ name: "local", type: "development", cloud: "local" }, "dev"],
+      [{ name: "local", type: "test", cloud: "local" }, "dev"],
+      [{ name: "local", type: "", cloud: "local" }, "dev"],
+      [{ name: "test", type: "test", cloud: "local" }, "test"],
+    ];
+    for (const [platform, expected] of machines) {
+      expect(readEnvironment({}, platform)).toBe(expected);
+      // A declared dev or test is read as declared there, and a deployed name too.
+      expect(readEnvironment({ STACKRA_ENVIRONMENT: "dev" }, platform)).toBe("dev");
+      expect(readEnvironment({ STACKRA_ENVIRONMENT: "production" }, platform)).toBe("production");
+    }
+    // Everything else with cloud `local` is no developer machine: an unset variable and a declared dev or test refuse.
+    const others: PlatformEnvironment[] = [
+      { name: "test", type: "development", cloud: "local" },
+      { name: "test", type: "", cloud: "local" },
+      { name: "", type: "development", cloud: "local" },
+      { name: "", type: "", cloud: "local" },
+      { name: "Local", type: "development", cloud: "local" },
+      { name: "dev", type: "development", cloud: "local" },
+      { name: "box", type: "test", cloud: "local" },
+    ];
+    for (const platform of others) {
+      refusal(() => readEnvironment({}, platform));
+      refusal(() => readEnvironment({ STACKRA_ENVIRONMENT: "dev" }, platform));
+      refusal(() => readEnvironment({ STACKRA_ENVIRONMENT: "test" }, platform));
+    }
+    // A production or ephemeral type is a deployment before the name is looked at, even named `local`.
+    expect(readEnvironment({}, { name: "local", type: "production", cloud: "local" })).toBe(
+      "production",
+    );
+    expect(readEnvironment({}, { name: "local", type: "ephemeral", cloud: "local" })).toBe(
+      "preview",
+    );
+    refusal(() =>
+      readEnvironment(
+        { STACKRA_ENVIRONMENT: "dev" },
+        { name: "local", type: "production", cloud: "local" },
+      ),
+    );
+    // Another cloud is never a developer machine, whatever its name.
+    refusal(() =>
+      readEnvironment(
+        { STACKRA_ENVIRONMENT: "dev" },
+        { name: "local", type: "development", cloud: "aws" },
+      ),
+    );
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `encoreHostDependencies`: a member whose runtime dependencies the Encore app's package.json
- *          declares passes; a missing one (or an app without a package.json) is `encore_host_dependency_missing`,
+ *          declares passes; a missing one (or an app without a package.json) is `host_app_dependency_missing`,
  *          naming each package and the specifier to copy, sorted.
  * Boundary: test only; writes small trees under `<gen>/.cache/encore-host-dependencies/` (gitignored).
  * Runtime: node (vitest)
@@ -59,7 +59,7 @@ describe("encoreHostDependencies", () => {
     const host = app({ "encore.dev": "1.58.8" });
     const errors = encoreHostDependencies(join(host, "sales"), host);
     expect(errors.map((error) => [error.code, error.file, error.subject])).toEqual([
-      ["encore_host_dependency_missing", "../package.json", "@stackra/app, zod"],
+      ["host_app_dependency_missing", "../package.json", "@stackra/app, zod"],
     ]);
     expect(errors[0]?.fix).toContain('"@stackra/app": "catalog:stackra", "zod": "catalog:"');
     const bare = app(undefined);

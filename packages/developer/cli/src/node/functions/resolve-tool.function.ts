@@ -9,15 +9,21 @@
  *          and vitest, tsc
  *          and oxlint everywhere (`--tier int` runs the `.stackra/vitest.int.config.ts` gen writes for a member with an
  *          `.int.test.ts`). Each tool reads the config gen wrote into `.stackra/` when there is one, otherwise the
- *          member-root config it finds itself.
+ *          member-root config it finds itself. A service's dev run never opens the runtime's dashboard in a browser
+ *          (`--browser=never`), serves on the gateway port of the dev facts `stackra dev` wrote (`--port`, so a lane
+ *          above 0 gets its shifted port), is called `the service runtime` in the CLI's messages and has the runtime's
+ *          start banner filtered from its output (`runtimeBannerFilter`; plan item A48).
  * Boundary: pure apart from checking which generated configs exist, whether a Fumadocs site's dependencies are
- *           installed, and reading a docs app's dev port from its `runway.yaml` (`environments.dev.port`, the one place
- *           a port is written); starts nothing. A combination with no tool is refused with the reason, never guessed,
- *           and a Fumadocs site with no installed dependencies with the one command to run first (STA-2026, FR-008).
+ *           installed, reading a docs app's dev port from its `runway.yaml` (`environments.dev.port`, the one place
+ *           a port is written), reading the gateway port from the workspace's dev facts, and reading the engine cache's
+ *           delivery record (`engineRun`: a service's `dev` runs the delivered, pinned engine, never one on PATH);
+ *           starts nothing. A combination with no tool is refused with the reason, never guessed, and a Fumadocs site
+ *           with no installed dependencies with the one command to run first (STA-2026, FR-008).
  * Runtime: node
  * Governing contract: ADR 0295 (decisions 2 and 5: targets pick the outputs; tool configs live in `.stackra/`); ADR
  *                     0091 and 0124 (Encore is generated into `stackra-encore`); ADR 0182 (test tiers); ADR 0284
- *                     (workers on Wrangler).
+ *                     (workers on Wrangler); ADR 0296 (decision 1: the dev facts); plan item A48 (2026-12-04
+ *                     amendment, steps A to C).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -30,7 +36,10 @@ import {
 } from "@stackra/gen";
 import { parse } from "yaml";
 
+import { engineRun } from "#node/engine/functions/engine-run.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
+import { runtimeBannerFilter } from "#node/functions/runtime-banner-filter.function";
+import { workspaceRoot } from "#node/functions/workspace-root.function";
 import type { Member } from "#node/types/member.type";
 import type { ToolRun } from "#node/types/tool-run.type";
 import type { ToolTask } from "#node/types/tool-task.type";
@@ -43,6 +52,34 @@ const NATIVE_TARGETS = new Set(["ios", "android"]);
 
 /** The test tiers a member command runs; the other tiers of ADR 0182 run under their own tasks. */
 const TIERS = new Set(["unit", "int", "e2e"]);
+
+/**
+ * Where `stackra dev` writes the resolved dev facts, under the workspace root. `@stackra/runway` keeps the same path
+ * as its internal `DEV_FACTS_PATH`, which its entries do not export; the file itself is the contract (ADR 0296).
+ */
+const DEV_FACTS_FILE = join(".stackra", "dev", "ports.json");
+
+/** What the CLI's messages call a service's dev process, so no vendor's name is printed (plan item A48). */
+const SERVICE_RUNTIME = "the service runtime";
+
+/**
+ * The gateway port the dev facts give the service runtime (`infra.gateway.port`, lane shift applied by
+ * `writeDevFacts`), or undefined when there are no facts or no gateway, and the runtime keeps its own default.
+ */
+function gatewayPort(memberRoot: string): number | undefined {
+  const file = join(workspaceRoot(memberRoot), DEV_FACTS_FILE);
+  if (!existsSync(file)) return undefined;
+  try {
+    const facts = JSON.parse(readFileSync(file, "utf8")) as {
+      infra?: { gateway?: { port?: unknown } };
+    };
+    const port = facts.infra?.gateway?.port;
+    return typeof port === "number" && Number.isInteger(port) ? port : undefined;
+  } catch {
+    // `stackra dev` checks the facts before writing them; a file broken since then leaves the runtime's default.
+    return undefined;
+  }
+}
 
 /**
  * The tool process for `task` in `member`.
@@ -164,10 +201,26 @@ export function resolveTool(
     case "dev": {
       if (layout === "worker") return at("wrangler", ["dev", ...config("wrangler.jsonc")]);
       if (layout === "service") {
-        // `encore run` in the member root, where encore.app is; it discovers the services gen wrote beside it.
+        // The engine's `run` in the member root, where encore.app is; it discovers the services gen wrote beside it.
+        // Always the delivered, pinned engine with telemetry off, never a program on PATH (`engineRun`, V6). The
+        // refusal names no folder: the generated folder's name is the runtime vendor's, which the CLI never prints.
         if (!existsSync(join(root, ENCORE_SERVICES_DIR)))
-          return refuse(`gen has not written the Encore services (${ENCORE_SERVICES_DIR})`);
-        return at("encore", ["run"]);
+          return refuse(`gen has not written ${SERVICE_RUNTIME} yet: run \`stackra gen\` first`);
+        const port = gatewayPort(root);
+        return {
+          ...engineRun(
+            [
+              "run",
+              // The runtime's default (`auto`) opens its dashboard in a browser on every start (A48 step A).
+              "--browser=never",
+              // A lane above 0 shifts the gateway port in the dev facts; without this the runtime keeps its default.
+              ...(port === undefined ? [] : [`--port=${port}`]),
+            ],
+            root,
+          ),
+          label: SERVICE_RUNTIME,
+          filter: runtimeBannerFilter,
+        };
       }
       if (layout !== "app") return refuse(`a ${layout} has nothing to serve`);
       if (web) return at("vite", [...config("vite.config.ts")]);

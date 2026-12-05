@@ -11,12 +11,11 @@ skills:
   skills/backend-author-an-action: MIT
   skills/backend-decorator-package-with-explorer: MIT
   skills/backend-errors: MIT
-  skills/backend-gen-and-encore-target: MIT
+  skills/backend-gen-and-runtime-target: MIT
   skills/backend-module-and-root-module: MIT
   skills/code-naming-and-casing: MIT
   skills/db-models-and-migrations: MIT
   skills/docs-adr: MIT
-  skills/docs-spec-flow: MIT
   skills/eas-app-stores: MIT
   skills/eas-update: MIT
   skills/eas-workflows: MIT
@@ -25,17 +24,6 @@ skills:
   skills/expo-design-system: MIT
   skills/expo-dev-client: MIT
   skills/expo-upgrade: MIT
-  # Figentra Flow's skills (figentra/flow, MIT; ADR 0510)
-  skills/flow-analyze: MIT
-  skills/flow-build: MIT
-  skills/flow-checklist: MIT
-  skills/flow-clarify: MIT
-  skills/flow-converge: MIT
-  skills/flow-gate: MIT
-  skills/flow-implement: MIT
-  skills/flow-plan: MIT
-  skills/flow-review: MIT
-  skills/flow-specify: MIT
   skills/frontend-design: Apache-2.0
   skills/frontend-resource-console: MIT
   skills/heroui-native: Apache-2.0

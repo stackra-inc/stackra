@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `envOf` and the `env` section of `buildManifest`: a package's config rows (config, public and
- *          secret kinds, type, required, rules, refused prefixes, environments), no row for a host override, and a
- *          service's own and hosted rows, none naming a store location.
+ *          secret kinds, type, required, rules, refused prefixes, environments), an ambient fallback listed as public so
+ *          runway's secret sync skips it, no row for a host override, and a service's own and hosted rows, none naming
+ *          a store location.
  * Boundary: test only; runs on hand-built package and service IRs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0173 (amendment 2026-11-04, decision 2); STA-2104.
@@ -118,6 +119,30 @@ describe("envOf", () => {
     });
     expect(rows[2]).toMatchObject({ required: false });
     expect(rows.some((row) => "home" in row)).toBe(false);
+  });
+
+  it("lists an ambient fallback as public, so a service hosting it needs nothing new in runway's secret sync", () => {
+    // @stackra/logger's OtlpConfig reads the OpenTelemetry endpoint variable into its unchecked fallback field.
+    const logger = config("OtlpConfig", {
+      schema: { $class: "PayOptions", from: "#core/schemas/pay-options.schema" },
+      env: { checkoutOrigin: "OTEL_EXPORTER_OTLP_ENDPOINT" },
+    });
+    const own = envOf(member("package", [logger], [OPTIONS]));
+    expect(own).toContainEqual(
+      expect.objectContaining({ name: "OTEL_EXPORTER_OTLP_ENDPOINT", kind: "public" }),
+    );
+    // A service hosting it: runway's deploy plan syncs every row whose kind is not public (deploy-plan.function.ts),
+    // so the names it would ask for are exactly the service's own, with or without the package.
+    const hosted = {
+      member: "logger",
+      kind: "package",
+      env: own.filter((row) => row["name"] === "OTEL_EXPORTER_OTLP_ENDPOINT"),
+    } as unknown as StackraManifest;
+    const synced = (dependencies: MemberIR["dependencies"]): unknown[] =>
+      envOf(member("service", [PAY_CONFIG], [OPTIONS], dependencies))
+        .filter((row) => row["kind"] !== "public")
+        .map((row) => row["name"]);
+    expect(synced([{ package: "@stackra/logger", manifest: hosted }])).toEqual(synced([]));
   });
 
   it("adds no row for a host override of a package config", () => {

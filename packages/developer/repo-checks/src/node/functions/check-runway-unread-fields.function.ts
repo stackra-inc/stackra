@@ -5,8 +5,8 @@
  *          says "Not read yet" is listed, and no reader source accesses a listed field. A field that gains a reader
  *          leaves the list and its description in the same change.
  * Boundary: pure apart from `read`, which returns a repository file's text or undefined when absent. The reader
- *           sources are runway, the CLI, gen, the infra packages and `tools/scripts`, without tests, schema constants
- *           and types; comment lines are skipped. Descriptions are read at each use site, so a `$ref`'d definition
+ *           sources are runway, the CLI, gen, the infra packages and `tools/scripts`, without tests, schema constants,
+ *           Runway's root defaults table and types; comment lines are skipped. Descriptions are read at each use site, so a `$ref`'d definition
  *           shared with a read field stays unmarked.
  * Runtime: node
  * Governing contract: ADR 0296; STA-2001 (Runway plan PR 6c).
@@ -18,8 +18,13 @@ import type { RunwayUnreadField } from "#node/types/runway-unread-field.type";
 const READER_SOURCE =
   /^(?:packages\/developer\/(?:runway|cli|gen)\/src|packages\/infrastructure\/[^/]+\/src|tools\/scripts)\/.+\.[cm]?[jt]sx?$/;
 
-/** Reader-source paths that declare or test the fields rather than read them. */
-const NOT_A_READER = /\/__tests__\/|-schema\.constant\.ts$|\/types\/|\.d\.ts$/;
+/**
+ * Reader-source paths that declare or test the fields rather than read them. Runway's root defaults table
+ * (`RUNWAY_DEFAULTS`) names a field to give it a built-in value, as a schema constant does; naming `ttl` there acts on
+ * no preview, so it is no read (its own header says `ttl`, `deploy.on` and `data` are not read yet).
+ */
+const NOT_A_READER =
+  /\/__tests__\/|-schema\.constant\.ts$|\/runway-defaults\.constant\.ts$|\/types\/|\.d\.ts$/;
 
 /** A comment line, which names a field without reading it. */
 const COMMENT = /^\s*(?:\*|\/\/|\/\*)/;

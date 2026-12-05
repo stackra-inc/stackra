@@ -8,8 +8,10 @@
  *          output (`dist/`, `.stackra/`), rewrites each service member's `#` imports (package.json `imports`) to
  *          relative paths through that member's own map, since Encore resolves neither `imports` nor a per-member
  *          tsconfig, drops the members' `__tests__` folders (Encore parses every TypeScript file under the root),
- *          writes the generated `encore.app` at the root, and commits that tree as the deploy commit: a parentless
- *          commit whose message names the source commit, so a shallow CI checkout pushes it whole.
+ *          writes the generated `encore.app` at the root with the configured app id (`request.app`, from
+ *          `RunwayConfig.encoreApp`, never from the runway file or the generated files' own `id`), and commits that
+ *          tree as the deploy commit: a parentless commit whose message names the source commit, so a shallow CI
+ *          checkout pushes it whole.
  * Boundary: reads the repository and writes only the temporary checkout (`git worktree add`), removed by `dispose`;
  *           runs `git` through the given runner. A repository with no generated service app gets `undefined`, and the
  *           caller pushes the source commit as it is.
@@ -18,7 +20,6 @@
  *                     (package.json imports), STA-136, STA-2155, STA-2194.
  */
 import {
-  copyFileSync,
   cpSync,
   existsSync,
   mkdtempSync,
@@ -31,7 +32,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
-import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { LINE_CHECKOUT_SETTINGS } from "#node/constants/line-checkout-settings.constant";
 import { workspacePackages } from "#node/functions/workspace-packages.function";
@@ -133,36 +133,17 @@ function rewriteMember(root: string): string[] {
  *
  * @param request - the repository, the source commit and the command runner.
  * @returns the deploy tree, or `undefined` when the repository has no generated service app.
- * @throws RunwayInvalidError when the service members' generated apps name different Encore app ids.
  * @throws RunwayUnresolvedError when a `#` import resolves through no member's map, before anything is committed.
  * @example
- * const tree = await encoreDeployTree({ repository: ".", sha, run: runProgram });
+ * const tree = await encoreDeployTree({ repository: ".", sha, app: config.encoreApp, run: runProgram });
  * if (tree !== undefined) await run("git", ["push", "encore://acme", `+${tree.sha}:refs/heads/main`], {});
  */
 export async function encoreDeployTree(
   request: EncoreDeployTreeRequest,
 ): Promise<EncoreDeployTree | undefined> {
-  const { repository, sha, run } = request;
+  const { repository, sha, app, run } = request;
   const members = serviceApps(repository);
   if (members.length === 0) return undefined;
-  const ids = new Set(
-    members.map(
-      (member) =>
-        (
-          JSON.parse(readFileSync(join(repository, member, GENERATED_APP), "utf8")) as {
-            id?: unknown;
-          }
-        ).id,
-    ),
-  );
-  if (ids.size > 1)
-    throw new RunwayInvalidError("runway.yaml", [
-      {
-        path: "providers.encore.app",
-        message: `The service members' generated apps name different Encore app ids (${[...ids].join(", ")}): run stackra gen`,
-      },
-    ]);
-
   const tree = mkdtempSync(join(tmpdir(), "stackra-encore-"));
   await run("git", ["worktree", "add", "--detach", tree, sha], { cwd: repository });
   const dispose = async (): Promise<void> => {
@@ -193,8 +174,15 @@ export async function encoreDeployTree(
       throw new RunwayUnresolvedError(
         `${unresolved.length} \`#\` import(s) resolve through no package.json imports entry: ${unresolved.slice(0, 5).join("; ")}`,
       );
-    // The member root's encore.app is gitignored and outside the copied outputs, so it comes from the repository.
-    copyFileSync(join(repository, members[0] as string, GENERATED_APP), join(tree, "encore.app"));
+    // The member root's encore.app is gitignored and outside the copied outputs, so it comes from the repository;
+    // its `id` is replaced by the configured one, so the pushed app is the one the environment names.
+    const generated = JSON.parse(
+      readFileSync(join(repository, members[0] as string, GENERATED_APP), "utf8"),
+    ) as Record<string, unknown>;
+    writeFileSync(
+      join(tree, "encore.app"),
+      `${JSON.stringify({ ...generated, id: app }, null, 2)}\n`,
+    );
 
     // The members' folders whole: rewritten sources, dropped tests and the copied outputs.
     await run("git", ["add", "--all", "--force", "--", ...members, ...added, "encore.app"], {

@@ -128,7 +128,7 @@
     {
       "port": "ScopeResolver",
       "key": "scope.ScopeResolver",
-      "candidates": ["chain", "claim", "header", "memory", "root"],
+      "candidates": ["chain", "claim", "grant", "header", "memory", "root"],
       "classes": {
         "chain": {
           "class": "ChainScopeResolverDriver",
@@ -136,19 +136,19 @@
           "deps": [
             {
               "class": {
-                "name": "HeaderScopeResolverDriver",
-                "from": "@stackra/scope"
+                "name": "ScopeTree",
+                "from": "@stackra/scope/contracts"
               }
             },
             {
               "class": {
-                "name": "ClaimScopeResolverDriver",
-                "from": "@stackra/scope"
+                "name": "GrantedScopes",
+                "from": "@stackra/scope/contracts"
               }
             },
             {
               "class": {
-                "name": "RootScopeResolverDriver",
+                "name": "ScopeConfig",
                 "from": "@stackra/scope"
               }
             }
@@ -158,6 +158,24 @@
           "class": "ClaimScopeResolverDriver",
           "from": "@stackra/scope",
           "deps": [
+            {
+              "class": {
+                "name": "ScopeTree",
+                "from": "@stackra/scope/contracts"
+              }
+            }
+          ]
+        },
+        "grant": {
+          "class": "GrantScopeResolverDriver",
+          "from": "@stackra/scope",
+          "deps": [
+            {
+              "class": {
+                "name": "GrantedScopes",
+                "from": "@stackra/scope/contracts"
+              }
+            },
             {
               "class": {
                 "name": "ScopeTree",

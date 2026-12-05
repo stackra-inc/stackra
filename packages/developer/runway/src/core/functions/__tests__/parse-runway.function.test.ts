@@ -102,7 +102,6 @@ const ROOT = {
   $schema: "@stackra/runway/schema/root.json",
   version: 3,
   project: "acme-platform",
-  providers: { encore: { app: "acme-platform" } },
   environments: {
     dev: {
       destinations: { services: "compose", web: "vite-dev" },

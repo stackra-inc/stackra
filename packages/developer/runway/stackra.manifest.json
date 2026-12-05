@@ -247,6 +247,35 @@
       "from": "@stackra/runway/node"
     }
   ],
+  "env": [
+    {
+      "name": "STACKRA_RUNWAY_ENCORE_APP",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "runway",
+      "class": "RunwayConfig",
+      "field": "encoreApp"
+    },
+    {
+      "name": "STACKRA_RUNWAY_ENCORE_AWS_ACCOUNT_ID",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "runway",
+      "class": "RunwayConfig",
+      "field": "encoreAwsAccountId"
+    },
+    {
+      "name": "STACKRA_RUNWAY_ENCORE_EXTERNAL_ID",
+      "kind": "config",
+      "type": "string",
+      "required": false,
+      "config": "runway",
+      "class": "RunwayConfig",
+      "field": "encoreExternalId"
+    }
+  ],
   "commands": [
     {
       "name": "deploy",
@@ -359,6 +388,16 @@
       "entry": "node"
     },
     {
+      "name": "show",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayShowCommand",
+      "file": "src/node/commands/runway-show.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "status",
       "aliases": [],
       "hidden": false,
@@ -413,6 +452,10 @@
       "type": "string",
       "enum": ["ours", "missing", "taken"]
     },
+    "runway.HostingPreset": {
+      "type": "string",
+      "enum": ["compose"]
+    },
     "runway.OnboardStepState": {
       "type": "string",
       "enum": ["done", "planned", "manual", "blocked"]
@@ -458,9 +501,17 @@
       "type": "string",
       "enum": ["dev", "preview", "staging", "production"]
     },
+    "runway.RunwayKeyLevel": {
+      "type": "string",
+      "enum": ["must", "recommended"]
+    },
     "runway.RunwayKind": {
       "type": "string",
       "enum": ["root", "app", "service"]
+    },
+    "runway.RunwayValueSource": {
+      "type": "string",
+      "enum": ["built-in", "preset", "root", "member"]
     },
     "runway.TopologyMode": {
       "type": "string",

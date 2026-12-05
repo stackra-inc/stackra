@@ -6,14 +6,16 @@
  * Boundary: no vendor SDK: web-standard `fetch` only, so it runs in a service and a Worker. `push` never throws: a
  *           batch that fails to encode or send, or that the collector answers with a non-2xx status, is dropped and
  *           counted; past `maxQueue` the oldest items are dropped and counted, so a dead collector never grows memory
- *           without bound. The headers secret is read once through the `SecretStore` port. With no endpoint nothing
- *           is queued. `flush()` sends what is queued and waits for every send.
+ *           without bound. The headers secret is read once through the `SecretStore` port. The collector is
+ *           `collectorEndpoint`'s (runway's `endpoint`, else a well-formed `OTEL_EXPORTER_OTLP_ENDPOINT`), read once;
+ *           with none nothing is queued. `flush()` sends what is queued and waits for every send.
  * Runtime: isomorphic
  * Governing contract: ADR 0184 (decisions 1, 2 and 5); ADR 0147 (decision 1: OTLP driver); ADR 0173 (secrets by name).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 
 import type { OtlpConfig } from "#config/otlp.config";
+import { collectorEndpoint } from "#core/functions/collector-endpoint.function";
 import { otlpHeaders } from "#core/functions/otlp-headers.function";
 import type { OtlpExporter } from "#core/types/otlp-exporter.type";
 
@@ -31,6 +33,8 @@ export function otlpExporter<T>(
   signal: "logs" | "traces" | "metrics",
   encode: (batch: readonly T[]) => object,
 ): OtlpExporter<T> {
+  // Read once: runway's endpoint, else the ambient variable when it is a URL, else "" (nothing is sent).
+  const endpoint = collectorEndpoint(config);
   const queue: T[] = [];
   const inFlight = new Set<Promise<void>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -55,7 +59,7 @@ export function otlpExporter<T>(
     try {
       headers ??= otlpHeaders(secrets.get(config.headersSecret));
       const sent = globalThis
-        .fetch(`${config.endpoint.replace(/\/+$/, "")}/v1/${signal}`, {
+        .fetch(`${endpoint.replace(/\/+$/, "")}/v1/${signal}`, {
           method: "POST",
           headers: { ...headers, "content-type": "application/json" },
           body: JSON.stringify(encode(batch)),
@@ -74,7 +78,7 @@ export function otlpExporter<T>(
 
   return {
     push(item: T): void {
-      if (config.endpoint === "") return;
+      if (endpoint === "") return;
       queue.push(item);
       if (queue.length > config.maxQueue) {
         dropped += queue.length - config.maxQueue;

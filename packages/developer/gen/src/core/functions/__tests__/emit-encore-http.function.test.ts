@@ -5,12 +5,13 @@
  *          bound `CorsConfig`, and adds those headers to every other answer (`Vary` appended) with `apiCacheControl`'s
  *          `private, no-store` (ADR 0325 rule 22); a service that declares @stackra/errors answers a `RateLimitedError`
  *          with 429 and `rateLimitHeaders` (STA-1477), one without it keeps the plain answer; the request body is
- *          `nodeBodyStream(req)`, never `Readable.toWeb` (STA-2794); a service without
+ *          `nodeBodyStream(req)`, never `Readable.toWeb` (STA-2794); both bridges hand the serve function the call's
+ *          container, whose scope step resolves the served options, and pass those options on (STA-3274); a service without
  *          @stackra/app, a package and an app get none.
  * Boundary: test only; asserts on the generated source text of the IR fixtures.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0437; ADR 0295 (decision 8); ADR 0325 (rule 22); STA-1385;
- *                     STA-1448; STA-2794.
+ *                     STA-1448; STA-2794; STA-3274.
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -59,6 +60,20 @@ describe(emitEncoreHttp, () => {
     expect(content).not.toContain("body: Readable.toWeb(req)");
   });
 
+  it("hands serveGuardedCall the container its scope step resolves over, and the served options to the call (STA-3274)", () => {
+    const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
+    for (const line of [
+      "  type ServedCallOptions,",
+      "    call: ServedCallOptions | undefined,",
+      "      container,",
+      "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",
+    ])
+      expect(content).toContain(line);
+    // the scope step lives in serveGuardedCall, the one path, so the adapter never resolves a scope itself
+    expect(content).not.toContain("servedCallOptions(");
+    expect(content).not.toContain("KeyCallOptions");
+  });
+
   it("answers a rate-limited refusal with 429 and its back-off headers when @stackra/errors is declared", () => {
     const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
     for (const line of [
@@ -104,6 +119,14 @@ describe("emitEncoreHttp in typed mode (STA-2934)", () => {
       '  throw new APIError(answer.code as ErrCode, String(answer.envelope["code"]), undefined, { ...answer.envelope });',
     ])
       expect(content).toContain(line);
+  });
+
+  it("hands serveTypedCall the container and passes its served options to the typed call (STA-3274)", () => {
+    expect(content).toContain("    call: ServedCallOptions | undefined,\n  ) => Promise<unknown>;");
+    expect(content).toContain(
+      "      container,\n      execute: (verified, served) => call.execute(container, input, verified, request, served),",
+    );
+    expect(content).not.toContain("servedCallOptions(");
   });
 
   it("answers a typed output with serveTypedCall's Cache-Control in its header field (ADR 0325 r22)", () => {

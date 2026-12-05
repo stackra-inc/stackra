@@ -4,7 +4,9 @@
  *          the repository root that carries every member's gitignored generated outputs and the workspace build
  *          outputs, rewrites each member's `#` imports to relative paths through its own map (the cross-member topic
  *          import of the relay stays), drops `__tests__` folders, writes `encore.app` at the root, and leaves the
- *          working tree untouched; no generated app gives none; two app ids and an unresolvable alias are refused.
+ *          working tree untouched; no generated app gives none; an unresolvable alias is refused. The root
+ *          `encore.app` carries the configured app id (`request.app`, from `RunwayConfig.encoreApp`), never the id a
+ *          generated file or the runway file names (the runway file's engine block is removed in 0.34.0).
  * Boundary: test only; a temporary git repository and the real `git` (`runProgram`), nothing pushed.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (decision 2); STA-2155; STA-2194.
@@ -15,7 +17,6 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
-import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { encoreDeployTree } from "#node/functions/encore-deploy-tree.function";
 import { runProgram } from "#node/functions/run-program.function";
@@ -44,7 +45,10 @@ const member = (name: string): string =>
   });
 
 /** The generated Encore app file both members carry. */
-const APP = '{ "id": "acme-x1", "lang": "typescript" }\n';
+const APP = '{ "id": "", "lang": "typescript" }\n';
+
+/** The configured engine-cloud app id, as `RunwayConfig.encoreApp` holds it. */
+const CONFIGURED = "acme-x1";
 
 /**
  * A relative path climbing `levels` folders, as the generated Encore files write it. Built, not spelled, so the
@@ -106,7 +110,7 @@ afterEach(() => rmSync(repository, { recursive: true, force: true }));
 describe("encoreDeployTree", () => {
   /** Two members become one app at the root, with every alias rewritten and the tests gone. */
   it("commits every service member as one app at the root, aliases rewritten, tests dropped", async () => {
-    const tree = await encoreDeployTree({ repository, sha, run: runProgram });
+    const tree = await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram });
     expect(tree?.members).toEqual(["services/billing", "services/usage"]);
     const deploy = tree?.sha as string;
     // Parentless, so a shallow checkout can push it; the message names the source commit.
@@ -150,15 +154,23 @@ describe("encoreDeployTree", () => {
   it("builds nothing when no service has a generated app", async () => {
     rmSync(join(repository, "services/billing/encore.app"));
     rmSync(join(repository, "services/usage/encore.app"));
-    expect(await encoreDeployTree({ repository, sha, run: runProgram })).toBeUndefined();
+    expect(
+      await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram }),
+    ).toBeUndefined();
   });
 
-  /** Members of one product must name one Encore app. */
-  it("refuses members whose generated apps name different Encore app ids", async () => {
+  /** The app id is configuration: whatever the generated files name, the commit carries the configured one. */
+  it("writes the configured app id whatever the generated apps name", async () => {
+    write("services/billing/encore.app", '{ "id": "from-gen", "lang": "typescript" }\n');
     write("services/usage/encore.app", '{ "id": "acme-other" }\n');
-    await expect(encoreDeployTree({ repository, sha, run: runProgram })).rejects.toThrow(
-      RunwayInvalidError,
-    );
+    const tree = await encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram });
+    expect(tree).toBeDefined();
+    const deploy = tree?.sha ?? "";
+    expect(JSON.parse(await git("show", `${deploy}:encore.app`))).toEqual({
+      id: CONFIGURED,
+      lang: "typescript",
+    });
+    await tree?.dispose();
   });
 
   /** An alias that resolves nowhere would fail Encore's build later; it fails here, and the checkout is removed. */
@@ -167,9 +179,9 @@ describe("encoreDeployTree", () => {
       "services/billing/stackra-encore/billing/api.ts",
       'import { missing } from "#modules/nowhere/missing";\nexport const api = missing;\n',
     );
-    await expect(encoreDeployTree({ repository, sha, run: runProgram })).rejects.toThrow(
-      RunwayUnresolvedError,
-    );
+    await expect(
+      encoreDeployTree({ repository, sha, app: CONFIGURED, run: runProgram }),
+    ).rejects.toThrow(RunwayUnresolvedError);
     expect((await git("worktree", "list")).trim().split("\n")).toHaveLength(1);
   });
 });

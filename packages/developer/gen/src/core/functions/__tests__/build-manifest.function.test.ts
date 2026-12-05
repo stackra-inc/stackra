@@ -14,7 +14,8 @@
  *          that name no event id outside Standard Webhooks), the `@Replaces` section, and a replica
  *          query's `ReplicaPage` output schema (ADR 0338); a package's drivers with each candidate's class, entry and
  *          tokens and the selecting config class (STA-1297); a package's `config` section (STA-1308); the `agents`,
- *          `passes` and `entitlements` sections with derived entitlement keys and gates (STA-903).
+ *          `passes` and `entitlements` sections with derived entitlement keys and gates (STA-903); `cron_job_collision`
+ *          without the runtime vendor's name (plan item A48).
  * Boundary: test only; runs on the commerce IR fixture.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10, 20, 21 and 22); ADR 0305 (rules 1, 28 and
@@ -455,6 +456,25 @@ describe("buildManifest", () => {
       version: 2,
       webhook: true,
     });
+  });
+
+  it("refuses two cron actions that share a scheduled job id, naming no runtime vendor (cron_job_collision)", () => {
+    const reminders = BILLING_IR.classes.find(
+      (candidate) => candidate.name === "SendRemindersAction",
+    );
+    if (reminders === undefined) throw new Error("no fixture class SendRemindersAction");
+    // `invoice_send.reminders` and `invoice.send_reminders` give the same kebab-case job id.
+    const twin: DeclaredClass = {
+      ...reminders,
+      name: "SendRemindersTwinAction",
+      options: { ...reminders.options, key: "invoice_send.reminders" },
+    };
+    const refused = buildManifest({ ...BILLING_IR, classes: [...BILLING_IR.classes, twin] });
+    const collision = refused.errors.find((error) => error.code === "cron_job_collision");
+    expect(collision?.message).toContain(
+      "both run as the scheduled job billing-billing-invoice-send-reminders-1",
+    );
+    expect(collision?.message).not.toMatch(/encore/i);
   });
 
   it("refuses an event name that repeats the module or member key (event_name_prefixed, STA-1255)", () => {
@@ -1661,6 +1681,6 @@ describe("buildManifest's encore section (STA-2933)", () => {
     });
     expect(paths.length).toBeGreaterThan(0);
     for (const path of paths) expect(path.startsWith("/commerce/")).toBe(true);
-    expect(adopted.errors.map((error) => error.code)).toEqual(["encore_name_unknown"]);
+    expect(adopted.errors.map((error) => error.code)).toEqual(["runtime_name_unknown"]);
   });
 });

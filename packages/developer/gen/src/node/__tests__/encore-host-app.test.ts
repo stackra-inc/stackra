@@ -5,24 +5,29 @@
  *          `services/plain`): the member gets no `encore.app` and the app's tsconfig gets its `#` paths; its
  *          `stackra-encore/`, `.stackra/entry/` and `.stackra/gen/` output is committed, so `--check` reports a missing
  *          file there, a changed one, a leftover in `stackra-encore/` and a drifted tsconfig block, and a write run
- *          restores them and deletes the leftover; an `encore.app` an earlier run wrote at the member root is reported
- *          and deleted, an authored one is `encore_app_nested`; a runtime dependency the app's package.json leaves out
- *          is `encore_host_dependency_missing`; git ignoring the committed output is the warning
- *          `encore_output_ignored`.
+ *          restores them and deletes the leftover gen wrote (its header says so) while an authored file there is kept
+ *          and warned as `generated_folder_authored_file`, and the runtime's `.encore/` folders survive (plan item V2);
+ *          a link there (to a file, to a folder, or broken) and a file that only quotes gen's notice below its header
+ *          are kept and warned too, never followed, read or a crash (review M4, L1); an `encore.app` an earlier run wrote at the member root is reported
+ *          and deleted, an authored one is `service_app_nested`; a runtime dependency the app's package.json leaves out
+ *          is `host_app_dependency_missing`; git ignoring the committed output is the warning
+ *          `runtime_output_ignored`.
  * Boundary: test only; copies the golden inputs to `.cache/encore-host-app/` (gitignored) and runs gen there; the
  *           ignore case runs `git init` in its own copy.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0091 (amendment of 2026-11-30); ADR 0294 (decision 22: `--check`);
- *                     STA-2932.
+ *                     STA-2932; plan item V2 (A6).
  */
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -30,6 +35,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "@stackra/testing";
 
+import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { generate } from "#node/functions/generate.function";
 
 /** Where the golden inputs live and where these copies run. */
@@ -96,7 +102,17 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
       rmSync(join(root, ".stackra/entry/server.ts"));
       // A changed one, a leftover gen no longer writes, and the app's tsconfig without the block.
       writeFileSync(join(root, "stackra-encore/shop/http.ts"), "// edited by hand\n");
-      writeFileSync(join(root, "stackra-encore/shop/gone.ts"), "export {};\n");
+      writeFileSync(
+        join(root, "stackra-encore/shop/gone.ts"),
+        `// ${GENERATED_NOTICE}\nexport {};\n`,
+      );
+      // An authored file next to the generated ones, and the runtime's local identity in the app and the member
+      // (plan item V2): gen deletes only what it wrote.
+      writeFileSync(join(root, "stackra-encore/shop/mine.ts"), "export const mine = 1;\n");
+      for (const folder of [root, join(root, "..")]) {
+        mkdirSync(join(folder, ".encore"), { recursive: true });
+        writeFileSync(join(folder, ".encore/manifest.json"), '{ "local_id": "x2b4" }\n');
+      }
       writeFileSync(tsconfig, authored);
       const check = await generate(root, { check: true });
       expect([...check.changed].sort()).toEqual([
@@ -108,10 +124,20 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
         "stackra-encore/shop/http.ts",
       ]);
       expect(existsSync(join(root, "stackra-encore/shop/gone.ts"))).toBe(true);
+      expect((check.warnings ?? []).map((warning) => [warning.code, warning.file])).toContainEqual([
+        "generated_folder_authored_file",
+        "stackra-encore/shop/mine.ts",
+      ]);
 
-      await generate(root);
+      const restored = await generate(root);
+      expect(restored.changed).not.toContain("stackra-encore/shop/mine.ts");
       expect(existsSync(join(root, "stackra-encore/shop/api.ts"))).toBe(true);
       expect(existsSync(join(root, "stackra-encore/shop/gone.ts"))).toBe(false);
+      expect(readFileSync(join(root, "stackra-encore/shop/mine.ts"), "utf8")).toBe(
+        "export const mine = 1;\n",
+      );
+      for (const folder of [root, join(root, "..")])
+        expect(readFileSync(join(folder, ".encore/manifest.json"), "utf8")).toContain("x2b4");
       expect((await generate(root, { check: true })).changed).toEqual([]);
       // The hand-written service beside it is never touched.
       expect(readFileSync(join(root, "../plain/api.ts"), "utf8")).toContain('path: "/plain/ping"');
@@ -138,7 +164,7 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
       );
       const refused = await generate(root);
       expect(refused.errors.map((error) => [error.code, error.file])).toEqual([
-        ["encore_app_nested", "encore.app"],
+        ["service_app_nested", "encore.app"],
       ]);
       expect(existsSync(join(root, "encore.app"))).toBe(true);
     },
@@ -157,7 +183,7 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
       writeFileSync(host, JSON.stringify(manifest));
       const refused = await generate(root);
       expect(refused.errors.map((error) => [error.code, error.subject])).toEqual([
-        ["encore_host_dependency_missing", "@stackra/actions"],
+        ["host_app_dependency_missing", "@stackra/actions"],
       ]);
       expect(existsSync(join(root, "stackra-encore"))).toBe(false);
     },
@@ -171,11 +197,43 @@ describe("generate for a service inside an existing Encore app (STA-2932)", () =
     const ignored = await generate(root);
     expect(ignored.errors).toEqual([]);
     expect((ignored.warnings ?? []).map((warning) => [warning.code, warning.severity])).toEqual([
-      ["encore_output_ignored", "warning"],
+      ["runtime_output_ignored", "warning"],
     ]);
     expect(ignored.warnings?.[0]?.file).toMatch(/^\.stackra\/(?:entry|gen)\//);
 
     writeFileSync(join(workspace, ".gitignore"), "node_modules/\n");
     expect((await generate(root)).warnings ?? []).toEqual([]);
   });
+
+  it(
+    "keeps a link (to a file, to a folder, broken) and a file quoting the notice in the generated folder, and warns",
+    { timeout: 180_000 },
+    async () => {
+      const root = hostedShop();
+      expect((await generate(root)).errors).toEqual([]);
+      const folder = join(root, "stackra-encore/shop");
+      symlinkSync(join(root, "stackra-encore/shop/api.ts"), join(folder, "to-file.ts"));
+      symlinkSync(join(root, "src"), join(folder, "to-folder"));
+      symlinkSync(join(root, "no-such-file.ts"), join(folder, "broken.ts"));
+      // The notice only in the body, not in the opening comment: an authored file.
+      writeFileSync(
+        join(folder, "quoted.ts"),
+        `/** Mine. */\n\n\n// copied text: ${GENERATED_NOTICE}\nexport const quoted = 1;\n`,
+      );
+      const kept = ["broken.ts", "quoted.ts", "to-file.ts", "to-folder"];
+      const run = await generate(root);
+      expect(run.errors).toEqual([]);
+      expect(
+        (run.warnings ?? [])
+          .filter((warning) => warning.code === "generated_folder_authored_file")
+          .map((warning) => warning.file)
+          .sort(),
+      ).toEqual(kept.map((name) => `stackra-encore/shop/${name}`));
+      for (const name of kept) expect(lstatSync(join(folder, name))).toBeDefined();
+      expect(lstatSync(join(folder, "to-folder")).isSymbolicLink()).toBe(true);
+      // Nothing behind a link is touched: the linked folder and file are still there.
+      expect(existsSync(join(root, "src/node"))).toBe(true);
+      expect(existsSync(join(root, "stackra-encore/shop/api.ts"))).toBe(true);
+    },
+  );
 });

@@ -3,13 +3,15 @@
  * Purpose: `runGen(root, options, io)`, one gen run over one member as the CLI prints it: every refusal in gen's
  *          two-line form and each warning (`warning: `, never a failure), then the files written, or with `check` the files that are stale; `pass: "manifests"` runs
  *          gen's manifest pass alone. It resolves true when the member is clean: no refusal, and with `check` nothing
- *          stale.
+ *          stale. The service runtime's generated files (their paths carry the runtime vendor's name) are written as
+ *          one count line, `wrote <member>: <n> service runtime file(s)`, never path by path (plan item A48).
  * Boundary: gen writes only under the member root and, on a refusal, nothing but the client files and manifest it
  *           lists; a check writes nothing. Gen gets `loadWithVite` as its module loader, so a member's resource trees
  *           are recorded (STA-1947).
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10, 22 and 26: the committed manifest, `stackra gen --check`, refusals
- *                     print their fix); ADR 0295 (decision 5); ADR 0101 (Enforcement: gen warns).
+ *                     print their fix); ADR 0295 (decision 5); ADR 0101 (Enforcement: gen warns); plan item A48
+ *                     (2026-12-04 amendment, step B: gen's `wrote` lines).
  */
 import { relative } from "node:path";
 
@@ -18,6 +20,26 @@ import { generate } from "@stackra/gen/node";
 
 import { loadWithVite } from "#node/functions/load-with-vite.function";
 import type { CliIo } from "#node/types/cli-io.type";
+
+/**
+ * A generated path of the service runtime (`stackra-encore/…`, `encore.app`, `.stackra/gen/encore-*.d.ts`). Internal
+ * pattern: such a path is counted, never printed, since the folder and file names are the runtime vendor's.
+ */
+const RUNTIME_PATH = /encore/i;
+
+/**
+ * Writes one `wrote` line per changed file, except the service runtime's files, which share one count line.
+ *
+ * @param where - the member, relative to the printed base.
+ * @param changed - the changed paths, relative to the member.
+ * @param io - where the lines go.
+ */
+function printWritten(where: string, changed: readonly string[], io: CliIo): void {
+  const runtime = changed.filter((path) => RUNTIME_PATH.test(path)).length;
+  for (const path of changed) if (!RUNTIME_PATH.test(path)) io.out(`wrote ${where}/${path}\n`);
+  if (runtime > 0)
+    io.out(`wrote ${where}: ${runtime} service runtime file${runtime === 1 ? "" : "s"}\n`);
+}
 
 /**
  * Runs gen on the member at `root` and prints the outcome.
@@ -56,7 +78,7 @@ export async function runGen(
   for (const warning of warnings) io.err(`warning: ${where}/${formatGenError(warning)}\n`);
   if (errors.length > 0) {
     // A refused run may still have written its clients and manifest, which the next round resolves against.
-    for (const path of changed) io.out(`wrote ${where}/${path}\n`);
+    printWritten(where, changed, io);
     const what = changed.length > 0 ? "only the files listed were written" : "nothing was written";
     io.err(`gen: ${errors.length} error(s) in ${where}; ${what}\n`);
     return false;
@@ -69,6 +91,6 @@ export async function runGen(
     }
     return true;
   }
-  for (const path of changed) io.out(`wrote ${where}/${path}\n`);
+  printWritten(where, changed, io);
   return true;
 }

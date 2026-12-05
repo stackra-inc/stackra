@@ -10,7 +10,7 @@ What Claude Code reads in this repository. Most of it is projected from [`.agent
 | `launch.json`   | the dev servers Claude's preview tools start, generated from the runways by `stackra gen`    | no: change the runway, then `pnpm gen:workspace`          |
 | `commands/`     | slash commands: `/sync` (agents sync and check) and `/verify` (the repo gate)                | yes                                                       |
 | `agents/`       | subagents generated from `.agents/agents/*.md` with Claude's frontmatter and model tier      | no: `guard-paths` refuses it; edit `.agents/agents`       |
-| `hooks/`        | symlinks to `.agents/hooks/*`                                                                | no: edit `.agents/hooks`                                  |
+| `hooks/`        | symlinks to `.agents/hooks/*` (the guard there is written by `pnpm agents:sync`)             | no: edit `.agents/hooks`                                  |
 | `skills/<name>` | symlinks to `.agents/skills/<name>`                                                          | no: edit `.agents/skills`                                 |
 | `worktrees/`    | agent worktrees, local and gitignored                                                        | —                                                         |
 
@@ -18,8 +18,9 @@ What Claude Code reads in this repository. Most of it is projected from [`.agent
 
 - `settings.json` and `launch.json` stay strict `.json`: Claude Code reads fixed names (`MUST_STAY_JSON` in
   `@stackra/repo-checks`).
-- `stackra agents check` (and `stackra spec gate ci`, in `pnpm validate` and CI) fails on drift between `.agents/` and
-  this folder.
+- `stackra agents check` (in `pnpm validate` and CI) fails on drift between `.agents/` and this folder, when
+  `settings.json` lacks a deny or ask rule or the guard's hook group the agent kit requires, and when
+  `disableAllHooks` is true here or in `settings.local.json`.
 - No secret goes in `settings.json`; MCP servers that need a token start through `tools/scripts/mcp.sh`, which reads
   the Infisical vault ([secrets rule](../.agents/rules/secrets.md)).
 

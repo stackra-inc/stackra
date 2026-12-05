@@ -29,4 +29,10 @@ export type CheckOptions = {
 
   /** True runs the opt-in `test` phase. */
   readonly withTests: boolean;
+
+  /**
+   * The phases that may be skipped in CI when their tool is missing (`--allow-skip`); in CI any other phase whose tool
+   * is missing fails the run. Empty when the flag is absent.
+   */
+  readonly allowSkip: readonly string[];
 };

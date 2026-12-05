@@ -3,12 +3,19 @@
  * Purpose: unit tests of `serviceTemplate`: the file list of a plain service (root module, its `createTestingModule`
  *          test, no tool config, no `test:int`) and of a `--data` one (the example module with model, migration, unit
  *          and `.int` tests, the database test peers, `@stackra/testing` and `test:int`), and `--summary` landing in
- *          `stackra.summary` only when given, and a runway.yaml header any product can keep.
- * Boundary: test only; pure.
+ *          `stackra.summary` only when given, and a runway.yaml header any product can keep. The member runway is
+ *          held byte for byte to `fixtures/service-runway.fixture.yaml`, the minimal file the template ships at
+ *          `services/example/runway.yaml` (A55): the editor schema line, `version`, `environments: {}` and a
+ *          commented example, with no empty `requires` or `secrets`. A change to what `stackra new service` writes
+ *          fails here until the fixture, and the template's copy, change with it. No generated file names an owner
+ *          team in its header (A37): the house header has no `Owner:` field.
+ * Boundary: test only; pure, apart from reading the fixture file beside it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (rule R12); ADR 0295 (no authored tool config); STA-1819;
  *                     STA-2859.
  */
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "@stackra/testing";
 
 import { serviceTemplate } from "#node/functions/service-template.function";
@@ -26,6 +33,12 @@ const paths = (data: boolean) => serviceTemplate({ ...OPTIONS, data }).map((file
 
 const content = (data: boolean, path: string): string =>
   serviceTemplate({ ...OPTIONS, data }).find((file) => file.path === path)?.content ?? "";
+
+/** The member runway the template ships, with the template's own package name (read once). */
+const RUNWAY_FIXTURE = readFileSync(
+  new URL("./fixtures/service-runway.fixture.yaml", import.meta.url),
+  "utf8",
+);
 
 const manifest = (data: boolean) =>
   JSON.parse(content(data, "package.json")) as {
@@ -60,8 +73,37 @@ describe("serviceTemplate", () => {
 
   it("writes a runway.yaml whose header names no one organisation's secret repository", () => {
     const runway = content(false, "runway.yaml");
-    expect(runway).toContain("secret values come from your secret store through runway (ADR 0525)");
+    expect(runway).toContain("from your secret store through runway (ADR 0173, ADR 0525)");
     expect(runway).not.toMatch(/figentra\/secrets/);
+  });
+
+  // The owner's rule for a member runway (2026-12-04): "no default values or preset! empty!". Only what the
+  // schema requires is written; the rest is a comment, so the file states nothing a default already gives.
+  it("writes the minimal member runway the template ships, byte for byte", () => {
+    const runway = serviceTemplate({
+      ...OPTIONS,
+      packageName: "@figentra/acme-service-example",
+    }).find((file) => file.path === "runway.yaml")?.content;
+    expect(runway).toBe(RUNWAY_FIXTURE);
+  });
+
+  it("writes no empty requires or secrets key, and an editor schema line two folders up", () => {
+    const runway = content(false, "runway.yaml");
+    const keys = runway.split("\n").filter((line) => /^[a-z$]/i.test(line));
+    expect(keys).toEqual(["version: 3", "environments: {}"]);
+    // `stackra new service` writes `services/<name>/runway.yaml`, so the root's node_modules is two folders up.
+    expect(runway.split("\n")[0]).toBe(
+      "# yaml-language-server: $schema=../../node_modules/@stackra/runway/schema/service.json",
+    );
+  });
+
+  it("names no owner team in any generated file's header (A37)", () => {
+    for (const data of [false, true])
+      for (const file of serviceTemplate({ ...OPTIONS, data }))
+        expect(file.content, file.path).not.toMatch(/Owner: release-operations/);
+    // The secrets marker of the house header stays on the two config files that carried it.
+    for (const path of ["tsconfig.json", "turbo.jsonc"])
+      expect(content(false, path)).toContain("// Secrets: forbidden");
   });
 
   it("writes no tool config and no test:int without --data", () => {

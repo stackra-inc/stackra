@@ -11,8 +11,9 @@
  *           argument. A local checkout must be the line's own package at the line's major. A git checkout excludes
  *           `LINE_CHECKOUT_SETTINGS.localIgnore` (installs, native projects, `.stackra/` secrets) from its commits.
  * Runtime: node
- * Governing contract: ADR 0481 (template lines release as registry packages); ADR 0439 (decision 1); ADR 0436
- *                     (decisions 4 and 6); ADR 0441 (decision 5: Runway names no owner's scope).
+ * Governing contract: ADR 0481 (template lines release as registry packages; amendment of 2026-12-04: a `stackra/*`
+ *                     line is `@stackra`, an exact `version` pins it); ADR 0439 (decision 1); ADR 0436 (decisions 4
+ *                     and 6); ADR 0441 (decision 5: Runway names no owner's scope but Stackra's own).
  */
 import {
   cpSync,
@@ -28,6 +29,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 import { SHELL_LINE_SCHEMA } from "#core/constants/shell-line-schema.constant";
+import { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { DeployStep } from "#core/types/deploy-step.type";
@@ -49,6 +51,16 @@ function older(a: string, b: string): boolean {
     if (difference !== 0) return difference < 0;
   }
   return false;
+}
+
+/** Every version `npm view <spec> version --json` answered (one string or a list), or none. */
+function releasedOf(out: string): readonly unknown[] {
+  try {
+    const value: unknown = JSON.parse(out.trim());
+    return Array.isArray(value) ? value : [value];
+  } catch {
+    return [];
+  }
 }
 
 /** The highest release in `npm view <package>@<major> version --json` output, or `undefined`. */
@@ -131,7 +143,13 @@ export async function checkoutLine(request: LineCheckoutRequest): Promise<LineCh
 
   const [owner = "", rest = ""] = request.line.split("/");
   const [name = "", major = ""] = rest.split("@");
-  const packageName = `${request.scope}/${owner}-${name}`;
+  // One scope per owner: Stackra's own lines are always `@stackra` (`stackra/console@0` is @stackra/stackra-console).
+  const scope = owner === STACKRA_LINE_OWNER.owner ? STACKRA_LINE_OWNER.scope : request.scope;
+  const packageName = `${scope}/${owner}-${name}`;
+  if (request.version !== undefined && request.version.split(/[.-]/)[0] !== major)
+    throw new RunwayInvalidError("template line", [
+      { path: "version", message: `${request.version} is not on the line ${request.line}` },
+    ]);
   const run = request.run ?? runProgram;
   const steps: DeployStep[] = [];
   const step = async (command: string, args: readonly string[], cwd?: string): Promise<string> => {
@@ -167,7 +185,15 @@ export async function checkoutLine(request: LineCheckoutRequest): Promise<LineCh
         `Cannot read the releases of ${packageName}: ${(error as Error).message}`,
       );
     }
-    const highest = highestOf(out);
+    // An exact pin must be released; otherwise the highest release of the major.
+    const highest =
+      request.version === undefined
+        ? highestOf(out)
+        : releasedOf(out).includes(request.version)
+          ? request.version
+          : undefined;
+    if (highest === undefined && request.version !== undefined)
+      throw new RunwayUnresolvedError(`${packageName}@${request.version} is not released`);
     if (highest === undefined)
       throw new RunwayUnresolvedError(
         `${packageName} has no release on line ${major}: publish ${packageName}@${major}.x.y first`,

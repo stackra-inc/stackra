@@ -14,7 +14,10 @@
  *          call gets none. An anonymous call acts in the tenant the edge signed (its visitor id kept), and in none
  *          without a signed one; a credential's tenant wins, and a token or API key for another tenant than the signed
  *          one is 403. A `stream: true` action answers its stream as server-sent events, holding the user's token
- *          until the stream ends.
+ *          until the stream ends. The scope step (STA-3274), for a hand-written caller as for a generated one: a
+ *          signed-in caller's call gets the scope its token names, tenant B's caller naming tenant A in `X-Scope-Path`
+ *          stays in tenant B, an unresolved scope is the `scope_unresolved` envelope (403) with the call never run,
+ *          and a raw controller takes no scope.
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`; the forwarding cases
  *           stub the authenticator and `fetch` and use throwaway token strings.
  * Runtime: node (vitest)
@@ -30,6 +33,7 @@ import { ActorKind, HttpMethod, Realm } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 import { ErrorKind, IdempotencyKeyInProgressError, Refusal } from "@stackra/errors";
 import { MemoryServiceTokensDriver } from "@stackra/identity";
+import type { Container } from "@stackra/container";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 import { z } from "zod";
@@ -41,10 +45,26 @@ import { MemoryEdgeNonceStoreDriver } from "#server/drivers/memory-edge-nonce-st
 import { MemoryEdgeSigningKeysDriver } from "#server/drivers/memory-edge-signing-keys.driver";
 import { ServiceClientSessionDriver } from "#server/drivers/service-client-session.driver";
 import { BearerTokenInvalidError } from "#server/errors/bearer-token-invalid.error";
+import {
+  A_USER,
+  ACME,
+  B_USER,
+  refOf,
+  scopedContainer,
+  TWO_GRANTS,
+} from "#server/__tests__/fixtures/scoped-service.fixture";
 import { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
 import { EdgeHeaderGuard } from "#server/services/edge-header.guard";
 import type { CallCredentials } from "#server/types/call-credentials.type";
-import type { KeyCallOptions } from "#server/types/key-call-options.type";
+import type { ServedCallOptions } from "#server/types/served-call-options.type";
+
+/** A call's container that binds no resolver chain, so the scope step leaves the call's options as they are. */
+const NO_CHAIN = {
+  has: () => false,
+  get: () => {
+    throw new Error("this test binds nothing");
+  },
+} as unknown as Pick<Container, "get" | "has">;
 
 const SECRET = "edge-secret";
 const USER: Actor = { kind: ActorKind.Service, id: "svc_01H2J3K4L5M6N7P8Q9R0S1T2U3" as never };
@@ -121,6 +141,7 @@ function call(options: { anonymous?: boolean; maxBodyBytes?: number; throws?: Er
   });
   const serve = (request: Request) =>
     serveGuardedCall({
+      container: NO_CHAIN,
       request,
       path: "/orders/:orderId",
       maxBodyBytes: options.maxBodyBytes ?? 1024,
@@ -178,6 +199,7 @@ describe(serveGuardedCall, () => {
       },
     }));
     const response = await serveGuardedCall({
+      container: NO_CHAIN,
       request: new Request("https://api.example.test/carts/crt_1"),
       path: "/carts/:cartId",
       maxBodyBytes: 1024,
@@ -210,10 +232,11 @@ describe(serveGuardedCall, () => {
       credentials.origin === undefined ? { actor: USER } : { actor: client, call: key },
     );
     const execute = vi.fn(
-      async (_input: unknown, _actor: Actor, _request: Request, _call?: KeyCallOptions) => ({}),
+      async (_input: unknown, _actor: Actor, _request: Request, _call?: ServedCallOptions) => ({}),
     );
     const serve = (headers: Record<string, string>) =>
       serveGuardedCall({
+        container: NO_CHAIN,
         request: new Request("https://api.example.test/carts/crt_1", { headers }),
         path: "/carts/:cartId",
         maxBodyBytes: 1024,
@@ -238,6 +261,7 @@ describe(serveGuardedCall, () => {
   it("never resolves a visitor for a signed-in call", async () => {
     const visitor = vi.fn(async () => ({ id: "anon_01j9z3k4m5n6p7q8r9s0t1v2a1" as never }));
     const response = await serveGuardedCall({
+      container: NO_CHAIN,
       request: new Request("https://api.example.test/carts/crt_1", {
         headers: { authorization: "Bearer t" },
       }),
@@ -261,6 +285,7 @@ describe(serveGuardedCall, () => {
       body: "x".repeat(2048),
     });
     const response = await serveGuardedCall({
+      container: NO_CHAIN,
       request,
       path: "/orders",
       maxBodyBytes: 1024,
@@ -309,6 +334,7 @@ describe(serveGuardedCall, () => {
     const execute = vi.fn(async () => new Response("ok"));
     const serve = async (headers: Record<string, string>) =>
       serveGuardedCall({
+        container: NO_CHAIN,
         request: await forwarded("GET", "/api/auth/callback", "", "", headers),
         path: "/api/auth/*rest",
         maxBodyBytes: 1024,
@@ -343,6 +369,7 @@ describe(serveGuardedCall, () => {
     const visitor = vi.fn(async () => ({ id: "anon_01j9z3k4m5n6p7q8r9s0t1v2a1" as never }));
     const guard = edgeGuard();
     const response = await serveGuardedCall({
+      container: NO_CHAIN,
       request: await forwarded("GET", "/orders/ord_1", "", "", {}, SCOPE_A),
       path: "/orders/:orderId",
       maxBodyBytes: 1024,
@@ -379,6 +406,7 @@ describe(serveGuardedCall, () => {
       headers: { [EdgeHeader.Scope]: SCOPE_A },
     });
     const response = await serveGuardedCall({
+      container: NO_CHAIN,
       request: spoofed,
       path: "/orders/:orderId",
       maxBodyBytes: 1024,
@@ -562,6 +590,7 @@ async function forwardingCall(
   );
   let reader: (() => string | undefined) | undefined;
   const answer = serveGuardedCall({
+    container: NO_CHAIN,
     request: new Request("https://api.example.test/settlements", {
       method: "POST",
       headers,
@@ -634,6 +663,7 @@ describe("serveGuardedCall forwarding a caller's token (ADR 0209)", () => {
     const seen: [Actor, string | undefined][] = [];
     const serve = (headers: Record<string, string>) =>
       serveGuardedCall({
+        container: NO_CHAIN,
         request: new Request("https://api.example.test/newsletters/subscribe", {
           method: "POST",
           headers,
@@ -663,6 +693,7 @@ describe("serveGuardedCall forwarding a caller's token (ADR 0209)", () => {
     const authenticate = vi.fn(async () => ({ actor: customer }));
     const held: (string | undefined)[] = [];
     const response = await serveGuardedCall({
+      container: NO_CHAIN,
       request: new Request("https://api.example.test/messages/send", {
         method: "POST",
         headers: userCall,
@@ -712,5 +743,62 @@ describe("serveGuardedCall forwarding a caller's token (ADR 0209)", () => {
       expect(reader()?.()).toBeUndefined();
     }
     expect(ON_BEHALF_OF_TOKEN.getStore()).toBeUndefined();
+  });
+});
+
+/** Serves one signed-in POST as `actor` over the scoped fixture, with `X-Scope-Path` when `header` is given. */
+const servedAs = async (actor: Actor, options: { header?: string; raw?: boolean } = {}) => {
+  const execute = vi.fn(async (..._args: unknown[]) => ({ ok: true }));
+  const response = await serveGuardedCall({
+    container: scopedContainer(),
+    request: new Request("https://api.example.test/notes", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer a-verified-token",
+        ...(options.header === undefined ? {} : { "x-scope-path": options.header }),
+      },
+    }),
+    path: "/notes",
+    maxBodyBytes: 1024,
+    anonymous: false,
+    ...(options.raw === true ? { raw: true } : {}),
+    guard: async () => {},
+    authenticate: async () => ({ actor }),
+    execute,
+  });
+  return { response, execute };
+};
+
+describe("serveGuardedCall's scope step for a hand-written caller (STA-3274)", () => {
+  it("runs a tenant user's call in the scope its token names, and names it in Stackra-Scope", async () => {
+    const { response, execute } = await servedAs(A_USER);
+    expect(response.status).toBe(200);
+    expect(execute.mock.calls[0]?.[3]).toEqual({ scope: refOf(ACME) });
+    expect(response.headers.get("stackra-scope")).toBe(ACME.path);
+  });
+
+  it("refuses tenant B's caller naming tenant A in X-Scope-Path with 403, never running it (review R1)", async () => {
+    const { response, execute } = await servedAs(B_USER, { header: ACME.path });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "scope_unresolved" });
+    expect(response.headers.get("stackra-scope")).toBeNull();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("answers an unresolved scope with the scope_unresolved envelope and never runs the call", async () => {
+    const { response, execute } = await servedAs(TWO_GRANTS, { header: "platform.initech" });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "scope_unresolved",
+      category: "forbidden",
+    });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("gives a raw controller no scope, so its own request logic decides", async () => {
+    const { response, execute } = await servedAs(TWO_GRANTS, { raw: true });
+    expect(response.status).toBe(200);
+    expect(execute.mock.calls[0]?.[3]).toBeUndefined();
+    expect(response.headers.get("stackra-scope")).toBeNull();
   });
 });

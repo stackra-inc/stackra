@@ -6,6 +6,14 @@ description: "Accepted · 2026-11-02"
 {/* Stackra file contract. Purpose: ADR 0520 (Accepted 2026-11-02), the owner's champagne core for the stackra theme (figentra/brand rules §39, merged as brand ed7be242), amending ADR 0463: steel stays the accent for controls, focus and links, and six core roles mark the engine on marketing surfaces, with the large-text rule. Boundary: decision text; the code is STA-2015 (@stackra/tokens), STA-2016 (@stackra/ui Button core and pill, Heading and Text tone core) and STA-2017 (the dot loader's emphasis dot). Runtime: documentation. Governing contract: ADR template (apps/docs/src/docs/adr/template.mdx); ADR 0302, 0303, 0340, 0463, 0501; figentra/brand .workflow/rules.md §31, §39, §40, §41. */}
 
 <Note>
+  Amended 2026-12-03 (STA-3192) by [0537](/adr/0537-stackra-strata-look), proposed, in force when
+  the owner accepts it: decision 3 changes. `focus` is `core-strong`, and the core is used inside
+  product UI for the focus ring, the selected marker, the checked fill and the dark-mode main
+  action, and nowhere else. The six roles keep their values and are never retuned; the main action
+  takes the new `action` roles instead.
+</Note>
+
+<Note>
   Amends [0463](/adr/0463-stackra-brand-neutral-steel-accent) decision 1: the neutral steel accent
   stands for controls, focus and links, and "Stackra owns no hue" now reads "Stackra's marks own no
   hue". Reserved number: 0520 (STA-2015, stackra#299).

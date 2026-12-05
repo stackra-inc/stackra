@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `parseCheckOptions`: every phase but `test` by default, `--only`/`--skip`, alias presets that
- *          flags override, `--with-tests`, and the usage errors for an unknown phase or format.
+ *          flags override, `--with-tests`, the retired `spec` name accepted for one release, and the usage errors for
+ *          an unknown phase or format.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0282 (decision 3); ADR 0022 (test placement).
@@ -26,7 +27,6 @@ describe("parseCheckOptions", () => {
       "gen",
       "typecheck",
       "catalogues",
-      "spec",
     ]);
     expect(options).toMatchObject({
       fix: false,
@@ -50,10 +50,15 @@ describe("parseCheckOptions", () => {
       "gen",
       "typecheck",
       "catalogues",
-      "spec",
       "test",
     ]);
     expect(parseCheckOptions({ only: "test" }, {}).phases).toEqual(["test"]);
+  });
+
+  // The `spec` phase is retired (2026-12-04); for one release its name is accepted and selects or skips nothing.
+  it("accepts the retired spec phase by name without running anything for it", () => {
+    expect(parseCheckOptions({ only: "config,spec" }, {}).phases).toEqual(["config"]);
+    expect(parseCheckOptions({ skip: "spec" }, {}).phases).not.toContain("spec");
   });
 
   it("applies an alias's presets, which flags override", () => {

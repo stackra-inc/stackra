@@ -2,12 +2,9 @@
 version: "0.2"
 language: en
 ignorePaths:
-  # Rendered by `fflow sync` from its preset, never hand-edited (.flow/lock.json pins them).
-  - ".agents/skills/flow-*/**"
+  # First rendered by Figentra Flow (retired in 0.34.0) and not yet spell-checked as hand-kept sources.
   - ".agents/agents/**"
   - ".agents/rules/**"
-  - .github/workflows/fflow-approve.yml
-  - .github/workflows/fflow-baseline.yml
   - "**/node_modules/**"
   - "**/dist/**"
   - "**/.turbo/**"
@@ -71,3 +68,225 @@ words:
   - sparkline
   - unindexed
   - infolist
+  # British spellings the docs use, like the ones above.
+  - analyse
+  - artefacts
+  - authorisation
+  - colour
+  - licence
+  - licences
+  - normalised
+  - parameterise
+  - serialise
+  # Tools, services, file names and formats the docs, configs and tests name.
+  - academorix
+  - adrs
+  - ahrefs
+  - anthropics
+  - appstore
+  - archify
+  - autolinks
+  - awscli
+  - canva
+  - commitlintrc
+  - easignore
+  - encoredev
+  - encrypter
+  - frontmatter
+  - fumadocs
+  - goldens
+  - gpgsign
+  - imagebuilder
+  - juristra
+  - kimi
+  - klaviyo
+  - llms
+  - ltree
+  - mailpit
+  - meilisearch
+  - mmkv
+  - mortems
+  - netrc
+  - npmjs
+  - opencode
+  - opensearch
+  - pendo
+  - pglite
+  - pgvector
+  - playstore
+  - pnpmfile
+  - postgis
+  - prebuild
+  - reflog
+  - rsyncs
+  - sdlc
+  - shfmt
+  - startable
+  - streamable
+  - supermetrics
+  - udid
+  - unbuilt
+  - unpushed
+  - unticked
+  - valkey
+  - varchar
+  - workerd
+  - worktrees
+  - xlarge
+  - zizmor
+  # Terms the roadmap names: libraries, Postgres extensions and the code-generation vocabulary.
+  - citext
+  - codegen
+  - crockford
+  - dedup
+  - docblocked
+  - docblocks
+  - laravel
+  - heredocs
+  - labelable
+  - lockfiles
+  - posthog
+  - mikro
+  - npflared
+  - pgcrypto
+  - promptable
+  - scim
+  - trgm
+  # The self-hosted OTLP collector Runway provisions (ruling 7); gen's tracing header names it.
+  - signoz
+  # Code identifiers already used across packages: the @mikro-orm `inversedBy` (`mikro` is listed above),
+  # vitest's `unstubAllGlobals`, the engine's `sqldb` module and the generated `preflights` comment.
+  - inversed
+  - unstub
+  - sqldb
+  - preflights
+overrides:
+  # The agent guard (the template's, kept byte for byte) and its tests: the shell commands, git settings and tool
+  # names it judges, and the broken spellings its tests try on it (`eploy`, `veri`). The template's own list plus
+  # the words of core's copy of the suite. Known in those files and in this config only, so they hide no typo
+  # elsewhere (loop 1 step 6, STA-3268).
+  - filename:
+      - "packages/developer/agents/assets/hooks/guard.mjs"
+      - "packages/developer/agents/assets/hooks/__tests__/agent-guard.test.mjs"
+      - ".agents/hooks/guard.mjs"
+      - ".agents/hooks/__tests__/guard.test.mjs"
+      - ".agents/hooks/__tests__/guard-corpus.mjs"
+      # Core's own guards and their tests judge the same shell vocabulary.
+      - ".agents/hooks/*.mjs"
+      - ".agents/hooks/__tests__/*.mjs"
+      - ".opencode/plugins/**"
+      - "**/cspell.config.yaml"
+    words:
+      - argjson
+      - ASKPASS
+      - autosetupremote
+      - autosquash
+      - autostash
+      - bsdtar
+      - bunx
+      - caffeinate
+      - cand
+      - chflags
+      - chgrp
+      - cksum
+      - classdata
+      - clickhouse
+      - colorbool
+      - colormoved
+      - conflictstyle
+      - COPROC
+      - defaultbranch
+      - difftool
+      - ditroff
+      - doas
+      - duckdb
+      - eploy
+      - equexit
+      - esac
+      - execdir
+      - fgrep
+      - filemode
+      - flarectl
+      - getenv
+      - gojq
+      - gsed
+      - gtar
+      - hexdump
+      - hookspath
+      - inplace
+      - ionice
+      - ironment
+      - keyout
+      - kshrc
+      - litecli
+      - longpaths
+      - mawk
+      - mikro
+      - mksh
+      - mkshrc
+      - mnemonicprefix
+      - mycli
+      - nawk
+      - nohooks
+      - nohup
+      - noprefix
+      - numstat
+      - nvim
+      - okdir
+      - oneline
+      - osascript
+      - PASSW
+      - patchfile
+      - pgcli
+      - PHBTC
+      - pico
+      - pipefail
+      - precomposeunicode
+      - procinfo
+      - procs
+      - pushd
+      - quotepath
+      - rcfile
+      - REALPATHS
+      - rerere
+      - resolvemsg
+      - rmtree
+      - safecrlf
+      - sentryclirc
+      - setsid
+      - shortlog
+      - shutil
+      - signingkey
+      - sshlogin
+      - subl
+      - tfrc
+      - troff
+      - uction
+      - unreviewed
+      - unuse
+      - updaterefs
+      - urlmatch
+      - venv
+      - veri
+      - whatchanged
+      - wholename
+      - yash
+      - zdot
+      - ZDOTDIR
+      - avze
+      - cmdline
+      - DYLD
+      - fsmonitor
+      - heredocs
+      - inbo
+      - LESSOPEN
+      - libexec
+      - MANPAGER
+      - mergetool
+      - nesac
+      - osxkeychain
+      - pgrep
+      - shellcheck
+      - shellenv
+      - tcsh
+      - xonsh

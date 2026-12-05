@@ -24,6 +24,7 @@ describe("@stackra/scope", () => {
       "ActiveScopeService",
       "ChainScopeResolverDriver",
       "ClaimScopeResolverDriver",
+      "GrantScopeResolverDriver",
       "HeaderScopeResolverDriver",
       "MemoryScopeResolverDriver",
       "MemoryScopeTreeDriver",

@@ -81,6 +81,9 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "contracts-only-host", base: "service", members: ["services/shop"] },
   // A port injected from `<package>/contracts` keeps the package hosted: its memory driver binds the port.
   { name: "contracts-port-host", base: "service", members: ["services/shop"] },
+  // A runway that names an OTLP collector for production gets `#stackra/tracing`, and the server entry wraps its wiring
+  // with `withTracing`: the logger's `otlp` Tracer driver, the service named after its member (A8).
+  { name: "otlp-tracing", base: "contracts-port-host", members: ["services/shop"] },
   // An anonymous-only action still gets its route, served with `auth: false` (STA-2578).
   { name: "anonymous-route", base: "service", members: ["services/shop"] },
   // Typed Encore endpoints behind the app's own auth handler (STA-2934): api<Input, Output>() typed by wire types from
@@ -98,7 +101,7 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "refusal-shim-authored", base: "package-drivers", members: ["packages/shop"] },
   { name: "refusal-tool-reason", base: "package-drivers", members: ["packages/shop"] },
   { name: "refusal-encore-stray", base: "service", members: ["services/shop"] },
-  { name: "refusal-encore-missing", base: "service", members: ["services/shop"] },
+  { name: "refusal-runway-engine-block", base: "service", members: ["services/shop"] },
   // The shop inside an existing Encore app (services/encore.app): no encore.app of its own, the app's tsconfig paths
   // block, the hand-written service beside it untouched (STA-2932).
   { name: "encore-host-app", base: "service", members: ["services/shop"] },
@@ -107,7 +110,7 @@ const FIXTURES: readonly GoldenFixture[] = [
   { name: "adopted-encore-names", base: "service", members: ["services/shop"] },
   // A locked database and topic name the service no longer derives: `identity_changed` (STA-2933).
   { name: "refusal-encore-name-changed", base: "service", members: ["services/shop"] },
-  // `encore` written as a reference, not inline: `encore_name_invalid` on a first conversion, nothing written (STA-2933).
+  // `encore` written as a reference, not inline: `runtime_name_invalid` on a first conversion, nothing written (STA-2933).
   { name: "refusal-encore-name-not-inline", base: "service", members: ["services/shop"] },
   // The shop on the Encore cache driver, with @Secret fields and two buckets, some names adopted (STA-2935).
   { name: "encore-resources", base: "service", members: ["services/shop"] },
@@ -118,7 +121,7 @@ const FIXTURES: readonly GoldenFixture[] = [
     base: "encore-resources",
     members: ["services/shop", "services/billing"],
   },
-  // `defineService({ encore })` as a shorthand: the argument is not static data, so `encore_name_invalid` on the whole
+  // `defineService({ encore })` as a shorthand: the argument is not static data, so `runtime_name_invalid` on the whole
   // call, never read as `{}` with derived names; nothing written (STA-2933).
   { name: "refusal-encore-argument-not-static", base: "service", members: ["services/shop"] },
   // A second action on the derived route's shape: `endpoint_collision` for both, nothing written (STA-340).

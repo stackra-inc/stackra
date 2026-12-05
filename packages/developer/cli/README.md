@@ -7,7 +7,7 @@ Purpose: the package's reader guide: the `stackra` binary, its commands (gen's t
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0294; ADR 0260; ADR 0349 (member names); ADR 0453 (add,
-                    publish).
+                    publish); amendment 2026-12-04 item A45 (the front door).
 -->
 
 The `stackra` binary (ADR 0083, ADR 0282 decision 3). It runs gen, runs each member's tools against the configs gen
@@ -26,7 +26,7 @@ and `yaml`.
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
-| `stackra dev [--target <t>]`                              | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, Encore, Mintlify                                                         |
+| `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
 | `stackra dev --mobile <app> --os <c>`                     | a product mobile app from its template line, Release build on the iOS simulator (`--device`)                                              |
 | `stackra dev --product --os <c>`                          | every surface and mobile app of the root runway at once                                                                                   |
@@ -42,7 +42,7 @@ and `yaml`.
 | `stackra test [--tier unit\|int\|e2e]`                    | gen, then vitest (unit, or integration through `.stackra/vitest.int.config.ts`), Playwright (web and desktop e2e) or Maestro (native e2e) |
 | `stackra lint`                                            | `oxlint .`                                                                                                                                |
 | `stackra check [flags]`                                   | the quality gate: every check phase in order at the workspace root (see below)                                                            |
-| `stackra validate`                                        | `check --only config,structure,docs,catalogues,spec`                                                                                      |
+| `stackra validate`                                        | `check --only config,structure,docs,catalogues`                                                                                      |
 | `stackra validate --repository`                           | the repository-shape gate of `pnpm validate`: repo checks, cycles, native deps, ratchets, map, Python, session settings                   |
 | `stackra verify`                                          | `check --with-tests`                                                                                                                      |
 | `stackra code:check` / `code:fix`                         | `check --only format,lint` (`code:fix` adds `--fix`)                                                                                      |
@@ -62,6 +62,7 @@ and `yaml`.
 | `stackra publish [--dry-run]`                             | check the member's `stackra.kind` and name, then `pnpm publish` to the Stackra registry                                                   |
 | `stackra testbed <verb>`                                  | the shared test boxes: `run`, `status`, `unlock`, `ip`, `ssh`, `sync`, `scale`, `image` (below)                                           |
 | `stackra consumer-gate --core --checkout --product --out` | run a consumer product's services against a core tree: link or pack core, gen, typecheck, test; summaries under `--out` (below)           |
+| `stackra engine fetch`                                    | download and verify the pinned engine into the user cache, for offline work (below)                                                      |
 | `stackra doctor`                                          | fresh-machine checklist: toolchain, install, CLIs, agent sync, sops with its Google login; finds tools without `which` (Windows too)                                                 |
 | `stackra eas-preflight check\|record`                     | before a local EAS build: clean tree, deployed sha, free disk; `record` logs the build id                                                 |
 | `stackra structure [--write-docs]`                        | print or write the generated repository structure standards page                                                                          |
@@ -131,6 +132,12 @@ for S3 and for the run's other AWS clients alike. On a host whose only credentia
 the step. The containers keep running after `stackra dev` stops; `docker compose -f .stackra/dev/compose.yaml down`
 stops them. A member run turbo starts from the root leaves the step to the root run.
 
+A service's `stackra dev` starts the service runtime on the gateway port of `.stackra/dev/ports.json` (so a lane above
+0 serves on its shifted port) and never opens a browser. Its own start banner and its dashboard address are taken out
+of the output, and `stackra dev: the API is running at <url>` is printed instead; every other line, errors and logs
+included, passes as written. `stackra dev --verbose` (or `STACKRA_VERBOSE=1`; a root run hands it to every member)
+shows the runtime's raw output, terminal styling included.
+
 `stackra dev --surface <surface>` runs at a product root (ADR 0436 decision 6, app-shells section 15 point 2). It reads
 `surfaces.<surface>` (`shell: os/console@3`, `packages`) from the root `runway.yaml`, runs `stackra gen`, writes the
 `DevSurface` descriptor to `.stackra/surfaces/<surface>/dev-surface.json`, then starts Vite with the surface's
@@ -197,23 +204,97 @@ whose name is not `@<scope>/<kind>-<name>` for its kind (or is, for a package), 
 `agent.md` (agent); then it runs `pnpm publish --registry <registry>`. Only the release workflow publishes, with the
 token of its OIDC exchange (ADR 0453 decision 6); the registry Worker runs the licence and provenance checks.
 
+## The front door: tasks, `x` and the launcher
+
+`stackra` is the one command of a created app (A45 of the 2026-12-04 amendment): it wraps tasks, not tools.
+
+| Task                                   | Runs at the workspace root (default)                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `stackra install` (`i`)                | `pnpm install` (pnpm then runs the app's `prepare` script: git hooks, MCP sync)                        |
+| `stackra build`, `typecheck`, `lint`, `test` | `turbo run <task>` at the root; in a member, the member tool command as before                   |
+| `stackra test:int`, `test:coverage`, `test:e2e`, `clean` | `turbo run <task>`                                                                  |
+| `stackra lint:root`                    | `oxlint -c .oxlintrc.jsonc --no-error-on-unmatched-pattern .github/scripts .agents .opencode`          |
+| `stackra format`, `format:check`       | `oxfmt --write .`, `oxfmt --check .`                                                                  |
+| `stackra spell`                        | `cspell lint --no-progress --dot --gitignore "**/*.{md,mdx,ts,…,toml}"`                                |
+| `stackra secrets-scan`                 | `gitleaks git . --config .gitleaks.toml --no-banner --redact`                                         |
+| `stackra check`, `verify`              | the quality gate (below); `verify` adds the tests                                                     |
+
+Every task prints the exact command line before it runs it (`$ turbo run test`) and exits with the tool's own code.
+A task takes no flag of its own: arguments for the tool go after `--` (`stackra test -- --filter=api`), and a flag
+before `--` is a usage error. The tool comes from the workspace root's own `node_modules/.bin` and nowhere else: not a
+parent folder, not a global install, not the system `PATH`. When it is missing, the task says so in one line and exits
+127 (`stackra install` fixes it). The two exceptions are toolchain binaries the app pins outside its packages: `pnpm`
+(`packageManager`) and `gitleaks` (`mise.toml`) come from the system `PATH`.
+
+The tool behind a wrapper task is a default: an app replaces it in its root `package.json` with
+`"stackra": { "tasks": { "format": ["biome", "format", "--write", "."] } }` (a list of words, the program first; no
+shell). Only the wrapper tasks read it: `build`, `typecheck`, `lint` and `test` at the root always run `turbo run
+<task>`, and a name that is no task (`start`, `dev`) has no override. The program must be a tool name in the root's
+`node_modules/.bin`: a path, `stackra` itself (in any case, or a link or shim to it), a shell, `env` and the script
+runners (`node -e`, `npx`) are refused. That narrows the override but cannot close it, because an installed tool that
+starts other programs (`cross-env`, `tsx`) can still start anything. So an agent's rules must treat an edit to
+`stackra.tasks` in the root `package.json` as "ask", like an edit to a member's scripts.
+
+The other root scripts already have a command: `dev`, `gen` (and `gen --check`), `validate`, `new`, `structure`,
+`doctor` and `db migrate|seed|diff`. Because the tasks are commands, none depends on `pnpm <name>` reaching a script
+(`pnpm doctor` and `pnpm sbom` are pnpm's own commands, L103).
+
+`stackra x <tool> [-- arguments]` is the escape hatch: it runs a tool the app installed, by its bin name, from the
+app's own `node_modules/.bin` (a member's first, then up to the workspace root), exactly as typed, in the directory it
+was typed in. It never falls back to `PATH`, a global install or a download, and refuses a name that is a path or
+starts with `-`. It also refuses the CLI itself, judged by the file and not only the name typed (`Stackra` on a
+case-insensitive disk, a link or a shim into `@stackra/cli`): run a command by its own name, so permission rules see
+it. A `.bin` entry that is a link is followed wherever the package manager pointed it. Be clear about what `x` is: a
+general program runner. A runner tool (`stackra x cross-env -- <anything>`) can start any program, Stackra commands
+included, so an agent's settings must keep `stackra x` under "ask". The agent guard, not `x`, is what stops a deploy.
+
+**The launcher.** Install the CLI once outside any app (`npm install -g @stackra/cli`), or run it once with
+`pnpm dlx @stackra/cli create my-app`. Inside an app that installed its own `@stackra/cli`, the global `stackra` hands
+the whole command line to that pinned copy (and says so on standard error when the versions differ). It looks for that
+copy only up to the app's root: the nearest folder with `pnpm-workspace.yaml`, or with a `package.json` that pins
+`@stackra/cli`. A stray copy in a parent or home folder is never used, and outside any app the launcher runs its own
+copy, so `stackra create` works from anywhere. An app that pins the CLI but has not installed it gets no silent stand-in:
+only `stackra install` (`i`), help and `--version` run, and every other command stops with one line that says to run
+`stackra install`. A copy whose `bin` points outside its package folder is refused the same way. `STACKRA_DELEGATED=1`
+forces the launcher's own copy (the delegated child carries it, so two copies never loop).
+
+**Windows** runs Stackra through WSL2. The CLI starts tools without a shell, so the `.cmd` shims a native Windows
+`node_modules/.bin` holds do not start (exit 127); inside WSL2 the POSIX shims run as on Linux and macOS.
+
+`stackra`, `stackra --help` and `stackra help` print the commands grouped as Tasks, Tools, Project and More commands;
+help never starts a command (`stackra <command> --help` included). Hidden commands are left out, as the console leaves
+them out of every list and suggestion. `stackra --help --json` is the full list.
+
 ## The quality gate
 
 `stackra check` runs the same way in core, in every product, in lefthook and in CI. Phases, in order: `config`,
 `format` (oxfmt), `spelling` (cspell), `secrets` (gitleaks), `structure`, `docs`, `lint` (oxlint), `hooks` (oxlint `react/rules-of-hooks` over the compiled output of the `.tsx` files in the
 component homes, where `lint` has the rule off because it flags a class component's hook fields; ADR 0305), `gen`
 (`stackra gen --check`), `typecheck` (`turbo run typecheck`; `tsc --noEmit -p <member>` per member when turbo is
-absent or refuses a dependency cycle), `catalogues`, `spec` (the spec checks of `@stackra/repo-checks`, run in any repository that has `.agents/specs` and skipped without) and,
+absent or refuses a dependency cycle), `catalogues` and,
 opt-in, `test` (`turbo run test`). The `config`, `structure`, `docs` and `catalogues` checks come from
-`@stackra/repo-checks`. The run stops after the first phase that fails, unless `--keep-going` (every phase runs, so a baseline is one call).
+`@stackra/repo-checks`. The `spec` phase is retired with the spec gate (2026-12-04); its name is still accepted by `--only` and `--skip` in 0.34.0 and selects nothing. The run stops after the first phase that fails, unless `--keep-going` (every phase runs, so a baseline is one call).
 A finding two tools report for the same file under the same meaning (gen `two_declarations_in_file` and lint
 `stackra(one-declaration-per-file)`) is reported once, by the earlier phase, noting the later tool agrees; the pairs
 live in `SAME_MEANING_RULES`. A phase whose tool is not installed in the
-repository reports `skipped (not installed)`.
+repository reports `skipped (not installed)` on a developer machine. In CI the gate fails closed. CI is `CI` or the
+variable of any common CI service (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`, `JENKINS_URL`, `BUILDKITE`, `CIRCLECI`
+and others), or `STACKRA_CI` for a runner that sets none. Such a phase fails with one `not-run` finding that names the
+tool and how to get it, unless `--allow-skip <phase,…>` names it; then its row reads `skipped by --allow-skip (not
+installed)`, it carries one `allowed-skip` warning (so `--format json` and the GitHub annotations report the skip too),
+and a line after the table lists those phases. A phase with nothing to check (no specs, no component files) is skipped
+everywhere.
 
 Flags: `--fix` (oxfmt writes, oxlint autofixes, `stackra gen` writes, then each checks again), `--affected` (only the
 files changed since `--base`, default `origin/main`, plus staged, unstaged and untracked ones), `--only <phase,…>`,
-`--skip <phase,…>`, `--with-tests`, `--keep-going`, `--format text|json|github` and `--base <ref>`.
+`--skip <phase,…>`, `--with-tests`, `--keep-going`, `--allow-skip <phase,…>` (CI only: a phase whose tool is
+missing may be skipped), `--format text|json|github` and `--base <ref>`.
+`--list` prints the steps instead of running them, from the same `CHECK_PHASES` and the same flags, one row per step
+with the command that runs it alone. The row keeps the flags that change what its step checks (`--fix`, `--affected`,
+`--base <ref>`, and `--allow-skip <phase>` when the flag names that step), so a row run as written does what the
+listed command would. `--format json` (or `--json`) gives `[{ name, tool, adr, run }]`; `--format github` prints the
+text rows. `stackra verify --list` is exactly `stackra check --with-tests --list`. An app's CI reads the gate from it
+(one step per row, or `stackra verify`) instead of keeping its own copy.
 
 Output: one line per finding, `path:line:col  tool/rule  message  [fixable]`, grouped by phase, then a table of phase,
 status, findings, fixable count and duration. `--format json` prints only the findings array
@@ -283,6 +364,44 @@ instead. A full rebuild records its cursor in `search.indexes`, so a stopped one
 prints each index's state (`valid`, `invalid` after a facet change, `rebuilding`), document count, resume cursor and
 last rebuild (`searchStatus` of `@stackra/search/node`). Both connect with `directDatabaseUrl()` of `@stackra/database/node`: the member's
 `DATABASE_DIRECT_URL`, else its `DATABASE_URL` (ADR 0473).
+
+## The engine
+
+Stackra runs one engine, at one exact version (`ENGINE_VERSION`, 1.58.10), from a per-user cache shared by every
+project: `~/.cache/stackra/engine/<version>/` (`$XDG_CACHE_HOME/stackra/engine/<version>/` when that is set, or
+`$STACKRA_ENGINE_CACHE/<version>/`). `stackra dev` in a service never runs an engine found on `PATH` or installed
+through mise, so the engine no longer belongs in `mise.toml`. Two other commands still start the engine from `PATH`
+in this version: the local MCP's engine tools (`stackra mcp`) and `runway secrets sync`; they move to the delivered
+engine in a later change.
+
+- **Delivery.** `stackra dev` in a service, and `stackra engine fetch` ahead of time, download the vendor's official
+  release archive for macOS or Linux (arm64 or x64; WSL2 counts as Linux), check its SHA-256 against the table pinned
+  in the CLI's source (`ENGINE_CHECKSUMS`), unpack it into a fresh folder, ask it its version, and only then move it
+  into place. A failed checksum deletes the download and names both hashes; nothing from it is unpacked or run. A
+  download that stops half way, or stalls for a minute, resumes on the next run; one that grows past any engine's
+  size is stopped and deleted; two runs at once download once.
+- **The cache is yours alone.** Its folders are made with mode 0700, and every one, from the cache folder down, must
+  belong to you, not be writable by others, and not be a symbolic link (the default `~/.cache` may be a link; its
+  owner is still checked). The unpacked binary's own SHA-256 is recorded and checked again before its first use in
+  each run, so a binary changed after delivery is never started: it is delivered again.
+- **Offline.** Run `stackra engine fetch` while connected; afterwards nothing needs the network. With an empty cache
+  and no network, the command says so and names this step. `STACKRA_ENGINE_HOST` points the download at a mirror
+  served over https (plain http only on this machine) with the same file names; the pinned checksums still decide
+  what is accepted.
+- **The pin.** A created app may name the version in its root `package.json` as `stackra.engine` (the key
+  `stackra.encore` still works for this release and is deprecated: rename it; both keys set to different versions are
+  refused), or in its default catalog's `encore.dev`. A different version there, in a service's own `encore.dev`, or
+  an engine that reports another version, is refused with both versions named, before the engine starts.
+- **Network use.** Telemetry is off: every engine process `stackra dev` and `stackra engine fetch` start gets the
+  vendor's documented switch, after every other variable, so no dev value turns it back on. While it runs, the
+  engine asks its vendor about new releases (about once an hour) and has no switch for that; if the answer demands an
+  upgrade, it may try its vendor's installer and stop. That installer never touches Stackra's copy: run
+  `stackra engine fetch` again and report the stop.
+- **Development override.** `STACKRA_ENGINE_BINARY=<absolute path>` runs that binary instead, with a warning on
+  every run, and only at the pinned version.
+- **Doctor** reports the delivered engine (ready, not downloaded yet, or a download that will resume), the app's pin,
+  every other engine it finds on the machine (information: Stackra never runs them, but all engines on a machine share
+  one daemon), and the program holding the daemon's port 9500 when it is not Stackra's engine.
 
 ## Operator bootstrap
 

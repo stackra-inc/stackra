@@ -12,7 +12,7 @@ stackra runway evidence <environment> --target <target> --sha <sha> [--member <m
 | Argument or option | Kind     | Meaning                                                                      |
 | ------------------ | -------- | ---------------------------------------------------------------------------- |
 | `environment`      | argument | The runway environment the job deploys.                                      |
-| `--target`         | option   | The destination target (`cloudflare-workers`, `encore-cloud`, `eas`).        |
+| `--target`         | option   | The destination target (`cloudflare-workers`, `compose`, `eas`).             |
 | `--sha`            | option   | The full commit the job deploys.                                             |
 | `--member`         | option   | The member the job ships; default the whole target.                          |
 | `--repo`           | option   | `owner/repo`; default the root runway's `providers.github`.                  |
@@ -32,7 +32,7 @@ treats any `null` as the owner's to approve, and ignores a file whose commit is 
 | A Workers member whose production settings move traffic in more than one step                  | `true`    | `null`                      |
 | A Workers member whose `wrangler.jsonc` has `migrations` (it ships at 100%)                    | `false`   | `durable-object-migrations` |
 | A Workers member with one step (`public-site`, `internal-tool`, `cache`), or not in production | `false`   | `single-step`               |
-| Another declared target (`encore-cloud`, `eas`, ...)                                           | `false`   | `no-rollout-primitive`      |
+| Another declared target (`compose`, `eas`, ...)                                                | `false`   | `no-rollout-primitive`      |
 | An undeclared target, no `--member` for Workers, or no `wrangler.jsonc` to read                | `null`    | `undeclared`                |
 
 Every Worker steps through `[10, 50, 100]` in production by default; the driver smokes each step and puts the previous
@@ -43,7 +43,7 @@ decides on `rollout` only. `release.strategy` in the root runway is descriptive 
 
 | Target and member                                                                                        | `destructive`                                                                                                         |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| A service target (`encore-cloud`, `aws-ecs`, `compose`, `helm`)                                          | from each shipped service's `.stackra/migration-safety.json`, `services/<member>` or every service without `--member` |
+| A service target (`compose`, `aws-ecs`, `helm`)                                                          | from each shipped service's `.stackra/migration-safety.json`, `services/<member>` or every service without `--member` |
 | A client target (`eas`, `mintlify`, `npm`, `electron-release`)                                           | `false`: it ships no database                                                                                         |
 | A Workers member whose `wrangler.jsonc` has neither `migrations` nor `d1_databases`                      | `false`                                                                                                               |
 | A Workers member with Durable Object migrations or a D1 binding, or no config read; an undeclared target | `null`                                                                                                                |
@@ -87,7 +87,7 @@ the bot when the deploy job is queued, before any of its steps.
 
 ```bash
 stackra runway evidence production --target cloudflare-workers --member docs --sha <sha>
-stackra runway evidence production --target encore-cloud --sha <sha> --previous runway-migrations-production.json
+stackra runway evidence production --target compose --sha <sha> --previous runway-migrations-production.json
 ```
 
 ## See also

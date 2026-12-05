@@ -2,7 +2,7 @@
 # Purpose: pnpm workspace membership plus the version catalogs every member's `catalog:`/`catalog:<name>`
 #          references resolve against. A member's package.json never carries a literal version — it names a
 #          catalog, so one bump here moves the whole repo. `pnpm validate` fails on any other specifier.
-# Scope: every member under apps/*, packages/<category>/<name>, services/*, workers/*.
+# Scope: every member under apps/*, packages/<category>/<name>, services/*, templates/*, workers/*.
 # Owner: release-operations (the owner reviews catalog changes)
 # Secrets: forbidden
 # Changed: stackra-90 (2026-10-28) dropped the catalogs, peer copies and builds only @stackra-pro/ui used (ADR 0461).
@@ -10,6 +10,9 @@ packages:
   - apps/*
   - packages/*/*
   - services/*
+  # Stackra's shell lines (ADR 0441 amendment of 2026-12-04): `templates/console` is `@stackra/stackra-console`, the
+  # `stackra/console@0` line, published with every core release.
+  - templates/*
   # Cloudflare Worker members (ADR 0284): deployed, tier:app.
   - workers/*
 
@@ -27,10 +30,6 @@ verifyDepsBeforeRun: warn
 # Default catalog (`catalog:`): shared by many members, no reason to fork a version per topic.
 catalog:
   "@types/node": 26.6.4
-  # Figentra Flow, pinned for the development workflow commands alone (`fflow start`, `spec`, `task`, `plan`,
-  # `review`, `next`, `gate run`, `land`, `clean`, `status`, `linear`) until @stackra/agents ports them (STA-2941).
-  # The spec gate, the trace and the agent sync are `stackra spec gate`, `stackra spec trace` and `stackra agents sync`.
-  "@figentra-oss/flow": 0.11.0
   # YAML reader for repo-owned config (.agents/models.yaml, .mcp.yaml) read by tools/scripts.
   yaml: 2.9.1
   # HTTP client for tools/scripts' GitHub and Linear calls: an Agent with a 30 s connect timeout (STA-302).
@@ -38,7 +37,8 @@ catalog:
   # Runtime schemas: @stackra/validation, config and money, and the X$ schemas gen emits (ADR 0095).
   zod: 4.6.7
   # encore.dev is not in a catalog: a service pins it as a literal (Encore rewrites catalog: specs), at the reference
-  # version in the root package.json `stackra.encore`; bump that, then `stackra encore:prepare` in each service, and
+  # version in the root package.json `stackra.engine` (`stackra.encore` is the deprecated spelling); bump it with the
+  # CLI's ENGINE_VERSION and its checksums, then `stackra encore:prepare` in each service, and
   # `stackra validate --repository` refuses a mismatch (ADR 0091).
   # Apple Wallet pass signing in @stackra/integrations (stackra-41): PKCS#7 detached signatures over the pass manifest.
   # pkijs 3.x and its asn1js 3.x peer; BSD-3-Clause. Bump the pair together.
@@ -175,7 +175,7 @@ catalogs:
     "@testing-library/react-native": 14.1.0
     jsdom: 30.1.0
     # Code-based routing for the console and every Vite app (no file routing anywhere).
-    react-router: 7.18.4
+    react-router: 7.18.5
     # Animation for @stackra/ui and the playground.
     motion: 12.43.0
     # Free charts of @stackra/ui/react (a dev dependency there, a peer for apps) and the playground. MIT.
@@ -199,7 +199,7 @@ catalogs:
     # Workers runtime for server rendering (ADR 0297); 1.63.0 is the release whose wrangler peer matches catalog:deploy.
     "@cloudflare/vite-plugin": 1.63.0
     # React Router framework mode (ADR 0165, 0297); kept on the react-router version above.
-    "@react-router/dev": 7.18.4
+    "@react-router/dev": 7.18.5
     # Uploads hidden source maps to Sentry; reads SENTRY_AUTH_TOKEN itself.
     "@sentry/vite-plugin": 5.4.1
   # Expo SDK 57 app (apps/mobile). Pins match the first product's mobile app; react stays on 19.2.3 because
@@ -389,26 +389,42 @@ overrides:
   "axios@>=1.0.0 <1.20.0": "1.20.0"
   "body-parser@>=1.0.0 <1.20.9": "1.20.9"
   "body-parser@>=2.0.0 <2.4.0": "2.4.0"
+  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
   "fast-uri@>=3.0.0 <3.1.9": "3.1.9"
-  "fast-xml-parser@>=5.0.0 <5.12.0": "5.12.0"
+  "fast-xml-parser@>=5.0.0 <5.12.1": "5.12.1"
   "fflate@>=0.7.0 <0.7.5": "0.7.5"
   "fflate@>=0.8.0 <0.8.3": "0.8.3"
   "figlet@<1.11.3": "1.11.3"
   "follow-redirects@>=1.16.0 <1.16.2": "1.16.2"
+  # Majors on purpose (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4, 2026-12-01): both are fixed only in glob 14 and
+  # minimatch 11. minimatch 11 compiles a pattern to matcher objects instead of RegExps, and glob 10 to 13 test
+  # `instanceof RegExp` on them, so every glob from 10 up moves to 14 (the same API since glob 9) with minimatch.
+  # The parents are build and install tooling (Expo CLI, npm's arborist under Pulumi, Sentry's and the PWA build
+  # plugins, archiver under testcontainers); they call minimatch(), minimatch.match() and Minimatch#match, which
+  # minimatch 11 keeps. glob 7 and minimatch 3 and 5 sit outside both ranges and stay.
+  "glob@>=10.0.0 <14.0.6": "14.0.6"
+  "minimatch@>=7.4.0 <11.0.8": "11.0.8"
   "js-yaml@>=4.0.0 <4.3.2": "4.3.2"
   # 0.x: the fix ships only in the next minor; the parents (rehype-katex, micromark math) render docs math only.
   "katex@<0.18.2": "0.18.2"
-  "node-forge@<1.4.3": "1.4.3"
+  "node-forge@<1.4.4": "1.4.4"
   "postcss-selector-parser@>=6.0.0 <6.1.5": "6.1.5"
   "qs@>=6.0.0 <6.16.1": "6.16.1"
   "re2js@<2.8.7": "2.8.7"
   # 0.x: the fix ships only in 0.35; the parents (favicons, sharp-ico, Mintlify prebuild, miniflare) use resize/encode.
   "sharp@<0.35.5": "0.35.5"
-  "tar@>=7.0.0 <7.5.21": "7.5.21"
+  "tar@>=7.0.0 <7.5.24": "7.5.24"
+  # tar 8 (nineteen advisories fixed only there) for the one parent that works with it: Uniwind Pro, which every app
+  # installs, unpacks its licensed build in its postinstall with `x({ file, cwd, strip })`, a call tar 8 keeps. The
+  # other tar parents, pacote and node-gyp, pipe Node streams into tar 7's extract; see osv-scanner.toml.
+  "uniwind-pro>tar": "8.0.2"
+  "terser@>=5.0.0 <5.51.3": "5.51.3"
   "undici@>=7.0.0 <7.30.1": "7.30.1"
   # uuid 7 (xcode) has no fixed release of its own; it calls only v4() through the CommonJS entry,
   # which 11.1.1 still ships.
   "uuid@<11.1.1": "11.1.1"
+  "ws@>=7.0.0 <7.5.14": "7.5.14"
+  "ws@>=8.0.0 <8.23.0": "8.23.0"
   "zod@>=4.0.0 <4.6.6": "4.6.6"
   # One ProseMirror model for TipTap (catalog:frontend): @mintlify/cli pins prosemirror-model 1.25.4, and pnpm linked
   # the prosemirror-* packages TipTap's @tiptap/pm brings to that copy while @tiptap/pm took 1.25.12, so splitting and

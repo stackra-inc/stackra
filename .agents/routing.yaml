@@ -188,10 +188,6 @@ tasks:
     executor: claude
     model: sonnet
     agent: infra-engineer
-  spec-draft:
-    executor: claude
-    model: opus
-    agent: spec-writer
   secrets-import:
     executor: claude
     model: sonnet

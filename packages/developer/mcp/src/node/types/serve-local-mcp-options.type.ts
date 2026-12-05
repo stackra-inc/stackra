@@ -1,12 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
- *          root, the stdio streams, the CLI runner and the upstream Encore connection.
+ *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools and
+ *          the agent documents its resources and prompts serve.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); R-29.
+ * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`).
  */
 import type { Readable, Writable } from "node:stream";
+
+import type { AgentDocument } from "@stackra/skills";
 
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
@@ -25,8 +28,8 @@ export type ServeLocalMcpOptions = {
   /** Runs `stackra` commands; defaults to spawning the `stackra` binary in `root`. */
   readonly run?: StackraRunner;
   /**
-   * The local Encore MCP to proxy, `null` for none; defaults to `encore mcp run` for the root runway's
-   * `providers.encore.app`.
+   * The local engine tools server to proxy, `null` for none; defaults to the one `openEncoreMcp` starts in the folder
+   * that holds the app file `stackra gen` wrote, with the id that file names.
    */
   readonly encore?: McpPeer | null;
 
@@ -35,4 +38,10 @@ export type ServeLocalMcpOptions = {
    * handler; one named like a built-in tool replaces it.
    */
   readonly tools?: readonly LocalTool[];
+
+  /**
+   * The agent documents the resources and prompts serve (rules and skills; other kinds are ignored); defaults to the
+   * open conventions `@stackra/skills` ships (`loadSkillSet()`), read on the first resource or prompt request.
+   */
+  readonly skills?: readonly AgentDocument[];
 };

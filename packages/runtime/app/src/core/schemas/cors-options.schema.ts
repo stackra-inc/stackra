@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `CorsOptions`, the shape of `CorsConfig`: the allowed origins (deployment data, from
- *          `STACKRA_CORS_ALLOWED_ORIGINS`), the methods and request headers a preflight allows, credentials and the
- *          preflight cache time. `OriginGuard` shares the origin list.
+ *          `STACKRA_CORS_ALLOWED_ORIGINS`), the methods and request headers a preflight allows, the response headers a
+ *          page may read, credentials and the preflight cache time. `OriginGuard` shares the origin list.
  * Boundary: a shape class; it registers this package's own schema (`CORS_CONFIG_SCHEMA`) when the module loads, so
  *           `buildConfig(CorsConfig)` validates with no generated file. No origin is allowed by default: a
  *           deployment lists its app origins.
@@ -35,8 +35,18 @@ export class CorsOptions extends Schema {
   /** Methods a preflight allows, upper case. */
   allowedMethods: string[] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"];
 
-  /** Request headers a preflight allows, lower case; keep `CsrfConfig.headerName` here. */
-  allowedHeaders: string[] = ["content-type", "authorization", "x-stackra-csrf"];
+  /**
+   * Request headers a preflight allows, lower case; keep `CsrfConfig.headerName` here. `x-scope-path` lets a console
+   * on another origin choose its scope; it is safe to allow, since the scope step accepts it only inside the caller's
+   * grants and refuses it otherwise (STA-3274).
+   */
+  allowedHeaders: string[] = ["content-type", "authorization", "x-stackra-csrf", "x-scope-path"];
+
+  /**
+   * Response headers a page on an allowed origin may read (`Access-Control-Expose-Headers`), lower case:
+   * `stackra-scope`, the scope a served call ran in (STA-3274).
+   */
+  exposedHeaders: string[] = ["stackra-scope"];
 
   /** Let the BFF cookie travel (`Access-Control-Allow-Credentials: true`). */
   allowCredentials = true;

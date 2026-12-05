@@ -4,7 +4,14 @@
  *          member schemas require only `version` 3 and `environments` and close their top level; and the derivation
  *          equals the shipped `schema/<kind>.json` (a byte copy of `tools/schemas/runway-<kind>.schema.json`, checked
  *          by `pnpm validate`) once both are normalised, so a zod change the canonical file does not make fails here.
- * Boundary: test only; reads the shipped files. Byte equality is out of reach: `z.toJSONSchema` cannot write the
+ *          The template's files are covered too (plan items A42 and A55): its three shipped root runways and its
+ *          minimal service runway pass the check every loader makes; the one-line `hosting` preset lists exactly the
+ *          presets Runway has (`HostingPreset`, no destination without a driver plan), and a short root that selects
+ *          one passes while an unknown preset is refused. The engine block (`providers.encore`) is removed in 0.34.0
+ *          (owner: "hard remove now"): the schemas list it only as refused (`"not": {}`), and a root that holds it, empty or filled, is refused
+ *          with one specific issue (`runway_engine_block_removed`); the template's roots pass once it is deleted. A
+ *          root that writes every default out passes too.
+ * Boundary: test only; reads the shipped files and the template fixtures beside it (its files at 20a177a). Byte equality is out of reach: `z.toJSONSchema` cannot write the
  *           keywords `NOT_FROM_ZOD` lists, and it spells a few equal schemas differently (`normalise`).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0296 (enforcement); ADR 0284 (the static Worker serves them).
@@ -14,7 +21,15 @@ import { readFileSync } from "node:fs";
 import { Enum } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
+import { parse } from "yaml";
+
+import { HostingPreset } from "#core/enums/hosting-preset.enum";
 import { RunwayKind } from "#core/enums/runway-kind.enum";
+import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
+import { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
+import { withoutEngineBlock } from "#core/functions/__tests__/fixtures/without-engine-block.fixture";
+import { parseRunway } from "#core/functions/parse-runway.function";
+import { resolveRootRunway } from "#core/functions/resolve-root-runway.function";
 import { runwayJsonSchema } from "#core/functions/runway-json-schema.function";
 
 /** The canonical keywords `z.toJSONSchema` cannot write, each with the reason; dropped before the comparison. */
@@ -24,6 +39,10 @@ const NOT_FROM_ZOD = new Map([
     "annotation: the canonical file is the one home of the editor text, a .meta() copy would drift",
   ],
   ["examples", "annotation, as description"],
+  [
+    "default",
+    "annotation: the canonical file carries RUNWAY_DEFAULTS (environments, hosting); the loader applies them, and a .default() would fill them twice",
+  ],
   ["$comment", "annotation, as description"],
   [
     "if",
@@ -95,6 +114,21 @@ function normalise(node: unknown, root: unknown): unknown {
   return out;
 }
 
+/** A template fixture beside this test, without the engine block, parsed. */
+const templateFixture = (name: string): unknown =>
+  parse(
+    withoutEngineBlock(
+      readFileSync(new URL(`./fixtures/${name}.fixture.yaml`, import.meta.url), "utf8"),
+    ),
+  );
+
+/** The provider keys a root schema lists. */
+const providerKeys = (schema: Record<string, unknown>): string[] =>
+  Object.keys(
+    (schema["properties"] as Record<string, { properties?: object }>)["providers"]?.properties ??
+      {},
+  );
+
 /** The shipped schema file of `kind`. */
 function shipped(kind: RunwayKind): Record<string, unknown> {
   return JSON.parse(
@@ -141,5 +175,98 @@ describe("runwayJsonSchema", () => {
       .join("");
 
     for (const keyword of NOT_FROM_ZOD.keys()) expect(text).toContain(`"${keyword}":`);
+  });
+
+  it("passes the template's shipped runway files once the removed engine block is deleted", () => {
+    for (const name of [
+      "template-root-runway",
+      "template-internal-root-runway",
+      "template-minimal-root-runway",
+    ])
+      expect(() =>
+        parseRunway(RunwayKind.Root, resolveRootRunway(templateFixture(name)).value, name),
+      ).not.toThrow();
+    expect(
+      parseRunway(
+        RunwayKind.Service,
+        templateFixture("template-service-runway"),
+        "services/example",
+      ),
+    ).toEqual({ version: 3, environments: {} });
+  });
+
+  it("lists exactly Runway's hosting presets, and accepts one line that selects one", () => {
+    const hosting = (shipped(RunwayKind.Root)["properties"] as Record<string, { enum?: unknown }>)[
+      "hosting"
+    ];
+    expect(hosting?.enum).toEqual(Enum.values(HostingPreset));
+    const short = { version: 3, project: "shop", hosting: "compose", environments: {} };
+    expect(parseRunway(RunwayKind.Root, resolveRootRunway(short).value)).toMatchObject({
+      hosting: "compose",
+    });
+    // The engine's cloud is no preset (0.34.0): not offered, so refused here.
+    expect(() =>
+      parseRunway(RunwayKind.Root, resolveRootRunway({ ...short, hosting: "encore-cloud" }).value),
+    ).toThrow(RunwayInvalidError);
+    expect(() =>
+      parseRunway(RunwayKind.Root, resolveRootRunway({ ...short, hosting: "aws-ecs" }).value),
+    ).toThrow(RunwayInvalidError);
+  });
+
+  it("publishes the engine block as refused, and refuses a root that holds one with the specific issue", () => {
+    // Published as a refusal (`"not": {}`), so an editor flags the block; never as another vendor's open object.
+    const published = (
+      shipped(RunwayKind.Root)["properties"] as Record<
+        string,
+        { properties?: Record<string, unknown> }
+      >
+    )["providers"]?.properties?.["encore"];
+    expect(published).toMatchObject({ not: {} });
+    expect(JSON.stringify(published)).not.toMatch(/app|awsAccountId/);
+    expect(providerKeys(runwayJsonSchema(RunwayKind.Root))).toContain("aws");
+    for (const block of [{ app: "" }, { app: "acme-platform" }, {}, null]) {
+      const legacy = {
+        version: 3,
+        project: "shop",
+        providers: { encore: block },
+        environments: { dev: {} },
+      };
+      let caught: unknown;
+      try {
+        parseRunway(RunwayKind.Root, resolveRootRunway(legacy).value, "runway.yaml");
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(RunwayInvalidError);
+      const issues = (caught as RunwayInvalidError).issues;
+      // One specific issue, not an "unknown vendor" pass nor a generic unknown-key error.
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toEqual({
+        path: "providers.encore",
+        message: ENGINE_BLOCK_REMOVED.message,
+      });
+      expect(issues[0]?.message).toContain("runway_engine_block_removed");
+      expect(issues[0]?.message).toContain("removed in Stackra 0.34.0");
+    }
+    // The template's minimal root, as it ships until its pin moves, is refused the same way.
+    const minimal = parse(
+      readFileSync(
+        new URL("./fixtures/template-minimal-root-runway.fixture.yaml", import.meta.url),
+        "utf8",
+      ),
+    ) as unknown;
+    expect(() => parseRunway(RunwayKind.Root, resolveRootRunway(minimal).value)).toThrow(
+      /runway_engine_block_removed/,
+    );
+  });
+
+  it("passes a root that writes every default out", () => {
+    const written = parse(
+      readFileSync(
+        new URL("./fixtures/written-defaults-root-runway.fixture.yaml", import.meta.url),
+        "utf8",
+      ),
+    ) as unknown;
+    expect(() => parseRunway(RunwayKind.Root, resolveRootRunway(written).value)).not.toThrow();
   });
 });

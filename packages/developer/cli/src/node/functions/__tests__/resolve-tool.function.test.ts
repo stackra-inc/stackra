@@ -3,19 +3,29 @@
  * Purpose: unit tests of `resolveTool`: the tool per task, layout and target, the generated `.stackra/` config passed
  *          when it exists, Mintlify in `.stackra/site/` for a docs app with `docs.config.ts` (STA-1316), React Router
  *          there once gen assembled a Fumadocs site and its dependencies are installed (STA-2026), and the
- *          refusals (unknown target or tier as usage errors, no tool as a plain error).
+ *          refusals (unknown target or tier as usage errors, no tool as a plain error); a service's `dev` runs the
+ *          delivered engine from the user cache with telemetry off, and refuses an empty cache (V6, loop 1 step 8). It
+ *          never opens the runtime's dashboard (`--browser=never`), serves on the dev facts' gateway port so a lane
+ *          above 0 gets its shifted port, carries the label and banner filter of the service runtime, and its refusal
+ *          names neither the runtime nor its generated folder (plan item A48).
  * Boundary: test only; writes throwaway members in the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0295 (decisions 2 and 5); ADR 0182; ADR 0284.
+ * Governing contract: ADR 0022 (test placement); ADR 0295 (decisions 2 and 5); ADR 0182; ADR 0284; ADR 0296
+ *                     (decision 1); plan item A48 (2026-12-04 amendment, steps A to C).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
+
+import { ENGINE_CACHE_FILES } from "#node/engine/constants/engine-cache-files.constant";
+import { enginePlace } from "#node/engine/functions/engine-place.function";
 
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { resolveTool } from "#node/functions/resolve-tool.function";
+import { runtimeBannerFilter } from "#node/functions/runtime-banner-filter.function";
 import type { Member } from "#node/types/member.type";
 
 let root: string;
@@ -25,6 +35,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -165,14 +176,72 @@ describe("resolveTool", () => {
     ]);
   });
 
-  it("runs a service's generated Encore app in the member root, and refuses before gen wrote it", () => {
-    expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra-encore/);
+  it("runs a service's generated app in the member root with the delivered engine, and refuses before gen wrote it", () => {
+    expect(() => resolveTool("dev", member("service"), {})).toThrow(/run `stackra gen` first/);
+    // The refusal names neither the runtime's vendor nor the generated folder, whose name is the vendor's.
+    expect(() => resolveTool("dev", member("service"), {})).not.toThrow(/encore/i);
     mkdirSync(join(root, "stackra-encore"), { recursive: true });
+    // One engine path (V6): the pinned, delivered copy from the user cache, never a program on PATH, telemetry off.
+    vi.stubEnv("STACKRA_ENGINE_BINARY", undefined);
+    vi.stubEnv("STACKRA_ENGINE_CACHE", join(root, "cache"));
+    expect(() => resolveTool("dev", member("service"), {})).toThrow(/stackra engine fetch/);
+    const place = enginePlace();
+    const binary = join(place.dir, ENGINE_CACHE_FILES.binary);
+    mkdirSync(dirname(binary), { recursive: true });
+    writeFileSync(binary, "");
+    writeFileSync(
+      join(place.dir, ENGINE_CACHE_FILES.record),
+      // The binary is empty here, so its recorded hash is the SHA-256 of no bytes.
+      JSON.stringify({
+        version: place.version,
+        target: place.target,
+        sha256: place.sha256,
+        binarySha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      }),
+    );
     expect(resolveTool("dev", member("service"), {})).toEqual({
-      command: "encore",
-      args: ["run"],
+      command: binary,
+      // Never the runtime's dashboard in a browser on start (its default, `auto`, opens it).
+      args: ["run", "--browser=never"],
       cwd: root,
+      env: { DISABLE_ENCORE_TELEMETRY: "1" },
+      label: "the service runtime",
+      filter: runtimeBannerFilter,
     });
+  });
+
+  it("serves a service on the dev facts' gateway port, so a lane above 0 gets its shifted port", () => {
+    const workspace = root;
+    writeFileSync(join(workspace, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    const service = join(workspace, "services", "orders");
+    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    mkdirSync(join(workspace, ".stackra", "dev"), { recursive: true });
+    // The engine is the delivered one (V6); an absolute override stands in for the cache, so only the arguments count.
+    vi.stubEnv("STACKRA_ENGINE_BINARY", "/opt/engine/bin/engine");
+    // What `writeDevFacts(root, 1)` writes for a gateway on 4000 with `portStep: 10`.
+    writeFileSync(
+      join(workspace, ".stackra", "dev", "ports.json"),
+      JSON.stringify({
+        version: 1,
+        environment: "dev",
+        lane: 1,
+        infra: { gateway: { port: 4010 } },
+      }),
+    );
+    expect(resolveTool("dev", { root: service, layout: "service", targets: [] }, {}).args).toEqual([
+      "run",
+      "--browser=never",
+      "--port=4010",
+    ]);
+    // Facts without a gateway leave the runtime's own default.
+    writeFileSync(
+      join(workspace, ".stackra", "dev", "ports.json"),
+      '{ "version": 1, "infra": {} }',
+    );
+    expect(resolveTool("dev", { root: service, layout: "service", targets: [] }, {}).args).toEqual([
+      "run",
+      "--browser=never",
+    ]);
   });
 
   it("serves a docs app not yet swept with Mintlify from src and refuses its other tasks", () => {

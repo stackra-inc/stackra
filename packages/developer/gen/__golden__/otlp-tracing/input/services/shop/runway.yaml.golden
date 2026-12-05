@@ -1,0 +1,7 @@
+# The shop asks for tracing in production only (A8): runway names the collector there; dev names none, so dev sends
+# nothing. The collector is the self-hosted one Runway provisions; this placeholder host is fixture data only.
+environments:
+  production:
+    config:
+      logger.otlp:
+        endpoint: https://collector.production.example.test

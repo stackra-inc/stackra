@@ -17,8 +17,8 @@ import {
   CorsConfig,
   corsHeaders,
   HttpConfig,
-  type KeyCallOptions,
   nodeBodyStream,
+  type ServedCallOptions,
   serveGuardedCall,
   VisitorConfig,
   VisitorIdentityService,
@@ -71,7 +71,7 @@ interface Call {
     input: unknown,
     actor: Actor,
     request: Request,
-    call: KeyCallOptions | undefined,
+    call: ServedCallOptions | undefined,
   ) => Promise<unknown>;
 }
 
@@ -103,6 +103,8 @@ export async function answerCall(req: IncomingMessage, resp: ServerResponse, cal
       guard: (guarded) => app.handlers.guard(guarded, container),
       authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),
       visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
+      // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).
+      container,
       execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),
     }),
   );
