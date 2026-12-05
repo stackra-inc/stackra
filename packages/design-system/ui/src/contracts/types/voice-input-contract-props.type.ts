@@ -1,10 +1,14 @@
 /**
  * Stackra file contract:
  * Purpose: `VoiceInputContractProps`, the props every runtime's `VoiceInput` takes: the recorder driving it, what to
- *          do with a recording, the button's name and look.
- * Boundary: types only.
+ *          do with a recording, the button's name and look, and the listening state as a controlled prop with the
+ *          words heard so far.
+ * Boundary: types only. Listening is controlled the way the kit's open state is (`isOpen` and `onOpenChange`):
+ *           `isListening` with `onListeningChange`. There is no `defaultListening`, since an uncontrolled VoiceInput
+ *           listens only after a press asks for the microphone.
  * Runtime: isomorphic
- * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371 (wave D, owner approval 2026-10-30).
+ * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371 (wave D, owner approval 2026-10-30);
+ *          STA-3211 (controlled listening).
  */
 import type { Size } from "#contracts/enums/size.enum";
 import type { VoiceInputState } from "#contracts/enums/voice-input-state.enum";
@@ -30,4 +34,21 @@ export interface VoiceInputContractProps {
   readonly isDisabled?: boolean | undefined;
   /** The button's size. Defaults to `md`. */
   readonly size?: Size | undefined;
+  /**
+   * Whether it is listening, for a controlled VoiceInput; pair it with `onListeningChange`. While it is set, the
+   * drawn state comes from this prop alone (listening, or idle) and the recorder is never started: a press, or Escape
+   * on web, only asks through `onListeningChange`, and `onRecord` and `onStateChange` stay quiet. So a page, a review
+   * or a test draws the listening state without a microphone, and an app with its own speech service drives it.
+   */
+  readonly isListening?: boolean | undefined;
+  /**
+   * Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press
+   * asking; uncontrolled, it reports each time the recorder starts or stops listening.
+   */
+  readonly onListeningChange?: ((isListening: boolean) => void) | undefined;
+  /**
+   * The words heard so far, such as a live transcript, shown beside the status while listening. Drawn outside the
+   * announced status, so a screen reader is not read each new word, and in the reading direction of its own text.
+   */
+  readonly heard?: string | undefined;
 }

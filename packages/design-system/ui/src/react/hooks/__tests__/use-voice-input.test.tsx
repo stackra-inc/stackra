@@ -4,10 +4,12 @@
  *          level through; a second press stops, hands the recording to `onRecord` and goes back to idle (or to error
  *          when the app's handler fails); a refused microphone is `denied` and any other failure is `error`; a press
  *          or `cancel` while asking drops the request and a late grant is cancelled; presses while processing are
- *          ignored; the recorder is cancelled on unmount; each state is reported once.
+ *          ignored; the recorder is cancelled on unmount; each state is reported once. Controlled (`isListening`
+ *          given), the state follows the prop, presses and `cancel` only ask through `onListeningChange`, and the
+ *          recorder is never started; uncontrolled, `onListeningChange` hears each start and stop of listening.
  * Boundary: the hook through `renderHook` in jsdom, over a recorder stand-in whose start and stop the test settles.
  * Runtime: browser
- * Governing contract: ADR 0022 (test placement); STA-1371.
+ * Governing contract: ADR 0022 (test placement); STA-1371; STA-3211.
  */
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
@@ -144,5 +146,44 @@ describe("useVoiceInput (web)", () => {
     const { unmount } = renderHook(() => useVoiceInput(mic.recorder));
     unmount();
     expect(mic.recorder.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows isListening when controlled and only asks the app (STA-3211)", () => {
+    const mic = manualRecorder();
+    const onListeningChange = vi.fn();
+    const onStateChange = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ isListening }: { isListening: boolean }) =>
+        useVoiceInput(mic.recorder, undefined, onStateChange, { isListening, onListeningChange }),
+      { initialProps: { isListening: true } },
+    );
+    expect(result.current.state).toBe("listening");
+    act(() => result.current.press());
+    act(() => result.current.cancel());
+    expect(onListeningChange.mock.calls).toEqual([[false], [false]]);
+    expect(result.current.state).toBe("listening");
+    rerender({ isListening: false });
+    expect(result.current.state).toBe("idle");
+    act(() => result.current.press());
+    expect(onListeningChange).toHaveBeenLastCalledWith(true);
+    // Cancel asks nothing while not listening.
+    act(() => result.current.cancel());
+    expect(onListeningChange).toHaveBeenCalledTimes(3);
+    expect(mic.recorder.start).not.toHaveBeenCalled();
+    expect(onStateChange).not.toHaveBeenCalled();
+  });
+
+  it("tells onListeningChange each start and stop when uncontrolled (STA-3211)", async () => {
+    const mic = manualRecorder();
+    const onListeningChange = vi.fn();
+    const { result } = renderHook(() =>
+      useVoiceInput(mic.recorder, undefined, undefined, { onListeningChange }),
+    );
+    act(() => result.current.press());
+    expect(onListeningChange).not.toHaveBeenCalled();
+    await mic.grant();
+    expect(onListeningChange.mock.calls).toEqual([[true]]);
+    act(() => result.current.cancel());
+    expect(onListeningChange.mock.calls).toEqual([[true], [false]]);
   });
 });

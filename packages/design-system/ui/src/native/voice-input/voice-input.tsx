@@ -3,13 +3,17 @@
  * Purpose: the native `VoiceInput`: a microphone button that records through a `VoiceRecorderPort` (the mock driver
  *          unless one is passed: no native audio driver is chosen yet), five level bars while listening, and a status
  *          line: idle, waiting for the microphone, listening, processing, denied or failed. Press to start and to stop.
+ *          With `isListening` it is controlled: the listening state is drawn from the prop and a press asks the app
+ *          through `onListeningChange`; `heard` shows the words heard so far while listening.
  * Boundary: the behaviour is `useVoiceInput`; this draws it. The button reports `checked` while listening and is named
  *           for what a press does; each state change is announced (`announceForAccessibility`, and a polite live
  *           region on Android). The bars are hidden from assistive technology and change height without animating;
- *           under reduced motion they give way to the level as a still number.
+ *           under reduced motion they give way to the level as a still number. The words heard are plain text with
+ *           no live region (a transcript read word by word would drown the screen reader); React Native lays each
+ *           line out in its own text's direction, so Arabic words read right to left.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 2.3.3, 4.1.2, 4.1.3; STA-1371 (wave D, owner approval
- *          2026-10-30).
+ *          2026-10-30); STA-3211 (controlled listening).
  */
 import { Mic, Square } from "@stackra/icons/native/lucide-icons";
 import { useEffect, useMemo, type ReactElement } from "react";
@@ -48,11 +52,17 @@ export function VoiceInput({
   isStatusVisible = true,
   isDisabled = false,
   size = "md",
+  isListening: listening,
+  onListeningChange,
+  heard,
   className,
 }: VoiceInputProps): ReactElement {
   const t = useUiText();
   const driver = useMemo(() => recorder ?? createMockVoiceRecorder(), [recorder]);
-  const { state, level, isCancelled, press } = useVoiceInput(driver, onRecord, onStateChange);
+  const { state, level, isCancelled, press } = useVoiceInput(driver, onRecord, onStateChange, {
+    isListening: listening,
+    onListeningChange,
+  });
   const isReduced = useReducedMotion();
   const isListening = state === "listening";
   const isTrouble = state === "denied" || state === "error";
@@ -106,6 +116,11 @@ export function VoiceInput({
           accessibilityLiveRegion="polite"
         >
           {status}
+        </Text>
+      ) : null}
+      {isListening && heard ? (
+        <Text type="small" className="min-w-0 flex-1">
+          {heard}
         </Text>
       ) : null}
     </View>

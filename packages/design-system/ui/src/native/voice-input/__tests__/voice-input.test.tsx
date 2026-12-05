@@ -2,10 +2,12 @@
  * Stackra file contract:
  * Purpose: proves the native VoiceInput records through the mock driver by default, marks its button `checked` and
  *          names it for the next press, draws five bars (or the level as a number under reduced motion) while
- *          listening, announces each state, and hands the recording to `onRecord`.
+ *          listening, announces each state, and hands the recording to `onRecord`. Controlled by `isListening`, it
+ *          draws the listening state and the words heard from its props alone and a press asks the app through
+ *          `onListeningChange`, never touching the recorder.
  * Boundary: React Native, reanimated, the icons and the house children are recording stand-ins rendering plain DOM.
  * Runtime: node
- * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371 (wave D).
+ * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371 (wave D); STA-3211.
  */
 // @vitest-environment jsdom
 import { act, render } from "@testing-library/react";
@@ -37,7 +39,12 @@ vi.mock("#native/icon-button/icon-button", () => ({
 vi.mock("#native/text/text", async () => {
   const { createElement } = await import("react");
   return {
-    Text: (props: Record<string, unknown>) => createElement("span", {}, props["children"] as never),
+    Text: (props: Record<string, unknown>) =>
+      createElement(
+        "span",
+        { "data-live": props["accessibilityLiveRegion"] ?? "off" },
+        props["children"] as never,
+      ),
   };
 });
 
@@ -87,5 +94,41 @@ describe("VoiceInput (native)", () => {
     await press();
     act(() => vi.advanceTimersByTime(400));
     expect(container.textContent).toMatch(/\d+%/);
+  });
+
+  it("draws listening from isListening and asks the app on a press (STA-3211)", async () => {
+    const onListeningChange = vi.fn();
+    const recorder = {
+      state: "idle" as const,
+      start: vi.fn(() => Promise.resolve()),
+      stop: vi.fn(),
+      cancel: vi.fn(),
+    };
+    const { container, getByText, rerender } = render(
+      <VoiceInput
+        recorder={recorder}
+        isListening
+        heard="احجز غرفة الاجتماعات"
+        onListeningChange={onListeningChange}
+      />,
+    );
+    expect(button()).toMatchObject({
+      label: "Stop recording",
+      accessibilityState: { checked: true },
+    });
+    expect(getByText("Listening…")).toBeTruthy();
+    expect(container.querySelectorAll("[data-view] [data-view] [data-view]")).toHaveLength(5);
+    // The words heard are not in the live region, so each new word is not read aloud.
+    expect(getByText("احجز غرفة الاجتماعات").getAttribute("data-live")).toBe("off");
+    await press();
+    expect(onListeningChange).toHaveBeenCalledWith(false);
+    expect(button()["label"]).toBe("Stop recording");
+    rerender(
+      <VoiceInput recorder={recorder} isListening={false} onListeningChange={onListeningChange} />,
+    );
+    expect(button()["label"]).toBe("Start recording");
+    await press();
+    expect(onListeningChange).toHaveBeenLastCalledWith(true);
+    expect(recorder.start).not.toHaveBeenCalled();
   });
 });

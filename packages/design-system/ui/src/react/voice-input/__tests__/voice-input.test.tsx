@@ -2,10 +2,12 @@
  * Stackra file contract:
  * Purpose: proves the web VoiceInput starts and stops a recorder from its toggle (`aria-pressed`, named for the next
  *          press), shows the level while listening, announces each state, waits in "Processing" while `onRecord`
- *          runs, cancels on Escape, and says when the microphone is refused.
+ *          runs, cancels on Escape, and says when the microphone is refused. Controlled by `isListening`, it draws
+ *          the listening state and the words heard from its props alone, never touching the recorder, and a press
+ *          asks the app through `onListeningChange`; uncontrolled, it reports each start and stop the same way.
  * Boundary: jsdom with real HeroUI; the recorder is the mock driver.
  * Runtime: browser
- * Governing contract: ADR 0022 (test placement); WCAG 2.2 SC 4.1.2, 4.1.3; STA-1371 (wave D).
+ * Governing contract: ADR 0022 (test placement); WCAG 2.2 SC 4.1.2, 4.1.3; STA-1371 (wave D); STA-3211.
  */
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -75,5 +77,66 @@ describe("VoiceInput (web)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dictate a reply" }));
     await settle();
     expect(screen.getByRole("status").textContent).toContain("Microphone access is blocked");
+  });
+
+  it("draws listening from isListening without touching the recorder (STA-3211)", () => {
+    const recorder = createMockVoiceRecorder();
+    const start = vi.spyOn(recorder, "start");
+    const onListeningChange = vi.fn();
+    const { container, rerender } = render(
+      <VoiceInput
+        recorder={recorder}
+        isListening
+        heard="احجز غرفة الاجتماعات"
+        onListeningChange={onListeningChange}
+      />,
+    );
+    const stop = screen.getByRole("button", { name: "Stop recording" });
+    expect(stop.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status").textContent).toContain("Listening…");
+    expect(container.querySelectorAll("[data-slot=voice-level] > span")).toHaveLength(5);
+    // The words heard sit outside the live status, so a screen reader is not read each word, and take their own
+    // direction from their text.
+    const heard = container.querySelector("[data-slot=voice-heard]");
+    expect(heard?.textContent).toBe("احجز غرفة الاجتماعات");
+    expect(heard?.getAttribute("dir")).toBe("auto");
+    expect(screen.getByRole("status").textContent).not.toContain("احجز");
+    // A press asks the app; the drawn state waits for the prop.
+    fireEvent.click(stop);
+    expect(onListeningChange).toHaveBeenCalledWith(false);
+    expect(screen.getByRole("button", { name: "Stop recording" })).toBeTruthy();
+    // Escape asks to stop too.
+    fireEvent.keyDown(stop, { key: "Escape" });
+    expect(onListeningChange).toHaveBeenLastCalledWith(false);
+    rerender(<VoiceInput recorder={recorder} isListening={false} heard="احجز" />);
+    expect(
+      screen.getByRole("button", { name: "Start recording" }).getAttribute("aria-pressed"),
+    ).toBe("false");
+    expect(container.querySelector("[data-slot=voice-heard]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("asks to start from a controlled press and reports uncontrolled starts and stops (STA-3211)", async () => {
+    const onListeningChange = vi.fn();
+    const { unmount } = render(
+      <VoiceInput
+        recorder={createMockVoiceRecorder()}
+        isListening={false}
+        onListeningChange={onListeningChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    expect(onListeningChange).toHaveBeenCalledWith(true);
+    unmount();
+    onListeningChange.mockClear();
+    render(
+      <VoiceInput recorder={createMockVoiceRecorder()} onListeningChange={onListeningChange} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
+    await settle();
+    expect(onListeningChange.mock.calls).toEqual([[true], [false]]);
   });
 });
