@@ -45,6 +45,19 @@ describe("readComposeContext", () => {
     expect(context.facts.services).toEqual(["catalogue", "channels"]);
   });
 
+  it("gives each usual environment its own default port when the runway names none", () => {
+    const root = composeRepository();
+    writeFileSync(
+      join(root, "runway.yaml"),
+      "version: 3\nproject: compose-proof\nhosting: compose\nenvironments:\n  production: {}\n  staging: {}\n  preview: {}\n  qa:\n    destinations:\n      services: compose\n",
+    );
+    expect(
+      ["production", "staging", "preview", "qa"].map(
+        (environment) => readComposeContext(root, environment).hostPort,
+      ),
+    ).toEqual([8080, 8180, 8280, 8380]);
+  });
+
   it("refuses a missing environment, a missing build folder and invalid facts", () => {
     expect(() => readComposeContext(composeRepository(), "qa")).toThrow(/has no environment qa/);
     expect(() => readComposeContext(composeRepository({ facts: false }), "production")).toThrow(
@@ -73,6 +86,10 @@ describe("composeRender", () => {
       plan.rolesSql,
     );
     expect(readFileSync(join(root, ".stackra/deploy/.gitignore"), "utf8")).toContain("\n*\n");
+    // The repository's .dockerignore keeps the folder out of any build context, added once.
+    composeRender(readComposeContext(root, "production"));
+    const dockerignore = readFileSync(join(root, ".dockerignore"), "utf8");
+    expect(dockerignore.match(/^\.stackra\/deploy\/$/gm)).toHaveLength(1);
   });
 
   it("pins a given image over the record, and refuses with no image at all", () => {

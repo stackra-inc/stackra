@@ -45,6 +45,10 @@ const folderOf = (root: string, environment: string): string =>
 const healthy = (compose: string | Error = "") =>
   fakeDocker([
     [/^inspect /, "exited 1"],
+    [
+      /^-c docker logs .*-closed 2>&1$/,
+      "Error: failed to resolve password: environment variable not found",
+    ],
     [/^exec /, '200 {"status":"ok"}'],
     [/^compose .* up /, compose],
     [/^compose .* ps /, "app Up 5 seconds (healthy)\nmigrate Exited (0) 6 seconds ago\n"],
@@ -129,6 +133,41 @@ describe("composeUp records and pins", () => {
       composeUp(readComposeContext(root, "production"), { run: docker.run, log: () => undefined }),
     ).rejects.toThrow(/written by Postgres 15 .* would start Postgres 16/);
     expect(docker.calls).toEqual([]);
+  });
+
+  it("refuses a Postgres image whose tag names no major, and data with no record of what wrote it", async () => {
+    const root = ready();
+    const folder = folderOf(root, "production");
+    const runway = join(root, "runway.yaml");
+    writeFileSync(runway, readFileSync(runway, "utf8").replace(/postgres:16-alpine@/, "postgres@"));
+    await expect(
+      composeUp(readComposeContext(root, "production"), {
+        run: healthy().run,
+        log: () => undefined,
+      }),
+    ).rejects.toThrow(/names no major version in its tag/);
+    // The data volume is there, but its record is not: up will not guess which major wrote it.
+    const withVolume = fakeDocker([[/^volume ls /, "compose-proof-staging_postgres-data\n"]]);
+    await expect(
+      composeUp(readComposeContext(root, "staging"), { run: withVolume.run, log: () => undefined }),
+    ).rejects.toThrow(/holds staging's data but state\.json is gone/);
+    expect(existsSync(join(folder, "state.json"))).toBe(false);
+  });
+
+  it("forgets the Postgres record when down removes the data", async () => {
+    const root = ready();
+    await composeUp(readComposeContext(root, "production"), {
+      run: healthy().run,
+      log: () => undefined,
+    });
+    const state = join(folderOf(root, "production"), "state.json");
+    expect(existsSync(state)).toBe(true);
+    await composeDown(readComposeContext(root, "production"), {
+      run: fakeDocker().run,
+      log: () => undefined,
+      volumes: true,
+    });
+    expect(existsSync(state)).toBe(false);
   });
 
   it("keeps an image pinned with render --image for up and its smoke", async () => {
