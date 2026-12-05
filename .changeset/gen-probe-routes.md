@@ -2,6 +2,7 @@
 "@stackra/gen": minor
 "@stackra/runway": minor
 "@stackra/app": minor
+"@stackra/cli": patch
 ---
 
 Every created app now answers the runtime's health probes. `stackra gen` writes `GET /healthz` and `GET /readyz` as
@@ -18,9 +19,12 @@ member (`probe_service_unknown`) or that two host apps share (`probe_service_amb
 
 `@stackra/app`: `/readyz` now answers a bare `{"status":"ready"}` (200) or `{"status":"not_ready"}` (503) and no
 longer names each dependency in the public body; the down checks' names are reported to the `ErrorReporter` as the
-new `NotReadyError`. The checks run single-flight and a round is reused for `READINESS_CACHE_MS` (2 seconds), so a
+new `NotReadyError`, once each time the set of down checks changes. The checks run single-flight and a round is reused for `READINESS_CACHE_MS` (2 seconds), so a
 caller looping the public route cannot multiply load on the dependencies. `ProbeAnswer.body` is typed to those status
 words.
+
+`@stackra/cli`: `stackra validate`'s `any` count no longer reads `.cache` folders or symbolic links, so a dangling
+link a test leaves under a gitignored cache cannot crash it.
 
 Also: the gen test of a member inside an existing app writes its workspaces inside its own per-run folder and removes
 them, so a `stackra validate` after the tests no longer trips on the dangling link one case leaves, and two runs on one
