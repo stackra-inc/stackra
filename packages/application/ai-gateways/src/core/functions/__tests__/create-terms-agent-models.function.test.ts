@@ -61,6 +61,10 @@ describe(termsFactsOf, () => {
     expect(factsOf(ADULT, { mode: "strict", unknownAgeIsMinor: false }).minor).toBe(true);
   });
 
+  it("judges a child acting for an adult as a minor: a minor anywhere in the chain wins", () => {
+    expect(factsOf({ ...CHILD, onBehalfOf: ADULT } as Actor).minor).toBe(true);
+  });
+
   it("judges the child at the origin of a two-link chain, and a chain ending at a service as unknown", () => {
     const outer = { kind: "agent", id: "agt_9", onBehalfOf: AGENT } as Actor;
     expect(factsOf(outer).minor).toBe(true);

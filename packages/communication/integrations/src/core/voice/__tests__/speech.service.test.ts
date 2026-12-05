@@ -224,6 +224,14 @@ class Policy extends SpeechPolicySource {
   }
 }
 
+/** A policy whose identity knows the child as a minor and everyone else as an adult. */
+class ChildPolicy extends Policy {
+  override async minorStatus(person: Actor): Promise<boolean | undefined> {
+    this.asked.push(person);
+    return person.id === CHILD.id;
+  }
+}
+
 /** A `SpeechService` over the given stand-ins, inside a call made by `actor` (an adult user unless given). */
 function speechOf(
   store: ConnectionStore,
@@ -441,6 +449,16 @@ describe("SpeechService", () => {
       CloudSpeechRefusedError,
     );
     expect(policy.asked).toEqual([]);
+  });
+
+  it("judges a child acting for an adult as a minor: a minor anywhere in the chain wins", async () => {
+    const { meter } = recordingMeter();
+    const policy = new ChildPolicy();
+    const childForAdult: Actor = { ...CHILD, onBehalfOf: ADULT };
+    const service = speechOf(storeWith(), new Regions(), meter, policy, childForAdult);
+    await expect(servedBy(service, { drivers: DRIVERS, usage })).rejects.toBeInstanceOf(
+      CloudSpeechRefusedError,
+    );
   });
 
   it("reads the actor from the verified call only: outside a call it is an unknown age (F-M1)", async () => {

@@ -473,6 +473,10 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
   about the person it returns; no person is an unknown age, a minor whenever `unknownAgeIsMinor` is set. This replaces
   the phase 3 amendment's `actor.onBehalfOf ?? actor` for speech, which judged only the first link (an agent acting
   through another agent for a child was an unknown age, not the child). Other subsystems' subject rules are unchanged.
+  Identity is asked about every user in the chain (`judgedPeopleOf`) and read with the strictest rule
+  (`judgedMinorStatus`): a known minor anywhere wins (a child acting for an adult is a minor), a chain that ends in a
+  non-user or holds a person of unknown age is an unknown age, and only a chain of known adults ending at one of them
+  is an adult.
 - **Follow-up recorded.** The attachments' contents for the model (an image, an office file's text) wait for a
   `FileStore` read or file parts in `AgentRuntime.stream`; until then the model gets `store:` references only.
 

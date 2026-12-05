@@ -3,10 +3,10 @@
  * Purpose: `judgedPersonOf(actor)`, the person a minors check judges for an actor: the human at the origin of its
  *          delegation chain (the actor's `onBehalfOf`, walked to the end), or `undefined` when the chain ends in a
  *          non-user (an agent with no person behind it, a service, a job, an anonymous visitor).
- * Boundary: pure. The one choice of person the assistant server (`speechMinorOf`), the speech service
- *           (`speechFactsOf`) and the model gateways (`termsFactsOf`) share, so they always judge the same person; ask
- *           identity only about the person it returns. No person is an unknown age, which `treatedAsMinor` counts as a
- *           minor whenever `unknownAgeIsMinor` is set.
+ * Boundary: pure. `judgedMinorStatus` uses it for the origin of the chain and also asks about every other user in it
+ *           (`judgedPeopleOf`), so a minor anywhere in the chain wins; the assistant server, the speech service and the
+ *           model gateways all read minors through `judgedMinorStatus`. No person is an unknown age, which
+ *           `treatedAsMinor` counts as a minor whenever `unknownAgeIsMinor` is set.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 27; the amendment of 2026-12-05 for the joined branches).
  */

@@ -75,6 +75,13 @@ describe("speechMinorOf", () => {
     expect(policy.asked).toEqual(["usr_kid"]);
   });
 
+  it("judges a child acting for an adult as a minor: a minor anywhere in the chain wins", async () => {
+    const policy = policyOf();
+    const childForAdult: Actor = { ...CHILD, onBehalfOf: kit.HUMAN };
+    await expect(speechMinorOf(policy, { actor: childForAdult })).resolves.toBe(true);
+    expect(policy.asked).toEqual(["usr_kid", "usr_1"]);
+  });
+
   it("treats an adult as an adult in the off mode, and everyone as a minor in the strict mode", async () => {
     await expect(speechMinorOf(policyOf("off"), { actor: kit.HUMAN })).resolves.toBe(false);
     await expect(speechMinorOf(policyOf("strict"), { actor: kit.HUMAN })).resolves.toBe(true);

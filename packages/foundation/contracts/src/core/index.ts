@@ -41,6 +41,8 @@ export { actorChainOverlaps } from "#core/functions/actor-chain-overlaps.functio
 export { actorsSharePerson } from "#core/functions/actors-share-person.function";
 export { treatedAsMinor } from "#core/functions/treated-as-minor.function";
 export { judgedPersonOf } from "#core/functions/judged-person-of.function";
+export { judgedPeopleOf } from "#core/functions/judged-people-of.function";
+export { judgedMinorStatus } from "#core/functions/judged-minor-status.function";
 export { backoffDelay } from "#core/functions/backoff-delay.function";
 export { brand } from "#core/functions/brand.function";
 export { capabilityGuard } from "#core/functions/capability-guard.function";
