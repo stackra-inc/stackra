@@ -228,7 +228,7 @@ names are written quoted, no `run:` line holds a `${{ }}` expression, and an edi
 gate. `holdsQualityGate(text)` tells whether a workflow defines the `Quality Gate` job: `stackra gen` fails a
 hand-written file at the generated path that still holds it (unless the app ejects) and writes nothing when another
 workflow holds it. A setup step's `idToken` makes `id-token: write` job-wide (GitHub has no per-step permission), so
-the cloud role it reaches must be read-only and scoped to the repository. Another CI service is a new `CiProvider` case and a
+the cloud role it reaches must be read-only and scoped to the repository. The drift check stops accidental edits only: a pull request runs its own copy of the workflow, so a hostile one can change it and pass. The real control is owner review of `.github/workflows/**`, through a CODEOWNERS entry or a ruleset that requires it. Another CI service is a new `CiProvider` case and a
 new renderer; the plan, the writer and the drift checks are shared. Deploy and release workflows are not generated
 yet: an app keeps its own until the renderer covers them.
 

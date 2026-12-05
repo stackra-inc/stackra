@@ -95,7 +95,10 @@ reserved on main (`pnpm adr:reserve`) when this lands; until then this amendment
    workflow (whose check name would become `<caller> / <called>`), so every ruleset that requires it stays valid.
 5. **An app may eject.** `ci.eject: true` stops the generation and the drift check; the file is the app's own and keeps
    `stackra check` as its entry. Core ejects: its own workflows stay hand-written.
-6. **Not changed yet.** The registry probe leaves created apps and stays in the template's own CI. Nothing here
+6. **The drift check is not the security control.** It stops accidental edits: a pull request runs its own copy of
+   the workflow, so a hostile one can change it and still pass. The control is owner review of
+   `.github/workflows/**`, through a CODEOWNERS entry or a ruleset that requires it, in every app.
+7. **Not changed yet.** The registry probe leaves created apps and stays in the template's own CI. Nothing here
    depends on core being public. The `internal` and `full` deploy and release workflows stay as they are until the
    renderer covers them.
 

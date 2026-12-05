@@ -19,7 +19,9 @@
  *          of plain words, a pinned action), and the branch and step names are written quoted, so no runway text can
  *          inject YAML or a command or turn into a number or boolean. No `run:` line holds a `${{ }}` expression.
  *          `id-token: write`, when a setup step asks for it, is job-wide (GitHub has no per-step permissions): the
- *          cloud role it reaches must be read-only and scoped to the repository.
+ *          cloud role it reaches must be read-only and scoped to the repository. The drift check catches accidental
+ *          edits only: a hostile pull request runs its own copy of this workflow, so the real control is owner review
+ *          of `.github/workflows/**` (a CODEOWNERS entry, or a ruleset that requires it).
  * Boundary: pure; renders text only. The text is what oxfmt prints for it, so the app's format phase passes on it.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (amendment 2026-12-05); ADR 0019; ADR 0027; ADR 0182 (test tiers); the CI/CD ownership
@@ -74,6 +76,7 @@ function preamble(plan: CiPlan): string[] {
     "    # ready_for_review re-runs the gate when a draft is marked ready; edited re-runs the title lint",
     "    # when the title (the squash-merge subject) changes.",
     "    types: [opened, synchronize, reopened, ready_for_review, edited]",
+    "    # No job-level if narrows these: a skipped job reports success to a required check.",
     "  # The merge queue runs the gate on the group commit; the trigger is ready for a merge_queue rule.",
     "  merge_group:",
     "    types: [checks_requested]",

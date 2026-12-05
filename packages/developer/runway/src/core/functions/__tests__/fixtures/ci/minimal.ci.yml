@@ -23,6 +23,7 @@ on:
     # ready_for_review re-runs the gate when a draft is marked ready; edited re-runs the title lint
     # when the title (the squash-merge subject) changes.
     types: [opened, synchronize, reopened, ready_for_review, edited]
+    # No job-level if narrows these: a skipped job reports success to a required check.
   # The merge queue runs the gate on the group commit; the trigger is ready for a merge_queue rule.
   merge_group:
     types: [checks_requested]

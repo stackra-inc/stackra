@@ -326,6 +326,9 @@ by commit SHA; new pins arrive with a CLI upgrade and `stackra gen`, so Renovate
 - `ci.branch` (default `main`), `ci.allowSkip` (phases CI may skip, `--allow-skip`) and `ci.setup` (local or
   SHA-pinned actions before the install, `idToken: true` for OIDC) shape the file. Runway's `CiRenderer` port renders
   it; GitHub is the only provider today (`ci.provider: github`).
+- The drift check stops accidental edits only: a pull request runs its own copy of the workflow, so a hostile one can
+  change it and still pass. The real control is owner review of `.github/workflows/**`, through a CODEOWNERS entry or a
+  ruleset that requires it.
 
 Output: one line per finding, `path:line:col  tool/rule  message  [fixable]`, grouped by phase, then a table of phase,
 status, findings, fixable count and duration. `--format json` prints only the findings array
