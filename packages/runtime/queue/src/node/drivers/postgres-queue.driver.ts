@@ -19,7 +19,8 @@
  *           `<namespace>:<name>`, and read back without it, so members whose processes share one database keep their
  *           jobs apart. A reserve, a dead-letter claim or list with no queue named keeps to the driver's namespace
  *           (`queue.reserve_job_in`, `queue.claim_dead_jobs_in`): a namespaced driver takes any queue of its own, and a
- *           driver with no namespace takes only bare names, never a member's `<namespace>:` jobs (STA-3273, round 6).
+ *           driver with no namespace takes only bare names, never a member's `<namespace>:` jobs (STA-3273, round 6). A
+ *           queue name holding a `:` is refused (round 7): it would read as another member's queue.
  * Runtime: node
  * Governing contract: ADR 0148 (decisions 1, 2 and 3: fair queues, Postgres with SKIP LOCKED); ADR 0239 (2026-11-07
  *                     amendment, gaps A and C); ADR 0160 (raw SQL is parameterised and typed with zod); ADR 0142
@@ -133,7 +134,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
           "on conflict (unique_key) where status in ('waiting', 'running') do nothing returning id",
         [
           job.id,
-          this.stored(job.queue),
+          this.storedQueue(job.queue),
           job.key,
           JSON.stringify(job.input ?? null),
           job.origin === undefined ? null : JSON.stringify(job.origin),
@@ -171,7 +172,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
           ? // No queue named: any queue of this driver's namespace, or, with none, any bare name (STA-3273).
             "select id, tenant_id from queue.reserve_job_in(?::varchar, ?::timestamptz)"
           : "select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)",
-        [queue === undefined ? this.prefix : this.stored(queue), now],
+        [queue === undefined ? this.prefix : this.storedQueue(queue), now],
       ),
     );
     return claim;
@@ -238,7 +239,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
           : " and starts_with(queue, ?)";
     const params =
       queue !== undefined
-        ? [this.stored(queue), limit]
+        ? [this.storedQueue(queue), limit]
         : this.prefix === ""
           ? [limit]
           : [this.prefix, limit];
@@ -267,7 +268,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
           : "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
         [
           options.id ?? null,
-          options.queue === undefined ? this.prefix : this.stored(options.queue),
+          options.queue === undefined ? this.prefix : this.storedQueue(options.queue),
           options.limit,
         ],
       ),
@@ -328,5 +329,19 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
   /** A queue name or unique key as stored: with this driver's namespace. */
   private stored(name: string): string {
     return this.prefix + name;
+  }
+
+  /**
+   * A queue name as stored. `:` separates a member's namespace from its queue names, so a name holding one would be read
+   * as another member's queue (and never reserved by any driver): it is refused, as `queues()` refuses it.
+   *
+   * @throws TypeError when `name` holds a `:`.
+   */
+  private storedQueue(name: string): string {
+    if (name.includes(":"))
+      throw new TypeError(
+        `A queue name holds no ":" (it separates the member namespace from the queue), got ${JSON.stringify(name)}`,
+      );
+    return this.stored(name);
   }
 }
