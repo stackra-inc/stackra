@@ -8,8 +8,7 @@
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 21, 22 and 32); ADR 0270 (decision 3: the palette is code).
  */
-import { ANSWER_BLOCK_CLASSES } from "#answer/constants/answer-block-classes.constant";
-import { registerBlocks } from "@stackra/experience";
+import { registerAnswerComponents } from "#answer/functions/register-answer-components.function";
 
 import { ANSWER_BLOCK_COMPONENTS } from "#react/answer-blocks/answer-block-components.constant";
 
@@ -24,12 +23,6 @@ let registered = false;
  */
 export function registerAnswerBlocks(): void {
   if (registered) return;
-  registerBlocks(
-    ANSWER_BLOCK_CLASSES.map(([key, block]) => ({
-      key,
-      block,
-      component: ANSWER_BLOCK_COMPONENTS[key as keyof typeof ANSWER_BLOCK_COMPONENTS],
-    })),
-  );
+  registerAnswerComponents(ANSWER_BLOCK_COMPONENTS);
   registered = true;
 }

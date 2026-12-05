@@ -12,58 +12,22 @@
  * Governing contract: ADR 0538 (decisions 15, 31 and 32); WCAG 2.2 SC 3.3.1, 4.1.3.
  */
 import { AssistantClientState } from "@stackra/ai/client";
-import type { SendCheck } from "@stackra/ai/client";
-import { AssistantContext, useAssistant, useDictation } from "@stackra/ai/hooks";
 import { PromptInput, VoiceInput } from "@stackra/ui/react";
-import { useContext, useEffect, useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
-import { SEND_FAILURES } from "#core/constants/send-failures.constant";
+import { useComposerState } from "#react/hooks/use-composer-state";
 import type { AssistantComposerProps } from "#react/assistant-composer/assistant-composer.props";
 import { useAssistantIdentity } from "#react/hooks/use-assistant-identity";
 
 /** K: the assistant words. */
 const K = BLOCKS_KEYS.blocks.assistant;
 
-/** Why a send was refused. */
-type SendProblem = Extract<SendCheck, { readonly ok: false }>["reason"];
-
 /** The composer of the assistant. */
 export function AssistantComposer({ maxLength, className }: AssistantComposerProps): ReactElement {
-  const { send, stop, status, state } = useAssistant(maxLength === undefined ? {} : { maxLength });
   const { name, disclosure, locale, t } = useAssistantIdentity();
-  // The dictation adapter the server's rules allow for this person; none hides the microphone (a minor with no
-  // on-device engine). Each final phrase joins the text in the box, for the person to read before sending.
-  const { port } = useDictation();
-  const [text, setText] = useState("");
-  const [problem, setProblem] = useState<SendProblem | undefined>(undefined);
-  // The text of a send on its way: the box clears at once, and the text comes back if the write fails before the
-  // server streams anything (a failed POST, a busy thread, a rate limit), so the person never loses what they typed.
-  const [, setPending] = useState<string | null>(null);
-  const client = useContext(AssistantContext)?.client;
-  useEffect(() => {
-    if (client === undefined) return undefined;
-    const offChunk = client.onChunk(() => setPending(null));
-    const offRefusal = client.onRefusal((code) => {
-      if (!SEND_FAILURES.has(code)) return;
-      setPending((held) => {
-        if (held !== null) setText((now) => (now === "" ? held : now));
-        return null;
-      });
-    });
-    return () => {
-      offChunk();
-      offRefusal();
-    };
-  }, [client]);
-  const submit = (value: string) => {
-    const check = send({ text: value });
-    setProblem(check.ok ? undefined : check.reason);
-    if (check.ok) {
-      setPending(value);
-      setText("");
-    }
-  };
+  const { text, problem, status, state, stop, port, submit, onType, addWords } =
+    useComposerState(maxLength);
   return (
     <div
       data-slot="assistant-composer"
@@ -77,10 +41,7 @@ export function AssistantComposer({ maxLength, className }: AssistantComposerPro
       )}
       <PromptInput
         value={text}
-        onValueChange={(value) => {
-          setText(value);
-          if (problem !== undefined) setProblem(undefined);
-        }}
+        onValueChange={onType}
         label={t(K.input, { name })}
         placeholder={t(K.placeholder, { name })}
         status={status}
@@ -94,9 +55,7 @@ export function AssistantComposer({ maxLength, className }: AssistantComposerPro
               locale={locale}
               size="sm"
               isStatusVisible={false}
-              onTranscript={(words) =>
-                setText((now) => (now.trim() === "" ? words : `${now} ${words}`))
-              }
+              onTranscript={addWords}
             />
           )
         }

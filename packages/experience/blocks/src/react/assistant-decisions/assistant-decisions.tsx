@@ -11,32 +11,15 @@
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 15, 23 and 24, amendment of 2026-12-05: a refusal naming a token frees it).
  */
-import { AssistantContext, useAssistant } from "@stackra/ai/hooks";
-import { useContext, useSyncExternalStore, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
-import { pressedTokensOf } from "#core/functions/pressed-tokens-of.function";
+import { useDecisionPresses } from "#react/hooks/use-decision-presses";
 import type { AssistantDecisionsProps } from "#react/assistant-decisions/assistant-decisions.props";
 import { DecisionCard } from "#react/decision-card/decision-card";
 
-/** No pressed token, outside a provider. */
-const NO_PRESSED_SET: ReadonlySet<string> = Object.freeze(new Set<string>());
-
-/** The snapshot outside a provider. */
-const NO_PRESSED = (): ReadonlySet<string> => NO_PRESSED_SET;
-
-/** The subscription outside a provider: nothing to hear. */
-const NO_SUBSCRIBE = (): (() => void) => () => undefined;
-
 /** The decisions waiting for the person. */
 export function AssistantDecisions({ className }: AssistantDecisionsProps): ReactElement | null {
-  const { decisions, decide } = useAssistant();
-  const client = useContext(AssistantContext)?.client;
-  const store = client === undefined ? undefined : pressedTokensOf(client);
-  const pressed = useSyncExternalStore(
-    store?.subscribe ?? NO_SUBSCRIBE,
-    store?.snapshot ?? NO_PRESSED,
-    store?.snapshot ?? NO_PRESSED,
-  );
+  const { decisions, pressed, press } = useDecisionPresses();
   if (decisions.length === 0) return null;
   return (
     <div
@@ -48,11 +31,7 @@ export function AssistantDecisions({ className }: AssistantDecisionsProps): Reac
           key={decision.token}
           decision={decision}
           isPending={pressed.has(decision.token)}
-          onDecide={(answer) => {
-            const sent = decide(answer);
-            if (sent) store?.press(answer.token);
-            return sent;
-          }}
+          onDecide={press}
         />
       ))}
     </div>
