@@ -20,6 +20,8 @@ export interface BuildLockfile {
   readonly overrides?: Readonly<Record<string, string>>;
   /** Each patch the subset keeps and its file's path, for the build folder's `pnpm-workspace.yaml` and copy. */
   readonly patches: Readonly<Record<string, string>>;
+  /** Each local tarball package to copy: its path in the build folder (`tarballs/<file>`) and its path from the root. */
+  readonly tarballs: Readonly<Record<string, string>>;
   /** The refusals; nothing is written when there is one. */
   readonly errors: readonly GenError[];
 }
