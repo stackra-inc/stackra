@@ -8,7 +8,11 @@
  *          - the app role (`stackra_app`) can connect, and read and write rows (`SELECT`, `INSERT`, `UPDATE`,
  *            `DELETE`; sequences `USAGE`, `SELECT`) on every table the migration role makes, through default
  *            privileges, and can change no table;
- *          - `PUBLIC` loses every right on each database and its `public` schema.
+ *          - `PUBLIC` loses every right on each database and its `public` schema;
+ *          - the packages' system-access role (`stackra_system_access`, `NOLOGIN`, `NOBYPASSRLS`) exists, and the
+ *            migration role may act as it without inheriting it (Postgres 16 `WITH INHERIT FALSE, SET TRUE`; a plain
+ *            grant on 15), because the package migrations make it the owner of their cross-tenant system functions
+ *            (`ALTER FUNCTION ... OWNER TO`), which only a member may do (found by the real two-service app, STA-3273).
  *          Every statement is safe to run again: a role or database that exists is kept, and the passwords and grants
  *          are set again, so a re-run after a password change applies it.
  * Boundary: pure; returns text. No password is in the text or in psql's arguments: psql reads the two from its own
@@ -79,6 +83,11 @@ export function databaseRolesSqlOf(databases: readonly string[]): string {
     ...roleStatements(COMPOSE_DEPLOY.migratorRole, "migrator_password"),
     "-- The app role: reads and writes rows; changes no table.",
     ...roleStatements(COMPOSE_DEPLOY.appRole, "app_password"),
+    "-- The packages' system-access role: no login, no RLS bypass; owns the cross-tenant system functions the package",
+    "-- migrations make. The migration role may become it (to hand it those functions) but does not inherit it.",
+    `SELECT 'CREATE ROLE "${COMPOSE_DEPLOY.systemAccessRole}" NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${COMPOSE_DEPLOY.systemAccessRole}')\\gexec`,
+    `ALTER ROLE "${COMPOSE_DEPLOY.systemAccessRole}" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;`,
+    `SELECT CASE WHEN current_setting('server_version_num')::int >= 160000 THEN 'GRANT "${COMPOSE_DEPLOY.systemAccessRole}" TO "${COMPOSE_DEPLOY.migratorRole}" WITH INHERIT FALSE, SET TRUE' ELSE 'GRANT "${COMPOSE_DEPLOY.systemAccessRole}" TO "${COMPOSE_DEPLOY.migratorRole}"' END\\gexec`,
     ...databases.flatMap((name) => databaseStatements(name)),
   ].join("\n")}\n`;
 }
