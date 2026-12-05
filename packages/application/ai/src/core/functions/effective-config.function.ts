@@ -5,7 +5,9 @@
  *          the ADR's tenant layer; house rule R-59 keeps the word `tenant` in `@stackra/tenancy`), path by path, by the
  *          rule `ASSISTANT_CONFIG_NARROWING` gives it; then the minors rule (strict mode forces dictation on the device
  *          only and memory off, ADR 0538 decision 27).
- * Boundary: pure; the product configuration is not changed. A layer can only narrow: a path with no rule, or a value
+ * Boundary: pure; the product configuration is not changed. Only the organisation and scope layers may write
+ *           content (the name, greeting, starters, guidance, fixed answers: plan section 5); the person's layer only
+ *           narrows, so a person can never rewrite the guidance or a fixed answer. A layer can only narrow otherwise: a path with no rule, or a value
  *           of the wrong type, is ignored, never applied (fail closed). A `pick` keeps a layer's default only when it
  *           is still in the narrowed list, and otherwise falls back to the product's default or the list's first
  *           entry. The result is checked by `ASSISTANT_CONFIG_SCHEMA` before it is returned. Storage of the layers
@@ -91,9 +93,15 @@ function narrow(
  */
 export function effectiveConfig(layers: EffectiveConfigLayers): AssistantConfig {
   const result = structuredClone(layers.product) as unknown as Record<string, unknown>;
-  for (const layer of [layers.organisation, layers.scope, layers.person]) {
+  const stack = [
+    [layers.organisation, true],
+    [layers.scope, true],
+    [layers.person, false],
+  ] as const;
+  for (const [layer, mayWriteContent] of stack) {
     if (layer === undefined) continue;
     for (const [path, rule] of Object.entries(ASSISTANT_CONFIG_NARROWING)) {
+      if (rule.rule === "content" && !mayWriteContent) continue;
       const wanted = read(layer, path);
       if (wanted !== undefined) write(result, path, narrow(rule, read(result, path), wanted));
     }

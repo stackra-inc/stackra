@@ -6,7 +6,9 @@
  *          choice (`stricter`), pick a default from a narrowed list (`pick`), or write its own words (`content`).
  * Boundary: data only, frozen. A path with no rule cannot be changed by a layer at all (placement, the gateway, the
  *           prompt, residency's region): a layer never widens and never touches what the product alone decides
- *           (ADR 0538 decision 31; plan section 5, "tenant content is not widening"). `effectiveConfig` reads this
+ *           (ADR 0538 decision 31; plan section 5, "tenant content is not widening"). The AI disclosure's label is
+ *           the product's alone, and `content` paths are written by the organisation and scope layers only, never by
+ *           the person's layer. `effectiveConfig` reads this
  *           table and holds only the mechanism.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 27 and 31); the approved kit plan, section 5 (tenant layering).
@@ -32,7 +34,6 @@ export const ASSISTANT_CONFIG_NARROWING: Readonly<Record<string, Rule>> = Object
   "public.identity.avatar": { rule: "content" },
   "public.identity.greeting": { rule: "content" },
   "public.identity.starters": { rule: "content" },
-  "public.identity.disclosure.label": { rule: "content" },
   "public.identity.languages.supported": { rule: "subset" },
   "public.identity.languages.default": {
     rule: "pick",
