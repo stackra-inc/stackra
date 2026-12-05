@@ -683,6 +683,8 @@ export { AiDraftReview } from "#native/tamo-draft-review/ai-draft-review";
 export { TamoDraftReview } from "#native/tamo-draft-review/tamo-draft-review";
 export type { AiDraftReviewProps } from "#native/tamo-draft-review/ai-draft-review-props.type";
 export type { TamoDraftReviewProps } from "#native/tamo-draft-review/tamo-draft-review.props";
+export { ApprovalCard } from "#native/approval-card/approval-card";
+export type { ApprovalCardProps } from "#native/approval-card/approval-card.props";
 export { AiGhostText } from "#native/tamo-ghost-text/ai-ghost-text";
 export { TamoGhostText } from "#native/tamo-ghost-text/tamo-ghost-text";
 export type { AiGhostTextProps } from "#native/tamo-ghost-text/ai-ghost-text-props.type";

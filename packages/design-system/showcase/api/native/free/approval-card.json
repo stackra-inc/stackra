@@ -1,0 +1,109 @@
+{
+  "generatedFrom": {
+    "hash": "d2c39a3f49b611ab",
+    "propsFiles": ["ui/src/native/approval-card/approval-card.props.ts"]
+  },
+  "importLine": "import { ApprovalCard } from \"@stackra/ui/native\";",
+  "key": "free/approval-card",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called when the person approves the call.",
+          "name": "onApprove",
+          "required": true,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called when the person denies the call.",
+          "name": "onDeny",
+          "required": true,
+          "source": "stackra",
+          "type": "() => void"
+        },
+        {
+          "description": "Called with the person's note (trimmed, at most 2,000 characters) when they ask for a change instead of approving:\na reject with an edit request. Left out, the card offers no Change.",
+          "name": "onChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(note: string) => void"
+        }
+      ],
+      "name": "ApprovalCard",
+      "props": [
+        {
+          "description": "What will run, for example the action's label; defaults to the catalogue's neutral \"Approval needed\".",
+          "name": "title",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The call's input, in order.",
+          "name": "fields",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly ApprovalCardField[]"
+        },
+        {
+          "description": "Lines that say what will happen, in order (a decision preview's `lines`); drawn above the input.",
+          "name": "lines",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "A short risk level, for example \"L3\"; left out, no risk is shown.",
+          "name": "risk",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Where the approval stands: only `requested` shows Approve and Deny.",
+          "name": "status",
+          "required": true,
+          "source": "stackra",
+          "type": "\"requested\" | \"approved\" | \"denied\" | \"expired\""
+        },
+        {
+          "description": "True while the answer is being sent: Approve and Deny are disabled.",
+          "name": "isPending",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Why the call was denied, shown under a denied status.",
+          "name": "reason",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "When the approval stops being valid: a `Date`, or an ISO 8601 string as the wire sends it (`expiresAt`).",
+          "name": "expiresAt",
+          "required": false,
+          "source": "stackra",
+          "type": "string | Date"
+        },
+        {
+          "description": "True when the write can be undone afterwards, false when it cannot; left out, nothing is said.",
+          "name": "undoable",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Classes added to the root `View`.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "native"
+}

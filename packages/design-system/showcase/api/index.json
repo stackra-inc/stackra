@@ -60,6 +60,7 @@
     "react": true
   },
   "free/approval-card": {
+    "native": true,
     "partsCount": 1,
     "propsCount": 13,
     "react": true
