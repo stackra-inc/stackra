@@ -7,7 +7,8 @@
  *          row-security declarations (`t.platformTable`, `t.reviewedPolicy`, `t.systemAccess`, `schema.systemFunction`;
  *          ADR 0239 amendment) and the
  *          architecture map drift, the Python placement (ADR 0492 decision 7), the package entity lists (STA-1793), the lang
- *          catalogue exports (STA-1798), the launch files' drift from the runways (STA-2081) and the
+ *          catalogue exports (STA-1798), the launch files' drift from the runways (STA-2081), the generated CI
+ *          workflow's drift from the root runway (STA-3278; a hand-written one only warns, on `io.err`) and the
  *          session settings (ADR 0495 decision 3, STA-1699). `--repository` prints the findings as `<dir>: <finding>` and a count and exits 1,
  *          or prints nothing.
  * Boundary: reads the checkout and runs `pnpm -r list`; notices (an unbuilt runway package) go to `io.err`.
@@ -27,6 +28,7 @@ import { appNativeDependencyFindings } from "#node/app-native-deps/functions/app
 import { architectureMapFindings } from "#node/architecture-map/functions/architecture-map-findings.function";
 import { packageCycleFindings } from "#node/cycles/functions/package-cycle-findings.function";
 import { duplicateExportFindings } from "#node/duplicate-exports/functions/duplicate-export-findings.function";
+import { ciWorkflowFindings } from "#node/ci-workflow/functions/ci-workflow-findings.function";
 import { checkCommand } from "#node/functions/check-command.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { launchConfigFindings } from "#node/launch-config/functions/launch-config-findings.function";
@@ -54,6 +56,10 @@ export const VALIDATE_COMMAND: CliCommand = {
     const { cwd, io } = context;
     const root = workspaceRoot(cwd);
     const repo = readRepoContext(root);
+    // The generated CI's drift fails the gate; a hand-written workflow the app has not ejected only warns.
+    const ci = ciWorkflowFindings(root);
+    for (const { path, message } of ci.filter(({ severity }) => severity === "warning"))
+      io.err(`warning: ${path}: ${message}\n`);
     const findings = [
       ...configFindings(repo),
       ...layoutFindings(repo),
@@ -72,6 +78,9 @@ export const VALIDATE_COMMAND: CliCommand = {
       ...packageEntitiesFindings(root),
       ...langAssetsFindings(root),
       ...launchConfigFindings(root),
+      ...ci
+        .filter(({ severity }) => severity === "error")
+        .map(({ path, message }) => ({ dir: path, text: message })),
       ...sessionSettingFindings(root),
     ];
     for (const { dir, text } of findings) io.err(`${dir || "."}: ${text}\n`);

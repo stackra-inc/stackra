@@ -28,9 +28,13 @@ import { captureIo } from "#node/functions/capture-io.function";
 import { runwayEngineBlockFindings } from "#node/functions/runway-engine-block-findings.function";
 import type { CliContext } from "#node/types/cli-context.type";
 
-/** A root runway without the removed block; `environments.dev.encore` is another key, which must not count. */
+/**
+ * A root runway without the removed block; `environments.dev.encore` is another key, which must not count. It ejects
+ * from the generated CI workflow (`ci.eject`), so the config phase's workflow drift check (STA-3278) stays out of
+ * these engine-block findings.
+ */
 const RUNWAY =
-  "version: 3\nproviders:\n  npm:\n    registry: x\nenvironments:\n  dev:\n    encore:\n      app: x\n";
+  "version: 3\nproviders:\n  npm:\n    registry: x\nenvironments:\n  dev:\n    encore:\n      app: x\nci:\n  eject: true\n";
 
 /** The removed block, filled and empty, put back under `providers`. */
 const BLOCKED = [

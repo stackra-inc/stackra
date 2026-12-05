@@ -44,7 +44,7 @@ and `yaml`.
 | `stackra check [flags]`                                   | the quality gate: every check phase in order at the workspace root (see below)                                                            |
 | `stackra validate`                                        | `check --only config,structure,docs,catalogues`                                                                                      |
 | `stackra validate --repository`                           | the repository-shape gate of `pnpm validate`: repo checks, cycles, native deps, ratchets, map, Python, session settings                   |
-| `stackra verify`                                          | `check --with-tests`                                                                                                                      |
+| `stackra verify`                                          | `check --with-tests` (the unit and integration tiers)                                                                                     |
 | `stackra code:check` / `code:fix`                         | `check --only format,lint` (`code:fix` adds `--fix`)                                                                                      |
 | `stackra seed-pack <product>`                             | check `seed-pack:<product>` (`--check`) or seed one `--profile` without touching tenants                                                  |
 | `stackra settings:diff <pack.yaml>`                       | what a settings pack would change at a scope node (`--scope-id`, `--scope-path`)                                                          |
@@ -271,9 +271,16 @@ them out of every list and suggestion. `stackra --help --json` is the full list.
 `format` (oxfmt), `spelling` (cspell), `secrets` (gitleaks), `structure`, `docs`, `lint` (oxlint), `hooks` (oxlint `react/rules-of-hooks` over the compiled output of the `.tsx` files in the
 component homes, where `lint` has the rule off because it flags a class component's hook fields; ADR 0305), `gen`
 (`stackra gen --check`), `typecheck` (`turbo run typecheck`; `tsc --noEmit -p <member>` per member when turbo is
-absent or refuses a dependency cycle), `catalogues` and,
-opt-in, `test` (`turbo run test`). The `config`, `structure`, `docs` and `catalogues` checks come from
-`@stackra/repo-checks`. The `spec` phase is retired with the spec gate (2026-12-04); its name is still accepted by `--only` and `--skip` in 0.34.0 and selects nothing. The run stops after the first phase that fails, unless `--keep-going` (every phase runs, so a baseline is one call).
+absent or refuses a dependency cycle), `catalogues`, then the phases that took over the steps of an app's hand-written
+CI (STA-3278): `commits` (commitlint over the pull request title and its commits, from `STACKRA_COMMITS_FROM`,
+`STACKRA_COMMITS_TO` and `STACKRA_PR_TITLE` in CI, `origin/main..HEAD` or `<--base>..HEAD` in a terminal; skipped on a
+push and on `renovate/` and `changeset-release/` branches), `tiers` (a member with integration tests declares
+`test:int`, and turbo has the task), `deps` (OSV-Scanner over `pnpm-lock.yaml`, with `osv-scanner.toml`), `build`
+(`turbo run build`), `migrations` (Squawk over the compiled `.stackra/migrations/*.up.sql`, the house exclusions,
+framework migrations apart) and, opt-in with `--with-tests`, `test` (`turbo run test`) and `test-int`
+(`turbo run test:int`, Testcontainers). `secrets` scans HEAD's history (`<base>..HEAD` with `--base`). The `config`
+phase also fails when the app's generated CI workflow differs from what `stackra gen` renders (below). The `config`,
+`structure`, `docs` and `catalogues` checks come from `@stackra/repo-checks`. The `spec` phase is retired with the spec gate (2026-12-04); its name is still accepted by `--only` and `--skip` in 0.34.0 and selects nothing. The run stops after the first phase that fails, unless `--keep-going` (every phase runs, so a baseline is one call).
 A finding two tools report for the same file under the same meaning (gen `two_declarations_in_file` and lint
 `stackra(one-declaration-per-file)`) is reported once, by the earlier phase, noting the later tool agrees; the pairs
 live in `SAME_MEANING_RULES`. A phase whose tool is not installed in the
@@ -295,6 +302,26 @@ with the command that runs it alone. The row keeps the flags that change what it
 listed command would. `--format json` (or `--json`) gives `[{ name, tool, adr, run }]`; `--format github` prints the
 text rows. `stackra verify --list` is exactly `stackra check --with-tests --list`. An app's CI reads the gate from it
 (one step per row, or `stackra verify`) instead of keeping its own copy.
+
+### The app's CI workflow is generated
+
+The app's Quality Gate workflow is rendered by Runway from the root `runway.yaml` (its optional `ci` block) and written
+by `stackra gen` at the workspace root, beside the launch files: `.github/workflows/ci.yml`, whose first line is
+`# @generated by stackra gen from runway.yaml: do not edit this file by hand.` It checks out the commit, installs the
+mise toolchain and the workspace, runs each member's gen task (`turbo run gen`) and runs
+`stackra check --format github --keep-going --with-tests` once, in an inline job named `Quality Gate` (the check a
+ruleset requires). `--with-tests` is dropped when the repository variable `CI_TESTS` is `off`. Every action is pinned
+by commit SHA; new pins arrive with a CLI upgrade and `stackra gen`, so Renovate leaves the file alone.
+
+- `stackra gen --check`, `stackra validate` (the `config` phase) and `stackra validate --repository` fail on a
+  generated file that differs: a hand edit, or a runway or CLI change without gen. `stackra gen` overwrites it.
+- A file at that path without the generated first line is hand-written: gen never writes over it, and the checks only
+  warn. Delete it and run `stackra gen` to adopt the generated gate.
+- `ci.eject: true` in the root runway makes the file the app's own: nothing is written or compared. Keep
+  `stackra check` as its entry.
+- `ci.branch` (default `main`), `ci.allowSkip` (phases CI may skip, `--allow-skip`) and `ci.setup` (local or
+  SHA-pinned actions before the install, `idToken: true` for OIDC) shape the file. Runway's `CiRenderer` port renders
+  it; GitHub is the only provider today (`ci.provider: github`).
 
 Output: one line per finding, `path:line:col  tool/rule  message  [fixable]`, grouped by phase, then a table of phase,
 status, findings, fixable count and duration. `--format json` prints only the findings array

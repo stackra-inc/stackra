@@ -338,3 +338,10 @@ release:
   # Every deploy job runs in a GitHub environment, so GitHub records each deployment.
   records: [github-deployments]
   buildOrder: [npm, cloudflare-workers]
+
+# ── CI (STA-3278) ─────────────────────────────────────────────────────────────────────────────────────
+# Core's workflows are its own, written by hand: they publish the packages, deploy core's Workers and run checks
+# only core has (workflow lint, boundaries, knip). So core ejects from the workflow `stackra gen` renders for an app:
+# gen never writes .github/workflows/ci.yml here and `stackra validate` never compares it.
+ci:
+  eject: true

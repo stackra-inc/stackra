@@ -11,4 +11,6 @@
 /** Later phase's `<phase>:<rule>` to the earlier phase's `<phase>:<rule>` that stays. */
 export const SAME_MEANING_RULES: Readonly<Record<string, string>> = {
   "gen:two_declarations_in_file": "lint:stackra(one-declaration-per-file)",
+  // A hand-edited generated CI workflow: the config phase names it first, the gen phase's `stale:` line agrees.
+  "gen:stale": "config:ci-workflow-stale",
 };

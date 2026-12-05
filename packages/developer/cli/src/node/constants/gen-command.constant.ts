@@ -7,7 +7,9 @@
  *          those manifests, in rounds (the refused members and the client consumers) until a round writes nothing. `--manifests`
  *          runs pass 1 alone (the bootstrap). `--check` writes nothing and fails on a refusal or a stale file, which
  *          is the CI gate. At a workspace root with a root runway it also writes Claude's `.claude/launch.json`
- *          and VS Code's `dev: …` tasks from the runways (`writeLaunchFiles`); `--check` fails when one is stale. After
+ *          and VS Code's `dev: …` tasks from the runways (`writeLaunchFiles`), and the app's CI workflow from the root
+ *          runway's `ci` block (`writeCiWorkflows`, STA-3278: never over a hand-written file, nothing once the app
+ *          ejected); `--check` fails when one is stale or the `ci` block is invalid. After
  *          the members it writes the bundle of each surface on a Stackra shell line from the services' manifests
  *          (`writeSurfaceBundles`, ADR 0515), never under `--check` (the bundle is never committed).
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
@@ -20,11 +22,13 @@
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10 and 22: `stackra gen --check`); ADR 0295 (decisions 1 and 5); ADR 0261;
  *                     ADR 0260 (a cycle between services is allowed at the manifest level);
- *                     STA-2081 (the launch file); plan item V13.
+ *                     STA-2081 (the launch file); plan item V13; ADR 0352 (amendment 2026-12-05: the generated CI,
+ *                     STA-3278).
  */
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { writeCiWorkflows } from "#node/ci-workflow/functions/write-ci-workflows.function";
 import { writeSurfaceBundles } from "#node/dev-surface/functions/write-surface-bundles.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { writeLaunchFiles } from "#node/launch-config/functions/write-launch-files.function";
@@ -85,7 +89,28 @@ export const GEN_COMMAND: CliCommand = {
       if (status === "stale")
         io.err(`gen: ${file} is stale; run stackra gen at the workspace root\n`);
     }
-    const launchStale = launch.some(({ status }) => status === "stale");
+    // The app's CI workflow, rendered from the same root runway (STA-3278). `stale: <file>` is the line the check's gen
+    // phase reads as a finding on that file; the hint after it carries no "error" word, so it is not read as a refusal.
+    const ci =
+      workspace && !manifests && existsSync(join(cwd, "runway.yaml"))
+        ? writeCiWorkflows(cwd, options.check === true)
+        : [];
+    for (const { file, status, message } of ci) {
+      if (status === "written") io.out(`gen: wrote ${file}\n`);
+      if (status === "stale")
+        io.err(
+          `stale: ${file}\ngen: ${file} differs from what runway.yaml renders; run stackra gen at the workspace root (a hand edit is overwritten: change runway.yaml, or set ci.eject: true to own the file)\n`,
+        );
+      if (status === "hand-written")
+        io.err(
+          `gen: warning: ${file} is hand-written, so gen leaves it alone; delete it to adopt the generated Quality Gate, or set ci.eject: true in runway.yaml to keep it\n`,
+        );
+      if (status === "invalid")
+        io.err(`gen: ${message ?? "runway.yaml: the ci block is invalid"}\n`);
+    }
+    const launchStale =
+      launch.some(({ status }) => status === "stale") ||
+      ci.some(({ status }) => status === "stale" || status === "invalid");
 
     // Pass 1: every manifest. Alone (--manifests) it reports its refusals; otherwise pass 2 reports them.
     if (options.check !== true) {

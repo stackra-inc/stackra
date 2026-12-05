@@ -5,12 +5,13 @@
  *          pass before the full pass, `--manifests` alone, and the rounds (the refused members and the client
  *          consumers, until a round writes nothing) that print only the last round's refusals; every member's
  *          warnings, a passing member's too, and the `N warning(s) in M member(s)` line; a root runway with the
- *          removed engine block refused once before any member runs (V13).
+ *          removed engine block refused once before any member runs (V13); the app's CI workflow written from the
+ *          root runway, and a hand edit of it failing `--check` with the `stale:` line the gen phase reads (STA-3278).
  * Boundary: test only; `runGen` is replaced by a fake, so no TypeScript host opens.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -190,6 +191,22 @@ describe("GEN_COMMAND", () => {
     expect(await GEN_COMMAND.run(context({}, io))).toBe(1);
     expect(output().match(/runway_engine_block_removed/g)).toHaveLength(1);
     expect(gen).not.toHaveBeenCalled();
+  });
+
+  it("writes the app's CI workflow from the root runway, and --check fails on a hand edit (STA-3278)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    // A valid ci block that dodges the launch files: no surface, no member with a dev port.
+    writeFileSync(join(root, "runway.yaml"), "version: 3\nproject: shop\nci:\n  branch: trunk\n");
+    const workflow = join(root, ".github/workflows/ci.yml");
+    const first = captureIo();
+    expect(await GEN_COMMAND.run(context({}, first.io))).toBe(0);
+    expect(first.output()).toContain("gen: wrote .github/workflows/ci.yml\n");
+    expect(readFileSync(workflow, "utf8")).toContain("    branches: [trunk]\n");
+
+    writeFileSync(workflow, `${readFileSync(workflow, "utf8")}# a hand edit\n`);
+    const check = captureIo();
+    expect(await GEN_COMMAND.run(context({ check: true }, check.io))).toBe(1);
+    expect(check.output()).toContain("stale: .github/workflows/ci.yml\n");
   });
 
   it("refuses an unknown backend", async () => {
