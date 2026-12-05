@@ -93,8 +93,10 @@ one runs at both instants. No run from before the schedule was made is pushed.
 target (STA-3273). It starts only when the environment sets `STACKRA_SCHEDULER=in-process`; elsewhere it does nothing,
 so no cron fires twice.
 
-Once started, it waits for each minute boundary and runs `tick`. Gen's `cron.ts` passes `SchedulerService.tick()` run
-through the app's handlers. Every replica runs the timer. The tick's lock (`scheduler:tick`, on the `postgres` lock
+Once started, it waits for each minute boundary (plus 50 ms) and runs `tick`. Gen's `cron.ts` passes `SchedulerService.tick()` run
+through the app's handlers, with the member's own cron keys (`tick(undefined, { crons: [keys] })`): one process can
+host several members, each with its own store and lock, so a member never ticks another's crons. Every replica runs
+the timer. The tick's lock (`scheduler:tick`, on the `postgres` lock
 driver by default) and its fire records let one runner push each run, so a cron fires once per minute, not once per
 replica. A failed tick is reported, and the timer keeps going.
 
