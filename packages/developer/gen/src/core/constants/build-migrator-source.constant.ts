@@ -22,7 +22,8 @@
  *          UPDATE on an append-only table holds), its sequences, and EXECUTE on the system-access role's functions
  *          (found by the real two-service app, STA-3273).
  *          Round 6 (STA-3273): a file at or below the applied version with no history row is refused, never recorded
- *          unrun (a database another runner migrated is adopted only with `STACKRA_MIGRATE_ADOPT=1`); and after the
+ *          unrun (a database another runner migrated is adopted when its applied version is one of this build's files,
+ *          else only with `STACKRA_MIGRATE_ADOPT=1`, round 7); and after the
  *          files, the queued jobs that carry no member namespace move into the one member's namespace
  *          (`<member>:<queue>`, the namespace Runway gives each member's process), or the run is refused while any
  *          is left when several members share the database.
@@ -44,7 +45,8 @@ export const BUILD_MIGRATOR_SOURCE = `/**
  *          runs it once as the migration role (node stackra-migrate.mjs).
  * Boundary: connects with PGHOST, PGPORT, PGUSER and PGPASSWORD; prints names only, never a value. Refuses a dirty
  *           version, an applied file whose checksum changed, a file at or below the applied version that never ran
- *           (unless STACKRA_MIGRATE_ADOPT=1 adopts a database with no history), and queued jobs with no member
+ *           (a database with no history is adopted when its version is one of these files, or with
+ *           STACKRA_MIGRATE_ADOPT=1), and queued jobs with no member
  *           namespace on a database several members share; stops at the first file that fails.
  */
 import { createHash } from "node:crypto";
@@ -76,8 +78,10 @@ const LOCK_KEY = 4191640377;
 const APP_ROLE = process.env.STACKRA_DB_APP_ROLE;
 
 /**
- * Set to 1 once, to adopt a database another runner migrated (the engine's own runner keeps no history): every file at or
- * below its applied version is then recorded as applied. Without it such a file is refused, never recorded unrun.
+ * Set to 1 once, to adopt a database another runner migrated (the engine's own runner keeps no history) whose applied
+ * version this build does not know. A database with no history whose applied version is one of this build's files is
+ * adopted without it: that runner applied the same files in the same order up to that file. Otherwise a file at or
+ * below the applied version with no history row is refused, never recorded unrun.
  */
 const ADOPT = process.env.STACKRA_MIGRATE_ADOPT === "1";
 
@@ -161,11 +165,31 @@ async function mirrorRights(client) {
  * a job stored before that (or by a single-image run) would never be reserved again. With one member on the database
  * each such job (any status) gets \`<member>:\` on its queue and unique key, in one transaction; the table forces
  * row-level security, so the owner lifts the force for that transaction only and puts it back. With several members on
- * one database the owner of a job cannot be told, so the run is refused while any is left, naming the count.
+ * one database the owner of a job cannot be told, so the run is refused while any is left, naming the count. A cheap
+ * read as the system-access role comes first, so a migrate with no bare job takes no table lock (round 7).
  */
 async function namespaceQueuedJobs(client, database, members) {
   const table = (await client.query("SELECT to_regclass('queue.jobs') AS t")).rows[0]?.t;
   if (!table) return;
+  // A cheap check first, with no table lock: as the system-access role, whose policy reads every tenant's job. Only
+  // when a bare job exists (or the role is out of reach) does the move below lock the table to lift its forced RLS.
+  const reach = (
+    await client.query(
+      "SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = $1) AND pg_has_role(current_user, $1, 'SET') AS ok",
+      [SYSTEM_ACCESS_ROLE],
+    ).catch(() => ({ rows: [{ ok: false }] }))
+  ).rows[0]?.ok;
+  if (reach) {
+    await client.query("SET ROLE " + ident(SYSTEM_ACCESS_ROLE));
+    try {
+      const any = (
+        await client.query("SELECT EXISTS (SELECT FROM queue.jobs WHERE strpos(queue, ':') = 0) AS any")
+      ).rows[0]?.any;
+      if (!any) return;
+    } finally {
+      await client.query("RESET ROLE");
+    }
+  }
   await client.query("BEGIN");
   try {
     const forced = (
@@ -231,16 +255,27 @@ async function migrate(database) {
           "ON CONFLICT (version) DO UPDATE SET name = excluded.name, checksum = excluded.checksum, applied_at = now()",
         [file.version, file.name, file.checksum],
       );
-    // A database another runner migrated has no history; it is adopted only when asked (STACKRA_MIGRATE_ADOPT=1).
-    const adopting = ADOPT && recorded.size === 0;
-    for (const file of files.filter((candidate) => candidate.version <= current)) {
+    // A database another runner migrated has no history. It is adopted when that is provably safe (its applied version
+    // is one of this build's files, so the same files ran in the same order up to it), or when asked
+    // (STACKRA_MIGRATE_ADOPT=1); otherwise the run is refused with the remedy.
+    const older = files.filter((candidate) => candidate.version <= current);
+    const known = files.some((candidate) => candidate.version === current);
+    const adopting = recorded.size === 0 && older.length > 0 && (known || ADOPT);
+    if (recorded.size === 0 && older.length > 0 && !adopting)
+      throw new Error(
+        database.name + ": another runner migrated this database to version " + current + ", which this build does not" +
+          " know, so which of its files ran cannot be told: export the build that migrated it, or set" +
+          " STACKRA_MIGRATE_ADOPT=1 on the migrate one-off once if every file at or below " + current + " did run",
+      );
+    if (adopting)
+      console.log("[migrate] " + database.name + ": adopted " + older.length + " files another runner applied, up to " + current);
+    for (const file of older) {
       const checksum = recorded.get(file.version);
       if (checksum === undefined && adopting) await record(file);
       else if (checksum === undefined)
         throw new Error(
           database.name + ": " + file.name + " is at or below the applied version " + current +
-            " and was never applied, so it would never run: number it above " + current +
-            " (or set STACKRA_MIGRATE_ADOPT=1 once to adopt a database another runner migrated)",
+            " and was never applied, so it would never run: number it above " + current,
         );
       else if (checksum !== file.checksum && checksum !== file.legacyChecksum)
         throw new Error(database.name + ": " + file.name + " was edited after it was applied; add a new file instead");
