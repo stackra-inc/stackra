@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `startInProcessScheduler` (STA-3273): without `STACKRA_SCHEDULER=in-process` nothing starts
- *          and the tick never runs; with it, the loop waits for each minute boundary, then ticks; a failed tick is
+ *          and the tick never runs; with it, the loop waits for each minute boundary plus 50 ms, then ticks; a failed tick is
  *          reported and the loop goes on; `stop` ends it. Two replicas, each with its own `SchedulerService` and its
  *          own in-process loop over one shared lock store, schedule store and queue (what Postgres is on a host),
  *          tick the same minutes and push each cron run exactly once.
@@ -167,7 +167,7 @@ describe("startInProcessScheduler", () => {
     });
     expect(scheduler.started).toBe(true);
     await scheduler.done;
-    expect(waits).toEqual([30_000, 58_500, 58_500]);
+    expect(waits).toEqual([30_050, 58_500, 58_500]);
     expect(ticks).toBe(2);
     expect(errors).toEqual([new Error("database away")]);
   });

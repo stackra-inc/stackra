@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: `startInProcessScheduler(options)`, the service's own cron timer on a self-hosted target that is always on
  *          (loop 1 plan, item A3; ADR 0148 decision 4). When the environment sets `STACKRA_SCHEDULER=in-process`
- *          (Runway's Compose target does), it waits for each minute boundary and runs the tick it was given; gen's
- *          wiring (`cron.ts`) passes `SchedulerService.tick` run through the app's handlers, which pushes every cron
- *          action's due runs and every stored schedule's. Without the switch it does nothing, so on a managed cloud the
+ *          (Runway's Compose target does), it waits for each minute boundary plus a 50 ms margin (so a timer that
+ *          fires a little early never ticks just before the slot) and runs the tick it was given; gen's wiring
+ *          (`cron.ts`) passes `SchedulerService.tick` with the member's own cron keys, run through the app's handlers,
+ *          which pushes those crons' due runs and the member's stored schedules'. Without the switch it does nothing, so on a managed cloud the
  *          engine's CronJobs stay the only trigger.
  * Boundary: a timer only; the once-per-tick guarantee is `SchedulerService.tick`'s, not this loop's. Every replica runs
  *           this loop, and `tick` lets one runner through per minute (`Locks.tryWith` on the `scheduler:tick` lock,
@@ -66,7 +67,7 @@ export function startInProcessScheduler(options: InProcessSchedulerOptions): InP
   const loop = async (): Promise<void> => {
     while (!controller.signal.aborted) {
       // oxlint-disable-next-line no-await-in-loop -- one wait, then one tick, each after the one before
-      await wait(interval - (now() % interval), controller.signal);
+      await wait(interval - (now() % interval) + IN_PROCESS_SCHEDULER.marginMs, controller.signal);
       if (controller.signal.aborted) break;
       try {
         // oxlint-disable-next-line no-await-in-loop -- see above

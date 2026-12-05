@@ -18,4 +18,6 @@ export const IN_PROCESS_SCHEDULER = Object.freeze({
   value: "in-process",
   /** The tick interval: one minute. */
   intervalMs: 60_000,
+  /** How long after each minute boundary the tick runs, so a timer that fires a little early is still in the slot. */
+  marginMs: 50,
 });

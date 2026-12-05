@@ -228,7 +228,8 @@ export class SchedulerService extends Service {
 
   /**
    * Pushes every run due at `at` (now when absent) that no earlier tick pushed, when no other runner holds the tick;
-   * with `{ crons: false }` only the stored schedules' runs.
+   * with `{ crons: false }` only the stored schedules' runs, and with `{ crons: [keys] }` only those crons' runs and
+   * the stored schedules' (a member's in-process tick, which lists its own cron keys).
    *
    * @returns what the tick did; `ran` is `false` when another runner held it.
    * @throws ScheduleClaimNotLoadedError or ScheduleRowIsolationMissingError for a claimed schedule that cannot load in
@@ -368,7 +369,7 @@ export class SchedulerService extends Service {
   }
 
   /** One tick under the lock: claims every owner's schedules and works out the due runs; pushes nothing. */
-  private async plan(now: Date, crons: boolean): Promise<Plan> {
+  private async plan(now: Date, crons: boolean | readonly string[]): Promise<Plan> {
     const at = now.getTime();
     const floor = at - Duration.toMilliseconds(this.config.catchUpWindow);
     const marks = await this.driver.watermarks();
@@ -380,7 +381,9 @@ export class SchedulerService extends Service {
     const pushes: Push[] = [];
     const dueCrons: string[] = [];
     let scopes: readonly ScopeRef[] | undefined;
-    for (const [type, key] of crons ? SCHEDULED_JOBS.keys : []) {
+    const wanted = typeof crons === "boolean" ? undefined : new Set(crons);
+    for (const [type, key] of crons === false ? [] : SCHEDULED_JOBS.keys) {
+      if (wanted !== undefined && !wanted.has(key)) continue;
       const options = kindOf(type)?.options as unknown as Pick<ActionOptions, "job"> | undefined;
       const cron = options?.job?.cron;
       if (cron === undefined) continue;
