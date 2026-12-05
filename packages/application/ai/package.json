@@ -2,7 +2,7 @@
   "name": "@stackra/ai",
   "version": "0.33.1",
   "private": false,
-  "description": "Stackra AI kinds for a module's ai/ group: the Prompt, Skill and Facts<M> kind bases, the ToolSource and Approval vocabulary of the generated MCP tool table with approvalFor, retrieve(), the retrieval helper for Facts over the @stackra/search ports, and decide(), a typed choice, score or yes/no answer from a model on AI SDK core; plus the approval-mode resolver (resolveApproval, ApprovalMode) with the AI action permission matrix (ActionPermission, record scope, pack floor), the model router by task, region and data class (routeModel, resolveModel), the context field allow-list and redaction, token budgets, layered guardrails, eval runs and the intent router; the agent runtime (Agent, Promptable, AgentRuntime: prompt, stream, queue, resume) over the ConversationStore and RunStore ports, and in ./node the ADR 0100 tables (conversations, messages, runs, steps, tool calls, approvals, embeddings, A2A tasks) with the Postgres stores and the tenant-key encryption cast; and the PageReader port (readable text and schema.org product hints from one URL) with a memory driver and an egress-bounded HTTP driver; and in ./react the module UI kit (ADR 0504): ChatSurface, the assistant chat block on @stackra/ui; and the assistant kit (ADR 0538): the wire contract, PageContext version 1, decisions and the answer catalogue schemas in ./contracts, and the headless client in ./client (no React, no DOM: the client and its state machine, the WebSocket transport with replay after seq, the SSE fallback, the mock transport and the useChat bridge), and the React hooks in ./hooks (React, no DOM, on AI SDK useChat: AssistantProvider, useAssistant, usePageContext, useDecisions, useAttachments, useDictation)",
+  "description": "Stackra AI kinds for a module's ai/ group: the Prompt, Skill and Facts<M> kind bases, the ToolSource and Approval vocabulary of the generated MCP tool table with approvalFor, retrieve(), the retrieval helper for Facts over the @stackra/search ports, and decide(), a typed choice, score or yes/no answer from a model on AI SDK core; plus the approval-mode resolver (resolveApproval, ApprovalMode) with the AI action permission matrix (ActionPermission, record scope, pack floor), the model router by task, region and data class (routeModel, resolveModel), the context field allow-list and redaction, token budgets, layered guardrails, eval runs and the intent router; the agent runtime (Agent, Promptable, AgentRuntime: prompt, stream, queue, resume) over the ConversationStore and RunStore ports, and in ./node the ADR 0100 tables (conversations, messages, runs, steps, tool calls, approvals, embeddings, A2A tasks) with the Postgres stores and the tenant-key encryption cast; and the PageReader port (readable text and schema.org product hints from one URL) with a memory driver and an egress-bounded HTTP driver; and in ./react the module UI kit (ADR 0504): ChatSurface, the assistant chat block on @stackra/ui; and the assistant kit (ADR 0538): the wire contract, PageContext version 1, decisions and the answer catalogue schemas in ./contracts, and the headless client in ./client (no React, no DOM: the client and its state machine, the WebSocket transport with replay after seq, the SSE fallback, the mock transport and the useChat bridge), and the React hooks in ./hooks (React, no DOM, on AI SDK useChat: AssistantProvider, useAssistant, usePageContext, useDecisions, useAttachments, useDictation), and the assistant server in ./server (on AgentRuntime: the socket and SSE envelope with one seq per thread, replay and history, the sign-in ticket, rate and size limits, offered-only tools, and the ThreadStore log)",
   "keywords": [
     "ai",
     "ai-sdk",
@@ -69,6 +69,11 @@
       "./src/react/*.tsx",
       "./src/react/*/index.ts"
     ],
+    "#server/*": [
+      "./src/server/*",
+      "./src/server/*.ts",
+      "./src/server/*/index.ts"
+    ],
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -106,6 +111,11 @@
       "@stackra/source": "./src/react/index.ts",
       "types": "./dist/react.d.mts",
       "default": "./dist/react.mjs"
+    },
+    "./server": {
+      "@stackra/source": "./src/server/index.ts",
+      "types": "./dist/server.d.mts",
+      "default": "./dist/server.mjs"
     }
   },
   "publishConfig": {

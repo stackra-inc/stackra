@@ -26,5 +26,6 @@ export default {
     hooks: "src/hooks/index.ts",
     node: "src/node/index.ts",
     react: "src/react/index.ts",
+    server: "src/server/index.ts",
   }),
 };

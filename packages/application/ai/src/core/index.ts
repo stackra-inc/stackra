@@ -34,6 +34,7 @@ export { MemoryFileStoreDriver } from "#core/drivers/memory-file-store.driver";
 export { MemoryPageReaderDriver } from "#core/drivers/memory-page-reader.driver";
 export { MockOfficeConverterDriver } from "#core/drivers/mock-office-converter.driver";
 export { MemoryRunStoreDriver } from "#core/drivers/memory-run-store.driver";
+export { MemoryThreadStoreDriver } from "#core/drivers/memory-thread-store.driver";
 export { PatternGuardrailDriver } from "#core/drivers/pattern-guardrail.driver";
 export { PiiGuardrailDriver } from "#core/drivers/pii-guardrail.driver";
 export { ActionPermission } from "#core/enums/action-permission.enum";

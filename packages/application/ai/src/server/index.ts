@@ -1,0 +1,32 @@
+/**
+ * Stackra file contract:
+ * Purpose: Stand-in barrel: the `./server` entry of @stackra/ai, the assistant kit's server module (ADR 0538 decision
+ *          28): `createAssistantServer` over `AgentRuntime` (the socket and SSE envelope, one `seq` per thread, replay
+ *          and history, the sign-in ticket, rate and size limits), the envelope encoder and its steps, the in-process
+ *          thread hub, and `OfferedToolDispatcher` for offered-only tools, until `stackra gen` writes the entry
+ *          barrels (STA-339).
+ * Boundary: names each re-export and declares nothing. Light: no `@stackra/database`, `@stackra/model` or
+ *           `@stackra/ui` import, and no socket or HTTP library (the host adapts its own).
+ * Runtime: isomorphic
+ * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0538 (decision 28).
+ */
+export { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
+export { OfferedToolDispatcher } from "#server/drivers/offered-tool-dispatcher.driver";
+export { askLimitStep } from "#server/functions/ask-limit-step.function";
+export { createAssistantServer } from "#server/functions/create-assistant-server.function";
+export { createThreadHub } from "#server/functions/create-thread-hub.function";
+export { createTicketSigner } from "#server/functions/create-ticket-signer.function";
+export { encodeRun } from "#server/functions/encode-run.function";
+export { historyOf } from "#server/functions/history-of.function";
+export { replyChunks } from "#server/functions/reply-chunks.function";
+export type { AssistantCaller } from "#server/types/assistant-caller.type";
+export type { AssistantConnection } from "#server/types/assistant-connection.type";
+export type { AssistantHandshake } from "#server/types/assistant-handshake.type";
+export type { AssistantServer } from "#server/types/assistant-server.type";
+export type { AssistantServerOptions } from "#server/types/assistant-server-options.type";
+export type { AssistantSocket } from "#server/types/assistant-socket.type";
+export type { ChunkStep } from "#server/types/chunk-step.type";
+export type { RunEncoding } from "#server/types/run-encoding.type";
+export type { ThreadHub } from "#server/types/thread-hub.type";
+export type { TicketOptions } from "#server/types/ticket-options.type";
+export type { TicketSigner } from "#server/types/ticket-signer.type";

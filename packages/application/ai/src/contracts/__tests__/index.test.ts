@@ -83,6 +83,7 @@ describe("@stackra/ai/contracts", () => {
       "TamoChartKind",
       "TamoMetricFormat",
       "TamoPartKind",
+      "ThreadStore",
       "ToolCallOutcome",
       "ToolDispatcher",
       "assistantPartTypeOf",
