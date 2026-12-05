@@ -46,7 +46,7 @@ function scoreOf(row: UiCatalogueRow, query: readonly string[], whole: string): 
   for (const word of query) {
     // a prefix counts as well, so "chart" finds "charts" and "approv" finds "approval"
     const has = (set: ReadonlySet<string>) =>
-      set.has(word) || [...set].some((candidate) => candidate.startsWith(word) && word.length >= 3);
+      set.has(word) || [...set].some((candidate) => candidate.startsWith(word));
     if (has(names)) score += WEIGHT.name;
     else if (has(parts)) score += WEIGHT.part;
     if (has(title)) score += WEIGHT.title;
@@ -71,7 +71,8 @@ export function searchUiCatalogue(
   query: string,
   options: UiSearchOptions = {},
 ): UiSearchHit[] {
-  const words = wordsOf(query);
+  // one- and two-letter words ("a", "to") match almost every description, so they do not count (review L2)
+  const words = wordsOf(query).filter((word) => word.length >= 3);
   const whole = query.toLowerCase().replaceAll(/\s+/g, "");
   const limit = options.limit ?? 10;
   return (

@@ -115,11 +115,13 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   };
 
   // The UI catalogue folder, looked up on the first UI tool call (never by `initialize`); `null` means none was found.
-  // An explicit `null` stays none; only a missing option is looked up.
-  let uiCatalogue: string | null | undefined = options.uiCatalogue;
+  // An explicit `null` stays none. A found folder is kept; a failed lookup is not, so installing @stackra/ui during
+  // the session works on the next call (review L2).
+  let uiCatalogue: string | undefined = options.uiCatalogue ?? undefined;
   const catalogueDir = (): string | null => {
-    if (uiCatalogue === undefined) uiCatalogue = locateUiCatalogue(root) ?? null;
-    return uiCatalogue;
+    if (options.uiCatalogue === null) return null;
+    uiCatalogue ??= locateUiCatalogue(root);
+    return uiCatalogue ?? null;
   };
 
   const callTool = async (params: unknown): Promise<unknown> => {
@@ -179,7 +181,7 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
         });
         if (hits.length === 0)
           return textResult(`No @stackra/ui component matches "${input.query}".`, true);
-        return textResult(JSON.stringify(hits, null, 2));
+        return textResult(JSON.stringify(hits));
       }
       case "ui_describe": {
         const input = argumentsOf(LOCAL_TOOLS.ui_describe.input, args);
@@ -191,7 +193,14 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
             `No @stackra/ui component is named "${input.name}"; find one with ui_search.`,
             true,
           );
-        return textResult(JSON.stringify(readUiComponent(dir, row, input.platform), null, 2));
+        // compact and capped (review M7); a long record comes back as an outline with a note
+        return textResult(
+          readUiComponent(dir, row, {
+            ...(input.platform ? { platform: input.platform } : {}),
+            ...(input.parts ? { parts: input.parts } : {}),
+            ...(input.section ? { section: input.section } : {}),
+          }),
+        );
       }
       case "new": {
         const input = argumentsOf(LOCAL_TOOLS.new.input, args);

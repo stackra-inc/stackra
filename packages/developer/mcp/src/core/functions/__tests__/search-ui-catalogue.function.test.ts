@@ -72,8 +72,9 @@ describe("searchUiCatalogue", () => {
     expect(searchUiCatalogue(ROWS, "chart", { limit: 1 })).toHaveLength(1);
   });
 
-  it("returns nothing for words no component holds", () => {
+  it("returns nothing for words no component holds, and short words do not count (review L2)", () => {
     expect(searchUiCatalogue(ROWS, "zebra")).toEqual([]);
+    expect(searchUiCatalogue(ROWS, "a an to")).toEqual([]);
   });
 });
 

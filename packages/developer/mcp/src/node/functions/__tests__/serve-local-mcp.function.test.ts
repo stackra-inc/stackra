@@ -180,6 +180,11 @@ describe("serveLocalMcp", () => {
   it("searches and describes the @stackra/ui catalogue offline (STA-3297)", async () => {
     const dir = join(root, "node_modules", "@stackra", "ui", "assets", "data", "catalogue");
     mkdirSync(join(dir, "components"), { recursive: true });
+    // a real manifest with the exports map @stackra/ui has (`./assets/*`, no `./package.json`, review M1)
+    writeFileSync(
+      join(root, "node_modules", "@stackra", "ui", "package.json"),
+      JSON.stringify({ name: "@stackra/ui", exports: { "./assets/*": "./assets/*" } }),
+    );
     const button = {
       key: "free/button",
       slug: "button",
@@ -220,6 +225,18 @@ describe("serveLocalMcp", () => {
       arguments: { name: "button", platform: "react" },
     });
     expect(JSON.parse(textOf(described))).toMatchObject({ name: "Button", api: { react: {} } });
+    // compact JSON (review M7)
+    expect(textOf(described)).not.toContain("\n");
+    const onlyApi = await client.request("tools/call", {
+      name: "ui_describe",
+      arguments: { name: "Button", section: "api", parts: ["Button"] },
+    });
+    expect(Object.keys(JSON.parse(textOf(onlyApi)) as object)).toEqual([
+      "key",
+      "name",
+      "imports",
+      "api",
+    ]);
     expect(Object.keys(JSON.parse(textOf(described)).api as object)).toEqual(["react"]);
     const unknown = await client.request("tools/call", {
       name: "ui_describe",
@@ -229,6 +246,44 @@ describe("serveLocalMcp", () => {
     await expect(
       client.request("tools/call", { name: "ui_search", arguments: { query: "" } }),
     ).rejects.toMatchObject({ code: -32_602 });
+    disconnect();
+  });
+
+  it("looks again after a failed lookup, so a catalogue installed mid-session is found (review L2)", async () => {
+    const { client, disconnect } = start(vi.fn<StackraRunner>());
+    const before = await client.request("tools/call", {
+      name: "ui_search",
+      arguments: { query: "button" },
+    });
+    expect(before).toMatchObject({ isError: true });
+    const dir = join(root, "packages", "design-system", "ui");
+    mkdirSync(join(dir, "assets", "data", "catalogue", "components"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "@stackra/ui" }));
+    writeFileSync(
+      join(dir, "assets", "data", "catalogue", "index.json"),
+      JSON.stringify({
+        components: [
+          {
+            key: "free/button",
+            slug: "button",
+            name: "Button",
+            title: "Button",
+            description: "",
+            category: "actions",
+            platforms: ["react"],
+            parts: ["Button"],
+            keywords: [],
+            imports: {},
+            file: "components/button.json",
+          },
+        ],
+      }),
+    );
+    const after = await client.request("tools/call", {
+      name: "ui_search",
+      arguments: { query: "button" },
+    });
+    expect(after).toMatchObject({ isError: false });
     disconnect();
   });
 

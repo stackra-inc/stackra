@@ -52,14 +52,27 @@ export const LOCAL_TOOLS = {
     description:
       "Describe one @stackra/ui component from the installed package's catalogue (offline): its import line, parts, " +
       "guidance and API per platform, every prop with its type, default, required flag, description, the HeroUI " +
-      "prop it replaces and any deprecation. Name it by export (`Button`), part (`Dropdown.Item`), slug or key.",
+      "prop it replaces and any deprecation. Name it by export (`Button`), part (`Dropdown.Item`), slug or key. " +
+      "A long record comes back as an outline of part and prop names; narrow it with platform, parts or section.",
     readOnly: true,
     input: z.strictObject({
       name: z
         .string()
         .min(1)
+        .max(200)
         .describe("An export, part, slug or key, such as `ApprovalCard` or `free/button`"),
       platform: PLATFORM.optional().describe("Keep only this platform's API"),
+      parts: z
+        .array(z.string().min(1).max(200))
+        .max(50)
+        .optional()
+        .describe('Keep only these parts of the API, such as ["Sidebar", "Sidebar.Menu"]'),
+      section: z
+        .enum(["summary", "guidance", "api"])
+        .optional()
+        .describe(
+          "`summary` (no guidance or API), `guidance` (no API) or `api` (import lines and API only)",
+        ),
     }),
   },
   new: {
