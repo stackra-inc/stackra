@@ -28,21 +28,21 @@ export default function Targets() {
         <BulletChart
           items={[
             {
-              key: "revenue",
+              id: "revenue",
               label: t(K.revenue),
               value: 412,
               target: 450,
               ranges: [300, 400, 500],
             },
             {
-              key: "customers",
+              id: "customers",
               label: t(K.customers),
               value: 1260,
               target: 1100,
               ranges: [800, 1000, 1400],
             },
             {
-              key: "satisfaction",
+              id: "satisfaction",
               label: t(K.satisfaction),
               value: 71,
               target: 80,

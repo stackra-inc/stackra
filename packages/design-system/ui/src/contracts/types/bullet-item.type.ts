@@ -9,7 +9,7 @@
 import type { ItemIdentity } from "#contracts/types/item-identity.type";
 
 /** One measure against its target. */
-export type BulletItem = ItemIdentity & {
+export interface BulletItem extends ItemIdentity {
   /** What is measured: "Revenue", "New customers". */
   readonly label: string;
   /** The measure so far. */
@@ -21,4 +21,4 @@ export type BulletItem = ItemIdentity & {
    * is the scale's end unless the value or target passes it.
    */
   readonly ranges?: readonly number[] | undefined;
-};
+}

@@ -160,8 +160,14 @@ describe("SaveBar (native)", () => {
   it.each([
     ["isLoading", { isLoading: true }],
     ["isSaving (deprecated alias)", { isSaving: true }],
-  ] as const)("shows Save busy through %s (STA-3297)", (_name, busy) => {
+  ] as const)("shows Save busy through %s (STA-3297)", (name, busy) => {
+    // a real warning for the alias, kept off the test output (review L4)
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(<SaveBar isDirty {...busy} onSave={vi.fn()} onDiscard={vi.fn()} {...WORDS} />);
     expect(screen.getByText("Save").getAttribute("data-loading")).toBe("true");
+    expect(
+      warn.mock.calls.some(([message]) => String(message).includes("`isSaving` is deprecated")),
+    ).toBe(name !== "isLoading");
+    warn.mockRestore();
   });
 });

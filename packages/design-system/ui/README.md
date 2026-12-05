@@ -500,7 +500,8 @@ states a default in words without the structured default). `stackra mcp` serves 
 
 One concept has one prop name across the kit (ADR 0303 decision 7). STA-3297 aligned the names that had drifted; each
 old name still works as a deprecated alias (typed `@deprecated`, read through `deprecatedAlias` or `itemIdOf`, and a
-one-time `console.warn` in development) and is removed in `@stackra/ui 0.36.0` (`DEPRECATED_PROPS_REMOVED_IN`).
+one-time `console.warn` in development). The aliases ship in 0.34.0, the minor these changesets release, and are removed
+two minor releases later, in 0.36.0 (`DEPRECATED_PROPS_REMOVED_IN`); 0.35.0 is the last release that has them.
 
 | Concept         | Canonical name | Deprecated alias (component)                                                                        | Why this name                                                                 |
 | --------------- | -------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -510,12 +511,17 @@ one-time `console.warn` in development) and is removed in `@stackra/ui 0.36.0` (
 
 Labels keep three names on purpose, each for one meaning: `label` is the short text that names an item and is its
 accessible name (options, menu items, tabs, chart data); `title` is a heading with its own body, subtitle or section
-under it (a card, a notification, a timeline event, an accordion or menu section, a scheduling block); `name` is a
+under it (a card, a notification, a timeline event, an accordion or menu section, a scheduling block with its subtitle); `name` is a
 proper name that is data (a person, an organisation, a file). No item used `title` or `name` as a bare label, so no
 alias was needed. A choice's `value` (`ChoiceOption`) stays: React Aria's `Radio` and `Checkbox` take `value`.
 
-Removal plan: the 0.36.0 changeset deletes every alias in the table and `ItemIdentity`'s `key` branch, and its notes
-list the renames; until then the aliases behave exactly like the canonical names (each has a test that proves it).
+Removal plan: the 0.36.0 changeset deletes every alias in the table and `ItemIdentity`'s `key`, and its notes list the
+renames. Until then each alias reads like its canonical name: the busy aliases have component tests on each platform
+(and a test that the alias warns), and `key` has `itemIdOf`'s tests plus a BarList render test. `ItemIdentity` is an
+interface, so an app's `interface Row extends BarListItem` keeps compiling; its `id` and `key` are both optional in the
+type, and `itemIdOf` warns in development when an item gives both or neither. Stackra's own code uses only the
+canonical names: `tools/scripts/__tests__/no-deprecated-ui-aliases.test.mjs` (run by `pnpm validate`) fails on a
+deprecated alias outside the files that test it.
 
 ## Other additions
 

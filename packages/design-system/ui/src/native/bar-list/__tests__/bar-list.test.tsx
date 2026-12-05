@@ -19,8 +19,8 @@ describe("BarList (native)", () => {
       <BarList
         label="Top products"
         items={[
-          { key: "a", label: "Dates", value: 12 },
-          { key: "b", label: "Coffee", value: 30 },
+          { id: "a", label: "Dates", value: 12 },
+          { id: "b", label: "Coffee", value: 30 },
         ]}
       />,
     );

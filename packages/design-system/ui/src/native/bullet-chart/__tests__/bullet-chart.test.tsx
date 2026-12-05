@@ -70,7 +70,7 @@ describe("BulletChart (native)", () => {
     draw(
       <BulletChart
         label="Targets"
-        items={[{ key: "r", label: "Revenue", value: 60, target: 80, ranges: [25, 50, 75, 100] }]}
+        items={[{ id: "r", label: "Revenue", value: 60, target: 80, ranges: [25, 50, 75, 100] }]}
       />,
     );
     expect(screen.getByText("Revenue")).toBeTruthy();
@@ -88,7 +88,7 @@ describe("BulletChart (native)", () => {
   });
 
   it("draws no marker without a target and is one image named by its label", () => {
-    draw(<BulletChart label="Stock" items={[{ key: "s", label: "Stock", value: 5 }]} />);
+    draw(<BulletChart label="Stock" items={[{ id: "s", label: "Stock", value: 5 }]} />);
     expect(painted().filter((style) => style["marginStart"] !== undefined)).toEqual([]);
     expect(painted()).toContainEqual(expect.objectContaining({ width: "100%", top: "30%" }));
     const image = state.views.find((view) => view["accessibilityRole"] === "image") ?? {};

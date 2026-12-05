@@ -23,10 +23,10 @@ export default function Sources() {
       <BarList
         label={t(K.label)}
         items={[
-          { key: "search", label: t(K.search), value: 12_840 },
-          { key: "direct", label: t(K.direct), value: 8310 },
-          { key: "social", label: t(K.social), value: 5120 },
-          { key: "email", label: t(K.email), value: 1975 },
+          { id: "search", label: t(K.search), value: 12_840 },
+          { id: "direct", label: t(K.direct), value: 8310 },
+          { id: "social", label: t(K.social), value: 5120 },
+          { id: "email", label: t(K.email), value: 1975 },
         ]}
       />
     </View>

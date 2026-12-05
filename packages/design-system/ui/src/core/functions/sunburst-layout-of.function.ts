@@ -13,9 +13,13 @@ import { itemIdOf } from "#core/functions/item-id-of.function";
 
 /**
  * The arcs of `items`, top slices first, then each ring outwards in order.
- * @example sunburstLayoutOf([{ key: "a", label: "A", value: 1 }]); // [{ depth: 0, start: 0, end: 2π, ... }]
+ * @param isDevelopment - true to warn about an item named with the deprecated `key` (STA-3297, review L3).
+ * @example sunburstLayoutOf([{ id: "a", label: "A", value: 1 }]); // [{ depth: 0, start: 0, end: 2π, ... }]
  */
-export function sunburstLayoutOf(items: readonly SunburstItem[]): SunburstArc[] {
+export function sunburstLayoutOf(
+  items: readonly SunburstItem[],
+  isDevelopment = false,
+): SunburstArc[] {
   const arcs: SunburstArc[] = [];
   const walk = (
     level: readonly SunburstItem[],
@@ -34,7 +38,7 @@ export function sunburstLayoutOf(items: readonly SunburstItem[]): SunburstArc[] 
       const sweep = (value / total) * span;
       const own = depth === 0 ? index : branch;
       const path = [...trail, item.label];
-      const ids = [...keys, itemIdOf(item)];
+      const ids = [...keys, itemIdOf(item, "SunburstChart", isDevelopment)];
       arcs.push({
         item,
         depth,

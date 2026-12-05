@@ -46,12 +46,12 @@ vi.mock("@stackra/ui/react", async (importOriginal) => {
     Reasoning: (props: { readonly summary?: string }) =>
       createElement("details", null, props.summary),
     Sources: (props: {
-      readonly sources: readonly { readonly key: string; readonly title?: string }[];
+      readonly sources: readonly { readonly id: string; readonly title?: string }[];
     }) =>
       createElement(
         "ol",
         null,
-        ...props.sources.map((source) => createElement("li", { key: source.key }, source.title)),
+        ...props.sources.map((source) => createElement("li", { key: source.id }, source.title)),
       ),
   };
 });
@@ -80,7 +80,7 @@ describe("ChatSurface", () => {
             role: "assistant",
             text: "It ships Thursday.",
             reasoning: [{ key: "s1", label: "Looked up order", content: "2048" }],
-            sources: [{ key: "a", title: "Order 2048", href: "https://example.com/o/2048" }],
+            sources: [{ id: "a", title: "Order 2048", href: "https://example.com/o/2048" }],
           },
           { id: "3", role: "user", text: "Thanks" },
           { id: "4", role: "assistant", text: "You're" },

@@ -57,11 +57,12 @@ const fieldsOf = (input: unknown): ApprovalCardField[] =>
 
 /** A source part as a SourceItem, or undefined when it is not one. */
 const sourceOf = (part: Loose): SourceItem | undefined => {
-  const key = text(part["sourceId"]);
-  if (key === undefined) return undefined;
+  // `id`, the item identity @stackra/ui takes since STA-3297 (`key` is its deprecated alias)
+  const id = text(part["sourceId"]);
+  if (id === undefined) return undefined;
   if (part["type"] === "source-url")
-    return { key, title: text(part["title"]), href: text(part["url"]) };
-  if (part["type"] === "source-document") return { key, title: text(part["title"]) };
+    return { id, title: text(part["title"]), href: text(part["url"]) };
+  if (part["type"] === "source-document") return { id, title: text(part["title"]) };
   return undefined;
 };
 

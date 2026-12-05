@@ -143,7 +143,9 @@ describe("ImportFlow (native)", () => {
   it.each([
     ["isLoading", { isLoading: true }],
     ["isBusy (deprecated alias)", { isBusy: true }],
-  ] as const)("shows the check busy through %s (STA-3297)", (_name, busy) => {
+  ] as const)("shows the check busy through %s (STA-3297)", (name, busy) => {
+    // a real warning for the alias, kept off the test output (review L4)
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(
       <ImportFlow
         columns={["A"]}
@@ -154,6 +156,10 @@ describe("ImportFlow (native)", () => {
       />,
     );
     expect(screen.getByText("ui::import_flow.check").dataset["loading"]).toBe("true");
+    expect(
+      warn.mock.calls.some(([message]) => String(message).includes("`isBusy` is deprecated")),
+    ).toBe(name !== "isLoading");
+    warn.mockRestore();
   });
 
   it("shows the owner's mapping when controlled", () => {

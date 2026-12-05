@@ -21,9 +21,9 @@ export default function Chips() {
   return (
     <View className="gap-2">
       <Text>{t(K.before)}</Text>
-      <SourceChip source={{ key: "news", href: "https://www.example.com/fees" }} />
+      <SourceChip source={{ id: "news", href: "https://www.example.com/fees" }} />
       <Text>{t(K.after)}</Text>
-      <SourceChip source={{ key: "zones", title: "zones-2026.pdf" }} />
+      <SourceChip source={{ id: "zones", title: "zones-2026.pdf" }} />
     </View>
   );
 }

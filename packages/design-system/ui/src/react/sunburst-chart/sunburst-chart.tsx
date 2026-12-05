@@ -12,6 +12,7 @@ import { type ReactElement, useState } from "react";
 import { arcPathOf } from "#core/functions/arc-path-of.function";
 import { chartColorOf } from "#core/functions/chart-color-of.function";
 import { formatChartNumber } from "#core/functions/format-chart-number.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 import { sunburstLayoutOf } from "#core/functions/sunburst-layout-of.function";
 import type { SunburstArc } from "#core/types/sunburst-arc.type";
 import { CHART_PAINT } from "#react/chart/chart-paint.constant";
@@ -41,7 +42,7 @@ export function SunburstChart({
 }: SunburstChartProps): ReactElement {
   const { locale, words } = useChartLocale();
   const [active, setActive] = useState<SunburstArc | null>(null);
-  const arcs = sunburstLayoutOf(items);
+  const arcs = sunburstLayoutOf(items, isDevelopment());
   const value = (figure: number) => formatChartNumber(figure, locale, valueFormat);
   const rings = Math.max(1, ...arcs.map((arc) => arc.depth + 1));
   const outer = size / 2 - 2;

@@ -24,11 +24,11 @@ export default function Cities() {
         label={t(K.label)}
         valueFormat={{ style: "currency", currency: "SAR", maximumFractionDigits: 0 }}
         items={[
-          { key: "ruh", label: t(K.riyadh), value: 482_300 },
-          { key: "jed", label: t(K.jeddah), value: 391_750 },
-          { key: "dmm", label: t(K.dammam), value: 214_900 },
-          { key: "mkk", label: t(K.makkah), value: 168_400 },
-          { key: "abh", label: t(K.abha), value: 61_200 },
+          { id: "ruh", label: t(K.riyadh), value: 482_300 },
+          { id: "jed", label: t(K.jeddah), value: 391_750 },
+          { id: "dmm", label: t(K.dammam), value: 214_900 },
+          { id: "mkk", label: t(K.makkah), value: 168_400 },
+          { id: "abh", label: t(K.abha), value: 61_200 },
         ]}
       />
     </View>

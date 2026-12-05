@@ -33,12 +33,12 @@ vi.mock("@stackra/ui/react", async (importOriginal) => {
         ...props.steps.map((step) => createElement("p", { key: step.key }, step.content)),
       ),
     Sources: (props: {
-      readonly sources: readonly { readonly key: string; readonly title?: string }[];
+      readonly sources: readonly { readonly id: string; readonly title?: string }[];
     }) =>
       createElement(
         "ol",
         null,
-        ...props.sources.map((source) => createElement("li", { key: source.key }, source.title)),
+        ...props.sources.map((source) => createElement("li", { key: source.id }, source.title)),
       ),
   };
 });

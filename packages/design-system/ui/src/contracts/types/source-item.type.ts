@@ -9,7 +9,7 @@
 import type { ItemIdentity } from "#contracts/types/item-identity.type";
 
 /** One source an answer cites. */
-export type SourceItem = ItemIdentity & {
+export interface SourceItem extends ItemIdentity {
   /** The page's or document's name; defaults to the link's domain. */
   readonly title?: string | undefined;
   /** The page's address; left out, the source is a document. */
@@ -18,4 +18,4 @@ export type SourceItem = ItemIdentity & {
   readonly description?: string | undefined;
   /** The site's icon; left out, the title's first letter (or a document mark) is drawn. */
   readonly faviconSrc?: string | undefined;
-};
+}

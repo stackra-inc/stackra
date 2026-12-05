@@ -18,8 +18,8 @@ export default function Chips() {
   const t = useCatalogueText(MESSAGES.en);
   return (
     <Text className="max-w-xl">
-      {t(K.before)} <SourceChip source={{ key: "news", href: "https://www.example.com/fees" }} />{" "}
-      {t(K.after)} <SourceChip source={{ key: "zones", title: "zones-2026.pdf" }} />
+      {t(K.before)} <SourceChip source={{ id: "news", href: "https://www.example.com/fees" }} />{" "}
+      {t(K.after)} <SourceChip source={{ id: "zones", title: "zones-2026.pdf" }} />
     </Text>
   );
 }

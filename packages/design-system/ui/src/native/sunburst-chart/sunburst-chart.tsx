@@ -12,6 +12,7 @@ import { View } from "react-native";
 import { arcPathOf } from "#core/functions/arc-path-of.function";
 import { chartColorOf } from "#core/functions/chart-color-of.function";
 import { formatChartNumber } from "#core/functions/format-chart-number.function";
+import { isDevelopment } from "#core/functions/is-development.function";
 import { isArabic } from "#core/functions/is-arabic.function";
 import { sunburstLayoutOf } from "#core/functions/sunburst-layout-of.function";
 import { RingCentre } from "#native/chart/ring-centre";
@@ -35,7 +36,7 @@ export function SunburstChart({
 }: SunburstChartProps): ReactElement {
   const { locale } = useChartLocale();
   const paint = useChartPaint(items.map((item, index) => chartColorOf(item, index, palette)));
-  const arcs = sunburstLayoutOf(items);
+  const arcs = sunburstLayoutOf(items, isDevelopment());
   const value = (figure: number) => formatChartNumber(figure, locale, valueFormat);
   const rings = Math.max(1, ...arcs.map((arc) => arc.depth + 1));
   const outer = size / 2 - 2;

@@ -14,9 +14,9 @@ import { I18nProvider } from "react-aria-components";
 import { TreemapChart } from "#react/treemap-chart/treemap-chart";
 
 const ITEMS = [
-  { key: "a", label: "Drinks", value: 200 },
-  { key: "b", label: "Food", value: 1200, color: "danger" as const },
-  { key: "c", label: "Snacks", value: 50 },
+  { id: "a", label: "Drinks", value: 200 },
+  { id: "b", label: "Food", value: 1200, color: "danger" as const },
+  { id: "c", label: "Snacks", value: 50 },
 ];
 
 afterEach(() => vi.unstubAllGlobals());

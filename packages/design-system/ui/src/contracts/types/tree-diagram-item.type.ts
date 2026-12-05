@@ -10,7 +10,7 @@ import type { ChartColor } from "#contracts/enums/chart-color.enum";
 import type { ItemIdentity } from "#contracts/types/item-identity.type";
 
 /** One node and its children, drawn one level further from the reading start. */
-export type TreeDiagramItem = ItemIdentity & {
+export interface TreeDiagramItem extends ItemIdentity {
   /** The name shown beside the node. */
   readonly label: string;
   /** Its figure, read with its name; the sum of its children's when left out. */
@@ -19,4 +19,4 @@ export type TreeDiagramItem = ItemIdentity & {
   readonly color?: ChartColor | undefined;
   /** The nodes under it. */
   readonly children?: readonly TreeDiagramItem[] | undefined;
-};
+}

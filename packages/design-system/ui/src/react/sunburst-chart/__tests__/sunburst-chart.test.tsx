@@ -14,14 +14,14 @@ import { SunburstChart } from "#react/sunburst-chart/sunburst-chart";
 
 const ITEMS = [
   {
-    key: "d",
+    id: "d",
     label: "Drinks",
     children: [
-      { key: "c", label: "Coffee", value: 30 },
-      { key: "t", label: "Tea", value: 10 },
+      { id: "c", label: "Coffee", value: 30 },
+      { id: "t", label: "Tea", value: 10 },
     ],
   },
-  { key: "f", label: "Food", value: 20, color: "warning" as const },
+  { id: "f", label: "Food", value: 20, color: "warning" as const },
 ];
 
 describe("SunburstChart pointing (web)", () => {

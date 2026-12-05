@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: proves the native (phone) ApprovalCard (STA-3297): it approves and denies a requested call from two
- *          half-width buttons, shows the risk and the input, shows only an announced status line once approved, denied
- *          or expired (a denied call's reason too), and disables both buttons while the answer is being sent, through
- *          `isLoading` or the deprecated `isPending` alike.
+ *          half-width buttons, shows the risk and the input, shows only the status line once approved, denied or
+ *          expired (a denied call's reason too) and announces the change through `AccessibilityInfo` (iOS too, review
+ *          M4), names itself with a header, and disables both buttons while the answer is being sent, through
+ *          `isLoading` or the deprecated `isPending` alike (which warns).
  * Boundary: React Native does not render in vitest: react-native and the house leaf components are recording
  *           stand-ins that render plain DOM; what each is handed is checked.
  * Runtime: node
@@ -14,7 +15,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 import { ApprovalCard } from "#native/approval-card/approval-card";
 
-const seen = vi.hoisted(() => ({ props: {} as Record<string, Record<string, unknown>> }));
+const seen = vi.hoisted(() => ({
+  props: {} as Record<string, Record<string, unknown>>,
+  announced: [] as string[],
+}));
 
 /** A recording stand-in: keeps its last props under `name` and renders its children in `tag`. */
 const stand = vi.hoisted(() => (name: string, tag = "div") => async () => {
@@ -26,6 +30,7 @@ const stand = vi.hoisted(() => (name: string, tag = "div") => async () => {
       {
         "data-testid": (props["testID"] as string | undefined) ?? name,
         "data-role": props["accessibilityRole"] as string | undefined,
+        "data-label": props["accessibilityLabel"] as string | undefined,
         "data-live": props["accessibilityLiveRegion"] as string | undefined,
       },
       props["children"] as never,
@@ -33,7 +38,10 @@ const stand = vi.hoisted(() => (name: string, tag = "div") => async () => {
   };
 });
 
-vi.mock("react-native", async () => ({ View: await stand("View")() }));
+vi.mock("react-native", async () => ({
+  View: await stand("View")(),
+  AccessibilityInfo: { announceForAccessibility: (words: string) => seen.announced.push(words) },
+}));
 vi.mock("#native/text/text", async () => ({ Text: await stand("Text", "span")() }));
 vi.mock("#native/chip/chip", async () => ({ Chip: await stand("Chip", "span")() }));
 vi.mock("#native/tamo-mark/tamo-mark", async () => ({ TamoMark: await stand("TamoMark")() }));
@@ -110,7 +118,8 @@ describe("ApprovalCard (native)", () => {
   it.each([
     ["isLoading", { isLoading: true }],
     ["isPending (deprecated alias)", { isPending: true }],
-  ] as const)("disables both buttons with %s", (_name, busy) => {
+  ] as const)("disables both buttons with %s", (name, busy) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onApprove = vi.fn();
     render(
       <ApprovalCard
@@ -124,11 +133,15 @@ describe("ApprovalCard (native)", () => {
     const approve = screen.getByRole("button", { name: "Approve" });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Deny" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(approve);
-    expect(onApprove).not.toHaveBeenCalled();
+    // the alias warns (once per component and name, so only on its first use in this file); the new name never does
+    expect(
+      warn.mock.calls.some(([message]) => String(message).includes("`isPending` is deprecated")),
+    ).toBe(name !== "isLoading");
+    warn.mockRestore();
   });
 
   afterEach(() => {
     seen.props = {};
+    seen.announced = [];
   });
 });

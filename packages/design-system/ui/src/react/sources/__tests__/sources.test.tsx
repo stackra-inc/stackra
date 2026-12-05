@@ -11,9 +11,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Sources } from "#react/sources/sources";
 
 const SOURCES = [
-  { key: "a", href: "https://example.com/a", title: "Menu" },
-  { key: "b", href: "https://example.org/b" },
-  { key: "c", title: "Q3.pdf" },
+  { id: "a", href: "https://example.com/a", title: "Menu" },
+  { id: "b", href: "https://example.org/b" },
+  { id: "c", title: "Q3.pdf" },
 ];
 
 describe("Sources (web)", () => {

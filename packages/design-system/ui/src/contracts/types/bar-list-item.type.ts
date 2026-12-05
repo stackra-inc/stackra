@@ -9,11 +9,11 @@
 import type { ItemIdentity } from "#contracts/types/item-identity.type";
 
 /** One ranked row. */
-export type BarListItem = ItemIdentity & {
+export interface BarListItem extends ItemIdentity {
   /** The row's name, for example a city or a page. */
   readonly label: string;
   /** The row's figure; its bar is this share of the largest. */
   readonly value: number;
   /** Where the row's name links to, on web. */
   readonly href?: string | undefined;
-};
+}

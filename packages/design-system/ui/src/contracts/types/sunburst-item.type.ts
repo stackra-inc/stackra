@@ -10,7 +10,7 @@ import type { ChartColor } from "#contracts/enums/chart-color.enum";
 import type { ItemIdentity } from "#contracts/types/item-identity.type";
 
 /** One slice and its children, drawn on the next ring out. */
-export type SunburstItem = ItemIdentity & {
+export interface SunburstItem extends ItemIdentity {
   /** The name shown on the slice and in the tooltip. */
   readonly label: string;
   /** Its size; the sum of its children's when left out. A parent larger than its children leaves a gap. */
@@ -19,4 +19,4 @@ export type SunburstItem = ItemIdentity & {
   readonly color?: ChartColor | undefined;
   /** The nested slices, drawn on the next ring out. */
   readonly children?: readonly SunburstItem[] | undefined;
-};
+}

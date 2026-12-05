@@ -15,28 +15,28 @@ const K = TREE_DIAGRAM_KEYS.tree_diagram;
 
 /** The teams and their headcount. */
 const TREE = {
-  key: "company",
+  id: "company",
   children: [
     {
-      key: "operations",
+      id: "operations",
       children: [
-        { key: "riyadh", value: 24 },
-        { key: "jeddah", value: 18 },
+        { id: "riyadh", value: 24 },
+        { id: "jeddah", value: 18 },
       ],
     },
     {
-      key: "technology",
+      id: "technology",
       children: [
-        { key: "platform", value: 12 },
-        { key: "mobile", value: 9 },
-        { key: "data", value: 6 },
+        { id: "platform", value: 12 },
+        { id: "mobile", value: 9 },
+        { id: "data", value: 6 },
       ],
     },
     {
-      key: "sales",
+      id: "sales",
       children: [
-        { key: "retail", value: 15 },
-        { key: "wholesale", value: 7 },
+        { id: "retail", value: 15 },
+        { id: "wholesale", value: 7 },
       ],
     },
   ],
@@ -51,12 +51,12 @@ export default function Org() {
       label={t(K.label)}
       items={[
         {
-          key: TREE.key,
-          label: t(K[TREE.key]),
+          id: TREE.id,
+          label: t(K[TREE.id]),
           children: TREE.children.map((team) => ({
-            key: team.key,
-            label: t(K[team.key]),
-            children: team.children.map((leaf) => ({ ...leaf, label: t(K[leaf.key]) })),
+            id: team.id,
+            label: t(K[team.id]),
+            children: team.children.map((leaf) => ({ ...leaf, label: t(K[leaf.id]) })),
           })),
         },
       ]}

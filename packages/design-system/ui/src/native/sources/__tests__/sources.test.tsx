@@ -28,8 +28,8 @@ describe("Sources (native)", () => {
     render(
       <Sources
         sources={[
-          { key: "a", title: "Menu" },
-          { key: "b", title: "Q3.pdf" },
+          { id: "a", title: "Menu" },
+          { id: "b", title: "Q3.pdf" },
         ]}
       />,
     );

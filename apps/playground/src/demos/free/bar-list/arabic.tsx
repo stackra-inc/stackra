@@ -22,9 +22,9 @@ export default function Arabic() {
         label={t(K.label)}
         valueFormat={{ style: "currency", currency: "SAR", maximumFractionDigits: 0 }}
         items={[
-          { key: "ruh", label: t(K.riyadh), value: 482_300 },
-          { key: "jed", label: t(K.jeddah), value: 391_750 },
-          { key: "dmm", label: t(K.dammam), value: 214_900 },
+          { id: "ruh", label: t(K.riyadh), value: 482_300 },
+          { id: "jed", label: t(K.jeddah), value: 391_750 },
+          { id: "dmm", label: t(K.dammam), value: 214_900 },
         ]}
       />
     </div>

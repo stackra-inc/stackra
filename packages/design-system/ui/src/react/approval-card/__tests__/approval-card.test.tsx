@@ -60,7 +60,9 @@ describe("ApprovalCard (web)", () => {
   it.each([
     ["isLoading", { isLoading: true }],
     ["isPending (deprecated alias)", { isPending: true }],
-  ] as const)("disables both buttons with %s (STA-3297)", (_name, busy) => {
+  ] as const)("disables both buttons with %s (STA-3297)", (name, busy) => {
+    // a real warning for the alias, kept off the test output (review L4)
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const onDeny = vi.fn();
     render(
       <ApprovalCard
@@ -77,6 +79,10 @@ describe("ApprovalCard (web)", () => {
     );
     fireEvent.click(deny);
     expect(onDeny).not.toHaveBeenCalled();
+    expect(
+      warn.mock.calls.some(([message]) => String(message).includes("`isPending` is deprecated")),
+    ).toBe(name !== "isLoading");
+    warn.mockRestore();
   });
 
   it("disables both buttons while the answer is being sent", () => {

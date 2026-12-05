@@ -26,14 +26,14 @@ vi.mock("#native/icon/icon", () => ({ Icon: () => null }));
 
 describe("SourceChip (native)", () => {
   it("opens a web source in the browser", () => {
-    render(<SourceChip source={{ key: "a", href: "https://www.example.com/menu" }} />);
+    render(<SourceChip source={{ id: "a", href: "https://www.example.com/menu" }} />);
     fireEvent.click(screen.getByRole("link", { name: "example.com" }));
     expect(state.opened).toEqual(["https://www.example.com/menu"]);
   });
 
   it("shows a non-web link as a document", () => {
     // oxlint-disable-next-line no-script-url -- reason: the case under test
-    render(<SourceChip source={{ key: "x", title: "Report", href: "javascript:alert(1)" }} />);
+    render(<SourceChip source={{ id: "x", title: "Report", href: "javascript:alert(1)" }} />);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByLabelText("Report, Document")).toBeTruthy();
   });

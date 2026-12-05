@@ -21,10 +21,10 @@ export default function Sources() {
       className="w-full max-w-md"
       label={t(K.label)}
       items={[
-        { key: "search", label: t(K.search), value: 12_840, href: "#search" },
-        { key: "direct", label: t(K.direct), value: 8310, href: "#direct" },
-        { key: "social", label: t(K.social), value: 5120, href: "#social" },
-        { key: "email", label: t(K.email), value: 1975, href: "#email" },
+        { id: "search", label: t(K.search), value: 12_840, href: "#search" },
+        { id: "direct", label: t(K.direct), value: 8310, href: "#direct" },
+        { id: "social", label: t(K.social), value: 5120, href: "#social" },
+        { id: "email", label: t(K.email), value: 1975, href: "#email" },
       ]}
     />
   );

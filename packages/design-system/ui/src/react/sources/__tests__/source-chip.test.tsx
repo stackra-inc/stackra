@@ -13,7 +13,7 @@ import { SourceChip } from "#react/sources/source-chip";
 
 describe("SourceChip (web)", () => {
   it("links a web source in a new tab, named by its domain", () => {
-    render(<SourceChip source={{ key: "a", href: "https://www.example.com/menu" }} />);
+    render(<SourceChip source={{ id: "a", href: "https://www.example.com/menu" }} />);
     const link = screen.getByRole("link", { name: "example.com (opens in a new tab)" });
     expect(link.getAttribute("href")).toBe("https://www.example.com/menu");
     expect(link.getAttribute("target")).toBe("_blank");
@@ -25,13 +25,13 @@ describe("SourceChip (web)", () => {
 
   it("never follows a link that is not a web address", () => {
     // oxlint-disable-next-line no-script-url -- reason: the case under test
-    render(<SourceChip source={{ key: "x", title: "Report", href: "javascript:alert(1)" }} />);
+    render(<SourceChip source={{ id: "x", title: "Report", href: "javascript:alert(1)" }} />);
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("Report")).toBeTruthy();
   });
 
   it("makes a document with a preview a button", () => {
-    render(<SourceChip source={{ key: "d", title: "Q3.pdf", description: "Quarterly report" }} />);
+    render(<SourceChip source={{ id: "d", title: "Q3.pdf", description: "Quarterly report" }} />);
     expect(screen.getByRole("button", { name: "Q3.pdf, Document" })).toBeTruthy();
   });
 });

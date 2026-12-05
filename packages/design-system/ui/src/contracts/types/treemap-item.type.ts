@@ -10,11 +10,11 @@ import type { ChartColor } from "#contracts/enums/chart-color.enum";
 import type { ItemIdentity } from "#contracts/types/item-identity.type";
 
 /** One tile of a treemap chart. */
-export type TreemapItem = ItemIdentity & {
+export interface TreemapItem extends ItemIdentity {
   /** The name shown on the tile. */
   readonly label: string;
   /** The tile's size; zero and negative values are left out. */
   readonly value: number;
   /** Its theme colour; the palette picks one by position by default. */
   readonly color?: ChartColor | undefined;
-};
+}

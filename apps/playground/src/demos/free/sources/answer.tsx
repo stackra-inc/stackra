@@ -23,13 +23,13 @@ export default function Answer() {
         defaultExpanded
         sources={[
           {
-            key: "zatca",
+            id: "zatca",
             href: "https://zatca.gov.sa/en/RulesRegulations/Taxes/Pages/default.aspx",
             title: t(K.zatca),
             description: t(K.zatca_note),
           },
-          { key: "gazette", href: "https://uqn.gov.sa/", title: t(K.gazette) },
-          { key: "handbook", title: t(K.handbook) },
+          { id: "gazette", href: "https://uqn.gov.sa/", title: t(K.gazette) },
+          { id: "handbook", title: t(K.handbook) },
         ]}
       />
     </div>
