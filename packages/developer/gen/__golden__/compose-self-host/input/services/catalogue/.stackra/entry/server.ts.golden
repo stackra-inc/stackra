@@ -1,0 +1,77 @@
+/**
+ * Compose self-host proof fixture (STA-3273), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the catalogue's server entry. Besides the registrations and the request wrapper of the spike, it holds the
+ *          in-process scheduler a self-hosted target needs (loop 1 plan A3: "the service's own timer on a target
+ *          that's always on"). A cron registers here with `app.cron(name, schedule, fire)`; when Runway starts the
+ *          container with `STACKRA_SCHEDULER=in-process`, a timer wakes on each minute boundary and fires every job
+ *          whose schedule matches that minute, once.
+ * Boundary: a stand-in for `@stackra/scheduler`'s `SchedulerService` (one runner, once a minute) in a fixture that has
+ *           no Stackra package installed. It understands the two schedules the fixture uses, `* * * * *` and
+ *           `*\/n * * * *`; any other schedule is logged as refused and never fires. Without the variable nothing
+ *           starts, so a local engine run (which fires crons itself) never fires a job twice.
+ */
+import { registered } from "#stackra/registrations";
+
+/** One registered cron job. */
+interface Job {
+  readonly name: string;
+  readonly schedule: string;
+  readonly fire: () => Promise<unknown>;
+}
+
+/** Every job registered so far, in registration order. */
+const jobs: Job[] = [];
+
+/** Whether the minute timer is already running, so a second registration does not start a second timer. */
+let started = false;
+
+/** Whether `schedule` fires in `minute` (0 to 59); undefined when the stand-in does not understand it. */
+function matches(schedule: string, minute: number): boolean | undefined {
+  if (schedule === "* * * * *") return true;
+  const every = /^\*\/(\d+) \* \* \* \*$/.exec(schedule);
+  if (every === null) return undefined;
+  const step = Number(every[1]);
+  return step > 0 && minute % step === 0;
+}
+
+/** Fires every job due this minute, then waits for the next minute boundary. */
+function tick(): void {
+  const now = new Date();
+  for (const job of jobs) {
+    const due = matches(job.schedule, now.getUTCMinutes());
+    if (due === undefined) {
+      console.log(`[scheduler] refused ${job.name}: schedule "${job.schedule}" is not supported`);
+      continue;
+    }
+    if (!due) continue;
+    console.log(`[scheduler] fired ${job.name} at ${now.toISOString()}`);
+    job.fire().catch((error: unknown) => {
+      console.log(`[scheduler] ${job.name} failed: ${String(error)}`);
+    });
+  }
+  schedule();
+}
+
+/** Waits until the next whole minute (plus a little), then ticks. */
+function schedule(): void {
+  const wait = 60_000 - (Date.now() % 60_000) + 50;
+  setTimeout(tick, wait).unref();
+}
+
+/** Starts the minute timer once, when Runway asked for the in-process scheduler. */
+function start(): void {
+  if (started || process.env["STACKRA_SCHEDULER"] !== "in-process") return;
+  started = true;
+  console.log("[scheduler] in-process scheduler started (one runner, once a minute)");
+  schedule();
+}
+
+export const app = {
+  registered,
+  handlers: { run: <T>(work: () => Promise<T>): Promise<T> => work() },
+  /** Registers a cron job; the timer starts on the first registration when the scheduler is in-process. */
+  cron(name: string, scheduleText: string, fire: () => Promise<unknown>): void {
+    jobs.push({ name, schedule: scheduleText, fire });
+    start();
+  },
+};
