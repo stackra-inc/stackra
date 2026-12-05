@@ -243,6 +243,18 @@ describe("scanBuildFacts", () => {
 
   it("refuses two services that declare one route, as the engine would at start", () => {
     const { errors } = scanBuildFacts([api("billing"), api("digest")], "app", "1.58.10");
+    expect(
+      scanBuildFacts(
+        [
+          {
+            path: "services/digest/api.ts",
+            content: '{ method: "GET", path: "/readyz", expose: true }',
+          },
+        ],
+        "app",
+        "1.58.10",
+      ).facts.probes,
+    ).toBe("digest");
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
       ["build_route_taken", "GET /healthz"],
       ["build_route_taken", "PUT /app/holds/:digestId/release"],
