@@ -1104,10 +1104,13 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     },
     async publicConfig(caller) {
       // The person's minor answer comes from the policy `SpeechService` enforces; the configuration's own minors rule
-      // still applies on top, so the stricter of the two wins.
-      return publicConfigFor(confOf(caller), {
-        minor: await speechMinorOf(options.speechPolicy, caller),
-      });
+      // still applies on top, so the stricter of the two wins. With no policy bound nobody's age can be checked, so
+      // dictation stays on the device for everyone (and never offers a cloud option `SpeechService` would refuse).
+      const minor =
+        options.speechPolicy === undefined
+          ? true
+          : await speechMinorOf(options.speechPolicy, caller);
+      return publicConfigFor(confOf(caller), { minor });
     },
   };
 }

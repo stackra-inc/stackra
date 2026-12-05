@@ -3,7 +3,7 @@
  * Purpose: tests of `speechMinorOf` and `AssistantServer.publicConfig`: identity's answer for the person an agent acts
  *          for, a non-user subject and a failing identity, the shared minors rule (strict mode, an unknown age), no
  *          policy bound, and a minor's client configuration with dictation on the device only while an adult's keeps
- *          the cloud.
+ *          the cloud; with no policy bound every client's dictation stays on the device.
  * Boundary: test only; the policy is an in-memory object of the `SpeechPolicySource` shape. No network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 26 and 27; the amendment of 2026-12-05 for the
@@ -113,10 +113,19 @@ describe("AssistantServer.publicConfig", () => {
     });
   });
 
-  it("treats everyone as an unknown age without a policy, so the defaults keep dictation on the device", async () => {
-    const { server } = await kit.serverOf([], { config: CLOUD });
-    const config = await server.publicConfig({ actor: kit.HUMAN });
-    expect(config.voice.dictation.onDeviceOnly).toBe(true);
-    expect(config.voice.dictation.order).not.toContain("cloud");
+  it("keeps dictation on the device for everyone without a policy, even when unknown ages count as adults", async () => {
+    const lenient = {
+      ...CLOUD,
+      server: {
+        ...CLOUD.server,
+        privacy: { ...CLOUD.server.privacy, minors: { mode: "off", unknownAgeIsMinor: false } },
+      },
+    } as typeof CLOUD;
+    for (const config of [CLOUD, lenient]) {
+      const { server } = await kit.serverOf([], { config });
+      const answered = await server.publicConfig({ actor: kit.HUMAN });
+      expect(answered.voice.dictation.onDeviceOnly).toBe(true);
+      expect(answered.voice.dictation.order).not.toContain("cloud");
+    }
   });
 });

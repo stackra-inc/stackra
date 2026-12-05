@@ -119,8 +119,8 @@ export interface AssistantServerOptions {
 
   /**
    * The host's speech policy: the `SpeechPolicySource` binding `SpeechService` reads (it fits this type).
-   * `publicConfig` takes each person's minor answer from it; without it every person is an unknown age and
-   * `privacy.minors` decides (with the defaults, dictation stays on the device).
+   * `publicConfig` takes each person's minor answer from it; without it dictation stays on the device for everyone,
+   * whatever `privacy.minors` says, so no client is offered a cloud option the speech service would refuse.
    */
   readonly speechPolicy?: AssistantSpeechPolicy | undefined;
 

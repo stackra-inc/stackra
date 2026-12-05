@@ -63,8 +63,9 @@ export interface AssistantServer {
   /**
    * The public configuration `caller`'s client receives (`publicConfigFor`): the caller's effective configuration with
    * the dictation rules decided for the person from the bound `speechPolicy` (`speechMinorOf`, the answer
-   * `SpeechService` enforces), so a minor's client never sees a cloud option. The host serves it from its own
-   * authenticated endpoint, for the caller it verified.
+   * `SpeechService` enforces), so a minor's client never sees a cloud option; with no `speechPolicy` bound every
+   * client's dictation stays on the device. The host serves it from its own authenticated endpoint, for the caller it
+   * verified.
    */
   readonly publicConfig: (caller: AssistantCaller) => Promise<AssistantPublicConfig>;
 
