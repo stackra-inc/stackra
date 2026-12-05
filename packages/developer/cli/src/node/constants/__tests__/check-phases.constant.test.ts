@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BUILD_PHASE } from "#node/constants/build-phase.constant";
 import { CHECK_PHASE_NAMES } from "#node/constants/check-phase-names.constant";
+import { CI_VARIABLES } from "#node/constants/ci-variables.constant";
 import { CHECK_PHASES } from "#node/constants/check-phases.constant";
 import { COMMITS_PHASE } from "#node/constants/commits-phase.constant";
 import { DEPS_PHASE } from "#node/constants/deps-phase.constant";
@@ -440,6 +441,7 @@ describe("check phases", () => {
 
     it("skips a push in CI and a bot branch, and lints origin/main..HEAD in a terminal", async () => {
       prEnv();
+      vi.stubEnv("CI", "true");
       expect(await COMMITS_PHASE.run(runIn(undefined, { ci: true }))).toEqual({
         findings: [],
         skipped: "not a pull request",
@@ -463,6 +465,23 @@ describe("check phases", () => {
 
       tool.outputs = [{ code: 1, stdout: "", stderr: "" }];
       expect((await COMMITS_PHASE.run(runIn())).skipped).toBe("no origin/main to compare with");
+    });
+
+    it("lints the branch's range under --ci on a laptop, where no CI variable is set", async () => {
+      prEnv();
+      for (const name of CI_VARIABLES) vi.stubEnv(name, "");
+      tool.outputs = [
+        { code: 0, stdout: "abc\n", stderr: "" },
+        { code: 0, stdout: "", stderr: "" },
+      ];
+      // `--ci` makes `ci` true, but with no pull request this is a terminal: the branch's range is known.
+      expect(await COMMITS_PHASE.run(runIn(undefined, { ci: true, base: "origin/dev" }))).toEqual({
+        findings: [],
+      });
+      expect(tool.calls.map((call) => [call.command, ...call.args])).toEqual([
+        ["git", "rev-parse", "--verify", "--quiet", "origin/dev"],
+        ["commitlint", "--from", "origin/dev", "--to", "HEAD"],
+      ]);
     });
 
     it("fails a commitlint run that printed no problem, and is not installed without commitlint", async () => {
@@ -610,11 +629,19 @@ describe("check phases", () => {
         rule_name: "adding-required-field",
       };
       tool.outputs = [
+        // `mise where` finds the pinned release: its exit code, never its wording, picks mise.
+        {
+          code: 0,
+          stdout: "/home/ci/.local/share/mise/installs/github-sbdchd-squawk/2.71.0\n",
+          stderr: "",
+        },
         { code: 1, stdout: JSON.stringify([violation]), stderr: "" },
         { code: 0, stdout: "[]", stderr: "" },
         { code: 0, stdout: "[]", stderr: "" },
       ];
       const { findings } = await MIGRATIONS_PHASE.run(runIn(root));
+      const where = tool.calls.shift();
+      expect([where?.command, ...(where?.args ?? [])]).toEqual(["mise", "where", SQUAWK_PIN]);
       expect(findings).toEqual([
         expect.objectContaining({
           path: "services/shop/.stackra/migrations/0001_orders.up.sql",
@@ -669,25 +696,26 @@ describe("check phases", () => {
     it("skips without compiled migrations and fails on output it cannot read", async () => {
       expect((await MIGRATIONS_PHASE.run(runIn())).skipped).toBe("no compiled migrations");
       const root = repo({ ".stackra/migrations/0001_a.up.sql": "NOT SQL;\n" });
-      tool.outputs = [{ code: 2, stdout: "panic", stderr: "" }];
+      tool.outputs = [
+        { code: 0, stdout: "/opt/squawk\n", stderr: "" },
+        { code: 2, stdout: "panic", stderr: "" },
+      ];
       expect((await MIGRATIONS_PHASE.run(runIn(root))).findings.map((f) => f.rule)).toEqual([
         "exit",
       ]);
       // mise is there but lacks the pinned release, and no squawk is on PATH: not installed, with the install command.
-      tool.outputs = [
-        {
-          code: 1,
-          stdout: "",
-          stderr: `mise WARN  ${SQUAWK_PIN} is not installed and auto-install is disabled, so mise looks for squawk on PATH instead.`,
-        },
-        undefined,
-      ];
+      tool.outputs = [{ code: 1, stdout: "", stderr: "not installed" }, undefined];
       expect(await MIGRATIONS_PHASE.run(runIn(root))).toEqual({
         findings: [],
         skipped: `not installed (mise install ${SQUAWK_PIN})`,
         notInstalled: true,
       });
       expect(tool.calls.at(-1)?.command).toBe("squawk");
+      // Without mise at all, a squawk on PATH runs.
+      tool.calls = [];
+      tool.outputs = [undefined, { code: 0, stdout: "[]", stderr: "" }];
+      expect(await MIGRATIONS_PHASE.run(runIn(root))).toEqual({ findings: [] });
+      expect(tool.calls.map((call) => call.command)).toEqual(["mise", "squawk"]);
     });
   });
 });

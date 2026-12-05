@@ -10,7 +10,8 @@
  *            `STACKRA_PR_TITLE`; the generated workflow passes them through the environment, so the title never
  *            reaches a shell;
  *          - in CI without them (a push, a merge-queue group) there is no pull request: the phase is skipped;
- *          - on a developer machine the range is `<--base>..HEAD`, else `origin/main..HEAD`, and there is no title;
+ *          - on a developer machine, `--ci` included, the range is `<--base>..HEAD`, else `origin/main..HEAD`, and there
+ *            is no title;
  *            without that ref (a fresh app with no remote) the phase is skipped.
  *          A branch a bot writes (`renovate/…`, `changeset-release/…`, from `STACKRA_PR_BRANCH`) is skipped: the bot
  *          writes its own messages.
@@ -30,6 +31,7 @@ import type { Finding } from "@stackra/repo-checks/node";
 
 import { NOT_INSTALLED_OUTCOME } from "#node/constants/not-installed-outcome.constant";
 import { exitFinding } from "#node/functions/exit-finding.function";
+import { isCi } from "#node/functions/is-ci.function";
 import { runCaptured } from "#node/functions/run-captured.function";
 import { toolFinding } from "#node/functions/tool-finding.function";
 import type { CheckPhase } from "#node/types/check-phase.type";
@@ -95,7 +97,9 @@ export const COMMITS_PHASE: CheckPhase = {
     const to = env["STACKRA_COMMITS_TO"] ?? "";
     let range: { readonly from: string; readonly to: string };
     if (from !== "") range = { from, to: to === "" ? "HEAD" : to };
-    else if (ci) return { findings: [], skipped: "not a pull request" };
+    // A CI service without a pull request (a push, a merge-queue group) has no range to lint. `--ci` on a laptop sets
+    // `ci` too, but there the branch's own range is known, so only a real CI environment skips.
+    else if (ci && isCi()) return { findings: [], skipped: "not a pull request" };
     else {
       // A terminal run lints what the branch adds on top of its base, when that base is known here.
       const ref = base ?? "origin/main";

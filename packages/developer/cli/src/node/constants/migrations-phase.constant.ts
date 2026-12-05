@@ -8,7 +8,8 @@
  *          runner sets) at `--pg-version=18.0`. It replaces the "Migration lint (Squawk)" shell step of an app's
  *          hand-written CI, so the rules live in the CLI and change with its version.
  *          Squawk runs at `SQUAWK_PIN` (2.71.0, the release the template's gate ran), through
- *          `mise exec github:sbdchd/squawk@2.71.0 -- squawk` with mise's auto-install off, so CI (whose generated
+ *          `mise exec github:sbdchd/squawk@2.71.0 -- squawk` with mise's auto-install off when `mise where` finds that
+ *          release installed (its exit code, not its wording, decides), so CI (whose generated
  *          workflow installs that pin) and a terminal lint with the same rules whether or not the app's mise.toml pins
  *          Squawk, and a run never downloads a tool. Without mise, a `squawk` on PATH runs instead. When neither has
  *          it, the phase is "not installed" with the exact install command: a skip on a developer machine, a failure
@@ -69,9 +70,6 @@ type Violation = {
 /** mise's switches for the Squawk run: use what is installed, never download. */
 const NO_INSTALL = { MISE_AUTO_INSTALL: "0", MISE_EXEC_AUTO_INSTALL: "0" };
 
-/** mise's words when the pinned version is not installed and it may not install it. */
-const PIN_MISSING = /is not installed and auto-install is disabled|couldn't exec process/;
-
 /** The phase's outcome when no Squawk can run: the typed mark, with the command that installs the pinned one. */
 const SQUAWK_MISSING: PhaseOutcome = Object.freeze({
   findings: Object.freeze([]),
@@ -80,20 +78,29 @@ const SQUAWK_MISSING: PhaseOutcome = Object.freeze({
 });
 
 /**
- * One Squawk run at the pin: through mise when mise is there and has the pinned release, else a `squawk` on PATH;
- * `undefined` when neither can run.
+ * Whether mise is there and holds the pinned Squawk: `mise where <spec>` exits 0 with the install folder, and non-zero
+ * when that release is not installed. The exit code is the signal, never mise's wording.
  */
-async function squawk(args: readonly string[], root: string): Promise<ToolOutput | undefined> {
-  const pinned = await runCaptured(
-    "mise",
-    ["exec", SQUAWK_PIN, "--", "squawk", ...args],
-    root,
-    undefined,
-    NO_INSTALL,
-  );
-  if (pinned !== undefined && !(pinned.code !== 0 && PIN_MISSING.test(pinned.stderr)))
-    return pinned;
-  return runCaptured("squawk", args, root);
+async function pinInstalled(root: string): Promise<boolean> {
+  const where = await runCaptured("mise", ["where", SQUAWK_PIN], root, undefined, NO_INSTALL);
+  return where?.code === 0;
+}
+
+/** One Squawk run: the pinned release through mise when `viaMise`, else a `squawk` on PATH; `undefined` if none runs. */
+function squawk(
+  args: readonly string[],
+  root: string,
+  viaMise: boolean,
+): Promise<ToolOutput | undefined> {
+  return viaMise
+    ? runCaptured(
+        "mise",
+        ["exec", SQUAWK_PIN, "--", "squawk", ...args],
+        root,
+        undefined,
+        NO_INSTALL,
+      )
+    : runCaptured("squawk", args, root);
 }
 
 /** The compiled migrations of the workspace at `root`, repository-relative, sorted. */
@@ -125,8 +132,10 @@ export const MIGRATIONS_PHASE: CheckPhase = {
       readFileSync(join(root, file), "utf8").split("\n", 2),
     );
     const findings: Finding[] = [];
+    // Asked once per run: every group then runs the same Squawk.
+    const viaMise = await pinInstalled(root);
     for (const group of groups) {
-      const output = await squawk([...SHARED_FLAGS, ...group.flags, ...group.files], root);
+      const output = await squawk([...SHARED_FLAGS, ...group.flags, ...group.files], root, viaMise);
       if (output === undefined) return SQUAWK_MISSING;
       let violations: readonly Violation[];
       try {
