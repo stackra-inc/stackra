@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0a6548e841e30285",
+    "hash": "94e8e694a7b61515",
     "propsFiles": ["ui/src/native/period-picker/period-picker.props.ts"]
   },
   "importLine": "import { PeriodPicker } from \"@stackra/ui/native\";",
@@ -14,6 +14,13 @@
           "required": false,
           "source": "stackra",
           "type": "(value: PeriodValue) => void"
+        },
+        {
+          "description": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
+          "name": "onOpenChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isOpen: boolean) => void"
         }
       ],
       "name": "PeriodPicker",
@@ -63,6 +70,20 @@
         {
           "description": "Refuses changes and shows the disabled style.",
           "name": "isDisabled",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+          "name": "isOpen",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
+          "name": "defaultOpen",
           "required": false,
           "source": "stackra",
           "type": "boolean"

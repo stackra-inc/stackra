@@ -236,7 +236,7 @@
   "free/chart-export": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 6,
+    "propsCount": 9,
     "react": true
   },
   "free/chart-legend": {
@@ -1097,7 +1097,7 @@
   "free/period-picker": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 9,
+    "propsCount": 12,
     "react": true
   },
   "free/permissions-matrix": {
@@ -1168,7 +1168,7 @@
   "free/prompt-input": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 18,
+    "propsCount": 19,
     "react": true
   },
   "free/prompt-suggestions": {
@@ -1702,7 +1702,7 @@
   "free/tamo-menu": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 11,
+    "propsCount": 13,
     "react": true
   },
   "free/tamo-panel": {
@@ -1905,7 +1905,7 @@
   "free/voice-input": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 8,
+    "propsCount": 11,
     "react": true
   },
   "free/waffle-chart": {

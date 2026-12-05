@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bd2e6ca4aa8d4013",
+    "hash": "9a29f935c68e6914",
     "propsFiles": ["ui/src/native/prompt-input/prompt-input.props.ts"]
   },
   "importLine": "import { PromptInput } from \"@stackra/ui/native\";",
@@ -123,6 +123,13 @@
           "required": false,
           "source": "stackra",
           "type": "\"secondary\" | \"tertiary\" | \"ghost\" | \"primary\" | \"outline\" | \"danger\" | \"danger-soft\" | \"glass\" | \"core\""
+        },
+        {
+          "description": "True to show the catalogue's short \"Stop\" word beside the Stop button's square while a reply streams, in the\nreader's language, so the button does not rest on an icon alone. Its accessible name stays `stopLabel` (or\n\"Stop generating\"), which holds the word. Defaults to false: the square alone.",
+          "name": "isStopWordVisible",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "Styles the root.",

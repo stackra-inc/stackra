@@ -832,9 +832,12 @@
       "ChartExport": {
         "children": "The chart to save: any chart of the kit.",
         "data": "The raw numbers the CSV writes. On web the chart's own data table is written when it is left out; native offers\nCSV only with it.",
+        "defaultOpen": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
         "fileName": "The file name without its extension, such as \"sales-october\".",
         "formats": "The formats offered, in order; all three by default (native leaves out SVG).",
-        "label": "The button's accessible name; \"Download chart\" on web and \"Share chart\" on native by default."
+        "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
+        "label": "The button's accessible name; \"Download chart\" on web and \"Share chart\" on native by default.",
+        "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app."
       }
     },
     "chart_legend": {
@@ -4370,10 +4373,13 @@
     "period_picker": {
       "PeriodPicker": {
         "className": "Styles the root.",
+        "defaultOpen": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
         "defaultValue": "The starting value, for an uncontrolled picker; the last 30 days with no comparison by default.",
         "isDisabled": "Refuses changes and shows the disabled style.",
+        "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
         "label": "The group's accessible name; \"Period\" by default.",
         "onChange": "Called with the whole new value each time the period, the comparison or its mode changes.",
+        "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
         "presets": "The presets offered, in order, before \"Custom range\"; a dashboard set by default.",
         "showComparison": "Offers the compare switch and its mode; on by default.",
         "today": "The day the presets count from; today by default.",
@@ -4693,6 +4699,7 @@
         "endActions": "The toolbar's end group, before the send button, such as a `VoiceInput`.",
         "footer": "A muted line under the composer, such as \"Answers can be wrong; check important facts.\"",
         "isDisabled": "True to refuse typing and sending.",
+        "isStopWordVisible": "True to show the catalogue's short \"Stop\" word beside the Stop button's square while a reply streams, in the\nreader's language, so the button does not rest on an icon alone. Its accessible name stays `stopLabel` (or\n\"Stop generating\"), which holds the word. Defaults to false: the square alone.",
         "label": "The box's accessible name. Defaults to the catalogue's \"Message input\".",
         "onFilesDrop": "Called with the files dropped on the composer; set it to accept drops (the border turns dashed while dragging).",
         "onStop": "Called by the button while `streaming`, to stop the reply.",
@@ -6691,12 +6698,14 @@
       "TamoMenu": {
         "actions": "More actions, after the built-in ones (a module's, through the slot).",
         "className": "Classes added to the root.",
+        "defaultOpen": "The starting open state, for an uncontrolled overlay. Native's own name for it is `isDefaultOpen`.",
         "hasContinue": "True to offer \"Continue writing\" (ghost text).",
         "isIconOnly": "True to draw the trigger as the mark only.",
+        "isOpen": "The open state, for a controlled overlay; pair it with `onOpenChange`.",
         "kinds": "The built-in actions offered, in order. Defaults to every `TamoActionKind`.",
         "label": "The trigger's words and name. Defaults to \"Ask Tamo\".",
         "onAction": "Called with the chosen action: a `TamoActionKind`, `continue`, `draft` or a contributed action's id.",
-        "onOpenChange": "Called when the menu opens or closes.",
+        "onOpenChange": "Called with the new state each time the overlay opens or closes, from its trigger, a dismissal or the app.",
         "size": "The trigger's size.",
         "status": "The task's state, shown on the trigger.",
         "text": "The text the actions work on: empty, only \"Draft with Tamo\" is offered; Arabic letters turn Translate to English."
@@ -7406,9 +7415,12 @@
     "voice_input": {
       "VoiceInput": {
         "className": "Styles the row that holds the button, the level and the status.",
+        "heard": "The words heard so far, such as a live transcript, shown beside the status while listening. Drawn outside the\nannounced status, so a screen reader is not read each new word, and in the reading direction of its own text.",
         "isDisabled": "True to show the button but refuse presses.",
+        "isListening": "Whether it is listening, for a controlled VoiceInput; pair it with `onListeningChange`. While it is set, the\ndrawn state comes from this prop alone (listening, or idle) and the recorder is never started: a press, or Escape\non web, only asks through `onListeningChange`, and `onRecord` and `onStateChange` stay quiet. So a page, a review\nor a test draws the listening state without a microphone, and an app with its own speech service drives it.",
         "isStatusVisible": "False to hide the status line beside the button (it is still announced). Defaults to true.",
         "label": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
+        "onListeningChange": "Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press\nasking; uncontrolled, it reports each time the recorder starts or stops listening.",
         "onRecord": "Called with each finished recording. While a returned promise runs the input shows \"Processing\", for example\nwhile the app transcribes; a rejection shows the error state.",
         "onStateChange": "Called each time the state changes.",
         "recorder": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",

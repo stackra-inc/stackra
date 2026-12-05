@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e73b6de2971de02d",
+    "hash": "e565bc271ec460d4",
     "propsFiles": ["ui/src/native/voice-input/voice-input.props.ts"]
   },
   "importLine": "import { VoiceInput } from \"@stackra/ui/native\";",
@@ -21,6 +21,13 @@
           "required": false,
           "source": "stackra",
           "type": "(state: \"denied\" | \"error\" | \"idle\" | \"requesting\" | \"listening\" | \"processing\") => void"
+        },
+        {
+          "description": "Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press\nasking; uncontrolled, it reports each time the recorder starts or stops listening.",
+          "name": "onListeningChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isListening: boolean) => void"
         }
       ],
       "name": "VoiceInput",
@@ -60,6 +67,20 @@
           "required": false,
           "source": "stackra",
           "type": "\"sm\" | \"md\" | \"lg\""
+        },
+        {
+          "description": "Whether it is listening, for a controlled VoiceInput; pair it with `onListeningChange`. While it is set, the\ndrawn state comes from this prop alone (listening, or idle) and the recorder is never started: a press, or Escape\non web, only asks through `onListeningChange`, and `onRecord` and `onStateChange` stay quiet. So a page, a review\nor a test draws the listening state without a microphone, and an app with its own speech service drives it.",
+          "name": "isListening",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "The words heard so far, such as a live transcript, shown beside the status while listening. Drawn outside the\nannounced status, so a screen reader is not read each new word, and in the reading direction of its own text.",
+          "name": "heard",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "Styles the row that holds the button, the level and the status.",
