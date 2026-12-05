@@ -25,10 +25,12 @@ export { assertNoPlaceholdersForRelease } from "#core/functions/assert-no-placeh
 export { assetManifestOf } from "#core/functions/asset-manifest-of.function";
 export { assetReport } from "#core/functions/asset-report.function";
 export { brandKitInput } from "#core/functions/brand-kit-input.function";
+export { brandSourcesFingerprint } from "#core/functions/brand-sources-fingerprint.function";
 export { checkKitFiles } from "#core/functions/check-kit-files.function";
 export { createResvgRenderer } from "#core/functions/create-resvg-renderer.function";
 export { encodeIcns } from "#core/functions/encode-icns.function";
 export { encodeIco } from "#core/functions/encode-ico.function";
+export { expoIconPlaceholderFindings } from "#core/functions/expo-icon-placeholder-findings.function";
 export { generateBrand } from "#core/functions/generate-brand.function";
 export { isPlaceholder } from "#core/functions/is-placeholder.function";
 export { missingSources } from "#core/functions/missing-sources.function";

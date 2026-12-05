@@ -20,8 +20,15 @@ import { releasePlaceholderFindings } from "#core/functions/release-placeholder-
  */
 export async function assertNoPlaceholdersForRelease(
   root: string,
-  release: { readonly what: string; readonly families: readonly AssetFamily[] },
+  release: {
+    readonly what: string;
+    readonly families: readonly AssetFamily[];
+    /** Refuse a missing `brand.yaml` (the caller knows the release ships these families). */
+    readonly requireDeclaration?: boolean;
+  },
 ): Promise<void> {
-  const findings = await releasePlaceholderFindings(root, release.families);
+  const findings = await releasePlaceholderFindings(root, release.families, {
+    requireDeclaration: release.requireDeclaration === true,
+  });
   if (findings.length > 0) throw new PlaceholderReleaseError(release.what, findings);
 }

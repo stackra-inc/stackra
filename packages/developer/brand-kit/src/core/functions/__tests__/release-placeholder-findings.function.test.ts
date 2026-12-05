@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of the app asset kit's release gate and source safety: `releasePlaceholderFindings` checks the
  *          required slots of the families a release ships from the source files (not `targets`, not the manifest),
- *          and `assertNoPlaceholdersForRelease` throws on them; a symlinked or escaping source is refused, and so is
+ *          and `assertNoPlaceholdersForRelease` throws on them; a deleted `brand.yaml` is refused when the caller
+ *          knows the release ships those families; each finding names a real file; an Expo config's Stackra images
+ *          are found; the brand sources fingerprint changes with them; a symlinked or escaping source is refused, and so is
  *          a write through a symlinked README or `.github/assets/app` (the target stays untouched); live `<text>`, a
  *          JPEG and a malformed SVG are findings, never a throw; the README block does not depend on local screenshot
  *          captures; a family kit's manifest lists maskable icons only when it makes them; the monochrome slots fill
@@ -11,7 +13,15 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0441 (as amended: the app asset kit, decision D6).
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,6 +35,8 @@ import { fakeRender } from "#core/functions/__tests__/fake-render.fixture";
 import { kitInput } from "#core/functions/__tests__/kit-input.fixture";
 import { assertNoPlaceholdersForRelease } from "#core/functions/assert-no-placeholders-for-release.function";
 import { assetReport } from "#core/functions/asset-report.function";
+import { brandSourcesFingerprint } from "#core/functions/brand-sources-fingerprint.function";
+import { expoIconPlaceholderFindings } from "#core/functions/expo-icon-placeholder-findings.function";
 import { generateBrand } from "#core/functions/generate-brand.function";
 import { parseBrandYaml } from "#core/functions/parse-brand-yaml.function";
 import { releasePlaceholderFindings } from "#core/functions/release-placeholder-findings.function";
@@ -70,6 +82,51 @@ describe("releasePlaceholderFindings", () => {
     expect(await releasePlaceholderFindings(root, ["mobile", "web"])).toEqual([]);
     rmSync(yaml(root));
     expect(await releasePlaceholderFindings(root, ["mobile"])).toEqual([]);
+    // A caller that knows the release ships these families refuses a deleted brand.yaml.
+    const missing = await releasePlaceholderFindings(root, ["mobile"], {
+      requireDeclaration: true,
+    });
+    expect(missing.map((finding) => [finding.code, finding.path])).toEqual([
+      ["missing_brand_yaml", "assets/brand/brand.yaml"],
+    ]);
+    expect(missing[0]?.message).toContain("run stackra assets list");
+  });
+
+  it("names a real source file as each finding's path", async () => {
+    const findings = await releasePlaceholderFindings(repo(["mobile"]), ["mobile"]);
+    expect(new Set(findings.map((finding) => finding.path))).toEqual(
+      new Set(["assets/brand/mark.svg"]),
+    );
+  });
+
+  it("finds Stackra placeholders among the images an Expo config names", () => {
+    const root = repo(["mobile"]);
+    const app = join(root, "template");
+    mkdirSync(app);
+    copyFileSync(join(root, "assets/brand/mark.mono.png"), join(app, "splash.png"));
+    writeFileSync(join(app, "own.png"), "own");
+    writeFileSync(
+      join(app, "app.json"),
+      JSON.stringify({
+        expo: { icon: "./own.png", plugins: [["expo-splash-screen", { image: "./splash.png" }]] },
+      }),
+    );
+    expect(expoIconPlaceholderFindings(app).map((finding) => finding.path)).toEqual([
+      join(app, "splash.png"),
+    ]);
+    writeFileSync(join(app, "app.json"), "{");
+    expect(expoIconPlaceholderFindings(app).map((finding) => finding.code)).toEqual([
+      "expo_config_invalid",
+    ]);
+  });
+
+  it("fingerprints the brand sources, so a build records which ones it used", async () => {
+    const root = repo(["mobile"]);
+    const before = await brandSourcesFingerprint(root);
+    writeFileSync(join(root, "assets/brand/mark.svg"), OWN);
+    expect(await brandSourcesFingerprint(root)).not.toBe(before);
+    rmSync(yaml(root));
+    expect(await brandSourcesFingerprint(root)).toBe("none");
   });
 });
 

@@ -7,7 +7,8 @@
  *           it missing). Paths come from the checked declaration, which refuses `..` segments; a committed symlink
  *           could still point anywhere, so a source that is a symlink, or whose real path leaves `assets/brand/`, is
  *           not read and is named in `problems` instead (inside an `.icon` folder, symlinks are skipped by
- *           `listFiles`, which keeps regular files only).
+ *           `listFiles`, which keeps regular files only). Known limit: the checks run before the reads they guard, so
+ *           a concurrent local writer could swap a path in between; a CI checkout has no such writer.
  * Runtime: node
  * Governing contract: ADR 0441 (as amended: the app asset kit, decision D1).
  */

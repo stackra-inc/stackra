@@ -5,6 +5,8 @@
  *          a parent folder, `.stackra/brand/app`) would send the write outside the app, for example appending the slot
  *          block to another file.
  * Boundary: reads link metadata only (`lstat` of each existing component); never follows a link, never writes.
+ *           Known limit: the check runs before the write, so a concurrent local writer could swap a component in
+ *           between (a CI checkout has none); folders inside the git-ignored output folder are not checked.
  * Runtime: node
  * Governing contract: ADR 0441 (as amended: the app asset kit, decision D3).
  */
