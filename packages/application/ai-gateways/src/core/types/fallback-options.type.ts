@@ -3,10 +3,8 @@
  * Purpose: `FallbackOptions`, what `createFallbackProvider` chains: its own provider key, the providers to try in order
  *          (each with the model it serves), each provider's breaker, every member's recorded terms, and how a call's
  *          terms request is read.
- * Boundary: a type only; the order, the models and the terms are configuration, never code. `termsOf` reads the
- *           call's facts the host put in `providerOptions.stackra` (`dataClass`, `minor`, `zeroRetention`); a fact it
- *           cannot read is taken at its strictest (a minor, zero retention, an unknown class that every provider
- *           refuses).
+ * Boundary: a type only; the order, the models and the terms are configuration, never code. Terms are looked up by
+ *           the upstream model or provider (`termsKeysOf`), and the facts come from the server (`termsOf`).
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 27 and 29).
  */
@@ -31,6 +29,9 @@ export interface FallbackOptions {
   /** Every member's recorded terms; a member with none is never called. */
   readonly terms: readonly ProviderTerms[];
 
-  /** The terms request of one call in `region`; read from `providerOptions.stackra` when absent. */
-  readonly termsOf?: ((call: V4CallOptions, region: string) => TermsRequest) | undefined;
+  /**
+   * The terms request of one call in `region`, from facts the server resolved (`termsRequestOf` over a model bound
+   * with `withTermsFacts`); required, so no chain runs on facts a caller asserted.
+   */
+  readonly termsOf: (call: V4CallOptions, region: string) => TermsRequest;
 }

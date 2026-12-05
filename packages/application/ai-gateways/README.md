@@ -19,7 +19,14 @@ do not fit it, and a per-provider circuit breaker with a fallback order.
 ## Use
 
 ```ts
-import { createCircuitBreaker, createFallbackProvider, routesWithinTerms } from "@stackra/ai-gateways";
+import {
+  createCircuitBreaker,
+  createFallbackProvider,
+  createTermsAgentModels,
+  routesWithinTerms,
+  termsFactsOf,
+  termsRequestOf,
+} from "@stackra/ai-gateways";
 import { createCloudflareGateway } from "@stackra/ai-gateways/cloudflare";
 import { createRemoteStepGateway } from "@stackra/ai-gateways/remote-step";
 
@@ -32,7 +39,14 @@ const assistant = createFallbackProvider({
   provider: "assistant",
   chain: [{ driver: cloudflare, model: "openai/gpt-4o-mini" }, { driver: remote, model: "local/llama" }],
   breakers: breakerOf,
-  terms: providerTerms, // each call's facts come in providerOptions.stackra: dataClass, minor, zeroRetention
+  terms: providerTerms, // by upstream model or provider: "openai/gpt-4o-mini", "openai", "workers-ai"
+  termsOf: termsRequestOf, // the server's facts, bound by createTermsAgentModels below
+});
+// Bind it as the host's AgentModels: AgentRuntime (and so @stackra/ai/server) asks it for each run's model with the
+// run's actor, and every call carries facts resolved on the server; a call may only tighten them.
+const models = createTermsAgentModels({
+  route: () => ({ driver: assistant, model: "default", region: "eu" }),
+  facts: (actor) => termsFactsOf({ actor, minors: config.server.privacy.minors, isMinor, dataClassOf, zeroRetentionFor }),
 });
 // Narrow the route table to providers whose terms fit the call before routeModel chooses.
 const routes = routesWithinTerms(allRoutes, providerTerms, { region: "eu", zeroRetention: true, minor: false });
@@ -53,6 +67,11 @@ const routes = routesWithinTerms(allRoutes, providerTerms, { region: "eu", zeroR
 - Usage is in millionths of a cent (`costMicroCents`), exact; round only when you report or bill. A count the provider
   did not report is a conservative estimate (`estimateTokens`, safe for Arabic) and is marked `estimated`. Add the
   payer id (ADR 0538 decision 34) when you write the usage row.
+
+## Remote step keys
+
+A key id travels in a header and is not a secret; the HMAC key is. Use a random, non-guessable key id per key all the
+same, and bind a shared nonce store as `claim` when the worker runs on several instances.
 
 ## Data
 

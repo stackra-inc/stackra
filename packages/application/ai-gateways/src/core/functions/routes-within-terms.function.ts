@@ -9,6 +9,7 @@
  */
 import type { ModelRoute } from "@stackra/ai";
 
+import { termsKeysOf } from "#core/functions/terms-key-of.function";
 import { checkProviderTerms } from "#core/functions/check-provider-terms.function";
 import type { ProviderTerms } from "#core/types/provider-terms.type";
 import type { TermsRequest } from "#core/types/terms-request.type";
@@ -26,7 +27,9 @@ export function routesWithinTerms(
 ): ModelRoute[] {
   const byProvider = new Map(terms.map((each) => [each.provider, each]));
   return routes.filter((route) => {
-    const found = byProvider.get(route.provider);
+    const found = termsKeysOf(route.provider, route.model)
+      .map((key) => byProvider.get(key))
+      .find((each) => each !== undefined);
     return found !== undefined && checkProviderTerms(found, request).ok;
   });
 }

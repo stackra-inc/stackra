@@ -159,6 +159,26 @@ describe(createRemoteStepGateway, () => {
     expect((await sent({}, body, "https://steps.example.com/other")).status).toBe(401);
     expect((await sent({ [REMOTE_STEP_WIRE.kidHeader]: "k9" })).status).toBe(401);
     expect((await sent({ "content-length": String(2_000_000) })).status).toBe(413);
+    // A chunked body with no length is abandoned once it passes the cap.
+    let pulled = 0;
+    const chunked = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(400_000));
+      },
+    });
+    const headers = new Headers(captured.headers);
+    headers.delete("content-length");
+    const huge = await worker.handler(
+      new Request(captured.url, {
+        method: "POST",
+        headers,
+        body: chunked,
+        duplex: "half",
+      } as RequestInit),
+    );
+    expect(huge.status).toBe(413);
+    expect(pulled).toBeLessThan(10);
     const late = createRemoteStepGateway({
       url: STEP_URL,
       kid: "k1",

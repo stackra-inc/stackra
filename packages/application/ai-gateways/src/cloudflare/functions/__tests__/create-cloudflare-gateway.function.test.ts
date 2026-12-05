@@ -148,6 +148,34 @@ describe(createCloudflareGateway, () => {
     });
   });
 
+  it("reads frames split across chunks, a multi-byte character included", async () => {
+    const raw = `data: ${JSON.stringify({ choices: [{ delta: { content: "مرحبا" } }] })}\n\ndata: [DONE]\n\n`;
+    const bytes = new TextEncoder().encode(raw);
+    const { model } = gatewayOf(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              // Split inside the JSON and inside an Arabic letter's two bytes.
+              controller.enqueue(bytes.slice(0, 31));
+              controller.enqueue(bytes.slice(31));
+              controller.close();
+            },
+          }),
+        ),
+    );
+    const parts = (await partsOf((await model.doStream({ prompt })).stream)) as {
+      type: string;
+      delta?: string;
+    }[];
+    expect(
+      parts
+        .filter((part) => part.type === "text-delta")
+        .map((part) => part.delta)
+        .join(""),
+    ).toBe("مرحبا");
+  });
+
   it("bills a cut stream's input from the prompt and its output from what arrived, Arabic included", async () => {
     const arabic = "مرحبا بك";
     const { model, usages } = gatewayOf(() =>

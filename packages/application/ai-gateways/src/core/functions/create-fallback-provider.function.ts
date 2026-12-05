@@ -16,7 +16,7 @@ import type { ModelProviderDriver } from "@stackra/ai";
 import { checkProviderTerms } from "#core/functions/check-provider-terms.function";
 import { gatewayFailure } from "#core/functions/gateway-failure.function";
 import { isProviderFault } from "#core/functions/is-provider-fault.function";
-import { termsRequestOf } from "#core/functions/terms-request-of.function";
+import { termsKeysOf } from "#core/functions/terms-key-of.function";
 import { watchedStream } from "#core/functions/watched-stream.function";
 import type { FallbackOptions } from "#core/types/fallback-options.type";
 import type { V4CallOptions } from "#core/types/v4-call-options.type";
@@ -33,13 +33,14 @@ const joined = (signal: AbortSignal, outer: AbortSignal | undefined): AbortSigna
  * const assistant = createFallbackProvider({ provider: "assistant", chain, breakers, terms });
  */
 export function createFallbackProvider(options: FallbackOptions): ModelProviderDriver {
-  const termsOf = options.termsOf ?? termsRequestOf;
+  const { termsOf } = options;
   const byProvider = new Map(options.terms.map((each) => [each.provider, each]));
   return {
     provider: options.provider,
     model(_model, region) {
       const members = options.chain.map((entry) => ({
         provider: entry.driver.provider,
+        keys: termsKeysOf(entry.driver.provider, entry.model),
         model: entry.driver.model(entry.model, region) as V4Model,
       }));
       const attempt = async <T>(
@@ -48,7 +49,10 @@ export function createFallbackProvider(options: FallbackOptions): ModelProviderD
       ): Promise<T> => {
         const request = termsOf(call, region);
         const fit = members.filter((each) => {
-          const terms = byProvider.get(each.provider);
+          // The most specific recorded terms win: the upstream model, then its upstream provider.
+          const terms = each.keys
+            .map((key) => byProvider.get(key))
+            .find((found) => found !== undefined);
           return terms !== undefined && checkProviderTerms(terms, request).ok;
         });
         if (fit.length === 0) throw gatewayFailure("no_provider_within_terms", false);

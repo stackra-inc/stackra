@@ -169,7 +169,8 @@ export function createCloudflareGateway(options: CloudflareGatewayOptions): Mode
           }
           const choice = answer.choices?.[0];
           const text = choice?.message?.content ?? "";
-          await meter(call, answer.usage, text, false);
+          // The meter runs beside the answer, outside any breaker timeout: a slow meter never fails the call.
+          void meter(call, answer.usage, text, false);
           return {
             ...generatedText(text, answer.usage?.prompt_tokens, answer.usage?.completion_tokens),
             finishReason: finishReasonOf(choice?.finish_reason),
@@ -188,7 +189,7 @@ export function createCloudflareGateway(options: CloudflareGatewayOptions): Mode
           const settle = async (cut: boolean) => {
             if (isSettled) return;
             isSettled = true;
-            await meter(call, usage, text, cut);
+            void meter(call, usage, text, cut);
           };
           /** Applies one frame; true when it sent a part. */
           const apply = (

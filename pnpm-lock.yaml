@@ -1580,6 +1580,9 @@ importers:
       '@stackra/ai':
         specifier: workspace:*
         version: link:../ai
+      '@stackra/contracts':
+        specifier: workspace:*
+        version: link:../../foundation/contracts
       ai:
         specifier: 'catalog:'
         version: 7.0.137(zod@4.6.6)

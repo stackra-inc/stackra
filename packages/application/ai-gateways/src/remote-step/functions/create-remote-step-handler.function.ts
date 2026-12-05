@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `createRemoteStepHandler(options)`, the worker side of the remote step: a `fetch`-style handler that checks
- *          the key id before it reads anything, refuses a body over the cap, accepts a POSTed step only when its
+ *          the key id before it reads anything, refuses a body over the cap while it streams in (a chunked body
+ *          with no length is abandoned past it), accepts a POSTed step only when its
  *          signature (the request label over the key id, method, path, time, nonce and body) verifies within the
  *          skew and its nonce was never seen, runs it, and answers signed under the answer label over the same key,
  *          method, path and nonce. Anything else is a bare status (401, 405, 413, 400, 500), never a reason.
@@ -15,6 +16,32 @@ import { isStepSigned } from "#remote-step/functions/is-step-signed.function";
 import { stepSignature } from "#remote-step/functions/step-signature.function";
 import type { RemoteStep } from "#remote-step/types/remote-step.type";
 import type { RemoteStepHandlerOptions } from "#remote-step/types/remote-step-handler-options.type";
+
+/** The body as text, read while counting its bytes and abandoned past `cap` (a chunked body has no length). */
+async function cappedText(request: Request, cap: number): Promise<string | undefined> {
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    // oxlint-disable-next-line no-await-in-loop -- reason: the body is read chunk by chunk, counting as it goes
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > cap) {
+      await reader.cancel().catch(() => undefined);
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const whole = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    whole.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(whole);
+}
 
 /** A bare response of `status`. */
 const bare = (status: number): Response => new Response(null, { status });
@@ -36,8 +63,8 @@ export function createRemoteStepHandler(
     if (key === undefined) return bare(401);
     if (Number(request.headers.get("content-length") ?? "0") > REMOTE_STEP_WIRE.maxBodyBytes)
       return bare(413);
-    const body = await request.text();
-    if (new TextEncoder().encode(body).length > REMOTE_STEP_WIRE.maxBodyBytes) return bare(413);
+    const body = await cappedText(request, REMOTE_STEP_WIRE.maxBodyBytes);
+    if (body === undefined) return bare(413);
     const path = new URL(request.url).pathname;
     const nonce = request.headers.get(REMOTE_STEP_WIRE.nonceHeader) ?? "";
     const isGenuine =

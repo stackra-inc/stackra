@@ -1,27 +1,39 @@
 /**
  * Stackra file contract:
- * Purpose: `termsRequestOf(call, region)`, a call's terms request from the facts the host put in
- *          `providerOptions.stackra` (`dataClass`, `minor`, `zeroRetention`), each missing or malformed fact taken at
- *          its strictest: a minor, zero retention required, and an unknown data class (which every provider refuses).
- * Boundary: pure; reads facts the host set from its own records, never from the model.
+ * Purpose: `termsRequestOf(call, region)`, a call's terms request: the server's facts (`providerOptions.stackra_server`,
+ *          set by `withTermsFacts`), made stricter, never looser, by any call-level `providerOptions.stackra` (a minor
+ *          stays a minor, required zero retention stays required, a call-level class must equal the server's). With
+ *          no server facts every fact is at its strictest: a minor, zero retention, an unknown class every provider
+ *          refuses.
+ * Boundary: pure.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 27 and 29).
  */
 import type { TermsRequest } from "#core/types/terms-request.type";
 import type { V4CallOptions } from "#core/types/v4-call-options.type";
 
+/** The facts object under `key`, or `{}`. */
+const factsAt = (call: V4CallOptions, key: string): Record<string, unknown> => {
+  const found = call.providerOptions?.[key];
+  return typeof found === "object" && found !== null ? (found as Record<string, unknown>) : {};
+};
+
 /**
  * The call's terms request.
  *
  * @example
- * termsRequestOf({ prompt, providerOptions: { stackra: { dataClass: "general", minor: false, zeroRetention: true } } }, "eu");
+ * createFallbackProvider({ ..., termsOf: termsRequestOf });
  */
 export function termsRequestOf(call: V4CallOptions, region: string): TermsRequest {
-  const facts = (call.providerOptions?.["stackra"] ?? {}) as Record<string, unknown>;
+  const server = factsAt(call, "stackra_server");
+  const local = factsAt(call, "stackra");
+  const serverClass = typeof server["dataClass"] === "string" ? server["dataClass"] : undefined;
+  const localClass = local["dataClass"];
   return {
     region,
-    dataClass: typeof facts["dataClass"] === "string" ? facts["dataClass"] : undefined,
-    minor: facts["minor"] !== false,
-    zeroRetention: facts["zeroRetention"] !== false,
+    // A call may narrow the class only to the same class; a different one is unknown.
+    dataClass: localClass === undefined || localClass === serverClass ? serverClass : undefined,
+    minor: server["minor"] !== false || local["minor"] === true,
+    zeroRetention: server["zeroRetention"] !== false || local["zeroRetention"] === true,
   };
 }
