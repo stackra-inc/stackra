@@ -24,7 +24,10 @@
  *           pushed, its watermark kept: none is skipped silently. In SaaS
  *           each cron of an action has its own Encore CronJob (`encoreCronJobs`) whose endpoint calls `fire`, and a
  *           minute CronJob ticks the stored schedules only (`{ crons: false }`); on-prem `run` is the timer (ADR 0148
- *           decision 4).
+ *           decision 4). With a namespace (`SchedulerConfig.namespace`, the member key a Compose target sets,
+ *           STA-3273) the tick lock is the member's own (`scheduler:tick:<namespace>`), so members whose lock stores
+ *           share one database each tick every minute, and a claimed schedule whose action this process does not bind
+ *           is another member's, left to it rather than reported as skipped.
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 4 and 5); ADR 0078 (decision 6, as amended); ADR 0103 (decision 4);
  *                     ADR 0305 (rules 28 and 30); ADR 0327 and ADR 0323 (`ScopeRef`); ADR 0239 (2026-11-07 amendment,
@@ -59,8 +62,12 @@ const MINUTE = 60_000;
 /** How far back `fire` looks for its cron's current slot: one day, the longest catch-up window. */
 const SLOT_LOOKBACK = 24 * 60 * MINUTE;
 
-/** The platform-wide lock one runner holds for a tick. */
+/** The lock one runner holds for a tick: platform-wide, or one member's with a namespace (`tickLockOf`). */
 const TICK_LOCK = "scheduler:tick";
+
+/** The tick lock of `namespace`: `scheduler:tick`, or `scheduler:tick:<namespace>` for one member's ticks. */
+const tickLockOf = (namespace: string): string =>
+  namespace === "" ? TICK_LOCK : `${TICK_LOCK}:${namespace}`;
 
 /** How long a tick's lock lasts before `Locks` renews it. */
 const TICK_LEASE = Duration.minutes(1);
@@ -225,7 +232,8 @@ export class SchedulerService extends Service {
    */
   async tick(at: Date = this.clock.now(), options: TickOptions = {}): Promise<TickResult> {
     let plan = undefined as Plan | undefined;
-    await this.locks.tryWith(TICK_LOCK, TICK_LEASE, async () => {
+    const lock = tickLockOf(this.config.namespace);
+    await this.locks.tryWith(lock, TICK_LEASE, async () => {
       plan = await this.plan(at, options.crons ?? true);
     });
     if (plan === undefined) return { ran: false, pushed: 0, skipped: [] };
@@ -233,7 +241,7 @@ export class SchedulerService extends Service {
     // Pushed first, then the watermarks (at least once): a tick that dies before this line pushes again next time,
     // and each fire's record drops the copy. A key whose push failed keeps its watermark, so its runs come again.
     const advanced = plan.evaluated.filter((key) => !failed.has(key));
-    await this.locks.with(TICK_LOCK, TICK_LEASE, () => this.driver.advance(advanced, at));
+    await this.locks.with(lock, TICK_LEASE, () => this.driver.advance(advanced, at));
     if (failure !== undefined) throw failure.error;
     return { ran: true, pushed, skipped: plan.skipped };
   }
@@ -390,6 +398,8 @@ export class SchedulerService extends Service {
     }
     for (const claim of await this.driver.claim()) {
       const type = SCHEDULED_JOBS.byKey.get(claim.key);
+      // With a namespace, a schedule whose action this process does not bind is another member's: left to it.
+      if (type === undefined && this.config.namespace !== "") continue;
       const since = after(claim.id, claim.createdAt.getTime());
       const runs = type === undefined ? undefined : this.runsOf(claim, since, now);
       if (type === undefined || runs === undefined) {
