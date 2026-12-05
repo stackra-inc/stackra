@@ -3,7 +3,7 @@
  * Purpose: `moduleReadme(module)`, the `README.md` the module generator writes at the root of a new module folder: its
  *          title, its contract comment, the one-sentence purpose, the key gen derives from the folder and the
  *          identities that key prefixes, where each kind of file goes, and the generators that add them.
- * Boundary: pure; documentation only. Gen defines a module by its folder (a module file that states nothing is
+ * Boundary: pure; documentation only. Paragraphs are filled to 100 columns as the formatter fills them. Gen defines a module by its folder (a module file that states nothing is
  *           refused as `empty_module`), so the README is the module's one file until its first model or action, and
  *           it is the file the repository's module layout allows at the module root.
  * Runtime: node
@@ -12,6 +12,7 @@
  */
 import { pascalCase, snakeCase } from "@stackra/support";
 
+import { fillProse } from "#node/functions/fill-prose.function";
 import { sentence } from "#node/functions/sentence.function";
 
 /**
@@ -41,11 +42,13 @@ export function moduleReadme(module: {
     "Governing contract: ADR 0294 (decision 13: a module is its folder; decision 20: derived keys).",
     "-->",
     "",
-    sentence(module.description),
+    ...fillProse(sentence(module.description)),
     "",
-    `Key: \`${key}\`, the folder name in snake_case. Gen derives every identity here from it: a model`,
-    `\`Note\` is \`${key}.note\`, an action or query \`note.create\` is \`${key}.note.create@1\`, and its`,
-    `permission is \`${key}.note.create\`. The manifest locks these keys once \`stackra gen\` has run.`,
+    ...fillProse(
+      `Key: \`${key}\`, the folder name in snake_case. Gen derives every identity here from it: a model ` +
+        `\`Note\` is \`${key}.note\`, an action or query \`note.create\` is \`${key}.note.create@1\`, and its ` +
+        `permission is \`${key}.note.create\`. The manifest locks these keys once \`stackra gen\` has run.`,
+    ),
     "",
     "## Where files go",
     "",
@@ -58,9 +61,10 @@ export function moduleReadme(module: {
     "",
     "## Add to it",
     "",
-    "Each of these refuses to overwrite a file, writes only inside this service and then runs",
-    "`stackra gen`. The `generate_model`, `generate_action` and `generate_query` tools of `stackra mcp` do the",
-    "same.",
+    ...fillProse(
+      "Each of these refuses to overwrite a file, writes only inside this service and then runs `stackra gen`. " +
+        "The `generate_model`, `generate_action` and `generate_query` tools of `stackra mcp` do the same.",
+    ),
     "",
     "```bash",
     `stackra make model <Name> --member ${module.member} --module ${module.folder} --prefix <abc> --field title:string:120`,

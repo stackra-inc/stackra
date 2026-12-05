@@ -28,8 +28,8 @@ permission is `help_desk.note.create`. The manifest locks these keys once `stack
 ## Add to it
 
 Each of these refuses to overwrite a file, writes only inside this service and then runs
-`stackra gen`. The `generate_model`, `generate_action` and `generate_query` tools of `stackra mcp` do the
-same.
+`stackra gen`. The `generate_model`, `generate_action` and `generate_query` tools of `stackra mcp`
+do the same.
 
 ```bash
 stackra make model <Name> --member desk --module help-desk --prefix <abc> --field title:string:120
