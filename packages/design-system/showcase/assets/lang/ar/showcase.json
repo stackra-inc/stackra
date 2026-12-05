@@ -3010,6 +3010,9 @@
         "trail": {
           "title": "المسار"
         },
+        "collapsed": {
+          "title": "مطويّ"
+        },
         "lengths": {
           "title": "الأطوال"
         },

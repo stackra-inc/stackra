@@ -7,7 +7,7 @@
  *           depend on @stackra/iam; the words are the host's (ADR 0504 decision 4).
  * Runtime: browser
  * Governing contract: ADR 0504 (module UI kits); ADR 0260 (client ports); ADR 0208 (memberships); OS ADR 0010
- *                     (external members); ADR 0305.
+ *                     (external members); ADR 0305; STA-3298 (the invite form's field words).
  */
 import type { SelectItem } from "@stackra/ui/contracts";
 
@@ -95,5 +95,15 @@ export interface MembersPageProps {
     readonly externalRole: string;
     /** Shown when any other change fails, for example "The change could not be made." */
     readonly failed: string;
+    /**
+     * Shown under an invite field left empty, for example "Enter this field." Optional: without it the form's own
+     * English message shows (STA-3298).
+     */
+    readonly required?: string | undefined;
+    /**
+     * Shown under an invite email that is not an address, for example "Enter an email address like name@example.com."
+     * Optional: without it the form's own English message shows (STA-3298).
+     */
+    readonly emailInvalid?: string | undefined;
   };
 }

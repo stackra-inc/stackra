@@ -91,7 +91,8 @@
     "close": "Cerrar"
   },
   "breadcrumbs": {
-    "label": "Ruta de navegación"
+    "label": "Ruta de navegación",
+    "more": "Mostrar más de la ruta de navegación"
   },
   "property_list": {
     "copied": "Copiado"

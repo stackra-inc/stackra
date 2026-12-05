@@ -854,6 +854,48 @@
       "type": "string",
       "enum": ["live", "sandbox"]
     },
+    "tenancy.TenantInviteInput": {
+      "type": "object",
+      "required": ["email", "role", "kind"],
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kind": {
+          "description": "@Field(zod): described by its zod schema"
+        }
+      }
+    },
+    "tenancy.TenantProfileInput": {
+      "type": "object",
+      "required": ["name", "legalName", "defaultLocale", "timeZone"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "legalName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "defaultLocale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "tenancy.TenantDataKeyMinted": {
       "type": "object",
       "required": ["tenantId", "keyId"],

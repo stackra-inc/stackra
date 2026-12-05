@@ -2,17 +2,21 @@
  * Stackra file contract:
  * Purpose: `MembersPage`, the tenancy kit's members settings page: the active tenant's members (name, role, kind)
  *          with a role choice and a remove button on each, the invitations with their status and a revoke button on
- *          each pending one, and an invite dialog (email, role, and kind when outside members are allowed).
+ *          each pending one, and an invite dialog (email, role, and kind when outside members are allowed) validated
+ *          through a schema handle (`useSchemaForm(TenantInviteInput)`): an empty or malformed email and an empty role
+ *          are refused on the field before any call, in the host's words (`labels.required`, `labels.emailInvalid`)
+ *          when it gives them, and a server's `input_invalid` refusal puts its `fieldErrors` on the fields.
  * Boundary: composition of @stackra/ui (PageHeader, Table, Select, Button, StatusBadge, Modal, Form, TextField,
- *           AlertDialog, Alert, ErrorState) over the container's `TenantMembers` port. Both tables page by the port's
+ *           AlertDialog, Alert, ErrorState) over the container's `TenantMembers` port. The form validates through ARIA
+ *           (the `Form` default), never the browser's own checks, so every message is the page's and is announced. Both tables page by the port's
  *           cursor. A refused change shows the host's words for its code (`last_owner_refused`,
  *           `external_role_not_allowed`), any other failure its `failed` words, in a danger Alert (announced). A
  *           member without a name shows the host's `unnamedMember` words. The roles are the host's: tenancy does not
  *           depend on @stackra/iam.
  * Runtime: browser
  * Governing contract: ADR 0504 (module UI kits); ADR 0260 (client ports); ADR 0208 (memberships); OS ADR 0010
- *                     (external members); ADR 0140 (refusal codes); ADR 0165 (UI through @stackra/ui); WCAG 2.2
- *                     SC 4.1.3.
+ *                     (external members); ADR 0140 (refusal codes); ADR 0165 (UI through @stackra/ui); ADR 0055
+ *                     (forms); STA-3298; WCAG 2.2 SC 3.3.1, 4.1.3.
  */
 import { useContainer } from "@stackra/container/react";
 import type { SelectItem } from "@stackra/ui/contracts";
@@ -29,13 +33,18 @@ import {
   StatusBadge,
   Table,
   TextField,
+  useSchemaForm,
 } from "@stackra/ui/react";
-import { type FormEvent, type ReactElement, useCallback, useEffect, useState } from "react";
+import { type ReactElement, useCallback, useEffect, useState } from "react";
 
 import { TenantMembers } from "#contracts/ports/tenant-members.port";
+import { TenantInviteInput } from "#contracts/schemas/tenant-invite-input.schema";
 import type { TenantInvitation } from "#contracts/types/tenant-invitation.type";
 import type { TenantMember } from "#contracts/types/tenant-member.type";
 import type { MembersPageProps } from "#react/members-page/members-page.props";
+// Shared by both kit forms: a refused field's message, and the fields a server's refusal names.
+import { fieldMessageOf } from "#react/functions/field-message-of.function";
+import { refusedFieldsOf } from "#react/functions/refused-fields-of.function";
 
 /** One page of a cursor list. */
 interface Page<T> {
@@ -136,9 +145,9 @@ export function MembersPage({
   const inviteChoices: readonly SelectItem[] =
     inviteRoles === undefined ? roles : roles.filter((role) => inviteRoles.includes(role.id));
   const [isInviting, setInviting] = useState(false);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<string | null>(inviteChoices[0]?.id ?? null);
-  const [kind, setKind] = useState<TenantMember["kind"]>("internal");
+  // The invite form: its values, its checks (`TenantInviteInput`) and its field errors live in the schema handle.
+  const inviteStart = { email: "", role: inviteChoices[0]?.id ?? "", kind: "internal" as const };
+  const form = useSchemaForm(TenantInviteInput, { defaultValues: inviteStart });
   const [isSending, setSending] = useState(false);
   const [inviteFailure, setInviteFailure] = useState<string | null>(null);
 
@@ -180,27 +189,41 @@ export function MembersPage({
       );
     });
 
-  const invite = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (role === null) return;
+  /** Sends a checked invite: `handleSubmit` calls it only when every field holds. */
+  const invite = async (values: TenantInviteInput) => {
     setSending(true);
     setInviteFailure(null);
     try {
       const { invitationId } = await port.invite({
-        email,
-        role,
-        kind: allowExternal ? kind : "internal",
+        email: values.email,
+        role: values.role,
+        kind: allowExternal ? values.kind : "internal",
       });
       setInviting(false);
-      setEmail("");
+      form.reset(inviteStart);
       invitations.reload();
       onInvited?.(invitationId);
     } catch (error) {
-      setInviteFailure(failureOf(error, labels));
+      // A server's field refusals go on their fields, where the person fixes them; anything else is an alert.
+      const refused = refusedFieldsOf(error);
+      if (refused === undefined) setInviteFailure(failureOf(error, labels));
+      else
+        for (const [path, message] of Object.entries(refused))
+          form.setError(path as keyof TenantInviteInput, { type: "server", message });
     } finally {
       setSending(false);
     }
   };
+
+  /**
+   * The message under an invite field: a server's as it came, else the host's words for an empty field
+   * (`labels.required`) or a malformed one (`invalid`), else the schema's own fallback.
+   */
+  const errorOf = (name: keyof TenantInviteInput, invalid?: string): string | undefined =>
+    fieldMessageOf(form.formState.errors[name], form.getValues(name), {
+      required: labels.required,
+      invalid,
+    });
 
   const memberRows = members.items.map((member) => ({ ...member, id: member.membershipId }));
   const memberColumns = [
@@ -221,6 +244,8 @@ export function MembersPage({
             label: labels.invite,
             onPress: () => {
               setInviteFailure(null);
+              // Each opening starts clean: no values or errors left from a dialog that was cancelled.
+              form.reset(inviteStart);
               setInviting(true);
             },
           },
@@ -315,38 +340,42 @@ export function MembersPage({
         <Modal.Header>
           <Modal.Title>{labels.inviteTitle}</Modal.Title>
         </Modal.Header>
-        {/* Native on purpose: `invite` does not check the email itself, so the browser's required and email checks
-            stop an empty or malformed invite. Remove when the page validates through ARIA. */}
-        <Form validationBehavior="native" onSubmit={(event) => void invite(event)}>
+        {/* Checked by the schema handle through ARIA: an empty or malformed field is marked and named on the field,
+            and `invite` runs only when every field holds (STA-3298). */}
+        <Form form={form} onSubmit={form.handleSubmit(invite)}>
           <Modal.Body className="flex flex-col gap-4">
             {inviteFailure !== null && <Alert tone="danger" title={inviteFailure} />}
             <TextField
+              {...form.field("email")}
               label={labels.email}
               type="email"
-              name="email"
               isRequired
-              value={email}
-              onChange={setEmail}
+              errorMessage={errorOf("email", labels.emailInvalid)}
             />
             <Select
+              {...form.field("role")}
               label={labels.role}
-              name="role"
               isRequired
               items={inviteChoices}
-              value={role}
-              onChange={setRole}
+              // An empty choice is the form's "", which the Select shows as no choice.
+              value={form.watch("role") || null}
+              onChange={(next) =>
+                form.field("role").onChange?.(typeof next === "string" ? next : "")
+              }
+              errorMessage={errorOf("role")}
             />
             {allowExternal && (
               <Select
+                {...form.field("kind")}
                 label={labels.kind}
-                name="kind"
                 isRequired
                 items={[
                   { id: "internal", label: labels.internal },
                   { id: "external", label: labels.external },
                 ]}
-                value={kind}
-                onChange={(next) => setKind(next === "external" ? "external" : "internal")}
+                onChange={(next) =>
+                  form.field("kind").onChange?.(next === "external" ? "external" : "internal")
+                }
               />
             )}
           </Modal.Body>

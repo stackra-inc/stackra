@@ -91,7 +91,8 @@
     "close": "Close"
   },
   "breadcrumbs": {
-    "label": "Breadcrumbs"
+    "label": "Breadcrumbs",
+    "more": "Show more breadcrumbs"
   },
   "property_list": {
     "copied": "Copied"

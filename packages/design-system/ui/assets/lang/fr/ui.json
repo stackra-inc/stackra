@@ -91,7 +91,8 @@
     "close": "Fermer"
   },
   "breadcrumbs": {
-    "label": "Fil d’Ariane"
+    "label": "Fil d’Ariane",
+    "more": "Afficher la suite du fil d’Ariane"
   },
   "property_list": {
     "copied": "Copié"

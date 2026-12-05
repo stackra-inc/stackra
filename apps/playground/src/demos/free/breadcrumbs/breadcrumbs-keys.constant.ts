@@ -32,5 +32,6 @@ export const BREADCRUMBS_KEYS = keys({
     "arabic_home",
     "arabic_orders",
     "arabic_order",
+    "collapsed_label",
   ],
 });

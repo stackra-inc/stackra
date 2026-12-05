@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: proves `MemoryTenantMembersDriver` is a `TenantMembers`, pages by its cursor, filters by kind and role,
  *          invites and revokes, changes a role, removes, and refuses as the OS does: the last owner kept, a role that
- *          does not fit the member's kind refused.
+ *          does not fit the member's kind refused, and an invitation with an empty or malformed email or an empty
+ *          role refused with `input_invalid` and its `fieldErrors`, before any rule or write (STA-3298).
  * Boundary: unit tier; the driver alone.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0263; STA-1967.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0263; STA-1967; STA-3298; ADR 0140.
  */
 import type { PublicId } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -73,6 +74,29 @@ describe("MemoryTenantMembersDriver", () => {
     expect(page.hasMore).toBe(false);
     await members.revokeInvitation(invitationId);
     expect((await members.invitations({})).items[0]?.status).toBe("revoked");
+  });
+
+  it.each([
+    [{ email: "", role: "staff" }, "email"],
+    [{ email: "   ", role: "staff" }, "email"],
+    [{ email: "not-an-address", role: "staff" }, "email"],
+    [{ email: "two@@example.com", role: "staff" }, "email"],
+    [{ email: "new@example.com", role: "" }, "role"],
+  ])("refuses %o with input_invalid on %s, and stores nothing", async (fields, path) => {
+    const members = driver();
+    const refusal = await members.invite({ ...fields, kind: "internal" }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refusal).toMatchObject({ code: "input_invalid" });
+    expect(Object.keys((refusal as { fieldErrors: object }).fieldErrors)).toContain(path);
+    expect((await members.invitations({})).items).toHaveLength(0);
+  });
+
+  it("stores the email trimmed, as the server does", async () => {
+    const members = driver();
+    await members.invite({ email: "  new@example.com ", role: "staff", kind: "internal" });
+    expect((await members.invitations({})).items[0]?.email).toBe("new@example.com");
   });
 
   it("changes a role and removes a member", async () => {

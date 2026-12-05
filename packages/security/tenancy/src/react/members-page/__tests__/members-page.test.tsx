@@ -4,13 +4,16 @@
  *          by the host's name) and the invitations (each status by the host's word) in named tables, changes a role
  *          through the row's labelled choice, removes a member after a confirmation, shows the host's words in an
  *          alert for `last_owner_refused` and `external_role_not_allowed`, invites through the dialog and reports
- *          it, sends no invite for an empty email (the form keeps the browser's own validation), revokes a pending
+ *          it, validates the invite through its schema handle and not the browser (STA-3298): an empty email shows the
+ *          host's `required` words and a malformed one its `emailInvalid` words on the field, marked invalid, with no
+ *          call made, and a server's `input_invalid` refusal puts its message on the field; revokes a pending
  *          invitation, and keeps a name in its own direction under `dir="rtl"`.
  * Boundary: unit tier, jsdom, the real @stackra/ui components and the `MemoryTenantMembersDriver` of `./testing`
  *           bound in a container. jsdom has no IntersectionObserver nor layout, which the tables' load-more sentinel
  *           and the menus' scrolling need, so both get stand-ins.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0504; ADR 0260; ADR 0208; ADR 0060 (right-to-left).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0504; ADR 0260; ADR 0208; ADR 0060 (right-to-left); ADR 0055;
+ *                     STA-3298.
  */
 // @vitest-environment jsdom
 import { Container } from "@stackra/container";
@@ -230,16 +233,85 @@ describe("MembersPage (web)", () => {
     expect(await screen.findByRole("rowheader", { name: "linus@example.com" })).toBeTruthy();
   });
 
-  it("sends no invite when the email is left empty", async () => {
+  it("sends no invite when the email is left empty, and says so in the host's words", async () => {
     const { driver, wrap } = await setUp();
+    render(
+      wrap(
+        <MembersPage
+          roles={ROLES}
+          inviteRoles={["staff"]}
+          labels={{ ...LABELS, required: "Enter this field." }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    // Validated through ARIA by the schema handle, not by the browser: the form does not block its own submit.
+    expect((dialog.querySelector("form") as HTMLFormElement).noValidate).toBe(true);
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    });
+    expect(driver.calls).not.toContain("invite");
+    expect(await within(dialog).findByText("Enter this field.")).toBeTruthy();
+    const email = within(dialog).getByRole("textbox", { name: /Email/ });
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("dialog", { name: "Invite a member" })).toBeTruthy();
+  });
+
+  it("sends no invite for a malformed email, and names the fault on the field", async () => {
+    const { driver, wrap } = await setUp();
+    render(
+      wrap(
+        <MembersPage
+          roles={ROLES}
+          inviteRoles={["staff"]}
+          labels={{ ...LABELS, emailInvalid: "Enter an address like name@example.com." }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Email/ }), {
+      target: { value: "linus at example" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    });
+    expect(driver.calls).not.toContain("invite");
+    expect(await within(dialog).findByText("Enter an address like name@example.com.")).toBeTruthy();
+  });
+
+  it("falls back to the schema's own words when the host gives none", async () => {
+    const { wrap } = await setUp();
     render(wrap(<MembersPage roles={ROLES} inviteRoles={["staff"]} labels={LABELS} />));
     fireEvent.click(screen.getByRole("button", { name: "Invite" }));
     const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
     });
-    expect(driver.calls).not.toContain("invite");
-    expect(screen.getByRole("dialog", { name: "Invite a member" })).toBeTruthy();
+    expect(await within(dialog).findByText("Enter an email address")).toBeTruthy();
+  });
+
+  it("puts a server's input_invalid refusal on its field", async () => {
+    const { driver, wrap } = await setUp();
+    // The server refuses an address the form accepts, as a stricter server rule would.
+    vi.spyOn(driver, "invite").mockRejectedValueOnce(
+      Object.assign(new Error("input_invalid"), {
+        code: "input_invalid",
+        fieldErrors: { email: "This address cannot be invited." },
+      }),
+    );
+    render(wrap(<MembersPage roles={ROLES} inviteRoles={["staff"]} labels={LABELS} />));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Email/ }), {
+      target: { value: "linus@example.com" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    });
+    expect(await within(dialog).findByText("This address cannot be invited.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("revokes a pending invitation", async () => {

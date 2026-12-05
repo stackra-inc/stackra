@@ -54,7 +54,7 @@ export const UI_KEYS = keys({
     table: ["sort_by", "ascending", "descending", "loading", "selection_column"],
     cursor_pagination: ["label", "previous", "next", "load_more", "count"],
     app_shell: ["skip", "navigation", "close"],
-    breadcrumbs: ["label"],
+    breadcrumbs: ["label", "more"],
     property_list: ["copied"],
     sidebar: [
       "collapse",

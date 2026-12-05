@@ -13887,6 +13887,7 @@
     "headings": [
       "Trail",
       "Lengths",
+      "Collapsed",
       "Separator",
       "Press only",
       "Try it",
@@ -13905,6 +13906,8 @@
       "aria-details",
       "aria-labelledby",
       "className",
+      "collapse",
+      "collapseBelow",
       "dependencies",
       "id",
       "isDisabled",
@@ -13927,6 +13930,7 @@
     "headings": [
       "المسار",
       "الأطوال",
+      "مطويّ",
       "الفاصل",
       "للضغط فقط",
       "جرّبه",
@@ -13945,6 +13949,8 @@
       "aria-details",
       "aria-labelledby",
       "className",
+      "collapse",
+      "collapseBelow",
       "dependencies",
       "id",
       "isDisabled",

@@ -91,7 +91,8 @@
     "close": "Chiudi"
   },
   "breadcrumbs": {
-    "label": "Percorso"
+    "label": "Percorso",
+    "more": "Mostra il resto del percorso"
   },
   "property_list": {
     "copied": "Copiato"

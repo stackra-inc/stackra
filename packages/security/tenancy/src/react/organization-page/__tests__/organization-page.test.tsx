@@ -2,14 +2,16 @@
  * Stackra file contract:
  * Purpose: proves the web OrganizationPage reads the profile through the container's `TenantProfile` into labelled
  *          fields beside the fixed handle and market, saves only the changed fields and announces it, shows the
- *          host's words in an alert when a save fails, saves nothing with the name cleared (the form keeps the
- *          browser's own validation), offers a retry when the read fails, lists the legal entities and domains it
+ *          host's words in an alert when a save fails, validates through its schema handle and not the browser
+ *          (STA-3298): saves nothing with the name cleared, a malformed language tag or an unknown time zone, each
+ *          named on its field in the host's words, and puts a server's `input_invalid` refusal on its field; offers a
+ *          retry when the read fails, lists the legal entities and domains it
  *          is given in the order of `sections` (and leaves out a section with no data), and keeps its fields
  *          labelled under `dir="rtl"`.
  * Boundary: unit tier, jsdom, the real @stackra/ui components and the `MemoryTenantProfileDriver` of `./testing` bound
  *           in a container.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0504; ADR 0260; ADR 0060 (right-to-left).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0504; ADR 0260; ADR 0060 (right-to-left); ADR 0055; STA-3298.
  */
 // @vitest-environment jsdom
 import { Container } from "@stackra/container";
@@ -100,15 +102,60 @@ describe("OrganizationPage (web)", () => {
     expect(onSaved).toHaveBeenCalledWith({ ...ACME, legalName: "Acme Trading LLC" });
   });
 
-  it("saves nothing when the name is cleared", async () => {
+  it("saves nothing when the name is cleared, and says so on the field in the host's words", async () => {
     const { driver, wrap } = await setUp();
-    render(wrap(<OrganizationPage labels={LABELS} />));
-    fireEvent.change(await field("^Name"), { target: { value: "" } });
+    render(wrap(<OrganizationPage labels={{ ...LABELS, required: "Enter this field." }} />));
+    const name = await field("^Name");
+    // Validated through ARIA by the schema handle, not by the browser: the form does not block its own submit.
+    expect((name.closest("form") as HTMLFormElement).noValidate).toBe(true);
+    fireEvent.change(name, { target: { value: "" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     });
     expect(driver.updates).toEqual([]);
     expect(screen.queryByText("Changes saved")).toBeNull();
+    expect(await screen.findByText("Enter this field.")).toBeTruthy();
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("saves nothing with a malformed language tag or an unknown time zone, naming each fault", async () => {
+    const { driver, wrap } = await setUp();
+    render(
+      wrap(
+        <OrganizationPage
+          labels={{
+            ...LABELS,
+            localeInvalid: "Enter a language tag such as ar-SA.",
+            timeZoneInvalid: "Enter a time zone such as Asia/Riyadh.",
+          }}
+        />,
+      ),
+    );
+    fireEvent.change(await field("Default language"), { target: { value: "not a tag!" } });
+    fireEvent.change(await field("Time zone"), { target: { value: "Mars/Olympus_Mons" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+    expect(driver.updates).toEqual([]);
+    expect(await screen.findByText("Enter a language tag such as ar-SA.")).toBeTruthy();
+    expect(screen.getByText("Enter a time zone such as Asia/Riyadh.")).toBeTruthy();
+  });
+
+  it("puts a server's input_invalid refusal on its field, not in the alert", async () => {
+    const { driver, wrap } = await setUp();
+    vi.spyOn(driver, "update").mockRejectedValueOnce(
+      Object.assign(new Error("input_invalid"), {
+        code: "input_invalid",
+        fieldErrors: { name: "That name is taken." },
+      }),
+    );
+    render(wrap(<OrganizationPage labels={LABELS} />));
+    fireEvent.change(await field("^Name"), { target: { value: "Acme Academy" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+    expect(await screen.findByText("That name is taken.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows the host's words when a save fails", async () => {

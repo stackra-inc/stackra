@@ -41,6 +41,20 @@ A tenant is the scope node at the tenant level, and its tenant id is that node's
 | `./react`   | `TenantMembership`                                                                 | one membership: tenant id, path, name, roles                                                                                                            |
 | `./testing` | `fakeTenantId`, `tenantActor`, `runAsTenant`, `asTenant`, `tenantIsolationOptions` | a fresh tenant id, a tenant user, a tenant call (and its setup transactions' tenant setting), a tenant call through the real isolation, the tenant options of `assertRowSecurity` |
 
+## Members and organisation forms
+
+`MembersPage` (the invite dialog) and `OrganizationPage` (the profile) validate through a schema handle, as the other
+Stackra forms do (`useSchemaForm` of `@stackra/ui`), never through the browser's own checks (STA-3298). Their shapes
+are in `./contracts`: `TenantInviteInput` (an email, 3 to 254 characters with one `@` and a dot in the domain; a role
+code; `internal` or `external`, the rules of the OS action `memberships.invitation.create@1`) and `TenantProfileInput`
+(a name, a legal name of at most 200 characters, a BCP 47 language tag and an IANA time zone the runtime knows). An
+empty or malformed field is named on the field before any call, in the host's words when it gives them
+(`labels.required`, `labels.emailInvalid`, `labels.localeInvalid`, `labels.timeZoneInvalid`, all optional; the schema's
+English message otherwise), and a server's `input_invalid` refusal puts its `fieldErrors` on the fields.
+`MemoryTenantMembersDriver` and `MemoryTenantProfileDriver` refuse what breaks these shapes with `input_invalid`, as
+the server behind each port must; the profile update's server action is the OS's to add, and it validates with
+`TenantProfileInput` the same way.
+
 ## Sandbox tenants
 
 A sandbox is a tenant of its own, linked to the live tenant it promotes to (ADR 0280). `SandboxTenantService` registers

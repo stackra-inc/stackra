@@ -3,20 +3,25 @@
  * Purpose: `MemoryTenantMembersDriver`, a `TenantMembers` held in memory, for tests, the showcase and local runs:
  *          `set` names the members, the invitations, the owner role and the roles an external member may hold; the
  *          calls page by an index cursor and refuse as the OS does (`last_owner_refused`,
- *          `external_role_not_allowed`).
+ *          `external_role_not_allowed`), and an invitation that breaks `TenantInviteInput` (an empty or malformed
+ *          email, an empty role) is refused with `input_invalid` and its `fieldErrors`, as the OS action's input
+ *          validation refuses it (STA-3298).
  * Boundary: process-local; never a production store. It acts on one tenant, the way the port acts on the active one.
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (a driver is named by its class: `memory`); ADR 0266 (memory first); ADR 0269
- *                     (decision 3); STA-1967.
+ *                     (decision 3); STA-1967; STA-3298; ADR 0140 (`fieldErrors`).
  */
+import { InputInvalidError } from "@stackra/actions";
 import { Driver } from "@stackra/container";
 import { mintPublicId, type PublicId } from "@stackra/contracts";
 
+import { TENANT_INVITE_INPUT_SCHEMA } from "#contracts/constants/tenant-invite-input-schema.constant";
 import { TenantMembers } from "#contracts/ports/tenant-members.port";
 import type { TenantInvitation } from "#contracts/types/tenant-invitation.type";
 import type { TenantMember } from "#contracts/types/tenant-member.type";
 import { ExternalRoleNotAllowedError } from "#core/errors/external-role-not-allowed.error";
 import { LastOwnerRefusedError } from "#core/errors/last-owner-refused.error";
+import { fieldErrorsOf } from "#core/functions/field-errors-of.function";
 
 /** A page size when the caller names none. */
 const DEFAULT_LIMIT = 20;
@@ -78,9 +83,20 @@ export class MemoryTenantMembersDriver extends Driver(TenantMembers) {
     return Promise.resolve(pageOf(rows, input.cursor, input.limit));
   }
 
-  /** Adds a pending invitation that expires in seven days; refuses a role the kind may not hold. */
-  invite(input: Parameters<TenantMembers["invite"]>[0]): ReturnType<TenantMembers["invite"]> {
+  /**
+   * Adds a pending invitation that expires in seven days; refuses an input that breaks `TenantInviteInput` with
+   * `input_invalid`, and a role the kind may not hold.
+   */
+  invite(raw: Parameters<TenantMembers["invite"]>[0]): ReturnType<TenantMembers["invite"]> {
     this.calls.push("invite");
+    // The server validates the input before anything else, so an invalid one is refused before the role rule.
+    const parsed = TENANT_INVITE_INPUT_SCHEMA.safeParse(raw);
+    if (!parsed.success)
+      return Promise.reject(
+        InputInvalidError.create({}, { fieldErrors: fieldErrorsOf(parsed.error) }) as Error,
+      );
+    // The parsed input: the email and role trimmed, as the server stores them.
+    const input = parsed.data;
     try {
       this.refuseRole(input.kind, input.role);
     } catch (error) {

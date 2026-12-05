@@ -1,0 +1,70 @@
+/**
+ * Stackra file contract:
+ * Purpose: `TENANT_PROFILE_INPUT_SCHEMA`, the zod schema of the organisation profile's editable fields
+ *          (`TenantProfileInput`): the name (1 to 200 characters, trimmed), the legal name (at most 200, may be
+ *          empty), the default language (a valid BCP 47 tag, such as `ar-SA`) and the time zone (an IANA zone the
+ *          runtime knows, such as `Asia/Riyadh`). A partial update is checked with `.partial()` of it: each field
+ *          that is sent must hold.
+ * Boundary: isomorphic data, no I/O. The language and zone checks use the runtime's own `Intl` (a tag `Intl` cannot
+ *           canonicalise, a zone `Intl.DateTimeFormat` refuses), so no list of tags or zones is kept here. The
+ *           messages are plain English fallbacks; `OrganizationPage` shows the host's own words in their place.
+ * Runtime: isomorphic
+ * Governing contract: STA-3298 (the profile form validates through a schema handle); ADR 0055 (forms: zod
+ *                     validation).
+ */
+import { z } from "zod";
+
+/** The longest name or legal name the profile keeps. */
+const MAX_NAME = 200;
+
+/**
+ * Whether `tag` is a BCP 47 language tag the runtime accepts.
+ *
+ * @param tag - the tag as typed, such as `ar-SA`.
+ * @returns true when `Intl` can canonicalise it.
+ */
+function isLocale(tag: string): boolean {
+  try {
+    return Intl.getCanonicalLocales(tag).length === 1;
+  } catch {
+    // `Intl` throws a RangeError for a malformed tag.
+    return false;
+  }
+}
+
+/**
+ * Whether `zone` is an IANA time zone the runtime knows.
+ *
+ * @param zone - the zone as typed, such as `Asia/Riyadh`.
+ * @returns true when `Intl.DateTimeFormat` accepts it.
+ */
+function isTimeZone(zone: string): boolean {
+  try {
+    // The constructor throws for an unknown zone; a known one resolves to a non-empty name.
+    return new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone !== "";
+  } catch {
+    // An unknown zone is a RangeError.
+    return false;
+  }
+}
+
+/** The organisation profile's editable fields. */
+export const TENANT_PROFILE_INPUT_SCHEMA = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Enter the organisation's name")
+    .max(MAX_NAME, "Use at most 200 characters"),
+  legalName: z.string().trim().max(MAX_NAME, "Use at most 200 characters"),
+  // Empty first, then the format, so the form can tell "required" from "not a language".
+  defaultLocale: z
+    .string()
+    .trim()
+    .min(1, "Enter a language")
+    .refine(isLocale, "Enter a language tag such as en or ar-SA"),
+  timeZone: z
+    .string()
+    .trim()
+    .min(1, "Enter a time zone")
+    .refine(isTimeZone, "Enter a time zone such as Asia/Riyadh"),
+});

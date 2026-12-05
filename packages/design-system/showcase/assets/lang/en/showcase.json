@@ -3010,6 +3010,9 @@
         "trail": {
           "title": "Trail"
         },
+        "collapsed": {
+          "title": "Collapsed"
+        },
         "lengths": {
           "title": "Lengths"
         },

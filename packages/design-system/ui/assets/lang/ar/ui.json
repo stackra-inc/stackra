@@ -91,7 +91,8 @@
     "close": "إغلاق"
   },
   "breadcrumbs": {
-    "label": "مسار التنقل"
+    "label": "مسار التنقل",
+    "more": "عرض بقية مسار التنقل"
   },
   "property_list": {
     "copied": "تم النسخ"

@@ -91,7 +91,8 @@
     "close": "Sluiten"
   },
   "breadcrumbs": {
-    "label": "Kruimelpad"
+    "label": "Kruimelpad",
+    "more": "Meer van het kruimelpad tonen"
   },
   "property_list": {
     "copied": "Gekopieerd"

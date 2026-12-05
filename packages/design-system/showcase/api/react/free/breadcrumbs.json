@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8bc91a0e7c92fcc2",
+    "hash": "370660a3d07c7a73",
     "heroDoc": "vendor/heroui/react/breadcrumbs.json",
     "propsFiles": ["ui/src/react/breadcrumbs/breadcrumbs.props.ts"]
   },
@@ -41,6 +41,20 @@
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "When a trail of three or more steps collapses into its overflow form (the first step, a \"show more\" button\nwhose menu holds the middle steps, and the current page): `narrow` (the default) while the window is narrower\nthan `collapseBelow`, `always` at every width, `never` at none.",
+          "name": "collapse",
+          "required": false,
+          "source": "stackra",
+          "type": "\"narrow\" | \"always\" | \"never\""
+        },
+        {
+          "description": "The window width, in CSS pixels, below which `collapse=\"narrow\"` collapses the trail. Defaults to 640.",
+          "name": "collapseBelow",
+          "required": false,
+          "source": "stackra",
+          "type": "number"
         },
         {
           "default": "false",

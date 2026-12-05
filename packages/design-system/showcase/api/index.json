@@ -154,7 +154,7 @@
   "free/breadcrumbs": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 17,
+    "propsCount": 19,
     "react": true
   },
   "free/bulk-action-bar": {

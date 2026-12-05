@@ -6,7 +6,8 @@
  *           container's `TenantProfile` port, never props; the legal entities and domains come through props until
  *           their panel resources land; the words are the host's (ADR 0504 decision 4).
  * Runtime: browser
- * Governing contract: ADR 0504 (module UI kits); ADR 0260 (client ports); ADR 0305; the UI build list (2026-11-02).
+ * Governing contract: ADR 0504 (module UI kits); ADR 0260 (client ports); ADR 0305; the UI build list (2026-11-02);
+ *                     STA-3298 (the profile form's field words).
  */
 import type { TenantProfileView } from "#contracts/types/tenant-profile-view.type";
 
@@ -82,5 +83,20 @@ export interface OrganizationPageProps {
     readonly verified: string;
     /** An unverified domain's badge, for example "Not verified". */
     readonly unverified: string;
+    /**
+     * Shown under a profile field left empty, for example "Enter this field." Optional: without it the form's own
+     * English message shows (STA-3298).
+     */
+    readonly required?: string | undefined;
+    /**
+     * Shown under a default language that is not a language tag, for example "Enter a language tag such as ar-SA."
+     * Optional: without it the form's own English message shows (STA-3298).
+     */
+    readonly localeInvalid?: string | undefined;
+    /**
+     * Shown under a time zone the browser does not know, for example "Enter a time zone such as Asia/Riyadh."
+     * Optional: without it the form's own English message shows (STA-3298).
+     */
+    readonly timeZoneInvalid?: string | undefined;
   };
 }

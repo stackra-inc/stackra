@@ -29,6 +29,7 @@ export const FREE_BREADCRUMBS: ComponentEntry = {
   examples: [
     { id: "trail", platforms: ["react"], card: true },
     { id: "lengths", platforms: ["react"] },
+    { id: "collapsed", platforms: ["react"] },
     { id: "separator", platforms: ["react"] },
     { id: "press", platforms: ["react"] },
     { id: "live" },

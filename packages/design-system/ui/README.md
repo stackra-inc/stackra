@@ -411,7 +411,9 @@ A `Table` never sorts the rows it is given: the server does.
 - `Tabs` and `Accordion` select and expand by ids. Native Tabs read as horizontal, and the web tab list's two overflow
   buttons carry HeroUI's fixed English labels.
 - `CursorPagination` is `onNext` and `onPrevious` buttons, or one load-more button; it never says a total. `Breadcrumbs`
-  are HeroUI's on web and a text trail on native.
+  are HeroUI's on web and a text trail on native. On web a trail of three or more steps collapses on a window narrower
+  than `collapseBelow` (640 px): the first step, a "show more" button (`ui::breadcrumbs.more`) whose menu holds the
+  middle steps as links, and the current page; `collapse="always"` or `"never"` fixes it (STA-3298).
 - `EmptyState`, `ErrorState` and `PageSkeleton` are adapted forms on free parts and carry no copy: `title` and
   `loadingLabel` are required. `ErrorState` is a live region, with an optional `retry`.
 
