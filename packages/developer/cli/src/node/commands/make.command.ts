@@ -1,16 +1,19 @@
 /**
  * Stackra file contract:
  * Purpose: `MakeCommand`, `stackra make <module|model|action|query> <name> --member <service> [--module <folder>]
- *          [--prefix <abc>] [--tenancy tenant|global] [--field <name>:<type>[:<max>][?]]... [--description <text>]
- *          [--dry-run]`: writes one module (its folder and README), model (with its create-table migration), action
+ *          [--prefix <abc>] [--global] [--create-module] [--field <name>:<type>[:<max>][?]]...
+ *          [--description <text>] [--dry-run]`: writes one module (its folder and README), model (with its create-table migration), action
  *          or query (with its input and output shapes and, when missing, the resource's permissions class) into a
  *          service member, then runs `stackra gen` over the member and explains each code gen printed from the
  *          published refusal catalogue. `<name>` is in the casing gen expects: a kebab-case module folder, a
- *          PascalCase model class, or an action or query key `<resource>.<verb>`. `--dry-run` prints the plan and a
- *          diff per file and writes nothing. The result is the `--json` data; exits 1 on a refusal or a gen failure.
+ *          PascalCase model class, or an action or query key `<resource>.<verb>`. A model is tenant-owned unless
+ *          `--global` says otherwise; a module that does not exist is created only with `--create-module`.
+ *          `--dry-run` prints the plan and a diff per file and writes nothing. The result is the `--json` data; exits
+ *          1 on a refusal or a gen failure.
  * Boundary: the implementation is `runGenerator` of `@stackra/mcp`, the same one the `generate_*` tools of
  *           `stackra mcp` call, given gen's own table naming, an in-process gen run and the refusal catalogue. It
- *           writes only new files inside the named service, never through a link, and never overwrites a file.
+ *           writes only inside the named service, never through a link: new files, and the service's `package.json`
+ *           when a tenant-owned model needs `@stackra/tenancy`; it never overwrites any other file.
  * Runtime: node
  * Governing contract: ADR 0282 (decisions 3 and 5: one core for the CLI and the local MCP); ADR 0294 (decisions 13,
  *                     20 and 21); ADR 0506; STA-3294 question 7 (real generators, shared with `stackra make`).
@@ -69,13 +72,16 @@ export class MakeCommand extends Command({
   @Str({ max: 300 })
   prefix?: string;
 
-  /** A model's tenancy. */
+  /** Makes a model global by design instead of tenant-owned. */
   @Option({
-    description: "tenant or global (default: tenant when the service uses @stackra/tenancy)",
-    choices: ["tenant", "global"],
+    description:
+      "A global model: one table every tenant shares (default: tenant-owned, with row-level security)",
   })
-  @Str({ max: 300 })
-  tenancy?: string;
+  global = false;
+
+  /** Creates the module when it does not exist yet. */
+  @Option({ description: "Create the module (its folder and README) when it does not exist yet" })
+  createModule = false;
 
   /** The fields of a model or of an action's or query's input. */
   @Option({
@@ -104,8 +110,9 @@ export class MakeCommand extends Command({
       ...(kind === "model" ? { name: this.name } : {}),
       ...(kind === "action" || kind === "query" ? { key: this.name } : {}),
       ...(kind === "model"
-        ? { ...given(this.prefix, "prefix"), ...given(this.tenancy, "tenancy") }
+        ? { ...given(this.prefix, "prefix"), ...(this.global ? { tenancy: false } : {}) }
         : {}),
+      ...(kind !== "module" && this.createModule ? { createModule: true } : {}),
       ...(kind !== "module" && this.field.length > 0
         ? { fields: this.field.map(parseFieldFlag) }
         : {}),

@@ -57,6 +57,7 @@ describe("MakeCommand", () => {
       "title:string:120",
       "--field",
       "dueAt:date?",
+      "--create-module",
       "--dry-run",
     ]);
     expect(run.exitCode).toBe(0);
@@ -69,6 +70,10 @@ describe("MakeCommand", () => {
     );
     expect(run.stdout).toContain("+  @Str({ max: 120 })\n+  title!: string;");
     expect(run.stdout).toContain("+  dueAt?: Date;");
+    // Tenant-owned by default: the service lacks @stackra/tenancy, so the plan adds it.
+    expect(run.stdout).toContain("update services/desk/package.json");
+    expect(run.stdout).toContain('+  "dependencies": {');
+    expect(run.stdout).toContain("BelongsToTenant");
     expect(existsSync(join(root, "services", "desk", "src"))).toBe(false);
   });
 
@@ -80,6 +85,7 @@ describe("MakeCommand", () => {
       "desk",
       "--module",
       "help-desk",
+      "--create-module",
       "--dry-run",
       "--json",
     ]);
@@ -88,6 +94,7 @@ describe("MakeCommand", () => {
       .data;
     expect(data.kind).toBe("query");
     expect(data.files.map((file) => file.path)).toEqual([
+      "src/modules/help-desk/README.md",
       "src/modules/help-desk/queries/get-ticket.query.ts",
       "src/modules/help-desk/schemas/get-ticket-input.schema.ts",
       "src/modules/help-desk/schemas/get-ticket-output.schema.ts",
@@ -108,6 +115,38 @@ describe("MakeCommand", () => {
       "package.json",
       "stackra.config.ts",
     ]);
+  });
+
+  it("writes a global model with --global, and refuses a missing module without --create-module", async () => {
+    const global = await make([
+      "model",
+      "Region",
+      "--member",
+      "desk",
+      "--module",
+      "geo",
+      "--prefix",
+      "reg",
+      "--global",
+      "--create-module",
+      "--dry-run",
+    ]);
+    expect(global.exitCode).toBe(0);
+    expect(global.stdout).toContain("Model.global(HasPublicId(");
+    expect(global.stdout).not.toContain("update services/desk/package.json");
+    const missing = await make([
+      "query",
+      "region.get",
+      "--member",
+      "desk",
+      "--module",
+      "geo",
+      "--json",
+    ]);
+    expect(missing.exitCode).toBe(1);
+    expect((missing.json as { data: { refusal: { code: string } } }).data.refusal.code).toBe(
+      "module_unknown",
+    );
   });
 
   it("refuses an existing file", async () => {

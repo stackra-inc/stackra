@@ -1,10 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: the gen acceptance test of `stackra make` (STA-3294 question 7): in a throwaway workspace whose service
- *          links the repository's own `@stackra/*` packages, `stackra make` writes a module, a tenant-owned model, an
- *          action and two queries through the shared generators, each followed by gen over the member; every one of
- *          those gen runs is clean (no refusal), and a final `gen --check` finds nothing stale. So the generated files
- *          are what gen accepts, not only what the golden files of `@stackra/mcp` freeze.
+ *          links the repository's own `@stackra/*` packages, `stackra make` writes through the shared generators, each
+ *          call followed by gen over the member: a module; a tenant-owned model (string, integer, date fields); its
+ *          create, update and delete actions and get and list queries; a second, global model in the same module
+ *          (its migration `0002`, gen's real plural `categories`, decimal and boolean fields); and a custom snake_case
+ *          verb (`category.bulk_archive`) whose new permissions class carries it as a static. Every gen run is clean
+ *          (no refusal), and a final `gen --check` finds nothing stale. So the generated files are what gen accepts,
+ *          not only what the golden files of `@stackra/mcp` freeze (review M4).
  * Boundary: test only; writes a workspace in the OS temp directory whose `node_modules` entries are links to the
  *           repository's packages (read, never written), and runs the real gen on it. Slower than a unit test (one
  *           TypeScript program per gen run), hence the long timeout.
@@ -185,6 +188,36 @@ describe("stackra make: the generated files pass gen", { timeout: 300_000 }, () 
       ],
       ["query", "ticket.get", "--member", "desk", "--module", "help-desk"],
       ["query", "ticket.list", "--member", "desk", "--module", "help-desk"],
+      [
+        "action",
+        "ticket.update",
+        "--member",
+        "desk",
+        "--module",
+        "help-desk",
+        "--field",
+        "title:string:120",
+      ],
+      ["action", "ticket.delete", "--member", "desk", "--module", "help-desk"],
+      [
+        "model",
+        "Category",
+        "--member",
+        "desk",
+        "--module",
+        "help-desk",
+        "--prefix",
+        "cat",
+        "--global",
+        "--field",
+        "name:string:80",
+        "--field",
+        "price:decimal?",
+        "--field",
+        "active:boolean",
+      ],
+      ["action", "category.bulk_archive", "--member", "desk", "--module", "help-desk"],
+      ["query", "category.list", "--member", "desk", "--module", "help-desk"],
     ];
     for (const step of steps) {
       const { exitCode, result } = await make(step);
@@ -208,10 +241,26 @@ describe("stackra make: the generated files pass gen", { timeout: 300_000 }, () 
       .map((action) => action.key)
       .filter((key) => key.startsWith("help_desk."));
     expect(own.toSorted()).toEqual([
+      "help_desk.category.bulk_archive@1",
+      "help_desk.category.list@1",
       "help_desk.ticket.create@1",
+      "help_desk.ticket.delete@1",
       "help_desk.ticket.get@1",
       "help_desk.ticket.list@1",
+      "help_desk.ticket.update@1",
     ]);
+    // The second model's migration is the module's 0002, named after gen's real plural.
+    const migrations = join(member, "src/modules/help-desk/database/migrations");
+    expect(readdirSync(migrations).toSorted()).toEqual([
+      "0001-create-tickets.migration.ts",
+      "0002-create-categories.migration.ts",
+    ]);
+    expect(readFileSync(join(migrations, "0002-create-categories.migration.ts"), "utf8")).toContain(
+      'schema.create("categories"',
+    );
+    expect(
+      readFileSync(join(member, "src/modules/help-desk/access/category.permissions.ts"), "utf8"),
+    ).toContain("static readonly bulk_archive = Permission.L2;");
     const check = await generate(member, { check: true });
     expect(check.errors).toEqual([]);
     expect(check.changed).toEqual([]);
