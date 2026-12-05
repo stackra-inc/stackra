@@ -26,6 +26,9 @@ ALTER ROLE "stackra_app" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLIC
 SELECT 'CREATE ROLE "stackra_system_access" NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_system_access')\gexec
 ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 SELECT CASE WHEN current_setting('server_version_num')::int >= 160000 THEN 'GRANT "stackra_system_access" TO "stackra_migrator" WITH INHERIT FALSE, SET TRUE' ELSE 'GRANT "stackra_system_access" TO "stackra_migrator"' END\gexec
+-- The package migrations' own CREATE ROLE needs CREATEROLE even for an existing role; from Postgres 16 it cannot
+-- raise any role above the migration role's own rights.
+SELECT 'ALTER ROLE "stackra_migrator" WITH CREATEROLE' WHERE current_setting('server_version_num')::int >= 160000\gexec
 -- The database "channels": owned by the migration role; the app role reads and writes its rows.
 SELECT 'CREATE DATABASE "channels" OWNER "stackra_migrator"' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'channels')\gexec
 ALTER DATABASE "channels" OWNER TO "stackra_migrator";
