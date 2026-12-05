@@ -106,7 +106,10 @@ targets: [repository, email] # the slot families this repository ships
   decides from the source files in `assets/brand/`, hashed now, never from the git-ignored manifest, and checks the
   required slots of the families a release ships whatever `targets` says: a store submission checks `mobile`, a web
   production release `web`. Recommended slots (the email logo, the banner) only warn. Runway runs it in the mobile
-  job and the product build and deploy.
+  job and the product build and deploy, refuses a deleted `brand.yaml` when the product ships mobile apps or web
+  surfaces, hashes the images the built app's Expo config names (`expoIconPlaceholderFindings`; an `app.config.ts`
+  is never executed, its `app.json` is read), and refuses a production submission of a build made from other brand
+  sources (`brandSourcesFingerprint`, recorded in `build.json`).
 - **Safety.** A source that is a symlink or leaves `assets/brand/`, an SVG with live `<text>` (convert it to paths),
   a JPEG, a PNG over 8192 px or a non-square icon source is a finding; the kit never writes through a symlinked
   README, `.github/assets/app` or output folder. Screenshot slots never read `.stackra/`, so the README block is the

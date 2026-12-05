@@ -143,7 +143,10 @@ describe("gen, check and doctor", () => {
       "App icon (iOS) is still the Stackra placeholder (assets/brand/mark.svg + colors); replace the source in assets/brand/ before a production release",
     );
     expect((await brandReleaseIssues(cwd, ["web"])).length).toBeGreaterThan(0);
+    // Deleting brand.yaml does not turn the gate off: Runway asks only for a family the product ships.
     rmSync(join(cwd, ASSET_DEFAULTS.brandFile));
-    expect(await brandReleaseIssues(cwd, ["mobile"])).toEqual([]);
+    expect((await brandReleaseIssues(cwd, ["mobile"]))[0]?.message).toContain(
+      "run stackra assets list",
+    );
   });
 });
