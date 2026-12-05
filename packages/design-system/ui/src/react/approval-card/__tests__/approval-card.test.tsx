@@ -1,13 +1,18 @@
 /**
  * Stackra file contract:
  * Purpose: proves the web ApprovalCard approves and denies while requested, shows only a status line once approved,
- *          denied or expired, and disables both buttons while the answer is being sent.
+ *          denied or expired, and disables both buttons while the answer is being sent; asks for a change with a note
+ *          (offered only with `onChange`, sent trimmed, refused while empty, cancelled without a call); shows the
+ *          minutes left before `expiresAt` and the expired state with no button once it has passed; says whether the
+ *          write can be undone; lists what will happen; and keeps the note field and values in their own direction
+ *          right to left.
  * Boundary: jsdom with real HeroUI and React Aria; no run is answered, the callbacks are spies.
  * Runtime: browser
- * Governing contract: ADR 0507; ADR 0021; ADR 0022 (test placement).
+ * Governing contract: ADR 0507; ADR 0021; ADR 0022 (test placement); ADR 0538 (decisions 23, 24 and 44).
  */
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
+import { I18nProvider } from "react-aria-components";
 
 import { ApprovalCard } from "#react/approval-card/approval-card";
 
@@ -77,5 +82,118 @@ describe("ApprovalCard (web)", () => {
     expect(deny.hasAttribute("disabled") || deny.getAttribute("aria-disabled") === "true").toBe(
       true,
     );
+  });
+
+  it("asks for a change with a note, offered only with onChange", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <ApprovalCard fields={FIELDS} status="requested" onApprove={vi.fn()} onDeny={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
+    rerender(
+      <ApprovalCard
+        fields={FIELDS}
+        status="requested"
+        onApprove={vi.fn()}
+        onDeny={vi.fn()}
+        onChange={onChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    const note = screen.getByRole("textbox", { name: "What should change?" });
+    const send = screen.getByRole("button", { name: "Send change" });
+    expect(send.hasAttribute("disabled") || send.getAttribute("aria-disabled") === "true").toBe(
+      true,
+    );
+    fireEvent.change(note, { target: { value: "  Refund half  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Send change" }));
+    expect(onChange).toHaveBeenCalledWith("Refund half");
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("shows the minutes left before it expires, then the expired state with no button", () => {
+    const soon = new Date(Date.now() + 10 * 60_000).toISOString();
+    const { rerender } = render(
+      <ApprovalCard
+        fields={FIELDS}
+        status="requested"
+        expiresAt={soon}
+        onApprove={vi.fn()}
+        onDeny={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Expires in 10 minutes")).toBeTruthy();
+    rerender(
+      <ApprovalCard
+        fields={FIELDS}
+        status="requested"
+        expiresAt={new Date(Date.now() - 1000)}
+        onApprove={vi.fn()}
+        onDeny={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.getByText("Expired")).toBeTruthy();
+    expect(screen.getByRole("region").getAttribute("data-status")).toBe("expired");
+  });
+
+  it("lists what will happen, each line in its own direction", () => {
+    render(
+      <ApprovalCard
+        fields={FIELDS}
+        lines={["Refund 40.00 SAR", "Email the customer"]}
+        status="requested"
+        onApprove={vi.fn()}
+        onDeny={vi.fn()}
+      />,
+    );
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Refund 40.00 SAR",
+      "Email the customer",
+    ]);
+    expect(items[0]?.getAttribute("dir")).toBe("auto");
+  });
+
+  it("says whether the write can be undone", () => {
+    const { rerender } = render(
+      <ApprovalCard
+        fields={FIELDS}
+        status="requested"
+        undoable
+        onApprove={vi.fn()}
+        onDeny={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("You can undo this afterwards.")).toBeTruthy();
+    rerender(
+      <ApprovalCard
+        fields={FIELDS}
+        status="requested"
+        undoable={false}
+        onApprove={vi.fn()}
+        onDeny={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("This can't be undone.")).toBeTruthy();
+  });
+
+  it("keeps the note in its own direction right to left", () => {
+    render(
+      <I18nProvider locale="ar">
+        <ApprovalCard
+          fields={[{ label: "الطلب", value: "١٠٤٢" }]}
+          status="requested"
+          onApprove={vi.fn()}
+          onDeny={vi.fn()}
+          onChange={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(screen.getByRole("textbox").getAttribute("dir")).toBe("auto");
   });
 });

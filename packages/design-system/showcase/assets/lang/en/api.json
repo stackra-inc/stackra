@@ -190,14 +190,18 @@
     "approval_card": {
       "ApprovalCard": {
         "className": "Classes added to the root.",
+        "expiresAt": "When the approval stops being valid: a `Date`, or an ISO 8601 string as the wire sends it (`expiresAt`).",
         "fields": "The call's input, in order.",
         "isPending": "True while the answer is being sent: Approve and Deny are disabled.",
+        "lines": "Lines that say what will happen, in order (a decision preview's `lines`); drawn above the input.",
         "onApprove": "Called when the person approves the call.",
+        "onChange": "Called with the person's note (trimmed, at most 2,000 characters) when they ask for a change instead of approving:\na reject with an edit request. Left out, the card offers no Change.",
         "onDeny": "Called when the person denies the call.",
         "reason": "Why the call was denied, shown under a denied status.",
         "risk": "A short risk level, for example \"L3\"; left out, no risk is shown.",
         "status": "Where the approval stands: only `requested` shows Approve and Deny.",
-        "title": "What will run, for example the action's label; defaults to \"Tamo wants to run this\"."
+        "title": "What will run, for example the action's label; defaults to \"Tamo wants to run this\".",
+        "undoable": "True when the write can be undone afterwards, false when it cannot; left out, nothing is said."
       }
     },
     "area_chart": {
@@ -1052,6 +1056,15 @@
         "nameKey": "The property that names a region; `name` by default.",
         "valueFormat": "How values are written; plain numbers in the locale by default.",
         "values": "Each region's value, by its `idKey` property; a region with none is drawn empty."
+      }
+    },
+    "citation_marker": {
+      "CitationMarker": {
+        "className": "Classes added to the root.",
+        "href": "Where the source is; the marker is then a link that opens it in a new tab.",
+        "index": "The source's number, counted from 1.",
+        "onPress": "Called when the marker is pressed, for a source the host shows itself; ignored with `href`.",
+        "title": "The source's title, read with the number."
       }
     },
     "close_button": {
@@ -4016,6 +4029,13 @@
         "valueFormat": "How values are written; plain numbers in the locale by default."
       }
     },
+    "no_source_marker": {
+      "NoSourceMarker": {
+        "className": "Classes added to the root.",
+        "description": "The line read with it. Defaults to the catalogue's \"This line cites no source…\".",
+        "label": "The visible words. Defaults to the catalogue's \"No source\"."
+      }
+    },
     "notifications_panel": {
       "NotificationRow": {
         "dismissLabel": "The accessible name of the dismiss button.",
@@ -4403,6 +4423,13 @@
         "showTooltip": "Shows the values of the pointed or pressed row; on by default.",
         "valueFormat": "How values are written: `{ style: \"currency\", currency: \"USD\" }`, `{ notation: \"compact\" }`.",
         "valueKey": "The key of each row's value."
+      }
+    },
+    "plan_view": {
+      "PlanView": {
+        "className": "Classes added to the root.",
+        "steps": "The steps, in order.",
+        "title": "The plan's title. Defaults to the catalogue's \"Plan\"."
       }
     },
     "polar_chart": {
@@ -5218,6 +5245,15 @@
         "drawOnView": "Draws the pipes in on floor steps the first time the machine comes into view, at the `full` motion level. Defaults to true.",
         "label": "The machine's spoken name, which names the group.",
         "links": "The pipes, each from the bottom centre of one node to the top centre of another, listed in drawing order: a pipe\nleaving a node waits for the pipe that reaches it."
+      }
+    },
+    "scope_line": {
+      "ScopeLine": {
+        "changed": "What the answer wrote.",
+        "checked": "What the answer read.",
+        "className": "Classes added to the root.",
+        "label": "The line's accessible name. Defaults to the catalogue's \"What was checked\".",
+        "notChecked": "What the answer did not read."
       }
     },
     "screen": {
@@ -7163,6 +7199,19 @@
         "selectionMode": "One pressed at a time, or several. Defaults to `single`.",
         "size": "The size of every button.",
         "testID": "Used to locate this view in end-to-end tests."
+      }
+    },
+    "tool_call_card": {
+      "ToolCallCard": {
+        "className": "Classes added to the root.",
+        "defaultExpanded": "True to start with the details open, for an uncontrolled card.",
+        "error": "What went wrong, for a failed call; shown under the title and under Details.",
+        "fields": "The call's input, in order, shown under Details.",
+        "isExpanded": "True while the details are open, for a controlled card; pair it with `onExpandedChange`.",
+        "onExpandedChange": "Called with the new state each time the details open or close.",
+        "output": "The call's result as text, shown under Details.",
+        "status": "Where the call stands.",
+        "title": "The tool's name as people read it, for example \"Search orders\"."
       }
     },
     "tooltip": {

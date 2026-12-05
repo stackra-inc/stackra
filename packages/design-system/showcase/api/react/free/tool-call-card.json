@@ -1,0 +1,81 @@
+{
+  "generatedFrom": {
+    "hash": "5f06fc9bb911fa15",
+    "propsFiles": ["ui/src/react/tool-call-card/tool-call-card.props.ts"]
+  },
+  "importLine": "import { ToolCallCard } from \"@stackra/ui/react\";",
+  "key": "free/tool-call-card",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called with the new state each time the details open or close.",
+          "name": "onExpandedChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(isExpanded: boolean) => void"
+        }
+      ],
+      "name": "ToolCallCard",
+      "props": [
+        {
+          "description": "The tool's name as people read it, for example \"Search orders\".",
+          "name": "title",
+          "required": true,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Where the call stands.",
+          "name": "status",
+          "required": true,
+          "source": "stackra",
+          "type": "\"denied\" | \"done\" | \"failed\" | \"running\""
+        },
+        {
+          "description": "The call's input, in order, shown under Details.",
+          "name": "fields",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly ApprovalCardField[]"
+        },
+        {
+          "description": "The call's result as text, shown under Details.",
+          "name": "output",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "What went wrong, for a failed call; shown under the title and under Details.",
+          "name": "error",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "True while the details are open, for a controlled card; pair it with `onExpandedChange`.",
+          "name": "isExpanded",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "True to start with the details open, for an uncontrolled card.",
+          "name": "defaultExpanded",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
+        },
+        {
+          "description": "Classes added to the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

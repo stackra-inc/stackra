@@ -55,6 +55,7 @@ import { FREE_CHECKBOX_GROUP } from "#src/registry/components/free/checkbox-grou
 import { FREE_CHIP } from "#src/registry/components/free/chip";
 import { FREE_CHORD_DIAGRAM } from "#src/registry/components/free/chord-diagram";
 import { FREE_CHOROPLETH_MAP } from "#src/registry/components/free/choropleth-map";
+import { FREE_CITATION_MARKER } from "#src/registry/components/free/citation-marker";
 import { FREE_CLOSE_BUTTON } from "#src/registry/components/free/close-button";
 import { FREE_COACH_MARK } from "#src/registry/components/free/coach-mark";
 import { FREE_CODE } from "#src/registry/components/free/code";
@@ -185,6 +186,7 @@ import { FREE_PERIOD_PICKER } from "#src/registry/components/free/period-picker"
 import { FREE_PERMISSIONS_MATRIX } from "#src/registry/components/free/permissions-matrix";
 import { FREE_PHONE_FIELD } from "#src/registry/components/free/phone-field";
 import { FREE_PIE_CHART } from "#src/registry/components/free/pie-chart";
+import { FREE_PLAN_VIEW } from "#src/registry/components/free/plan-view";
 import { FREE_POLAR_CHART } from "#src/registry/components/free/polar-chart";
 import { FREE_POPCONFIRM } from "#src/registry/components/free/popconfirm";
 import { FREE_POPOVER } from "#src/registry/components/free/popover";
@@ -223,6 +225,7 @@ import { FREE_SCATTER_CHART } from "#src/registry/components/free/scatter-chart"
 import { FREE_SCHEDULER } from "#src/registry/components/free/scheduler";
 import { FREE_SCHEDULING_BOARD } from "#src/registry/components/free/scheduling-board";
 import { FREE_SCHEMATIC } from "#src/registry/components/free/schematic";
+import { FREE_SCOPE_LINE } from "#src/registry/components/free/scope-line";
 import { FREE_SCREEN } from "#src/registry/components/free/screen";
 import { FREE_SCROLL_AREA } from "#src/registry/components/free/scroll-area";
 import { FREE_SEARCH_FIELD } from "#src/registry/components/free/search-field";
@@ -290,6 +293,7 @@ import { FREE_TOAST } from "#src/registry/components/free/toast";
 import { FREE_TOC_RAIL } from "#src/registry/components/free/toc-rail";
 import { FREE_TOGGLE_BUTTON } from "#src/registry/components/free/toggle-button";
 import { FREE_TOOLTIP } from "#src/registry/components/free/tooltip";
+import { FREE_TOOL_CALL_CARD } from "#src/registry/components/free/tool-call-card";
 import { FREE_TRACKER_STRIP } from "#src/registry/components/free/tracker-strip";
 import { FREE_TRANSFER_LIST } from "#src/registry/components/free/transfer-list";
 import { FREE_TREEMAP_CHART } from "#src/registry/components/free/treemap-chart";
@@ -1511,14 +1515,17 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
     keywords: ["ai", "chat", "assistant", "conversation", "copilot", "kit"],
     status: "new",
   },
+  FREE_CITATION_MARKER,
   FREE_CONVERSATION_LIST,
   FREE_MESSAGE_ACTIONS,
   FREE_MESSAGE_SCROLLER,
   FREE_MODEL_PICKER,
+  FREE_PLAN_VIEW,
   FREE_PROMPT_INPUT,
   FREE_PROMPT_SUGGESTIONS,
   FREE_QUESTIONNAIRE_CARD,
   FREE_REASONING,
+  FREE_SCOPE_LINE,
   FREE_SHIMMER,
   FREE_SOURCES,
   FREE_TAMO_ASK_BOX,
@@ -1546,5 +1553,6 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
     status: "new",
   },
   FREE_TAMO_STATUS_LINE,
+  FREE_TOOL_CALL_CARD,
   FREE_VOICE_INPUT,
 ]);

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "38778bc50a5b31f7",
+    "hash": "3dd54f7e2150b185",
     "propsFiles": ["ui/src/react/approval-card/approval-card.props.ts"]
   },
   "importLine": "import { ApprovalCard } from \"@stackra/ui/react\";",
@@ -21,6 +21,13 @@
           "required": true,
           "source": "stackra",
           "type": "() => void"
+        },
+        {
+          "description": "Called with the person's note (trimmed, at most 2,000 characters) when they ask for a change instead of approving:\na reject with an edit request. Left out, the card offers no Change.",
+          "name": "onChange",
+          "required": false,
+          "source": "stackra",
+          "type": "(note: string) => void"
         }
       ],
       "name": "ApprovalCard",
@@ -38,6 +45,13 @@
           "required": true,
           "source": "stackra",
           "type": "readonly ApprovalCardField[]"
+        },
+        {
+          "description": "Lines that say what will happen, in order (a decision preview's `lines`); drawn above the input.",
+          "name": "lines",
+          "required": false,
+          "source": "stackra",
+          "type": "readonly string[]"
         },
         {
           "description": "A short risk level, for example \"L3\"; left out, no risk is shown.",
@@ -66,6 +80,20 @@
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "When the approval stops being valid: a `Date`, or an ISO 8601 string as the wire sends it (`expiresAt`).",
+          "name": "expiresAt",
+          "required": false,
+          "source": "stackra",
+          "type": "string | Date"
+        },
+        {
+          "description": "True when the write can be undone afterwards, false when it cannot; left out, nothing is said.",
+          "name": "undoable",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "Classes added to the root.",

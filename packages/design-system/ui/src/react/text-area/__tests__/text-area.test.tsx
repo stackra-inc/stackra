@@ -2,12 +2,12 @@
  * Stackra file contract:
  * Purpose: proves the web TextArea is a multi-line textbox named by its label with its description and error tied to
  *          it, shows the lines asked for, keeps the required, disabled and read-only states, reports each change as a
- *          string, takes the variant and the full-width default, passes unknown props through, and refuses `type`,
- *          `fullWidth` and `children`.
+ *          string, takes the variant and the full-width default, passes unknown props through, writes in the
+ *          direction of its own text (`dir="auto"`), and refuses `type`, `fullWidth` and `children`.
  * Boundary: jsdom with real HeroUI and React Aria; the theme CSS is not loaded, so classes and attributes are checked,
  *           not looks.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0055; ADR 0022 (test placement).
+ * Governing contract: ADR 0302 (decision 3); ADR 0303 (decision 7); ADR 0055; ADR 0022 (test placement); ADR 0060.
  */
 // @vitest-environment jsdom
 // @covers sta-350:FR-066 sta-350:FR-067
@@ -19,6 +19,11 @@ import { TextArea } from "#react/text-area/text-area";
 import type { TextAreaProps } from "#react/text-area/text-area.props";
 
 describe("TextArea (web)", () => {
+  it("writes in the direction of its own text", () => {
+    render(<TextArea label="Note" />);
+    expect(screen.getByRole("textbox", { name: "Note" }).getAttribute("dir")).toBe("auto");
+  });
+
   it("is a textarea named by its label, with the description tied to it", () => {
     const { container } = render(<TextArea label="Message" description="Be brief" />);
     const area = screen.getByRole("textbox", { name: "Message" });

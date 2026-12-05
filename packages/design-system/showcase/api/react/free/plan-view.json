@@ -1,0 +1,37 @@
+{
+  "generatedFrom": {
+    "hash": "f35561cd0c30ccff",
+    "propsFiles": ["ui/src/react/plan-view/plan-view.props.ts"]
+  },
+  "importLine": "import { PlanView } from \"@stackra/ui/react\";",
+  "key": "free/plan-view",
+  "parts": [
+    {
+      "name": "PlanView",
+      "props": [
+        {
+          "description": "The steps, in order.",
+          "name": "steps",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly PlanStep[]"
+        },
+        {
+          "description": "The plan's title. Defaults to the catalogue's \"Plan\".",
+          "name": "title",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes added to the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

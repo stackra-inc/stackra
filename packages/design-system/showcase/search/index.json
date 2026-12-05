@@ -19596,6 +19596,30 @@
   },
   {
     "category": "ai",
+    "description": "A source's number after a fact line, and the No source mark for a line without one.",
+    "headings": ["Basics"],
+    "key": "free/citation-marker",
+    "keywords": ["ai", "citation", "source", "footnote", "grounding", "no source"],
+    "lang": "en",
+    "platforms": ["react"],
+    "propNames": ["className", "href", "index", "onPress", "title"],
+    "tier": "free",
+    "title": "Citation marker"
+  },
+  {
+    "category": "ai",
+    "description": "رقم المصدر بعد سطر الحقيقة، وعلامة «بلا مصدر» للسطر الذي لا مصدر له.",
+    "headings": ["الأساسيات"],
+    "key": "free/citation-marker",
+    "keywords": ["ذكاء اصطناعي", "استشهاد", "مصدر", "بلا مصدر"],
+    "lang": "ar",
+    "platforms": ["react"],
+    "propNames": ["className", "href", "index", "onPress", "title"],
+    "tier": "free",
+    "title": "علامة المصدر"
+  },
+  {
+    "category": "ai",
     "description": "Past AI conversations grouped by day, with pin, rename and delete.",
     "headings": ["Support history", "Pin, rename and delete", "Empty"],
     "key": "free/conversation-list",
@@ -19747,6 +19771,30 @@
     ],
     "tier": "free",
     "title": "منتقي النموذج"
+  },
+  {
+    "category": "ai",
+    "description": "An assistant's plan: its steps in order, where each stands, and how many are done.",
+    "headings": ["Basics"],
+    "key": "free/plan-view",
+    "keywords": ["ai", "plan", "steps", "agent", "progress"],
+    "lang": "en",
+    "platforms": ["react"],
+    "propNames": ["className", "steps", "title"],
+    "tier": "free",
+    "title": "Plan view"
+  },
+  {
+    "category": "ai",
+    "description": "خطة المساعد: خطواتها بالترتيب وحالة كل منها وعدد ما أُنجز.",
+    "headings": ["الأساسيات"],
+    "key": "free/plan-view",
+    "keywords": ["ذكاء اصطناعي", "خطة", "خطوات", "تقدّم"],
+    "lang": "ar",
+    "platforms": ["react"],
+    "propNames": ["className", "steps", "title"],
+    "tier": "free",
+    "title": "عرض الخطة"
   },
   {
     "category": "ai",
@@ -19909,6 +19957,30 @@
     ],
     "tier": "free",
     "title": "Reasoning"
+  },
+  {
+    "category": "ai",
+    "description": "What an answer checked, did not check and changed, under the answer.",
+    "headings": ["Basics"],
+    "key": "free/scope-line",
+    "keywords": ["ai", "scope", "checked", "changed", "transparency"],
+    "lang": "en",
+    "platforms": ["react"],
+    "propNames": ["changed", "checked", "className", "label", "notChecked"],
+    "tier": "free",
+    "title": "Scope line"
+  },
+  {
+    "category": "ai",
+    "description": "ما راجعته الإجابة وما لم تراجعه وما غيّرته، أسفل الإجابة.",
+    "headings": ["الأساسيات"],
+    "key": "free/scope-line",
+    "keywords": ["ذكاء اصطناعي", "نطاق", "مراجعة", "تغيير"],
+    "lang": "ar",
+    "platforms": ["react"],
+    "propNames": ["changed", "checked", "className", "label", "notChecked"],
+    "tier": "free",
+    "title": "سطر النطاق"
   },
   {
     "category": "ai",
@@ -20375,6 +20447,50 @@
     "propNames": ["className", "errorMessage", "onRetry", "onStop", "status", "workingLabel"],
     "tier": "free",
     "title": "حالة تامو"
+  },
+  {
+    "category": "ai",
+    "description": "A tool call the assistant made: its name, where it stands, and its input and result behind Details.",
+    "headings": ["Basics"],
+    "key": "free/tool-call-card",
+    "keywords": ["ai", "tool", "call", "agent", "status", "result"],
+    "lang": "en",
+    "platforms": ["react"],
+    "propNames": [
+      "className",
+      "defaultExpanded",
+      "error",
+      "fields",
+      "isExpanded",
+      "onExpandedChange",
+      "output",
+      "status",
+      "title"
+    ],
+    "tier": "free",
+    "title": "Tool call card"
+  },
+  {
+    "category": "ai",
+    "description": "استدعاء أداة قام به المساعد: اسمه وحالته، ومدخلاته ونتيجته خلف التفاصيل.",
+    "headings": ["الأساسيات"],
+    "key": "free/tool-call-card",
+    "keywords": ["ذكاء اصطناعي", "أداة", "استدعاء", "وكيل", "حالة"],
+    "lang": "ar",
+    "platforms": ["react"],
+    "propNames": [
+      "className",
+      "defaultExpanded",
+      "error",
+      "fields",
+      "isExpanded",
+      "onExpandedChange",
+      "output",
+      "status",
+      "title"
+    ],
+    "tier": "free",
+    "title": "بطاقة استدعاء أداة"
   },
   {
     "category": "ai",

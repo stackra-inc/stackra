@@ -1330,5 +1330,47 @@
     "ltr": "De gauche à droite",
     "rtl": "De droite à gauche",
     "reset": "Réinitialiser"
+  },
+  "tool_call_card": {
+    "running": "En cours…",
+    "done": "Terminé",
+    "failed": "Échec",
+    "denied": "Non exécuté",
+    "details": "Détails",
+    "input": "Entrée",
+    "output": "Résultat",
+    "error": "Ce qui n'a pas fonctionné"
+  },
+  "scope_line": {
+    "label": "Ce qui a été vérifié",
+    "checked": "Vérifié",
+    "not_checked": "Non vérifié",
+    "changed": "Modifié"
+  },
+  "plan_view": {
+    "label": "Plan",
+    "progress": "{done} sur {total} terminées",
+    "todo": "À faire",
+    "doing": "En cours",
+    "done": "Terminée",
+    "failed": "Échec",
+    "skipped": "Ignorée"
+  },
+  "citation_marker": {
+    "label": "Source {index}",
+    "label_titled": "Source {index} : {title}"
+  },
+  "no_source_marker": {
+    "label": "Sans source",
+    "description": "Cette ligne ne cite aucune source. Vérifiez-la avant de vous y fier."
+  },
+  "approval_card": {
+    "change": "Modifier",
+    "note": "Que faut-il changer ?",
+    "send": "Envoyer la modification",
+    "cancel": "Annuler",
+    "expires": "{minutes, plural, one {Expire dans # minute} other {Expire dans # minutes}}",
+    "undoable": "Vous pourrez l'annuler ensuite.",
+    "not_undoable": "Cette action est définitive."
   }
 }

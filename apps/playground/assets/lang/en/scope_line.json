@@ -1,0 +1,8 @@
+{
+  "basics": {
+    "orders": "Today's orders",
+    "shipments": "Shipments",
+    "returns": "Returns",
+    "order": "Order 1042: delivery date"
+  }
+}

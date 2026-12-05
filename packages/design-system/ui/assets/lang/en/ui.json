@@ -1330,5 +1330,47 @@
     "ltr": "Left to right",
     "rtl": "Right to left",
     "reset": "Reset"
+  },
+  "tool_call_card": {
+    "running": "Running…",
+    "done": "Done",
+    "failed": "Failed",
+    "denied": "Not run",
+    "details": "Details",
+    "input": "Input",
+    "output": "Result",
+    "error": "What went wrong"
+  },
+  "scope_line": {
+    "label": "What was checked",
+    "checked": "Checked",
+    "not_checked": "Not checked",
+    "changed": "Changed"
+  },
+  "plan_view": {
+    "label": "Plan",
+    "progress": "{done} of {total} done",
+    "todo": "To do",
+    "doing": "In progress",
+    "done": "Done",
+    "failed": "Failed",
+    "skipped": "Skipped"
+  },
+  "citation_marker": {
+    "label": "Source {index}",
+    "label_titled": "Source {index}: {title}"
+  },
+  "no_source_marker": {
+    "label": "No source",
+    "description": "This line cites no source. Check it before you rely on it."
+  },
+  "approval_card": {
+    "change": "Change",
+    "note": "What should change?",
+    "send": "Send change",
+    "cancel": "Cancel",
+    "expires": "{minutes, plural, one {Expires in # minute} other {Expires in # minutes}}",
+    "undoable": "You can undo this afterwards.",
+    "not_undoable": "This can't be undone."
   }
 }

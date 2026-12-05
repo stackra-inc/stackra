@@ -1,0 +1,51 @@
+{
+  "generatedFrom": {
+    "hash": "d1dd05c32d5c6391",
+    "propsFiles": ["ui/src/react/scope-line/scope-line.props.ts"]
+  },
+  "importLine": "import { ScopeLine } from \"@stackra/ui/react\";",
+  "key": "free/scope-line",
+  "parts": [
+    {
+      "name": "ScopeLine",
+      "props": [
+        {
+          "description": "What the answer read.",
+          "name": "checked",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "What the answer did not read.",
+          "name": "notChecked",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "What the answer wrote.",
+          "name": "changed",
+          "required": true,
+          "source": "stackra",
+          "type": "readonly string[]"
+        },
+        {
+          "description": "The line's accessible name. Defaults to the catalogue's \"What was checked\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes added to the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

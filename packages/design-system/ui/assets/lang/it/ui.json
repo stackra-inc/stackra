@@ -1330,5 +1330,47 @@
     "ltr": "Da sinistra a destra",
     "rtl": "Da destra a sinistra",
     "reset": "Reimposta"
+  },
+  "tool_call_card": {
+    "running": "In corso…",
+    "done": "Fatto",
+    "failed": "Non riuscito",
+    "denied": "Non eseguito",
+    "details": "Dettagli",
+    "input": "Input",
+    "output": "Risultato",
+    "error": "Cosa è andato storto"
+  },
+  "scope_line": {
+    "label": "Cosa è stato controllato",
+    "checked": "Controllato",
+    "not_checked": "Non controllato",
+    "changed": "Modificato"
+  },
+  "plan_view": {
+    "label": "Piano",
+    "progress": "{done} di {total} completati",
+    "todo": "Da fare",
+    "doing": "In corso",
+    "done": "Fatto",
+    "failed": "Non riuscito",
+    "skipped": "Saltato"
+  },
+  "citation_marker": {
+    "label": "Fonte {index}",
+    "label_titled": "Fonte {index}: {title}"
+  },
+  "no_source_marker": {
+    "label": "Nessuna fonte",
+    "description": "Questa riga non cita alcuna fonte. Verificala prima di fidarti."
+  },
+  "approval_card": {
+    "change": "Modifica",
+    "note": "Cosa dovrebbe cambiare?",
+    "send": "Invia modifica",
+    "cancel": "Annulla",
+    "expires": "{minutes, plural, one {Scade tra # minuto} other {Scade tra # minuti}}",
+    "undoable": "Potrai annullarlo in seguito.",
+    "not_undoable": "Questa azione non si può annullare."
   }
 }

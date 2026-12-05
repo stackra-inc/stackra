@@ -1330,5 +1330,47 @@
     "ltr": "De izquierda a derecha",
     "rtl": "De derecha a izquierda",
     "reset": "Restablecer"
+  },
+  "tool_call_card": {
+    "running": "En curso…",
+    "done": "Hecho",
+    "failed": "Falló",
+    "denied": "No se ejecutó",
+    "details": "Detalles",
+    "input": "Entrada",
+    "output": "Resultado",
+    "error": "Qué salió mal"
+  },
+  "scope_line": {
+    "label": "Qué se revisó",
+    "checked": "Revisado",
+    "not_checked": "No revisado",
+    "changed": "Cambiado"
+  },
+  "plan_view": {
+    "label": "Plan",
+    "progress": "{done} de {total} hechos",
+    "todo": "Pendiente",
+    "doing": "En curso",
+    "done": "Hecho",
+    "failed": "Falló",
+    "skipped": "Omitido"
+  },
+  "citation_marker": {
+    "label": "Fuente {index}",
+    "label_titled": "Fuente {index}: {title}"
+  },
+  "no_source_marker": {
+    "label": "Sin fuente",
+    "description": "Esta línea no cita ninguna fuente. Compruébala antes de fiarte de ella."
+  },
+  "approval_card": {
+    "change": "Cambiar",
+    "note": "¿Qué debería cambiar?",
+    "send": "Enviar cambio",
+    "cancel": "Cancelar",
+    "expires": "{minutes, plural, one {Caduca en # minuto} other {Caduca en # minutos}}",
+    "undoable": "Podrás deshacerlo después.",
+    "not_undoable": "Esto no se puede deshacer."
   }
 }

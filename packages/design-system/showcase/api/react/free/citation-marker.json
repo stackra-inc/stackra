@@ -1,0 +1,57 @@
+{
+  "generatedFrom": {
+    "hash": "d671c95c7f276aee",
+    "propsFiles": ["ui/src/react/citation-marker/citation-marker.props.ts"]
+  },
+  "importLine": "import { CitationMarker } from \"@stackra/ui/react\";",
+  "key": "free/citation-marker",
+  "parts": [
+    {
+      "events": [
+        {
+          "description": "Called when the marker is pressed, for a source the host shows itself; ignored with `href`.",
+          "name": "onPress",
+          "required": false,
+          "source": "stackra",
+          "type": "() => void"
+        }
+      ],
+      "name": "CitationMarker",
+      "props": [
+        {
+          "description": "The source's number, counted from 1.",
+          "name": "index",
+          "required": true,
+          "source": "stackra",
+          "type": "number"
+        },
+        {
+          "description": "The source's title, read with the number.",
+          "name": "title",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Where the source is; the marker is then a link that opens it in a new tab.",
+          "name": "href",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes added to the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "NoSourceMarker",
+      "props": []
+    }
+  ],
+  "platform": "react"
+}

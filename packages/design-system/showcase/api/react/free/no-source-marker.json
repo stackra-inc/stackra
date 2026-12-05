@@ -1,0 +1,37 @@
+{
+  "generatedFrom": {
+    "hash": "a035ce49e00ca725",
+    "propsFiles": ["ui/src/react/no-source-marker/no-source-marker.props.ts"]
+  },
+  "importLine": "import { NoSourceMarker } from \"@stackra/ui/react\";",
+  "key": "free/no-source-marker",
+  "parts": [
+    {
+      "name": "NoSourceMarker",
+      "props": [
+        {
+          "description": "The visible words. Defaults to the catalogue's \"No source\".",
+          "name": "label",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The line read with it. Defaults to the catalogue's \"This line cites no source…\".",
+          "name": "description",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "Classes added to the root.",
+          "name": "className",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "platform": "react"
+}

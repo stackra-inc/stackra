@@ -1,0 +1,9 @@
+{
+  "basics": {
+    "title": "Chase the late orders",
+    "find": "Find the late orders",
+    "found": "3 found",
+    "draft": "Draft an email to each customer",
+    "send": "Send them after your approval"
+  }
+}

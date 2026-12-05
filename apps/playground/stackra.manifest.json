@@ -1965,6 +1965,18 @@
       "from": "@stackra/app"
     },
     {
+      "port": "AnswerValidator",
+      "key": "ai.AnswerValidator",
+      "candidates": ["experience"],
+      "classes": {
+        "experience": {
+          "class": "ExperienceAnswerValidatorDriver",
+          "from": "@stackra/blocks/answer"
+        }
+      },
+      "from": "@stackra/blocks"
+    },
+    {
       "port": "SecretStore",
       "key": "config.SecretStore",
       "candidates": ["encore", "memory", "aws_secrets_manager"],
@@ -3027,6 +3039,11 @@
       "file": "src/routes/choropleth-map/choropleth-map.route.ts"
     },
     {
+      "key": "citation_marker",
+      "class": "CitationMarkerRoute",
+      "file": "src/routes/citation-marker/citation-marker.route.ts"
+    },
+    {
       "key": "close_button",
       "class": "CloseButtonRoute",
       "file": "src/routes/close-button/close-button.route.ts"
@@ -3702,6 +3719,11 @@
       "file": "src/routes/pie-chart/pie-chart.route.ts"
     },
     {
+      "key": "plan_view",
+      "class": "PlanViewRoute",
+      "file": "src/routes/plan-view/plan-view.route.ts"
+    },
+    {
       "key": "polar_chart",
       "class": "PolarChartRoute",
       "file": "src/routes/polar-chart/polar-chart.route.ts"
@@ -3885,6 +3907,11 @@
       "key": "schematic",
       "class": "SchematicRoute",
       "file": "src/routes/schematic/schematic.route.ts"
+    },
+    {
+      "key": "scope_line",
+      "class": "ScopeLineRoute",
+      "file": "src/routes/scope-line/scope-line.route.ts"
     },
     {
       "key": "screen",
@@ -4225,6 +4252,11 @@
       "key": "toggle_button",
       "class": "ToggleButtonRoute",
       "file": "src/routes/toggle-button/toggle-button.route.ts"
+    },
+    {
+      "key": "tool_call_card",
+      "class": "ToolCallCardRoute",
+      "file": "src/routes/tool-call-card/tool-call-card.route.ts"
     },
     {
       "key": "tooltip",

@@ -1330,5 +1330,47 @@
     "ltr": "Links nach rechts",
     "rtl": "Rechts nach links",
     "reset": "Zurücksetzen"
+  },
+  "tool_call_card": {
+    "running": "Läuft…",
+    "done": "Erledigt",
+    "failed": "Fehlgeschlagen",
+    "denied": "Nicht ausgeführt",
+    "details": "Details",
+    "input": "Eingabe",
+    "output": "Ergebnis",
+    "error": "Was schiefging"
+  },
+  "scope_line": {
+    "label": "Was geprüft wurde",
+    "checked": "Geprüft",
+    "not_checked": "Nicht geprüft",
+    "changed": "Geändert"
+  },
+  "plan_view": {
+    "label": "Plan",
+    "progress": "{done} von {total} erledigt",
+    "todo": "Offen",
+    "doing": "In Arbeit",
+    "done": "Erledigt",
+    "failed": "Fehlgeschlagen",
+    "skipped": "Übersprungen"
+  },
+  "citation_marker": {
+    "label": "Quelle {index}",
+    "label_titled": "Quelle {index}: {title}"
+  },
+  "no_source_marker": {
+    "label": "Keine Quelle",
+    "description": "Diese Zeile nennt keine Quelle. Prüfen Sie sie, bevor Sie sich darauf verlassen."
+  },
+  "approval_card": {
+    "change": "Ändern",
+    "note": "Was soll sich ändern?",
+    "send": "Änderung senden",
+    "cancel": "Abbrechen",
+    "expires": "{minutes, plural, one {Läuft in # Minute ab} other {Läuft in # Minuten ab}}",
+    "undoable": "Sie können das später rückgängig machen.",
+    "not_undoable": "Das lässt sich nicht rückgängig machen."
   }
 }

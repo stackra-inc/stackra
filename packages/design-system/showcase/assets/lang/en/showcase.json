@@ -2003,6 +2003,26 @@
         "title": "Assistant widget",
         "description": "The web assistant: a launcher, a side panel, the conversation, the composer and its state line.",
         "keywords": "ai, assistant, chat, widget, copilot, blocks"
+      },
+      "tool_call_card": {
+        "title": "Tool call card",
+        "description": "A tool call the assistant made: its name, where it stands, and its input and result behind Details.",
+        "keywords": "ai, tool, call, agent, status"
+      },
+      "scope_line": {
+        "title": "Scope line",
+        "description": "What an answer checked, did not check and changed, under the answer.",
+        "keywords": "ai, scope, checked, changed"
+      },
+      "plan_view": {
+        "title": "Plan view",
+        "description": "An assistant's plan: its steps in order, where each stands, and how many are done.",
+        "keywords": "ai, plan, steps, progress"
+      },
+      "citation_marker": {
+        "title": "Citation marker",
+        "description": "A source's number after a fact line, and the No source mark for a line without one.",
+        "keywords": "ai, citation, source, no source"
       }
     }
   },
@@ -5941,6 +5961,26 @@
         }
       },
       "assistant_widget": {
+        "basics": {
+          "title": "Basics"
+        }
+      },
+      "tool_call_card": {
+        "basics": {
+          "title": "Basics"
+        }
+      },
+      "scope_line": {
+        "basics": {
+          "title": "Basics"
+        }
+      },
+      "plan_view": {
+        "basics": {
+          "title": "Basics"
+        }
+      },
+      "citation_marker": {
         "basics": {
           "title": "Basics"
         }
@@ -10035,6 +10075,38 @@
           "what": "The cross-module assistant of @stackra/blocks, on the @stackra/ai hooks and the chat parts.",
           "when": "Wherever a product offers its assistant on the web: a help panel, a shop assistant or a back-office copilot.",
           "rtl": "The launcher and the panel sit at the reading end, and every answer keeps its own direction."
+        },
+        "tool_call_card": {
+          "headline": "What the assistant ran, at a glance.",
+          "intro": "Each call says where it stands in words, a failed one says why, and its input and result stay folded until someone asks.",
+          "tags": "AI kit · Status · Details",
+          "what": "A card for one tool call after the assistant made it.",
+          "when": "Inside an answer, to show what the assistant read or did for it.",
+          "rtl": "Names, values and results keep their own direction, and the status chip sits at the reading end."
+        },
+        "scope_line": {
+          "headline": "Say what was read, and what was not.",
+          "intro": "Three short lists under an answer: what it checked, what it left out and what it changed, so people know how far to trust it.",
+          "tags": "AI kit · Transparency",
+          "what": "The scope line of an assistant answer, from its data-scope part.",
+          "when": "Under every answer that read or wrote records.",
+          "rtl": "Each item keeps its own direction, and the groups flow from the reading edge."
+        },
+        "plan_view": {
+          "headline": "Show the plan before the work.",
+          "intro": "Each step says where it stands in words, the one in progress is marked as current, and the count says how far along the plan is.",
+          "tags": "AI kit · Plans · Progress",
+          "what": "A read-only plan an assistant proposes or follows.",
+          "when": "Before an assistant runs several steps, or while it runs them.",
+          "rtl": "Steps keep their order and their own direction; the marks sit at the reading edge."
+        },
+        "citation_marker": {
+          "headline": "Every fact points to its source.",
+          "intro": "A numbered mark links a line to its source in the answer's list, and a line with no source says so, so people check it.",
+          "tags": "AI kit · Sources · Grounding",
+          "what": "The inline source number and the No source mark of assistant answers.",
+          "when": "After each fact line of an answer that cites sources.",
+          "rtl": "The marks sit inline and follow the line's direction."
         }
       }
     }

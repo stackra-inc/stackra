@@ -1,0 +1,10 @@
+{
+  "basics": {
+    "search": "Search orders",
+    "status": "Status",
+    "late": "late",
+    "found": "3 orders found: 1042, 1043 and 1050.",
+    "refund": "Refund order 1042",
+    "declined": "The payment provider declined the refund."
+  }
+}

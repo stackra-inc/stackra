@@ -708,6 +708,16 @@ export { ShortcutSettingsPanel } from "#react/shortcut-settings-panel/shortcut-s
 export type { ShortcutSettingsPanelProps } from "#react/shortcut-settings-panel/shortcut-settings-panel.props";
 export { ApprovalCard } from "#react/approval-card/approval-card";
 export type { ApprovalCardProps } from "#react/approval-card/approval-card.props";
+export { CitationMarker } from "#react/citation-marker/citation-marker";
+export type { CitationMarkerProps } from "#react/citation-marker/citation-marker.props";
+export { NoSourceMarker } from "#react/no-source-marker/no-source-marker";
+export type { NoSourceMarkerProps } from "#react/no-source-marker/no-source-marker.props";
+export { PlanView } from "#react/plan-view/plan-view";
+export type { PlanViewProps } from "#react/plan-view/plan-view.props";
+export { ScopeLine } from "#react/scope-line/scope-line";
+export type { ScopeLineProps } from "#react/scope-line/scope-line.props";
+export { ToolCallCard } from "#react/tool-call-card/tool-call-card";
+export type { ToolCallCardProps } from "#react/tool-call-card/tool-call-card.props";
 export { TamoAskBox } from "#react/tamo-ask-box/tamo-ask-box";
 export type { TamoAskBoxProps } from "#react/tamo-ask-box/tamo-ask-box.props";
 export { TamoButton } from "#react/tamo-button/tamo-button";

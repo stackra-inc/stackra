@@ -1330,5 +1330,47 @@
     "ltr": "Links naar rechts",
     "rtl": "Rechts naar links",
     "reset": "Herstellen"
+  },
+  "tool_call_card": {
+    "running": "Bezig…",
+    "done": "Klaar",
+    "failed": "Mislukt",
+    "denied": "Niet uitgevoerd",
+    "details": "Details",
+    "input": "Invoer",
+    "output": "Resultaat",
+    "error": "Wat er misging"
+  },
+  "scope_line": {
+    "label": "Wat is gecontroleerd",
+    "checked": "Gecontroleerd",
+    "not_checked": "Niet gecontroleerd",
+    "changed": "Gewijzigd"
+  },
+  "plan_view": {
+    "label": "Plan",
+    "progress": "{done} van {total} klaar",
+    "todo": "Te doen",
+    "doing": "Bezig",
+    "done": "Klaar",
+    "failed": "Mislukt",
+    "skipped": "Overgeslagen"
+  },
+  "citation_marker": {
+    "label": "Bron {index}",
+    "label_titled": "Bron {index}: {title}"
+  },
+  "no_source_marker": {
+    "label": "Geen bron",
+    "description": "Deze regel noemt geen bron. Controleer hem voordat je erop vertrouwt."
+  },
+  "approval_card": {
+    "change": "Wijzigen",
+    "note": "Wat moet er veranderen?",
+    "send": "Wijziging versturen",
+    "cancel": "Annuleren",
+    "expires": "{minutes, plural, one {Verloopt over # minuut} other {Verloopt over # minuten}}",
+    "undoable": "Je kunt dit achteraf ongedaan maken.",
+    "not_undoable": "Dit kan niet ongedaan worden gemaakt."
   }
 }

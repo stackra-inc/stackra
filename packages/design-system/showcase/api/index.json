@@ -61,7 +61,7 @@
   },
   "free/approval-card": {
     "partsCount": 1,
-    "propsCount": 9,
+    "propsCount": 13,
     "react": true
   },
   "free/area-chart": {
@@ -295,6 +295,11 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 9,
+    "react": true
+  },
+  "free/citation-marker": {
+    "partsCount": 2,
+    "propsCount": 5,
     "react": true
   },
   "free/close-button": {
@@ -996,6 +1001,11 @@
     "propsCount": 7,
     "react": true
   },
+  "free/no-source-marker": {
+    "partsCount": 1,
+    "propsCount": 3,
+    "react": true
+  },
   "free/notifications-panel": {
     "native": true,
     "partsCount": 2,
@@ -1106,6 +1116,11 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 11,
+    "react": true
+  },
+  "free/plan-view": {
+    "partsCount": 1,
+    "propsCount": 3,
     "react": true
   },
   "free/polar-chart": {
@@ -1336,6 +1351,11 @@
   "free/schematic": {
     "partsCount": 3,
     "propsCount": 8,
+    "react": true
+  },
+  "free/scope-line": {
+    "partsCount": 1,
+    "propsCount": 5,
     "react": true
   },
   "free/screen": {
@@ -1799,6 +1819,11 @@
     "native": true,
     "partsCount": 1,
     "propsCount": 23
+  },
+  "free/tool-call-card": {
+    "partsCount": 1,
+    "propsCount": 9,
+    "react": true
   },
   "free/tooltip": {
     "native": true,
