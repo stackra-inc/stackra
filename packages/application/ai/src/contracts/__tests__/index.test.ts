@@ -68,6 +68,7 @@ describe("@stackra/ai/contracts", () => {
       "DecisionKind",
       "FileStore",
       "HISTORY_TURN_SCHEMA",
+      "HandoffTarget",
       "InstructionSource",
       "LOCALIZED_WORDS_SCHEMA",
       "OfficeConverter",

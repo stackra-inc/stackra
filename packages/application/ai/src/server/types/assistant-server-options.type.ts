@@ -14,11 +14,15 @@ import type { Clock } from "@stackra/contracts";
 
 import type { AssistantConfig } from "#contracts/config/assistant-config.type";
 import type { AnswerValidator } from "#contracts/ports/answer-validator.port";
+import type { HandoffTarget } from "#contracts/ports/handoff-target.port";
 import type { ConversationStore } from "#contracts/ports/conversation-store.port";
 import type { RunStore } from "#contracts/ports/run-store.port";
 import type { ThreadStore } from "#contracts/ports/thread-store.port";
 import type { AgentRuntime } from "#core/services/agent-runtime.service";
 import type { AgentDefinition } from "#core/types/agent-definition.type";
+import type { Intent } from "#core/types/intent.type";
+import type { PageContextSources } from "#core/types/page-context-sources.type";
+import type { RouteIntentOptions } from "#core/types/route-intent-options.type";
 import type { DecisionPolicy } from "#server/types/decision-policy.type";
 import type { TicketOptions } from "#server/types/ticket-options.type";
 
@@ -62,6 +66,22 @@ export interface AssistantServerOptions {
 
   /** The words the `special_words` output check hides (the product's market pack). */
   readonly specialWords?: readonly string[] | undefined;
+
+  /** Re-checks the page context against the caller (`resolvePageContext`); without it only the app and route reach
+   *  the model. */
+  readonly pageSources?: PageContextSources | undefined;
+
+  /** The product's intents for the topic checks; without them every turn runs the model. */
+  readonly intents?: readonly Intent[] | undefined;
+
+  /** The intent router's options (its model, for a request no phrase matches). */
+  readonly intentOptions?: RouteIntentOptions | undefined;
+
+  /** Where a hand-off topic goes; without it a hand-off answers that no human can take it. */
+  readonly handoff?: HandoffTarget | undefined;
+
+  /** The words of a tool in the scope line (the host's labels); the action key when absent. */
+  readonly toolLabels?: ((tool: string) => string | undefined) | undefined;
 
   /** How often an SSE stream gets a keep-alive comment, in milliseconds; 0 turns it off. */
   readonly sseHeartbeatMs?: number | undefined;
