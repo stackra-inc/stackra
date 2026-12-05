@@ -182,8 +182,8 @@ package config reports `degraded`, which stays ready.
 
 The route is public, so the body names no dependency. The checks run single-flight (requests that arrive during a
 round share it) and a finished round answers for `READINESS_CACHE_MS` (2 seconds), so a caller looping the route costs
-at most one round per window. A round that finds a check down reports a `NotReadyError` to the `ErrorReporter`, naming
-the down indicators (never their detail): read the logs, not the body, to see which dependency failed. A deploy check
+at most one round per window. When the set of down checks changes (ready to not ready, or another set) a `NotReadyError`
+goes to the `ErrorReporter`, naming the down indicators (never their detail); an unchanged failure is reported once: read the logs, not the body, to see which dependency failed. A deploy check
 that reads `/readyz` (runway's `verify`, which reads only the status code) fails a deploy whose critical dependency does
 not answer.
 

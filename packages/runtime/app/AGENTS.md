@@ -93,7 +93,7 @@ note).
 - The route session is loaded per request container on the Worker and never kept on a singleton: one visitor's session
   must never reach another request. `session` and `identity` are the only `RouteServices` members this package adds.
 - No parameter properties and no `#private` fields: apps typecheck this source under `erasableSyntaxOnly`.
-- `/readyz` runs the given `health` plus `container.getAll(HealthIndicator)`, resolved once after boot (`create-app.function.ts`), through `readinessOf` (single-flight, cached for `READINESS_CACHE_MS`, each check capped at `HEALTH_TIMEOUT_MS`). The public body is a bare `ready` or `not_ready`: never put a dependency name or detail in it; the down names go to the `ErrorReporter` as `NotReadyError`. The HTTP routes are gen's: the
+- `/readyz` runs the given `health` plus `container.getAll(HealthIndicator)`, resolved once after boot (`create-app.function.ts`), through `readinessOf` (single-flight, cached for `READINESS_CACHE_MS`, each check capped at `HEALTH_TIMEOUT_MS`). The public body is a bare `ready` or `not_ready`: never put a dependency name or detail in it; the down names go to the `ErrorReporter` as `NotReadyError`, only when the down set changes (never once per round). The HTTP routes are gen's: the
   probe owner's `api.ts` calls `app.probe("GET", path)` for `/healthz` and `/readyz` (STA-3274); keep both paths and
   the status codes stable, since runway's verify polls `/readyz` and reads only the status.
 - Trace continuation is `createApp`'s: `run` wraps each call in `Tracer.continueTrace` when a tracer is bound, and
