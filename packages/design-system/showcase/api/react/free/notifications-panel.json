@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fdeaca6cb96da360",
+    "hash": "47e95c3ffb7a674e",
     "propsFiles": [
       "ui/src/react/notifications-panel/notification-row.props.ts",
       "ui/src/react/notifications-panel/notifications-panel.props.ts"
@@ -50,7 +50,7 @@
           "type": "readonly NotificationItem[]"
         },
         {
-          "default": "\"Notifications\" with the unread count",
+          "defaultNote": "\"Notifications\" with the unread count",
           "description": "The bell's accessible name; defaults to \"Notifications\" with the unread count.",
           "name": "label",
           "required": false,

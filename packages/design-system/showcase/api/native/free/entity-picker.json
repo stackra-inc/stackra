@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2dce53e5d672a225",
+    "hash": "e50e18454c5fed0b",
     "propsFiles": ["ui/src/native/entity-picker/entity-picker.props.ts"]
   },
   "importLine": "import { EntityPicker } from \"@stackra/ui/native\";",
@@ -26,7 +26,7 @@
       "name": "EntityPicker",
       "props": [
         {
-          "default": "This",
+          "defaultNote": "This",
           "description": "One record at a time. This is the default.",
           "name": "selectionMode",
           "required": false,

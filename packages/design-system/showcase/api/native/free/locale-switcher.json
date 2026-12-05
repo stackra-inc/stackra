@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a8360529f6889b5b",
+    "hash": "8328cba3637bef41",
     "propsFiles": ["ui/src/native/locale-switcher/locale-switcher.props.ts"]
   },
   "importLine": "import { LocaleSwitcher } from \"@stackra/ui/native\";",
@@ -33,7 +33,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's \"Language\"",
+          "defaultNote": "the `ui` catalogue's \"Language\"",
           "description": "The visible label; defaults to the `ui` catalogue's \"Language\".",
           "name": "label",
           "required": false,

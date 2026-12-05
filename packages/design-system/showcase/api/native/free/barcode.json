@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0ef623f77dcd8599",
+    "hash": "36e73e77067fba2b",
     "propsFiles": ["ui/src/native/barcode/barcode.props.ts"]
   },
   "importLine": "import { Barcode } from \"@stackra/ui/native\";",
@@ -25,7 +25,7 @@
           "type": "\"code128\" | \"ean13\""
         },
         {
-          "default": "the value (with its check digit for EAN-13)",
+          "defaultNote": "the value (with its check digit for EAN-13)",
           "description": "The accessible name. Defaults to the value (with its check digit for EAN-13).",
           "name": "label",
           "required": false,

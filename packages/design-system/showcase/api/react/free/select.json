@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "89ff179cfa69603c",
+    "hash": "6cd8d283c3be8dcf",
     "heroDoc": "vendor/heroui/react/select.json",
     "propsFiles": ["ui/src/react/select/select.props.ts"]
   },
@@ -66,7 +66,7 @@
           "type": "(e: KeyboardEvent) => void"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Handler that is called when the selection changes.",
           "name": "onSelectionChange",
           "required": false,
@@ -263,7 +263,7 @@
           "type": "boolean"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The initial selected key in the collection (uncontrolled).",
           "name": "defaultSelectedKey",
           "required": false,
@@ -299,7 +299,7 @@
           "type": "Ref<HTMLDivElement>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The currently selected key in the collection (controlled).",
           "name": "selectedKey",
           "required": false,
@@ -307,7 +307,7 @@
           "type": "Key | null"
         },
         {
-          "default": "true if selectionMode is single, false otherwise",
+          "defaultNote": "true if selectionMode is single, false otherwise",
           "description": "Whether the Select should close when an item is selected. Defaults to true if selectionMode is\nsingle, false otherwise.",
           "name": "shouldCloseOnSelect",
           "required": false,

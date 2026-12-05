@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4aab173d64576a0b",
+    "hash": "750a23c17361ffcd",
     "propsFiles": ["ui/src/react/tracker-strip/tracker-strip.props.ts"]
   },
   "importLine": "import { TrackerStrip } from \"@stackra/ui/react\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "worked out from the cells",
+          "defaultNote": "worked out from the cells",
           "description": "The line at the header's end, such as \"99.98% uptime\"; worked out from the cells by default.",
           "name": "summary",
           "required": false,

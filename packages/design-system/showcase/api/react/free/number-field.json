@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a7aa3fba76e14b68",
+    "hash": "14673af5acc56344",
     "heroDoc": "vendor/heroui/react/number-field.json",
     "propsFiles": ["ui/src/react/number-field/number-field.props.ts"]
   },
@@ -180,7 +180,7 @@
           "type": "boolean"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the increment button, for example \"Add one seat\". Defaults to the `ui` catalogue's word in the active locale.",
           "name": "incrementLabel",
           "required": false,
@@ -188,7 +188,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the decrement button, for example \"Remove one seat\". Defaults to the `ui` catalogue's word in the active locale.",
           "name": "decrementLabel",
           "required": false,

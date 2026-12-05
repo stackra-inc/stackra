@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "5b87db00bb7ac32d",
+    "hash": "335c350888c53d38",
     "propsFiles": ["ui/src/native/tree-diagram/tree-diagram.props.ts"]
   },
   "importLine": "import { TreeDiagram } from \"@stackra/ui/native\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -40,7 +40,7 @@
           "type": "\"accent\" | \"categorical\""
         },
         {
-          "default": "28 per leaf",
+          "defaultNote": "28 per leaf",
           "description": "The plot's height in pixels; 28 per leaf by default.",
           "name": "height",
           "required": false,

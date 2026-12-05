@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "af5e6e9815ff8a53",
+    "hash": "0555cd8a4eb743ae",
     "propsFiles": ["ui/src/native/date-time-picker/date-time-picker.props.ts"]
   },
   "importLine": "import { DateTimePicker } from \"@stackra/ui/native\";",
@@ -56,7 +56,7 @@
           "type": "CalendarDateTime"
         },
         {
-          "default": "the locale's",
+          "defaultNote": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,
@@ -72,7 +72,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
-          "default": "the `ui` catalogue's phrase",
+          "defaultNote": "the `ui` catalogue's phrase",
           "description": "The spoken name of the button that opens the calendar; defaults to the `ui` catalogue's phrase.",
           "name": "calendarButtonLabel",
           "required": false,

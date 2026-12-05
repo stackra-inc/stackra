@@ -22,6 +22,7 @@ import type { ApiProp } from "../src/types/api-prop.type.ts";
 import type { ComponentEntry } from "../src/types/component-entry.type.ts";
 import type { ApiOutput } from "./api-output.type.ts";
 import { applyReplaces } from "./apply-replaces.function.ts";
+import { compoundMembersOf } from "./compound-members.function.ts";
 import type { HeroDoc } from "./hero-doc.type.ts";
 import type { HeroPart } from "./hero-part.type.ts";
 import type { HeroRow } from "./hero-row.type.ts";
@@ -298,11 +299,31 @@ export function genApi(showcase: string, entries: readonly ComponentEntry[]): Ap
         built.set(name, buildPart(name, props, omitted, heroPart));
       }
     }
+    // The parts this platform really has (review M5): a registry part `<Export>.<X>` the platform's compound lacks is
+    // left out, and a member the registry does not list (the native SidePanel.Title) is added.
+    const members = compoundMembersOf(
+      join(ds, "ui", "src", platform, primary?.folder ?? slug),
+      exportName,
+    );
+    const isOnPlatform = (name: string): boolean =>
+      built.has(name) ||
+      members === undefined ||
+      !name.startsWith(`${exportName}.`) ||
+      members.has(name.slice(exportName.length + 1));
+    const extra = [...(members ?? [])].map((member) => `${exportName}.${member}`);
     const parts: ApiPart[] = [];
-    for (const name of new Set([...(entry?.parts ?? []), main, ...[...built.keys()].toSorted()])) {
+    for (const name of new Set([
+      ...(entry?.parts ?? []).filter(isOnPlatform),
+      main,
+      ...extra,
+      ...[...built.keys()].toSorted(),
+    ])) {
       const part = built.get(name);
       if (part) {
         parts.push(part);
+      } else if (extra.includes(name)) {
+        // a real member with no props file of its own (a HeroUI part passed through)
+        parts.push({ name, props: [] });
       } else if (entry?.parts.includes(name) && !ownHooks.some((hook) => hook.name === name)) {
         warnings.push(`${key} (${platform}): registry part ${name} has no props file`);
         parts.push({ name, props: [] });

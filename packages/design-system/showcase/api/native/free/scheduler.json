@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f13d7762020d33ea",
+    "hash": "2e064890bba83739",
     "propsFiles": [
       "ui/src/native/scheduler/scheduler-event-chip.props.ts",
       "ui/src/native/scheduler/scheduler.props.ts"
@@ -72,7 +72,7 @@
           "type": "CalendarDate"
         },
         {
-          "default": "today",
+          "defaultNote": "today",
           "description": "The starting day, for an uncontrolled one; today by default.",
           "name": "defaultDate",
           "required": false,
@@ -96,7 +96,7 @@
           "type": "number"
         },
         {
-          "default": "the device's",
+          "defaultNote": "the device's",
           "description": "The IANA time zone the events are read in; the device's by default.",
           "name": "timeZone",
           "required": false,
@@ -104,7 +104,7 @@
           "type": "string"
         },
         {
-          "default": "the clock at mount",
+          "defaultNote": "the clock at mount",
           "description": "The moment taken as now, for the current-time line and Today; the clock at mount by default.",
           "name": "now",
           "required": false,

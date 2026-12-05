@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "41ba9ad2529f3f7d",
+    "hash": "9074249be8431d89",
     "propsFiles": ["ui/src/react/app-shell/app-shell.props.ts"]
   },
   "importLine": "import { AppShell } from \"@stackra/ui/react\";",
@@ -40,7 +40,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "`md` and TwoColumnLayout to `lg`",
+          "defaultNote": "`md` and TwoColumnLayout to `lg`",
           "description": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
           "name": "collapseBelow",
           "required": false,
@@ -69,7 +69,7 @@
           "type": "boolean"
         },
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "The text of the skip link. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "skipLabel",
           "required": false,

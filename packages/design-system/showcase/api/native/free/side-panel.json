@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c90f821652b8d799",
+    "hash": "bfc4c600e8587f5a",
     "propsFiles": ["ui/src/native/side-panel/side-panel.props.ts"]
   },
   "importLine": "import { SidePanel } from \"@stackra/ui/native\";",
@@ -50,14 +50,6 @@
       ]
     },
     {
-      "name": "SidePanel.Inset",
-      "props": []
-    },
-    {
-      "name": "SidePanel.Panel",
-      "props": []
-    },
-    {
       "name": "SidePanel.Header",
       "props": []
     },
@@ -70,11 +62,7 @@
       "props": []
     },
     {
-      "name": "SidePanel.Handle",
-      "props": []
-    },
-    {
-      "name": "SidePanel.Launcher",
+      "name": "SidePanel.Title",
       "props": []
     }
   ],

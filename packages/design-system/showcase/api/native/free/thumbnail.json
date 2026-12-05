@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "116b0979e9d30bf2",
+    "hash": "ebea98952b06e8ec",
     "propsFiles": ["ui/src/native/thumbnail/thumbnail.props.ts"]
   },
   "importLine": "import { Thumbnail } from \"@stackra/ui/native\";",
@@ -39,7 +39,7 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
-          "default": "1, a square",
+          "defaultNote": "1, a square",
           "description": "Width over height. Defaults to 1, a square.",
           "name": "aspectRatio",
           "required": false,
@@ -55,7 +55,7 @@
           "type": "\"contain\" | \"cover\""
         },
         {
-          "default": "the image icon, or the broken-image icon after an error",
+          "defaultNote": "the image icon, or the broken-image icon after an error",
           "description": "The icon drawn with no image or a broken one. Defaults to the image icon, or the broken-image icon after an error.",
           "name": "fallback",
           "required": false,

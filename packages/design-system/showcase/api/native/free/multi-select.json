@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a6fb830f6ea1bfb8",
+    "hash": "6e929c161d7974cf",
     "propsFiles": ["ui/src/native/multi-select/multi-select.props.ts"]
   },
   "importLine": "import { MultiSelect } from \"@stackra/ui/native\";",
@@ -41,7 +41,7 @@
           "type": "boolean"
         },
         {
-          "default": "the `ui` catalogue's \"Remove {label}\"",
+          "defaultNote": "the `ui` catalogue's \"Remove {label}\"",
           "description": "The spoken name of a chip's remove button. Defaults to the `ui` catalogue's \"Remove {label}\".",
           "name": "removeLabel",
           "required": false,
@@ -49,7 +49,7 @@
           "type": "(label: string) => string"
         },
         {
-          "default": "the `ui` catalogue's words",
+          "defaultNote": "the `ui` catalogue's words",
           "description": "What the list says when nothing matches the text. Defaults to the `ui` catalogue's words.",
           "name": "emptyMessage",
           "required": false,

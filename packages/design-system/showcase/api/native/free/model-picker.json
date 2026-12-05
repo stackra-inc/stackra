@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e8ed4cadd6851835",
+    "hash": "b2a2a4286ea42802",
     "propsFiles": ["ui/src/native/model-picker/model-picker.props.ts"]
   },
   "importLine": "import { ModelPicker } from \"@stackra/ui/native\";",
@@ -40,7 +40,7 @@
           "type": "string | null"
         },
         {
-          "default": "the catalogue's \"Model\"",
+          "defaultNote": "the catalogue's \"Model\"",
           "description": "The field's name. Defaults to the catalogue's \"Model\".",
           "name": "label",
           "required": false,

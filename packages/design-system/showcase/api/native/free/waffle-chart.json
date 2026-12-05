@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9707027453c0c180",
+    "hash": "9e0ed8c1467b5fc8",
     "propsFiles": ["ui/src/native/waffle-chart/waffle-chart.props.ts"]
   },
   "importLine": "import { WaffleChart } from \"@stackra/ui/native\";",
@@ -40,7 +40,7 @@
           "type": "number"
         },
         {
-          "default": "the `categorical` set",
+          "defaultNote": "the `categorical` set",
           "description": "The colours parts take by position: the `categorical` set by default, since a waffle tells parts apart by colour.",
           "name": "palette",
           "required": false,
@@ -76,7 +76,7 @@
           "type": "NumberFormatOptions"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

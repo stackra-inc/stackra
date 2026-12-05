@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "45ed32f89a6df6f4",
+    "hash": "4b12c5c3bc953d60",
     "propsFiles": ["ui/src/native/inline-edit/inline-edit.props.ts"]
   },
   "importLine": "import { InlineEdit } from \"@stackra/ui/native\";",
@@ -33,7 +33,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's \"Edit\"",
+          "defaultNote": "the `ui` catalogue's \"Edit\"",
           "description": "The spoken name of the read-mode value, which opens the editor. Defaults to the `ui` catalogue's \"Edit\".",
           "name": "editLabel",
           "required": false,
@@ -41,7 +41,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's \"Save\"",
+          "defaultNote": "the `ui` catalogue's \"Save\"",
           "description": "The spoken name of the save button. Defaults to the `ui` catalogue's \"Save\".",
           "name": "saveLabel",
           "required": false,
@@ -49,7 +49,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's \"Cancel\"",
+          "defaultNote": "the `ui` catalogue's \"Cancel\"",
           "description": "The spoken name of the cancel button. Defaults to the `ui` catalogue's \"Cancel\".",
           "name": "cancelLabel",
           "required": false,

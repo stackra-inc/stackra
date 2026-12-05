@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c7cced67018d2d84",
+    "hash": "581baddddb4b0a6d",
     "propsFiles": [
       "ui/src/react/data-view/collection-filter-editor.props.ts",
       "ui/src/react/data-view/collection-sort-editor.props.ts",
@@ -37,7 +37,7 @@
           "type": "(changes: Readonly<Record<string, Readonly<Record<string, DataGridValue>>>>) => void | Promise<void>"
         },
         {
-          "default": "the engine's own refresh in server mode, and no Refresh otherwise",
+          "defaultNote": "the engine's own refresh in server mode, and no Refresh otherwise",
           "description": "Fetches the rows again; defaults to the engine's own refresh in server mode, and no Refresh otherwise.",
           "name": "onRefresh",
           "required": false,
@@ -147,7 +147,7 @@
           "type": "DataViewFields<TItem>"
         },
         {
-          "default": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
+          "defaultNote": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
           "description": "The views offered by the switcher, in order. Defaults to table, list and cards, with grid when `onGridSave` is\ngiven (web) and board when `board` is (web); native offers list and cards.",
           "name": "layouts",
           "required": false,
@@ -163,7 +163,7 @@
           "type": "\"list\" | \"cards\""
         },
         {
-          "default": "the engine's",
+          "defaultNote": "the engine's",
           "description": "The export dialog's options; given, the toolbar has Export. The counts default to the engine's.",
           "name": "exportOptions",
           "required": false,
@@ -171,7 +171,7 @@
           "type": "Omit<ExportDialogContractProps, \"trigger\" | \"counts\"> & Partial<Pick<ExportDialogContractProps, \"counts\">>"
         },
         {
-          "default": "true on web",
+          "defaultNote": "true on web",
           "description": "False to leave out the full-screen button. Defaults to true on web.",
           "name": "hasFullscreen",
           "required": false,
@@ -200,7 +200,7 @@
           "type": "boolean"
         },
         {
-          "default": "a row's right-click (or Shift+F10) opens its actions",
+          "defaultNote": "a row's right-click (or Shift+F10) opens its actions",
           "description": "False to leave the browser's own menu on a right-click; by default a row's right-click (or Shift+F10) opens its actions.",
           "name": "hasContextMenu",
           "required": false,
@@ -321,7 +321,7 @@
           "type": "CollectionController<TItem>"
         },
         {
-          "default": "the `ui` catalogue's \"Views\"",
+          "defaultNote": "the `ui` catalogue's \"Views\"",
           "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
           "name": "label",
           "required": false,

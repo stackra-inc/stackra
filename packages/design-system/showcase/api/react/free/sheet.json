@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "950fb415902fb964",
+    "hash": "815d40174b5e1856",
     "heroDoc": "vendor/heroui/react/sheet.json",
     "propsFiles": [
       "ui/src/react/sheet/sheet-close.props.ts",
@@ -70,7 +70,7 @@
           "type": "\"transparent\" | \"opaque\" | \"blur\""
         },
         {
-          "default": "false on web and true on native (every native sheet is inset, owner decision 2026-10-24)",
+          "defaultNote": "false on web and true on native (every native sheet is inset, owner decision 2026-10-24)",
           "description": "True to float the sheet clear of the screen's edges with every corner rounded. Defaults to false on web and true\non native (every native sheet is inset, owner decision 2026-10-24).",
           "name": "isDetached",
           "required": false,
@@ -202,7 +202,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "2: the page keeps its own `h1`, and the overlay's title is a section of it",
+          "default": "2",
           "description": "The title's level in the outline, 1 to 6. Defaults to 2: the page keeps its own `h1`, and the overlay's title is a\nsection of it. React Native has no heading level, so native accepts and ignores it.",
           "name": "level",
           "required": false,

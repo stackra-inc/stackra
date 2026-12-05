@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9ad4a0ab43da07b8",
+    "hash": "f3aff5e8d68a695f",
     "propsFiles": ["ui/src/react/donut-chart/donut-chart.props.ts"]
   },
   "importLine": "import { DonutChart } from \"@stackra/ui/react\";",
@@ -75,7 +75,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

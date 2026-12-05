@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "87fddcecef869eea",
+    "hash": "121e97a7c63d9768",
     "propsFiles": [
       "ui/src/react/side-panel/side-panel-body.props.ts",
       "ui/src/react/side-panel/side-panel-footer.props.ts",
@@ -95,7 +95,7 @@
           "type": "number"
         },
         {
-          "default": "half the window's width",
+          "defaultNote": "half the window's width",
           "description": "The widest width a resize reaches, in pixels. Defaults to half the window's width.",
           "name": "maxWidth",
           "required": false,

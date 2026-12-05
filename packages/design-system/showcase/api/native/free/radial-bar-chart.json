@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c318f588a9fd163f",
+    "hash": "5849d9bc096fe497",
     "propsFiles": ["ui/src/native/radial-bar-chart/radial-bar-chart.props.ts"]
   },
   "importLine": "import { RadialBarChart } from \"@stackra/ui/native\";",
@@ -10,7 +10,7 @@
       "name": "RadialBarChart",
       "props": [
         {
-          "default": "the largest row's value",
+          "defaultNote": "the largest row's value",
           "description": "The value of a full ring; the largest row's value by default.",
           "name": "maxValue",
           "required": false,
@@ -83,7 +83,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

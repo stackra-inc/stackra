@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cb8f8ecd9bbca9dd",
+    "hash": "25a57cadfdf8b202",
     "propsFiles": ["ui/src/native/polar-chart/polar-chart.props.ts"]
   },
   "importLine": "import { PolarChart } from \"@stackra/ui/native\";",
@@ -68,7 +68,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3da27365f0798f4e",
+    "hash": "6fcda5a497ce3ccb",
     "propsFiles": [
       "ui/src/react/settings-cell/settings-cell.props.ts",
       "ui/src/react/settings-cell/settings-color-cell.props.ts",
@@ -341,7 +341,7 @@
           "type": "string"
         },
         {
-          "default": "the house set",
+          "defaultNote": "the house set",
           "description": "The colours offered, as `#rrggbb`; defaults to the house set.",
           "name": "swatches",
           "required": false,

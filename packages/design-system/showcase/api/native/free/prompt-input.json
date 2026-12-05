@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "00960fbb65b1da52",
+    "hash": "00973a2c7ed598f9",
     "propsFiles": ["ui/src/native/prompt-input/prompt-input.props.ts"]
   },
   "importLine": "import { PromptInput } from \"@stackra/ui/native\";",
@@ -55,7 +55,7 @@
           "type": "\"error\" | \"ready\" | \"submitted\" | \"streaming\""
         },
         {
-          "default": "the catalogue's \"Ask anything…\"",
+          "defaultNote": "the catalogue's \"Ask anything…\"",
           "description": "The hint in the empty box. Defaults to the catalogue's \"Ask anything…\".",
           "name": "placeholder",
           "required": false,
@@ -63,7 +63,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Message input\"",
+          "defaultNote": "the catalogue's \"Message input\"",
           "description": "The box's accessible name. Defaults to the catalogue's \"Message input\".",
           "name": "label",
           "required": false,

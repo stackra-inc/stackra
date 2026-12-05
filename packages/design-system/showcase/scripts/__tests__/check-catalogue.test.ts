@@ -179,6 +179,20 @@ describe("checkCatalogue", () => {
     ]);
   });
 
+  it("accepts a prose default kept as a note (review M6)", () => {
+    const input = clean();
+    const report = checkCatalogue({
+      ...input,
+      docs: [
+        doc("free/button", {
+          description: "The day it starts from; defaults to today.",
+          defaultNote: "today",
+        }),
+      ],
+    });
+    expect(report.errors).toEqual([]);
+  });
+
   it("skips a module kit's entries", () => {
     const input = clean();
     const report = checkCatalogue({

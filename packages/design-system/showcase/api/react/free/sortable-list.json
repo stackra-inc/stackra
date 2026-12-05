@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fdff11d51c96d13a",
+    "hash": "8db4a150b4f6e052",
     "propsFiles": ["ui/src/react/sortable-list/sortable-list.props.ts"]
   },
   "importLine": "import { SortableList } from \"@stackra/ui/react\";",
@@ -48,7 +48,7 @@
           "type": "string"
         },
         {
-          "default": "the label over the description",
+          "defaultNote": "the label over the description",
           "description": "Draws a row's content beside its drag handle; defaults to the label over the description.",
           "name": "renderItem",
           "required": false,

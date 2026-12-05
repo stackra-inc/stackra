@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "601bb0c6ff019aa7",
+    "hash": "1655296932dd9ad4",
     "propsFiles": ["ui/src/react/bullet-chart/bullet-chart.props.ts"]
   },
   "importLine": "import { BulletChart } from \"@stackra/ui/react\";",
@@ -31,7 +31,7 @@
           "type": "NumberFormatOptions"
         },
         {
-          "default": "the first step of the accent ramp",
+          "defaultNote": "the first step of the accent ramp",
           "description": "The value bars' colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,

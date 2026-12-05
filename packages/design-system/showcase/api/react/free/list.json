@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "05e5e1ba6cd4f0a3",
+    "hash": "3698f074875b6264",
     "heroDoc": "vendor/heroui/react/list-box.json",
     "propsFiles": ["ui/src/react/list/list-item.props.ts", "ui/src/react/list/list.props.ts"]
   },
@@ -228,7 +228,7 @@
           "type": "boolean"
         },
         {
-          "default": "the title text",
+          "defaultNote": "the title text",
           "description": "The accessible name when the title is not a string; also what type-ahead matches. Defaults to the title text.",
           "name": "label",
           "required": false,

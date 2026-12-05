@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3b509b87e3a5daf1",
+    "hash": "76d15821b1e1d15b",
     "propsFiles": ["ui/src/react/screen/screen.props.ts"]
   },
   "importLine": "import { Screen } from \"@stackra/ui/react\";",
@@ -33,7 +33,7 @@
           "type": "boolean"
         },
         {
-          "default": "all three",
+          "defaultNote": "all three",
           "description": "The edges kept clear of the system's own parts. Defaults to all three; pass `[]` under a navigator's header and tab bar.",
           "name": "edges",
           "required": false,

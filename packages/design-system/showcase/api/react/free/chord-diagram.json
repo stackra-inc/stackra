@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b530c82510729d84",
+    "hash": "77695d39c662a350",
     "propsFiles": ["ui/src/react/chord-diagram/chord-diagram.props.ts"]
   },
   "importLine": "import { ChordDiagram } from \"@stackra/ui/react\";",
@@ -31,7 +31,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,

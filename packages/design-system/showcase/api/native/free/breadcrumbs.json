@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "80656849ebfb24d9",
+    "hash": "96714552004a987c",
     "propsFiles": ["ui/src/native/breadcrumbs/breadcrumbs.props.ts"]
   },
   "importLine": "import { Breadcrumbs } from \"@stackra/ui/native\";",
@@ -17,7 +17,7 @@
           "type": "readonly BreadcrumbItem[]"
         },
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "The spoken name of the trail's landmark. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "label",
           "replaces": "accessibilityLabel",

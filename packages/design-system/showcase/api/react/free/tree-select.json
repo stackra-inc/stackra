@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "11ca77cd346a128c",
+    "hash": "cec395f5f7687f3e",
     "propsFiles": ["ui/src/react/tree-select/tree-select.props.ts"]
   },
   "importLine": "import { TreeSelect } from \"@stackra/ui/react\";",
@@ -49,7 +49,7 @@
           "type": "boolean"
         },
         {
-          "default": "the catalogue's \"Choose\"",
+          "defaultNote": "the catalogue's \"Choose\"",
           "description": "The text of the empty field; defaults to the catalogue's \"Choose\".",
           "name": "placeholder",
           "required": false,

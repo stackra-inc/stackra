@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "056ad22fef1660ce",
+    "hash": "f9e82dad3dcbeda1",
     "propsFiles": [
       "ui/src/react/sources/source-chip.props.ts",
       "ui/src/react/sources/sources.props.ts"
@@ -29,7 +29,7 @@
           "type": "readonly SourceItem[]"
         },
         {
-          "default": "the catalogue's \"{count} sources\"",
+          "defaultNote": "the catalogue's \"{count} sources\"",
           "description": "The toggle's words. Defaults to the catalogue's \"{count} sources\".",
           "name": "summary",
           "required": false,

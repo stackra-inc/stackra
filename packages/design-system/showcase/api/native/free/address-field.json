@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a0fcbc02eed38b3b",
+    "hash": "2259852ea062973f",
     "propsFiles": ["ui/src/native/address-field/address-field.props.ts"]
   },
   "importLine": "import { AddressField } from \"@stackra/ui/native\";",
@@ -19,7 +19,7 @@
       "name": "AddressField",
       "props": [
         {
-          "default": "every country",
+          "defaultNote": "every country",
           "description": "The countries offered; defaults to every country.",
           "name": "countries",
           "required": false,

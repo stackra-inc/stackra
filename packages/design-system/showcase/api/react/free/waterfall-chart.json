@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d1f0c5013b248c7e",
+    "hash": "2e70bdcb2f3a38e4",
     "propsFiles": ["ui/src/react/waterfall-chart/waterfall-chart.props.ts"]
   },
   "importLine": "import { WaterfallChart } from \"@stackra/ui/react\";",
@@ -38,7 +38,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2cfb67e7257e6974",
+    "hash": "a5e17736e6de8192",
     "propsFiles": ["ui/src/react/candlestick-chart/candlestick-chart.props.ts"]
   },
   "importLine": "import { CandlestickChart } from \"@stackra/ui/react\";",
@@ -38,7 +38,7 @@
           "type": "NumberFormatOptions"
         },
         {
-          "default": "true when any period has a volume",
+          "defaultNote": "true when any period has a volume",
           "description": "Draws the volume bars; on by default when any period has a volume.",
           "name": "showVolume",
           "required": false,

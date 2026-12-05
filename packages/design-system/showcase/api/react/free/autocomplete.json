@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "97192f1e6b3ede5a",
+    "hash": "00d99c911914940f",
     "heroDoc": "vendor/heroui/react/autocomplete.json",
     "propsFiles": ["ui/src/react/autocomplete/autocomplete.props.ts"]
   },
@@ -80,7 +80,7 @@
           "type": "(e: KeyboardEvent) => void"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Handler that is called when the selection changes.",
           "name": "onSelectionChange",
           "required": false,
@@ -219,7 +219,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "the package's own",
+          "defaultNote": "the package's own",
           "description": "The words of the search box in the list and of the clear button; each defaults to the package's own.",
           "name": "labels",
           "required": false,
@@ -306,7 +306,7 @@
           "type": "boolean"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The initial selected key in the collection (uncontrolled).",
           "name": "defaultSelectedKey",
           "required": false,
@@ -349,7 +349,7 @@
           "type": "DOMRenderFunction<\"div\", SelectRenderProps>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The currently selected key in the collection (controlled).",
           "name": "selectedKey",
           "required": false,
@@ -357,7 +357,7 @@
           "type": "Key | null"
         },
         {
-          "default": "true if selectionMode is single, false otherwise",
+          "defaultNote": "true if selectionMode is single, false otherwise",
           "description": "Whether the Select should close when an item is selected. Defaults to true if selectionMode is\nsingle, false otherwise.",
           "name": "shouldCloseOnSelect",
           "required": false,

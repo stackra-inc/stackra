@@ -97,8 +97,13 @@ export function genCatalogue(
         link?.docsUrl ? [[platform, link.docsUrl]] : [],
       ),
     );
+    // the parts each platform really has (review M5), from the generated API; `parts` stays the registry's list
+    const platformParts = Object.fromEntries(
+      Object.entries(api).map(([platform, doc]) => [platform, doc.parts.map((part) => part.name)]),
+    );
     const record = {
       ...row,
+      platformParts,
       related: entry.related,
       tokens: entry.tokens,
       guidance: {
@@ -109,11 +114,12 @@ export function genCatalogue(
       ...(Object.keys(heroui).length > 0 ? { heroui } : {}),
       api,
     };
-    files.set(row.file, stableJson(record));
+    // compact: the copy ships in every install of @stackra/ui, so no indentation (review L8)
+    files.set(row.file, stableJson(record, 0));
   }
   files.set(
     "index.json",
-    stableJson({ about: ABOUT, package: UI, count: rows.length, components: rows }),
+    stableJson({ about: ABOUT, package: UI, count: rows.length, components: rows }, 0),
   );
   return files;
 }

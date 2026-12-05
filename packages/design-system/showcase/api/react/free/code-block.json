@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8f455c89b882cfdf",
+    "hash": "06231bbbfb40fc68",
     "propsFiles": [
       "ui/src/react/code-block/code-block.props.ts",
       "ui/src/react/code-block/json-viewer.props.ts",
@@ -100,7 +100,7 @@
           "type": "boolean"
         },
         {
-          "default": "30 `0` for all",
+          "defaultNote": "30 `0` for all",
           "description": "The lines shown before a \"Show all N lines\" button (no inner scroll); 30 by default, `0` for all.",
           "name": "maxLines",
           "required": false,

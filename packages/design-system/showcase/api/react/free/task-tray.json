@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1b116b25d23f7bcc",
+    "hash": "3759cec9480a27be",
     "propsFiles": ["ui/src/react/task-tray/task-tray.props.ts"]
   },
   "importLine": "import { TaskTray } from \"@stackra/ui/react\";",
@@ -54,7 +54,7 @@
           "type": "readonly TaskTrayTask[]"
         },
         {
-          "default": "the catalogue's \"Background tasks\"",
+          "defaultNote": "the catalogue's \"Background tasks\"",
           "description": "The tray's name; defaults to the catalogue's \"Background tasks\".",
           "name": "label",
           "required": false,

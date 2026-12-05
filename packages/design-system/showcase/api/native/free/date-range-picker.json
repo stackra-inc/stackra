@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e74a5e48f601e46e",
+    "hash": "4e22e8cc4931fedd",
     "propsFiles": ["ui/src/native/date-range-picker/date-range-picker.props.ts"]
   },
   "importLine": "import { DateRangePicker } from \"@stackra/ui/native\";",
@@ -42,7 +42,7 @@
           "type": "boolean"
         },
         {
-          "default": "every preset",
+          "defaultNote": "every preset",
           "description": "The presets offered, in order; an empty list hides them. Defaults to every preset.",
           "name": "presets",
           "required": false,
@@ -72,7 +72,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
-          "default": "the `ui` catalogue's phrase",
+          "defaultNote": "the `ui` catalogue's phrase",
           "description": "The spoken name of the button that opens the calendar; defaults to the `ui` catalogue's phrase.",
           "name": "calendarButtonLabel",
           "required": false,
@@ -185,7 +185,7 @@
           "type": "string"
         },
         {
-          "default": "today",
+          "defaultNote": "today",
           "description": "The day the presets count from; defaults to today.",
           "name": "today",
           "required": false,

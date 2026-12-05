@@ -14,6 +14,8 @@ const API_PROP = z.strictObject({
   name: z.string(),
   type: z.string(),
   default: z.string().optional(),
+  // STA-3297: a default stated only in words
+  defaultNote: z.string().optional(),
   required: z.boolean(),
   description: z.string(),
   source: z.enum(["stackra", "heroui", "react-aria"]),

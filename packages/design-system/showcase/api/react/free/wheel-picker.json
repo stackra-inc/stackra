@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "aac2ae57b503691f",
+    "hash": "08a6d03a3765f9f9",
     "propsFiles": [
       "ui/src/react/wheel-picker/wheel-date-picker.props.ts",
       "ui/src/react/wheel-picker/wheel-picker.props.ts",
@@ -129,7 +129,7 @@
           "type": "CalendarDate"
         },
         {
-          "default": "today",
+          "defaultNote": "today",
           "description": "The starting day, for an uncontrolled picker; defaults to today.",
           "name": "defaultValue",
           "required": false,
@@ -137,7 +137,7 @@
           "type": "CalendarDate"
         },
         {
-          "default": "100 years before this one",
+          "defaultNote": "100 years before this one",
           "description": "The first year on the year wheel; defaults to 100 years before this one.",
           "name": "minYear",
           "required": false,
@@ -145,7 +145,7 @@
           "type": "number"
         },
         {
-          "default": "10 years after this one",
+          "defaultNote": "10 years after this one",
           "description": "The last year on the year wheel; defaults to 10 years after this one.",
           "name": "maxYear",
           "required": false,
@@ -230,7 +230,7 @@
           "type": "TimeValue"
         },
         {
-          "default": "midnight",
+          "defaultNote": "midnight",
           "description": "The starting time, for an uncontrolled picker; defaults to midnight.",
           "name": "defaultValue",
           "required": false,
@@ -246,7 +246,7 @@
           "type": "number"
         },
         {
-          "default": "the locale's",
+          "defaultNote": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "45b1df8223fa2fb6",
+    "hash": "a6fb46490fe6d68e",
     "propsFiles": ["ui/src/react/footer/footer.props.ts"]
   },
   "importLine": "import { Footer } from \"@stackra/ui/react\";",
@@ -45,7 +45,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "the catalogue's \"Footer\"",
+          "defaultNote": "the catalogue's \"Footer\"",
           "description": "The links' navigation landmark name. Defaults to the catalogue's \"Footer\".",
           "name": "label",
           "required": false,

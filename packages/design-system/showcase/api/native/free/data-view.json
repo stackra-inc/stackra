@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "395f84c055b0f540",
+    "hash": "54b1f03ee9f383a4",
     "propsFiles": [
       "ui/src/native/data-view/data-view.props.ts",
       "ui/src/native/saved-views/saved-views.props.ts"
@@ -33,7 +33,7 @@
           "type": "(view: CollectionView) => void"
         },
         {
-          "default": "the engine's own refresh in server mode, and no Refresh otherwise",
+          "defaultNote": "the engine's own refresh in server mode, and no Refresh otherwise",
           "description": "Fetches the rows again; defaults to the engine's own refresh in server mode, and no Refresh otherwise.",
           "name": "onRefresh",
           "required": false,
@@ -58,7 +58,7 @@
           "type": "CollectionController<TItem>"
         },
         {
-          "default": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
+          "defaultNote": "table, list and cards, with grid when `onGridSave` is given (web) and board when `board` is (web)",
           "description": "The views offered by the switcher, in order. Defaults to table, list and cards, with grid when `onGridSave` is\ngiven (web) and board when `board` is (web); native offers list and cards.",
           "name": "layouts",
           "required": false,
@@ -117,7 +117,7 @@
           "type": "\"none\" | \"single\" | \"multiple\""
         },
         {
-          "default": "the engine's",
+          "defaultNote": "the engine's",
           "description": "The export dialog's options; given, the toolbar has Export. The counts default to the engine's.",
           "name": "exportOptions",
           "required": false,
@@ -132,7 +132,7 @@
           "type": "Omit<ImportDialogContractProps, \"trigger\">"
         },
         {
-          "default": "true on web",
+          "defaultNote": "true on web",
           "description": "False to leave out the full-screen button. Defaults to true on web.",
           "name": "hasFullscreen",
           "required": false,
@@ -273,7 +273,7 @@
           "type": "CollectionController<TItem>"
         },
         {
-          "default": "the `ui` catalogue's \"Views\"",
+          "defaultNote": "the `ui` catalogue's \"Views\"",
           "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
           "name": "label",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "77ee022e802c3a97",
+    "hash": "4a35fac2d63490d2",
     "propsFiles": ["ui/src/react/entity-picker/entity-picker.props.ts"]
   },
   "importLine": "import { EntityPicker } from \"@stackra/ui/react\";",
@@ -65,7 +65,7 @@
           "type": "(isOpen: boolean, menuTrigger?: MenuTriggerAction | undefined) => void"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Handler that is called when the selection changes.",
           "name": "onSelectionChange",
           "required": false,
@@ -76,7 +76,7 @@
       "name": "EntityPicker",
       "props": [
         {
-          "default": "This",
+          "defaultNote": "This",
           "description": "One record at a time. This is the default.",
           "name": "selectionMode",
           "required": false,
@@ -270,7 +270,7 @@
           "type": "ClassNameOrFunction<ComboBoxRenderProps>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The initial selected key in the collection (uncontrolled).",
           "name": "defaultSelectedKey",
           "required": false,
@@ -321,7 +321,7 @@
           "type": "DOMRenderFunction<\"div\", ComboBoxRenderProps>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The currently selected key in the collection (controlled).",
           "name": "selectedKey",
           "required": false,

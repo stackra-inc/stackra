@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1ceb81fb81f88aba",
+    "hash": "2e8c3e637f21dd92",
     "propsFiles": ["ui/src/react/word-cloud/word-cloud.props.ts"]
   },
   "importLine": "import { WordCloud } from \"@stackra/ui/react\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How weights are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,

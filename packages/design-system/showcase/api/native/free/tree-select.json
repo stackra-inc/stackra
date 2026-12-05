@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f12b8762a08c9101",
+    "hash": "c161312a6162088d",
     "propsFiles": ["ui/src/native/tree-select/tree-select.props.ts"]
   },
   "importLine": "import { TreeSelect } from \"@stackra/ui/native\";",
@@ -49,7 +49,7 @@
           "type": "boolean"
         },
         {
-          "default": "the catalogue's \"Choose\"",
+          "defaultNote": "the catalogue's \"Choose\"",
           "description": "The text of the empty field; defaults to the catalogue's \"Choose\".",
           "name": "placeholder",
           "required": false,

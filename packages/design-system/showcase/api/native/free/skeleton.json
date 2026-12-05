@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "09c5050bf2820d8a",
+    "hash": "b5de7e180234e54a",
     "heroDoc": "vendor/heroui/native/skeleton.json",
     "propsFiles": ["ui/src/native/skeleton/skeleton.props.ts"]
   },
@@ -107,7 +107,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "true, or to the enclosing group's value",
+          "defaultNote": "true, or to the enclosing group's value",
           "description": "True while the content loads, showing the placeholder; defaults to true, or to the enclosing group's value.",
           "name": "isLoading",
           "required": false,
@@ -115,7 +115,7 @@
           "type": "boolean"
         },
         {
-          "default": "`shimmer`, or to the enclosing group's animation",
+          "defaultNote": "`shimmer`, or to the enclosing group's animation",
           "description": "How the placeholder moves while loading; defaults to `shimmer`, or to the enclosing group's animation.",
           "name": "animationType",
           "required": false,

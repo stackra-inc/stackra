@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "53a3cd3f13b104ad",
+    "hash": "a939b95efad793a2",
     "propsFiles": ["ui/src/react/progress-button/progress-button.props.ts"]
   },
   "importLine": "import { ProgressButton } from \"@stackra/ui/react\";",
@@ -117,7 +117,7 @@
           "type": "number"
         },
         {
-          "default": "the label",
+          "defaultNote": "the label",
           "description": "What a screen reader says with the percentage, for example \"Uploading\". Defaults to the label.",
           "name": "progressLabel",
           "required": false,

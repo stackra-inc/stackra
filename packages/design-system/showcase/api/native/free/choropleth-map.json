@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2532ab517228166d",
+    "hash": "0ee2ffe77cff6b9d",
     "propsFiles": ["ui/src/native/choropleth-map/choropleth-map.props.ts"]
   },
   "importLine": "import { ChoroplethMap } from \"@stackra/ui/native\";",
@@ -47,7 +47,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -55,7 +55,7 @@
           "type": "NumberFormatOptions"
         },
         {
-          "default": "the first accent step",
+          "defaultNote": "the first accent step",
           "description": "The colour the five shades are made from; the first accent step by default.",
           "name": "color",
           "required": false,

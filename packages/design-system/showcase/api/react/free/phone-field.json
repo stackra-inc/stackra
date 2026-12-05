@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7663a6b3c1b688f9",
+    "hash": "253fa9e254e4d58b",
     "propsFiles": ["ui/src/react/phone-field/phone-field.props.ts"]
   },
   "importLine": "import { PhoneField } from \"@stackra/ui/react\";",
@@ -27,7 +27,7 @@
           "type": "string"
         },
         {
-          "default": "every country with a known dial code",
+          "defaultNote": "every country with a known dial code",
           "description": "The countries offered, as ISO codes; defaults to every country with a known dial code.",
           "name": "countries",
           "required": false,

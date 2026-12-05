@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ea2d449609e0176c",
+    "hash": "569a197b3f1f52e2",
     "propsFiles": ["ui/src/native/conversation-list/conversation-list.props.ts"]
   },
   "importLine": "import { ConversationList } from \"@stackra/ui/native\";",
@@ -54,7 +54,7 @@
           "type": "string | null"
         },
         {
-          "default": "the catalogue's \"Conversations\"",
+          "defaultNote": "the catalogue's \"Conversations\"",
           "description": "The list's accessible name. Defaults to the catalogue's \"Conversations\".",
           "name": "label",
           "required": false,
@@ -62,7 +62,7 @@
           "type": "string"
         },
         {
-          "default": "the moment the list mounted",
+          "defaultNote": "the moment the list mounted",
           "description": "\"Now\", for a fixed point in a test or a demo; defaults to the moment the list mounted.",
           "name": "now",
           "required": false,

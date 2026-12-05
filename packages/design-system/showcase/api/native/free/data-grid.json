@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1f35528d4577ef54",
+    "hash": "d273e9417a3b2a4d",
     "propsFiles": [
       "ui/src/native/data-grid/data-grid-field.props.ts",
       "ui/src/native/data-grid/data-grid.props.ts"
@@ -79,7 +79,7 @@
           "type": "\"sheet\" | \"matrix\""
         },
         {
-          "default": "the engine's density",
+          "defaultNote": "the engine's density",
           "description": "Web: the height of a row in CSS pixels; rows are virtualised at this height. Defaults to the engine's density.",
           "name": "rowHeight",
           "required": false,
@@ -229,7 +229,7 @@
           "type": "string"
         },
         {
-          "default": "the column's",
+          "defaultNote": "the column's",
           "description": "The field's label; defaults to the column's.",
           "name": "label",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d460f0f4eb422593",
+    "hash": "d7718e14990937f9",
     "propsFiles": ["ui/src/native/combo-box/combo-box.props.ts"]
   },
   "importLine": "import { ComboBox } from \"@stackra/ui/native\";",
@@ -41,7 +41,7 @@
       "name": "ComboBox",
       "props": [
         {
-          "default": "This",
+          "defaultNote": "This",
           "description": "One choice at a time. This is the default.",
           "name": "selectionMode",
           "required": false,

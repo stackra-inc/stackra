@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3d6813a2da40a908",
+    "hash": "654e7b6567aef323",
     "propsFiles": ["ui/src/native/money-field/money-field.props.ts"]
   },
   "importLine": "import { MoneyField } from \"@stackra/ui/native\";",
@@ -40,7 +40,7 @@
           "type": "readonly string[]"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the currency picker. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "currencyLabel",
           "required": false,
@@ -85,7 +85,7 @@
           "type": "number"
         },
         {
-          "default": "one major unit",
+          "defaultNote": "one major unit",
           "description": "How far one stepper press moves the amount, in minor units. Defaults to one major unit.",
           "name": "step",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "64ce502e4a7d24d1",
+    "hash": "2c9e1c9b19386a45",
     "heroDoc": "vendor/heroui/native/bottom-sheet.json",
     "propsFiles": [
       "ui/src/native/drawer/drawer-back.props.ts",
@@ -15,7 +15,7 @@
     {
       "events": [
         {
-          "default": "Mod+Enter",
+          "defaultNote": "Mod+Enter",
           "description": "The drawer's primary action, run by `confirmShortcut` (Mod+Enter by default) while it is the topmost overlay. Page\nshortcuts pause while any drawer is open (ADR 0508). Web only today.",
           "name": "onConfirm",
           "required": false,
@@ -254,7 +254,7 @@
       "name": "Drawer.Back",
       "props": [
         {
-          "default": "\"Back\" in the app's language",
+          "defaultNote": "\"Back\" in the app's language",
           "description": "The accessible name; defaults to \"Back\" in the app's language.",
           "name": "label",
           "required": false,
@@ -274,7 +274,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "2: the page keeps its own `h1`, and the overlay's title is a section of it",
+          "default": "2",
           "description": "The title's level in the outline, 1 to 6. Defaults to 2: the page keeps its own `h1`, and the overlay's title is a\nsection of it. React Native has no heading level, so native accepts and ignores it.",
           "name": "level",
           "required": false,
@@ -591,6 +591,14 @@
     },
     {
       "name": "Drawer.Footer",
+      "props": []
+    },
+    {
+      "name": "Drawer.ViewStack",
+      "props": []
+    },
+    {
+      "name": "Drawer.View",
       "props": []
     }
   ],

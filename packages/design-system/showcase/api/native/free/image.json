@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d068171333000d8d",
+    "hash": "e61ddc6066e19ff8",
     "propsFiles": ["ui/src/native/image/image.props.ts"]
   },
   "importLine": "import { Image } from \"@stackra/ui/native\";",
@@ -10,7 +10,7 @@
       "name": "Image",
       "props": [
         {
-          "default": "16 / 9",
+          "defaultNote": "16 / 9",
           "description": "Width over height; defaults to 16 / 9.",
           "name": "aspectRatio",
           "required": false,
@@ -39,7 +39,7 @@
           "type": "string"
         },
         {
-          "default": "the image icon, or the broken-image icon after an error",
+          "defaultNote": "the image icon, or the broken-image icon after an error",
           "description": "The icon drawn with no image or a broken one. Defaults to the image icon, or the broken-image icon after an error.",
           "name": "fallback",
           "required": false,

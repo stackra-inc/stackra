@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d05695a53884ec82",
+    "hash": "f55ede50799e86be",
     "propsFiles": ["ui/src/native/cascader/cascader.props.ts"]
   },
   "importLine": "import { Cascader } from \"@stackra/ui/native\";",
@@ -33,7 +33,7 @@
           "type": "readonly TreeViewNode[]"
         },
         {
-          "default": "the catalogue's \"Choose\"",
+          "defaultNote": "the catalogue's \"Choose\"",
           "description": "The text of the empty field; defaults to the catalogue's \"Choose\".",
           "name": "placeholder",
           "required": false,

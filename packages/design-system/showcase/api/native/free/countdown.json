@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "185a3bab744aa140",
+    "hash": "ce983de8edce19af",
     "propsFiles": ["ui/src/native/countdown/countdown.props.ts"]
   },
   "importLine": "import { Countdown } from \"@stackra/ui/native\";",
@@ -34,7 +34,7 @@
           "type": "string | Date"
         },
         {
-          "default": "when it first shows",
+          "defaultNote": "when it first shows",
           "description": "The moment a stopwatch counts from; defaults to when it first shows.",
           "name": "from",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "de90d544461edf21",
+    "hash": "95f15277fdcae539",
     "propsFiles": ["ui/src/native/error-page/error-page.props.ts"]
   },
   "importLine": "import { ErrorPage } from \"@stackra/ui/native\";",
@@ -47,7 +47,7 @@
           "type": "boolean"
         },
         {
-          "default": "the catalogue's \"Try again\"",
+          "defaultNote": "the catalogue's \"Try again\"",
           "description": "The retry button's label; defaults to the catalogue's \"Try again\".",
           "name": "retryLabel",
           "required": false,

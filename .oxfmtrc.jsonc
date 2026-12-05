@@ -41,6 +41,9 @@
     ".mcp.json",
     // `encore gen client` output; compared byte-for-byte in CI
     "packages/*/api-client/src/generated/**",
+    // the component catalogue @stackra/ui ships, written compact by @stackra/showcase's gen; `gen --check` compares
+    // it byte-for-byte (STA-3297)
+    "packages/design-system/ui/assets/data/catalogue/**",
     // a package's committed entity list, written by `stackra gen`; `gen --check` compares it byte-for-byte (STA-1874)
     "packages/*/*/src/node/entities.gen.ts",
     // scaffold templates hold {{TOKENS}}, so they are not valid TS; the generator formats what it renders

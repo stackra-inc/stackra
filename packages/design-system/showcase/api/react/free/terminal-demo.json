@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "912f2ea55c8ad998",
+    "hash": "8cd030ba45f20a19",
     "propsFiles": ["ui/src/react/terminal-demo/terminal-demo.props.ts"]
   },
   "importLine": "import { TerminalDemo } from \"@stackra/ui/react\";",
@@ -39,7 +39,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "view",
+          "defaultNote": "view",
           "description": "When the session plays: once it scrolls into view (the default), at once, or `never` (the last frame only).",
           "name": "autoplay",
           "required": false,
@@ -47,7 +47,7 @@
           "type": "\"in-view\" | \"always\" | \"never\""
         },
         {
-          "default": "The time between lines in milliseconds the theme's `floor` motion step",
+          "defaultNote": "The time between lines in milliseconds the theme's `floor` motion step",
           "description": "The time between lines in milliseconds, by default the theme's `floor` motion step.",
           "name": "stepMs",
           "required": false,

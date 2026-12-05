@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "14070705c86063f3",
+    "hash": "21a4b42494d7fa6b",
     "propsFiles": ["ui/src/react/tamo-status-line/tamo-status-line.props.ts"]
   },
   "importLine": "import { TamoStatusLine } from \"@stackra/ui/react\";",
@@ -33,7 +33,7 @@
           "type": "\"idle\" | \"error\" | \"ready\" | \"working\""
         },
         {
-          "default": "the catalogue's",
+          "defaultNote": "the catalogue's",
           "description": "The error's words; defaults to the catalogue's.",
           "name": "errorMessage",
           "required": false,

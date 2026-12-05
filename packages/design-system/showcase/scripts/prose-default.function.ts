@@ -1,16 +1,19 @@
 /**
  * Stackra file contract:
- * Purpose: `proseDefault`, the default a prop's description states in prose, as the structured `default` of its API
- *          row: "Defaults to 3." is `3`, "on by default" is `true`, "`line` (the default)" is `line`, and a default
- *          that is not a literal keeps its words ("the `ui` catalogue's phrase in the active locale").
+ * Purpose: `proseDefault`, the default a prop's description states in prose: a literal ("Defaults to 3." is `3`,
+ *          "on by default" is `true`, "`line` (the default)" is `line`) becomes the API row's structured `default`;
+ *          words that are not a literal ("the `ui` catalogue's phrase in the active locale") become its
+ *          `defaultNote`, so a reader never mistakes prose for a value.
  * Boundary: a pure function over one description; the props reader calls it after the `@default` and `@defaultValue`
  *           tags, which always win.
  * Runtime: node
- * Governing contract: STA-3297 (about 350 defaults per platform were stated only in prose).
+ * Governing contract: STA-3297 (about 350 defaults per platform were stated only in prose; review M6: a value only
+ *                     when it parses as a literal).
  */
+import type { ProseDefault } from "./prose-default.type.ts";
 
-/** "Defaults to X", "It defaults to X": X runs to the end of its clause. */
-const DEFAULTS_TO = /\bdefaults? to (.+?)(?:\.(?=\s|$)|;|$)/i;
+/** "Defaults to X", "It defaults to X": X runs to the end of its clause (a colon before an explanation ends it too). */
+const DEFAULTS_TO = /\bdefaults? to (.+?)(?:\.(?=\s|$)|;|:(?=\s)|$)/i;
 
 /**
  * The words that mark the value before them as the default: "(the default)", "(full width, the default)",
@@ -37,55 +40,65 @@ const BY_DEFAULT_LOOSE =
 /** A reason after the value ("since the tooltip carries it", "because …") is prose, not part of the default. */
 const REASON = /,?\s*\b(?:since|because|as)\b.*$/i;
 
+/** A literal the catalogue can store as the structured default: a boolean, a number, `null` or `undefined`. */
+const LITERAL = /^(?:true|false|null|undefined|-?\d+(?:\.\d+)?)$/;
+
 /**
- * One value as the catalogue writes it: on and off are booleans, a lone backticked token loses its backticks, a
- * parenthetical aside is dropped.
+ * One stated default, split into a literal value or a note: on and off are booleans, a number, a quoted string or a
+ * lone backticked token is a value (its backticks dropped), a parenthetical aside after one token is dropped, and
+ * anything else ("today", "the `ui` catalogue's word", "true when there are two series") is kept as a note.
  *
  * @param raw - the words that name the default.
- * @returns the value, or undefined when nothing is left.
+ * @returns the value or the note, or undefined when nothing is left.
  */
-function normalise(raw: string): string | undefined {
+function split(raw: string): ProseDefault | undefined {
   const trimmed = raw.replace(REASON, "").trim().replace(/[,:]$/, "");
   // "256 (16 rem)" is 256; a longer phrase keeps its brackets ("Sturges' rule (1 + log2 of the count)")
   const aside = /^(\S+)\s*\([^()]*\)$/.exec(trimmed);
   const text = aside?.[1] ?? trimmed;
   if (text === "") return undefined;
   const lower = text.toLowerCase();
-  if (lower === "on" || lower === "true") return "true";
-  if (lower === "off" || lower === "false") return "false";
+  if (lower === "on" || lower === "true") return { value: "true" };
+  if (lower === "off" || lower === "false") return { value: "false" };
+  if (LITERAL.test(text) || /^"[^"]*"$/.test(text)) return { value: text };
   const token = /^`([^`]+)`$/.exec(text);
-  return token?.[1] ?? text;
+  if (token?.[1]) return { value: token[1] };
+  return { note: text };
 }
 
 /**
- * The default `description` states, or undefined when it states none (or it cannot be read).
+ * The default `description` states: a literal `value` the catalogue stores as the structured default, or a `note`
+ * when the words are prose; undefined when it states none.
  *
  * @param description - the prop's JSDoc text.
- * @returns the default as the catalogue writes it.
+ * @returns the value or the note.
  * @example
- * proseDefault("Draws the value axis; off by default."); // "false"
- * proseDefault("`linear` (the default) or `log`."); // "linear"
- * proseDefault("The copy button's name. Defaults to the `ui` catalogue's \"Copy\"."); // 'the `ui` catalogue\'s "Copy"'
+ * proseDefault("Draws the value axis; off by default."); // { value: "false" }
+ * proseDefault("`linear` (the default) or `log`."); // { value: "linear" }
+ * proseDefault("Defaults to 2: the page keeps its own `h1`."); // { value: "2" }
+ * proseDefault("The day the presets count from; defaults to today."); // { note: "today" }
  */
-export function proseDefault(description: string): string | undefined {
+export function proseDefault(description: string): ProseDefault | undefined {
   const text = description.replaceAll(/\s+/g, " ").trim();
   const to = DEFAULTS_TO.exec(text);
-  if (to?.[1]) return normalise(to[1]);
+  if (to?.[1]) return split(to[1]);
   const marked = MARKED_CODE.exec(text) ?? MARKED.exec(text);
-  if (marked?.[1]) return normalise(marked[1]);
+  if (marked?.[1]) return split(marked[1]);
   for (const pattern of [BY_DEFAULT, BY_DEFAULT_LOOSE]) {
     const by = pattern.exec(text);
     if (!by) continue;
-    const before = normalise(by[1] ?? "");
-    // a condition after the phrase ("on by default when there are two series") stays with the value; a reason goes
-    // inside brackets ("(Mod+Enter by default) while …") the clause ends at the closing bracket
+    const before = split(by[1] ?? "");
+    // a condition after the phrase ("on by default when there are two series") stays with it, as a note; a reason,
+    // a colon's explanation ("Off by default: browsers use …") and the rest of a bracket ("(Mod+Enter by default)
+    // while …") go
     const after = (by[2] ?? "")
-      .replace(/^\s*\).*$/, "")
+      .replace(/^\s*[):].*$/, "")
       .replace(REASON, "")
       .trim()
       .replace(/^,\s*/, "");
-    if (before) return after ? `${before} ${after}` : before;
-    const rest = after ? normalise(after) : undefined;
+    if (before && !after) return before;
+    if (before) return { note: `${before.value ?? before.note ?? ""} ${after}` };
+    const rest = after ? split(after) : undefined;
     if (rest) return rest;
   }
   return undefined;

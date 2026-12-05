@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e4efd6dfa0287e98",
+    "hash": "f5fe68da8c9dea78",
     "propsFiles": [
       "ui/src/react/data-grid/data-grid-editor.props.ts",
       "ui/src/react/data-grid/data-grid.props.ts"
@@ -79,7 +79,7 @@
           "type": "\"sheet\" | \"matrix\""
         },
         {
-          "default": "the engine's density",
+          "defaultNote": "the engine's density",
           "description": "Web: the height of a row in CSS pixels; rows are virtualised at this height. Defaults to the engine's density.",
           "name": "rowHeight",
           "required": false,

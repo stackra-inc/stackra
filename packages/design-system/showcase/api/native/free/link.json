@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8f9abec642a69a56",
+    "hash": "24f28fe651725614",
     "heroDoc": "vendor/heroui/native/link-button.json",
     "propsFiles": ["ui/src/native/link/link.props.ts"]
   },
@@ -72,7 +72,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "What assistive technology hears for an external link. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "externalLabel",
           "required": false,

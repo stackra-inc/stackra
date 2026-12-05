@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8ec0838e439887ca",
+    "hash": "42ab607b655f7922",
     "propsFiles": ["ui/src/react/stacked-meter/stacked-meter.props.ts"]
   },
   "importLine": "import { StackedMeter } from \"@stackra/ui/react\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "the segments' sum (a full bar)",
+          "defaultNote": "the segments' sum (a full bar)",
           "description": "The whole; the segments' sum by default (a full bar).",
           "name": "max",
           "required": false,
@@ -32,7 +32,7 @@
           "type": "number"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,

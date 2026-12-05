@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "29d200e8eb02ad37",
+    "hash": "ce13e826bcd16dda",
     "heroDoc": "vendor/heroui/native/accordion.json",
     "propsFiles": ["ui/src/native/accordion/accordion.props.ts"]
   },
@@ -132,7 +132,8 @@
           "type": "string | SharedValue<string | undefined>"
         },
         {
-          "default": "true)",
+          "default": "true",
+          "defaultNote": "true)",
           "description": "Whether expanded items can be collapsed",
           "name": "isCollapsible",
           "required": false,

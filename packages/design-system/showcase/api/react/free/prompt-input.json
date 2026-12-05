@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "28ee0157e2018df3",
+    "hash": "8ac31a2c0773d99c",
     "propsFiles": ["ui/src/react/prompt-input/prompt-input.props.ts"]
   },
   "importLine": "import { PromptInput } from \"@stackra/ui/react\";",
@@ -62,7 +62,7 @@
           "type": "\"error\" | \"ready\" | \"submitted\" | \"streaming\""
         },
         {
-          "default": "the catalogue's \"Ask anything…\"",
+          "defaultNote": "the catalogue's \"Ask anything…\"",
           "description": "The hint in the empty box. Defaults to the catalogue's \"Ask anything…\".",
           "name": "placeholder",
           "required": false,
@@ -70,7 +70,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Message input\"",
+          "defaultNote": "the catalogue's \"Message input\"",
           "description": "The box's accessible name. Defaults to the catalogue's \"Message input\".",
           "name": "label",
           "required": false,

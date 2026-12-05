@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d62cb6a918f83521",
+    "hash": "fa624047aca664cd",
     "propsFiles": ["ui/src/react/stepper/stepper.props.ts"]
   },
   "importLine": "import { Stepper } from \"@stackra/ui/react\";",
@@ -63,7 +63,7 @@
           "type": "boolean"
         },
         {
-          "default": "the catalogue's \"Progress\"",
+          "defaultNote": "the catalogue's \"Progress\"",
           "description": "The list's name, for example \"Add a product\"; defaults to the catalogue's \"Progress\".",
           "name": "label",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7a32f8f7faba4886",
+    "hash": "b67b6d98667cd74a",
     "propsFiles": ["ui/src/react/property-list/property-list.props.ts"]
   },
   "importLine": "import { PropertyList } from \"@stackra/ui/react\";",
@@ -34,7 +34,7 @@
           "type": "2 | \"auto\" | 1"
         },
         {
-          "default": "an en dash",
+          "defaultNote": "an en dash",
           "description": "What shows in place of an empty value. Defaults to an en dash; pass words (\"Not set\") when a dash would not say enough.",
           "name": "emptyValue",
           "required": false,
@@ -42,7 +42,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale, so a copy is never silent",
+          "defaultNote": "the `ui` catalogue's word in the active locale, so a copy is never silent",
           "description": "Spoken, and on web also drawn as a check, after a value is copied, for example \"Copied\". Defaults to the `ui` catalogue's word in the active locale, so a copy is never silent.",
           "name": "copiedLabel",
           "required": false,

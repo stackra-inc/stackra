@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1fc78c1781ec962e",
+    "hash": "63cfe4bdeb5da290",
     "propsFiles": ["ui/src/react/inline-select/inline-select.props.ts"]
   },
   "importLine": "import { InlineSelect } from \"@stackra/ui/react\";",
@@ -40,7 +40,7 @@
           "type": "string"
         },
         {
-          "default": "the first choice",
+          "defaultNote": "the first choice",
           "description": "The starting key, for an uncontrolled select; defaults to the first choice.",
           "name": "defaultValue",
           "required": false,

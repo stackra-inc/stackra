@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2dffc8585cc35614",
+    "hash": "a46cbf77a1da2d9c",
     "propsFiles": ["ui/src/native/reveal/reveal.props.ts"]
   },
   "importLine": "import { Reveal } from \"@stackra/ui/native\";",
@@ -17,7 +17,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "0, no wait",
+          "defaultNote": "0, no wait",
           "description": "Its place in a row revealed one after another, counted from 0: each place waits one `stagger` step longer.\nDefaults to 0, no wait.",
           "name": "index",
           "required": false,

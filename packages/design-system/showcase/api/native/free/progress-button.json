@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "102d4ac3309a93be",
+    "hash": "cd70ccf274dc07c4",
     "propsFiles": ["ui/src/native/progress-button/progress-button.props.ts"]
   },
   "importLine": "import { ProgressButton } from \"@stackra/ui/native\";",
@@ -26,7 +26,7 @@
           "type": "number"
         },
         {
-          "default": "the label",
+          "defaultNote": "the label",
           "description": "What a screen reader says with the percentage, for example \"Uploading\". Defaults to the label.",
           "name": "progressLabel",
           "required": false,

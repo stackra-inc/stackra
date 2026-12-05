@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f4c6b2befdf630a2",
+    "hash": "a41f10e9bbc03d1a",
     "heroDoc": "vendor/heroui/native/card.json",
     "propsFiles": ["ui/src/native/card/card-title.props.ts", "ui/src/native/card/card.props.ts"]
   },
@@ -169,7 +169,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "3, below a section's 2",
+          "defaultNote": "3, below a section's 2",
           "description": "The heading level in the page outline; the look stays the card title's. Defaults to 3, below a section's 2.",
           "name": "level",
           "required": false,
@@ -247,6 +247,22 @@
           "type": "TextPropsIOS"
         }
       ]
+    },
+    {
+      "name": "Card.Header",
+      "props": []
+    },
+    {
+      "name": "Card.Description",
+      "props": []
+    },
+    {
+      "name": "Card.Content",
+      "props": []
+    },
+    {
+      "name": "Card.Footer",
+      "props": []
     }
   ],
   "platform": "native"

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6f473cdc630f119b",
+    "hash": "31b3f0c4e7d0859f",
     "propsFiles": ["ui/src/native/setup-guide/setup-guide.props.ts"]
   },
   "importLine": "import { SetupGuide } from \"@stackra/ui/native\";",
@@ -54,7 +54,7 @@
           "type": "boolean"
         },
         {
-          "default": "true until every task is done",
+          "defaultNote": "true until every task is done",
           "description": "Whether the task list starts shown. Defaults to true until every task is done.",
           "name": "defaultExpanded",
           "required": false,
@@ -62,7 +62,7 @@
           "type": "boolean"
         },
         {
-          "default": "the `ui` catalogue's sentence",
+          "defaultNote": "the `ui` catalogue's sentence",
           "description": "Writes the progress, for example \"2 of 5 tasks done\". Defaults to the `ui` catalogue's sentence.",
           "name": "progressLabel",
           "required": false,
@@ -70,7 +70,7 @@
           "type": "(done: number, total: number) => string"
         },
         {
-          "default": "the `ui` catalogue's \"All set\"",
+          "defaultNote": "the `ui` catalogue's \"All set\"",
           "description": "The text shown once every task is done. Defaults to the `ui` catalogue's \"All set\".",
           "name": "completeLabel",
           "required": false,
@@ -78,7 +78,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's \"Show tasks\" or \"Hide tasks\"",
+          "defaultNote": "the `ui` catalogue's \"Show tasks\" or \"Hide tasks\"",
           "description": "The spoken name of the show/hide button. Defaults to the `ui` catalogue's \"Show tasks\" or \"Hide tasks\".",
           "name": "toggleLabel",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ce82ba4c1a402de3",
+    "hash": "3278c322c7783108",
     "propsFiles": ["ui/src/react/import-dialog/import-dialog.props.ts"]
   },
   "importLine": "import { ImportDialog } from \"@stackra/ui/react\";",
@@ -47,7 +47,7 @@
           "type": "readonly ImportField[]"
         },
         {
-          "default": "CSV and Excel (`.csv`, `.xlsx`, `.xls`)",
+          "defaultNote": "CSV and Excel (`.csv`, `.xlsx`, `.xls`)",
           "description": "The extensions or MIME types taken. Defaults to CSV and Excel (`.csv`, `.xlsx`, `.xls`).",
           "name": "acceptedFileTypes",
           "required": false,
@@ -69,7 +69,7 @@
           "type": "ReactElement<unknown, string | JSXElementConstructor<any>>"
         },
         {
-          "default": "the catalogue's \"Import\"",
+          "defaultNote": "the catalogue's \"Import\"",
           "description": "The dialog's title; defaults to the catalogue's \"Import\".",
           "name": "title",
           "required": false,

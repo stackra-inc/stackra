@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "90f21d9d467d1bbd",
+    "hash": "cf5cebb554d8f9fc",
     "propsFiles": [
       "ui/src/native/date-field/date-field.props.ts",
       "ui/src/native/date-field/date-input-picker.props.ts",
@@ -186,7 +186,7 @@
       "name": "DateInput",
       "props": [
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "The spoken name of the button that opens the calendar, for example \"Choose the due date\". Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "calendarButtonLabel",
           "required": false,
@@ -209,7 +209,7 @@
           "type": "readonly (\"today\" | \"yesterday\" | \"tomorrow\" | \"in_7_days\" | \"start_of_month\" | \"end_of_month\")[]"
         },
         {
-          "default": "today",
+          "defaultNote": "today",
           "description": "The day the presets count from; defaults to today.",
           "name": "today",
           "required": false,

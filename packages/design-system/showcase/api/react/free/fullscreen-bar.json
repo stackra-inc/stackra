@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "aba96fbe986cacc6",
+    "hash": "52502699cae75701",
     "propsFiles": ["ui/src/react/fullscreen-bar/fullscreen-bar.props.ts"]
   },
   "importLine": "import { FullscreenBar } from \"@stackra/ui/react\";",
@@ -33,7 +33,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "the catalogue's \"Exit full screen\"",
+          "defaultNote": "the catalogue's \"Exit full screen\"",
           "description": "The exit button's accessible name; defaults to the catalogue's \"Exit full screen\".",
           "name": "exitLabel",
           "required": false,

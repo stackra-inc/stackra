@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f48acb69605b7951",
+    "hash": "3c73e17b029113d0",
     "propsFiles": ["ui/src/native/section/section.props.ts"]
   },
   "importLine": "import { Section } from \"@stackra/ui/native\";",
@@ -17,7 +17,7 @@
           "type": "readonly MenuLeafItem[]"
         },
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "The accessible name of the ActionMenu button the overflowing actions go in. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "moreActionsLabel",
           "required": false,

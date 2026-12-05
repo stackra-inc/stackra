@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "1b760ad5e7e88da6",
+    "hash": "9b1ce7b9a844a767",
     "propsFiles": ["ui/src/react/range-bar-chart/range-bar-chart.props.ts"]
   },
   "importLine": "import { RangeBarChart } from \"@stackra/ui/react\";",
@@ -67,7 +67,7 @@
           "type": "\"horizontal\" | \"vertical\""
         },
         {
-          "default": "the first step of the accent ramp",
+          "defaultNote": "the first step of the accent ramp",
           "description": "The bars' colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,

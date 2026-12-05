@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c68d63e263030a81",
+    "hash": "17d52ca146cdc5f2",
     "propsFiles": ["ui/src/native/timeline/timeline.props.ts"]
   },
   "importLine": "import { Timeline } from \"@stackra/ui/native\";",
@@ -32,7 +32,7 @@
           "type": "\"default\" | \"compact\""
         },
         {
-          "default": "the catalogue's \"Activity\"",
+          "defaultNote": "the catalogue's \"Activity\"",
           "description": "The list's name, for example \"Order activity\"; defaults to the catalogue's \"Activity\".",
           "name": "label",
           "required": false,
@@ -40,7 +40,7 @@
           "type": "string"
         },
         {
-          "default": "the reader's",
+          "defaultNote": "the reader's",
           "description": "The time zone the days and times are shown in; defaults to the reader's.",
           "name": "timeZone",
           "required": false,
@@ -48,7 +48,7 @@
           "type": "string"
         },
         {
-          "default": "now",
+          "defaultNote": "now",
           "description": "The moment \"Today\" is counted from; defaults to now.",
           "name": "now",
           "required": false,

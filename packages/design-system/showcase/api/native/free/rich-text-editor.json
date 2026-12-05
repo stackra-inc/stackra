@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8b9156e2efc81e8a",
+    "hash": "cd585b34dd22cb69",
     "propsFiles": ["ui/src/native/rich-text-editor/rich-text-editor.props.ts"]
   },
   "importLine": "import { RichTextEditor } from \"@stackra/ui/native\";",
@@ -19,7 +19,7 @@
       "name": "RichTextEditor",
       "props": [
         {
-          "default": "JSON",
+          "defaultNote": "JSON",
           "description": "The form `onChange` reports and a form submits: the document JSON (default) or its HTML.",
           "name": "format",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f9386cbf654f4833",
+    "hash": "58e007f00cbe58b2",
     "propsFiles": ["ui/src/native/page-skeleton/page-skeleton.props.ts"]
   },
   "importLine": "import { PageSkeleton } from \"@stackra/ui/native\";",
@@ -25,7 +25,7 @@
           "type": "string"
         },
         {
-          "default": "`shimmer`, or to the enclosing group's animation",
+          "defaultNote": "`shimmer`, or to the enclosing group's animation",
           "description": "How the placeholder moves while loading; defaults to `shimmer`, or to the enclosing group's animation.",
           "name": "animationType",
           "required": false,

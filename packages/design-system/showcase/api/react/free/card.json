@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d06aa777a86b68e2",
+    "hash": "16f63d3b43232121",
     "heroDoc": "vendor/heroui/react/card.json",
     "propsFiles": ["ui/src/react/card/card-title.props.ts", "ui/src/react/card/card.props.ts"]
   },
@@ -96,7 +96,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "3, below a section's 2",
+          "defaultNote": "3, below a section's 2",
           "description": "The heading level in the page outline; the look stays the card title's. Defaults to 3, below a section's 2.",
           "name": "level",
           "required": false,
@@ -153,6 +153,22 @@
           "type": "HTMLAttributes"
         }
       ]
+    },
+    {
+      "name": "Card.Header",
+      "props": []
+    },
+    {
+      "name": "Card.Description",
+      "props": []
+    },
+    {
+      "name": "Card.Content",
+      "props": []
+    },
+    {
+      "name": "Card.Footer",
+      "props": []
     }
   ],
   "platform": "react"

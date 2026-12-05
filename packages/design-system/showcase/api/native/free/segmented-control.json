@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0ff1a359656ed039",
+    "hash": "f1ade568b36d9232",
     "propsFiles": ["ui/src/native/segmented-control/segmented-control.props.ts"]
   },
   "importLine": "import { SegmentedControl } from \"@stackra/ui/native\";",
@@ -48,7 +48,7 @@
           "type": "string"
         },
         {
-          "default": "the first item's",
+          "defaultNote": "the first item's",
           "description": "The key chosen at the start, for an uncontrolled row. Defaults to the first item's.",
           "name": "defaultSelectedKey",
           "required": false,

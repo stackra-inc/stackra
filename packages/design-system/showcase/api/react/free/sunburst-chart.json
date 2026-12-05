@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "699466d3552c02dc",
+    "hash": "c8ed62462e4634f6",
     "propsFiles": ["ui/src/react/sunburst-chart/sunburst-chart.props.ts"]
   },
   "importLine": "import { SunburstChart } from \"@stackra/ui/react\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,

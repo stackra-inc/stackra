@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d35800d0a2850015",
+    "hash": "df52936017baa838",
     "propsFiles": ["ui/src/native/skeleton-group/skeleton-group.props.ts"]
   },
   "importLine": "import { SkeletonGroup } from \"@stackra/ui/native\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "true, or to the enclosing group's value",
+          "defaultNote": "true, or to the enclosing group's value",
           "description": "True while the content loads, showing the placeholder; defaults to true, or to the enclosing group's value.",
           "name": "isLoading",
           "required": false,
@@ -32,7 +32,7 @@
           "type": "boolean"
         },
         {
-          "default": "`shimmer`, or to the enclosing group's animation",
+          "defaultNote": "`shimmer`, or to the enclosing group's animation",
           "description": "How the placeholder moves while loading; defaults to `shimmer`, or to the enclosing group's animation.",
           "name": "animationType",
           "required": false,

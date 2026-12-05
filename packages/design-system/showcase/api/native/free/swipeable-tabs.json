@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "cfc058cdd1bd2d1b",
+    "hash": "51150cbf78ea9a5e",
     "propsFiles": ["ui/src/native/swipeable-tabs/swipeable-tabs.props.ts"]
   },
   "importLine": "import { SwipeableTabs } from \"@stackra/ui/native\";",
@@ -98,7 +98,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "false : browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them all",
+          "default": "false",
           "description": "True binds Mod+1 to Mod+9 to the first nine usable tabs while the page has no overlay open (ADR 0508). Off by\ndefault: browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them\nall; turn it on for the one main tab row of a page. Native ignores it.",
           "name": "hasNumberShortcuts",
           "required": false,

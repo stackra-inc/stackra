@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8f2a2300ef310637",
+    "hash": "d38307f6460c7111",
     "propsFiles": ["ui/src/native/quantity-stepper/quantity-stepper.props.ts"]
   },
   "importLine": "import { QuantityStepper } from \"@stackra/ui/native\";",
@@ -71,7 +71,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Increase\"",
+          "defaultNote": "the catalogue's \"Increase\"",
           "description": "The accessible name of plus. Defaults to the catalogue's \"Increase\".",
           "name": "incrementLabel",
           "required": false,
@@ -79,7 +79,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Decrease\"",
+          "defaultNote": "the catalogue's \"Decrease\"",
           "description": "The accessible name of minus. Defaults to the catalogue's \"Decrease\".",
           "name": "decrementLabel",
           "required": false,
@@ -87,7 +87,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Remove\"",
+          "defaultNote": "the catalogue's \"Remove\"",
           "description": "The accessible name of minus while it removes. Defaults to the catalogue's \"Remove\".",
           "name": "removeLabel",
           "required": false,

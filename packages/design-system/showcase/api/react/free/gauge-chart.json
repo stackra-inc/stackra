@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9065403d760f8d48",
+    "hash": "f8bd664b84268026",
     "propsFiles": ["ui/src/react/gauge-chart/gauge-chart.props.ts"]
   },
   "importLine": "import { GaugeChart } from \"@stackra/ui/react\";",
@@ -61,7 +61,7 @@
           "type": "NumberFormatOptions"
         },
         {
-          "default": "the first step of the accent ramp",
+          "defaultNote": "the first step of the accent ramp",
           "description": "The value arc's colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,

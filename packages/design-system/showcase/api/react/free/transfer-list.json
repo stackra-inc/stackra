@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4240b17006f3357e",
+    "hash": "c794c7b45416deb7",
     "propsFiles": ["ui/src/react/transfer-list/transfer-list.props.ts"]
   },
   "importLine": "import { TransferList } from \"@stackra/ui/react\";",
@@ -26,7 +26,7 @@
           "type": "readonly SelectItem[]"
         },
         {
-          "default": "the catalogue's \"Available\"",
+          "defaultNote": "the catalogue's \"Available\"",
           "description": "The available list's title. Defaults to the catalogue's \"Available\".",
           "name": "availableLabel",
           "required": false,
@@ -34,7 +34,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Chosen\"",
+          "defaultNote": "the catalogue's \"Chosen\"",
           "description": "The chosen list's title. Defaults to the catalogue's \"Chosen\".",
           "name": "chosenLabel",
           "required": false,

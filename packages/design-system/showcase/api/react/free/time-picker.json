@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6a04334f67aec371",
+    "hash": "9219429816dd3092",
     "propsFiles": ["ui/src/react/time-picker/time-picker.props.ts"]
   },
   "importLine": "import { TimePicker } from \"@stackra/ui/react\";",
@@ -69,7 +69,7 @@
           "type": "number"
         },
         {
-          "default": "the `ui` catalogue's phrase",
+          "defaultNote": "the `ui` catalogue's phrase",
           "description": "The spoken name of the button that opens the wheel; defaults to the `ui` catalogue's phrase.",
           "name": "pickerButtonLabel",
           "required": false,
@@ -93,7 +93,7 @@
           "type": "boolean"
         },
         {
-          "default": "the locale's",
+          "defaultNote": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,
@@ -271,7 +271,7 @@
           "type": "TimeValue | null"
         },
         {
-          "default": "12:00 AM or 00:00 depending on the hour cycle",
+          "defaultNote": "12:00 AM or 00:00 depending on the hour cycle",
           "description": "A placeholder time that influences the format of the placeholder shown when no value is\nselected. Defaults to 12:00 AM or 00:00 depending on the hour cycle.",
           "name": "placeholderValue",
           "required": false,
@@ -293,7 +293,7 @@
           "type": "DOMRenderFunction<\"div\", DateFieldRenderProps>"
         },
         {
-          "default": "this is determined by the user's locale",
+          "defaultNote": "this is determined by the user's locale",
           "description": "Whether to always show leading zeros in the hour field.\nBy default, this is determined by the user's locale.",
           "name": "shouldForceLeadingZeros",
           "required": false,

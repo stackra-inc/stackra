@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bfd11dbc2d48d4f0",
+    "hash": "83d9d0cd3ba273c7",
     "propsFiles": [
       "ui/src/react/media-player/media-player.props.ts",
       "ui/src/react/media-player/media-range.props.ts"
@@ -58,7 +58,7 @@
           "type": "readonly MediaTrack[]"
         },
         {
-          "default": "0.5, 1, 1.25, 1.5 and 2",
+          "defaultNote": "0.5, 1, 1.25, 1.5 and 2",
           "description": "The speeds the speed menu offers; defaults to 0.5, 1, 1.25, 1.5 and 2.",
           "name": "playbackRates",
           "required": false,

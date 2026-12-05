@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6d6e7cfcd7564878",
+    "hash": "810c165310b7aa3d",
     "propsFiles": ["ui/src/react/emoji-picker/emoji-picker.props.ts"]
   },
   "importLine": "import { EmojiPicker } from \"@stackra/ui/react\";",
@@ -26,7 +26,7 @@
           "type": "readonly string[]"
         },
         {
-          "default": "the `ui` catalogue's phrase",
+          "defaultNote": "the `ui` catalogue's phrase",
           "description": "The spoken name of the grid; defaults to the `ui` catalogue's phrase.",
           "name": "label",
           "required": false,

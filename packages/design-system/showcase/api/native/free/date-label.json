@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "876067c60b3f961a",
+    "hash": "24423466a4e11945",
     "propsFiles": ["ui/src/native/date-label/date-label.props.ts"]
   },
   "importLine": "import { DateLabel } from \"@stackra/ui/native\";",
@@ -49,7 +49,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
-          "default": "the moment the label mounted",
+          "defaultNote": "the moment the label mounted",
           "description": "\"Now\", for a fixed point in a test or a demo; defaults to the moment the label mounted.",
           "name": "now",
           "required": false,

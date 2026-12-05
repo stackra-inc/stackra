@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b14f461b6cf9f13e",
+    "hash": "0831d714b461015b",
     "heroDoc": "vendor/heroui/react/popover.json",
     "propsFiles": ["ui/src/react/popover/popover.props.ts"]
   },
@@ -212,7 +212,7 @@
           "type": "boolean"
         },
         {
-          "default": "it will take all space up to the current viewport height",
+          "defaultNote": "it will take all space up to the current viewport height",
           "description": "The maxHeight specified for the overlay element.\nBy default, it will take all space up to the current viewport height.",
           "name": "maxHeight",
           "required": false,

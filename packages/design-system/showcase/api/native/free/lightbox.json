@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "d7286f8c2df52284",
+    "hash": "262f02f2a27fe6b8",
     "propsFiles": ["ui/src/native/lightbox/lightbox.props.ts"]
   },
   "importLine": "import { Lightbox } from \"@stackra/ui/native\";",
@@ -48,7 +48,7 @@
           "type": "number"
         },
         {
-          "default": "the catalogue's \"Image viewer\"",
+          "defaultNote": "the catalogue's \"Image viewer\"",
           "description": "The viewer's accessible name, for example \"Product photos\"; defaults to the catalogue's \"Image viewer\".",
           "name": "label",
           "required": false,

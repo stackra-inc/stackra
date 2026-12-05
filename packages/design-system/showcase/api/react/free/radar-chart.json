@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9d595f60db836c50",
+    "hash": "0ed49a45923c5dd0",
     "propsFiles": ["ui/src/react/radar-chart/radar-chart.props.ts"]
   },
   "importLine": "import { RadarChart } from \"@stackra/ui/react\";",
@@ -68,7 +68,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

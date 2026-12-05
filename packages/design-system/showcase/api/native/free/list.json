@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "254c501441425800",
+    "hash": "4e401218a764dd07",
     "heroDoc": "vendor/heroui/native/list-group.json",
     "propsFiles": ["ui/src/native/list/list-item.props.ts", "ui/src/native/list/list.props.ts"]
   },
@@ -265,7 +265,7 @@
           "type": "boolean"
         },
         {
-          "default": "the title text",
+          "defaultNote": "the title text",
           "description": "The accessible name when the title is not a string; also what type-ahead matches. Defaults to the title text.",
           "name": "label",
           "replaces": "accessibilityLabel",

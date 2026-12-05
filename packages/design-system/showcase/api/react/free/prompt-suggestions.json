@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2edcb72d4e7a1a14",
+    "hash": "aabef5b472a0a54f",
     "propsFiles": ["ui/src/react/prompt-suggestions/prompt-suggestions.props.ts"]
   },
   "importLine": "import { PromptSuggestions } from \"@stackra/ui/react\";",
@@ -34,7 +34,7 @@
           "type": "\"scroll\" | \"wrap\""
         },
         {
-          "default": "the catalogue's \"Suggested prompts\"",
+          "defaultNote": "the catalogue's \"Suggested prompts\"",
           "description": "The set's accessible name. Defaults to the catalogue's \"Suggested prompts\".",
           "name": "label",
           "required": false,

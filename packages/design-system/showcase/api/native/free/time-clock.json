@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a453637ce52ad27f",
+    "hash": "271d2c4e03fea2ae",
     "propsFiles": ["ui/src/native/time-clock/time-clock.props.ts"]
   },
   "importLine": "import { TimeClock } from \"@stackra/ui/native\";",
@@ -26,7 +26,7 @@
           "type": "TimeValue"
         },
         {
-          "default": "12:00",
+          "defaultNote": "12:00",
           "description": "The starting time, for an uncontrolled clock; defaults to 12:00.",
           "name": "defaultValue",
           "required": false,
@@ -42,7 +42,7 @@
           "type": "number"
         },
         {
-          "default": "the locale's",
+          "defaultNote": "the locale's",
           "description": "12 hours with AM and PM, or 24 hours on two rings; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,

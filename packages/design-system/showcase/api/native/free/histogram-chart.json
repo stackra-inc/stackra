@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7bb194b5417d2d34",
+    "hash": "979c5d7cb47ddb45",
     "propsFiles": ["ui/src/native/histogram-chart/histogram-chart.props.ts"]
   },
   "importLine": "import { HistogramChart } from \"@stackra/ui/native\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "Sturges' rule (1 + log2 of the count)",
+          "defaultNote": "Sturges' rule (1 + log2 of the count)",
           "description": "How many bins; Sturges' rule (1 + log2 of the count) by default.",
           "name": "binCount",
           "required": false,
@@ -46,7 +46,7 @@
           "type": "NumberFormatOptions"
         },
         {
-          "default": "the first step of the accent ramp",
+          "defaultNote": "the first step of the accent ramp",
           "description": "The bars' colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,

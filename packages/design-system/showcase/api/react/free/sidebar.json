@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3a690f7ca553dfdf",
+    "hash": "5a026ec62d37fb5c",
     "propsFiles": [
       "ui/src/react/sidebar/sidebar-content.props.ts",
       "ui/src/react/sidebar/sidebar-footer.props.ts",
@@ -848,7 +848,7 @@
           "type": "boolean"
         },
         {
-          "default": "false, and to true when one of them is active",
+          "defaultNote": "false, and to true when one of them is active",
           "description": "The starting state of the nested entries. Defaults to false, and to true when one of them is active.",
           "name": "defaultOpen",
           "required": false,

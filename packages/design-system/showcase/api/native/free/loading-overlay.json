@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "df2bf87bda3cb39a",
+    "hash": "34b4cbe077963ded",
     "propsFiles": ["ui/src/native/loading-overlay/loading-overlay.props.ts"]
   },
   "importLine": "import { LoadingOverlay } from \"@stackra/ui/native\";",
@@ -24,7 +24,7 @@
           "type": "boolean"
         },
         {
-          "default": "the catalogue's \"Loading…\"",
+          "defaultNote": "the catalogue's \"Loading…\"",
           "description": "What is happening, for example \"Saving the price list…\"; defaults to the catalogue's \"Loading…\".",
           "name": "message",
           "required": false,

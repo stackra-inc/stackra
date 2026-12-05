@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3914a4224dbc591f",
+    "hash": "fd6f31e8a013300f",
     "propsFiles": ["ui/src/react/thumbnail/thumbnail.props.ts"]
   },
   "importLine": "import { Thumbnail } from \"@stackra/ui/react\";",
@@ -39,7 +39,7 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
-          "default": "1, a square",
+          "defaultNote": "1, a square",
           "description": "Width over height. Defaults to 1, a square.",
           "name": "aspectRatio",
           "required": false,
@@ -55,7 +55,7 @@
           "type": "\"contain\" | \"cover\""
         },
         {
-          "default": "the image icon, or the broken-image icon after an error",
+          "defaultNote": "the image icon, or the broken-image icon after an error",
           "description": "The icon drawn with no image or a broken one. Defaults to the image icon, or the broken-image icon after an error.",
           "name": "fallback",
           "required": false,

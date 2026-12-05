@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c9c2184b4ce4cfb9",
+    "hash": "6bc1ca5a5b70c070",
     "propsFiles": ["ui/src/native/voice-input/voice-input.props.ts"]
   },
   "importLine": "import { VoiceInput } from \"@stackra/ui/native\";",
@@ -26,7 +26,7 @@
       "name": "VoiceInput",
       "props": [
         {
-          "default": "the MediaRecorder driver on web and the mock driver on native",
+          "defaultNote": "the MediaRecorder driver on web and the mock driver on native",
           "description": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",
           "name": "recorder",
           "required": false,
@@ -34,7 +34,7 @@
           "type": "VoiceRecorderPort"
         },
         {
-          "default": "the catalogue's \"Start recording\"",
+          "defaultNote": "the catalogue's \"Start recording\"",
           "description": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
           "name": "label",
           "required": false,

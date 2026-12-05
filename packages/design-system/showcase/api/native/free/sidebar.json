@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "f9a20aa156cf952a",
+    "hash": "057d74134230bc6a",
     "propsFiles": ["ui/src/native/sidebar/sidebar.props.ts"]
   },
   "importLine": "import { Sidebar } from \"@stackra/ui/native\";",
@@ -196,58 +196,6 @@
           "type": "ViewPropsIOS"
         }
       ]
-    },
-    {
-      "name": "Sidebar.Provider",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Header",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Content",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Group",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Menu",
-      "props": []
-    },
-    {
-      "name": "Sidebar.MenuItem",
-      "props": []
-    },
-    {
-      "name": "Sidebar.MenuSkeleton",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Separator",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Footer",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Search",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Rail",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Trigger",
-      "props": []
-    },
-    {
-      "name": "Sidebar.Inset",
-      "props": []
     }
   ],
   "platform": "native"

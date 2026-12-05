@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "a73e14bcdc475f40",
+    "hash": "896251fc73f9104a",
     "propsFiles": ["ui/src/native/form-error-summary/form-error-summary.props.ts"]
   },
   "importLine": "import { FormErrorSummary } from \"@stackra/ui/native\";",
@@ -26,7 +26,7 @@
           "type": "readonly FormErrorItem[]"
         },
         {
-          "default": "\"There are 3 problems\" in the reader's language",
+          "defaultNote": "\"There are 3 problems\" in the reader's language",
           "description": "The heading; \"There are 3 problems\" in the reader's language by default.",
           "name": "title",
           "required": false,

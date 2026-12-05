@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "da7c3e6cb90c9de5",
+    "hash": "1982a77cba9d989a",
     "propsFiles": ["ui/src/react/line-chart/line-chart.props.ts"]
   },
   "importLine": "import { LineChart } from \"@stackra/ui/react\";",
@@ -40,7 +40,7 @@
           "type": "DateTimeFormatOptions"
         },
         {
-          "default": "side by side (bars) or overlapping (areas, lines)",
+          "defaultNote": "side by side (bars) or overlapping (areas, lines)",
           "description": "Stacks the series on one another; side by side (bars) or overlapping (areas, lines) by default.",
           "name": "stacked",
           "required": false,
@@ -167,7 +167,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

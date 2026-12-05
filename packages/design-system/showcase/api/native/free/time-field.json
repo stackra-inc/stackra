@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "58a085824b877d23",
+    "hash": "37d1f5b20a8365e0",
     "propsFiles": ["ui/src/native/time-field/time-field.props.ts"]
   },
   "importLine": "import { TimeField } from \"@stackra/ui/native\";",
@@ -35,7 +35,7 @@
           "type": "boolean"
         },
         {
-          "default": "the locale's",
+          "defaultNote": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,

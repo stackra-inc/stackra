@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "fc44961dd4da4df2",
+    "hash": "7fd7c7552c41c890",
     "propsFiles": ["ui/src/native/sankey-chart/sankey-chart.props.ts"]
   },
   "importLine": "import { SankeyChart } from \"@stackra/ui/native\";",
@@ -31,7 +31,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,

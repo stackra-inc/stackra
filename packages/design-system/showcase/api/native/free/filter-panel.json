@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "8fe36c257d37b1cf",
+    "hash": "f986a3974edc5cea",
     "propsFiles": ["ui/src/native/filter-panel/filter-panel.props.ts"]
   },
   "importLine": "import { FilterPanel } from \"@stackra/ui/native\";",
@@ -32,7 +32,7 @@
           "type": "Readonly<Record<string, Readonly<Record<string, number>>>>"
         },
         {
-          "default": "the engine's `totalCount`",
+          "defaultNote": "the engine's `totalCount`",
           "description": "How many records match; it rolls to its new value when it changes. Defaults to the engine's `totalCount`.",
           "name": "resultCount",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "985c98a212c8c497",
+    "hash": "14e54fb84d24c026",
     "propsFiles": ["ui/src/native/tamo-menu/tamo-menu.props.ts"]
   },
   "importLine": "import { TamoMenu } from \"@stackra/ui/native\";",
@@ -19,7 +19,7 @@
       "name": "TamoMenu",
       "props": [
         {
-          "default": "every `TamoActionKind`",
+          "defaultNote": "every `TamoActionKind`",
           "description": "The built-in actions offered, in order. Defaults to every `TamoActionKind`.",
           "name": "kinds",
           "required": false,

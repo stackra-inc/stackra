@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2a9f3e90b97bc9f8",
+    "hash": "d13021ee386dde5d",
     "propsFiles": ["ui/src/react/period-picker/period-picker.props.ts"]
   },
   "importLine": "import { PeriodPicker } from \"@stackra/ui/react\";",
@@ -34,7 +34,7 @@
           "type": "PeriodValue"
         },
         {
-          "default": "the last 30 days with no comparison",
+          "defaultNote": "the last 30 days with no comparison",
           "description": "The starting value, for an uncontrolled picker; the last 30 days with no comparison by default.",
           "name": "defaultValue",
           "required": false,
@@ -42,7 +42,7 @@
           "type": "PeriodValue"
         },
         {
-          "default": "a dashboard set",
+          "defaultNote": "a dashboard set",
           "description": "The presets offered, in order, before \"Custom range\"; a dashboard set by default.",
           "name": "presets",
           "required": false,
@@ -58,7 +58,7 @@
           "type": "boolean"
         },
         {
-          "default": "today",
+          "defaultNote": "today",
           "description": "The day the presets count from; today by default.",
           "name": "today",
           "required": false,

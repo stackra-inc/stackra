@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "04ffef3e9b20bb5e",
+    "hash": "762aaa1ad241921a",
     "heroDoc": "vendor/heroui/react/meter.json",
     "propsFiles": ["ui/src/react/meter/meter.props.ts"]
   },
@@ -48,7 +48,7 @@
           "type": "number"
         },
         {
-          "default": "the middle",
+          "defaultNote": "the middle",
           "description": "The best value: its part is green, the next part amber, the far part red. Defaults to the middle.",
           "name": "optimum",
           "required": false,
@@ -63,7 +63,7 @@
           "type": "string"
         },
         {
-          "default": "a percent of the scale",
+          "defaultNote": "a percent of the scale",
           "description": "How the value is written; defaults to a percent of the scale.",
           "name": "formatOptions",
           "required": false,

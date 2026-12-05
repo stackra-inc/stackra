@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "703220210bcada8d",
+    "hash": "fc2b28070b92e0a8",
     "propsFiles": ["ui/src/native/number-field/number-field.props.ts"]
   },
   "importLine": "import { NumberField } from \"@stackra/ui/native\";",
@@ -80,7 +80,7 @@
           "type": "boolean"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the increment button, for example \"Add one seat\". Defaults to the `ui` catalogue's word in the active locale.",
           "name": "incrementLabel",
           "required": false,
@@ -88,7 +88,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the decrement button, for example \"Remove one seat\". Defaults to the `ui` catalogue's word in the active locale.",
           "name": "decrementLabel",
           "required": false,

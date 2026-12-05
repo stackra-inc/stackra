@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6350277bedbcb56b",
+    "hash": "b8362c71ee0a79ba",
     "propsFiles": ["ui/src/react/navigation-menu/navigation-menu.props.ts"]
   },
   "importLine": "import { NavigationMenu } from \"@stackra/ui/react\";",
@@ -17,7 +17,7 @@
           "type": "readonly NavigationItem[]"
         },
         {
-          "default": "the catalogue's \"Main navigation\"",
+          "defaultNote": "the catalogue's \"Main navigation\"",
           "description": "The landmark's name; defaults to the catalogue's \"Main navigation\". Name it when a page has two.",
           "name": "label",
           "required": false,

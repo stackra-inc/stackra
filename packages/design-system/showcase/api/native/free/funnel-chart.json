@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "04393eea06b2b120",
+    "hash": "f180efe24acddfc0",
     "propsFiles": ["ui/src/native/funnel-chart/funnel-chart.props.ts"]
   },
   "importLine": "import { FunnelChart } from \"@stackra/ui/native\";",
@@ -24,7 +24,7 @@
           "type": "string"
         },
         {
-          "default": "plain numbers in the locale",
+          "defaultNote": "plain numbers in the locale",
           "description": "How values are written; plain numbers in the locale by default.",
           "name": "valueFormat",
           "required": false,
@@ -32,7 +32,7 @@
           "type": "NumberFormatOptions"
         },
         {
-          "default": "the first step of the accent ramp",
+          "defaultNote": "the first step of the accent ramp",
           "description": "The bars' colour; the first step of the accent ramp by default.",
           "name": "color",
           "required": false,
@@ -48,7 +48,7 @@
           "type": "boolean"
         },
         {
-          "default": "the rows' own order",
+          "defaultNote": "the rows' own order",
           "description": "Orders the categories: largest first, smallest first, or by label; the rows' own order by default.",
           "name": "sort",
           "required": false,

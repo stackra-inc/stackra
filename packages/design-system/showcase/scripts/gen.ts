@@ -96,7 +96,7 @@ function formatted(files: Map<string, string>): Map<string, string> {
   }
 }
 
-/** Absolute path -> content of every generated file. */
+/** Absolute path -> content of every generated file; the shipped catalogue stays compact, outside oxfmt. */
 const outputs = formatted(
   new Map<string, string>([
     [join(showcase, "src/registry/components.generated.ts"), genBarrel(loaded, compareEntries)],
@@ -112,11 +112,11 @@ const outputs = formatted(
     ...[...genNativeSources(root, join(root, "apps/mobile/src/demos"))].map(
       ([path, content]) => [join(root, path), content] as [string, string],
     ),
-    ...[...genCatalogue(entries, api.docs, catalogue("en"))].map(
-      ([path, content]) => [join(shipped, path), content] as [string, string],
-    ),
   ]),
 );
+// the catalogue @stackra/ui ships is compact JSON (review L8); .oxfmtrc.jsonc ignores its folder
+for (const [path, content] of genCatalogue(entries, api.docs, catalogue("en")))
+  outputs.set(join(shipped, path), content);
 
 /** Generated JSON under `api/` or the shipped catalogue no longer produced (a deleted props folder or entry). */
 const stale = [join(showcase, "api"), shipped].flatMap((dir) => {

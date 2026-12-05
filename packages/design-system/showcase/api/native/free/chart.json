@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "dcf651d8ab4e90e1",
+    "hash": "34c1bb00c7927a6a",
     "propsFiles": [
       "ui/src/native/chart/cartesian-figure.props.ts",
       "ui/src/native/chart/chart-frame.props.ts",
@@ -30,7 +30,7 @@
           "type": "DateTimeFormatOptions"
         },
         {
-          "default": "side by side (bars) or overlapping (areas, lines)",
+          "defaultNote": "side by side (bars) or overlapping (areas, lines)",
           "description": "Stacks the series on one another; side by side (bars) or overlapping (areas, lines) by default.",
           "name": "stacked",
           "required": false,
@@ -157,7 +157,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,
@@ -311,7 +311,7 @@
           "type": "readonly { readonly label: string; readonly value: string; readonly color: string; }[]"
         },
         {
-          "default": "dot",
+          "defaultNote": "dot",
           "description": "An 8px round dot (the default) or a 4×12 rounded bar, for line series.",
           "name": "indicator",
           "required": false,
@@ -338,7 +338,7 @@
           "type": "DateTimeFormatOptions"
         },
         {
-          "default": "side by side (bars) or overlapping (areas, lines)",
+          "defaultNote": "side by side (bars) or overlapping (areas, lines)",
           "description": "Stacks the series on one another; side by side (bars) or overlapping (areas, lines) by default.",
           "name": "stacked",
           "required": false,
@@ -465,7 +465,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,
@@ -565,7 +565,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "934336cd75b9bf19",
+    "hash": "77addd8ea96b2c1f",
     "propsFiles": ["ui/src/react/image-cropper/image-cropper.props.ts"]
   },
   "importLine": "import { ImageCropper } from \"@stackra/ui/react\";",
@@ -26,7 +26,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Crop image\"",
+          "defaultNote": "the catalogue's \"Crop image\"",
           "description": "The cropper's accessible name, for example \"Crop your profile photo\"; defaults to the catalogue's \"Crop image\".",
           "name": "label",
           "required": false,
@@ -34,7 +34,7 @@
           "type": "string"
         },
         {
-          "default": "1, a square",
+          "defaultNote": "1, a square",
           "description": "The frame's width over its height. Defaults to 1, a square.",
           "name": "aspectRatio",
           "required": false,

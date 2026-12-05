@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3411c4a6f9a1df91",
+    "hash": "37c3da69d07ba760",
     "propsFiles": ["ui/src/react/social-sign-in-buttons/social-sign-in-buttons.props.ts"]
   },
   "importLine": "import { SocialSignInButtons } from \"@stackra/ui/react\";",
@@ -41,7 +41,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Continue with {provider}\"",
+          "defaultNote": "the catalogue's \"Continue with {provider}\"",
           "description": "The words of a button. Defaults to the catalogue's \"Continue with {provider}\".",
           "name": "labelOf",
           "required": false,

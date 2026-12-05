@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "3b16ff0b4a0ab003",
+    "hash": "67dbb66ea1e4f900",
     "propsFiles": ["ui/src/react/area-chart/area-chart.props.ts"]
   },
   "importLine": "import { AreaChart } from \"@stackra/ui/react\";",
@@ -32,7 +32,7 @@
           "type": "DateTimeFormatOptions"
         },
         {
-          "default": "side by side (bars) or overlapping (areas, lines)",
+          "defaultNote": "side by side (bars) or overlapping (areas, lines)",
           "description": "Stacks the series on one another; side by side (bars) or overlapping (areas, lines) by default.",
           "name": "stacked",
           "required": false,
@@ -159,7 +159,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "358c3b1ea0ad39b4",
+    "hash": "789ac132ff47f467",
     "propsFiles": ["ui/src/native/country-select/country-select.props.ts"]
   },
   "importLine": "import { CountrySelect } from \"@stackra/ui/native\";",
@@ -19,7 +19,7 @@
       "name": "CountrySelect",
       "props": [
         {
-          "default": "every country",
+          "defaultNote": "every country",
           "description": "The countries offered, as ISO 3166-1 alpha-2 codes; defaults to every country. Listed first: `preferred`.",
           "name": "countries",
           "required": false,

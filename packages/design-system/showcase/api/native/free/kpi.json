@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "bec6cfe426455850",
+    "hash": "32ae4b94d0ad5ab1",
     "propsFiles": ["ui/src/native/kpi/kpi.props.ts", "ui/src/native/kpi/trend-chip.props.ts"]
   },
   "importLine": "import { Kpi } from \"@stackra/ui/native\";",
@@ -110,7 +110,7 @@
       "name": "TrendChip",
       "props": [
         {
-          "default": "The change : 0.12 is up 12%, -0.05 down 5%, 0 flat",
+          "defaultNote": "The change",
           "description": "The change, as a fraction by default: 0.12 is up 12%, -0.05 down 5%, 0 flat.",
           "name": "value",
           "required": true,
@@ -126,7 +126,7 @@
           "type": "\"down\" | \"up\""
         },
         {
-          "default": "a signed percent with up to one decimal",
+          "defaultNote": "a signed percent with up to one decimal",
           "description": "How the change is written; a signed percent with up to one decimal by default.",
           "name": "format",
           "required": false,

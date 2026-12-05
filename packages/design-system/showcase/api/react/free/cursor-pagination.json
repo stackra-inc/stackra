@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "be3c742da3073e1f",
+    "hash": "258fab6bed02239e",
     "propsFiles": ["ui/src/react/cursor-pagination/cursor-pagination.props.ts"]
   },
   "importLine": "import { CursorPagination } from \"@stackra/ui/react\";",
@@ -71,7 +71,7 @@
           "type": "\"sm\" | \"md\" | \"lg\""
         },
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "The spoken name of the pagination landmark. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "label",
           "replaces": "aria-label",
@@ -80,7 +80,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The text of the previous button. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "previousLabel",
           "required": false,
@@ -88,7 +88,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The text of the next button. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "nextLabel",
           "required": false,
@@ -96,7 +96,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "The text of the load-more button. Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "loadMoreLabel",
           "required": false,
@@ -104,7 +104,7 @@
           "type": "string"
         },
         {
-          "default": "the `ui` catalogue's phrase in the active locale",
+          "defaultNote": "the `ui` catalogue's phrase in the active locale",
           "description": "Writes the count as a sentence, for example \"Showing 20 orders\". Defaults to the `ui` catalogue's phrase in the active locale.",
           "name": "countLabel",
           "required": false,

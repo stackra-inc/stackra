@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4663a77ae8b57166",
+    "hash": "9b647717641e0535",
     "heroDoc": "vendor/heroui/react/number-field.json",
     "propsFiles": ["ui/src/react/money-field/money-field.props.ts"]
   },
@@ -140,7 +140,7 @@
           "type": "readonly string[]"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The spoken name of the currency picker. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "currencyLabel",
           "required": false,
@@ -185,7 +185,7 @@
           "type": "number"
         },
         {
-          "default": "one major unit",
+          "defaultNote": "one major unit",
           "description": "How far one stepper press moves the amount, in minor units. Defaults to one major unit.",
           "name": "step",
           "required": false,

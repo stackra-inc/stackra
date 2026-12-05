@@ -207,7 +207,7 @@
   },
   "free/card": {
     "native": true,
-    "partsCount": 2,
+    "partsCount": 6,
     "propsCount": 32,
     "react": true
   },
@@ -489,7 +489,7 @@
   },
   "free/drawer": {
     "native": true,
-    "partsCount": 9,
+    "partsCount": 11,
     "propsCount": 105,
     "react": true
   },
@@ -921,7 +921,7 @@
   },
   "free/modal": {
     "native": true,
-    "partsCount": 4,
+    "partsCount": 7,
     "propsCount": 86,
     "react": true
   },

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "b1830d80e5c07384",
+    "hash": "04d3f990e8a4f286",
     "heroDoc": "vendor/heroui/react/date-range-picker.json",
     "propsFiles": ["ui/src/react/date-range-picker/date-range-picker.props.ts"]
   },
@@ -43,7 +43,7 @@
           "type": "boolean"
         },
         {
-          "default": "every preset",
+          "defaultNote": "every preset",
           "description": "The presets offered, in order; an empty list hides them. Defaults to every preset.",
           "name": "presets",
           "required": false,
@@ -73,7 +73,7 @@
           "type": "\"gregory\" | \"islamic-umalqura\""
         },
         {
-          "default": "the `ui` catalogue's phrase",
+          "defaultNote": "the `ui` catalogue's phrase",
           "description": "The spoken name of the button that opens the calendar; defaults to the `ui` catalogue's phrase.",
           "name": "calendarButtonLabel",
           "required": false,
@@ -186,7 +186,7 @@
           "type": "string"
         },
         {
-          "default": "today",
+          "defaultNote": "today",
           "description": "The day the presets count from; defaults to today.",
           "name": "today",
           "required": false,

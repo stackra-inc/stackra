@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "c07f369f76cb0048",
+    "hash": "5d01c61b4a1c0893",
     "propsFiles": ["ui/src/native/number-pad/number-pad.props.ts"]
   },
   "importLine": "import { NumberPad } from \"@stackra/ui/native\";",
@@ -69,7 +69,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Delete\"",
+          "defaultNote": "the catalogue's \"Delete\"",
           "description": "The delete key's accessible name. Defaults to the catalogue's \"Delete\".",
           "name": "deleteLabel",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "de88fe913455b8cd",
+    "hash": "80db024391568abe",
     "propsFiles": ["ui/src/native/time-picker/time-picker.props.ts"]
   },
   "importLine": "import { TimePicker } from \"@stackra/ui/native\";",
@@ -34,7 +34,7 @@
           "type": "number"
         },
         {
-          "default": "the `ui` catalogue's phrase",
+          "defaultNote": "the `ui` catalogue's phrase",
           "description": "The spoken name of the button that opens the wheel; defaults to the `ui` catalogue's phrase.",
           "name": "pickerButtonLabel",
           "required": false,
@@ -58,7 +58,7 @@
           "type": "boolean"
         },
         {
-          "default": "the locale's",
+          "defaultNote": "the locale's",
           "description": "12 or 24 hours; defaults to the locale's.",
           "name": "hourCycle",
           "required": false,

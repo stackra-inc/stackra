@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "4119400f626cff4b",
+    "hash": "e79e2ac78e6d90b0",
     "heroDoc": "vendor/heroui/react/combo-box.json",
     "propsFiles": ["ui/src/react/multi-select/multi-select.props.ts"]
   },
@@ -24,7 +24,7 @@
           "type": "(isOpen: boolean, menuTrigger?: MenuTriggerAction | undefined) => void"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Handler called when the selection changes",
           "name": "onSelectionChange",
           "required": false,
@@ -94,7 +94,7 @@
           "type": "boolean"
         },
         {
-          "default": "the `ui` catalogue's \"Remove {label}\"",
+          "defaultNote": "the `ui` catalogue's \"Remove {label}\"",
           "description": "The spoken name of a chip's remove button. Defaults to the `ui` catalogue's \"Remove {label}\".",
           "name": "removeLabel",
           "required": false,
@@ -102,7 +102,7 @@
           "type": "(label: string) => string"
         },
         {
-          "default": "the `ui` catalogue's words",
+          "defaultNote": "the `ui` catalogue's words",
           "description": "What the list says when nothing matches the text. Defaults to the `ui` catalogue's words.",
           "name": "emptyMessage",
           "required": false,
@@ -223,7 +223,7 @@
           "type": "ClassNameOrFunction<ComboBoxRenderProps>"
         },
         {
-          "default": "a language-sensitive \"contains\" filter from `useFilter` is used",
+          "defaultNote": "a language-sensitive \"contains\" filter from `useFilter` is used",
           "description": "Custom filter function for filtering items",
           "name": "defaultFilter",
           "required": false,
@@ -231,7 +231,7 @@
           "type": "(textValue: string, inputValue: string) => boolean"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Default selected key (uncontrolled)",
           "name": "defaultSelectedKey",
           "required": false,
@@ -276,7 +276,7 @@
           "type": "DOMRenderFunction<\"div\", ComboBoxRenderProps>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Current selected key (controlled)",
           "name": "selectedKey",
           "required": false,

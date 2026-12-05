@@ -161,20 +161,28 @@ export class PropsReader {
     const description = ts
       .displayPartsToString(symbol.getDocumentationComment(this.checker))
       .trim();
-    // a tag always wins; then the old "Defaults to `x`" reading; then any other default the prose states, so a
-    // default written only in words still reaches the structured column (STA-3297)
+    // a tag always wins; then the old "Defaults to `x`" reading; then a literal the prose states. A default stated
+    // only in words that is no literal is kept apart as `defaultNote`, never as a value (STA-3297, review M6).
+    const prose = proseDefault(description);
     const fallback =
       tag("default") ??
       tag("defaultValue") ??
       /Defaults to `([^`]+)`/.exec(description)?.[1] ??
-      proseDefault(description);
-    const deprecated = tag("deprecated");
+      prose?.value;
+    const note = fallback === undefined ? prose?.note : undefined;
+    // a bare `@deprecated` names no replacement; say so instead of repeating the tag's name (review L9)
+    const rawDeprecated = tag("deprecated");
+    const deprecated =
+      rawDeprecated === "deprecated"
+        ? "Deprecated upstream; no replacement is named."
+        : rawDeprecated;
     return {
       name: symbol.name,
       type: declaration
         ? this.typeText(this.checker.getTypeOfSymbolAtLocation(symbol, declaration), isOptional)
         : "unknown",
       ...(fallback ? { default: fallback } : {}),
+      ...(note ? { defaultNote: note } : {}),
       required: !isOptional,
       description,
       source,

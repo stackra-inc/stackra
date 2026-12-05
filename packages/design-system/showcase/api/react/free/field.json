@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "642b274fb9b94d8e",
+    "hash": "185b6d5ef3b6cac1",
     "propsFiles": [
       "ui/src/react/field/field-combo-box.props.ts",
       "ui/src/react/field/field-select.props.ts",
@@ -66,7 +66,7 @@
           "type": "(isOpen: boolean, menuTrigger?: MenuTriggerAction | undefined) => void"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Handler that is called when the selection changes.",
           "name": "onSelectionChange",
           "required": false,
@@ -268,7 +268,7 @@
           "type": "Iterable<SelectItem>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The initial selected key in the collection (uncontrolled).",
           "name": "defaultSelectedKey",
           "required": false,
@@ -327,7 +327,7 @@
           "type": "DOMRenderFunction<\"div\", ComboBoxRenderProps>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The currently selected key in the collection (controlled).",
           "name": "selectedKey",
           "required": false,
@@ -431,7 +431,7 @@
           "type": "(isOpen: boolean) => void"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "Handler that is called when the selection changes.",
           "name": "onSelectionChange",
           "required": false,
@@ -569,7 +569,7 @@
           "type": "boolean"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The initial selected key in the collection (uncontrolled).",
           "name": "defaultSelectedKey",
           "required": false,
@@ -626,7 +626,7 @@
           "type": "DOMRenderFunction<\"div\", SelectRenderProps>"
         },
         {
-          "deprecated": "deprecated",
+          "deprecated": "Deprecated upstream; no replacement is named.",
           "description": "The currently selected key in the collection (controlled).",
           "name": "selectedKey",
           "required": false,
@@ -642,7 +642,7 @@
           "type": "\"single\""
         },
         {
-          "default": "true if selectionMode is single, false otherwise",
+          "defaultNote": "true if selectionMode is single, false otherwise",
           "description": "Whether the Select should close when an item is selected. Defaults to true if selectionMode is\nsingle, false otherwise.",
           "name": "shouldCloseOnSelect",
           "required": false,

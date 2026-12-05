@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9b39bfbe2011c41b",
+    "hash": "a708090f4fd2f8e1",
     "propsFiles": ["ui/src/native/two-column-layout/two-column-layout.props.ts"]
   },
   "importLine": "import { TwoColumnLayout } from \"@stackra/ui/native\";",
@@ -24,7 +24,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "`md` and TwoColumnLayout to `lg`",
+          "defaultNote": "`md` and TwoColumnLayout to `lg`",
           "description": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
           "name": "collapseBelow",
           "required": false,

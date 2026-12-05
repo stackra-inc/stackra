@@ -96,7 +96,12 @@ export function checkCatalogue(input: CatalogueCheckInput): CatalogueReport {
     for (const part of doc.parts) {
       const rows: readonly ApiProp[] = [...part.props, ...(part.events ?? [])];
       for (const prop of rows) {
-        if (prop.source !== "stackra" || prop.default !== undefined) continue;
+        if (
+          prop.source !== "stackra" ||
+          prop.default !== undefined ||
+          prop.defaultNote !== undefined
+        )
+          continue;
         if (statesDefault(prop.description)) {
           errors.push(
             `${doc.key} (${doc.platform}) ${part.name}.${prop.name}: the description states a default ` +

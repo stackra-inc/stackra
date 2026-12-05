@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "ac1fa9f1c46f557e",
+    "hash": "8992e0d563596bb0",
     "propsFiles": ["ui/src/react/menubar/menubar.props.ts"]
   },
   "importLine": "import { Menubar } from \"@stackra/ui/react\";",
@@ -47,7 +47,7 @@
           "type": "readonly string[]"
         },
         {
-          "default": "the catalogue's \"Application menu\"",
+          "defaultNote": "the catalogue's \"Application menu\"",
           "description": "The bar's accessible name. Defaults to the catalogue's \"Application menu\".",
           "name": "aria-label",
           "required": false,

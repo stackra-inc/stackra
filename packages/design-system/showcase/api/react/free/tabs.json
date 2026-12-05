@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0437dfb5ae0a6bdf",
+    "hash": "5248b0a53e77920d",
     "heroDoc": "vendor/heroui/react/tabs.json",
     "propsFiles": ["ui/src/react/tabs/tabs.props.ts"]
   },
@@ -66,7 +66,7 @@
           "type": "\"menu\" | \"scroll\""
         },
         {
-          "default": "false : browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them all",
+          "default": "false",
           "description": "True binds Mod+1 to Mod+9 to the first nine usable tabs while the page has no overlay open (ADR 0508). Off by\ndefault: browsers use Mod+1 to Mod+9 to switch their own tabs, and a page with several tab rows would bind them\nall; turn it on for the one main tab row of a page. Native ignores it.",
           "name": "hasNumberShortcuts",
           "required": false,

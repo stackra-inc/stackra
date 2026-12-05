@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e8a0f7cfbb8b3219",
+    "hash": "8925ab7238206fca",
     "propsFiles": ["ui/src/native/app-shell/app-shell.props.ts"]
   },
   "importLine": "import { AppShell } from \"@stackra/ui/native\";",
@@ -40,7 +40,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "`md` and TwoColumnLayout to `lg`",
+          "defaultNote": "`md` and TwoColumnLayout to `lg`",
           "description": "The breakpoint under which the frame collapses; AppShell defaults to `md` and TwoColumnLayout to `lg`.",
           "name": "collapseBelow",
           "required": false,

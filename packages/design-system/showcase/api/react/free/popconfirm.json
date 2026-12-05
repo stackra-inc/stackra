@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "7642e46382338995",
+    "hash": "64056c7274d1dadc",
     "propsFiles": ["ui/src/react/popconfirm/popconfirm.props.ts"]
   },
   "importLine": "import { Popconfirm } from \"@stackra/ui/react\";",
@@ -54,7 +54,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Confirm\"",
+          "defaultNote": "the catalogue's \"Confirm\"",
           "description": "The confirm button's words, for example \"Delete\". Defaults to the catalogue's \"Confirm\".",
           "name": "confirmLabel",
           "required": false,
@@ -62,7 +62,7 @@
           "type": "string"
         },
         {
-          "default": "the catalogue's \"Cancel\"",
+          "defaultNote": "the catalogue's \"Cancel\"",
           "description": "The cancel button's words. Defaults to the catalogue's \"Cancel\".",
           "name": "cancelLabel",
           "required": false,

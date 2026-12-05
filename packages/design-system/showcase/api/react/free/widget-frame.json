@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "42ff997e6bd6b134",
+    "hash": "1088e1094ac96f4f",
     "propsFiles": ["ui/src/react/widget-frame/widget-frame.props.ts"]
   },
   "importLine": "import { WidgetFrame } from \"@stackra/ui/react\";",
@@ -142,7 +142,7 @@
           "type": "WidgetData"
         },
         {
-          "default": "the title",
+          "defaultNote": "the title",
           "description": "The downloads' file name without its extension; the title by default.",
           "name": "fileName",
           "required": false,

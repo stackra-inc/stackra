@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9b0dba434e8739e0",
+    "hash": "21041036e07fac9b",
     "heroDoc": "vendor/heroui/react/kbd.json",
     "propsFiles": [
       "ui/src/react/shortcut-cheat-sheet/shortcut-cheat-sheet.props.ts",
@@ -86,7 +86,7 @@
       "name": "ShortcutSettingsPanel",
       "props": [
         {
-          "default": "the nearest provider's",
+          "defaultNote": "the nearest provider's",
           "description": "The settings in force, controlled. Defaults to the nearest provider's.",
           "name": "value",
           "required": false,

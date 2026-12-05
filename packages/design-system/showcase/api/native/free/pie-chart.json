@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0b952f09bee776ca",
+    "hash": "84184d9564c4520a",
     "propsFiles": ["ui/src/native/pie-chart/pie-chart.props.ts"]
   },
   "importLine": "import { PieChart } from \"@stackra/ui/native\";",
@@ -68,7 +68,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

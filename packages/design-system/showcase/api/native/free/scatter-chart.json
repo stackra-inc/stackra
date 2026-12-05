@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9c00874e02cd39c7",
+    "hash": "0706b16be6e091b9",
     "propsFiles": ["ui/src/native/scatter-chart/scatter-chart.props.ts"]
   },
   "importLine": "import { ScatterChart } from \"@stackra/ui/native\";",
@@ -117,7 +117,7 @@
           "type": "number"
         },
         {
-          "default": "true when there are two series or more",
+          "defaultNote": "true when there are two series or more",
           "description": "Shows the legend under the plot; on by default when there are two series or more.",
           "name": "showLegend",
           "required": false,

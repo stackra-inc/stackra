@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "9efc98c222789cec",
+    "hash": "51e74ee99e205ceb",
     "heroDoc": "vendor/heroui/native/dialog.json",
     "propsFiles": [
       "ui/src/native/modal/modal-close.props.ts",
@@ -15,7 +15,7 @@
     {
       "events": [
         {
-          "default": "Mod+Enter",
+          "defaultNote": "Mod+Enter",
           "description": "The modal's primary action, run by `confirmShortcut` (Mod+Enter by default) while this is the topmost overlay, so\na person confirms without reaching for the mouse. Page shortcuts pause while any modal is open (ADR 0508).",
           "name": "onConfirm",
           "required": false,
@@ -472,7 +472,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "2: the page keeps its own `h1`, and the overlay's title is a section of it",
+          "default": "2",
           "description": "The title's level in the outline, 1 to 6. Defaults to 2: the page keeps its own `h1`, and the overlay's title is a\nsection of it. React Native has no heading level, so native accepts and ignores it.",
           "name": "level",
           "required": false,
@@ -653,6 +653,18 @@
           "type": "ViewPropsIOS"
         }
       ]
+    },
+    {
+      "name": "Modal.Header",
+      "props": []
+    },
+    {
+      "name": "Modal.Body",
+      "props": []
+    },
+    {
+      "name": "Modal.Footer",
+      "props": []
     }
   ],
   "platform": "native"

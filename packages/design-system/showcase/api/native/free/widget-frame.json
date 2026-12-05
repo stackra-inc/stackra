@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0fbbd0af29c222ac",
+    "hash": "d0456d3dbb04693b",
     "propsFiles": ["ui/src/native/widget-frame/widget-frame.props.ts"]
   },
   "importLine": "import { WidgetFrame } from \"@stackra/ui/native\";",
@@ -142,7 +142,7 @@
           "type": "WidgetData"
         },
         {
-          "default": "the title",
+          "defaultNote": "the title",
           "description": "The downloads' file name without its extension; the title by default.",
           "name": "fileName",
           "required": false,

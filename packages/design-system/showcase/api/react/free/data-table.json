@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "0c060fefe090c477",
+    "hash": "aa9e0a13cc5f30e3",
     "propsFiles": [
       "ui/src/react/data-table/collection-row-panel.props.ts",
       "ui/src/react/data-table/column-menu.props.ts",
@@ -16,7 +16,7 @@
     {
       "events": [
         {
-          "default": "the engine's refresh in server mode",
+          "defaultNote": "the engine's refresh in server mode",
           "description": "Called by the error state's retry button; defaults to the engine's refresh in server mode.",
           "name": "onRetry",
           "required": false,
@@ -132,7 +132,7 @@
           "type": "ReactNode"
         },
         {
-          "default": "the engine's",
+          "defaultNote": "the engine's",
           "description": "The thrown value of a failed fetch; defaults to the engine's. Given, the table shows an `ErrorState`.",
           "name": "error",
           "required": false,
@@ -148,7 +148,7 @@
           "type": "\"unauthenticated\" | \"forbidden\" | \"not-found\" | \"unexpected\""
         },
         {
-          "default": "outside production only",
+          "defaultNote": "outside production only",
           "description": "Whether the error's message is shown, as for `ErrorState`: by default outside production only, because a server\nmessage is an internal. An app whose error carries text written for the user sets it to true.",
           "name": "isMessageShown",
           "required": false,
@@ -156,7 +156,7 @@
           "type": "boolean"
         },
         {
-          "default": "the `ui` catalogue's word in the active locale",
+          "defaultNote": "the `ui` catalogue's word in the active locale",
           "description": "The text of the retry button. Defaults to the `ui` catalogue's word in the active locale.",
           "name": "retryLabel",
           "required": false,
@@ -172,7 +172,7 @@
           "type": "2 | 6 | 1 | 3 | 4 | 5"
         },
         {
-          "default": "the table's `label` and the word \"pagination\"",
+          "defaultNote": "the table's `label` and the word \"pagination\"",
           "description": "The spoken name of the pagination landmark. Defaults to the table's `label` and the word \"pagination\".",
           "name": "paginationLabel",
           "required": false,
@@ -180,7 +180,7 @@
           "type": "string"
         },
         {
-          "default": "the table's `label` and the word \"actions\"",
+          "defaultNote": "the table's `label` and the word \"actions\"",
           "description": "The spoken name of the bulk bar. Defaults to the table's `label` and the word \"actions\".",
           "name": "bulkActionsLabel",
           "required": false,
@@ -282,7 +282,7 @@
           "type": "boolean"
         },
         {
-          "default": "a row's right-click (or Shift+F10) opens its actions",
+          "defaultNote": "a row's right-click (or Shift+F10) opens its actions",
           "description": "False to leave the browser's own menu on a right-click; by default a row's right-click (or Shift+F10) opens its actions.",
           "name": "hasContextMenu",
           "required": false,
@@ -379,7 +379,7 @@
           "type": "CollectionController<TItem>"
         },
         {
-          "default": "the `ui` catalogue's \"Columns\"",
+          "defaultNote": "the `ui` catalogue's \"Columns\"",
           "description": "The trigger's text and the editor's name. Defaults to the `ui` catalogue's \"Columns\".",
           "name": "label",
           "required": false,
@@ -415,7 +415,7 @@
           "type": "CollectionController<TItem>"
         },
         {
-          "default": "the `ui` catalogue's \"Views\"",
+          "defaultNote": "the `ui` catalogue's \"Views\"",
           "description": "The component's name, for example \"Order views\". Defaults to the `ui` catalogue's \"Views\".",
           "name": "label",
           "required": false,

@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "69d41a4c71186f04",
+    "hash": "7d0d20926f6401c4",
     "propsFiles": ["ui/src/react/back-to-top/back-to-top.props.ts"]
   },
   "importLine": "import { BackToTop } from \"@stackra/ui/react\";",
@@ -18,7 +18,7 @@
           "type": "number"
         },
         {
-          "default": "the catalogue's \"Back to top\"",
+          "defaultNote": "the catalogue's \"Back to top\"",
           "description": "The button's accessible name. Defaults to the catalogue's \"Back to top\".",
           "name": "label",
           "required": false,

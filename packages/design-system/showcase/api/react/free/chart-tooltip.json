@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "18f4bbeba78b510f",
+    "hash": "2929001561ac1227",
     "propsFiles": ["ui/src/react/chart-tooltip/chart-tooltip.props.ts"]
   },
   "importLine": "import { ChartTooltip } from \"@stackra/ui/react\";",
@@ -31,7 +31,7 @@
           "type": "unknown"
         },
         {
-          "default": "the locale's number format",
+          "defaultNote": "the locale's number format",
           "description": "Writes a value; the locale's number format by default.",
           "name": "formatValue",
           "required": false,
