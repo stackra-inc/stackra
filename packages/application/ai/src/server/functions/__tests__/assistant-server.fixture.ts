@@ -113,6 +113,21 @@ const generatedText = (value: string) => ({
   warnings: [],
 });
 
+/** A settled (generate) model step that calls `legal_letter_send`. */
+const generatedCall = (toolCallId: string, input: object = { to: "client" }) => ({
+  content: [
+    {
+      type: "tool-call" as const,
+      toolCallId,
+      toolName: "legal_letter_send",
+      input: JSON.stringify(input),
+    },
+  ],
+  finishReason: { unified: "tool-calls" as const, raw: undefined },
+  usage,
+  warnings: [],
+});
+
 /** The clock of every test. */
 class FixedClock extends Clock {
   /** The time; tests move it. */
@@ -285,6 +300,7 @@ export const kit = Object.freeze({
   streamedText,
   streamedCall,
   generatedText,
+  generatedCall,
   FixedClock,
   Dispatcher,
   FakeSocket,

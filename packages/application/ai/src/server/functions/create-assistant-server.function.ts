@@ -6,7 +6,9 @@
  *          `seq`, then runs each `send` as an `AgentRuntime.stream` and encodes its UI message chunks into the thread's
  *          envelope (store, then broadcast, one `seq` per thread across runs), ending each run with a `state`.
  *          Every write is rate limited and size capped; `stop` aborts the running answer; a repeated `clientId` is
- *          dropped; one run at a time per thread (`busy`).
+ *          dropped; one run at a time per thread (`busy`). A run that parks on an approval ends with its bound
+ *          decision in the `state`; a `decide` (or `decide` from another press source) goes through the decision
+ *          service, and an accepted press resumes the run with `AgentRuntime.resume`.
  * Boundary: no second turn loop: the runtime streams, parks and stores (ADR 0538 decision 28). The entry is light: it
  *           imports no `database`, `model` or `ui`. A thread is a conversation: its id is the conversation id, its
  *           owner the conversation's principal. Nothing here logs message text, a ticket or a secret. Running runs,
@@ -18,6 +20,7 @@ import type { Actor } from "@stackra/contracts";
 import { Enum } from "@stackra/contracts";
 
 import { RunStatus } from "#contracts/enums/run-status.enum";
+import type { AgentReply } from "#core/types/agent-reply.type";
 import { ASSISTANT_CLIENT_MESSAGE_SCHEMA } from "#contracts/wire/assistant-client-message-schema.constant";
 import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
 import type { AssistantEnvelope } from "#contracts/wire/assistant-envelope.type";
@@ -25,16 +28,21 @@ import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 import type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
 import { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
 import { askLimitStep } from "#server/functions/ask-limit-step.function";
+import { createDecisionService } from "#server/functions/create-decision-service.function";
 import { createThreadHub } from "#server/functions/create-thread-hub.function";
 import { createTicketSigner } from "#server/functions/create-ticket-signer.function";
 import { encodeRun } from "#server/functions/encode-run.function";
 import { historyOf } from "#server/functions/history-of.function";
+import { replyChunks } from "#server/functions/reply-chunks.function";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
 import type { AssistantConnection } from "#server/types/assistant-connection.type";
 import type { AssistantHandshake } from "#server/types/assistant-handshake.type";
 import type { AssistantServer } from "#server/types/assistant-server.type";
 import type { AssistantServerOptions } from "#server/types/assistant-server-options.type";
 import type { AssistantSocket } from "#server/types/assistant-socket.type";
+import type { ChunkStep } from "#server/types/chunk-step.type";
+import type { DecisionOutcome } from "#server/types/decision-outcome.type";
+import type { DecisionPress } from "#server/types/decision-press.type";
 
 /** A message the server answers once the thread is open. */
 type ThreadMessage = Exclude<AssistantClientMessage, { type: "hello" }>;
@@ -175,6 +183,13 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     string,
     { readonly connection: AssistantConnection; readonly caller: AssistantCaller }
   >();
+  const decisionService = createDecisionService({
+    runs: options.runs,
+    conversations,
+    clock,
+    config: config.server,
+    policy: options.decisions,
+  });
   const loopAgent = { ...agent, maxSteps: Math.min(agent.maxSteps, config.server.models.maxSteps) };
 
   /** Takes one token from each bucket that applies; false when one is empty. */
@@ -303,18 +318,50 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       deliver(session, each);
   };
 
+  /** The encoder steps of one run of the thread. */
+  const stepsFor = (threadId: string): ChunkStep[] => {
+    let openAsks = asked.get(threadId);
+    if (openAsks === undefined) {
+      openAsks = new Set();
+      asked.set(threadId, openAsks);
+    }
+    return [askLimitStep(config.server.tools.askUser, openAsks)];
+  };
+
+  /** Marks the thread busy before any await, so a second write right behind this one is refused. */
+  const begin = (threadId: string): ActiveRun => {
+    const run: ActiveRun = {
+      controller: new AbortController(),
+      firstSeq: Number.POSITIVE_INFINITY,
+    };
+    active.set(threadId, run);
+    return run;
+  };
+
+  /** Publishes the run's closing `state`: its status and, when it parked, its bound decision. */
+  const settle = async (threadId: string, runId: string, reply: Promise<AgentReply>) => {
+    const settled = await reply.then(
+      (value) => value,
+      () => undefined,
+    );
+    const status = settled?.status ?? (await options.runs.get(runId))?.status ?? RunStatus.Failed;
+    const stored = settled?.pending === undefined ? undefined : await options.runs.get(runId);
+    const decisions =
+      settled?.pending === undefined || stored === undefined
+        ? []
+        : [await decisionService.issue(stored, settled.pending)];
+    await hub.publish(threadId, { type: "state", state: { runId, status, decisions } });
+  };
+
   /** Runs one turn of the thread for `caller` and encodes it; the run's `state` closes it. */
   const runTurn = async (
-    session: Session,
+    session: Session | undefined,
     caller: AssistantCaller,
     threadId: string,
     text: string,
     ref: string,
   ): Promise<void> => {
-    const controller = new AbortController();
-    // Marked busy before the first await, so a second `send` right behind this one is refused.
-    const run: ActiveRun = { controller, firstSeq: Number.POSITIVE_INFINITY };
-    active.set(threadId, run);
+    const run = begin(threadId);
     try {
       run.firstSeq = (await threads.head(threadId)) + 1;
       let stream;
@@ -324,32 +371,70 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
           conversationId: threadId,
           ...(caller.scope === undefined ? {} : { scope: caller.scope }),
           ...(caller.locale === undefined ? {} : { locale: caller.locale }),
-          abortSignal: controller.signal,
+          abortSignal: run.controller.signal,
         });
       } catch {
         // A prompt refused before any run opened (a guardrail block): nothing was stored or streamed.
-        refuse(session, AssistantRefusal.InvalidMessage, ref);
+        if (session !== undefined) refuse(session, AssistantRefusal.InvalidMessage, ref);
         return;
       }
       const { runId } = stream;
-      let openAsks = asked.get(threadId);
-      if (openAsks === undefined) {
-        openAsks = new Set();
-        asked.set(threadId, openAsks);
-      }
-      await encodeRun(
-        stream.uiStream,
-        [askLimitStep(config.server.tools.askUser, openAsks)],
-        (chunk) => hub.publish(threadId, { type: "chunk", runId, chunk }),
+      await encodeRun(stream.uiStream, stepsFor(threadId), (chunk) =>
+        hub.publish(threadId, { type: "chunk", runId, chunk }),
       );
-      const status = await stream.reply.then(
-        (reply) => reply.status,
-        async () => (await options.runs.get(runId))?.status ?? RunStatus.Failed,
-      );
-      await hub.publish(threadId, { type: "state", state: { runId, status, decisions: [] } });
+      await settle(threadId, runId, stream.reply);
     } finally {
       active.delete(threadId);
     }
+  };
+
+  /**
+   * Resumes the run an accepted press names: `AgentRuntime.resume` (whose gate re-checks the approval), its settled
+   * answer encoded as one text part, then its `state`; a `change` then runs its edit request as the next turn.
+   */
+  const resumeRun = async (
+    outcome: Extract<DecisionOutcome, { ok: true }>,
+    token: string,
+    locale: string | undefined,
+  ): Promise<void> => {
+    const { threadId, runId } = outcome;
+    const run = begin(threadId);
+    let asker: AssistantCaller | undefined;
+    try {
+      run.firstSeq = (await threads.head(threadId)) + 1;
+      const stored = await options.runs.get(runId);
+      if (stored !== undefined)
+        asker = {
+          actor: stored.actor,
+          ...(stored.scope === undefined ? {} : { scope: stored.scope }),
+        };
+      const reply = runtime.resume(
+        runId,
+        { approvalId: token, granted: outcome.granted },
+        run.controller.signal,
+        locale,
+      );
+      const text = await reply.then(
+        (value) => value.text,
+        () => "",
+      );
+      await encodeRun(replyChunks(runId, text), stepsFor(threadId), (chunk) =>
+        hub.publish(threadId, { type: "chunk", runId, chunk }),
+      );
+      await settle(threadId, runId, reply);
+    } finally {
+      active.delete(threadId);
+    }
+    if (outcome.change !== undefined && asker !== undefined)
+      await runTurn(undefined, { ...asker, locale }, threadId, outcome.change, token);
+  };
+
+  /** Checks one press and, when accepted, resumes its run; the refusal code otherwise. */
+  const decide = async (press: DecisionPress): Promise<AssistantRefusal | undefined> => {
+    const outcome = await decisionService.press(press);
+    if (!outcome.ok) return outcome.code;
+    void resumeRun(outcome, press.token, press.presser.locale);
+    return undefined;
   };
 
   const onThreadMessage = async (session: Session, message: ThreadMessage): Promise<void> => {
@@ -388,8 +473,15 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       void runTurn(session, caller, threadId, text, message.askId);
       return;
     }
-    // A decision before the decision service is bound has nothing to resolve.
-    refuse(session, AssistantRefusal.InvalidMessage, ref);
+    if (active.has(threadId)) return refuse(session, AssistantRefusal.Busy, ref);
+    const code = await decide({
+      token: message.token,
+      decision: message.decision,
+      ...(message.note === undefined ? {} : { note: message.note }),
+      presser: caller,
+      source: "in_app",
+    });
+    if (code !== undefined) refuse(session, code, ref);
   };
 
   const connect = (
@@ -534,6 +626,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
 
   return {
     accept: (socket, handshake) => connect(socket, handshake),
+    decide,
     sse: (request, handshake) =>
       request.method === "POST" ? ssePost(request, handshake) : sseStream(request, handshake),
     async mintTicket(caller, threadId) {
