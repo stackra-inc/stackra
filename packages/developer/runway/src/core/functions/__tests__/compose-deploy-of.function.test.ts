@@ -66,10 +66,16 @@ describe("composeDeployOf", () => {
       ...INPUT,
       replicas: 0,
       facts: withoutScheduler,
-      memberSecrets: ["STACKRA_AUTH_SIGNING_KEY", "STACKRA_DB_ADMIN_PASSWORD", "NODE_OPTIONS"],
+      memberSecrets: [
+        "STACKRA_AUTH_SIGNING_KEY",
+        "STACKRA_DB_ADMIN_PASSWORD",
+        "NODE_OPTIONS",
+        "STACKRA_QUEUE_WORKER",
+      ],
     });
     expect(plan.document).toBeUndefined();
     expect(plan.issues.map((issue) => issue.code)).toEqual([
+      "compose_secret_reserved",
       "compose_secret_reserved",
       "compose_secret_reserved",
       "compose_scheduler_missing",
@@ -107,6 +113,7 @@ describe("composeDeployOf", () => {
       STACKRA_DB_APP_PASSWORD: "${STACKRA_DB_APP_PASSWORD}",
       STACKRA_AUTH_SIGNING_KEY: "${STACKRA_AUTH_SIGNING_KEY}",
       STACKRA_SCHEDULER: "in-process",
+      STACKRA_QUEUE_WORKER: "in-process",
     });
   });
 

@@ -21,6 +21,7 @@ describe("@stackra/queue", () => {
       "BrokerConfig",
       "BrokerConfig$",
       "BrokerOptions",
+      "IN_PROCESS_QUEUE_WORKER",
       "JOB_BACKOFF",
       "JobClaimNotLoadedError",
       "JobIsolationMissingError",
@@ -44,6 +45,7 @@ describe("@stackra/queue", () => {
       "queues",
       "registerBrokerTopics",
       "registerJobs",
+      "startInProcessQueueWorker",
     ]);
   });
 
