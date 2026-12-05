@@ -21,6 +21,11 @@
  *          so the app role gets USAGE on the migration role's schemas, each table privilege it still holds (a revoke of
  *          UPDATE on an append-only table holds), its sequences, and EXECUTE on the system-access role's functions
  *          (found by the real two-service app, STA-3273).
+ *          Round 6 (STA-3273): a file at or below the applied version with no history row is refused, never recorded
+ *          unrun (a database another runner migrated is adopted only with `STACKRA_MIGRATE_ADOPT=1`); and after the
+ *          files, the queued jobs that carry no member namespace move into the one member's namespace
+ *          (`<member>:<queue>`, the namespace Runway gives each member's process), or the run is refused while any
+ *          is left when several members share the database.
  * Boundary: a text constant; the exporter writes it, nothing in gen runs it. The script reads only the build facts and
  *           the migration files beside it, connects with the standard libpq variables (`PGHOST`, `PGPORT`, `PGUSER`,
  *           `PGPASSWORD`; the database is each fact's name) and prints names, never a value. It is the self-hosted
@@ -38,7 +43,9 @@ export const BUILD_MIGRATOR_SOURCE = `/**
  *          stackra db migrate: schema_migrations(version, dirty) and schema_migrations_history. Runway's Compose file
  *          runs it once as the migration role (node stackra-migrate.mjs).
  * Boundary: connects with PGHOST, PGPORT, PGUSER and PGPASSWORD; prints names only, never a value. Refuses a dirty
- *           version and an applied file whose checksum changed; stops at the first file that fails.
+ *           version, an applied file whose checksum changed, a file at or below the applied version that never ran
+ *           (unless STACKRA_MIGRATE_ADOPT=1 adopts a database with no history), and queued jobs with no member
+ *           namespace on a database several members share; stops at the first file that fails.
  */
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -67,6 +74,12 @@ const LOCK_KEY = 4191640377;
 
 /** The app role, left read-only on the bookkeeping tables. */
 const APP_ROLE = process.env.STACKRA_DB_APP_ROLE;
+
+/**
+ * Set to 1 once, to adopt a database another runner migrated (the engine's own runner keeps no history): every file at or
+ * below its applied version is then recorded as applied. Without it such a file is refused, never recorded unrun.
+ */
+const ADOPT = process.env.STACKRA_MIGRATE_ADOPT === "1";
 
 /** The facts the exporter wrote beside this script. */
 const facts = JSON.parse(readFileSync(join(here, "stackra-build.json"), "utf8"));
@@ -142,6 +155,47 @@ async function mirrorRights(client) {
   );
 }
 
+/**
+ * Moves the queued jobs of a database that carry no member namespace into the one member's namespace (STA-3273,
+ * round 6): Runway's Compose target runs one process per member, each storing and reserving \`<member>:<queue>\`, so
+ * a job stored before that (or by a single-image run) would never be reserved again. With one member on the database
+ * each such job (any status) gets \`<member>:\` on its queue and unique key, in one transaction; the table forces
+ * row-level security, so the owner lifts the force for that transaction only and puts it back. With several members on
+ * one database the owner of a job cannot be told, so the run is refused while any is left, naming the count.
+ */
+async function namespaceQueuedJobs(client, database, members) {
+  const table = (await client.query("SELECT to_regclass('queue.jobs') AS t")).rows[0]?.t;
+  if (!table) return;
+  await client.query("BEGIN");
+  try {
+    const forced = (
+      await client.query("SELECT relforcerowsecurity AS f FROM pg_class WHERE oid = 'queue.jobs'::regclass")
+    ).rows[0]?.f;
+    if (forced) await client.query("ALTER TABLE queue.jobs NO FORCE ROW LEVEL SECURITY");
+    const bare = Number(
+      (await client.query("SELECT count(*) AS n FROM queue.jobs WHERE strpos(queue, ':') = 0")).rows[0]?.n ?? 0,
+    );
+    if (bare > 0 && members.length !== 1)
+      throw new Error(
+        database.name + ": " + bare + " queued jobs carry no member namespace and " + members.join(", ") +
+          " share this database, so their owner cannot be told: prefix each queue and unique key with its member" +
+          " (<member>:<queue>) as the Postgres superuser, then run up again",
+      );
+    if (bare > 0)
+      await client.query(
+        "UPDATE queue.jobs SET queue = $1 || queue, unique_key = CASE WHEN unique_key IS NULL THEN NULL " +
+          "ELSE $1 || unique_key END WHERE strpos(queue, ':') = 0",
+        [members[0] + ":"],
+      );
+    if (forced) await client.query("ALTER TABLE queue.jobs FORCE ROW LEVEL SECURITY");
+    await client.query("COMMIT");
+    if (bare > 0) console.log("[migrate] " + database.name + ": moved " + bare + " queued jobs to " + members[0] + ":");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+}
+
 /** Applies one database's pending files under the advisory lock. */
 async function migrate(database) {
   const files = filesOf(join(here, database.migrations ?? ""));
@@ -177,9 +231,17 @@ async function migrate(database) {
           "ON CONFLICT (version) DO UPDATE SET name = excluded.name, checksum = excluded.checksum, applied_at = now()",
         [file.version, file.name, file.checksum],
       );
+    // A database another runner migrated has no history; it is adopted only when asked (STACKRA_MIGRATE_ADOPT=1).
+    const adopting = ADOPT && recorded.size === 0;
     for (const file of files.filter((candidate) => candidate.version <= current)) {
       const checksum = recorded.get(file.version);
-      if (checksum === undefined) await record(file);
+      if (checksum === undefined && adopting) await record(file);
+      else if (checksum === undefined)
+        throw new Error(
+          database.name + ": " + file.name + " is at or below the applied version " + current +
+            " and was never applied, so it would never run: number it above " + current +
+            " (or set STACKRA_MIGRATE_ADOPT=1 once to adopt a database another runner migrated)",
+        );
       else if (checksum !== file.checksum && checksum !== file.legacyChecksum)
         throw new Error(database.name + ": " + file.name + " was edited after it was applied; add a new file instead");
     }
@@ -219,6 +281,11 @@ async function migrate(database) {
           "REVOKE ALL ON " + table + " FROM " + ident(APP_ROLE) + "; GRANT SELECT ON " + table + " TO " + ident(APP_ROLE),
         );
     }
+    await namespaceQueuedJobs(
+      client,
+      database,
+      [...new Set(facts.databases.filter((other) => other.name === database.name).map((other) => other.service))],
+    );
     console.log("[migrate] " + database.name + ": " + count + " applied, " + (files.length - count) + " already applied");
   } finally {
     await client.end();
@@ -226,7 +293,12 @@ async function migrate(database) {
 }
 
 try {
-  for (const database of facts.databases) await migrate(database);
+  const seen = new Set();
+  for (const database of facts.databases) {
+    if (seen.has(database.name)) continue;
+    seen.add(database.name);
+    await migrate(database);
+  }
   console.log("[migrate] done");
 } catch (error) {
   console.error("[migrate] refused: " + error.message);
