@@ -10,10 +10,10 @@
  *          registered cron (`crons: true`, the bug the re-review found) would push the other member's cron too, and
  *          the test shows that it does, so the scoping is what keeps each run single.
  * Boundary: integration tier (`.int`): runs only where `TESTBED_POSTGRES_HOST` names a Postgres and is skipped elsewhere.
- *           Two fresh databases (`ownerPostgres`), plus the locking package's `lock_tokens` table made here as its
- *           migration makes it. The scheduler runs as the superuser (row security is the isolation test's subject,
- *           not this one's). The queue store is the memory driver, one per member, so the jobs a tick pushes are the
- *           jobs the worker runs; the exactly-once part under test is the schedule store's fire records and the lock.
+ *           Two fresh databases (`ownerPostgres`), each with the locking package's `lock_tokens` table and the queue
+ *           package's `queue.jobs` store made from their exported migrations. The scheduler runs as the superuser
+ *           (row security is the isolation test's subject, not this one's). Each member's ticks push into its own
+ *           Postgres queue (`PostgresQueueDriver`), and its worker runs what is there.
  * Runtime: node (vitest)
  * Governing contract: ADR 0148 (decisions 4 and 5); ADR 0149 (Postgres locks); ADR 0182 (integration tier); the
  *                     2026-12-04 loop 1 plan, step 10, item A3.
@@ -24,11 +24,18 @@ import { AccessControl, RateLimitStore } from "@stackra/actions/contracts";
 import { buildConfig } from "@stackra/config";
 import { type AnyClass, type Container, Driver } from "@stackra/container";
 import { ActorKind, Clock, Logger } from "@stackra/contracts";
+import { compileMigration, Database } from "@stackra/database";
 import { PostgresDatabaseDriver } from "@stackra/database/node";
 import { Locks } from "@stackra/locking";
-import { PostgresLockDriver } from "@stackra/locking/node";
-import { MemoryQueueDriver, QueueService, registerJobs } from "@stackra/queue";
-import { QueueWorkerService } from "@stackra/queue/node";
+import { CreateLockTokensMigration, PostgresLockDriver } from "@stackra/locking/node";
+import { QueueService, registerJobs } from "@stackra/queue";
+import {
+  AddJobFairnessMigration,
+  ContractQueueTenancyMigration,
+  CreateJobsMigration,
+  PostgresQueueDriver,
+  QueueWorkerService,
+} from "@stackra/queue/node";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
 
 import { SchedulerConfig } from "#config/scheduler.config";
@@ -136,7 +143,7 @@ const settle = (): Promise<void> =>
 interface Member {
   readonly name: string;
   readonly postgres: OwnerPostgres;
-  readonly jobs: MemoryQueueDriver;
+  readonly jobs: PostgresQueueDriver;
   readonly keys: readonly string[];
   readonly connections: PostgresDatabaseDriver[];
 }
@@ -150,11 +157,17 @@ describe.skipIf(HOST === undefined)("the in-process scheduler on Postgres", () =
       ["billing", [BILLING_KEY]],
     ] as const) {
       const postgres = await ownerPostgres();
-      // raw-sql: the locking package's table, as its 0001 migration makes it, for the Postgres lock driver
-      await postgres.database
-        .em()
-        .execute(
-          "create schema if not exists locking; create table if not exists locking.lock_tokens (lock_key text primary key, leased_at timestamptz not null)",
+      // The lock table and the queue store, from the packages' own migrations, as gen compiles them.
+      await postgres.apply(
+        compileMigration(CreateLockTokensMigration, { schema: "locking", createsSchema: true }),
+      );
+      for (const [index, migration] of [
+        CreateJobsMigration,
+        AddJobFairnessMigration,
+        ContractQueueTenancyMigration,
+      ].entries())
+        await postgres.apply(
+          compileMigration(migration, { schema: "queue", createsSchema: index === 0 }),
         );
       const [row] = (await postgres.database.em().execute("select current_database() as name")) as {
         name: string;
@@ -168,7 +181,13 @@ describe.skipIf(HOST === undefined)("the in-process scheduler on Postgres", () =
           }),
         ),
       );
-      members.push({ name, postgres, jobs: new MemoryQueueDriver(), keys, connections });
+      members.push({
+        name,
+        postgres,
+        jobs: new PostgresQueueDriver(postgres.database),
+        keys,
+        connections,
+      });
     }
   }, 120_000);
 
@@ -191,8 +210,9 @@ describe.skipIf(HOST === undefined)("the in-process scheduler on Postgres", () =
     const loops: { readonly done: Promise<void>; ticked: number }[] = [];
     for (const member of members)
       for (const connection of member.connections) {
+        // The replica's one connection serves its lock, its schedule store and its queue, as one container's does.
         const service = new SchedulerService(
-          new QueueService(member.jobs, clock),
+          new QueueService(new PostgresQueueDriver(connection), clock),
           new Locks(new PostgresLockDriver(connection), clock),
           new PostgresScheduleDriver(connection),
           new MemoryCronScopesDriver(),
@@ -234,16 +254,14 @@ describe.skipIf(HOST === undefined)("the in-process scheduler on Postgres", () =
     await Promise.all(loops.map((loop) => loop.done));
     const counts: Record<string, Record<string, number>> = {};
     for (const member of members) {
-      const byKey: Record<string, number> = {};
-      for (;;) {
-        // oxlint-disable-next-line no-await-in-loop -- reserves one job after another until none is left
-        const claim = await member.jobs.reserve(undefined, new Date(Date.UTC(2027, 0, 1)));
-        if (claim === undefined) break;
-        // oxlint-disable-next-line no-await-in-loop -- see above
-        const job = await member.jobs.load(claim.id);
-        if (job !== undefined) byKey[job.key] = (byKey[job.key] ?? 0) + 1;
-      }
-      counts[member.name] = byKey;
+      // raw-sql: a check of what the ticks stored in the member's queue, as the superuser
+      const rows = (await member.postgres.database
+        .em()
+        .execute("select job_key, count(*)::int as n from queue.jobs group by job_key")) as {
+        job_key: string;
+        n: number;
+      }[];
+      counts[member.name] = Object.fromEntries(rows.map((row) => [row.job_key, row.n]));
     }
     return counts;
   }
@@ -253,23 +271,12 @@ describe.skipIf(HOST === undefined)("the in-process scheduler on Postgres", () =
       catalogue: { [CATALOGUE_KEY]: 3 },
       billing: { [BILLING_KEY]: 3 },
     });
-    // The worker over each member's queue runs what the ticks pushed: here, one more minute's runs pushed and drained.
+    // Each member's worker runs what its ticks stored in Postgres, each job once; a completed job leaves the table.
     ran["catalogue"] = 0;
     ran["billing"] = 0;
     const clock = new SharedClock();
     clock.at = START + 4 * 60_000;
     for (const member of members) {
-      const service = new SchedulerService(
-        new QueueService(member.jobs, clock),
-        new Locks(new PostgresLockDriver(member.connections[0] as PostgresDatabaseDriver), clock),
-        new PostgresScheduleDriver(member.connections[0] as PostgresDatabaseDriver),
-        new MemoryCronScopesDriver(),
-        clock,
-        buildConfig(SchedulerConfig, { values: {} }),
-        new SilentLogger(),
-        EMPTY,
-      );
-      await service.tick(undefined, { crons: member.keys });
       const worker = new QueueWorkerService(member.jobs, clock);
       worker.connect(
         resolverOf([
@@ -277,11 +284,19 @@ describe.skipIf(HOST === undefined)("the in-process scheduler on Postgres", () =
           [CatalogueTickAction, new CatalogueTickAction()],
           [BillingTickAction, new BillingTickAction()],
           [RateLimitStore, new MemoryRateLimitStoreDriver()],
+          [Database, member.postgres.database],
         ]),
       );
       await worker.drain();
     }
-    expect(ran).toEqual({ catalogue: 1, billing: 1 });
+    expect(ran).toEqual({ catalogue: 3, billing: 3 });
+    for (const member of members) {
+      // raw-sql: the check that every job left the queue once it ran
+      const [left] = (await member.postgres.database
+        .em()
+        .execute("select count(*)::int as n from queue.jobs")) as { n: number }[];
+      expect(left?.n).toBe(0);
+    }
   });
 
   it("would push every cron once per member if each member ticked the whole registry (the re-review's R-H1)", async () => {

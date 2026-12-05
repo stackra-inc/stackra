@@ -12,6 +12,10 @@ import * as node from "#node/index";
 
 describe("@stackra/locking/node", () => {
   it("exports exactly its values", () => {
-    expect(Object.keys(node).sort()).toEqual(["PostgresLockDriver", "ValkeyLockDriver"]);
+    expect(Object.keys(node).sort()).toEqual([
+      "CreateLockTokensMigration",
+      "PostgresLockDriver",
+      "ValkeyLockDriver",
+    ]);
   });
 });
