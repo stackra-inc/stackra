@@ -2,13 +2,13 @@
  * Stackra file contract:
  * Purpose: `getLocalPrompt(knowledge, name, args)`, the local MCP's `prompts/get`: the recipe of `add-feature`,
  *          `fix-gen-drift` or `explain-refusal` as user messages, filled from this repository (its members, the
- *          members that declare a refusal code, the skills that apply) and with the manifest or skill it needs
- *          attached as an embedded resource. Every recipe ends with `finishSteps`: `stackra gen --check` and the tests.
+ *          members that declare a refusal code, gen's catalogue entry for a gen refusal code, the skills that apply)
+ *          and with the manifest or skill it needs attached as an embedded resource. Every recipe ends with `finishSteps`: `stackra gen --check` and the tests.
  * Boundary: reads the manifests under the root; never writes and never runs a command: the recipe tells the assistant
  *           which tool to call. Arguments are checked by the prompt's zod object first; an unknown prompt or an
  *           invalid argument answers invalid params (-32602).
  * Runtime: node
- * Governing contract: ADR 0282 (decisions 5, 6 and 7); STA-2919.
+ * Governing contract: ADR 0282 (decisions 5, 6 and 7); STA-2919; STA-3294 question 8 (the refusal catalogue).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import type { SkillDocument } from "@stackra/skills";
@@ -166,10 +166,20 @@ const explainRefusal = (
       .map((error) => ({ member: manifest.member, package: manifest.package, ...error })),
   );
   const message = input.message?.trim();
+  // A code of gen's published catalogue (STA-3294) is a `stackra gen` finding; its cause and fix are quoted as written.
+  const catalogued = (knowledge.refusals ?? []).find((row) => row.code === input.code);
   const recipe = [
     `Explain the refusal \`${input.code}\` and fix its cause.`,
     "",
     ...(message ? ["It came with:", "", quoted(message), ""] : []),
+    ...(catalogued
+      ? [
+          "It is a `stackra gen` finding; gen's published refusal catalogue says:",
+          "",
+          quoted(JSON.stringify(catalogued, null, 2)),
+          "",
+        ]
+      : []),
     ...(declared.length > 0
       ? [
           "These committed manifests declare it:",

@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/mcp until `stackra gen` writes the entry barrels
  *          (STA-339): what `@stackra/cli` wires to `stackra mcp` (the local server), `stackra mcp sync` and
- *          `stackra agents check` (the `.mcp.json` render and drift check) and `stackra mcp exec` (the launcher).
+ *          `stackra agents check` (the `.mcp.json` render and drift check) and `stackra mcp exec` (the launcher), and
+ *          `LocalRefusal`, the row shape of gen's refusal catalogue the server takes (STA-3294).
  * Boundary: names each re-export and declares nothing. Node only: it reads files and starts processes. Imports `.`
  *           internals one way (ADR 0294 decision 15); exports none of `.`'s symbols. The stdio framing, the Encore
  *           client, the manifest reader and the default runner stay internal.
@@ -16,6 +17,7 @@ export { readMcpConfig } from "#node/functions/read-mcp-config.function";
 export { serveLocalMcp } from "#node/functions/serve-local-mcp.function";
 export { syncMcpConfig } from "#node/functions/sync-mcp-config.function";
 export type { CommandOutcome } from "#node/types/command-outcome.type";
+export type { LocalRefusal } from "#node/types/local-refusal.type";
 export type { LocalTool } from "#node/types/local-tool.type";
 export type { McpPeer } from "#node/types/mcp-peer.type";
 export type { ServeLocalMcpOptions } from "#node/types/serve-local-mcp-options.type";

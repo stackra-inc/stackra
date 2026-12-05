@@ -1,10 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `LOCAL_RESOURCE_TEMPLATES`, the local MCP's `resources/templates/list`: the URI templates of one member's
- *          manifest, one rule and one skill, so a client can read a member or document it already knows by name.
- * Boundary: data only; every URI a template expands to is read by `readLocalResource`.
+ *          manifest, one gen refusal code, one rule and one skill, so a client can read a member, a code or a document
+ *          it already knows by name.
+ * Boundary: data only; every URI a template expands to is read by `readLocalResource` (a refusal code only when the
+ *           host passed the catalogue in).
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); the MCP `ResourceTemplate` shape (RFC 6570 URI templates); STA-2919.
+ * Governing contract: ADR 0282 (decision 5); the MCP `ResourceTemplate` shape (RFC 6570 URI templates); STA-2919;
+ *                     STA-3294 question 8.
  */
 import { LOCAL_RESOURCE_URI } from "#node/constants/local-resource-uri.constant";
 
@@ -15,6 +18,14 @@ export const LOCAL_RESOURCE_TEMPLATES = [
     name: "manifest-of-member",
     title: "One member's manifest",
     description: "The committed stackra.manifest.json of one member, by member key.",
+    mimeType: "application/json",
+  },
+  {
+    uriTemplate: `${LOCAL_RESOURCE_URI.refusalOf}{code}`,
+    name: "refusal",
+    title: "One gen refusal code",
+    description:
+      "One code of gen's published refusal catalogue: summary, cause, fix, docs link, phase and severity.",
     mimeType: "application/json",
   },
   {

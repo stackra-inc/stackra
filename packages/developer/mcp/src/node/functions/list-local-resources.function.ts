@@ -1,8 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: `listLocalResources(knowledge)`, the local MCP's `resources/list`: `stackra://guidelines`,
- *          `stackra://manifest` and one `stackra://manifest/<member>` per committed manifest, then one
- *          `stackra://rules/<name>` per rule and one `stackra://skills/<name>` per skill of `@stackra/skills`.
+ *          `stackra://manifest` and one `stackra://manifest/<member>` per committed manifest, `stackra://refusals`
+ *          (gen's refusal catalogue, when the host passed it; one code is read through the `stackra://refusals/{code}`
+ *          template, not listed, so the list stays short), then one `stackra://rules/<name>` per rule and one
+ *          `stackra://skills/<name>` per skill of `@stackra/skills`.
  * Boundary: reads the manifests under the root on every call, so the list follows `stackra gen`; never writes. A
  *           manifest that cannot be read (not JSON, too large) leaves only its own member out here, so an agent still
  *           sees the others; `stackra://manifest` reports it when read. Rule and skill names are URI-encoded like
@@ -51,6 +53,19 @@ export function listLocalResources(knowledge: LocalKnowledge): LocalResource[] {
       name: `manifest/${manifest.member}`,
       title: `The ${manifest.member} manifest`,
       description: `The committed stackra.manifest.json of ${manifest.member} (${manifest.package}).`,
+      mimeType: "application/json",
+    });
+  }
+  // The catalogue is listed only when the host passed it in, so a listed URI always reads.
+  const refusals = knowledge.refusals ?? [];
+  if (refusals.length > 0) {
+    resources.push({
+      uri: LOCAL_RESOURCE_URI.refusals,
+      name: "refusals",
+      title: "Gen refusal codes",
+      description:
+        `Every code stackra gen can refuse or warn with (${refusals.length}), as JSON: summary, cause, fix, docs ` +
+        "link, phase and severity. Read one code through stackra://refusals/{code}.",
       mimeType: "application/json",
     });
   }

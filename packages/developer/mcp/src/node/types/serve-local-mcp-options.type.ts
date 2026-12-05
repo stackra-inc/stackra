@@ -1,16 +1,17 @@
 /**
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
- *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools and
- *          the agent documents its resources and prompts serve.
+ *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools, the
+ *          agent documents its resources and prompts serve, and gen's published refusal catalogue.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`).
+ * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`); STA-3294 question 8 (`refusals`).
  */
 import type { Readable, Writable } from "node:stream";
 
 import type { AgentDocument } from "@stackra/skills";
 
+import type { LocalRefusal } from "#node/types/local-refusal.type";
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
 import type { StackraRunner } from "#node/types/stackra-runner.type";
@@ -44,4 +45,11 @@ export type ServeLocalMcpOptions = {
    * open conventions `@stackra/skills` ships (`loadSkillSet()`), read on the first resource or prompt request.
    */
   readonly skills?: readonly AgentDocument[];
+
+  /**
+   * Gen's published refusal catalogue (`refusalDocument().refusals` of `@stackra/gen`), served offline by the
+   * `refusal_explain` tool and the `stackra://refusals` resources. `@stackra/cli` passes it, so this package needs no
+   * compiler dependency; without it the tool answers that the catalogue is not loaded and the resources are not listed.
+   */
+  readonly refusals?: readonly LocalRefusal[];
 };

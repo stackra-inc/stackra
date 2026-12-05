@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
- *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
- *          `validate` and `verify`) and every tool of the engine's local tools server, proxied as `runtime_<name>`
- *          (the engine's own name after the prefix); `resources/list`, `resources/templates/list` and
- *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
- *          `@stackra/skills`; and `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
+ *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads, `refusal_explain` on gen's
+ *          published refusal catalogue, and the CLI's `new`, `gen`, `validate` and `verify`) and every tool of the
+ *          engine's local tools server, proxied as `runtime_<name>` (the engine's own name after the prefix);
+ *          `resources/list`, `resources/templates/list` and `resources/read` with `stackra://guidelines`, the
+ *          manifests, the refusal catalogue (STA-3294) and the rules and skills of `@stackra/skills`; and
+ *          `prompts/list` and `prompts/get` with the `LOCAL_PROMPTS` recipes (STA-2919).
  *          Resolves when the client disconnects.
  * Boundary: every write runs through the given `StackraRunner`, the CLI's own commands and gates; this file writes
  *           nothing itself. Tool and prompt arguments are checked before anything runs; resources and prompts only
@@ -14,7 +15,8 @@
  *           separate deployment, not this server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
- *                     the engine's local tools); STA-2919 (resources and prompts).
+ *                     the engine's local tools); STA-2919 (resources and prompts); STA-3294 question 8 (the refusal
+ *                     catalogue, served as published).
  */
 import type { AgentDocument } from "@stackra/skills";
 import { loadSkillSet } from "@stackra/skills/node";
@@ -27,6 +29,7 @@ import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.con
 import { McpProtocolError } from "#node/errors/mcp-protocol.error";
 import { argumentsOf } from "#node/functions/arguments-of.function";
 import { connectMcp } from "#node/functions/connect-mcp.function";
+import { explainRefusal } from "#node/functions/explain-refusal.function";
 import { getLocalPrompt } from "#node/functions/get-local-prompt.function";
 import { listLocalResources } from "#node/functions/list-local-resources.function";
 import { openEncoreMcp } from "#node/functions/open-encore-mcp.function";
@@ -90,13 +93,15 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   // and the tools never pay for the read. `??=` assigns only after `loadSkillSet()` returns, so a load that throws
   // (an invalid shipped document) leaves `documents` unset and the next resource or prompt request tries again.
   let documents: readonly AgentDocument[] | undefined = options.skills;
+  // Gen's published refusal catalogue, as the host passed it in (the CLI passes `refusalDocument().refusals`).
+  const refusals = options.refusals ?? [];
   const toolNames: ReadonlySet<string> = new Set([
     ...Object.keys(LOCAL_TOOLS),
     ...commandTools.keys(),
   ]);
   const knowledge = (): LocalKnowledge => {
     documents ??= loadSkillSet();
-    return { root, documents, tools: toolNames };
+    return { root, documents, tools: toolNames, refusals };
   };
 
   const callTool = async (params: unknown): Promise<unknown> => {
@@ -144,6 +149,14 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
             }))
           : manifests;
         return textResult(JSON.stringify(body, null, 2));
+      }
+      case "refusal_explain": {
+        // Offline and read-only: answers from the catalogue in memory, never from a run or the network.
+        const { text, isError } = explainRefusal(
+          refusals,
+          argumentsOf(LOCAL_TOOLS.refusal_explain.input, args).code,
+        );
+        return textResult(text, isError);
       }
       case "new": {
         const input = argumentsOf(LOCAL_TOOLS.new.input, args);

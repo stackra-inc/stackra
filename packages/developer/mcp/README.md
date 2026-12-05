@@ -59,18 +59,21 @@ process.exitCode = await execWithSecrets(argv); // or { secretsDir: "/path/to/fi
 
 `serveLocalMcp` speaks MCP over stdio (newline-delimited JSON-RPC 2.0) and offers:
 
-| Tool        | Does                                                                     |
-| ----------- | ------------------------------------------------------------------------ |
-| `manifest`  | reads the committed `stackra.manifest.json` files, by member and section |
-| `new`       | `stackra new <kind> <name> [flags]`                                      |
-| `gen`       | `stackra gen` (`--check` with `check: true`)                             |
-| `validate`  | `stackra validate`                                                       |
-| `verify`    | `stackra verify`                                                         |
-| `runtime_*` | every tool of the engine's local tools server, proxied                   |
+| Tool              | Does                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `manifest`        | reads the committed `stackra.manifest.json` files, by member and section               |
+| `refusal_explain` | explains a gen refusal code from the published catalogue, or lists every code (no run) |
+| `new`             | `stackra new <kind> <name> [flags]`                                                    |
+| `gen`             | `stackra gen` (`--check` with `check: true`)                                           |
+| `validate`        | `stackra validate`                                                                     |
+| `verify`          | `stackra verify`                                                                       |
+| `runtime_*`       | every tool of the engine's local tools server, proxied                                 |
 
 A proxied tool is listed as `runtime_<name>` and forwarded to the engine's tools server as `<name>`; no other prefix
 is accepted. Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the
-CLI passes its command core, and the default spawns `stackra`.
+CLI passes its command core, and the default spawns `stackra`. `refusal_explain` runs nothing: it answers offline from
+gen's published refusal catalogue (STA-3294), which the CLI passes in as the `refusals` option (the rows of
+`@stackra/gen/refusals.json`); without that option it says the catalogue is not loaded.
 
 The engine's tools server starts in the service folder that holds the app file `stackra gen` wrote, and takes its app id
 from that file (an empty id is fine: the server then serves the app of its folder). Nothing is read from the runway
@@ -90,10 +93,12 @@ facts:
 | `stackra://guidelines`        | the always-on rules of `@stackra/skills` in full, what to read on request, how a change ends |
 | `stackra://manifest`          | every committed `stackra.manifest.json`, as one JSON array                                   |
 | `stackra://manifest/<member>` | one member's committed manifest                                                              |
+| `stackra://refusals`          | gen's refusal catalogue, as JSON (listed only when the `refusals` option is given)           |
+| `stackra://refusals/<code>`   | one gen refusal code: summary, cause, fix, docs link, phase and severity                     |
 | `stackra://rules/<name>`      | one rule of `@stackra/skills`                                                                |
 | `stackra://skills/<name>`     | one skill of `@stackra/skills`                                                               |
 
-`resources/templates/list` names the three per-item URIs. A URI it does not serve answers `-32002` (resource not
+`resources/templates/list` names the four per-item URIs. A URI it does not serve answers `-32002` (resource not
 found). Manifests are read on every request, so they follow `stackra gen`; the skill set is loaded on the first resource
 or prompt request (the `skills` option replaces it).
 
@@ -104,7 +109,7 @@ a `test` tool when the server has one, otherwise `verify`):
 | ----------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `add-feature`     | `feature` (required), `member`           | read the guidelines and skills, find the member (its manifest attached) or create one with `new`, write actions and tests |
 | `fix-gen-drift`   | `output`                                 | run or quote the check, regenerate a stale file, fix the source a refusal names, keep identities stable                   |
-| `explain-refusal` | `code` (required, snake_case), `message` | the members whose manifests declare the code (the `backend-errors` skill attached), which side is wrong, a test           |
+| `explain-refusal` | `code` (required, snake_case), `message` | gen's catalogue entry for a gen code, the members whose manifests declare it (`backend-errors` attached), the fix, a test |
 
 Both are layer 1 (ADR 0282 decision 6): the open documents and the committed manifests as written, and the open
 commands. Layer-2 playbooks stay with the hosted server (decision 7).

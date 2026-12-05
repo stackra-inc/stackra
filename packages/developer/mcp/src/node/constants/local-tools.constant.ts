@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
  * Purpose: `LOCAL_TOOLS`, the tools the local `stackra mcp` server offers besides the proxied Encore ones: `manifest`
- *          reads the committed manifests (actions, events, routes, permissions, settings), and `new`, `gen`,
- *          `validate` and `verify` run the CLI command of the same name, so a write passes the CLI's gates.
+ *          reads the committed manifests (actions, events, routes, permissions, settings), `refusal_explain` explains
+ *          a gen refusal code from the published catalogue (STA-3294), and `new`, `gen`, `validate` and `verify` run
+ *          the CLI command of the same name, so a write passes the CLI's gates.
  * Boundary: data only; each `input` is the zod schema that checks the call and, as JSON Schema, the tool's
  *           `inputSchema`. `serveLocalMcp` dispatches them.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5: local mode).
+ * Governing contract: ADR 0282 (decision 5: local mode); STA-3294 question 8 (the published refusal catalogue).
  */
 import { z } from "zod";
 
@@ -23,6 +24,19 @@ export const LOCAL_TOOLS = {
     input: z.strictObject({
       member: z.string().optional().describe("A member key, such as `commerce`"),
       section: z.string().optional().describe("A top-level manifest section, such as `actions`"),
+    }),
+  },
+  // Read-only and offline: it answers from the catalogue the CLI passes in, never from the network or a run.
+  refusal_explain: {
+    description:
+      "Explain a `stackra gen` refusal or warning code from the published catalogue: its summary, severity, phase, " +
+      "cause, fix and docs link. Without a code, list every code with its summary.",
+    readOnly: true,
+    input: z.strictObject({
+      code: z
+        .string()
+        .optional()
+        .describe("A snake_case code as gen prints it, such as `identity_collision`"),
     }),
   },
   new: {

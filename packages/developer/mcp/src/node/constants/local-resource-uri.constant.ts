@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: `LOCAL_RESOURCE_URI`, the `stackra://` URIs of the local MCP's resources: the guidelines, every manifest,
- *          and the prefixes of one member's manifest, one rule and one skill (the name follows the prefix).
+ *          gen's refusal catalogue, and the prefixes of one member's manifest, one refusal code, one rule and one
+ *          skill (the name follows the prefix).
  * Boundary: data only; `listLocalResources`, `readLocalResource` and the prompts share it, so a listed URI always
  *           reads.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); STA-2919.
+ * Governing contract: ADR 0282 (decision 5); STA-2919; STA-3294 question 8 (the refusal catalogue).
  */
 
 /** The local resource URIs and URI prefixes. */
@@ -16,6 +17,10 @@ export const LOCAL_RESOURCE_URI = {
   manifest: "stackra://manifest",
   /** One member's manifest: the prefix, then the URI-encoded member key. */
   manifestOf: "stackra://manifest/",
+  /** Gen's whole published refusal catalogue, as JSON. */
+  refusals: "stackra://refusals",
+  /** One refusal code: the prefix, then the code. */
+  refusalOf: "stackra://refusals/",
   /** One rule: the prefix, then its name. */
   rule: "stackra://rules/",
   /** One skill: the prefix, then its name. */

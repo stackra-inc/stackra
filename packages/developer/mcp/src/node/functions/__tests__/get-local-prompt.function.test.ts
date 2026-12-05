@@ -4,7 +4,8 @@
  *          tests; `add-feature` names the repository's members, attaches the chosen member's manifest and sends an
  *          unknown member to `new`; `fix-gen-drift` quotes the given output (tail kept, fence unbreakable) or runs the
  *          check first; `explain-refusal` names the members that declare the code, or the other places a code comes
- *          from, and attaches the errors skill; an unknown prompt, an unknown or missing argument and a malformed
+ *          from, quotes gen's catalogue entry for a gen refusal code (STA-3294), and attaches the errors skill;
+ *          an unknown prompt, an unknown or missing argument and a malformed
  *          code answer -32602; the size limits hold (`feature` whole up to 20 000 characters and refused above,
  *          `message` cut to its last 20 000, `code` at most 200, pasted text at most 100 000); a member key a manifest
  *          holds but the prompt pattern refuses is refused; the argument list follows the zod objects.
@@ -205,6 +206,32 @@ describe("getLocalPrompt", () => {
         }).messages,
       ),
     ).toEqual([]);
+  });
+
+  it("explain-refusal: quotes gen's catalogue entry for a gen refusal code", () => {
+    const row = {
+      code: "identity_collision",
+      summary: "Two declarations derive the same identity.",
+      cause: "Two classes resolve to one identity.",
+      fix: "Rename one of the classes.",
+      docs: "https://docs.stackra.figentra.com/build/refusals#identity_collision",
+      phase: "manifest",
+      severity: "refusal",
+    };
+    const recipe = recipeOf(
+      getLocalPrompt({ ...knowledge, refusals: [row] }, "explain-refusal", {
+        code: "identity_collision",
+      }).messages,
+    );
+    expect(recipe).toContain("gen's published refusal catalogue says:");
+    expect(recipe).toContain('"fix": "Rename one of the classes."');
+    expect(
+      recipeOf(
+        getLocalPrompt({ ...knowledge, refusals: [row] }, "explain-refusal", {
+          code: "order_not_payable",
+        }).messages,
+      ),
+    ).not.toContain("refusal catalogue");
   });
 
   it("holds the size limits of feature, message, code and pasted output", () => {

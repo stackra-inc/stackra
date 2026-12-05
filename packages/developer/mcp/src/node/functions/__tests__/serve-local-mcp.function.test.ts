@@ -6,7 +6,9 @@
  *          gates), with a failing exit marked as an error; invalid arguments are refused before anything runs; an
  *          engine tool call is forwarded under the engine's own name; the server resolves when the client disconnects;
  *          command tools (STA-1966) are served with their own schema and handler, their `--json` document as the
- *          structured result; resources (`stackra://guidelines`, the manifests, the rules and skills) and prompts
+ *          structured result; `refusal_explain` and the `stackra://refusals` resources serve the refusal catalogue
+ *          passed in, offline, and are absent or not found without one (STA-3294); resources (`stackra://guidelines`,
+ *          the manifests, the rules and skills) and prompts
  *          (`add-feature`, `fix-gen-drift`, `explain-refusal`) answer over the protocol, with the MCP error codes for
  *          an unknown URI, prompt or argument (STA-2919); the skill set is loaded on the first resource or prompt
  *          request only, once, and a failed load answers -32603 and is retried by the next request; no text the server
@@ -16,7 +18,8 @@
  *           OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real loader unless a test overrides it
  *           once.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2919.
+ * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2919; STA-3294
+ *                     question 8.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +34,7 @@ import { vi } from "vitest";
 import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.constant";
 import { connectMcp } from "#node/functions/connect-mcp.function";
 import { serveLocalMcp } from "#node/functions/serve-local-mcp.function";
+import type { LocalRefusal } from "#node/types/local-refusal.type";
 import type { LocalTool } from "#node/types/local-tool.type";
 import type { McpPeer } from "#node/types/mcp-peer.type";
 import type { StackraRunner } from "#node/types/stackra-runner.type";
@@ -83,12 +87,27 @@ const SKILLS: readonly AgentDocument[] = [
   },
 ];
 
-/** A started server and its client; `encore` is the upstream peer or `null`, `skills` `null` keeps the default. */
+/** One refusal catalogue row, as `@stackra/cli` passes gen's catalogue in. */
+const REFUSAL: LocalRefusal = {
+  code: "identity_collision",
+  summary: "Two declarations derive the same identity.",
+  cause: "Two classes of the member resolve to one identity.",
+  fix: "Rename one of the classes.",
+  docs: "https://docs.stackra.figentra.com/build/refusals#identity_collision",
+  phase: "manifest",
+  severity: "refusal",
+};
+
+/**
+ * A started server and its client; `encore` is the upstream peer or `null`, `skills` `null` keeps the default, and
+ * `refusals` is the refusal catalogue passed in (none by default).
+ */
 function start(
   run: StackraRunner,
   encore: McpPeer | null = null,
   tools: readonly LocalTool[] = [],
   skills: readonly AgentDocument[] | null = SKILLS,
+  refusals: readonly LocalRefusal[] = [],
 ) {
   const toServer = new PassThrough();
   const toClient = new PassThrough();
@@ -100,6 +119,7 @@ function start(
     run,
     encore,
     tools,
+    refusals,
     ...(skills === null ? {} : { skills }),
   });
   const client = connectMcp(toClient, toServer);
@@ -157,12 +177,13 @@ describe("serveLocalMcp", () => {
     };
     expect(tools.map((tool) => tool.name)).toEqual([
       "manifest",
+      "refusal_explain",
       "new",
       "gen",
       "validate",
       "verify",
     ]);
-    expect(tools[1]?.inputSchema).toMatchObject({ type: "object", required: ["kind", "name"] });
+    expect(tools[2]?.inputSchema).toMatchObject({ type: "object", required: ["kind", "name"] });
 
     await expect(client.request("completion/complete")).rejects.toMatchObject({ code: -32_601 });
     disconnect();
@@ -367,6 +388,7 @@ describe("serveLocalMcp", () => {
     };
     expect(resourceTemplates.map((template) => template.uriTemplate)).toEqual([
       "stackra://manifest/{member}",
+      "stackra://refusals/{code}",
       "stackra://rules/{name}",
       "stackra://skills/{name}",
     ]);
@@ -525,6 +547,70 @@ describe("serveLocalMcp", () => {
   // serves from its own text and the shipped skill set is read here, with an engine tools server proxied so the
   // proxied tool names are checked too. The fake engine's own descriptions name no engine; a real engine's
   // descriptions are its own text, passed through as they are.
+  it("explains a refusal code and serves the catalogue as resources, offline and read-only", async () => {
+    const run = vi.fn<StackraRunner>();
+    const { client, disconnect } = start(run, null, [], SKILLS, [REFUSAL]);
+
+    const { tools } = (await client.request("tools/list")) as {
+      tools: { name: string; annotations: { readOnlyHint: boolean } }[];
+    };
+    expect(tools.find((tool) => tool.name === "refusal_explain")?.annotations).toEqual({
+      readOnlyHint: true,
+    });
+    const explained = await client.request("tools/call", {
+      name: "refusal_explain",
+      arguments: { code: "identity_collision" },
+    });
+    expect(explained).toMatchObject({ isError: false });
+    expect(textOf(explained)).toContain("- Fix: Rename one of the classes.");
+    const unknown = await client.request("tools/call", {
+      name: "refusal_explain",
+      arguments: { code: "identity_lost" },
+    });
+    expect(unknown).toMatchObject({ isError: true });
+    await expect(
+      client.request("tools/call", { name: "refusal_explain", arguments: { code: 7 } }),
+    ).rejects.toMatchObject({ code: -32_602 });
+
+    const { resources } = (await client.request("resources/list")) as {
+      resources: { uri: string }[];
+    };
+    expect(resources.map((resource) => resource.uri)).toContain("stackra://refusals");
+    const all = (await client.request("resources/read", { uri: "stackra://refusals" })) as {
+      contents: { text: string }[];
+    };
+    expect(JSON.parse(all.contents[0]?.text ?? "")).toEqual([REFUSAL]);
+    const one = (await client.request("resources/read", {
+      uri: "stackra://refusals/identity_collision",
+    })) as { contents: { text: string }[] };
+    expect(JSON.parse(one.contents[0]?.text ?? "")).toEqual(REFUSAL);
+    await expect(
+      client.request("resources/read", { uri: "stackra://refusals/identity_lost" }),
+    ).rejects.toMatchObject({ code: -32_002 });
+
+    // Nothing ran: the answers came from the catalogue in memory.
+    expect(run).not.toHaveBeenCalled();
+    disconnect();
+  });
+
+  it("lists no catalogue and refuses its URIs when none was passed in", async () => {
+    const { client, disconnect } = start(vi.fn<StackraRunner>());
+
+    const explained = await client.request("tools/call", {
+      name: "refusal_explain",
+      arguments: { code: "identity_collision" },
+    });
+    expect(explained).toMatchObject({ isError: true });
+    const { resources } = (await client.request("resources/list")) as {
+      resources: { uri: string }[];
+    };
+    expect(resources.map((resource) => resource.uri)).not.toContain("stackra://refusals");
+    await expect(
+      client.request("resources/read", { uri: "stackra://refusals" }),
+    ).rejects.toMatchObject({ code: -32_002 });
+    disconnect();
+  });
+
   it("names no engine in any text or tool name it serves: tools, resources and prompts", async () => {
     const { peer: engine } = fakeEngineTools();
     const { client, served, disconnect } = start(vi.fn<StackraRunner>(), engine, [], null);

@@ -1,13 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: `readLocalResource(knowledge, uri)`, the local MCP's `resources/read` of one `stackra://` URI: the
- *          guidelines Markdown, every manifest or one member's as JSON, or one rule's or skill's Markdown body.
+ *          guidelines Markdown, every manifest or one member's as JSON, gen's refusal catalogue or one code of it as
+ *          JSON, or one rule's or skill's Markdown body.
  * Boundary: reads the manifests under the root on every call; never writes. A URI it does not serve, a member with no
- *           committed manifest or a name with no document answers the MCP "resource not found" error (-32002) with the
- *           URI; a manifest that is not JSON answers an internal error (-32603) that names the cause.
+ *           committed manifest, a code the catalogue does not hold (or no catalogue at all) or a name with no document
+ *           answers the MCP "resource not found" error (-32002) with the URI; a manifest that is not JSON answers an
+ *           internal error (-32603) that names the cause.
  * Runtime: node
  * Governing contract: ADR 0282 (decisions 2, 5 and 6); ADR 0294 (rule R10); the MCP `resources/read` error codes;
- *                     STA-2919.
+ *                     STA-2919; STA-3294 question 8 (the refusal catalogue).
  */
 import type { RuleDocument, SkillDocument } from "@stackra/skills";
 
@@ -70,6 +72,16 @@ export function readLocalResource(knowledge: LocalKnowledge, uri: string): Resou
     const manifest = manifestsOf(knowledge.root).find((each) => each.member === member);
     if (manifest === undefined) throw notFound(uri);
     return { uri, mimeType: "application/json", text: JSON.stringify(manifest, null, 2) };
+  }
+  // The refusal catalogue reads only when the host passed it in; otherwise both URIs are not found, as unlisted.
+  const refusals = knowledge.refusals ?? [];
+  if (uri === LOCAL_RESOURCE_URI.refusals && refusals.length > 0)
+    return { uri, mimeType: "application/json", text: JSON.stringify(refusals, null, 2) };
+  if (uri.startsWith(LOCAL_RESOURCE_URI.refusalOf)) {
+    const code = decoded(uri.slice(LOCAL_RESOURCE_URI.refusalOf.length));
+    const row = refusals.find((each) => each.code === code);
+    if (row === undefined) throw notFound(uri);
+    return { uri, mimeType: "application/json", text: JSON.stringify(row, null, 2) };
   }
   for (const [prefix, kind] of [
     [LOCAL_RESOURCE_URI.rule, "rule"],
