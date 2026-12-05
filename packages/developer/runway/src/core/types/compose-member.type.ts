@@ -9,4 +9,9 @@
  */
 
 /** One service member: its member key and its engine service name. */
-export type ComposeMember = { readonly member: string; readonly service: string };
+export type ComposeMember = {
+  /** The member key (`shop`): the Compose service `app-<member>`, its hosted list, namespaces and image. */
+  readonly member: string;
+  /** The engine service name (`orders` when adopted): what the engine's build selects and discovery is keyed by. */
+  readonly service: string;
+};
