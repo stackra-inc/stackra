@@ -28,9 +28,12 @@ import type { GeneratedFile } from "#core/types/generated-file.type";
 /** `new Service("name")`. */
 const SERVICE = /new\s+Service\(\s*["']([^"']+)["']/g;
 
-/** `new SQLDatabase("name"` with an optional `migrations: "./folder"` in the same call's options. */
+/**
+ * `new SQLDatabase("name"` with an optional migrations folder in the same call's options: `migrations: "./folder"`, or
+ * gen's object form `migrations: { path: "./folder" }`.
+ */
 const DATABASE =
-  /new\s+SQLDatabase\(\s*["']([^"']+)["']\s*(?:,\s*\{[^}]*?migrations:\s*["']([^"']+)["'])?/g;
+  /new\s+SQLDatabase\(\s*["']([^"']+)["']\s*(?:,\s*\{[^}]*?migrations:\s*(?:\{\s*path:\s*)?["']([^"']+)["'])?/g;
 
 /** `export const binding = new Topic<…>("name"` (the type argument is optional). */
 const TOPIC = /(?:export\s+const\s+(\w+)\s*=\s*)?new\s+Topic\s*(?:<[^>]*>)?\(\s*["']([^"']+)["']/g;

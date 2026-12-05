@@ -17,6 +17,8 @@ export interface BuildFolderPlan {
   readonly files: readonly GeneratedFile[];
   /** The facts the folder's `stackra-build.json` holds. */
   readonly facts: BuildFolderFacts;
+  /** Each local tarball package to copy: its path in the folder (`tarballs/<file>`) and its path from the root. */
+  readonly tarballs: Readonly<Record<string, string>>;
   /** The refusals; nothing is written when there is one. */
   readonly errors: readonly GenError[];
 }

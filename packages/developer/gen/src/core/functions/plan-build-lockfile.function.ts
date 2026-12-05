@@ -26,7 +26,10 @@
  *           - a locked package or snapshot the lockfile does not hold (`build_lockfile_incomplete`);
  *           - an extra no member resolved, or resolved at two versions (`build_lockfile_extra_missing`);
  *           - a patched package whose patch file the workspace does not name (`build_patch_missing`).
- *           `catalogs` are dropped: the subset's `package.json` names exact versions.
+ *           `catalogs` are dropped: the subset's `package.json` names exact versions. A local tarball package (an app
+ *           made from packed tarballs, `resolution.tarball: file:…`) is carried: `tarballs` maps each copy's path in the
+ *           build folder (`tarballs/<file>`) to its path from the workspace root, and every reference to it in the
+ *           subset points at the copy, so the frozen install checks the same file by its integrity hash.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (gen is Runway's build step); ADR 0091 (amendment of 2026-12-05, the build folder);
  *                     the 2026-12-04 loop 1 plan, step 10.
@@ -66,6 +69,32 @@ function byText(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
+/**
+ * The specifier the lockfile's importer records for `declared`: pnpm records an overridden package's override value
+ * (a created app's `catalog:stackra` reference shows as its tarball path), and anything else as written, a
+ * `catalog:` reference included.
+ */
+function expectedSpecifier(
+  document: Readonly<Record<string, unknown>>,
+  name: string,
+  declared: string | undefined,
+): string | undefined {
+  if (declared === undefined) return undefined;
+  const override = objectOf(document["overrides"])[name];
+  return typeof override === "string" ? override : declared;
+}
+
+/** The `file:` path of a local tarball package (`file:../tarballs/x.tgz`), from its package entry; undefined if none. */
+function tarballOf(entry: unknown): string | undefined {
+  const tarball = objectOf(objectOf(entry)["resolution"])["tarball"];
+  return typeof tarball === "string" && tarball.startsWith("file:") ? tarball.slice(5) : undefined;
+}
+
+/** The last path part. */
+function baseOf(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
 /** A map's entries as an object, sorted by key. */
 function sorted(entries: Map<string, unknown>): Record<string, unknown> {
   return Object.fromEntries([...entries.entries()].toSorted(([a], [b]) => byText(a, b)));
@@ -97,6 +126,7 @@ export function planBuildLockfile(input: {
     return {
       dependencies: {},
       patches: {},
+      tarballs: {},
       errors: [
         refusal(
           "build_lockfile_missing",
@@ -113,11 +143,12 @@ export function planBuildLockfile(input: {
   const direct = new Map<string, { version: string; root: string }>();
   for (const member of input.members) {
     const locked = objectOf(objectOf(importers[member.root])["dependencies"]);
-    // Stale: the package.json and the importer must name the same packages with the same specifiers.
+    // Stale: the package.json and the importer must name the same packages with the same specifiers, an
+    // overridden package's specifier read as its override.
     for (const name of new Set([...Object.keys(locked), ...Object.keys(member.dependencies)])) {
       const declared = member.dependencies[name];
       const specifier = (locked[name] as Entry | undefined)?.specifier;
-      if (declared !== specifier)
+      if (expectedSpecifier(document, name, declared) !== specifier)
         errors.push(
           refusal(
             "build_lockfile_stale",
@@ -256,8 +287,25 @@ export function planBuildLockfile(input: {
       )
       .toSorted(([a], [b]) => byText(a, b)),
   );
-  const overrides = objectOf(document["overrides"]);
-  if (errors.length > 0) return { dependencies, patches: {}, errors };
+  if (errors.length > 0) return { dependencies, patches: {}, tarballs: {}, errors };
+  // Local tarball packages (an app made from packed tarballs): each is copied into the build folder's `tarballs/`,
+  // and every reference to it (keys, versions, resolutions, overrides) points there, so the frozen install finds
+  // the same files and checks their integrity hashes.
+  const tarballs: Record<string, string> = {};
+  for (const entry of keptPackages.values()) {
+    const path = tarballOf(entry);
+    if (path !== undefined) tarballs[`tarballs/${baseOf(path)}`] = path;
+  }
+  const relocate = <T>(value: T): T => {
+    let text = JSON.stringify(value);
+    for (const [target, source] of Object.entries(tarballs))
+      text = text.replaceAll(`file:${source}`, `file:${target}`);
+    // An override that names a tarball by its absolute path on this machine names it in the folder too.
+    text = text.replaceAll(/file:\/[^"]*\/([^"/]+\.tgz)/g, "file:tarballs/$1");
+    return JSON.parse(text) as T;
+  };
+  const overrides = relocate(objectOf(document["overrides"]));
+  const located = relocate(dependencies);
   // Snapshots an extra reached were walked already: it came from the closure, or is a direct dependency.
   return {
     document: {
@@ -270,14 +318,18 @@ export function planBuildLockfile(input: {
           dependencies: Object.fromEntries(
             [...direct.entries()]
               .toSorted(([a], [b]) => byText(a, b))
-              .map(([name, { version }]) => [name, { specifier: dependencies[name], version }]),
+              .map(([name, { version }]) => [
+                name,
+                { specifier: located[name], version: relocate(version) },
+              ]),
           ),
         },
       },
-      packages: sorted(keptPackages),
-      snapshots: sorted(keptSnapshots),
+      packages: relocate(sorted(keptPackages)),
+      snapshots: relocate(sorted(keptSnapshots)),
     },
-    dependencies,
+    dependencies: located,
+    tarballs,
     ...(Object.keys(overrides).length === 0
       ? {}
       : { overrides: overrides as Readonly<Record<string, string>> }),

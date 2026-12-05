@@ -3,7 +3,7 @@
  * Purpose: unit tests of `planBuildFolder` and `scanBuildFacts`, the build folder's planner and its facts scan
  *          (STA-3273): two members in the Compose proof's shape give the engine app with no package links, a
  *          `package.json` of their locked direct dependencies and a lockfile subset, the facts (both services, the
- *          database with its migrations folder resolved, the topic with its subscription, the cron, the secret, the
+ *          database with its migrations folder resolved from gen's `migrations: { path }` form, the topic with its subscription, the cron, the secret, the
  *          migrate command, the package manager, the in-process scheduler when the code starts it), the migrator, and
  *          source maps computed from the build folder's depth; a group with no database gets no migrator; and each
  *          refusal (a bad group or package manager, no lockfile, the engine locked at another version, a
@@ -56,7 +56,7 @@ const channels = member("services/channels", {
   "stackra-encore/channels/encore.service.ts":
     'import { Service } from "encore.dev/service";\nexport default new Service("channels");\n',
   "stackra-encore/channels/database.ts":
-    'import { SQLDatabase } from "encore.dev/storage/sqldb";\nexport const db = new SQLDatabase("channels", { migrations: "./migrations" });\n',
+    'import { SQLDatabase } from "encore.dev/storage/sqldb";\nexport const db = new SQLDatabase("channels", { migrations: { path: "./migrations" } });\n',
   "stackra-encore/channels/migrations/1_items.up.sql":
     "CREATE TABLE items (id TEXT PRIMARY KEY);\n",
   "stackra-encore/channels/subscriptions.ts":
@@ -113,6 +113,7 @@ describe("planBuildFolder", () => {
     expect(plan.facts).toEqual(expected);
     expect(JSON.parse(body(plan, "stackra-build.json"))).toEqual(expected);
     expect(body(plan, "stackra-migrate.mjs")).toContain("schema_migrations_history");
+    expect(body(plan, "stackra-migrate.mjs")).toContain("stackra:timeout=");
     expect(body(plan, "services/channels/migrations/1_items.up.sql")).toContain(
       "CREATE TABLE items",
     );

@@ -11,9 +11,11 @@
  *          - `schema_migrations_history(version, name, checksum, applied_at)`, with the same checksum (SHA-256 of the
  *            file without its `-- squawk-ignore` and `-- lint:` lines; the whole-file digest of an older row stands);
  *          - the same refusals: a dirty version stops the run, and an applied file whose checksum changed is refused.
- *          A file runs in one transaction unless it starts with `-- stackra:transactional=false`, as in
- *          `@stackra/database`. After its own tables exist, it leaves the app role (`STACKRA_DB_APP_ROLE`) read-only on
- *          both (review M3), whatever the default privileges grant.
+ *          A file runs in one transaction unless it starts with `-- stackra:transactional=false`, and with the
+ *          statement timeout its `-- stackra:timeout=<interval>` header names (else the session's 5 minutes), as in
+ *          `@stackra/database`. Gen writes every package migration and the app's own into the engine database's
+ *          migrations folder, so this one run applies both (round 4). After its own tables exist, it leaves the app
+ *          role (`STACKRA_DB_APP_ROLE`) read-only on both (review M3), whatever the default privileges grant.
  * Boundary: a text constant; the exporter writes it, nothing in gen runs it. The script reads only the build facts and
  *           the migration files beside it, connects with the standard libpq variables (`PGHOST`, `PGPORT`, `PGUSER`,
  *           `PGPASSWORD`; the database is each fact's name) and prints names, never a value. It is the self-hosted
@@ -49,6 +51,12 @@ const MIGRATION = /^(\\d+)_(.+)\\.up\\.sql$/;
 /** A whole comment line written for a linter; left out of the checksum, as stackra db migrate does. */
 const LINT_LINE = /^-- (?:squawk-ignore|lint:)[^\\n]*\\n/gm;
 
+/** A step's timeout header among the leading comment lines: -- stackra:timeout=<interval> (as stackra db migrate reads it). */
+const TIMEOUT_HEADER = /^(?:--.*\\n)*?-- stackra:timeout=(\\w+)(?:\\n|$)/;
+
+/** The session statement timeout a step's header overrides. */
+const SESSION_STATEMENT_TIMEOUT = "5min";
+
 /** The advisory lock key every migration runner of a database takes (the same as stackra db migrate's). */
 const LOCK_KEY = 4191640377;
 
@@ -74,6 +82,7 @@ function filesOf(folder) {
         name: file.name.replace(/\\.up\\.sql$/, ""),
         sql,
         transactional: !sql.startsWith("-- stackra:transactional=false"),
+        timeout: TIMEOUT_HEADER.exec(sql)?.[1],
         checksum: sha256(sql.replaceAll(LINT_LINE, "")),
         legacyChecksum: sha256(sql),
       };
@@ -90,6 +99,7 @@ async function migrate(database) {
   const client = new pg.Client({ database: database.name });
   await client.connect();
   try {
+    await client.query("SET statement_timeout = '" + SESSION_STATEMENT_TIMEOUT + "'");
     await client.query("SELECT pg_advisory_lock(" + LOCK_KEY + ")");
     await client.query(
       "CREATE TABLE IF NOT EXISTS schema_migrations (version bigint not null primary key, dirty boolean not null)",
@@ -133,6 +143,7 @@ async function migrate(database) {
       );
       await client.query("DELETE FROM schema_migrations WHERE version < $1", [file.version]);
       try {
+        if (file.timeout) await client.query("SET statement_timeout = '" + file.timeout + "'");
         if (file.transactional) await client.query("BEGIN");
         await client.query(file.sql);
         if (file.transactional) await client.query("COMMIT");
@@ -144,6 +155,7 @@ async function migrate(database) {
         );
         throw new Error(database.name + ": " + file.name + " failed: " + error.message, { cause: error });
       }
+      if (file.timeout) await client.query("SET statement_timeout = '" + SESSION_STATEMENT_TIMEOUT + "'");
       await client.query("UPDATE schema_migrations SET dirty = false WHERE version = $1", [file.version]);
       await record(file);
       previous = file.version;
