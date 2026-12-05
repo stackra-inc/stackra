@@ -52,6 +52,7 @@ export type { ClientToolPending } from "#contracts/types/client-tool-pending.typ
 export type { ClientToolRow } from "#contracts/types/client-tool-row.type";
 export type { ClientToolTable } from "#contracts/types/client-tool-table.type";
 export type { ConversationRecord } from "#contracts/types/conversation-record.type";
+export type { DictationPort } from "#contracts/types/dictation-port.type";
 export type { PageReadResult } from "#contracts/types/page-read-result.type";
 export type { PageReading } from "#contracts/types/page-reading.type";
 export type { ProductHint } from "#contracts/types/product-hint.type";

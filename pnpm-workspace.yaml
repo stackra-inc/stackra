@@ -83,7 +83,9 @@ catalog:
   # The server-state cache of @stackra/query (ADR 0079 decision 1); the React adapter is ours. MIT, no dependencies.
   "@tanstack/query-core": 5.104.1
   # AI SDK core for @stackra/ai (ADR 0155, 0100; owner R-67 decide()). Apache-2.0; providers and the MCP gateway live in the ai service.
-  ai: 7.0.137
+  # A range within major 7, not an exact pin (ADR 0538 decision 16, STA-2962): a consumer on a newer 7.x patch keeps one copy.
+  # The kit's contract test pins the part types it reads, so a bump that renames one fails CI.
+  ai: ^7.0.137
   # The CRDT behind @stackra/collaboration shared documents (ADR 0270), kept behind its contracts port. MIT.
   yjs: 13.6.33
   # @stackra/seo Open Graph cards: satori lays the card out to SVG, resvg rasterises it to PNG. Both MPL-2.0.
@@ -167,6 +169,10 @@ catalogs:
     # Date values for @stackra/ui DateField and DatePicker (owner-approved 2026-10-24); pinned to the version
     # react-aria-components 1.22.1 and @heroui/react 3.2.7 already resolve, so one copy serves all three.
     "@internationalized/date": 3.12.4
+    # AI SDK useChat for @stackra/ai/hooks (ADR 0538 decisions 4 and 16, STA-2962). Apache-2.0. A range within major 4
+    # (the line built on ai 7); resolved at 4.0.140, the release whose exact `ai` dependency is our ai 7.0.137, so one
+    # copy of ai serves both.
+    "@ai-sdk/react": ^4.0.140
     "@testing-library/react": 16.3.3
     "@testing-library/dom": 10.4.2
     # @stackra/testing's ./react and ./native entries (STA-348): the user-event companion of Testing Library and the

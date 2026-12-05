@@ -24,6 +24,7 @@ export default {
     answer: "src/answer/index.ts",
     client: "src/client/index.ts",
     contracts: "src/contracts/index.ts",
+    hooks: "src/hooks/index.ts",
     node: "src/node/index.ts",
     react: "src/react/index.ts",
   }),
