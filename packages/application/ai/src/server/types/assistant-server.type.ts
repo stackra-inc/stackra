@@ -28,6 +28,16 @@ export interface AssistantServer {
   readonly decide: (press: DecisionPress) => Promise<AssistantRefusal | undefined>;
 
   /**
+   * The record id behind a handle (`r1`) an answer showed, for the thread's owner only; `undefined` for anyone else
+   * or a handle the thread never gave. The host opens the record with it, through its own permission checks.
+   */
+  readonly record: (
+    caller: AssistantCaller,
+    threadId: string,
+    handle: string,
+  ) => Promise<string | undefined>;
+
+  /**
    * Serves the SSE fallback: a `GET` (with `threadId` and `after` in the query, the ticket in `x-assistant-ticket`)
    * answers the event stream; a `POST` of one client message, naming its stream in `x-assistant-stream`, writes.
    */

@@ -11,15 +11,20 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0538 (decision 28).
  */
 export { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
+export { PUBLIC_ID_PATTERN } from "#server/constants/public-id-pattern.constant";
 export { OfferedToolDispatcher } from "#server/drivers/offered-tool-dispatcher.driver";
 export { askLimitStep } from "#server/functions/ask-limit-step.function";
 export { createAssistantServer } from "#server/functions/create-assistant-server.function";
 export { bindingHash } from "#server/functions/binding-hash.function";
+export { blocksStep } from "#server/functions/blocks-step.function";
 export { createDecisionService } from "#server/functions/create-decision-service.function";
+export { createRecordHandles } from "#server/functions/create-record-handles.function";
 export { createThreadHub } from "#server/functions/create-thread-hub.function";
 export { createTicketSigner } from "#server/functions/create-ticket-signer.function";
 export { encodeRun } from "#server/functions/encode-run.function";
 export { historyOf } from "#server/functions/history-of.function";
+export { resolveBlocks } from "#server/functions/resolve-blocks.function";
+export { outputCheckStep } from "#server/functions/output-check-step.function";
 export { replyChunks } from "#server/functions/reply-chunks.function";
 export type { AssistantCaller } from "#server/types/assistant-caller.type";
 export type { AssistantConnection } from "#server/types/assistant-connection.type";
@@ -27,12 +32,16 @@ export type { AssistantHandshake } from "#server/types/assistant-handshake.type"
 export type { AssistantServer } from "#server/types/assistant-server.type";
 export type { AssistantServerOptions } from "#server/types/assistant-server-options.type";
 export type { AssistantSocket } from "#server/types/assistant-socket.type";
+export type { BlocksResolution } from "#server/types/blocks-resolution.type";
+export type { BlocksStepOptions } from "#server/types/blocks-step-options.type";
 export type { ChunkStep } from "#server/types/chunk-step.type";
 export type { DecisionOutcome } from "#server/types/decision-outcome.type";
 export type { DecisionPolicy } from "#server/types/decision-policy.type";
 export type { DecisionPress } from "#server/types/decision-press.type";
 export type { DecisionService } from "#server/types/decision-service.type";
+export type { OutputCheckOptions } from "#server/types/output-check-options.type";
 export type { PressSource } from "#server/types/press-source.type";
+export type { RecordHandles } from "#server/types/record-handles.type";
 export type { RunEncoding } from "#server/types/run-encoding.type";
 export type { ThreadHub } from "#server/types/thread-hub.type";
 export type { TicketOptions } from "#server/types/ticket-options.type";

@@ -8,7 +8,10 @@
  *          Every write is rate limited and size capped; `stop` aborts the running answer; a repeated `clientId` is
  *          dropped; one run at a time per thread (`busy`). A run that parks on an approval ends with its bound
  *          decision in the `state`; a `decide` (or `decide` from another press source) goes through the decision
- *          service, and an accepted press resumes the run with `AgentRuntime.resume`.
+ *          service, and an accepted press resumes the run with `AgentRuntime.resume`. Each run's chunks pass the
+ *          output checks (foreign ids, special words, hidden reasoning), the answer-document check (references
+ *          resolved from the run's tool outputs, record ids made handles, `checkAnswer` through the bound
+ *          `AnswerValidator`, refused when none is bound) and the `ask_user` limits.
  * Boundary: no second turn loop: the runtime streams, parks and stores (ADR 0538 decision 28). The entry is light: it
  *           imports no `database`, `model` or `ui`. A thread is a conversation: its id is the conversation id, its
  *           owner the conversation's principal. Nothing here logs message text, a ticket or a secret. Running runs,
@@ -28,11 +31,14 @@ import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 import type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
 import { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
 import { askLimitStep } from "#server/functions/ask-limit-step.function";
+import { blocksStep } from "#server/functions/blocks-step.function";
+import { createRecordHandles } from "#server/functions/create-record-handles.function";
 import { createDecisionService } from "#server/functions/create-decision-service.function";
 import { createThreadHub } from "#server/functions/create-thread-hub.function";
 import { createTicketSigner } from "#server/functions/create-ticket-signer.function";
 import { encodeRun } from "#server/functions/encode-run.function";
 import { historyOf } from "#server/functions/history-of.function";
+import { outputCheckStep } from "#server/functions/output-check-step.function";
 import { replyChunks } from "#server/functions/reply-chunks.function";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
 import type { AssistantConnection } from "#server/types/assistant-connection.type";
@@ -43,6 +49,7 @@ import type { AssistantSocket } from "#server/types/assistant-socket.type";
 import type { ChunkStep } from "#server/types/chunk-step.type";
 import type { DecisionOutcome } from "#server/types/decision-outcome.type";
 import type { DecisionPress } from "#server/types/decision-press.type";
+import type { RecordHandles } from "#server/types/record-handles.type";
 
 /** A message the server answers once the thread is open. */
 type ThreadMessage = Exclude<AssistantClientMessage, { type: "hello" }>;
@@ -179,6 +186,8 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   const active = new Map<string, ActiveRun>();
   const seen = new Map<string, string[]>();
   const asked = new Map<string, Set<string>>();
+  const handles = new Map<string, RecordHandles>();
+  const knownIds = new Map<string, Set<string>>();
   const streams = new Map<
     string,
     { readonly connection: AssistantConnection; readonly caller: AssistantCaller }
@@ -319,13 +328,39 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   };
 
   /** The encoder steps of one run of the thread. */
-  const stepsFor = (threadId: string): ChunkStep[] => {
+  const stepsFor = (threadId: string, runId: string): ChunkStep[] => {
     let openAsks = asked.get(threadId);
     if (openAsks === undefined) {
       openAsks = new Set();
       asked.set(threadId, openAsks);
     }
-    return [askLimitStep(config.server.tools.askUser, openAsks)];
+    return [
+      outputCheckStep({
+        checks: config.server.privacy.outputChecks,
+        specialWords: options.specialWords ?? [],
+        knownIds: knownIds.get(threadId) ?? new Set(),
+        hideReasoning: config.server.models.reasoning === "hidden",
+      }),
+      blocksStep({
+        runId,
+        validator: options.validator,
+        allowed: [...config.public.blocks.allowed, ...config.public.blocks.product],
+        perAnswer: config.server.blocks.limits.perAnswer,
+        handles: handlesOf(threadId),
+        now: () => clock.now(),
+      }),
+      askLimitStep(config.server.tools.askUser, openAsks),
+    ];
+  };
+
+  /** The thread's record handles, made on first use. */
+  const handlesOf = (threadId: string): RecordHandles => {
+    let table = handles.get(threadId);
+    if (table === undefined) {
+      table = createRecordHandles();
+      handles.set(threadId, table);
+    }
+    return table;
   };
 
   /** Marks the thread busy before any await, so a second write right behind this one is refused. */
@@ -379,7 +414,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         return;
       }
       const { runId } = stream;
-      await encodeRun(stream.uiStream, stepsFor(threadId), (chunk) =>
+      await encodeRun(stream.uiStream, stepsFor(threadId, runId), (chunk) =>
         hub.publish(threadId, { type: "chunk", runId, chunk }),
       );
       await settle(threadId, runId, stream.reply);
@@ -418,7 +453,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         (value) => value.text,
         () => "",
       );
-      await encodeRun(replyChunks(runId, text), stepsFor(threadId), (chunk) =>
+      await encodeRun(replyChunks(runId, text), stepsFor(threadId, runId), (chunk) =>
         hub.publish(threadId, { type: "chunk", runId, chunk }),
       );
       await settle(threadId, runId, reply);
@@ -627,6 +662,11 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   return {
     accept: (socket, handshake) => connect(socket, handshake),
     decide,
+    async record(caller, threadId, handle) {
+      const found = await conversations.get(threadId);
+      if (found === undefined || found.principalId !== humanOf(caller.actor).id) return undefined;
+      return handles.get(threadId)?.idOf(handle);
+    },
     sse: (request, handshake) =>
       request.method === "POST" ? ssePost(request, handshake) : sseStream(request, handshake),
     async mintTicket(caller, threadId) {
