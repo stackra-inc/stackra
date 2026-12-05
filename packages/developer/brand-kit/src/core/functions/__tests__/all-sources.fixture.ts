@@ -15,4 +15,6 @@ export const ALL_SOURCES = [
   "logos/app-icon/adaptive-foreground.svg",
   "logos/favicon/favicon.svg",
   "logos/splash/splash-light.svg",
+  // The horizontal logo the app asset kit's email, banner and social outputs read.
+  "logos/logo/logo-light.svg",
 ] as const;

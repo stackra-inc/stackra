@@ -44,4 +44,8 @@ export interface BrandKit {
 
   /** Whether the kit has a `brand-kit:<product>` seed record. */
   readonly seed?: boolean;
+
+  /** The short name under an installed icon, per locale (the web manifest's `short_name`). Default: `name`. An app
+   *  asset kit run fills it from `brand.yaml`. */
+  readonly shortName?: LocalizedText & { readonly en: string };
 }

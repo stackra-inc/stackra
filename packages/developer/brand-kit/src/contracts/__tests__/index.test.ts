@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the consumer contract of the `./contracts` entry: exactly its three enums are values, and the kit file,
+ * Purpose: the consumer contract of the `./contracts` entry: exactly its eight enums are values, and the kit file,
  *          options, manifest and check result types resolve.
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
@@ -14,7 +14,16 @@ import type { BrandKit, BrandKitOptions, BrandOutput, KitStatus } from "#contrac
 
 describe("@stackra/brand-kit/contracts", () => {
   it("exports exactly its values", () => {
-    expect(Object.keys(contracts).sort()).toEqual(["BrandOutput", "Endorsement", "KitStatus"]);
+    expect(Object.keys(contracts).sort()).toEqual([
+      "AssetFamily",
+      "BrandOutput",
+      "Endorsement",
+      "KitStatus",
+      "SlotChannel",
+      "SlotMake",
+      "SlotNeed",
+      "SlotState",
+    ]);
   });
 
   it("resolves the public types", () => {

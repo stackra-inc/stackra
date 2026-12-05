@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `generateBrand`, every file of the selected outputs, sorted by path; it refuses an output whose required
  *          kit sources (`OUTPUT_SOURCES`) are missing.
- * Boundary: pure apart from the renderer port; the dispatch table maps each `BrandOutput` to its generator.
+ * Boundary: pure apart from the renderer port; the dispatch table maps each `BrandOutput` to its generator (the app
+ *           asset kit's six outputs included).
  * Runtime: node
  * Governing contract: ADR 0441 (as amended: deterministic output).
  */
@@ -13,8 +14,14 @@ import type { SvgRenderer } from "#contracts/types/svg-renderer.type";
 import { InvalidBrandKitError } from "#core/errors/invalid-brand-kit.error";
 import { generateAdaptiveIcon } from "#core/functions/generate-adaptive-icon.function";
 import { generateAppIcons } from "#core/functions/generate-app-icons.function";
+import { generateDesktopIcons } from "#core/functions/generate-desktop-icons.function";
+import { generateEmailLogo } from "#core/functions/generate-email-logo.function";
 import { generateFavicons } from "#core/functions/generate-favicons.function";
 import { generateHerouiCss } from "#core/functions/generate-heroui-css.function";
+import { generateMaskableIcon } from "#core/functions/generate-maskable-icon.function";
+import { generateNotificationIcon } from "#core/functions/generate-notification-icon.function";
+import { generateReadmeBanner } from "#core/functions/generate-readme-banner.function";
+import { generateSocialImage } from "#core/functions/generate-social-image.function";
 import { generateSplash } from "#core/functions/generate-splash.function";
 import { generateStoreFrames } from "#core/functions/generate-store-frames.function";
 import { generateTokens } from "#core/functions/generate-tokens.function";
@@ -31,6 +38,12 @@ const GENERATORS: Readonly<Record<BrandOutput, BrandGenerator>> = {
   [BrandOutput.Favicon]: generateFavicons,
   [BrandOutput.WebManifest]: generateWebManifest,
   [BrandOutput.StoreFrame]: generateStoreFrames,
+  [BrandOutput.MaskableIcon]: generateMaskableIcon,
+  [BrandOutput.NotificationIcon]: generateNotificationIcon,
+  [BrandOutput.EmailLogo]: generateEmailLogo,
+  [BrandOutput.SocialImage]: generateSocialImage,
+  [BrandOutput.ReadmeBanner]: generateReadmeBanner,
+  [BrandOutput.DesktopIcon]: generateDesktopIcons,
 };
 
 /**

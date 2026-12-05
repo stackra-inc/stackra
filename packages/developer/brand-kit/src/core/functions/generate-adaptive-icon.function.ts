@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `generateAdaptiveIcon`, the `adaptive_icon` output: the Android adaptive foreground and monochrome layers
  *          (the monochrome falls back to the foreground) and `adaptive-icon.json` with the background colour Expo's
- *          `android.adaptiveIcon.backgroundColor` takes (the theme's `background`, light).
+ *          `android.adaptiveIcon.backgroundColor` takes (the input's `iconBackground`, which an app run sets
+ *          from `brand.yaml` `colors.brand`, else the theme's `background`, light).
  * Boundary: pure apart from the renderer port.
  * Runtime: isomorphic
  * Governing contract: ADR 0441 (as amended: D17, D18).
@@ -28,7 +29,9 @@ export async function generateAdaptiveIcon(
   const { foreground, monochrome, size } = BRAND_SIZES.adaptive;
   const front = sourceSvg(input, KIT_SOURCES.adaptiveForeground);
   const mono = sourceSvg(input, KIT_SOURCES.adaptiveMonochrome, KIT_SOURCES.adaptiveForeground);
-  const settings = { backgroundColor: input.theme.colors.background.hexLight };
+  const settings = {
+    backgroundColor: input.iconBackground ?? input.theme.colors.background.hexLight,
+  };
   return [
     { path: foreground, output: BrandOutput.AdaptiveIcon, bytes: await render(front, size) },
     { path: monochrome, output: BrandOutput.AdaptiveIcon, bytes: await render(mono, size) },

@@ -39,4 +39,8 @@ export interface KitInput {
 
   /** Hex SHA-256 of every input read, in path order. */
   readonly inputHash: string;
+
+  /** The Android adaptive icon's background colour (`#RRGGBB`); an app asset kit run sets it from `colors.brand`.
+   *  Default: the theme's light `background`. */
+  readonly iconBackground?: string;
 }

@@ -1,0 +1,48 @@
+{
+  "kit": "app",
+  "inputHash": "df8dc40bd7655910e131c1c68c9ffbfc5802d7491d10ed0f2798353b94dedd50",
+  "files": [
+    {
+      "path": "banner/readme-banner-dark.png",
+      "output": "readme_banner",
+      "sha256": "41a13b0397554bd4af978a8b8520b433bfbd602f7eb93c94c3d5de3e978d1a0c",
+      "bytes": 20221,
+      "placeholder": true
+    },
+    {
+      "path": "banner/readme-banner-light.png",
+      "output": "readme_banner",
+      "sha256": "6dc8cd295931e9a02f7d07ca342666b70823cb2160081393e1b2c3497715a991",
+      "bytes": 20386,
+      "placeholder": true
+    },
+    {
+      "path": "email/logo-400.png",
+      "output": "email_logo",
+      "sha256": "566ecadd30b69a7aaf77c15c90edd0e92c2d05b620f0a6f0b8ff86ba416d74fd",
+      "bytes": 6311,
+      "placeholder": true
+    },
+    {
+      "path": "email/logo-800.png",
+      "output": "email_logo",
+      "sha256": "dd25d73f5c040da3dbdd724e10903c26d36ec78be0b53e2d8c44b4c0ae478afd",
+      "bytes": 12873,
+      "placeholder": true
+    },
+    {
+      "path": "social/og-image-1200x630.png",
+      "output": "social_image",
+      "sha256": "d43e4c14e11655e7a644178df4b2a362b04be2649d529224f1f3355e6e27e14a",
+      "bytes": 12531,
+      "placeholder": true
+    },
+    {
+      "path": "social/social-preview-1280x640.png",
+      "output": "social_image",
+      "sha256": "1f83be1fce868390519633c0ab3b635c66c7afe996935de859df3a72945cf230",
+      "bytes": 13563,
+      "placeholder": true
+    }
+  ]
+}

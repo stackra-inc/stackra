@@ -24,6 +24,10 @@
   "entitlements": [],
   "roles": [],
   "schemas": {
+    "brand_kit.AssetFamily": {
+      "type": "string",
+      "enum": ["repository", "email", "web", "mobile", "desktop"]
+    },
     "brand_kit.BrandOutput": {
       "type": "string",
       "enum": [
@@ -34,7 +38,13 @@
         "splash",
         "favicon",
         "web_manifest",
-        "store_frame"
+        "store_frame",
+        "maskable_icon",
+        "notification_icon",
+        "email_logo",
+        "social_image",
+        "readme_banner",
+        "desktop_icon"
       ]
     },
     "brand_kit.Endorsement": {
@@ -44,6 +54,22 @@
     "brand_kit.KitStatus": {
       "type": "string",
       "enum": ["approved", "proposed", "rejected", "superseded", "retired"]
+    },
+    "brand_kit.SlotChannel": {
+      "type": "string",
+      "enum": ["binary", "store"]
+    },
+    "brand_kit.SlotMake": {
+      "type": "string",
+      "enum": ["derived", "copied", "system", "listed", "later"]
+    },
+    "brand_kit.SlotNeed": {
+      "type": "string",
+      "enum": ["required", "recommended", "optional"]
+    },
+    "brand_kit.SlotState": {
+      "type": "string",
+      "enum": ["placeholder", "replaced", "missing", "not_made"]
     }
   }
 }

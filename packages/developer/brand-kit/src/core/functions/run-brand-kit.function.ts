@@ -9,17 +9,15 @@
  * Runtime: node
  * Governing contract: ADR 0441 (as amended: the brand kit runs in CI, generated files are never committed).
  */
-import { Enum } from "@stackra/contracts";
-
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
-import { BrandOutput } from "#contracts/enums/brand-output.enum";
 import type { AssetManifest } from "#contracts/types/asset-manifest.type";
 import type { BrandCheckIssue } from "#contracts/types/brand-check-issue.type";
 import type { BrandCheckResult } from "#contracts/types/brand-check-result.type";
 import type { BrandKitRunOptions } from "#contracts/types/brand-kit-run-options.type";
 import { BRAND_DEFAULTS } from "#core/constants/brand-defaults.constant";
+import { KIT_OUTPUTS } from "#core/constants/kit-outputs.constant";
 import { assetManifestOf } from "#core/functions/asset-manifest-of.function";
 import { checkKitFiles } from "#core/functions/check-kit-files.function";
 import { createResvgRenderer } from "#core/functions/create-resvg-renderer.function";
@@ -61,7 +59,8 @@ export async function runBrandKit(options: BrandKitRunOptions = {}): Promise<Bra
   const root = resolve(options.root ?? ".");
   const outDir = join(root, options.outDir ?? BRAND_DEFAULTS.outDir);
   const input = await readKit(options);
-  const outputs = options.outputs ?? Enum.values(BrandOutput);
+  // The eight outputs a kit made before the app asset kit; the new ones only when named (existing kits lack the logo).
+  const outputs = options.outputs ?? KIT_OUTPUTS;
   const render = options.render ?? (await createResvgRenderer(input.fonts));
 
   if (!options.check) {

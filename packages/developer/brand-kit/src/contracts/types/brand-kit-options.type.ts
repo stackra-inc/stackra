@@ -24,7 +24,7 @@ export interface BrandKitOptions {
   /** Output folder, relative to `root`; never committed. Default: `.stackra/brand`. */
   readonly outDir?: string;
 
-  /** Kinds to write. Default: every `BrandOutput`. */
+  /** Kinds to write. Default: `KIT_OUTPUTS`, the eight kinds a kit made before the app asset kit. */
   readonly outputs?: readonly BrandOutput[];
 
   /** Check only: write nothing, compare against a fresh deterministic build and run the kit file checklist. */
