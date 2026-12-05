@@ -21,7 +21,8 @@ does that, and so does `destinations.services: compose`.
 
 Each environment has its own folder, `.stackra/deploy/compose/<env>/`, with its own Compose file, secrets file, image
 record and Compose project, `<project>-<env>`. So staging and production can run on one host and never touch each
-other's files or data. Give each one its own `infra.gateway.port`, since both default to 8080.
+other's files or data. Each also has its own default port (production 8080, staging 8180, preview 8280, any other
+8380), unless `infra.gateway.port` names one.
 
 ## Before you start
 
@@ -30,6 +31,14 @@ one runtime app with no link into the workspace. Its `pnpm-lock.yaml` is a subse
 covers every production package, the transitive ones too, each with its integrity hash. Its `package.json` names the
 direct dependencies at their locked versions. The install runs with `--frozen-lockfile`, so a build never resolves a
 package afresh.
+
+The export refuses:
+
+- a member whose `package.json` differs from its lockfile entry (run `pnpm install` first);
+- a git or tarball dependency, which has no integrity hash.
+
+It carries the workspace's `overrides` and the patches of the packages it keeps into the folder's own
+`pnpm-workspace.yaml`. The migrator's Postgres client is taken at the version a member resolved it to.
 
 The folder also holds:
 
@@ -48,8 +57,10 @@ and is not yet a CLI step. It refuses a member that depends on one of the projec
      runs the builder twice:
      - the install: `pnpm install --frozen-lockfile` of the production packages. This run has no Docker socket and
        runs as your own user, so on Linux the files it writes stay yours;
-     - the engine's image build: this run has the Docker socket, but the build folder is mounted read-only and copied
-       inside the container.
+     - the engine's image build: the build folder is mounted read-only and copied inside the container. This run has
+       no Docker socket either: it pushes the engine image to a throwaway registry on the loopback interface. The
+       host pulls the image from there, then removes the registry. No container ever holds the host's Docker
+       socket.
 
      Both runs set `DISABLE_ENCORE_TELEMETRY=1`.
 
@@ -82,14 +93,21 @@ and is not yet a CLI step. It refuses a member that depends on one of the projec
 
 - **`smoke`** starts the image with no network, a read-only root file system, every capability dropped and no new
   privileges. It makes two checks:
-  1. Started without its variables, the image must refuse to start.
+  1. Started without its variables, the image must refuse to start, for that reason: its log must say a variable
+     was not found.
   2. Started with throwaway placeholder values, it must answer `/healthz` within 60 seconds.
 
   The smoke never uses a real secret.
 
 - **`up`** does these steps in order:
   1. It checks that the secrets file exists, has mode 0600 and holds every name.
-  2. It refuses to change the Postgres major version on data an earlier `up` wrote.
+  2. It checks the Postgres major version and refuses three cases:
+     - an image whose tag names no major (use a tag such as `17-alpine`);
+     - a change of major on data an earlier `up` wrote;
+     - a data volume with no record of what wrote it.
+
+     `down --volumes` clears that record.
+
   3. It renders again and runs the smoke.
   4. It starts the project, then waits until every service is healthy.
   5. It records the run: one line in `deploys.jsonl` (when, which image, which Postgres image) and the Postgres image in
@@ -108,7 +126,11 @@ and is not yet a CLI step. It refuses a member that depends on one of the projec
   `--volumes` also deletes that environment's database and queue data. `--images` also removes the app image and the
   builder image. It never prunes anything else.
 
-To roll back, run `up --image <image>` with an earlier image from `deploys.jsonl`.
+To roll back, run `up --image <image>` with an earlier image from `deploys.jsonl`. That image must still exist on the
+host. It runs against the schema as the migrations left it: migrations only go forward (ADR 0159), so an older image
+must still work with the newer tables.
+
+The roles file needs psql 15 or later (`\getenv`). A Postgres 14 image fails at the `roles` step.
 
 ## Database roles
 
@@ -137,11 +159,20 @@ changed. Each file runs in one transaction, unless it starts with `-- stackra:tr
 
 A self-hosted image fires no crons by itself. The Compose file starts the app with `STACKRA_SCHEDULER=in-process`.
 
-Gen's `cron.ts` then starts `@stackra/scheduler`'s `startInProcessScheduler`. Every minute, each replica ticks
-`SchedulerService`. The tick's lock and its fire records let one replica through, so each cron run is pushed once.
+Gen's `cron.ts` then starts `@stackra/scheduler`'s `startInProcessScheduler` in each member. Every minute (plus
+50 ms), each replica ticks `SchedulerService` with that member's own cron keys. One image can host several members,
+each with its own store and lock, so a member never ticks another member's crons. The tick's lock and its fire records
+let one replica through, so each cron run is pushed once.
 
-`render` refuses an app that has crons but never starts the scheduler. The proof of 5 December 2026 ran a hand-written
-app, so a gen-built app on Compose is not proven yet.
+`render` refuses an app with a service that has crons but never starts the scheduler.
+
+What is proven, and how:
+
+- A Postgres integration test runs `SchedulerService` with the Postgres schedule and lock drivers and the queue
+  worker: two members, two replicas each, each cron once a minute.
+- The Docker proof of 5 December 2026 ran a hand-written app with a stand-in scheduler.
+
+A gen-built app on Compose is not proven yet.
 
 ## Exit codes
 
