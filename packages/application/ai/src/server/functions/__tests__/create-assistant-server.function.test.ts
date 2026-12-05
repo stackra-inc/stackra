@@ -202,7 +202,8 @@ describe("createAssistantServer", () => {
     const { socket, send: write } = cookieSocket(server);
     await write(hello);
     await write(send("c1"));
-    await socket.waitFor((frame) => frame.type === "chunk" && frame.chunk.type === "text-delta");
+    // Text is held for the output checks, so the run is known to stream once its text part starts.
+    await socket.waitFor((frame) => frame.type === "chunk" && frame.chunk.type === "text-start");
     await write({ type: "stop" });
     await socket.waitFor(isState);
     expect(socket.of("state")[0]?.state.status).toBe("failed");

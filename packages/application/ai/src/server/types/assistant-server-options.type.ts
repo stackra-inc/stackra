@@ -13,6 +13,7 @@ import type { RateLimitStore } from "@stackra/actions/contracts";
 import type { Clock } from "@stackra/contracts";
 
 import type { AssistantConfig } from "#contracts/config/assistant-config.type";
+import type { AnswerValidator } from "#contracts/ports/answer-validator.port";
 import type { ConversationStore } from "#contracts/ports/conversation-store.port";
 import type { RunStore } from "#contracts/ports/run-store.port";
 import type { ThreadStore } from "#contracts/ports/thread-store.port";
@@ -55,6 +56,12 @@ export interface AssistantServerOptions {
 
   /** The host's answers about parked tool calls: named approvers, previews, undoability. */
   readonly decisions?: DecisionPolicy | undefined;
+
+  /** Checks each answer document (`@stackra/blocks/answer` binds one); with none, every document is refused. */
+  readonly validator?: AnswerValidator | undefined;
+
+  /** The words the `special_words` output check hides (the product's market pack). */
+  readonly specialWords?: readonly string[] | undefined;
 
   /** How often an SSE stream gets a keep-alive comment, in milliseconds; 0 turns it off. */
   readonly sseHeartbeatMs?: number | undefined;
