@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: tests of the minors gate on the server (STA-3328, ADR 0538 decision 27): `voiceRulesFor` keeps dictation on
  *          the device and allows no cloud speech for a known minor (whatever the mode), for everyone in strict mode,
- *          and where the product itself is device-only; an adult in the off mode may use the cloud when the order
+ *          for an unknown age whenever `unknownAgeIsMinor` is set (the off mode too, review H1), and where the product
+ *          itself is device-only; an adult in the off mode may use the cloud when the order
  *          offers it. `publicConfigFor` writes those rules into the public half the client receives, dropping `cloud`
  *          from the order, so the client never even sees a cloud option for a minor.
  * Boundary: unit tier, pure.
@@ -24,14 +25,14 @@ const SERVER = {
 };
 
 /** A product that offers device and cloud dictation, minors mode as given. */
-const product = (mode: "off" | "strict", onDeviceOnly = false) =>
+const product = (mode: "off" | "strict", onDeviceOnly = false, unknownAgeIsMinor = true) =>
   assistantConfigOf({
     id: "app.shop",
     enabled: true,
     public: { voice: { dictation: { enabled: true, order: ["device", "cloud"], onDeviceOnly } } },
     server: {
       ...SERVER,
-      privacy: { residency: { region: "eu" }, minors: { mode, unknownAgeIsMinor: true } },
+      privacy: { residency: { region: "eu" }, minors: { mode, unknownAgeIsMinor } },
     },
   });
 
@@ -47,11 +48,16 @@ describe("voiceRulesFor", () => {
     ["a known minor in the off mode", product("off"), { minor: true }],
     ["anyone in the strict mode", product("strict"), { minor: false }],
     ["an unknown age in the strict mode", product("strict"), {}],
+    ["an unknown age in the off mode, treated as a minor by default", product("off"), {}],
     ["anyone where the product is device-only", product("off", true), { minor: false }],
   ] as const)("keeps %s on the device with no cloud speech", (_name, config, person) => {
     const rules = voiceRulesFor(config, person);
     expect(rules.cloudSpeech).toBe(false);
     expect(rules.dictation).toMatchObject({ onDeviceOnly: true, order: ["device"] });
+  });
+
+  it("lets an unknown age use the cloud only where the product does not treat it as a minor", () => {
+    expect(voiceRulesFor(product("off", false, false), {}).cloudSpeech).toBe(true);
   });
 
   it("allows no cloud speech while dictation is off", () => {

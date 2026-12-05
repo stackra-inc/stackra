@@ -145,6 +145,7 @@ describe("@stackra/contracts", () => {
       "isPublicId",
       "kmsKeyContext",
       "mintPublicId",
+      "treatedAsMinor",
       "verifySignature",
       "wrapScopeKey",
     ]);

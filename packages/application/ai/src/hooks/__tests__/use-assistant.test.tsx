@@ -218,7 +218,11 @@ describe("useAttachments and useDictation", () => {
     const cloud = renderHook(() => useDictation(), {
       wrapper: setup({ config: CONFIG, dictation: { onDevice: false, start } }).wrapper,
     });
-    expect(cloud.result.current).toEqual({ port: undefined, isAvailable: false });
+    expect(cloud.result.current).toEqual({
+      port: undefined,
+      isAvailable: false,
+      refusal: "device_only",
+    });
     const device = renderHook(() => useDictation(), {
       wrapper: setup({ config: CONFIG, dictation: { onDevice: true, start } }).wrapper,
     });
@@ -242,6 +246,27 @@ describe("useAttachments and useDictation", () => {
     const forMinor = renderHook(() => useDictation(), {
       wrapper: setup({ config: CONFIG, dictation: [cloudPort] }).wrapper,
     });
-    expect(forMinor.result.current).toEqual({ port: undefined, isAvailable: false });
+    expect(forMinor.result.current).toEqual({
+      port: undefined,
+      isAvailable: false,
+      refusal: "device_only",
+    });
+  });
+
+  it("says why when a device-only person's device has no on-device engine, never falling back (review H1)", () => {
+    const off = {
+      ...CONFIG,
+      voice: { ...CONFIG.voice, dictation: { enabled: false, order: [], onDeviceOnly: true } },
+    };
+    const none = renderHook(() => useDictation(), { wrapper: setup({ config: CONFIG }).wrapper });
+    expect(none.result.current).toEqual({
+      port: undefined,
+      isAvailable: false,
+      refusal: "device_only",
+    });
+    const disabled = renderHook(() => useDictation(), {
+      wrapper: setup({ config: off as AssistantPublicConfig }).wrapper,
+    });
+    expect(disabled.result.current).toEqual({ port: undefined, isAvailable: false });
   });
 });

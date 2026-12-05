@@ -47,7 +47,8 @@
     "yes": "Sí",
     "no": "No",
     "diff_change": "{before} → {after}",
-    "answer_done": "{name} ha respondido."
+    "answer_done": "{name} ha respondido.",
+    "dictation_device_only": "El dictado necesita reconocimiento de voz en el propio dispositivo, y este dispositivo no lo tiene."
   },
   "answer": {
     "change_up": "Sube {value}",

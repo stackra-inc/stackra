@@ -27,7 +27,7 @@ const K = BLOCKS_KEYS.blocks.assistant;
 /** The composer of the assistant, on a phone. */
 export function AssistantComposer({ maxLength }: AssistantComposerProps): ReactElement {
   const { name, disclosure, locale, t } = useNativeAssistantIdentity();
-  const { text, problem, status, state, stop, port, submit, onType, addWords } =
+  const { text, problem, status, state, stop, port, dictationRefused, submit, onType, addWords } =
     useComposerState(maxLength);
   return (
     <Stack testID="assistant-composer" gap="xs">
@@ -58,7 +58,7 @@ export function AssistantComposer({ maxLength }: AssistantComposerProps): ReactE
         }
         footer={
           <Text type="small" tone="muted">
-            {disclosure}
+            {dictationRefused ? `${disclosure} ${t(K.dictation_device_only)}` : disclosure}
           </Text>
         }
       />

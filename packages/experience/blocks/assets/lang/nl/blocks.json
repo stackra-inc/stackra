@@ -47,7 +47,8 @@
     "yes": "Ja",
     "no": "Nee",
     "diff_change": "{before} → {after}",
-    "answer_done": "{name} heeft geantwoord."
+    "answer_done": "{name} heeft geantwoord.",
+    "dictation_device_only": "Dicteren vereist spraakherkenning op het apparaat zelf, en dit apparaat heeft die niet."
   },
   "answer": {
     "change_up": "{value} hoger",

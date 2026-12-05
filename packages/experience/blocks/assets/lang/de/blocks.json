@@ -47,7 +47,8 @@
     "yes": "Ja",
     "no": "Nein",
     "diff_change": "{before} → {after}",
-    "answer_done": "{name} hat geantwortet."
+    "answer_done": "{name} hat geantwortet.",
+    "dictation_device_only": "Diktieren braucht Spracherkennung auf dem Gerät selbst, die dieses Gerät nicht hat."
   },
   "answer": {
     "change_up": "Plus {value}",

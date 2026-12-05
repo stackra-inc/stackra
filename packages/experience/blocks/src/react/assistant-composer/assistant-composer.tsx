@@ -26,7 +26,7 @@ const K = BLOCKS_KEYS.blocks.assistant;
 /** The composer of the assistant. */
 export function AssistantComposer({ maxLength, className }: AssistantComposerProps): ReactElement {
   const { name, disclosure, locale, t } = useAssistantIdentity();
-  const { text, problem, status, state, stop, port, submit, onType, addWords } =
+  const { text, problem, status, state, stop, port, dictationRefused, submit, onType, addWords } =
     useComposerState(maxLength);
   return (
     <div
@@ -59,7 +59,16 @@ export function AssistantComposer({ maxLength, className }: AssistantComposerPro
             />
           )
         }
-        footer={<span dir="auto">{disclosure}</span>}
+        footer={
+          <span dir="auto">
+            {disclosure}
+            {dictationRefused ? (
+              <span data-slot="assistant-dictation-refused" className="block text-muted">
+                {t(K.dictation_device_only)}
+              </span>
+            ) : null}
+          </span>
+        }
       />
     </div>
   );

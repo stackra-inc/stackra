@@ -47,7 +47,8 @@
     "yes": "Yes",
     "no": "No",
     "diff_change": "{before} → {after}",
-    "answer_done": "{name} answered."
+    "answer_done": "{name} answered.",
+    "dictation_device_only": "Voice typing needs speech recognition on the device itself, which this device doesn't have."
   },
   "answer": {
     "change_up": "Up {value}",

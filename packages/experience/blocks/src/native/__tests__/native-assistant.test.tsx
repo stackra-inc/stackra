@@ -215,6 +215,7 @@ describe("AssistantComposer (native), dictation", () => {
       </AssistantProvider>,
     );
     expect(screen.queryByTestId("VoiceInput")).toBeNull();
+    expect(screen.getByText(/needs speech recognition on the device itself/u)).toBeTruthy();
     view.unmount();
     const second = scripted();
     await renderIn(

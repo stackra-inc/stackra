@@ -64,6 +64,7 @@ export const BLOCKS_KEYS = keys({
       "no",
       "diff_change",
       "answer_done",
+      "dictation_device_only",
     ],
     answer: [
       "change_up",

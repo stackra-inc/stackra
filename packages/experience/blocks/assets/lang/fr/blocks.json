@@ -47,7 +47,8 @@
     "yes": "Oui",
     "no": "Non",
     "diff_change": "{before} → {after}",
-    "answer_done": "{name} a répondu."
+    "answer_done": "{name} a répondu.",
+    "dictation_device_only": "La dictée nécessite une reconnaissance vocale sur l'appareil lui-même, que cet appareil n'a pas."
   },
   "answer": {
     "change_up": "En hausse de {value}",

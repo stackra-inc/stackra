@@ -109,6 +109,7 @@ describe("AssistantComposer", () => {
       </AssistantProvider>,
     );
     expect(screen.queryByRole("button", { name: "Start recording" })).toBeNull();
+    expect(screen.getByText(/needs speech recognition on the device itself/u)).toBeTruthy();
   });
 });
 

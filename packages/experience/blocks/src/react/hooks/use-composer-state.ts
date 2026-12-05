@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `useComposerState(maxLength)`, the state both assistant composers share: the text in the box, the reason a
  *          send was refused, `submit` (send through the send rule, clear the box), `onType` (edit the text and clear
- *          the refusal), `addWords` (a dictated phrase joins the text), the dictation adapter the server's rules allow,
- *          and the client's status and state.
+ *          the refusal), `addWords` (a dictated phrase joins the text), the dictation adapter the server's rules allow
+ *          (or, for a device-only person on a device with no on-device engine, `dictationRefused`), and the client's
+ *          status and state.
  * Boundary: a React hook with no DOM, so the web and native composers both use it (ADR 0004 §1). A send whose write
  *           fails before anything streams (write failed, busy, rate limited and the other `SEND_FAILURES`) puts its
  *           text back in an empty box, so the person never loses what they typed. Dictated words land in the box,
@@ -37,12 +38,13 @@ export function useComposerState(maxLength: number | undefined): {
   readonly state: UseAssistantResult["state"];
   readonly stop: () => void;
   readonly port: DictationPort | undefined;
+  readonly dictationRefused: boolean;
   readonly submit: (value: string) => void;
   readonly onType: (value: string) => void;
   readonly addWords: (words: string) => void;
 } {
   const { send, stop, status, state } = useAssistant(maxLength === undefined ? {} : { maxLength });
-  const { port } = useDictation();
+  const { port, refusal } = useDictation();
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<SendProblem | undefined>(undefined);
   // The text of a send on its way: the box clears at once, and the text comes back if the write fails first.
@@ -70,6 +72,7 @@ export function useComposerState(maxLength: number | undefined): {
     state,
     stop,
     port,
+    dictationRefused: refusal === "device_only",
     submit: (value: string): void => {
       const check = send({ text: value });
       setProblem(check.ok ? undefined : check.reason);

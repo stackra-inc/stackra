@@ -47,7 +47,8 @@
     "yes": "نعم",
     "no": "لا",
     "diff_change": "{before} ← {after}",
-    "answer_done": "أجاب {name}."
+    "answer_done": "أجاب {name}.",
+    "dictation_device_only": "الكتابة بالصوت تحتاج إلى التعرّف على الكلام على الجهاز نفسه، وهذا الجهاز لا يدعمه."
   },
   "answer": {
     "change_up": "ارتفاع {value}",
