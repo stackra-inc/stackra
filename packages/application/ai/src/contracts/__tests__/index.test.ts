@@ -64,6 +64,7 @@ describe("@stackra/ai/contracts", () => {
       "DECISION_REQUEST_SCHEMA",
       "DecisionChoice",
       "DecisionKind",
+      "HISTORY_TURN_SCHEMA",
       "InstructionSource",
       "LOCALIZED_WORDS_SCHEMA",
       "PAGE_CONTEXT_V1_SCHEMA",

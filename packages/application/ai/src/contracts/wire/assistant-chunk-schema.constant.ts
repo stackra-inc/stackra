@@ -4,8 +4,9 @@
  *          a chunk whose `type` the kit accepts (`assistantPartTypeOf` is not `undefined`), and, for the kit's four
  *          data parts, `data` that its own part schema accepts.
  * Boundary: a zod constant. The AI SDK owns the shape of its own chunks, so the kit checks the fields a person sees or
- *           a link opens: a `source-url` or `file` URL must be `https:` or a relative path (never `javascript:` or
- *           `//host`), a text delta and an error text keep to their lengths. The kit's data parts are checked in full.
+ *           a link opens: a `source-url` URL must be `https:` or a relative path, and a `file` may also be a
+ *           `store:<key>` reference into the product's storage (never `javascript:`, `data:` or `//host`); a text delta
+ *           and an error text keep to their wire bounds (the client cuts a long error text for display). The kit's data parts are checked in full.
  *           An old `data-tamo-<kind>` part is read for one minor as a JSON object (decision 22); any other `data-<name>`
  *           chunk is refused: product data travels inside `data-blocks`.
  * Runtime: isomorphic
@@ -28,13 +29,16 @@ const DATA_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   "data-run-event": RUN_EVENT_PART_SCHEMA,
 };
 
-/** A link a person may open: `https:`, or a path on the app's own origin (never `//host`). */
+/** A link a person may open: `https:`, or a path on the app's own origin (never `//host`, never `data:`). */
 const SAFE_URL = /^(?:https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/;
+
+/** A file's address: a safe link, or a reference into the product's own storage (`store:<key>`). */
+const FILE_URL = /^(?:https:\/\/[^\s]+|\/(?!\/)[^\s]*|store:[\w./-]+)$/;
 
 /** Fields with a bound, by chunk type: the field and its check. */
 const FIELD_CHECKS: Readonly<Record<string, readonly (readonly [string, z.ZodType])[]>> = {
   "source-url": [["url", z.string().regex(SAFE_URL)]],
-  file: [["url", z.string().regex(SAFE_URL)]],
+  file: [["url", z.string().regex(FILE_URL)]],
   "text-delta": [["delta", z.string().max(ASSISTANT_WIRE_LIMITS.deltaLength)]],
   "reasoning-delta": [["delta", z.string().max(ASSISTANT_WIRE_LIMITS.deltaLength)]],
   error: [["errorText", z.string().max(ASSISTANT_WIRE_LIMITS.errorTextLength)]],

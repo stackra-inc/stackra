@@ -96,6 +96,18 @@ const VALID: readonly unknown[] = [
   { type: "refused", code: "busy" },
   { type: "refused", code: "decision_used", ref: "apr_1" },
   { type: "ready", threadId: "thr_9" },
+  { type: "ready", threadId: "thr_9", streamId: "str_1" },
+  {
+    type: "history",
+    threadId: "thr_9",
+    upTo: 12,
+    turns: [
+      { id: "c_1", role: "user", text: "Late orders?" },
+      { id: "m_1", role: "assistant", text: "Three.", blocks: BLOCKS },
+    ],
+  },
+  chunkOf({ type: "file", url: "store:files/f1.png", mediaType: "image/png" }),
+  chunkOf({ type: "error", errorText: "x".repeat(600) }),
   { type: "pong" },
   chunkOf({ type: "data-tamo-table", data: { columns: [], rows: [] } }),
   chunkOf({ type: "source-url", sourceId: "s", url: "https://example.com/a" }),
@@ -129,7 +141,7 @@ const REFUSED: readonly (readonly [string, unknown])[] = [
     "a protocol-relative file",
     chunkOf({ type: "file", url: "//evil.test/a.png", mediaType: "image/png" }),
   ],
-  ["an error text over 500", chunkOf({ type: "error", errorText: "x".repeat(501) })],
+  ["an error text over 10,000", chunkOf({ type: "error", errorText: "x".repeat(10_001) })],
   [
     "a page block in an answer",
     chunkOf({ type: "data-blocks", data: { ...BLOCKS, blocks: [{ block: "web.hero" }] } }),
@@ -146,6 +158,14 @@ const REFUSED: readonly (readonly [string, unknown])[] = [
     chunkOf({ type: "data-blocks", data: { ...BLOCKS, blocks: [nested(9)] } }),
   ],
   ["a ready with no thread", { type: "ready" }],
+  [
+    "a data: file",
+    chunkOf({ type: "file", url: "data:image/png;base64,AAAA", mediaType: "image/png" }),
+  ],
+  [
+    "a history turn from the system",
+    { type: "history", threadId: "t", upTo: 1, turns: [{ id: "x", role: "system", text: "" }] },
+  ],
   [
     "product data part",
     { type: "chunk", seq: 1, runId: "run_1", chunk: { type: "data-orders", data: {} } },
@@ -234,6 +254,6 @@ describe("ASSISTANT_SERVER_MESSAGE_SCHEMA", () => {
     expectTypeOf<AssistantEnvelope["seq"]>().toEqualTypeOf<number>();
     expectTypeOf<
       Exclude<AssistantServerMessage["type"], AssistantEnvelope["type"]>
-    >().toEqualTypeOf<"ready" | "refused" | "pong">();
+    >().toEqualTypeOf<"ready" | "history" | "refused" | "pong">();
   });
 });

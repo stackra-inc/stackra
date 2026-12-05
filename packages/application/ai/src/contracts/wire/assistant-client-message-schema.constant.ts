@@ -7,7 +7,9 @@
  *           the server checks it again on arrival. Tenant, scope and person come from the session, never from a
  *           message (the approved kit plan, section 4.3, rule 1), so no message carries them. `change` must carry its
  *           note: the edit request the model sees, and a note is never blank. `hello` may carry a short-lived,
- *           single-use sign-in `ticket`, so a token never sits in the socket URL (proxies log URLs).
+ *           single-use sign-in `ticket`, so a token never sits in the socket URL (proxies log URLs): the host mints it
+ *           from its own endpoint, it lives at most 60 seconds, is bound to one person and one thread, and the server
+ *           accepts it once. `history: true` asks for the thread's turns before the replay (a reload, a reset).
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 11, 12, 17, 18 and 23).
  */
@@ -29,6 +31,7 @@ const HELLO = z.strictObject({
   after: z.number().int().min(0).exactOptional(),
   pageContext: PAGE_CONTEXT_V1_SCHEMA.exactOptional(),
   ticket: z.string().min(1).max(ASSISTANT_WIRE_LIMITS.ticketLength).exactOptional(),
+  history: z.literal(true).exactOptional(),
 });
 
 /** `send`: one turn; `clientId` lets the server drop a repeated send. */

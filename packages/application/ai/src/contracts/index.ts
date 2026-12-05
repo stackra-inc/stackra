@@ -108,6 +108,7 @@ export { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.con
 export { ATTACHMENT_REF_SCHEMA } from "#contracts/wire/attachment-ref-schema.constant";
 export { BLOCKS_PART_SCHEMA } from "#contracts/wire/blocks-part-schema.constant";
 export { DecisionChoice } from "#contracts/wire/decision-choice.enum";
+export { HISTORY_TURN_SCHEMA } from "#contracts/wire/history-turn-schema.constant";
 export { DecisionKind } from "#contracts/wire/decision-kind.enum";
 export { DECISION_PREVIEW_SCHEMA } from "#contracts/wire/decision-preview-schema.constant";
 export { DECISION_REQUEST_SCHEMA } from "#contracts/wire/decision-request-schema.constant";
@@ -122,6 +123,7 @@ export type { AssistantServerMessage } from "#contracts/wire/assistant-server-me
 export type { AttachmentRef } from "#contracts/wire/attachment-ref.type";
 export type { BlocksPart } from "#contracts/wire/blocks-part.type";
 export type { DecisionAnswer } from "#contracts/wire/decision-answer.type";
+export type { HistoryTurn } from "#contracts/wire/history-turn.type";
 export type { DecisionPreview } from "#contracts/wire/decision-preview.type";
 export type { DecisionRequest } from "#contracts/wire/decision-request.type";
 export type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";

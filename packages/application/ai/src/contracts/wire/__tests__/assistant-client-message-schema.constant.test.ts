@@ -42,6 +42,7 @@ const VALID: readonly AssistantClientMessage[] = [
     mode: "ask",
   },
   { type: "hello", threadId: null, ticket: "tkt_one_use" },
+  { type: "hello", threadId: "thr_1", history: true },
   { type: "decide", token: "apr_1", decision: "approve" },
   { type: "decide", token: "apr_1", decision: "change", note: "Make it Monday" },
   { type: "decide", token: "apr_1", decision: "reject", note: "Not now" },

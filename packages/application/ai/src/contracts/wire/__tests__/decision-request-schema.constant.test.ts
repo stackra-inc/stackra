@@ -42,6 +42,17 @@ const VALID: readonly DecisionRequest[] = [
 ];
 
 describe("DECISION_REQUEST_SCHEMA", () => {
+  it("cuts a long preview line for display instead of refusing it", () => {
+    const parsed = DECISION_REQUEST_SCHEMA.parse({
+      kind: "approval",
+      token: "apr_9",
+      expiresAt: "2999-01-01T00:00:00Z",
+      undoable: false,
+      preview: { title: "x", lines: ["y".repeat(500)] },
+    });
+    expect(parsed.preview?.lines[0]).toHaveLength(200);
+  });
+
   it("names the five decision kinds", () => {
     expect(Enum.values(DecisionKind)).toEqual([
       "approval",
