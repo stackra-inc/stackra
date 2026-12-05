@@ -83,6 +83,8 @@ describe("@stackra/ai/contracts", () => {
       "ToolDispatcher",
       "assistantPartTypeOf",
       "checkAnswer",
+      "isAppPath",
+      "isHttpsLink",
       "readTamoPart",
     ]);
   });

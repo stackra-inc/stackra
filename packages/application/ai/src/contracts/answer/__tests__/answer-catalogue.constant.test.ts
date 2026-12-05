@@ -64,6 +64,20 @@ const VALID: Readonly<Record<keyof typeof ANSWER_CATALOGUE, unknown>> = {
 /** Refused props, each with its key and why. */
 const REFUSED: readonly (readonly [keyof typeof ANSWER_CATALOGUE, string, unknown])[] = [
   ["answer.kpi", "an unknown key", { label: "x", value: 1, html: "<b>" }],
+  ...[
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "//evil.example",
+    "/\\evil.example",
+    "orders.index",
+  ].map(
+    (target) =>
+      [
+        "answer.actions",
+        `a navigate target ${target}`,
+        { items: [{ label: "Open order", action: "navigate", target }] },
+      ] as const,
+  ),
   ["answer.kpi", "a label over 80", { label: "x".repeat(81), value: 1 }],
   [
     "answer.kpi_group",

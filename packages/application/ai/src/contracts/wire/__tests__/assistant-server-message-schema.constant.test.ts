@@ -138,6 +138,18 @@ const REFUSED: readonly (readonly [string, unknown])[] = [
     chunkOf({ type: "source-url", sourceId: "s", url: "javascript:alert(1)" }),
   ],
   [
+    "a backslash source that leaves the origin",
+    chunkOf({ type: "source-url", sourceId: "s", url: "/\\evil.example/invoice.pdf" }),
+  ],
+  [
+    "a protocol-relative source",
+    chunkOf({ type: "source-url", sourceId: "s", url: "//evil.example/a" }),
+  ],
+  [
+    "a backslash file that leaves the origin",
+    chunkOf({ type: "file", url: "/\\evil.example/a.png", mediaType: "image/png" }),
+  ],
+  [
     "a protocol-relative file",
     chunkOf({ type: "file", url: "//evil.test/a.png", mediaType: "image/png" }),
   ],

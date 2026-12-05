@@ -29,6 +29,8 @@ export type { AssistantPublicConfig } from "#contracts/config/assistant-public-c
 export type { AssistantServerConfig } from "#contracts/config/assistant-server-config.type";
 export { A2aDirection } from "#contracts/enums/a2a-direction.enum";
 export { checkAnswer } from "#contracts/functions/check-answer.function";
+export { isAppPath } from "#contracts/functions/is-app-path.function";
+export { isHttpsLink } from "#contracts/functions/is-https-link.function";
 export { readTamoPart } from "#contracts/functions/read-tamo-part.function";
 export { ClientToolKind } from "#contracts/enums/client-tool-kind.enum";
 export { PageReadRefusal } from "#contracts/enums/page-read-refusal.enum";
