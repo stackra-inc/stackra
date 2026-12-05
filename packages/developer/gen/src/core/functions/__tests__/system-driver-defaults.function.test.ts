@@ -303,6 +303,14 @@ describe("systemDriverDefaults", () => {
     expect(app).not.toContainEqual(feed);
   });
 
+  it("binds the scheduler's store to postgres in a service with the scheduler and a database", () => {
+    const store = ["ScheduleDriver", "postgres"];
+    expect(
+      pairs({ ...COMMERCE_IR, packages: ["@stackra/scheduler", "@stackra/database"] }),
+    ).toContainEqual(store);
+    expect(pairs({ ...COMMERCE_IR, packages: ["@stackra/scheduler"] })).not.toContainEqual(store);
+  });
+
   it("binds no access row in a service that declares neither iam nor scope, or only one of them", () => {
     const ports = ["AccessControl", "PolicySource", "PolicySnapshotStore", "ScopeTree"];
     // neither: nothing changes for it, with or without the database
