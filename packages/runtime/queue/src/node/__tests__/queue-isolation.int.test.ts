@@ -457,5 +457,12 @@ describe.skipIf(HOST === undefined)("queue row security on Postgres", () => {
     expect((await digest.claimDead({ limit: 50 })).map((claim) => claim.id)).toEqual([
       "job_mixed_dead_digest",
     ]);
+    // and so does a dead-letter list with no queue named (round 7)
+    const listed = (await driver.deadLetters(undefined, 50)).map((job) => job.id);
+    expect(listed).toContain("job_mixed_dead_bare");
+    expect(listed).not.toContain("job_mixed_dead_digest");
+    expect((await digest.deadLetters(undefined, 50)).map((job) => job.id)).toEqual([
+      "job_mixed_dead_digest",
+    ]);
   });
 });
