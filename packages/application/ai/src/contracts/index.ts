@@ -4,8 +4,8 @@
  *          the records the ports exchange, and the `PageReader` port with its reading, hints and refusals, and the client tool vocabulary: `ClientToolKind`,
  *          `SurfaceKind`, the tool row and table, the surface descriptor, the part, answer and pending call, Tamo's typed chat data parts, and
  *          the assistant kit's neutral names (`AskReply`) and its wire contract: the pinned part list, the envelope
- *          schemas, the four data part schemas, the version 1 page context, the decision requests and the answer
- *          catalogue v1's props schemas (ADR 0538))
+ *          schemas, the four data part schemas, the version 1 page context, the decision requests, the answer
+ *          catalogue v1's props schemas and `AssistantConfig` with its narrowing rules (ADR 0538))
  *          until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package
@@ -18,6 +18,15 @@ export { ANSWER_CATALOGUE } from "#contracts/answer/answer-catalogue.constant";
 export { ANSWER_HANDLE_SCHEMA } from "#contracts/answer/answer-handle-schema.constant";
 export { ANSWER_LABEL_SCHEMA } from "#contracts/answer/answer-label-schema.constant";
 export { ANSWER_REF_SCHEMA } from "#contracts/answer/answer-ref-schema.constant";
+export { ASSISTANT_CONFIG_NARROWING } from "#contracts/config/assistant-config-narrowing.constant";
+export { ASSISTANT_CONFIG_SCHEMA } from "#contracts/config/assistant-config-schema.constant";
+export { ASSISTANT_PUBLIC_CONFIG_SCHEMA } from "#contracts/config/assistant-public-config-schema.constant";
+export { ASSISTANT_SERVER_CONFIG_SCHEMA } from "#contracts/config/assistant-server-config-schema.constant";
+export { LOCALIZED_WORDS_SCHEMA } from "#contracts/config/localized-words-schema.constant";
+export type { AssistantConfigLayer } from "#contracts/config/assistant-config-layer.type";
+export type { AssistantConfig } from "#contracts/config/assistant-config.type";
+export type { AssistantPublicConfig } from "#contracts/config/assistant-public-config.type";
+export type { AssistantServerConfig } from "#contracts/config/assistant-server-config.type";
 export { A2aDirection } from "#contracts/enums/a2a-direction.enum";
 export { ClientToolKind } from "#contracts/enums/client-tool-kind.enum";
 export { PageReadRefusal } from "#contracts/enums/page-read-refusal.enum";

@@ -13,6 +13,8 @@
  *           tool table and the service that calls a model.
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decision 15); ADR 0127 2026-10-24 note; the STA-347 stand-in barrel decision; ADR 0360;
+ *                     ADR 0538 (the assistant configuration: `ASSISTANT_CONFIG_DEFAULTS`, `assistantConfigOf`,
+ *                     `effectiveConfig`).
  *                     ADR 0450; ADR 0490.
  */
 export { Agent } from "#core/bases/agent.base";
@@ -21,6 +23,7 @@ export { Prompt } from "#core/bases/prompt.base";
 export { Promptable } from "#core/bases/promptable.base";
 export { Skill } from "#core/bases/skill.base";
 export { AI_METERS } from "#core/constants/ai-meters.constant";
+export { ASSISTANT_CONFIG_DEFAULTS } from "#core/constants/assistant-config-defaults.constant";
 export { CLIENT_RESULT_ACTION } from "#core/constants/client-result-action.constant";
 export { CLIENT_TOOL_TIMEOUT_MS } from "#core/constants/client-tool-timeout.constant";
 export { ClassifierGuardrailDriver } from "#core/drivers/classifier-guardrail.driver";
@@ -42,6 +45,8 @@ export { ClientToolNotPendingError } from "#core/errors/client-tool-not-pending.
 export { GuardrailBlockedError } from "#core/errors/guardrail-blocked.error";
 export { RunCompleted } from "#core/events/run-completed.event";
 export { allowFields } from "#core/functions/allow-fields.function";
+export { assistantConfigOf } from "#core/functions/assistant-config-of.function";
+export { effectiveConfig } from "#core/functions/effective-config.function";
 export { approvalFor } from "#core/functions/approval-for.function";
 export { checkBudget } from "#core/functions/check-budget.function";
 export { checkEgress } from "#core/functions/check-egress.function";
@@ -72,6 +77,7 @@ export type { AgentDefinition } from "#core/types/agent-definition.type";
 export type { AgentOptions } from "#core/types/agent-options.type";
 export type { AgentReply } from "#core/types/agent-reply.type";
 export type { AgentStream } from "#core/types/agent-stream.type";
+export type { EffectiveConfigLayers } from "#core/types/effective-config-layers.type";
 export type { AiUsage } from "#core/types/ai-usage.type";
 export type { ApprovalDecision } from "#core/types/approval-decision.type";
 export type { ApprovalFloor } from "#core/types/approval-floor.type";
