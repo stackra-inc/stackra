@@ -61,6 +61,7 @@ describe("@stackra/ai", () => {
   it("exports exactly the runtime surface", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "AI_METERS",
+      "ASSISTANT_CONFIG_DEFAULTS",
       "ActionPermission",
       "Agent",
       "AgentRuntime",
@@ -101,9 +102,11 @@ describe("@stackra/ai", () => {
       "ToolSource",
       "allowFields",
       "approvalFor",
+      "assistantConfigOf",
       "checkBudget",
       "checkEgress",
       "decide",
+      "effectiveConfig",
       "offerClientTools",
       "parsePage",
       "redact",
