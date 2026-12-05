@@ -4,16 +4,19 @@
  *          `QuestionnaireCard` titled "Answer this question" with the one question: one choice, several, yes or no, or
  *          free text; a skippable question can be sent empty, which replies with a skip.
  * Boundary: presentation; it sends nothing itself: `onReply` gets an `AskReply` with exactly one of values, text or
- *           skip (ADR 0538 decision 18), and the card stays sent once answered. The question keeps its own direction.
+ *           skip (ADR 0538 decision 18), and the card stays sent once answered, unless a `write_failed`, `rate_limited`
+ *           or `busy` refusal names its ask id, which frees it to be sent again. The question keeps its own direction.
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 10, 11 and 18).
  */
 import { AskMode } from "@stackra/ai/contracts";
 import type { AskReply } from "@stackra/ai/contracts";
 import { QuestionnaireCard } from "@stackra/ui/react";
-import { useState, type ReactElement } from "react";
+import { AssistantContext } from "@stackra/ai/hooks";
+import { useContext, useEffect, useState, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { PRESS_RELEASES } from "#core/constants/press-releases.constant";
 import type { AssistantAskProps } from "#react/assistant-ask/assistant-ask.props";
 import { useBlocksText } from "#react/hooks/use-blocks-text";
 
@@ -27,6 +30,15 @@ const ANSWER = "answer";
 export function AssistantAsk({ ask, onReply }: AssistantAskProps): ReactElement {
   const t = useBlocksText();
   const [sent, setSent] = useState(false);
+  const client = useContext(AssistantContext)?.client;
+  // A releasing refusal that names this ask (the reply never took effect) frees the card to be sent again.
+  useEffect(
+    () =>
+      client?.onRefusal((code, ref) => {
+        if (ref === ask.askId && PRESS_RELEASES.has(code)) setSent(false);
+      }),
+    [client, ask.askId],
+  );
   const options =
     ask.mode === AskMode.YesNo
       ? [

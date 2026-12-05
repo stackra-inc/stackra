@@ -1,32 +1,41 @@
 /**
  * Stackra file contract:
  * Purpose: `AssistantDecisions`, the decisions waiting for the person, each as a `DecisionCard`, answered through the
- *          client: a pressed card waits (its buttons disabled) until the run state drops it, and a refusal frees it to
- *          be pressed again.
+ *          client: a pressed card waits (its buttons disabled) until the run state drops it, and a refusal that names
+ *          its token (`write_failed`, `rate_limited`, `busy`) frees it to be pressed again.
  * Boundary: a block under `AssistantProvider`. The list comes only from the server's run state (`useAssistant`), so a
- *           replay never shows a decision twice (ADR 0538 decision 23); nothing is drawn while none waits.
+ *           replay never shows a decision twice (ADR 0538 decision 23); nothing is drawn while none waits. A refusal
+ *           frees only the card its `ref` names, every time it arrives (a second `write_failed` frees it again), and a
+ *           refusal of something else leaves every card as it is: the same rule as the client's own pressed set.
  * Runtime: browser
- * Governing contract: ADR 0538 (decisions 15, 23 and 24, amendment of 2026-12-05: a refusal frees the card).
+ * Governing contract: ADR 0538 (decisions 15, 23 and 24, amendment of 2026-12-05: a refusal naming a token frees it).
  */
-import { useAssistant } from "@stackra/ai/hooks";
-import { useState, type ReactElement } from "react";
+import { AssistantContext, useAssistant } from "@stackra/ai/hooks";
+import { useContext, useEffect, useState, type ReactElement } from "react";
 
+import { PRESS_RELEASES } from "#core/constants/press-releases.constant";
 import type { AssistantDecisionsProps } from "#react/assistant-decisions/assistant-decisions.props";
 import { DecisionCard } from "#react/decision-card/decision-card";
 
 /** The decisions waiting for the person. */
 export function AssistantDecisions({ className }: AssistantDecisionsProps): ReactElement | null {
-  const { decisions, decide, refusal } = useAssistant();
-  // The pressed tokens, kept with the refusal seen when they were pressed: a new refusal (expired, used, a failed
-  // write) frees every pressed card, so the person may answer again.
-  const [own, setOwn] = useState<{
-    readonly tokens: ReadonlySet<string>;
-    readonly refusal: unknown;
-  }>(() => ({
-    tokens: new Set(),
-    refusal,
-  }));
-  const pressed = own.refusal === refusal ? own.tokens : new Set<string>();
+  const { decisions, decide } = useAssistant();
+  const client = useContext(AssistantContext)?.client;
+  const [pressed, setPressed] = useState<ReadonlySet<string>>(() => new Set());
+  // Free a pressed card only when a releasing refusal names its token.
+  useEffect(
+    () =>
+      client?.onRefusal((code, ref) => {
+        if (ref === undefined || !PRESS_RELEASES.has(code)) return;
+        setPressed((all) => {
+          if (!all.has(ref)) return all;
+          const next = new Set(all);
+          next.delete(ref);
+          return next;
+        });
+      }),
+    [client],
+  );
   if (decisions.length === 0) return null;
   return (
     <div
@@ -40,7 +49,7 @@ export function AssistantDecisions({ className }: AssistantDecisionsProps): Reac
           isPending={pressed.has(decision.token)}
           onDecide={(answer) => {
             const sent = decide(answer);
-            if (sent) setOwn({ tokens: new Set([...pressed, answer.token]), refusal });
+            if (sent) setPressed((all) => new Set([...all, answer.token]));
             return sent;
           }}
         />

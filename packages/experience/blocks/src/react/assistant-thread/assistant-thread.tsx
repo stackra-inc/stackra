@@ -3,7 +3,8 @@
  * Purpose: `AssistantThread`, the conversation: each message as a `ChatMessage` (the person's at the reading end, the
  *          assistant's beside its mark, named by the product's name), its parts in order, a "Thinking…" stand-in while
  *          the answer has not started, the failed answer in words, and the decisions waiting for the person; with no
- *          message yet, the greeting and the page's starter questions, which send when chosen.
+ *          message yet, the greeting and the page's starter questions, which send when chosen, and any decision that
+ *          already waits (a run started elsewhere, or a reload with no turns).
  * Boundary: a block under `AssistantProvider`; `useChat` owns the messages (ADR 0538 decision 15), and the thread only
  *           draws them. `MessageScroller` keeps the newest answer in view and counts what arrives while the person
  *           reads back. A stream error the client raised for a skipped frame (`part_not_shown`) says so, never
@@ -58,6 +59,7 @@ export function AssistantThread({ className }: AssistantThreadProps): ReactEleme
             isDisabled={status !== "ready"}
           />
         )}
+        <AssistantDecisions />
         {failure}
       </div>
     );
