@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: hook tests of the `./hooks` entry over the mock transport: `useAssistant` streams an answer into
- *          `useChat`'s messages, follows the client's state and decisions, refuses an empty send without adding a
+ *          `useChat`'s messages, follows the client's state and decisions, brings the result streamed after `decide`
+ *          into the messages (H5), shares one thread between callers (M9), refuses an empty send without adding a
  *          message, and passes decide and reply on; `usePageContext` publishes a page's context once and sends it with
  *          the next `hello`; `useAttachments` holds to the configuration's limits and is off without one;
  *          `useDictation` hides a cloud port when dictation must stay on the device; a hook outside the provider
@@ -32,7 +33,7 @@ import { useDictation } from "#hooks/use-dictation";
 const DECISION = {
   kind: "approval",
   token: "apr_1",
-  expiresAt: "2026-12-05T10:15:00Z",
+  expiresAt: "2999-01-01T00:00:00Z",
   undoable: false,
 } as const;
 
@@ -44,6 +45,16 @@ const ANSWER: readonly MockOutput[] = [
   { chunk: { type: "text-end", id: "t" } },
   { chunk: { type: "finish" } },
   { state: { status: "waiting_approval", decisions: [DECISION] } },
+];
+
+/** What the server streams after the approval: the result, outside any useChat request. */
+const CONTINUATION: readonly MockOutput[] = [
+  { state: { status: "running", decisions: [] } },
+  { chunk: { type: "text-start", id: "t2" } },
+  { chunk: { type: "text-delta", id: "t2", delta: "Refunded." } },
+  { chunk: { type: "text-end", id: "t2" } },
+  { chunk: { type: "finish" } },
+  { state: { status: "completed", decisions: [] } },
 ];
 
 /** A part of the public configuration for the limits under test. */
@@ -68,7 +79,7 @@ function setup(options: { config?: AssistantPublicConfig; dictation?: DictationP
   const transport = createMockTransport({
     respond: (message) => {
       heard.push(message);
-      return message.type === "send" ? ANSWER : [];
+      return message.type === "send" ? ANSWER : message.type === "decide" ? CONTINUATION : [];
     },
   });
   const connect = vi.spyOn(transport, "connect");
@@ -106,9 +117,28 @@ describe("useAssistant", () => {
     ).toBe(true);
     expect(result.current.state).toBe("waiting_decision");
     expect(heard[0]).toMatchObject({ type: "send", text: "Refund order 1042", mode: "act" });
-    act(() => void result.current.decide({ token: "apr_1", decision: "approve" }));
     act(() => void result.current.reply({ askId: "ask_1", skip: true }));
+    act(() => void result.current.decide({ token: "apr_1", decision: "approve" }));
     await waitFor(() => expect(heard).toHaveLength(3));
+    await waitFor(() =>
+      expect(
+        result.current.messages.some((message) =>
+          message.parts.some((part) => part.type === "text" && part.text === "Refunded."),
+        ),
+      ).toBe(true),
+    );
+    expect(result.current.state).toBe("idle");
+  });
+
+  it("shares one thread between every useAssistant under the provider (M9)", async () => {
+    const { wrapper } = setup();
+    const { result } = renderHook(() => ({ panel: useAssistant(), launcher: useAssistant() }), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.panel.state).toBe("idle"));
+    act(() => void result.current.panel.send({ text: "Refund order 1042" }));
+    await waitFor(() => expect(result.current.launcher.messages.length).toBeGreaterThan(1));
+    expect(result.current.launcher.messages).toEqual(result.current.panel.messages);
   });
 
   it("refuses an empty send without adding a message", async () => {

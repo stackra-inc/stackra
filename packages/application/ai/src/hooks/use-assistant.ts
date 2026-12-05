@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: `useAssistant(options?)`, the assistant for a component: AI SDK `useChat` over the kit client (through
- *          `toChatTransport`) for the messages, the client's snapshot for widget state and decisions, and send,
+ * Purpose: `useAssistant(options?)`, the assistant for a component: AI SDK `useChat` on the provider's one shared
+ *          `Chat` (over the kit client through `toChatTransport`) for the messages, so every caller sees one thread, the client's snapshot for widget state and decisions, and send,
  *          stop, regenerate, decide and reply.
  * Boundary: a React hook with no DOM, so web and React Native share it (ADR 0538 decision 14). `useChat` owns the
  *           messages, the client owns widget state and decisions (decision 15). A send is checked by the send rule
@@ -10,10 +10,9 @@
  * Governing contract: ADR 0538 (decisions 14, 15, 16, 18 and 23).
  */
 import { useChat } from "@ai-sdk/react";
-import { useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { checkSend } from "#client/functions/check-send.function";
-import { toChatTransport } from "#client/functions/to-chat-transport.function";
 import { useAssistantContext } from "#hooks/use-assistant-context";
 import type { UseAssistantResult } from "#hooks/use-assistant-result.type";
 
@@ -26,9 +25,8 @@ import type { UseAssistantResult } from "#hooks/use-assistant-result.type";
  * send({ text: "Which orders are late?" });
  */
 export function useAssistant(options?: { readonly maxLength?: number }): UseAssistantResult {
-  const { client, pageContext } = useAssistantContext();
-  const transport = useMemo(() => toChatTransport(client), [client]);
-  const chat = useChat({ transport });
+  const { client, chat: store, pageContext } = useAssistantContext();
+  const chat = useChat({ chat: store });
   const snapshot = useSyncExternalStore(client.subscribe, client.getSnapshot, client.getSnapshot);
   const maxLength = options?.maxLength ?? 2000;
   return {

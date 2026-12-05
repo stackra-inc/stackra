@@ -124,7 +124,6 @@
     "clean": "rm -rf dist coverage .turbo"
   },
   "dependencies": {
-    "@ai-sdk/react": "catalog:frontend",
     "@stackra/actions": "workspace:*",
     "@stackra/container": "workspace:*",
     "@stackra/contracts": "workspace:*",
@@ -141,6 +140,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@ai-sdk/react": "catalog:frontend",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
@@ -161,9 +161,13 @@
     "vitest": "catalog:quality"
   },
   "peerDependencies": {
+    "@ai-sdk/react": "catalog:frontend",
     "react": "catalog:frontend"
   },
   "peerDependenciesMeta": {
+    "@ai-sdk/react": {
+      "optional": true
+    },
     "react": {
       "optional": true
     }
