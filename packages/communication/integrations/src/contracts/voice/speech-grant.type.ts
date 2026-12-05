@@ -15,6 +15,6 @@ declare const SPEECH_GRANT: unique symbol;
 
 /** A request's proof that `SpeechService` checked and meters it. */
 export interface SpeechGrant {
-  /** The brand. */
+  /** The brand that only this package can write, so no other code can build one by hand. */
   readonly [SPEECH_GRANT]: true;
 }

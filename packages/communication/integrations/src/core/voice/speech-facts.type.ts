@@ -14,7 +14,7 @@ declare const SPEECH_FACTS: unique symbol;
 
 /** The server's facts about one speech session. */
 export interface SpeechFacts {
-  /** The brand. */
+  /** The brand that only this package can write, so no other code can build one by hand. */
   readonly [SPEECH_FACTS]: true;
   /** True when the person is handled as a minor: no cloud speech at all. */
   readonly minor: boolean;
