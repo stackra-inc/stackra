@@ -10,11 +10,13 @@
  *          handler of the Encore copy also lets `unique_violation` pass (STA-2932). And the copy never asks for more than
  *          the migrating role needs (R3b-M1, STA-3273): it creates a role only when `pg_roles` lacks it (Postgres checks
  *          `CREATEROLE` before it sees a duplicate); it grants the system-access role to `current_user` only when that
- *          role cannot already act as it (`SET` from Postgres 16, membership before); and it revokes only a grant the
- *          migrating role made to itself (it is the grantor in `pg_auth_members`). So a migration role that holds the
- *          role by `SET` membership, with no `CREATEROLE` and no `ADMIN` (Runway's Compose roles), runs the file, and a
- *          single engine role that grants itself the role for a moment still gives it back. Any other file is returned
- *          as it is.
+ *          role cannot already act as it (`SET` from Postgres 16, membership before); it revokes only a grant the
+ *          migrating role made to itself (it is the grantor in `pg_auth_members`); and it grants EXECUTE on a system
+ *          function to the migrating role as the function's owner (`SET ROLE`, then `RESET ROLE`), since a role that
+ *          holds the owner by `SET` alone inherits none of its rights. So a migration role that holds the role by `SET`
+ *          membership, with no `CREATEROLE`, no `ADMIN` and no inheritance (Runway's Compose roles), runs the file, and
+ *          a single engine role that grants itself the role for a moment still gives it back (found by the roles and
+ *          migrator integration test, round 6). Any other file is returned as it is.
  * Boundary: pure; only the Encore copy goes through it, so `.stackra/migrations` keeps the online form that
  *           `stackra db migrate` applies, and the migration lock (SHA-256 of the compiled files) never moves. Encore
  *           records applied migrations by number only, so a changed copy of an applied one is not run again.
@@ -41,6 +43,28 @@ const CREATE_ROLE = /^([ \t]*)create role "([^"]+)" ([^;\n]*);$/gim;
 /** The temporary grant of a role to the migrating role, and its revoke, as a system function's compiled steps write them. */
 const GRANT_TO_SELF = /^grant "([^"]+)" to current_user;$/gim;
 const REVOKE_FROM_SELF = /^revoke "([^"]+)" from current_user;$/gim;
+
+/** The grant of EXECUTE on a system function to the migrating role, as a system function's compiled steps write it. */
+const GRANT_EXECUTE_TO_SELF = /^grant execute on function (.+) to current_user;$/gim;
+
+/** A text literal of `text`. */
+const literal = (text: string): string => `'${text.replaceAll("'", "''")}'`;
+
+/**
+ * The EXECUTE grant made as the function's owner: the system-access role owns the function by now, and a migrating role
+ * that holds it by `SET` membership with no inheritance (Runway's Compose roles) has no right of its own to grant on
+ * it, so the grant is made after `SET ROLE` to the owner, then the role is reset. A role that owns the function, or
+ * cannot become its owner, grants as itself, as before.
+ */
+const grantExecuteGuard = (signature: string): string =>
+  [
+    "do $execute$ declare me text := current_user; owner text; begin",
+    `  select pg_get_userbyid(proowner) into owner from pg_proc where oid = ${literal(signature)}::regprocedure;`,
+    "  if owner <> me and pg_has_role(me, owner, 'MEMBER') then execute format('set role %I', owner); end if;",
+    `  execute format(${literal(`grant execute on function ${signature} to %I`)}, me);`,
+    "  reset role;",
+    "end $execute$;",
+  ].join("\n");
 
 /** The grant guard: from Postgres 16 the migrating role needs `SET` on the role, before that membership. */
 const grantGuard = (name: string): string =>
@@ -88,6 +112,7 @@ export function encoreMigrationSql(content: string): string {
         `${indent}end if;`,
     )
     .replace(GRANT_TO_SELF, (_line, name: string) => grantGuard(name))
+    .replace(GRANT_EXECUTE_TO_SELF, (_line, signature: string) => grantExecuteGuard(signature))
     .replace(REVOKE_FROM_SELF, (_line, name: string) => revokeGuard(name));
   if (!raced.startsWith(NON_TRANSACTIONAL)) return raced;
   return NOTE + raced.slice(NON_TRANSACTIONAL.length).replace(CONCURRENT, "$1");
