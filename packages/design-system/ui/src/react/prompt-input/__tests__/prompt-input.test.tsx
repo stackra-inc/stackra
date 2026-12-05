@@ -3,6 +3,7 @@
  * Purpose: proves the web PromptInput sends the trimmed text on Enter and clears, keeps Shift+Enter for a new line,
  *          refuses to send empty text or while a reply runs, turns its button into Stop while streaming, and hands
  *          dropped files on.
+ *          Its run state in `data-status` (STA-3317).
  * Boundary: jsdom with the real HeroUI button.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -58,5 +59,14 @@ describe("PromptInput (web)", () => {
     expect(container.querySelector("[data-dragging]")).toBeTruthy();
     fireEvent.drop(shell, { dataTransfer: { files: [file] } });
     expect(onFilesDrop).toHaveBeenCalledWith([file]);
+  });
+
+  it("carries its run state in data-status", () => {
+    const { container } = render(
+      <PromptInput onSubmit={vi.fn()} status="streaming" onStop={vi.fn()} />,
+    );
+    expect(container.querySelector("[data-slot=prompt-input]")?.getAttribute("data-status")).toBe(
+      "streaming",
+    );
   });
 });

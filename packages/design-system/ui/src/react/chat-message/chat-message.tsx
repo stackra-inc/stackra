@@ -6,6 +6,8 @@
  * Boundary: a plain group whose author is read first (visually hidden), so each turn reads apart inside the
  *           conversation's `log` region (`MessageScroller`). Logical alignment, so the bubble moves to the left in
  *           Arabic. Colours, radius and type are tokens.
+ *           Plain `text` (a JSON-first data prop) draws in its own direction when there are no children; `data-loading`
+ *           marks a turn still being written (STA-3297).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.3.1; STA-1371 (component gaps,
  *          owner approval 2026-10-31).
@@ -25,6 +27,7 @@ const K = AI_PARTS_KEYS.ui.chat_message;
 export function ChatMessage({
   from,
   children,
+  text,
   avatar,
   attachments,
   actions,
@@ -36,12 +39,14 @@ export function ChatMessage({
   const author = (
     <span className="sr-only">{authorLabel ?? t(from === "user" ? K.user : K.assistant)}</span>
   );
-  const body = isLoading ? <Shimmer /> : children;
+  const content = children ?? (text === undefined ? null : <span dir="auto">{text}</span>);
+  const body = isLoading ? <Shimmer /> : content;
   if (from === "user") {
     return (
       <div
         data-slot="chat-message"
         data-from="user"
+        data-loading={isLoading ? "" : undefined}
         className={cn("flex flex-col items-end gap-2", className) ?? ""}
       >
         {author}
@@ -57,6 +62,7 @@ export function ChatMessage({
     <div
       data-slot="chat-message"
       data-from="assistant"
+      data-loading={isLoading ? "" : undefined}
       className={cn("flex items-start gap-3 py-2", className) ?? ""}
     >
       {avatar ? <div className="shrink-0">{avatar}</div> : null}

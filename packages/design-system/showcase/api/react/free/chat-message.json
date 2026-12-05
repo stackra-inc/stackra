@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "6921c71667fad6bf",
+    "hash": "8211b5f54e6feee9",
     "propsFiles": ["ui/src/react/chat-message/chat-message.props.ts"]
   },
   "importLine": "import { ChatMessage } from \"@stackra/ui/react\";",
@@ -22,6 +22,13 @@
           "required": false,
           "source": "stackra",
           "type": "ReactNode"
+        },
+        {
+          "description": "The message as plain text, drawn in its own direction when there are no children (a JSON-first data prop).",
+          "name": "text",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
         },
         {
           "description": "The assistant's avatar, usually an `Avatar`; drawn for the assistant only.",

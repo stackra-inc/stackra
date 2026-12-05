@@ -2,6 +2,7 @@
  * Stackra file contract:
  * Purpose: proves the web ChatMessage reads its author first, puts the person's turn in a bubble, and shows the
  *          "Thinking…" shimmer while the assistant has not written.
+ *          The `text` data prop and `data-loading` (STA-3317): plain text as data draws in its own direction.
  * Boundary: jsdom.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -42,5 +43,17 @@ describe("ChatMessage (web)", () => {
     );
     expect(screen.getByRole("status").textContent).toBe("Thinking…");
     expect(screen.queryByText("ignored")).toBeNull();
+  });
+
+  it("draws plain text given as data in its own direction, and marks loading", () => {
+    const { container, rerender } = render(<ChatMessage from="assistant" text="الطلب يُشحن غدًا" />);
+    expect(screen.getByText("الطلب يُشحن غدًا").getAttribute("dir")).toBe("auto");
+    expect(container.querySelector("[data-slot=chat-message]")?.hasAttribute("data-loading")).toBe(
+      false,
+    );
+    rerender(<ChatMessage from="assistant" text="ignored" isLoading />);
+    expect(container.querySelector("[data-slot=chat-message]")?.hasAttribute("data-loading")).toBe(
+      true,
+    );
   });
 });

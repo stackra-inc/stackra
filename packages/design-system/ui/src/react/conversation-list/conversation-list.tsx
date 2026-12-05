@@ -5,6 +5,7 @@
  *          a menu to pin, rename or delete it; an empty state when there are none.
  * Boundary: a React Aria GridList with sections, so arrow keys move through every row across the groups, Enter or a
  *           click selects, and Right arrow reaches the row's menu button. Renaming and deleting are the app's.
+ *           `data-slot` marks the grid for themes, tests and agents (STA-3297).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 2.1.1 and 4.1.2; STA-1371 (wave D, owner approval
  *          2026-10-30).
@@ -71,6 +72,7 @@ export function ConversationList({
     <IconRegistryProvider registry={CONVERSATION_LIST_ICONS}>
       <GridList
         aria-label={label ?? t(K.label)}
+        data-slot="conversation-list"
         selectionMode="single"
         selectedKeys={selectedId ? [selectedId] : []}
         onSelectionChange={(keys) => {

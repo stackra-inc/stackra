@@ -867,7 +867,8 @@
         "children": "The message: text, or rendered Markdown, media or a `Reasoning` block.",
         "className": "Styles the root.",
         "from": "Who wrote it: `user` draws a bubble at the reading end, `assistant` an unboxed body beside the avatar.",
-        "isLoading": "True while the assistant has not written yet: a \"Thinking…\" shimmer stands in for the text."
+        "isLoading": "True while the assistant has not written yet: a \"Thinking…\" shimmer stands in for the text.",
+        "text": "The message as plain text, drawn in its own direction when there are no children (a JSON-first data prop)."
       }
     },
     "checkbox": {
@@ -3628,6 +3629,7 @@
       "MessageScroller": {
         "children": "The messages, oldest first, one child each: the jump button counts the children added since the person left.",
         "className": "Styles the scrolling region; give it a height (or a flex parent) so it can scroll.",
+        "isLive": "True, the default, to announce what arrives politely (the log's own live region); false when the host announces\nitself, for example once per finished answer instead of every streamed word.",
         "label": "The region's accessible name. Defaults to the catalogue's \"Conversation\"."
       }
     },

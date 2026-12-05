@@ -376,6 +376,9 @@ catalogs:
   e2e:
     "@playwright/test": 1.64.1
     "@axe-core/playwright": 4.14.0
+    # axe itself, for the jsdom accessibility checks of @stackra/blocks's assistant (STA-3317); MPL-2.0, the version
+    # @axe-core/playwright 4.14.0 already resolves, so one copy serves both.
+    axe-core: 4.14.0
 
 # STA-169: `mint validate` (the docs build) first probes connectivity with is-online 10, which races three
 # got 12 requests (via public-ip 5) under a 5 s timeout and cancels the losers. A got retry that fires after the

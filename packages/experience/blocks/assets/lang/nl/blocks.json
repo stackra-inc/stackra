@@ -46,7 +46,8 @@
     "new_conversation": "Nieuw gesprek",
     "yes": "Ja",
     "no": "Nee",
-    "diff_change": "{before} → {after}"
+    "diff_change": "{before} → {after}",
+    "answer_done": "{name} heeft geantwoord."
   },
   "answer": {
     "change_up": "{value} hoger",

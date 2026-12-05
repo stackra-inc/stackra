@@ -3,6 +3,7 @@
  * Purpose: proves the web MessageActions is a named toolbar that draws only the wired actions with their names, calls
  *          retry and edit, toggles the thumbs with their pressed state (pressing the pressed one clears it), follows a
  *          controlled rating, and moves focus with the arrow keys.
+ *          Its data hook (STA-3317).
  * Boundary: jsdom with real HeroUI and React Aria.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371 (wave D, owner approval 2026-10-30).
@@ -58,5 +59,10 @@ describe("MessageActions (web)", () => {
     act(() => retry.focus());
     fireEvent.keyDown(retry, { key: "ArrowRight" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit" }));
+  });
+
+  it("marks its toolbar for themes, tests and agents", () => {
+    const { container } = render(<MessageActions copyValue="Hello" />);
+    expect(container.querySelector("[data-slot=message-actions]")).toBeTruthy();
   });
 });

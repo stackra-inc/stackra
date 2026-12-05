@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "04b16bef44110aa9",
+    "hash": "ada11b3e3f55f678",
     "propsFiles": ["ui/src/native/message-scroller/message-scroller.props.ts"]
   },
   "importLine": "import { MessageScroller } from \"@stackra/ui/native\";",
@@ -22,6 +22,13 @@
           "required": false,
           "source": "stackra",
           "type": "string"
+        },
+        {
+          "description": "True, the default, to announce what arrives politely (the log's own live region); false when the host announces\nitself, for example once per finished answer instead of every streamed word.",
+          "name": "isLive",
+          "required": false,
+          "source": "stackra",
+          "type": "boolean"
         },
         {
           "description": "Styles the scrolling region; give it a height (or a flex parent) so it can scroll.",

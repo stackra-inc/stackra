@@ -8,7 +8,9 @@
  *           draws them. `MessageScroller` keeps the newest answer in view and counts what arrives while the person
  *           reads back. A stream error the client raised for a skipped frame (`part_not_shown`) says so, never
  *           silently (ADR 0538, amendment of 2026-12-05). It gives the blocks below it the host's verbs plus `prompt`
- *           (a follow-up sent as the person's message) and `reply` (the answer to an ask).
+ *           (a follow-up sent as the person's message) and `reply` (the answer to an ask). A streamed answer is not read
+ *           word by word: the log does not announce (`isLive` false), and a polite status says "<name> answered." once
+ *           when each answer finishes (STA-3317, WCAG 2.2 SC 4.1.3).
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 15, 31 and 32, amendment of 2026-12-05); WCAG 2.2 SC 1.3.1, 4.1.3.
  */
@@ -62,11 +64,18 @@ export function AssistantThread({ className }: AssistantThreadProps): ReactEleme
   const last = messages.at(-1);
   // The answer has been asked for and nothing has streamed yet: a "Thinking…" stand-in holds its place.
   const isWaiting = status === "submitted" && last?.role === "user";
+  // Once per finished answer: the words appear when the answer ends and clear when the next one is asked for, so the
+  // polite region reads each answer's end exactly once (derived, never set from an effect).
+  const announcement =
+    status === "ready" && last?.role === "assistant" ? t(K.answer_done, { name }) : "";
   const avatar = <AssistantMark size="md" />;
   return (
     <AssistantHostContext.Provider value={verbs}>
       <div data-slot="assistant-thread" className={root}>
-        <MessageScroller label={name}>
+        <p role="status" data-slot="assistant-announcer" className="sr-only">
+          {announcement}
+        </p>
+        <MessageScroller label={name} isLive={false}>
           {messages.map((message) => {
             const isAssistant = message.role !== "user";
             return (

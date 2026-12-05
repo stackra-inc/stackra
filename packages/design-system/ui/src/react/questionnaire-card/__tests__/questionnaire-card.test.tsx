@@ -3,6 +3,7 @@
  * Purpose: proves the web QuestionnaireCard asks one question at a time with its progress, moves focus to the new
  *          heading and announces the step, waits for a required answer, takes an "Other" text, skips, summarises the
  *          answers with an edit that returns to the summary, and sends the answers.
+ *          Its data hooks (STA-3317).
  * Boundary: jsdom with real HeroUI.
  * Runtime: browser
  * Governing contract: ADR 0022 (test placement); WCAG 2.2 SC 2.4.3, 4.1.3; STA-1371 (wave D).
@@ -98,5 +99,17 @@ describe("QuestionnaireCard (web)", () => {
       branches: ["olaya", "tahlia"],
       notes: "Weekends only",
     });
+  });
+
+  it("marks the card and the step it is on", () => {
+    const { container } = render(
+      <QuestionnaireCard
+        title="Before I draft"
+        questions={[{ id: "q", title: "Anything to add?", kind: "text" }]}
+        onSubmit={vi.fn()}
+      />,
+    );
+    const card = container.querySelector("[data-slot=questionnaire-card]");
+    expect(card?.getAttribute("data-step")).toBe("0");
   });
 });

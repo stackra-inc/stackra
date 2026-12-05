@@ -4,7 +4,9 @@
  *          content as it arrives (a streamed answer included); once they scroll up it stays where they read, and a
  *          "New messages" button (with how many arrived) appears when more arrives and takes them back
  *          down. The count is of the children added since they left, so each message is one child.
- * Boundary: a `role="log"` region with polite announcements, focusable so the keyboard can scroll it. A ResizeObserver
+ * Boundary: a `role="log"` region with polite announcements (`isLive`, on by default; off for a host that announces
+ *           once per answer itself), focusable so the keyboard can scroll it. `data-slot` and `data-live` mark it for
+ *           themes, tests and agents (STA-3297). A ResizeObserver
  *           on the content notices growth (none in very old browsers: the region then just scrolls). The jump is smooth,
  *           and instant under reduced motion; following stays instant so it never lags a stream.
  * Runtime: browser
@@ -28,6 +30,7 @@ const K = AI_CHAT_KEYS.ui.message_scroller;
 export function MessageScroller({
   children,
   label,
+  isLive = true,
   className,
 }: MessageScrollerProps): ReactElement {
   const t = useUiText();
@@ -86,7 +89,9 @@ export function MessageScroller({
       <div
         ref={region}
         role="log"
-        aria-live="polite"
+        aria-live={isLive ? "polite" : "off"}
+        data-slot="message-scroller"
+        data-live={isLive ? "polite" : "off"}
         aria-label={label ?? t(K.label)}
         // A scrolling region the keyboard can reach and scroll (axe scrollable-region-focusable).
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- reason: a scrollable log must be focusable to scroll by keyboard

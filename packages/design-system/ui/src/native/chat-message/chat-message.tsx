@@ -36,6 +36,7 @@ const textOf = (children: ReactNode, author: string): ReactNode =>
 export function ChatMessage({
   from,
   children,
+  text,
   avatar,
   attachments,
   actions,
@@ -45,7 +46,7 @@ export function ChatMessage({
 }: ChatMessageProps): ReactElement {
   const t = useUiText();
   const author = authorLabel ?? t(from === "user" ? K.user : K.assistant);
-  const body = isLoading ? <Shimmer /> : textOf(children, author);
+  const body = isLoading ? <Shimmer /> : textOf(children ?? text, author);
   if (from === "user") {
     return (
       <View className={`items-end gap-2 ${className ?? ""}`}>

@@ -46,7 +46,8 @@
     "new_conversation": "Nouvelle conversation",
     "yes": "Oui",
     "no": "Non",
-    "diff_change": "{before} → {after}"
+    "diff_change": "{before} → {after}",
+    "answer_done": "{name} a répondu."
   },
   "answer": {
     "change_up": "En hausse de {value}",

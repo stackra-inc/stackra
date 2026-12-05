@@ -4,7 +4,8 @@
  *          new content as it arrives (a streamed answer included); once they scroll up it stays where they read, and a
  *          "New messages" button (with how many arrived) appears when more arrives and takes them back
  *          down. The count is of the children added since they left, so each message is one child.
- * Boundary: a ScrollView that announces changes politely on Android (`accessibilityLiveRegion`); content growth is
+ * Boundary: a ScrollView that announces changes politely on Android (`accessibilityLiveRegion`, off with `isLive`
+ *           false); content growth is
  *           its `onContentSizeChange`. The jump animates, and is instant under reduced motion; following stays
  *           instant so it never lags a stream.
  * Runtime: react-native
@@ -27,6 +28,7 @@ const K = AI_CHAT_KEYS.ui.message_scroller;
 export function MessageScroller({
   children,
   label,
+  isLive = true,
   className,
 }: MessageScrollerProps): ReactElement {
   const t = useUiText();
@@ -75,7 +77,7 @@ export function MessageScroller({
       <ScrollView
         ref={scroller}
         accessibilityLabel={label ?? t(K.label)}
-        accessibilityLiveRegion="polite"
+        accessibilityLiveRegion={isLive ? "polite" : "none"}
         onScroll={onScroll}
         scrollEventThrottle={16}
         onContentSizeChange={onContentSizeChange}

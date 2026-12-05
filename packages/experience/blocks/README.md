@@ -56,7 +56,15 @@ import { ExperienceAnswerValidatorDriver } from "@stackra/blocks/answer";
 { port: AnswerValidator, candidates: { experience: () => Promise.resolve(ExperienceAnswerValidatorDriver) } }
 ```
 
+## Accessibility
+
+The panel is a React Aria dialog: focus moves in when it opens and returns to the launcher when Escape closes it. A
+streamed answer is not read word by word; a polite status says "<name> answered." once per answer. Every part carries
+`data-slot` (and `data-state`, `data-status` or `data-kind` where it has one) for themes, tests and agents. Answers keep
+their own direction, and the launcher and panel sit at the reading end in Arabic.
+
 ## Verification
 
 `pnpm turbo run lint typecheck test --filter=@stackra/blocks`. The widget tests run in jsdom over the kit's mock
-transport, under the real `@stackra/i18n` provider in English and Arabic; no network and no model.
+transport, under the real `@stackra/i18n` provider in English and Arabic, with axe-core over the open widget and every
+answer block; no network and no model.

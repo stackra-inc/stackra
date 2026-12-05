@@ -63,6 +63,7 @@ export const BLOCKS_KEYS = keys({
       "yes",
       "no",
       "diff_change",
+      "answer_done",
     ],
     answer: [
       "change_up",

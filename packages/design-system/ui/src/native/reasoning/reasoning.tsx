@@ -61,8 +61,8 @@ export function Reasoning({
                 {step.label}
               </Text>
             ) : null}
-            {typeof step.content === "string" ? (
-              <Text type="small">{step.content}</Text>
+            {typeof (step.content ?? step.text) === "string" ? (
+              <Text type="small">{step.content ?? step.text}</Text>
             ) : (
               step.content
             )}

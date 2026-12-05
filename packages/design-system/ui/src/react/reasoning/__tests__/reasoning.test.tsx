@@ -2,6 +2,7 @@
  * Stackra file contract:
  * Purpose: proves the web Reasoning is a disclosure named by its summary that opens to a named list of steps, and
  *          shimmers "Thinking…" while it streams.
+ *          Plain-text steps (`text`, a data prop) and the trace's data hooks (STA-3317).
  * Boundary: jsdom with the real HeroUI Disclosure.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -31,5 +32,18 @@ describe("Reasoning (web)", () => {
   it("shimmers while streaming", () => {
     render(<Reasoning steps={STEPS} isStreaming />);
     expect(screen.getByRole("status").textContent).toBe("Thinking…");
+  });
+
+  it("draws a step given as plain text, and marks the trace and its streaming", () => {
+    const { container } = render(
+      <Reasoning
+        isStreaming
+        defaultExpanded
+        steps={[{ key: "a", label: "Read", text: "Read the orders" }]}
+      />,
+    );
+    expect(screen.getByText("Read the orders").getAttribute("dir")).toBe("auto");
+    const trace = container.querySelector("[data-slot=reasoning]");
+    expect(trace?.hasAttribute("data-streaming")).toBe(true);
   });
 });

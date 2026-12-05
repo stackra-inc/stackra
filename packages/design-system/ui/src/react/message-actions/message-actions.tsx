@@ -5,6 +5,7 @@
  *          when its prop is set.
  * Boundary: a HeroUI Toolbar (React Aria), so Tab reaches the row once and the arrow keys move between its buttons in
  *           the reading direction; the thumbs are HeroUI ToggleButtons, so their pressed state is announced.
+ *           `data-slot` marks the toolbar for themes, tests and agents (STA-3297).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 2.1.1, 4.1.2; STA-1371 (wave D, owner approval 2026-10-30).
  */
@@ -59,6 +60,7 @@ export function MessageActions({
     <IconRegistryProvider registry={MESSAGE_ACTIONS_ICONS}>
       <Toolbar
         aria-label={label ?? t(K.label)}
+        data-slot="message-actions"
         className={cn("flex items-center gap-0.5 text-muted", className) ?? ""}
       >
         {copyValue === undefined ? null : (

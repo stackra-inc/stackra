@@ -19544,7 +19544,8 @@
       "children",
       "className",
       "from",
-      "isLoading"
+      "isLoading",
+      "text"
     ],
     "tier": "free",
     "title": "Chat message"
@@ -19565,7 +19566,8 @@
       "children",
       "className",
       "from",
-      "isLoading"
+      "isLoading",
+      "text"
     ],
     "tier": "free",
     "title": "Chat message"
@@ -19712,7 +19714,7 @@
     "keywords": ["ai", "chat", "scroll", "stick to bottom", "new messages", "log"],
     "lang": "en",
     "platforms": ["react", "native"],
-    "propNames": ["children", "className", "label"],
+    "propNames": ["children", "className", "isLive", "label"],
     "tier": "free",
     "title": "Message scroller"
   },
@@ -19724,7 +19726,7 @@
     "keywords": ["ذكاء اصطناعي", "دردشة", "تمرير", "رسائل جديدة"],
     "lang": "ar",
     "platforms": ["react", "native"],
-    "propNames": ["children", "className", "label"],
+    "propNames": ["children", "className", "isLive", "label"],
     "tier": "free",
     "title": "منطقة تمرير الرسائل"
   },

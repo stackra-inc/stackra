@@ -253,7 +253,7 @@
   "free/chat-message": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 8,
+    "propsCount": 9,
     "react": true
   },
   "free/checkbox": {
@@ -921,7 +921,7 @@
   "free/message-scroller": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 3,
+    "propsCount": 4,
     "react": true
   },
   "free/meter": {

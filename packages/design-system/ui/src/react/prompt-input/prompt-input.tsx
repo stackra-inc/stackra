@@ -7,6 +7,7 @@
  * Boundary: Enter sends and Shift+Enter adds a line; Enter is ignored while composing (an IME) and while a reply runs,
  *           when the text is also read-only. The box is a named textbox and the button is named for what a press
  *           does. The shell shows focus as a ring around the whole composer. Logical spacing, so it mirrors in Arabic.
+ *           `data-status` carries the run state for themes, tests and agents (STA-3297).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 2.1.1, 2.4.7 and 4.1.2;
  *          STA-1371 (component gaps, owner approval 2026-10-31).
@@ -58,7 +59,11 @@ export function PromptInput({
     if (valueProp === undefined) setOwn("");
   };
   return (
-    <div data-slot="prompt-input" className={cn("flex w-full flex-col gap-2", className) ?? ""}>
+    <div
+      data-slot="prompt-input"
+      data-status={status}
+      className={cn("flex w-full flex-col gap-2", className) ?? ""}
+    >
       <div
         data-dragging={isDragging || undefined}
         className={cn(

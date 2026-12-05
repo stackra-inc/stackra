@@ -46,7 +46,8 @@
     "new_conversation": "Nueva conversación",
     "yes": "Sí",
     "no": "No",
-    "diff_change": "{before} → {after}"
+    "diff_change": "{before} → {after}",
+    "answer_done": "{name} ha respondido."
   },
   "answer": {
     "change_up": "Sube {value}",

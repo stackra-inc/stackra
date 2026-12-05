@@ -5,6 +5,7 @@
  *          that scrolls sideways.
  * Boundary: a named list of React Aria buttons, so each is reached with Tab and chosen with Enter or Space; the set
  *           scrolls in the reading direction in Arabic.
+ *           `data-slot` and `data-disabled` mark the list for themes, tests and agents (STA-3297).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 2.1.1, 4.1.2; STA-1371 (wave D, owner approval 2026-10-30).
  */
@@ -31,6 +32,8 @@ export function PromptSuggestions({
   return (
     <ul
       aria-label={label ?? t(AI_CHAT_KEYS.ui.prompt_suggestions.label)}
+      data-slot="prompt-suggestions"
+      data-disabled={isDisabled ? "" : undefined}
       className={
         cn("flex gap-2", isScrolling ? "snap-x overflow-x-auto p-1" : "flex-wrap", className) ?? ""
       }

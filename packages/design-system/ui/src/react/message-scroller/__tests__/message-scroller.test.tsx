@@ -3,6 +3,8 @@
  * Purpose: proves the web MessageScroller is a named polite log that follows new content while at the bottom, stops
  *          following once the person scrolls up, then shows "New messages" (or the count) and jumps back down,
  *          instantly under reduced motion, and counts the messages added since the person left.
+ *          Data hooks and `isLive` (STA-3317): the region is marked, and stops announcing when the host announces
+ *          itself.
  * Boundary: jsdom has no layout or ResizeObserver: the region's sizes are set by hand and the observer is a stub the
  *           test triggers.
  * Runtime: browser
@@ -89,5 +91,15 @@ describe("MessageScroller (web)", () => {
     log.scrollTop = 600;
     fireEvent.scroll(log);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("marks its region and stops announcing when the host announces itself (isLive false)", () => {
+    const { rerender } = render(<MessageScroller>hello</MessageScroller>);
+    const log = screen.getByRole("log");
+    expect(log.getAttribute("data-slot")).toBe("message-scroller");
+    expect(log.getAttribute("aria-live")).toBe("polite");
+    rerender(<MessageScroller isLive={false}>hello</MessageScroller>);
+    expect(screen.getByRole("log").getAttribute("aria-live")).toBe("off");
+    expect(screen.getByRole("log").getAttribute("data-live")).toBe("off");
   });
 });

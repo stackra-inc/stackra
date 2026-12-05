@@ -3,6 +3,7 @@
  * Purpose: proves the native MessageScroller is a named, polite ScrollView that follows growth while at the bottom,
  *          stops once the person scrolls up and then offers "New messages" (or the count), and jumps back down,
  *          without animation under reduced motion, and counts the messages added since the person left.
+ *          `isLive` false turns its announcements off (STA-3317).
  * Boundary: React Native's ScrollView, Reanimated's reduced-motion hook and the Button are recording stand-ins; scroll
  *           events are built by hand.
  * Runtime: node
@@ -101,5 +102,10 @@ describe("MessageScroller (native)", () => {
       </MessageScroller>,
     );
     expect(state.buttons.at(-1)?.["children"]).toBe("2 new messages");
+  });
+
+  it("stops announcing when the host announces itself (isLive false)", () => {
+    render(<MessageScroller isLive={false}>hello</MessageScroller>);
+    expect(state.scrolls.at(-1)).toMatchObject({ accessibilityLiveRegion: "none" });
   });
 });

@@ -3,6 +3,7 @@
  * Purpose: proves the web ConversationList is a named grid of rows in day groups with pinned first, each row its title,
  *          preview and relative time, selects a row and reports it, offers only the wired menu actions (named for the
  *          conversation) and calls them, and shows the empty state when there are none.
+ *          Its data hook (STA-3317).
  * Boundary: jsdom with real React Aria and HeroUI.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371 (wave D, owner approval 2026-10-30).
@@ -91,5 +92,14 @@ describe("ConversationList (web)", () => {
     expect(screen.queryByRole("button", { name: /^Actions for/ })).toBeNull();
     rerender(<ConversationList conversations={[]} />);
     expect(screen.getByRole("heading", { name: "No conversations yet" })).toBeTruthy();
+  });
+
+  it("marks its grid for themes, tests and agents", () => {
+    const { container } = render(
+      <ConversationList
+        conversations={[{ id: "a", title: "Late orders", updatedAt: "2026-12-05T08:00:00Z" }]}
+      />,
+    );
+    expect(container.querySelector("[data-slot=conversation-list]")).toBeTruthy();
   });
 });

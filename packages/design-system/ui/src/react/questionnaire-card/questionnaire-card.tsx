@@ -7,6 +7,7 @@
  *           CheckboxGroup, TextArea, TextField, Chip and Button. The card is a region named by its title. On each step
  *           change focus moves to the new question's heading (or the summary's) and a polite status region says where
  *           the person is; Skip shows only on a question that is not required, and Next waits for a required answer.
+ *           `data-slot` and `data-step` mark the card for themes, tests and agents (STA-3297).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 1.3.1, 2.4.3, 3.3.2, 4.1.3; STA-1371 (wave D, owner approval
  *          2026-10-30).
@@ -81,6 +82,8 @@ export function QuestionnaireCard({
   return (
     <Card
       {...(className === undefined ? {} : { className })}
+      data-slot="questionnaire-card"
+      data-step={q.isSummary ? "summary" : q.step}
       role="region"
       aria-labelledby={`${id}-title`}
     >

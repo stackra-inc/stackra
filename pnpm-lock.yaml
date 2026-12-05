@@ -311,6 +311,9 @@ catalogs:
     '@playwright/test':
       specifier: 1.64.1
       version: 1.64.1
+    axe-core:
+      specifier: 4.14.0
+      version: 4.14.0
   frontend:
     '@ai-sdk/react':
       specifier: ^4.0.140
@@ -5153,6 +5156,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: catalog:quality
         version: 5.0.3(vitest@5.0.5)
+      axe-core:
+        specifier: catalog:e2e
+        version: 4.14.0
       jsdom:
         specifier: catalog:frontend
         version: 30.1.0(@noble/hashes@1.8.0)
