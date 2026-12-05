@@ -15,7 +15,12 @@
  *          statement timeout its `-- stackra:timeout=<interval>` header names (else the session's 5 minutes), as in
  *          `@stackra/database`. Gen writes every package migration and the app's own into the engine database's
  *          migrations folder, so this one run applies both (round 4). After its own tables exist, it leaves the app
- *          role (`STACKRA_DB_APP_ROLE`) read-only on both (review M3), whatever the default privileges grant.
+ *          role (`STACKRA_DB_APP_ROLE`) read-only on both (review M3), whatever the default privileges grant. After
+ *          each database's files it gives the app role the rights the migration role holds (`mirrorRights`): package
+ *          migrations write the app's rights against `current_user`, since on the engine one role migrates and serves,
+ *          so the app role gets USAGE on the migration role's schemas, each table privilege it still holds (a revoke of
+ *          UPDATE on an append-only table holds), its sequences, and EXECUTE on the system-access role's functions
+ *          (found by the real two-service app, STA-3273).
  * Boundary: a text constant; the exporter writes it, nothing in gen runs it. The script reads only the build facts and
  *           the migration files beside it, connects with the standard libpq variables (`PGHOST`, `PGPORT`, `PGUSER`,
  *           `PGPASSWORD`; the database is each fact's name) and prints names, never a value. It is the self-hosted
@@ -93,6 +98,50 @@ function filesOf(folder) {
 /** Quotes an identifier. */
 const ident = (name) => '"' + name.replaceAll('"', '""') + '"';
 
+/** Quotes a text literal. */
+const literal = (text) => "'" + text.replaceAll("'", "''") + "'";
+
+/** The packages' system-access role, which owns their cross-tenant system functions (SYSTEM_ACCESS_ROLE). */
+const SYSTEM_ACCESS_ROLE = "stackra_system_access";
+
+/**
+ * Gives the app role the rights the migration role holds. Package migrations write the app's rights against
+ * current_user, since on the engine one role migrates and serves: with two roles, the app role gets USAGE on each schema
+ * the migration role owns, each of SELECT, INSERT, UPDATE and DELETE the migration role still holds on each of its
+ * tables (so a revoke of UPDATE on an append-only table holds for the app too), USAGE and SELECT on its sequences, and,
+ * acting as the system-access role, EXECUTE on each of that role's functions the migration role may run.
+ */
+async function mirrorRights(client) {
+  const app = literal(APP_ROLE);
+  await client.query(
+    "DO $mirror$ DECLARE r record; p text; BEGIN " +
+      "FOR r IN SELECT n.nspname FROM pg_namespace n WHERE n.nspowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) " +
+      "AND n.nspname NOT LIKE 'pg!_%' ESCAPE '!' AND n.nspname <> 'information_schema' LOOP " +
+      "EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', r.nspname, " + app + "); END LOOP; " +
+      "FOR r IN SELECT c.oid::regclass AS t, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace " +
+      "WHERE c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) AND c.relkind IN ('r', 'p', 'v', 'm', 'S') " +
+      "AND n.nspname NOT LIKE 'pg!_%' ESCAPE '!' AND n.nspname <> 'information_schema' LOOP " +
+      "IF r.relkind = 'S' THEN EXECUTE format('GRANT USAGE, SELECT ON SEQUENCE %s TO %I', r.t, " + app + "); CONTINUE; END IF; " +
+      "FOREACH p IN ARRAY ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE'] LOOP " +
+      "IF has_table_privilege(current_user, r.t, p) THEN EXECUTE format('GRANT %s ON %s TO %I', p, r.t, " + app + "); " +
+      "ELSE EXECUTE format('REVOKE %s ON %s FROM %I', p, r.t, " + app + "); END IF; END LOOP; END LOOP; END $mirror$",
+  );
+  const member = (
+    await client.query(
+      "SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = $1) AND pg_has_role(current_user, $1, 'SET') AS ok",
+      [SYSTEM_ACCESS_ROLE],
+    ).catch(() => ({ rows: [{ ok: false }] }))
+  ).rows[0]?.ok;
+  if (!member) return;
+  // The grantor of EXECUTE on a system function is its owner, so the grant is made as that role, for a moment.
+  await client.query(
+    "SET ROLE " + ident(SYSTEM_ACCESS_ROLE) + "; DO $mirror$ DECLARE r record; BEGIN " +
+      "FOR r IN SELECT p.oid::regprocedure AS f FROM pg_proc p WHERE p.proowner = (SELECT oid FROM pg_roles WHERE rolname = current_user) LOOP " +
+      "IF has_function_privilege(session_user, r.f, 'EXECUTE') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', r.f, " + app + "); END IF; " +
+      "END LOOP; END $mirror$; RESET ROLE",
+  );
+}
+
 /** Applies one database's pending files under the advisory lock. */
 async function migrate(database) {
   const files = filesOf(join(here, database.migrations ?? ""));
@@ -161,6 +210,14 @@ async function migrate(database) {
       previous = file.version;
       count += 1;
       console.log("[migrate] " + database.name + ": applied " + file.name);
+    }
+    if (APP_ROLE) {
+      await mirrorRights(client);
+      // The bookkeeping stays read-only for the app role, whatever the mirror granted.
+      for (const table of ["schema_migrations", "schema_migrations_history"])
+        await client.query(
+          "REVOKE ALL ON " + table + " FROM " + ident(APP_ROLE) + "; GRANT SELECT ON " + table + " TO " + ident(APP_ROLE),
+        );
     }
     console.log("[migrate] " + database.name + ": " + count + " applied, " + (files.length - count) + " already applied");
   } finally {
