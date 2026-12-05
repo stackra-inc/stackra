@@ -16,12 +16,16 @@
  *          declares `@stackra/iam` and `@stackra/scope` binds the pipeline's `AccessControl` to IAM's `iam` driver over
  *          the production `store` `PolicySource`; with `@stackra/database` its `PolicySnapshotStore` takes `postgres`,
  *          and one that declares `@stackra/scope` and `@stackra/database` binds `ScopeTree` to `postgres` (STA-2810).
+ *          One that declares `@stackra/iam` and `@stackra/scope` also binds scope's `GrantedScopes` to IAM's `iam`
+ *          driver and `ScopeResolver` to the `chain`, which the generated endpoints ask for a signed-in caller's scope
+ *          (`servedCallOptions`, STA-3274).
  * Boundary: pure. A package's own wiring is left to its test default; a host that does not declare the port's package
  *           gets none. One wiring serves every runtime of an app, so an app with both a browser and a native target
  *           takes `memory` in its wiring and asks for the `native` rows again for its native entry's `nativeWiring`.
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (gen writes the wiring); ADR 0266 (memory first); ADR 0302 (2026-10-29 note: a native
- *                     app follows the system); ADR 0138 and ADR 0208 (the permission step is IAM's, STA-2810).
+ *                     app follows the system); ADR 0138 and ADR 0208 (the permission step is IAM's, STA-2810); ADR
+ *                     0327 (decision 7 and its amendment of 2026-12-05: the served call's scope, STA-3274).
  */
 import { clientRuntimes } from "#core/functions/client-runtimes.function";
 import { driverName } from "#core/functions/driver-name.function";
@@ -132,6 +136,22 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     requires: ["@stackra/database"],
     port: { name: "ScopeTree", from: "@stackra/scope/contracts" },
     server: "postgres",
+  },
+  // A served call's scope (STA-3274): the generated endpoints ask the resolver chain for a signed-in caller's scope,
+  // inside a session over the caller's grants, and pass it to the call. The chain's header and grant steps read the
+  // caller's grants from IAM's snapshot (`iam`), so both rows need both packages; without them no endpoint asks and
+  // IAM keeps its own reading of the caller's node (ADR 0327 decision 7 and its amendment of 2026-12-05).
+  {
+    package: "@stackra/iam",
+    requires: ["@stackra/scope"],
+    port: { name: "GrantedScopes", from: "@stackra/scope/contracts" },
+    server: "iam",
+  },
+  {
+    package: "@stackra/scope",
+    requires: ["@stackra/iam"],
+    port: { name: "ScopeResolver", from: "@stackra/scope/contracts" },
+    server: "chain",
   },
 ];
 

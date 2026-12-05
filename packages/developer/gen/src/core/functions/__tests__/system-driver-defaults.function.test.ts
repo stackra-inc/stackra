@@ -7,7 +7,8 @@
  *          `emitWiring` lists the port's table with that `default` and its config row although no constructor injects
  *          it, and a `nativeWiring` for a mixed app; a service that declares iam and scope binds `AccessControl` to `iam`
  *          over the `store` source, and one that declares neither, or only one of them, binds and writes
- *          none (STA-2810).
+ *          none (STA-2810); the same service binds `GrantedScopes` to `iam` and `ScopeResolver` to `chain`, and
+ *          nothing else does (STA-3274).
  * Boundary: test only; asserts on the returned rows and the generated source text.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0263; ADR 0266; STA-1535; STA-1536.
@@ -213,6 +214,44 @@ describe("systemDriverDefaults", () => {
     const app = pairs({ ...WEB_APP_IR, targets: ["web"], packages: all });
     for (const row of [access, source, store, tree]) expect(app).not.toContainEqual(row);
     expect(systemDriverDefaults({ ...LOYALTY_KIT_IR, packages: all })).toEqual([]);
+  });
+
+  it("binds the scope chain and IAM's granted scopes in a service that declares iam and scope (STA-3274)", () => {
+    const granted = ["GrantedScopes", "iam"];
+    const chain = ["ScopeResolver", "chain"];
+    // with or without the database: the chain then runs with no session, over the memory tree
+    for (const packages of [
+      ["@stackra/iam", "@stackra/scope"],
+      ["@stackra/iam", "@stackra/scope", "@stackra/database"],
+    ])
+      expect(pairs({ ...COMMERCE_IR, packages })).toEqual(expect.arrayContaining([granted, chain]));
+    const rows = systemDriverDefaults({
+      ...COMMERCE_IR,
+      packages: ["@stackra/iam", "@stackra/scope"],
+    });
+    expect(rows.find(({ port }) => port.name === "ScopeResolver")?.port.from).toBe(
+      "@stackra/scope/contracts",
+    );
+    expect(rows.find(({ port }) => port.name === "GrantedScopes")?.port.from).toBe(
+      "@stackra/scope/contracts",
+    );
+    // either package alone binds neither: the chain's grant steps read IAM, and IAM's driver is scope's port
+    for (const packages of [
+      ["@stackra/iam"],
+      ["@stackra/scope"],
+      ["@stackra/scope", "@stackra/database"],
+    ]) {
+      expect(names(packages)).not.toContain("GrantedScopes");
+      expect(names(packages)).not.toContain("ScopeResolver");
+    }
+    // an app binds neither: only a served call resolves a scope
+    const app = pairs({
+      ...WEB_APP_IR,
+      targets: ["web"],
+      packages: ["@stackra/iam", "@stackra/scope"],
+    });
+    expect(app).not.toContainEqual(granted);
+    expect(app).not.toContainEqual(chain);
   });
 
   it("binds no access row in a service that declares neither iam nor scope, or only one of them", () => {

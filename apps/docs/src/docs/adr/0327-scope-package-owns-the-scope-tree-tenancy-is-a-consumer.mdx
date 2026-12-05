@@ -1,7 +1,15 @@
 ---
 title: "0327 — @stackra/scope owns the scope tree; tenancy is one consumer"
-description: "Accepted · 2026-10-24 · amended 2026-10-24 (STA-348)"
+description: "Accepted · 2026-10-24 · amended 2026-10-24 (STA-348) and 2026-12-05 (STA-3274)"
 ---
+
+<Note>
+  Amended 2026-12-05 (STA-3274), after the Compose run of 2026-12-05 found that no served call took
+  a scope from its token: the chain of decision 7 was written but nothing asked it, so a tenant
+  user's call ran with no granted path and every tenant-scoped call was refused 403. See "Amendment
+  of 2026-12-05" below for where the chain runs, the session it runs in, its grant step and its
+  refusal. Decisions 1 to 6 and 8 to 10 stand.
+</Note>
 
 <Note>
   Amended 2026-10-24 (STA-348), as `@stackra/database` and `@stackra/scope` were placed in the
@@ -90,6 +98,37 @@ matter, and it stays where it is.
     `testing` where it needs them, as that decision allows, and an entry is exported once its folder holds a file. The
     `react` entry provides a current-scope hook and a scope switcher.
 
+## Amendment of 2026-12-05 (STA-3274)
+
+Decision 7 says what the chain asks; it did not say who asks it, in which session, or what a caller with no claim
+gets. This amendment decides them.
+
+1. **The transport asks the chain, once per served call.** Every generated endpoint (raw and typed) resolves the
+   scope of a signed-in user, agent or service after the caller is verified and before the action pipeline runs
+   (`servedCallOptions` of `@stackra/app/server`), and passes it to the call as `CallOptions.scope`. The pipeline's
+   tenancy step and every later step (`CallIsolation`, the permission check, the audit) read that scope. This replaces
+   "the chain runs in the tenancy step of the action pipeline": the header exists only at the transport, and
+   `@stackra/actions` cannot depend on `@stackra/scope`.
+2. **The chain runs inside the caller's grants.** `resolveRequestScope` (`@stackra/scope/node`) reads the caller's
+   granted scopes (`GrantedScopes`, IAM's snapshot) and runs the chain inside `Database.withScope` over exactly those
+   scopes. Row-level security on `scope.scope_nodes` then shows every step only the nodes the caller is granted, so no
+   step can answer a scope outside the caller's grants, whatever the request carries. No grant is an empty session,
+   which shows nothing.
+3. **The steps, in order:** the `X-Scope-Path` header, accepted only at or below a granted path; the verified
+   credential's scope (the token's scope path claim when the transport has it, else the scope id the verified actor
+   carries, which identity's `actorOf` takes from that same claim); **the grant step**, new: the one scope the caller
+   holds grants in, when it holds grants in exactly one; tenancy, where a host adds it; the root, which the session
+   shows only to a caller granted it. A caller with grants in several scopes and no claim names one with
+   `X-Scope-Path`; the chain never picks one for it.
+4. **No answer is a refusal.** An unresolved request is `scope_unresolved` (403, `forbidden`), the chain's own
+   refusal, returned in the error envelope. A call never runs with no scope by accident.
+5. **Unchanged.** An anonymous visitor acts in the tenant the edge signed, and an API key acts in its key's own scope
+   with its key's scopes (`keyCovers`); neither has grants to resolve from, so neither asks the chain. A service that
+   does not declare both `@stackra/iam` and `@stackra/scope` binds no chain, and IAM keeps its own reading of the
+   caller's node.
+6. **Wiring.** gen binds `ScopeResolver` to `chain` and `GrantedScopes` to IAM's `iam` driver in every service that
+   declares `@stackra/iam` and `@stackra/scope`.
+
 ## Consequences
 
 - Settings, IAM and flags resolve against one tree, and a level added for a deployment needs no code change.
@@ -101,8 +140,12 @@ matter, and it stays where it is.
 
 ## Enforcement
 
-- planned — tests in `@stackra/scope` for a level added as data with no code change, for the resolver order of decision 7,
-  and for the depth check against the plan entitlement at tree creation ([0240](/adr/0240-scope-tree-is-free-code-with-depth-by-plan)).
+- planned — tests in `@stackra/scope` for a level added as data with no code change, and for the depth check against the
+  plan entitlement at tree creation ([0240](/adr/0240-scope-tree-is-free-code-with-depth-by-plan)).
+- tests — the resolver order of decision 7 and the amendment of 2026-12-05 (`chain-scope-resolver.driver.test.ts`), the
+  grant step, the session over the caller's grants with tenant B never reaching tenant A
+  (`resolve-request-scope.function.test.ts`), and the served call's scope (`served-call-options.function.test.ts` in
+  `@stackra/app`); gen's binding of the chain (`system-driver-defaults.function.test.ts`).
 - planned — the lint rule of [0323](/adr/0323-tenant-vocabulary-lives-only-in-tenancy-and-scopes-use-the-scoperef-port)
   decision 5 refuses a `tenant` identifier declared in `@stackra/scope`, so tenancy's contribution stays in tenancy.
 - No check exists today. The package is not written yet.

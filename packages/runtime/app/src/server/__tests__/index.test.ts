@@ -64,6 +64,7 @@ describe("@stackra/app/server", () => {
       "runningEnvironment",
       "serveGuardedCall",
       "serveTypedCall",
+      "servedCallOptions",
       "verifyCallToken",
     ]);
   });

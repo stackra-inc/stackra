@@ -5,7 +5,7 @@
  *          a node at another level; placed before the root in a host's chain, it answers before the root.
  * Boundary: test only; the tree is the scope package's memory driver.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0327 (decisions 7 and 8).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0327 (decisions 7 and 8, amendment of 2026-12-05).
  */
 import { buildConfig } from "@stackra/config";
 import { Driver } from "@stackra/container";
@@ -13,14 +13,11 @@ import { ActorKind } from "@stackra/contracts";
 import type { PublicId } from "@stackra/contracts";
 import {
   ChainScopeResolverDriver as BaseChainScopeResolverDriver,
-  ClaimScopeResolverDriver,
-  HeaderScopeResolverDriver,
   MemoryScopeTreeDriver,
-  RootScopeResolverDriver,
   ScopeConfig,
 } from "@stackra/scope";
 import { GrantedScopes, ScopeResolver } from "@stackra/scope/contracts";
-import type { ScopeEntry } from "@stackra/scope/contracts";
+import type { ScopeEntry, ScopeTree } from "@stackra/scope/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { TenantScopeResolverDriver } from "#core/drivers/tenant-scope-resolver.driver";
@@ -69,14 +66,9 @@ class ChainScopeResolverDriver extends BaseChainScopeResolverDriver {
   /** The tenancy step. */
   private readonly tenant: TenantScopeResolverDriver;
 
-  constructor(
-    header: HeaderScopeResolverDriver,
-    claim: ClaimScopeResolverDriver,
-    root: RootScopeResolverDriver,
-    tenant: TenantScopeResolverDriver,
-  ) {
-    super(header, claim, root);
-    this.tenant = tenant;
+  constructor(nodes: ScopeTree, granted: GrantedScopes, config: ScopeConfig) {
+    super(nodes, granted, config);
+    this.tenant = new TenantScopeResolverDriver(nodes);
   }
 
   protected override steps(): readonly ScopeResolver[] {
@@ -104,11 +96,12 @@ describe(TenantScopeResolverDriver, () => {
   });
 
   it("answers before the root once a host places it in the chain", async () => {
+    // the claim step answers the verified tenant id first since ADR 0327's amendment of 2026-12-05; the host's
+    // tenancy step still sits before the root, and the chain still ends at the root for a caller with no tenant
     const chain = new ChainScopeResolverDriver(
-      new HeaderScopeResolverDriver(tree, new NoGrantsDriver()),
-      new ClaimScopeResolverDriver(tree),
-      new RootScopeResolverDriver(tree, buildConfig(ScopeConfig)),
-      new TenantScopeResolverDriver(tree),
+      tree,
+      new NoGrantsDriver(),
+      buildConfig(ScopeConfig),
     );
     await expect(chain.resolve(requestOf(TENANT.id))).resolves.toBe(TENANT);
     await expect(chain.resolve(requestOf())).resolves.toBe(ROOT);

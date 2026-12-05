@@ -20,8 +20,9 @@ import {
   CorsConfig,
   corsHeaders,
   HttpConfig,
-  type KeyCallOptions,
   nodeBodyStream,
+  servedCallOptions,
+  type ServedCallOptions,
   serveGuardedCall,
   VisitorConfig,
   VisitorIdentityService,
@@ -74,7 +75,7 @@ interface Call {
     input: unknown,
     actor: Actor,
     request: Request,
-    call: KeyCallOptions | undefined,
+    call: ServedCallOptions | undefined,
   ) => Promise<unknown>;
 }
 
@@ -106,7 +107,12 @@ export async function answerCall(req: IncomingMessage, resp: ServerResponse, cal
       guard: (guarded) => app.handlers.guard(guarded, container),
       authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),
       visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),
-      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),
+      // An action's or a query's signed-in caller gets its scope, resolved inside its grants, beside an API key's
+      // options (STA-3274); a raw controller reads its own request and takes no scope.
+      execute: async (input, actor, guarded, options) => {
+        const served = call.raw === true ? options : await servedCallOptions(container, actor, guarded, options);
+        return call.execute(container, input, actor, guarded, served);
+      },
     }),
   );
   for (const [name, value] of response.headers)

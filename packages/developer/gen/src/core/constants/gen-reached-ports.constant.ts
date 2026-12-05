@@ -11,7 +11,7 @@
  *           contracts-only dependency driving it was demoted and its runner table never written.
  * Runtime: isomorphic
  * Governing contract: ADR 0263 (gen writes the wiring); ADR 0294 (decision 15); STA-2567, STA-2573, STA-2584, STA-2807,
- *                     STA-2810, STA-2956.
+ *                     STA-2810, STA-2956; STA-3274 (the served call's `GrantedScopes` and `ScopeResolver`).
  */
 import { SERVER_CONTRIBUTIONS } from "#core/constants/server-contributions.constant";
 
@@ -45,6 +45,8 @@ export const GEN_REACHED_PORTS: readonly string[] = Object.freeze([
     "PolicySource",
     "PolicySnapshotStore",
     "ScopeTree",
+    "GrantedScopes",
+    "ScopeResolver",
     ...SERVER_CONTRIBUTIONS.flatMap((contribution) => contribution.deps.map((dep) => dep.name)),
   ]),
 ]);

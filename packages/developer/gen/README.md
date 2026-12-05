@@ -909,8 +909,14 @@ header-borne values the pipeline checks itself, lifted by `requestCallOptions(re
 (verified by `ctx.consent()`, ADR 0472). The header names are `CALL_HEADERS` of `@stackra/actions/contracts`. The raw
 adapters now hold the `Request` (`serveGuardedCall` passes it to the call), so lifting these headers is the next step.
 
+The `scope` comes from `servedCallOptions` of `@stackra/app/server`, which every generated endpoint (raw and typed)
+runs for a signed-in user, agent or service before the call (STA-3274): @stackra/scope's chain, run in a session over
+the caller's grants, answers the verified token's scope, the caller's one granted scope, or the `X-Scope-Path` the
+client chose inside a grant, and refuses `scope_unresolved` (403) otherwise. The wiring binds that chain and IAM's
+`GrantedScopes` in a service that declares `@stackra/iam` and `@stackra/scope` (ADR 0327, amendment of 2026-12-05).
+
 ```ts
-await pipeline.execute(X, input, { actor, ...requestCallOptions(request) });
+await pipeline.execute(X, input, { actor, ...requestCallOptions(request), ...call }); // call: the served options
 ```
 
 The emitter calls the function instead of writing header reads into each endpoint, so a new header-borne option is one

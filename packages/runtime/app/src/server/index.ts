@@ -8,6 +8,7 @@
  *          `CallAuthenticator` (the generated Encore auth handler's check, API keys included) with its call types,
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
  *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
+ *          `servedCallOptions` (the scope a signed-in caller's served call acts in, STA-3274) with its type,
  *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
  *          `ENCORE_ERROR_CODES` and `TYPED_KEY_FIELDS`, `nodeBodyStream`
  *          (the adapter's request body as a web stream, STA-2794), and `apiCacheControl`, the rule 22 `private, no-store` header),
@@ -53,6 +54,7 @@ export { providePlatformEnvironment } from "#server/functions/provide-platform-e
 export { runningEnvironment } from "#server/functions/running-environment.function";
 export { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
 export { serveTypedCall } from "#server/functions/serve-typed-call.function";
+export { servedCallOptions } from "#server/functions/served-call-options.function";
 export { verifyCallToken } from "#server/functions/verify-call-token.function";
 export { BearerTokenGuard } from "#server/services/bearer-token.guard";
 export { CallAuthenticator } from "#server/services/call-authenticator.service";
@@ -66,6 +68,7 @@ export type { CallCredentials } from "#server/types/call-credentials.type";
 export type { ControllerClass } from "#server/types/controller-class.type";
 export type { GuardedCallOptions } from "#server/types/guarded-call-options.type";
 export type { KeyCallOptions } from "#server/types/key-call-options.type";
+export type { ServedCallOptions } from "#server/types/served-call-options.type";
 export type { TypedCallAnswer } from "#server/types/typed-call-answer.type";
 export type { TypedCallOptions } from "#server/types/typed-call-options.type";
 export type { VisitorIdentity } from "#server/types/visitor-identity.type";

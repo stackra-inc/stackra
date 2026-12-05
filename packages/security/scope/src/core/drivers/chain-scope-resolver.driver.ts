@@ -1,30 +1,39 @@
 /**
  * Stackra file contract:
  * Purpose: `ChainScopeResolverDriver`, the resolver chain the transport asks once per request: the header step, the
- *          token-claim step, then the root step, the first answer winning; no answer refuses `scope_unresolved`.
- * Boundary: the `ScopeResolver` binding of an app. The order is ADR 0327 decision 7's. Tenancy places its own step
- *           before the root with a host override that adds a constructor parameter and overrides `steps()`. The chain
- *           only picks a scope: it sets no session setting and filters no row (the transport runs the call inside
- *           `Database.withScope` with the answer).
+ *          token-claim step, the grant step, then the root step, the first answer winning; no answer refuses
+ *          `scope_unresolved` (403), so a call never runs with no scope by accident.
+ * Boundary: the `ScopeResolver` binding of a service (gen binds it where `@stackra/iam` and `@stackra/scope` are
+ *           declared). The order is ADR 0327 decision 7's, with the grant step of its amendment of 2026-12-05 before
+ *           the root. It takes the three things its steps read (the tree, the caller's grants, the configuration) and
+ *           builds the steps itself, since a step is a driver of the same port and the container resolves a driver
+ *           only as its port's binding, never as another driver's dependency. Tenancy places its own step before the
+ *           root with a host override that builds it from the same tree and overrides `steps()`. The chain only picks
+ *           a scope: it sets no session setting and filters no row. `resolveRequestScope` (`./node`) runs it inside a session over the caller's grants, so row security
+ *           bounds every tree read, and the transport passes the answer to the call as its `scope`.
  * Runtime: isomorphic
- * Governing contract: ADR 0327 (decisions 7 and 9); ADR 0142 (drivers behind a port); ADR 0306 (overrides).
+ * Governing contract: ADR 0327 (decisions 7 and 9, amendment of 2026-12-05); ADR 0142 (drivers behind a port); ADR
+ *                     0306 (overrides).
  */
 import { Driver } from "@stackra/container";
 import type { ScopeRef } from "@stackra/contracts";
 
+import type { ScopeConfig } from "#config/scope.config";
 import { ScopeResolver } from "#contracts/index";
-import type { ScopeRequest } from "#contracts/index";
-import type { ClaimScopeResolverDriver } from "#core/drivers/claim-scope-resolver.driver";
-import type { HeaderScopeResolverDriver } from "#core/drivers/header-scope-resolver.driver";
-import type { RootScopeResolverDriver } from "#core/drivers/root-scope-resolver.driver";
+import type { GrantedScopes, ScopeRequest, ScopeTree } from "#contracts/index";
+import { ClaimScopeResolverDriver } from "#core/drivers/claim-scope-resolver.driver";
+import { GrantScopeResolverDriver } from "#core/drivers/grant-scope-resolver.driver";
+import { HeaderScopeResolverDriver } from "#core/drivers/header-scope-resolver.driver";
+import { RootScopeResolverDriver } from "#core/drivers/root-scope-resolver.driver";
 import { ScopeUnresolvedError } from "#core/errors/scope-unresolved.error";
 
 /**
- * Resolves the scope from the first step that answers: the header, the token claim, then the root.
+ * Resolves the scope from the first step that answers: the header, the token claim, the one granted scope, then the
+ * root.
  *
  * @example
- * const scope = await chain.resolve({ actor, header: headers.get(SCOPE_PATH_HEADER) ?? undefined, claim });
- * await database.withScope(scope, () => pipeline.execute(type, input, { actor }));
+ * const scope = await resolveRequestScope({ actor, header: headers.get(SCOPE_PATH_HEADER) ?? undefined }, ports);
+ * await pipeline.execute(type, input, { actor, scope });
  */
 export class ChainScopeResolverDriver extends Driver(ScopeResolver) {
   /** The `X-Scope-Path` step. */
@@ -33,23 +42,23 @@ export class ChainScopeResolverDriver extends Driver(ScopeResolver) {
   /** The token-claim step. */
   private readonly claim: ClaimScopeResolverDriver;
 
+  /** The grant step: the caller's one granted scope. */
+  private readonly grant: GrantScopeResolverDriver;
+
   /** The root step. */
   private readonly root: RootScopeResolverDriver;
 
   /**
-   * @param header - the header step.
-   * @param claim - the token-claim step.
-   * @param root - the root step.
+   * @param tree - the scope tree every step that reads a node looks it up in.
+   * @param granted - the caller's granted scopes, which the header and grant steps read.
+   * @param config - the deployment's levels and root, which the root step reads.
    */
-  constructor(
-    header: HeaderScopeResolverDriver,
-    claim: ClaimScopeResolverDriver,
-    root: RootScopeResolverDriver,
-  ) {
+  constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig) {
     super();
-    this.header = header;
-    this.claim = claim;
-    this.root = root;
+    this.header = new HeaderScopeResolverDriver(tree, granted);
+    this.claim = new ClaimScopeResolverDriver(tree);
+    this.grant = new GrantScopeResolverDriver(granted);
+    this.root = new RootScopeResolverDriver(tree, config);
   }
 
   /**
@@ -67,6 +76,6 @@ export class ChainScopeResolverDriver extends Driver(ScopeResolver) {
 
   /** The steps in the order they are asked; an override inserts a step before the root. */
   protected steps(): readonly ScopeResolver[] {
-    return [this.header, this.claim, this.root];
+    return [this.header, this.claim, this.grant, this.root];
   }
 }
