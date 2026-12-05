@@ -1,0 +1,126 @@
+/**
+ * Stackra file contract:
+ * Purpose: unit tests of `composeDeployOf`, the Compose target's plan (STA-3273): the proof app's facts give the golden
+ *          Compose file byte for byte (postgres, roles, migrate, nsqd, app; every image pinned; every secret a
+ *          `${NAME}`), the roles SQL and the secret names; each service sees only the secrets it needs; the app is
+ *          published on 127.0.0.1 only, hardened, and runs the in-process scheduler only when there is a cron; a group
+ *          with no database or topic gets neither; a registry-pinned app image may be pulled; and every refusal returns
+ *          no file.
+ * Boundary: test only; pure input.
+ * Runtime: node (vitest)
+ * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10 and item A3; ADR 0173.
+ */
+import { describe, expect, it } from "@stackra/testing";
+import { stringify } from "yaml";
+
+import {
+  COMPOSE_FACTS,
+  goldenBody,
+} from "#core/functions/__tests__/fixtures/compose-facts.fixture";
+import { composeDeployOf } from "#core/functions/compose-deploy-of.function";
+import type { ComposeDeployInput } from "#core/types/compose-deploy-input.type";
+
+/** A digest-pinned image of `name`. */
+const pinned = (name: string): string => `${name}@sha256:${"a".repeat(64)}`;
+
+/** The proof's input: a local image id, the default images, port 18080. */
+const INPUT: ComposeDeployInput = {
+  project: "compose-proof",
+  environment: "production",
+  image: `sha256:${"b".repeat(64)}`,
+  postgresImage: pinned("postgres:17-alpine"),
+  nsqImage: pinned("nsqio/nsq:v1.3.0"),
+  hostPort: 18_080,
+  facts: COMPOSE_FACTS,
+  memberSecrets: ["STACKRA_AUTH_SIGNING_KEY"],
+};
+
+describe("composeDeployOf", () => {
+  it("plans the golden Compose file, the roles SQL and the secret names for the proof app", () => {
+    const plan = composeDeployOf(INPUT);
+    expect(plan.issues).toEqual([]);
+    expect(stringify(plan.document, { lineWidth: 0, aliasDuplicateObjects: false })).toBe(
+      goldenBody("compose-deploy.fixture.yaml"),
+    );
+    expect(plan.rolesSql).toBe(goldenBody("compose-roles.fixture.sql"));
+    expect(plan.secretNames).toEqual([
+      "STACKRA_DB_ADMIN_PASSWORD",
+      "STACKRA_DB_APP_PASSWORD",
+      "STACKRA_DB_MIGRATOR_PASSWORD",
+      "STACKRA_AUTH_SIGNING_KEY",
+    ]);
+  });
+
+  it("gives each service only the secrets it needs, as placeholders", () => {
+    const services = composeDeployOf(INPUT).document?.services ?? {};
+    expect(Object.keys(services)).toEqual(["postgres", "roles", "migrate", "nsqd", "app"]);
+    expect(services["postgres"]?.environment).toEqual({
+      POSTGRES_USER: "postgres",
+      POSTGRES_PASSWORD: "${STACKRA_DB_ADMIN_PASSWORD}",
+    });
+    expect(services["migrate"]?.environment?.["PGPASSWORD"]).toBe(
+      "${STACKRA_DB_MIGRATOR_PASSWORD}",
+    );
+    expect(services["migrate"]?.environment).not.toHaveProperty("STACKRA_DB_ADMIN_PASSWORD");
+    expect(services["app"]?.environment).toEqual({
+      STACKRA_DB_APP_PASSWORD: "${STACKRA_DB_APP_PASSWORD}",
+      STACKRA_AUTH_SIGNING_KEY: "${STACKRA_AUTH_SIGNING_KEY}",
+      STACKRA_SCHEDULER: "in-process",
+    });
+  });
+
+  it("starts the app after the migrations, hardened and on the loopback interface only", () => {
+    const app = composeDeployOf(INPUT).document?.services["app"];
+    expect(app?.depends_on).toEqual({
+      migrate: { condition: "service_completed_successfully" },
+      nsqd: { condition: "service_healthy" },
+    });
+    expect(app?.ports).toEqual(["127.0.0.1:18080:8080"]);
+    expect(app).toMatchObject({
+      pull_policy: "never",
+      read_only: true,
+      cap_drop: ["ALL"],
+      security_opt: ["no-new-privileges:true"],
+    });
+  });
+
+  it("leaves out the database, the queue and the scheduler when the group has none", () => {
+    const plan = composeDeployOf({
+      ...INPUT,
+      image: pinned("registry.example.com/acme"),
+      facts: { ...COMPOSE_FACTS, databases: [], topics: [], crons: [], secrets: [] },
+      memberSecrets: [],
+    });
+    expect(plan.issues).toEqual([]);
+    expect(Object.keys(plan.document?.services ?? {})).toEqual(["app"]);
+    expect(plan.document?.volumes).toEqual({});
+    expect(plan.rolesSql).toBeUndefined();
+    expect(plan.secretNames).toEqual([]);
+    expect(plan.document?.services["app"]?.environment).toBeUndefined();
+    expect(plan.document?.services["app"]?.pull_policy).toBe("missing");
+  });
+
+  it("refuses unpinned images, an undeclared secret, a bad port, bad names and a missing migrate command", () => {
+    const { migrate: _migrate, ...withoutMigrate } = COMPOSE_FACTS;
+    const plan = composeDeployOf({
+      ...INPUT,
+      project: "Compose Proof",
+      image: "acme:latest",
+      postgresImage: "postgres:17",
+      hostPort: 70_000,
+      facts: withoutMigrate,
+      memberSecrets: [],
+    });
+    expect(plan.document).toBeUndefined();
+    expect(plan.rolesSql).toBeUndefined();
+    expect(plan.issues.map((issue) => issue.code)).toEqual([
+      "compose_name_invalid",
+      "compose_image_unpinned",
+      "compose_image_unpinned",
+      "compose_port_invalid",
+      "compose_secret_undeclared",
+      "compose_migrate_missing",
+    ]);
+    expect(plan.issues.map((issue) => issue.message).join("\n")).not.toMatch(/encore/i);
+  });
+});
