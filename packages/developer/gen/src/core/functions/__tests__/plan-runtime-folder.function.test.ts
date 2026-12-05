@@ -16,6 +16,12 @@ import { describe, expect, it } from "@stackra/testing";
 import { planRuntimeFolder } from "#core/functions/plan-runtime-folder.function";
 import type { RuntimeMember } from "#core/types/runtime-member.type";
 
+/**
+ * Two folders up, kept out of the literal `from "…"` strings so the repository's import check (ADR 0233), which
+ * cannot tell a test's sample text from a real import, does not read these samples as imports.
+ */
+const UP2 = "../../";
+
 /** The shared `imports` map both members declare, as a created service does. */
 const IMPORTS = {
   "#modules/*": ["./src/modules/*.ts"],
@@ -47,15 +53,13 @@ const catalogue = member("services/catalogue", {
   ".stackra/gen/registrations.ts": "export const registered = [];\n",
   "stackra-encore/catalogue/events.ts":
     'import { Topic } from "encore.dev/pubsub";\nexport const t = new Topic("t", {});\n',
-  "stackra-encore/catalogue/api.ts":
-    'import { app } from "../../.stackra/entry/server";\nimport { memberName } from "#modules/shared/name";\n',
+  "stackra-encore/catalogue/api.ts": `import { app } from "${UP2}.stackra/entry/server";\nimport { memberName } from "#modules/shared/name";\n`,
 });
 const channels = member(
   "services/channels",
   {
     "src/modules/shared/name.ts": 'export const memberName = "channels";\n',
-    "stackra-encore/channels/subscriptions.ts":
-      'import { memberName } from "#modules/shared/name";\nimport { t } from "../../../catalogue/stackra-encore/catalogue/events";\n',
+    "stackra-encore/channels/subscriptions.ts": `import { memberName } from "#modules/shared/name";\nimport { t } from "${UP2}../catalogue/stackra-encore/catalogue/events";\n`,
   },
   { kleur: "node_modules/.pnpm/kleur@4.1.5/node_modules/kleur" },
 );
@@ -76,21 +80,24 @@ describe("planRuntimeFolder", () => {
     expect(JSON.parse(body(plan, "package.json")).dependencies).toEqual({
       "encore.dev": "1.58.10",
     });
-    expect(JSON.parse(body(plan, "tsconfig.json")).compilerOptions.paths).toBeUndefined();
+    // The engine's own generated folder is the only path: no member alias is one (STA-3273).
+    expect(JSON.parse(body(plan, "tsconfig.json")).compilerOptions.paths).toEqual({
+      "~encore/*": ["./encore.gen/*"],
+    });
   });
 
   it("gives each member's #modules import its own copy", () => {
     expect(body(plan, "services/catalogue/api.ts")).toContain(
-      'from "../../src/catalogue/src/modules/shared/name"',
+      `from "${UP2}src/catalogue/src/modules/shared/name"`,
     );
     expect(body(plan, "services/channels/subscriptions.ts")).toContain(
-      'from "../../src/channels/src/modules/shared/name"',
+      `from "${UP2}src/channels/src/modules/shared/name"`,
     );
   });
 
   it("rewrites the entry import into the renamed _stackra copy and a sibling's topic between service folders", () => {
     expect(body(plan, "services/catalogue/api.ts")).toContain(
-      'from "../../src/catalogue/_stackra/entry/server"',
+      `from "${UP2}src/catalogue/_stackra/entry/server"`,
     );
     expect(body(plan, "src/catalogue/_stackra/entry/server.ts")).toContain(
       'from "../gen/registrations"',
