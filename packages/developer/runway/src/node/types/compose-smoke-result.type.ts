@@ -19,4 +19,8 @@ export type ComposeSmokeResult = {
   readonly healthz: string;
   /** Seconds from start to the first good `/healthz`. */
   readonly seconds: number;
+  /** With one image per member: each member's own result, the route it was checked on included. */
+  readonly services?: Readonly<
+    Record<string, { readonly image: string; readonly path: string; readonly answer: string }>
+  >;
 };

@@ -1,6 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `composeDeployOf`, the Compose target's plan (STA-3273): the proof app's facts give the golden
+ * Purpose: unit tests of `composeDeployOf` (with one app service per member when the build made one image per
+ *          member, STA-3273), the Compose target's plan (STA-3273): the proof app's facts give the golden
  *          Compose file byte for byte (postgres, roles, migrate, nsqd, app; every image pinned; every secret a
  *          `${NAME}`), the roles SQL and the secret names; each service sees only the secrets it needs; the app is
  *          published on 127.0.0.1 only, hardened, and runs the in-process scheduler only when there is a cron; a group
@@ -36,6 +37,53 @@ const INPUT: ComposeDeployInput = {
 };
 
 describe("composeDeployOf", () => {
+  it("runs each member in its own process when the build made one image per member (STA-3273)", () => {
+    const serviceImages = {
+      catalogue: `sha256:${"c".repeat(64)}`,
+      channels: `sha256:${"d".repeat(64)}`,
+    };
+    const plan = composeDeployOf({
+      ...INPUT,
+      replicas: 2,
+      serviceImages,
+      facts: { ...COMPOSE_FACTS, probes: "channels" },
+    });
+    const services = plan.document?.services ?? {};
+    expect(Object.keys(services)).toEqual([
+      "postgres",
+      "roles",
+      "migrate",
+      "nsqd",
+      "app-catalogue",
+      "app-channels",
+    ]);
+    const catalogue = services["app-catalogue"];
+    const channels = services["app-channels"];
+    expect(catalogue?.image).toBe(serviceImages.catalogue);
+    expect(channels?.image).toBe(serviceImages.channels);
+    // Ports follow on: two replicas each.
+    expect(catalogue?.ports).toEqual(["127.0.0.1:18080-18081:8080"]);
+    expect(channels?.ports).toEqual(["127.0.0.1:18082-18083:8080"]);
+    // Only the member with crons starts the scheduler; each keeps its queue names apart by its key.
+    expect(catalogue?.environment).toMatchObject({
+      STACKRA_SCHEDULER: "in-process",
+      STACKRA_QUEUE_WORKER: "in-process",
+      STACKRA_QUEUE_NAMESPACE: "catalogue",
+    });
+    expect(channels?.environment).not.toHaveProperty("STACKRA_SCHEDULER");
+    expect(channels?.environment).toMatchObject({ STACKRA_QUEUE_NAMESPACE: "channels" });
+    // The probe routes' owner is checked on /readyz, the other member on the engine's own health route.
+    expect(JSON.stringify(channels?.healthcheck)).toContain("/readyz");
+    expect(JSON.stringify(catalogue?.healthcheck)).toContain("/__encore/healthz");
+    // A member with no image is refused.
+    const missing = composeDeployOf({
+      ...INPUT,
+      serviceImages: { catalogue: serviceImages.catalogue },
+    });
+    expect(missing.document).toBeUndefined();
+    expect(missing.issues.map((issue) => issue.code)).toEqual(["compose_image_missing"]);
+  });
+
   it("passes the role passwords to psql through its environment only, and leaves the app reading /readyz", () => {
     const services = composeDeployOf(INPUT).document?.services ?? {};
     expect(services["roles"]?.command).toEqual([
