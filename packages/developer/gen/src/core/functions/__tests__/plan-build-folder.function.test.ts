@@ -7,7 +7,9 @@
  *          migrate command, the package manager, the in-process scheduler when the code starts it), the migrator, and
  *          source maps computed from the build folder's depth; a group with no database gets no migrator; and each
  *          refusal (a bad group or package manager, no lockfile, the engine locked at another version, a
- *          subscription to an unknown topic, a name declared twice) stops the plan.
+ *          subscription to an unknown topic, a name declared twice) stops the plan. The facts scan finds a
+ *          subscription's topic in its own file first and through its relative import next, so two services' same-named
+ *          queue bindings never cross.
  * Boundary: test only; pure, in-memory members.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (gen is Runway's build step); loop 1 plan, step 10.
@@ -20,6 +22,7 @@ import {
   BUILD_PATCHES,
 } from "#core/__tests__/fixtures/build-lockfile.fixture";
 import { planBuildFolder } from "#core/functions/plan-build-folder.function";
+import { scanBuildFacts } from "#core/functions/scan-build-facts.function";
 import type { RuntimeMember } from "#core/types/runtime-member.type";
 
 /** The `imports` map both members declare, as a created service does. */
@@ -186,6 +189,42 @@ describe("planBuildFolder", () => {
     expect(bad.errors.map((error) => error.code).toSorted()).toEqual([
       "build_name_taken",
       "build_topic_unresolved",
+    ]);
+  });
+});
+
+/** A service's queue file, as gen writes it: a topic and its subscription bound to the same local name. */
+function queues(service: string): { path: string; content: string } {
+  return {
+    path: `services/${service}/queues.ts`,
+    content: `export const queueDefault = new Topic<BrokerMessage>("${service}-queue-default", {});\nexport const queueDefaultSubscription = new Subscription(queueDefault, "${service}-queue-default", {});\n`,
+  };
+}
+
+describe("scanBuildFacts", () => {
+  it("keeps two services' same-named queue bindings apart and follows an imported topic", () => {
+    const { facts, errors } = scanBuildFacts(
+      [
+        queues("billing"),
+        queues("digest"),
+        {
+          path: "services/billing/events.ts",
+          content: 'export const eventPaid = new Topic<BrokerMessage>("billing-event-paid", {});\n',
+        },
+        {
+          path: "services/digest/subscriptions.ts",
+          content:
+            'import { eventPaid as paid } from "../billing/events";\nexport const s = new Subscription(paid, "digest-paid", {});\n',
+        },
+      ],
+      "app",
+      "1.58.10",
+    );
+    expect(errors).toEqual([]);
+    expect(facts.topics).toEqual([
+      { name: "billing-event-paid", subscriptions: ["digest-paid"] },
+      { name: "billing-queue-default", subscriptions: ["billing-queue-default"] },
+      { name: "digest-queue-default", subscriptions: ["digest-queue-default"] },
     ]);
   });
 });
