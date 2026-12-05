@@ -27,7 +27,7 @@ export function createTermsAgentModels(options: TermsAgentModelsOptions): AgentM
       const route = options.route(task, actor);
       return withTermsFacts(
         route.driver.model(route.model, route.region) as V4Model,
-        options.facts(actor),
+        await options.facts(actor),
       );
     },
   } as AgentModels;

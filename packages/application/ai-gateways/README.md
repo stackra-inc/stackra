@@ -46,7 +46,8 @@ const assistant = createFallbackProvider({
 // run's actor, and every call carries facts resolved on the server; a call may only tighten them.
 const models = createTermsAgentModels({
   route: () => ({ driver: assistant, model: "default", region: "eu" }),
-  facts: (actor) => termsFactsOf({ actor, minors: config.server.privacy.minors, isMinor, dataClassOf, zeroRetentionFor }),
+  // `policy` is the host's SpeechPolicySource binding, the one minors source speech and the assistant server read.
+  facts: (actor) => termsFactsOf({ actor, policy, minors: config.server.privacy.minors, dataClassOf, zeroRetentionFor }),
 });
 // Narrow the route table to providers whose terms fit the call before routeModel chooses.
 const routes = routesWithinTerms(allRoutes, providerTerms, { region: "eu", zeroRetention: true, minor: false });

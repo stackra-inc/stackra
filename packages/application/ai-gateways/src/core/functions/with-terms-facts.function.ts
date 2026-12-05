@@ -16,7 +16,7 @@ import type { V4Model } from "#core/types/v4-model.type";
  * `model` bound to `facts`.
  *
  * @example
- * return withTermsFacts(chain.model("default", region) as V4Model, termsFactsOf({ actor, scope, ... }));
+ * return withTermsFacts(chain.model("default", region) as V4Model, await termsFactsOf({ actor, scope, ... }));
  */
 export function withTermsFacts(model: V4Model, facts: TermsFacts): V4Model {
   const bound = (call: V4CallOptions): V4CallOptions => ({

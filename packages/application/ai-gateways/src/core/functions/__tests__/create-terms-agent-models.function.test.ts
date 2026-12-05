@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of the server-resolved terms facts: `termsFactsOf` follows the shared minors rule
- *          (`treatedAsMinor`: identity, everyone in the strict mode, an unknown age whenever `unknownAgeIsMinor` is set,
- *          and agrees with it on every case) and asks identity only about a user; `termsRequestOf` lets a call only tighten the server's facts; terms are
- *          found by the upstream model or provider; and a normal kit call, `AgentRuntime.prompt` over
- *          `createTermsAgentModels` and a fallback chain, succeeds within the server's facts while a client's
- *          `minor: false` is ignored.
+ * Purpose: unit tests of the server-resolved terms facts: `termsFactsOf` reads the host's policy when given (its
+ *          minors mode and identity, the one source speech reads) and the configuration otherwise; it follows the
+ *          shared minors rule (`treatedAsMinor`: identity, everyone in the strict mode, an unknown age whenever
+ *          `unknownAgeIsMinor` is set) and the strictest reading of the delegation chain (`judgedMinorStatus`);
+ *          `termsRequestOf` lets a call only tighten the server's facts; terms are found by the upstream model or
+ *          provider; and a normal kit call, `AgentRuntime.prompt` over `createTermsAgentModels` and a fallback chain,
+ *          succeeds within the server's facts while a client's `minor: false` is ignored.
  * Boundary: test only; `@stackra/ai`'s runtime over its memory stores, the scripted mock gateway, no network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 27, 28 and 29).
@@ -52,35 +53,39 @@ const termsFor = (provider: string, minors: boolean): ProviderTerms => ({
 });
 
 describe(termsFactsOf, () => {
-  it("makes a minor from identity, from the strict mode, and from an unknown age when it counts", () => {
+  it("makes a minor from identity, from the strict mode, and from an unknown age when it counts", async () => {
     const stranger = { kind: "user", id: "usr_9", realm: "customer" } as Actor;
-    expect(factsOf(ADULT)).toEqual({ dataClass: "general", zeroRetention: false, minor: false });
-    expect(factsOf(AGENT).minor).toBe(true);
-    expect(factsOf(stranger).minor).toBe(true);
-    expect(factsOf(stranger, { mode: "off", unknownAgeIsMinor: false }).minor).toBe(false);
-    expect(factsOf(ADULT, { mode: "strict", unknownAgeIsMinor: false }).minor).toBe(true);
+    expect(await factsOf(ADULT)).toEqual({
+      dataClass: "general",
+      zeroRetention: false,
+      minor: false,
+    });
+    expect((await factsOf(AGENT)).minor).toBe(true);
+    expect((await factsOf(stranger)).minor).toBe(true);
+    expect((await factsOf(stranger, { mode: "off", unknownAgeIsMinor: false })).minor).toBe(false);
+    expect((await factsOf(ADULT, { mode: "strict", unknownAgeIsMinor: false })).minor).toBe(true);
   });
 
-  it("judges a child acting for an adult as a minor: a minor anywhere in the chain wins", () => {
-    expect(factsOf({ ...CHILD, onBehalfOf: ADULT } as Actor).minor).toBe(true);
+  it("judges a child acting for an adult as a minor: a minor anywhere in the chain wins", async () => {
+    expect((await factsOf({ ...CHILD, onBehalfOf: ADULT } as Actor)).minor).toBe(true);
   });
 
-  it("judges the child at the origin of a two-link chain, and a chain ending at a service as unknown", () => {
+  it("judges the child at the origin of a two-link chain, and a chain ending at a service as unknown", async () => {
     const outer = { kind: "agent", id: "agt_9", onBehalfOf: AGENT } as Actor;
-    expect(factsOf(outer).minor).toBe(true);
+    expect((await factsOf(outer)).minor).toBe(true);
     const service = { kind: "service", id: "svc_1" } as Actor;
     const toService = { kind: "agent", id: "agt_8", onBehalfOf: service } as Actor;
-    expect(factsOf(toService, { mode: "off", unknownAgeIsMinor: false }).minor).toBe(false);
-    expect(factsOf(toService).minor).toBe(true);
+    expect((await factsOf(toService, { mode: "off", unknownAgeIsMinor: false })).minor).toBe(false);
+    expect((await factsOf(toService)).minor).toBe(true);
   });
 
-  it("agrees with treatedAsMinor on every answer and mode, and asks identity only about a user", () => {
+  it("agrees with treatedAsMinor on every answer and mode, and asks identity only about a user", async () => {
     const asked: string[] = [];
     for (const known of [true, false, undefined])
       for (const mode of ["off", "strict"] as const)
         for (const unknownAgeIsMinor of [true, false]) {
           const minors = { mode, unknownAgeIsMinor };
-          const facts = termsFactsOf({
+          const facts = await termsFactsOf({
             actor: AGENT,
             minors,
             isMinor: (human) => {
@@ -94,7 +99,7 @@ describe(termsFactsOf, () => {
         }
     expect(new Set(asked)).toEqual(new Set(["usr_2"]));
     const job = { kind: "job", id: "job_1" } as Actor;
-    const alone = termsFactsOf({
+    const alone = await termsFactsOf({
       actor: job,
       minors: { mode: "off", unknownAgeIsMinor: true },
       isMinor: () => false,
@@ -102,6 +107,36 @@ describe(termsFactsOf, () => {
       zeroRetentionFor: () => false,
     });
     expect(alone.minor).toBe(true);
+  });
+
+  it("reads the minors mode and identity from the host's policy when one is given, else from config", async () => {
+    const asked: string[] = [];
+    const policy = {
+      minorStatus: async (person: Actor) => {
+        asked.push(person.id);
+        return person.id === "usr_2" ? true : person.id === "usr_1" ? false : undefined;
+      },
+      minors: async () => ({ mode: "strict" as const, unknownAgeIsMinor: true }),
+    };
+    const base = { dataClassOf: () => "general", zeroRetentionFor: () => false };
+    const fromPolicy = await termsFactsOf({
+      ...base,
+      actor: ADULT,
+      policy,
+      minors: { mode: "off", unknownAgeIsMinor: false },
+      isMinor: () => false,
+    });
+    expect(fromPolicy.minor).toBe(true);
+    expect(asked).toEqual(["usr_1"]);
+    const fromConfig = await termsFactsOf({
+      ...base,
+      actor: ADULT,
+      minors: { mode: "off", unknownAgeIsMinor: false },
+      isMinor: () => false,
+    });
+    expect(fromConfig.minor).toBe(false);
+    const nobody = await termsFactsOf({ ...base, actor: ADULT, minors: OFF });
+    expect(nobody.minor).toBe(true);
   });
 });
 

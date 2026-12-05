@@ -4,7 +4,7 @@
  *          the socket transport, the assistant server (`createAssistantServer` over `AgentRuntime`), and the model
  *          gateways (`createTermsAgentModels` over a fallback chain of `createMockGateway`s). A minor's widget gets
  *          the device-only dictation rules from `AssistantServer.publicConfig` (through the host's
- *          `SpeechPolicySource`), so a cloud adapter is refused with the reason in words, and the minor's turn is
+ *          `SpeechPolicySource`, the same binding the gateways' terms facts read), so a cloud adapter is refused with the reason in words, and the minor's turn is
  *          served only by the gateway whose terms accept minors; an adult gets the microphone, the adults' gateway,
  *          and the decision flow (the run parks on an approval, the widget's Approve resumes it once); an attachment
  *          uploaded through `AssistantServer.upload` reaches the gateway as a `store:` link, and another person's file
@@ -214,6 +214,8 @@ function kit(): {
   const runs = new MemoryRunStoreDriver();
   const dispatcher = new LetterDispatcher();
   const clock = new WallClock();
+  // One minors source: the same policy binding serves the server's public config and the gateways' terms facts.
+  const speechPolicy = new KitSpeechPolicyDriver();
   // An adults-only provider first, a minors-safe one next: the server's terms facts pick between them.
   const chain = createFallbackProvider({
     provider: "assistant",
@@ -245,9 +247,8 @@ function kit(): {
     facts: (actor) =>
       termsFactsOf({
         actor,
+        policy: speechPolicy,
         minors: CONFIG.server.privacy.minors,
-        isMinor: (person) =>
-          person.id === CHILD.id ? true : person.id === ADULT.id ? false : undefined,
         dataClassOf: () => "general",
         zeroRetentionFor: () => false,
       }),
@@ -274,7 +275,7 @@ function kit(): {
     clock,
     origins: [ORIGIN],
     sseHeartbeatMs: 0,
-    speechPolicy: new KitSpeechPolicyDriver(),
+    speechPolicy,
     files: new MemoryFileStoreDriver(),
   });
   return { server, heard, dispatcher };

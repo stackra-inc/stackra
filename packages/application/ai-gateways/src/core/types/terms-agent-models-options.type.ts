@@ -21,5 +21,5 @@ export interface TermsAgentModelsOptions {
   ) => { readonly driver: ModelProviderDriver; readonly model: string; readonly region: string };
 
   /** The actor's terms facts, resolved on the server (`termsFactsOf`). */
-  readonly facts: (actor: Actor) => TermsFacts;
+  readonly facts: (actor: Actor) => TermsFacts | Promise<TermsFacts>;
 }
