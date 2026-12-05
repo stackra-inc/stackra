@@ -26,7 +26,10 @@
  *           - a locked package or snapshot the lockfile does not hold (`build_lockfile_incomplete`);
  *           - an extra no member resolved, or resolved at two versions (`build_lockfile_extra_missing`);
  *           - a patched package whose patch file the workspace does not name (`build_patch_missing`).
- *           `catalogs` are dropped: the subset's `package.json` names exact versions. A local tarball package (an app
+ *           `catalogs` are dropped: the subset's `package.json` names exact versions. An optional peer a package
+ *           declares (`peerDependenciesMeta.<name>.optional`), which the workspace resolved for its own tests (vitest,
+ *           vite, @stackra/testing), is left out of that package's edges and of the subset unless something else
+ *           reaches it, so the production install does not carry a test runner (STA-3273). A local tarball package (an app
  *           made from packed tarballs, `resolution.tarball: file:…`) is carried: `tarballs` maps each copy's path in the
  *           build folder (`tarballs/<file>`) to its path from the workspace root, and every reference to it in the
  *           subset points at the copy, so the frozen install checks the same file by its integrity hash.
@@ -214,12 +217,22 @@ export function planBuildLockfile(input: {
         keptSnapshots.set(key, {});
         continue;
       }
+      // An optional peer the package declares (`peerDependenciesMeta.<name>.optional`) is the workspace's choice, such
+      // as a test runner for a testing entry: the subset leaves the edge out, and keeps the package only when
+      // something else reaches it.
+      const meta = objectOf(objectOf(packages[packageKey])["peerDependenciesMeta"]);
+      const optionalPeer = (name: string): boolean => objectOf(meta[name])["optional"] === true;
       const snapshot = objectOf(snapshots[key]);
-      keptSnapshots.set(key, snapshot);
+      const kept = Object.fromEntries(
+        Object.entries(snapshot).flatMap(([field, value]): [string, unknown][] => {
+          if (field !== "dependencies" && field !== "optionalDependencies") return [[field, value]];
+          const reached = Object.entries(objectOf(value)).filter(([name]) => !optionalPeer(name));
+          for (const [name, version] of reached) pending.push(snapshotKeyOf(name, String(version)));
+          return reached.length === 0 ? [] : [[field, Object.fromEntries(reached)]];
+        }),
+      );
+      keptSnapshots.set(key, kept);
       keptPackages.set(packageKey, packages[packageKey]);
-      for (const field of ["dependencies", "optionalDependencies"])
-        for (const [name, version] of Object.entries(objectOf(snapshot[field])))
-          pending.push(snapshotKeyOf(name, String(version)));
     }
   };
   walk([...direct.entries()].map(([name, { version }]) => snapshotKeyOf(name, version)));
