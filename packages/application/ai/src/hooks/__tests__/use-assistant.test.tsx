@@ -4,7 +4,7 @@
  *          `useChat`'s messages, follows the client's state and decisions, refuses an empty send without adding a
  *          message, and passes decide and reply on; `usePageContext` publishes a page's context once and sends it with
  *          the next `hello`; `useAttachments` holds to the configuration's limits and is off without one;
- *          `useVoiceInput` hides a cloud port when dictation must stay on the device; a hook outside the provider
+ *          `useDictation` hides a cloud port when dictation must stay on the device; a hook outside the provider
  *          throws.
  * Boundary: unit tier, jsdom, `@testing-library/react`; no network, no model.
  * Runtime: node (vitest)
@@ -26,7 +26,7 @@ import { useAssistant } from "#hooks/use-assistant";
 import { useAttachments } from "#hooks/use-attachments";
 import { useDecisions } from "#hooks/use-decisions";
 import { usePageContext } from "#hooks/use-page-context";
-import { useVoiceInput } from "#hooks/use-voice-input";
+import { useDictation } from "#hooks/use-dictation";
 
 /** A decision the scripted run waits on. */
 const DECISION = {
@@ -144,7 +144,7 @@ describe("usePageContext", () => {
   });
 });
 
-describe("useAttachments and useVoiceInput", () => {
+describe("useAttachments and useDictation", () => {
   it("holds attachments to the configuration, and is off without one", () => {
     const configured = renderHook(() => useAttachments(), {
       wrapper: setup({ config: CONFIG }).wrapper,
@@ -159,11 +159,11 @@ describe("useAttachments and useVoiceInput", () => {
   });
 
   it("hides a cloud port when dictation must stay on the device (decision 27)", () => {
-    const cloud = renderHook(() => useVoiceInput(), {
+    const cloud = renderHook(() => useDictation(), {
       wrapper: setup({ config: CONFIG, dictation: { onDevice: false, start } }).wrapper,
     });
     expect(cloud.result.current).toEqual({ port: undefined, isAvailable: false });
-    const device = renderHook(() => useVoiceInput(), {
+    const device = renderHook(() => useDictation(), {
       wrapper: setup({ config: CONFIG, dictation: { onDevice: true, start } }).wrapper,
     });
     expect(device.result.current.isAvailable).toBe(true);

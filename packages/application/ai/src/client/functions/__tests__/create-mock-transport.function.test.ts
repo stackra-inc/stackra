@@ -2,27 +2,25 @@
  * Stackra file contract:
  * Purpose: the scripted scenarios of phase 1 (ADR 0538 decision 39, plan step 1.9), each run end to end through the
  *          mock transport and the assistant client, with the answer text streamed by the AI SDK's own mock language
- *          model through `streamText(...).toUIMessageStream()`: an ask answered with blocks (which the server side
- *          validates with `validateDocument` and catalogue v1), an approval (decide, then the run goes on), an
+ *          model through `streamText(...).toUIMessageStream()`: an ask answered with blocks (whose props pass catalogue
+ *          v1), an approval (decide, then the run goes on), an
  *          `ask_user` question (reply, then the run goes on), refusals (busy, then a fatal one), and a dropped socket
  *          (every chunk applied once, in order).
  * Boundary: test only; in process, no network, no key, no real model.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 12, 18, 22, 23 and 39).
  */
-import { ExperienceKind } from "@stackra/experience/contracts";
-import { validateDocument } from "@stackra/experience";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { simulateReadableStream, streamText } from "ai";
 import type { UIMessageChunk } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { vi } from "vitest";
 
-import { answerBlocks } from "#answer/functions/answer-blocks.function";
 import { createAssistantClient } from "#client/functions/create-assistant-client.function";
 import { createMockTransport } from "#client/functions/create-mock-transport.function";
 import type { MockOutput } from "#client/types/mock-output.type";
 import type { MockTransportOptions } from "#client/types/mock-transport-options.type";
+import { ANSWER_CATALOGUE } from "#contracts/answer/answer-catalogue.constant";
 
 /** The usage the mock model reports. */
 const USAGE = {
@@ -53,12 +51,10 @@ async function* modelSays(text: string): AsyncIterable<MockOutput> {
   }
 }
 
-/** A `data-blocks` part, validated on the server side before it is sent (decision 22). */
+/** A `data-blocks` part whose block props pass catalogue v1, as the server checks before it sends one. */
 function blocksPart(): MockOutput {
   const blocks = [{ id: "k1", block: "answer.kpi", props: { label: "Late orders", value: 3 } }];
-  expect(validateDocument(blocks, { kind: ExperienceKind.Answer, blocks: answerBlocks() })).toEqual(
-    [],
-  );
+  expect(ANSWER_CATALOGUE["answer.kpi"].safeParse(blocks[0]?.props).success).toBe(true);
   return { chunk: { type: "data-blocks", data: { v: 1, catalogue: "1.0", blocks } } };
 }
 

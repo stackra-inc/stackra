@@ -11,7 +11,7 @@
 import { Enum } from "@stackra/contracts";
 
 /**
- * A decision.
+ * What the person chose on a decision card.
  *
  * @example
  * client.decide({ token, decision: DecisionChoice.Change, note: "Send it on Monday instead" });

@@ -27,6 +27,6 @@ export interface AssistantProviderProps {
   /** The page context to start with. */
   readonly pageContext?: PageContextV1 | undefined;
 
-  /** The app. */
+  /** The part of the app that uses the assistant hooks. */
   readonly children?: ReactNode;
 }

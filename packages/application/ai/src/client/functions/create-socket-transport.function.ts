@@ -15,6 +15,7 @@
 import { TRANSPORT_TIMING } from "#client/constants/transport-timing.constant";
 import { TransportStatus } from "#client/enums/transport-status.enum";
 import { createTransportCore } from "#client/functions/create-transport-core.function";
+import { exposeTransport } from "#client/functions/expose-transport.function";
 import { nextBackoffDelay } from "#client/functions/next-backoff-delay.function";
 import type { AssistantTransport } from "#client/types/assistant-transport.type";
 import type { SocketLike } from "#client/types/socket-like.type";
@@ -125,39 +126,21 @@ export function createSocketTransport(options: SocketTransportOptions): Assistan
     }
   });
 
-  return {
-    get status() {
-      return core.status;
-    },
-    get lastSeq() {
-      return core.lastSeq;
-    },
-    get refusal() {
-      return core.refusal;
-    },
-    connect(hello) {
-      if (isClosed) return;
-      core.hello = hello;
+  return exposeTransport(core, {
+    isClosed: () => isClosed,
+    open: () => {
       detach(1000);
-      core.setStatus(core.lastSeq > 0 ? TransportStatus.Reconnecting : TransportStatus.Connecting);
       open();
     },
-    setPageContext: core.setPageContext,
-    send(message) {
-      const frame = core.frame(message);
-      if (core.status !== TransportStatus.Open || socket?.readyState !== 1) return false;
+    write: (frame) => {
+      if (socket?.readyState !== 1) return false;
       socket.send(frame);
       return true;
     },
-    subscribe: core.subscribe,
-    onStatus: core.onStatus,
-    close() {
-      if (isClosed) return;
+    shut: () => {
       isClosed = true;
       unsubscribeConnectivity?.();
       detach(1000);
-      core.setStatus(TransportStatus.Closed);
-      core.clear();
     },
-  };
+  });
 }

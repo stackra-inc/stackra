@@ -3,7 +3,7 @@
  * Purpose: `ANSWER_CATALOGUE`, catalogue v1 as data: each of the nineteen core answer block keys (`answer.kpi` to
  *          `answer.no_source`) to the zod schema of its props.
  * Boundary: data only, frozen. The one list a host without gen reads to validate an answer document's props, and the
- *           list the `./answer` entry's `Block` classes are joined to. The catalogue's version travels in each
+ *           list a host's `Block` classes of kind `answer` are joined to (`registerSchemas`). The catalogue's version travels in each
  *           `data-blocks` part (`catalogue: "1.0"`), never in a key (ADR 0538 decision 22). Plan section 8.2 lists
  *           twenty rows; `answer.mcp_app` is left for later, so v1 holds nineteen.
  * Runtime: isomorphic

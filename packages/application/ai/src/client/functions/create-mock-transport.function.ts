@@ -15,7 +15,7 @@ import { Enum } from "@stackra/contracts";
 
 import { TransportStatus } from "#client/enums/transport-status.enum";
 import { createTransportCore } from "#client/functions/create-transport-core.function";
-import type { AssistantTransport } from "#client/types/assistant-transport.type";
+import { exposeTransport } from "#client/functions/expose-transport.function";
 import type { MockTransport } from "#client/types/mock-transport.type";
 import type { MockTransportOptions } from "#client/types/mock-transport-options.type";
 import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
@@ -79,69 +79,43 @@ export function createMockTransport(options: MockTransportOptions): MockTranspor
     for (const message of log.slice(from)) deliver(message);
   };
 
-  const transport: AssistantTransport = {
-    get status() {
-      return core.status;
-    },
-    get lastSeq() {
-      return core.lastSeq;
-    },
-    get refusal() {
-      return core.refusal;
-    },
-    connect(hello) {
-      if (isClosed) return;
-      core.hello = hello;
+  const transport = exposeTransport(core, {
+    isClosed: () => isClosed,
+    open: (hello) => {
       threadId = hello.threadId ?? threadId;
       isConnected = false;
-      core.setStatus(core.lastSeq > 0 ? TransportStatus.Reconnecting : TransportStatus.Connecting);
       void connect();
     },
-    setPageContext: core.setPageContext,
-    send(message) {
-      core.frame(message);
+    write: (_frame, message) => {
       if (!isConnected) return false;
       if (message.type === "ping") core.receive(JSON.stringify({ type: "pong" }));
       else void answer(message);
       return true;
     },
-    subscribe: core.subscribe,
-    onStatus: core.onStatus,
-    close() {
-      if (isClosed) return;
+    shut: () => {
       isClosed = true;
       isConnected = false;
-      core.setStatus(TransportStatus.Closed);
-      core.clear();
     },
-  };
+  });
 
-  return {
-    ...transport,
-    get status() {
-      return core.status;
+  return Object.defineProperties(transport, {
+    stored: { get: () => log.length },
+    drop: {
+      value: (): void => {
+        if (isClosed || !isConnected) return;
+        isConnected = false;
+        core.setStatus(TransportStatus.Reconnecting);
+        void connect();
+      },
     },
-    get lastSeq() {
-      return core.lastSeq;
+    refuse: {
+      value: (code: AssistantRefusal): void => {
+        const { closeCode }: { readonly closeCode?: number } = Enum.meta(AssistantRefusal, code);
+        core.receive(JSON.stringify({ type: "refused", code }));
+        if (closeCode === undefined) return;
+        isConnected = false;
+        core.isRefusalClose(closeCode);
+      },
     },
-    get refusal() {
-      return core.refusal;
-    },
-    get stored() {
-      return log.length;
-    },
-    drop() {
-      if (isClosed || !isConnected) return;
-      isConnected = false;
-      core.setStatus(TransportStatus.Reconnecting);
-      void connect();
-    },
-    refuse(code) {
-      const { closeCode }: { readonly closeCode?: number } = Enum.meta(AssistantRefusal, code);
-      core.receive(JSON.stringify({ type: "refused", code }));
-      if (closeCode === undefined) return;
-      isConnected = false;
-      core.isRefusalClose(closeCode);
-    },
-  };
+  }) as MockTransport;
 }

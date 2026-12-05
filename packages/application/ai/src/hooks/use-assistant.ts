@@ -18,7 +18,7 @@ import { useAssistantContext } from "#hooks/use-assistant-context";
 import type { UseAssistantResult } from "#hooks/use-assistant-result.type";
 
 /**
- * The assistant.
+ * The assistant for one component: messages, widget state, decisions and the actions on them.
  *
  * @param options.maxLength - the composer's longest message; 2000 when absent (ask mode).
  * @example

@@ -13,6 +13,7 @@
  */
 import { TransportStatus } from "#client/enums/transport-status.enum";
 import { createTransportCore } from "#client/functions/create-transport-core.function";
+import { exposeTransport } from "#client/functions/expose-transport.function";
 import { nextBackoffDelay } from "#client/functions/next-backoff-delay.function";
 import type { AssistantTransport } from "#client/types/assistant-transport.type";
 import type { SseTransportOptions } from "#client/types/sse-transport-options.type";
@@ -130,38 +131,17 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
     }
   });
 
-  return {
-    get status() {
-      return core.status;
-    },
-    get lastSeq() {
-      return core.lastSeq;
-    },
-    get refusal() {
-      return core.refusal;
-    },
-    connect(hello) {
-      if (isClosed) return;
-      core.hello = hello;
-      core.setStatus(core.lastSeq > 0 ? TransportStatus.Reconnecting : TransportStatus.Connecting);
-      void open();
-    },
-    setPageContext: core.setPageContext,
-    send(message) {
-      const frame = core.frame(message);
-      if (core.status !== TransportStatus.Open) return false;
+  return exposeTransport(core, {
+    isClosed: () => isClosed,
+    open: () => void open(),
+    write: (frame) => {
       void post(frame).catch(() => undefined);
       return true;
     },
-    subscribe: core.subscribe,
-    onStatus: core.onStatus,
-    close() {
-      if (isClosed) return;
+    shut: () => {
       isClosed = true;
       unsubscribeConnectivity?.();
       detach();
-      core.setStatus(TransportStatus.Closed);
-      core.clear();
     },
-  };
+  });
 }

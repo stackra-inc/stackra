@@ -11,7 +11,7 @@
  *                     17: version 1, its zod schema in the contracts entry).
  */
 import type { Json, PublicId } from "@stackra/contracts";
-import { registerSchemas, Schema } from "@stackra/validation";
+import { Int, registerSchemas, Schema } from "@stackra/validation";
 
 import { PAGE_CONTEXT_SCHEMA } from "#contracts/page-context/page-context-schema.constant";
 import type { PageContextModal } from "#core/schemas/page-context-modal.schema";
@@ -24,8 +24,9 @@ import type { PageContextSelection } from "#core/schemas/page-context-selection.
  * PageContext.create({ app: "console", route: "order_detail", params: { orderId }, record: orderId });
  */
 export class PageContext extends Schema {
-  /** The context's version: 1, or absent for the shape before versioning. */
-  v?: 1;
+  /** The context's version: 1 (the schema accepts no other), or absent for the shape before versioning. */
+  @Int
+  v?: number;
 
   /** The person's locale, BCP 47 (`ar-SA`). */
   locale?: string;

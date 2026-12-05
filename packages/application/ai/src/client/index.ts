@@ -18,8 +18,10 @@ export { createAssistantClient } from "#client/functions/create-assistant-client
 export { createFallbackTransport } from "#client/functions/create-fallback-transport.function";
 export { createMockTransport } from "#client/functions/create-mock-transport.function";
 export { createSeqGate } from "#client/functions/create-seq-gate.function";
+export { createTransportCore } from "#client/functions/create-transport-core.function";
 export { createSocketTransport } from "#client/functions/create-socket-transport.function";
 export { createSseTransport } from "#client/functions/create-sse-transport.function";
+export { exposeTransport } from "#client/functions/expose-transport.function";
 export { nextBackoffDelay } from "#client/functions/next-backoff-delay.function";
 export { reduceAssistantState } from "#client/functions/reduce-assistant-state.function";
 export { toChatTransport } from "#client/functions/to-chat-transport.function";
@@ -40,3 +42,5 @@ export type { SeqVerdict } from "#client/types/seq-verdict.type";
 export type { SocketLike } from "#client/types/socket-like.type";
 export type { SocketTransportOptions } from "#client/types/socket-transport-options.type";
 export type { SseTransportOptions } from "#client/types/sse-transport-options.type";
+export type { TransportCarrier } from "#client/types/transport-carrier.type";
+export type { TransportCore } from "#client/types/transport-core.type";
