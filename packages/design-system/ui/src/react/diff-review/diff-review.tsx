@@ -9,8 +9,8 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.4.1 and 4.1.2; STA-1371.
  */
 import { cn } from "@heroui/react";
-import { IconRegistryProvider } from "@stackra/icons/react";
-import type { ReactElement } from "react";
+import { IconRegistryProvider, useIcon } from "@stackra/icons/react";
+import { useMemo, type ReactElement } from "react";
 
 import { UI_KEYS } from "#core/constants/ui-keys.constant";
 import { Button } from "#react/button/button";
@@ -32,12 +32,25 @@ export function DiffReview({
   className,
 }: DiffReviewProps): ReactElement {
   const t = useUiText();
+  // The app's own `check-check` and `arrow-right` win; the review's drawings stand in only for the ones no registry
+  // above holds (STA-3219).
+  const hasKeep = useIcon("check-check") !== undefined;
+  const hasArrow = useIcon("arrow-right") !== undefined;
+  const fallback = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(DIFF_REVIEW_ICONS).filter(([name]) =>
+          name === "check-check" ? !hasKeep : !hasArrow,
+        ),
+      ),
+    [hasKeep, hasArrow],
+  );
   const pending = changes.filter((change) => decisions[change.id] === undefined).length;
   const decide = (id: string, answer: "accepted" | "rejected") =>
     onDecisionsChange({ ...decisions, [id]: answer });
   return (
     // `check-check` and `arrow-right` are not in the default icon set: the review brings its own (STA-3219).
-    <IconRegistryProvider registry={DIFF_REVIEW_ICONS}>
+    <IconRegistryProvider registry={fallback}>
       <section
         aria-label={label}
         data-slot="diff-review"

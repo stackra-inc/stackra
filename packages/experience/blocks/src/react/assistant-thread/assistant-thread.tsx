@@ -11,13 +11,14 @@
  *           silently (ADR 0538, amendment of 2026-12-05). It gives the blocks below it the host's verbs plus `prompt`
  *           (a follow-up sent as the person's message) and `reply` (the answer to an ask). A streamed answer is not read
  *           word by word: the log does not announce (`isLive` false), and a polite status says "<name> answered." once
- *           when each answer finishes (STA-3317, WCAG 2.2 SC 4.1.3).
+ *           when each answer finishes (STA-3317, WCAG 2.2 SC 4.1.3), never for an answer that was already there (the
+ *           thread mounted on it, or a history rebuild brought it back).
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 15, 31 and 32, amendment of 2026-12-05); WCAG 2.2 SC 1.3.1, 4.1.3.
  */
-import { useAssistant } from "@stackra/ai/hooks";
+import { AssistantContext, useAssistant } from "@stackra/ai/hooks";
 import { ChatMessage, MessageScroller, PromptSuggestions, AssistantMark } from "@stackra/ui/react";
-import { useContext, type ReactElement } from "react";
+import { useContext, useEffect, useState, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
 import { AssistantDecisions } from "#react/assistant-decisions/assistant-decisions";
@@ -37,6 +38,10 @@ export function AssistantThread({ className }: AssistantThreadProps): ReactEleme
   const { messages, status, error, send, reply } = useAssistant();
   const { name, greeting, starters, t } = useAssistantIdentity();
   const host = useContext(AssistantHostContext);
+  const client = useContext(AssistantContext)?.client;
+  // The last message that was already there: at mount, and after each history rebuild (a reload, a thread switch).
+  const [quietId, setQuietId] = useState<string | undefined>(() => messages.at(-1)?.id);
+  useEffect(() => client?.onHistory((turns) => setQuietId(turns.at(-1)?.id)), [client]);
   const verbs = { ...host, prompt: (text: string) => void send({ text }), reply };
   const root = ["grid min-h-0 content-start gap-3", className].filter(Boolean).join(" ");
   const failure =
@@ -68,8 +73,12 @@ export function AssistantThread({ className }: AssistantThreadProps): ReactEleme
   const isWaiting = status === "submitted" && last?.role === "user";
   // Once per finished answer: the words appear when the answer ends and clear when the next one is asked for, so the
   // polite region reads each answer's end exactly once (derived, never set from an effect).
+  // An answer that was already there (the thread mounted on it, or a history rebuild brought it back) is not new:
+  // it is never announced as just answered.
   const announcement =
-    status === "ready" && last?.role === "assistant" ? t(K.answer_done, { name }) : "";
+    status === "ready" && last?.role === "assistant" && last.id !== quietId
+      ? t(K.answer_done, { name })
+      : "";
   const avatar = <AssistantMark size="md" />;
   return (
     <AssistantHostContext.Provider value={verbs}>

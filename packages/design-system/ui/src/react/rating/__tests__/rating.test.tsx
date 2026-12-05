@@ -3,6 +3,7 @@
  * Purpose: proves the web Rating is a named radio group of stars that picks, clears when `isClearable`, refuses when
  *          disabled, and read-only is one image naming the fraction with part of a star filled.
  *          Its default star draws from its own registry (STA-3219).
+ *          The app's own star wins over the rating's drawing (review L-R4).
  * Boundary: jsdom with the real HeroUI and React Aria components; the theme CSS is not loaded.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -10,10 +11,16 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
 
+import { defineIconRegistry } from "@stackra/icons";
+import { IconRegistryProvider } from "@stackra/icons/react";
+
 import { Rating } from "#react/rating/rating";
 
 /** The third star's radio. */
 const third = (): HTMLElement => screen.getByRole("radio", { name: "3 stars" });
+
+/** An app's own drawing, to prove it wins. */
+const AppStar = () => <svg data-testid="app-star" />;
 
 describe("Rating (web)", () => {
   it("is a named group of star radios that picks a value", () => {
@@ -56,5 +63,15 @@ describe("Rating (web)", () => {
   it("draws its default star with no registry of the app's (STA-3219)", () => {
     const { container } = render(<Rating label="Service" />);
     expect(container.querySelector("svg.lucide-star")).toBeTruthy();
+  });
+
+  it("draws the app's own star when its registry holds one", () => {
+    const { container } = render(
+      <IconRegistryProvider registry={defineIconRegistry({ star: AppStar })}>
+        <Rating label="Service" />
+      </IconRegistryProvider>,
+    );
+    expect(screen.getAllByTestId("app-star").length).toBeGreaterThan(0);
+    expect(container.querySelector("svg.lucide-star")).toBeNull();
   });
 });

@@ -3,6 +3,7 @@
  * Purpose: proves `AssistantComposer` sends a message and clears the box, keeps the text and says why in an alert when
  *          the send rule refuses (here: too long), clears that alert as the person edits, is named by the product's
  *          name, shows the product's disclosure, locks once the conversation is closed, and reads in Arabic.
+ *          A send whose write fails puts its text back (review L9).
  * Boundary: jsdom with real HeroUI, React Aria, `@stackra/i18n` and the kit's mock transport; no network, no model.
  * Runtime: node (vitest, jsdom)
  * Governing contract: ADR 0022; ADR 0538 (decisions 15, 31 and 32); WCAG 2.2 SC 3.3.1, 4.1.3.
@@ -67,5 +68,17 @@ describe("AssistantComposer", () => {
     await renderIn("ar", withAssistant(client, <AssistantComposer />));
     expect(screen.getByRole("textbox", { name: "رسالة إلى حكيم" })).toBeTruthy();
     expect(screen.getByText("قد يخطئ حكيم.")).toBeTruthy();
+  });
+
+  it("puts the text back when the write fails before anything streams", async () => {
+    const { client } = scriptedAssistant([{ refused: "write_failed" }]);
+    await renderIn("en", withAssistant(client, <AssistantComposer />));
+    await waitFor(() => expect(client.getSnapshot().state).toBe("idle"));
+    const box = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Where is 1042?" } });
+    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+    await waitFor(() =>
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Where is 1042?"),
+    );
   });
 });

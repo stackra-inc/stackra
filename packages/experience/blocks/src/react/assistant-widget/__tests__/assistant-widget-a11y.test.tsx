@@ -5,6 +5,7 @@
  *          opens the panel from the launcher, focus moves into the panel, and Escape closes it and gives focus back to
  *          the launcher; a streamed answer is not read word by word (the log does not announce) and a polite status
  *          says "Sage answered." once when the answer ends, cleared when the next one is asked for.
+ *          No announcement after a history rebuild (review L14).
  * Boundary: jsdom with real HeroUI, React Aria, `@stackra/i18n`, `@stackra/experience`'s web renderer, AI SDK
  *           `useChat`, the kit's mock transport and axe-core. jsdom has no layout or colour, so axe's colour-contrast
  *           rule is off here; the playground's Playwright tier checks contrast on real pages (ADR 0302).
@@ -100,6 +101,9 @@ beforeAll(() => {
   } as unknown as typeof ResizeObserver;
 });
 
+/** The thread's announcer region. */
+const announcer = () => document.querySelector("[data-slot=assistant-announcer]");
+
 afterEach(() => {
   cleanup();
 });
@@ -155,8 +159,15 @@ describe("assistant accessibility", () => {
   it("reads each finished answer once, never word by word", async () => {
     await answered("en");
     expect(screen.getByRole("log").getAttribute("aria-live")).toBe("off");
-    const announcer = document.querySelector("[data-slot=assistant-announcer]");
-    expect(announcer?.getAttribute("role")).toBe("status");
-    await waitFor(() => expect(announcer?.textContent).toBe("Sage answered."));
+    expect(announcer()?.getAttribute("role")).toBe("status");
+    await waitFor(() => expect(announcer()?.textContent).toBe("Sage answered."));
+  });
+
+  it("never announces an answer a history rebuild brought back", async () => {
+    const { transport } = await answered("en");
+    await waitFor(() => expect(announcer()?.textContent).toBe("Sage answered."));
+    act(() => transport.replayGone());
+    await waitFor(() => expect(screen.queryByText("Order 1042 ships tomorrow.")).toBeTruthy());
+    await waitFor(() => expect(announcer()?.textContent ?? "").toBe(""));
   });
 });

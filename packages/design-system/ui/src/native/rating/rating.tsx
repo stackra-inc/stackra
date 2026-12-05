@@ -10,7 +10,7 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.4.1 and 4.1.2; STA-1371.
  */
 import { useThemeColor } from "heroui-native";
-import { IconRegistryProvider } from "@stackra/icons/native";
+import { IconRegistryProvider, useIcon } from "@stackra/icons/native";
 import { useState, type ReactElement } from "react";
 import { Pressable, View } from "react-native";
 
@@ -27,6 +27,8 @@ import { Text } from "#native/text/text";
 
 const K = RATING_KEYS.ui.rating;
 
+/** No icons of the rating's own: the app's registry already draws them. */
+const NO_ICONS = Object.freeze({});
 /** A star score: picked, or shown read-only with a fraction. */
 export function Rating({
   value,
@@ -45,6 +47,8 @@ export function Rating({
   className,
 }: RatingProps): ReactElement {
   const t = useUiText();
+  // The app's own `star` wins; the rating's drawing stands in only when no registry above holds one (STA-3219).
+  const fallback = useIcon("star") === undefined ? RATING_ICONS : NO_ICONS;
   const format = useNumberFormat();
   const [active, inactive] = useThemeColor(["warning", "muted"]);
   const [own, setOwn] = useState(defaultValue);
@@ -60,7 +64,7 @@ export function Rating({
   const drawn = (color: string) =>
     typeof icon === "string" ? (
       // The default `star` is not in the default icon set: the rating brings its own drawing (STA-3219).
-      <IconRegistryProvider registry={RATING_ICONS}>
+      <IconRegistryProvider registry={fallback}>
         <Icon name={icon} size={size} stroke={color} fill={color} />
       </IconRegistryProvider>
     ) : (

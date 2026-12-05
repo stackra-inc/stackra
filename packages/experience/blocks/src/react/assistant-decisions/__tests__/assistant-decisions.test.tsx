@@ -4,6 +4,7 @@
  *          its token frees it, and a second one frees it again; a refusal naming nothing (or another token) leaves it
  *          waiting; and a decision that waits while the thread has no message is still drawn (a run started elsewhere,
  *          or a reload with no turns).
+ *          A pressed card stays pending when the list remounts (review L-R2).
  * Boundary: jsdom with real HeroUI, React Aria, `@stackra/i18n`, AI SDK `useChat` and the kit's mock transport, whose
  *           server answers `decide` with the scripted refusal; no network, no model.
  * Runtime: node (vitest, jsdom)
@@ -97,6 +98,16 @@ describe("AssistantDecisions", () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 20);
     });
+    expect(isLocked()).toBe(true);
+  });
+
+  it("keeps a pressed card pending when the list remounts", async () => {
+    const assistant = await mount([]);
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(isLocked()).toBe(true));
+    cleanup();
+    await renderIn("en", withAssistant(assistant.client, <AssistantThread />));
+    await screen.findByRole("region", { name: "Refund order 1042" });
     expect(isLocked()).toBe(true);
   });
 });
