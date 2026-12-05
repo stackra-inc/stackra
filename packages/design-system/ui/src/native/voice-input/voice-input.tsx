@@ -6,7 +6,9 @@
  *          With `isListening` it is controlled: the listening state is drawn from the prop and a press asks the app
  *          through `onListeningChange` (`status` draws any state, such as denied); `heard` shows the words heard so far
  *          while listening.
- * Boundary: the behaviour is `useVoiceInput`; this draws it. The button reports `checked` while listening and is named
+ * Boundary: the behaviour is `useVoiceInput`, and in the transcript mode (`transcriber`, ADR 0538 decision 25)
+ *           `useVoiceTranscript` drives it as a controlled input: words, never audio, and each final phrase goes to
+ *           `onTranscript`. This draws it. The button reports `checked` while listening and is named
  *           for what a press does; each state change is announced (`announceForAccessibility`, and a polite live
  *           region on Android). The bars are hidden from assistive technology and change height without animating;
  *           under reduced motion they give way to the level as a still number. The words heard are plain text with
@@ -26,6 +28,7 @@ import { VOICE_INPUT_STATUS_KEYS } from "#core/constants/voice-input-status-keys
 import { createMockVoiceRecorder } from "#core/functions/create-mock-voice-recorder.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { useVoiceInput } from "#react/hooks/use-voice-input";
+import { useVoiceTranscript } from "#react/hooks/use-voice-transcript";
 import { IconButton } from "#native/icon-button/icon-button";
 import { Text } from "#native/text/text";
 import type { VoiceInputProps } from "#native/voice-input/voice-input.props";
@@ -57,15 +60,26 @@ export function VoiceInput({
   status: controlledStatus,
   onListeningChange,
   heard,
+  transcriber,
+  onTranscript,
+  locale = "en",
   className,
 }: VoiceInputProps): ReactElement {
   const t = useUiText();
   const driver = useMemo(() => recorder ?? createMockVoiceRecorder(), [recorder]);
-  const { state, level, isCancelled, press } = useVoiceInput(driver, onRecord, onStateChange, {
-    isListening: listening,
-    status: controlledStatus,
-    onListeningChange,
-  });
+  // The transcript mode drives the input as a controlled one: the transcriber's state is the status, a press asks it.
+  const transcript = useVoiceTranscript(transcriber, locale, onTranscript);
+  const control =
+    transcript.status === undefined
+      ? { isListening: listening, status: controlledStatus, onListeningChange }
+      : { status: transcript.status, onListeningChange: transcript.setListening };
+  const shownHeard = transcript.status === undefined ? heard : transcript.heard;
+  const { state, level, isCancelled, press } = useVoiceInput(
+    driver,
+    onRecord,
+    onStateChange,
+    control,
+  );
   const isReduced = useReducedMotion();
   const isListening = state === "listening";
   const isTrouble = state === "denied" || state === "error";
@@ -121,9 +135,9 @@ export function VoiceInput({
           {status}
         </Text>
       ) : null}
-      {isListening && heard ? (
+      {isListening && shownHeard ? (
         <Text type="small" className="min-w-0 flex-1">
-          {heard}
+          {shownHeard}
         </Text>
       ) : null}
     </View>

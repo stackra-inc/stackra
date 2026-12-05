@@ -109,6 +109,7 @@ describe("@stackra/ai", () => {
       "effectiveConfig",
       "offerClientTools",
       "parsePage",
+      "publicConfigFor",
       "redact",
       "resolveApproval",
       "resolveModel",
@@ -118,6 +119,7 @@ describe("@stackra/ai", () => {
       "routeModel",
       "runEvals",
       "runGuardrails",
+      "voiceRulesFor",
     ]);
   });
 

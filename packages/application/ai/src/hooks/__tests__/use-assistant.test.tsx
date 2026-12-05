@@ -75,7 +75,12 @@ const CONFIG = {
 } as unknown as AssistantPublicConfig;
 
 /** A connected client, the messages its server heard, and a provider wrapper. */
-function setup(options: { config?: AssistantPublicConfig; dictation?: DictationPort } = {}) {
+function setup(
+  options: {
+    config?: AssistantPublicConfig;
+    dictation?: DictationPort | readonly DictationPort[];
+  } = {},
+) {
   const heard: unknown[] = [];
   const transport = createMockTransport({
     respond: (message) => {
@@ -218,5 +223,25 @@ describe("useAttachments and useDictation", () => {
       wrapper: setup({ config: CONFIG, dictation: { onDevice: true, start } }).wrapper,
     });
     expect(device.result.current.isAvailable).toBe(true);
+  });
+
+  it("picks from the host's adapters by the server's rules, never a cloud one for a minor (STA-3328)", () => {
+    const cloudPort = { onDevice: false, start };
+    const devicePort = { onDevice: true, start };
+    const adult = {
+      ...CONFIG,
+      voice: {
+        ...CONFIG.voice,
+        dictation: { enabled: true, order: ["cloud", "device"], onDeviceOnly: false },
+      },
+    } as AssistantPublicConfig;
+    const forAdult = renderHook(() => useDictation(), {
+      wrapper: setup({ config: adult, dictation: [devicePort, cloudPort] }).wrapper,
+    });
+    expect(forAdult.result.current.port).toBe(cloudPort);
+    const forMinor = renderHook(() => useDictation(), {
+      wrapper: setup({ config: CONFIG, dictation: [cloudPort] }).wrapper,
+    });
+    expect(forMinor.result.current).toEqual({ port: undefined, isAvailable: false });
   });
 });

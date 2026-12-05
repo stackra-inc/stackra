@@ -16,6 +16,7 @@
  * Governing contract: ADR 0022; ADR 0538 (decisions 15, 21 to 24, 31 and 32, amendment of 2026-12-05); STA-3327.
  */
 // @vitest-environment jsdom
+import { AssistantProvider } from "@stackra/ai/hooks";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
@@ -194,6 +195,37 @@ async function drawParts(parts: unknown[], host: Record<string, unknown> = {}) {
     ),
   );
 }
+
+describe("AssistantComposer (native), dictation", () => {
+  it("shows the microphone only when the server's rules allow an adapter (STA-3328)", async () => {
+    const device = { onDevice: true, start: async function* () {} };
+    const cloud = { onDevice: false, start: async function* () {} };
+    const minor = {
+      ...config,
+      voice: {
+        dictation: { enabled: true, order: ["device"], onDeviceOnly: true },
+        readAloud: { enabled: false },
+      },
+    } as typeof config;
+    const first = scripted();
+    const view = await renderIn(
+      "en",
+      <AssistantProvider client={first.client} config={minor} dictation={[cloud]}>
+        <AssistantComposer />
+      </AssistantProvider>,
+    );
+    expect(screen.queryByTestId("VoiceInput")).toBeNull();
+    view.unmount();
+    const second = scripted();
+    await renderIn(
+      "en",
+      <AssistantProvider client={second.client} config={minor} dictation={[cloud, device]}>
+        <AssistantComposer />
+      </AssistantProvider>,
+    );
+    expect(screen.getByTestId("VoiceInput")).toBeTruthy();
+  });
+});
 
 describe("AssistantParts (native)", () => {
   it("draws the answer's blocks through the native components", async () => {

@@ -25,8 +25,8 @@ export interface AssistantContextValue {
   /** The public configuration, when the host passed one. */
   readonly config: AssistantPublicConfig | undefined;
 
-  /** The host's dictation port, when it has one. */
-  readonly dictation: DictationPort | undefined;
+  /** The host's dictation adapters, when it has any; `useDictation` picks by the server's rules. */
+  readonly dictation: DictationPort | readonly DictationPort[] | undefined;
 
   /** The page context the current page published. */
   readonly pageContext: PageContextV1 | undefined;

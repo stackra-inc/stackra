@@ -80,8 +80,17 @@ const Sheet = Object.assign(
   },
 );
 
-/** The prompt input: a text box and Send and Stop buttons. */
-function PromptInput({ value, onValueChange, onSubmit, onStop, label, footer, isDisabled }: Props) {
+/** The prompt input: a text box, Send and Stop buttons, its start actions and its footer. */
+function PromptInput({
+  value,
+  onValueChange,
+  onSubmit,
+  onStop,
+  label,
+  footer,
+  isDisabled,
+  startActions,
+}: Props) {
   return h(
     "div",
     { "data-testid": "PromptInput" },
@@ -98,6 +107,7 @@ function PromptInput({ value, onValueChange, onSubmit, onStop, label, footer, is
       "Send",
     ),
     h("button", { type: "button", onClick: () => (onStop as () => void)() }, "Stop"),
+    startActions as ReactNode,
     footer as ReactNode,
   );
 }

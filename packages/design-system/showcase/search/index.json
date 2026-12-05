@@ -20555,12 +20555,15 @@
       "isListening",
       "isStatusVisible",
       "label",
+      "locale",
       "onListeningChange",
       "onRecord",
       "onStateChange",
+      "onTranscript",
       "recorder",
       "size",
-      "status"
+      "status",
+      "transcriber"
     ],
     "tier": "free",
     "title": "Voice input"
@@ -20580,12 +20583,15 @@
       "isListening",
       "isStatusVisible",
       "label",
+      "locale",
       "onListeningChange",
       "onRecord",
       "onStateChange",
+      "onTranscript",
       "recorder",
       "size",
-      "status"
+      "status",
+      "transcriber"
     ],
     "tier": "free",
     "title": "الإدخال الصوتي"

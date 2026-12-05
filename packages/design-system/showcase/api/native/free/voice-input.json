@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "2fdc99e20599ac44",
+    "hash": "6c822e0253154d80",
     "propsFiles": ["ui/src/native/voice-input/voice-input.props.ts"]
   },
   "importLine": "import { VoiceInput } from \"@stackra/ui/native\";",
@@ -28,6 +28,13 @@
           "required": false,
           "source": "stackra",
           "type": "(isListening: boolean) => void"
+        },
+        {
+          "description": "In the transcript mode, called with each final phrase heard.",
+          "name": "onTranscript",
+          "required": false,
+          "source": "stackra",
+          "type": "(text: string) => void"
         }
       ],
       "name": "VoiceInput",
@@ -85,6 +92,20 @@
         {
           "description": "The words heard so far, such as a live transcript, shown beside the status while listening. Drawn outside the\nannounced status, so a screen reader is not read each new word, and in the reading direction of its own text.",
           "name": "heard",
+          "required": false,
+          "source": "stackra",
+          "type": "string"
+        },
+        {
+          "description": "The transcript mode (ADR 0538 decision 25): listen through this source of words instead of recording audio. A\npress starts and stops it, the interim words show as `heard`, and each final phrase goes to `onTranscript`;\n`recorder` and `onRecord` are not used. Pass only a source the app may use for this person (an on-device one for\na minor); with none, leave the input out.",
+          "name": "transcriber",
+          "required": false,
+          "source": "stackra",
+          "type": "VoiceTranscriber"
+        },
+        {
+          "description": "In the transcript mode, the language to recognise (the reader's locale, such as `ar-EG`); defaults to `en`.",
+          "name": "locale",
           "required": false,
           "source": "stackra",
           "type": "string"

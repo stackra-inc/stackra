@@ -14,6 +14,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
 import { createMockVoiceRecorder } from "#core/functions/create-mock-voice-recorder.function";
+import { scriptedTranscriber } from "#react/hooks/__tests__/scripted-transcriber";
 import { VoiceInput } from "#react/voice-input/voice-input";
 
 /** Lets the recorder's promises settle inside `act`. */
@@ -152,5 +153,23 @@ describe("VoiceInput (web)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
     expect(onListeningChange).toHaveBeenCalledWith(true);
     expect(start).not.toHaveBeenCalled();
+  });
+});
+
+describe("VoiceInput (web), transcript mode", () => {
+  it("dictates through the transcriber, shows the words heard and hands the final phrase over", async () => {
+    const fake = scriptedTranscriber();
+    const transcriber = fake.transcriber;
+    const onTranscript = vi.fn();
+    const onRecord = vi.fn();
+    render(
+      <VoiceInput transcriber={transcriber} onTranscript={onTranscript} onRecord={onRecord} />,
+    );
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start recording" })));
+    await act(async () => fake.say({ text: "Where is", final: false }));
+    expect(screen.getByText("Where is")).toBeTruthy();
+    await act(async () => fake.say({ text: "Where is order 1042", final: true }));
+    expect(onTranscript).toHaveBeenCalledWith("Where is order 1042");
+    expect(onRecord).not.toHaveBeenCalled();
   });
 });

@@ -1,33 +1,31 @@
 /**
  * Stackra file contract:
- * Purpose: `useDictation()`, the stub of phase 1: the host's dictation port when the public configuration allows it,
- *          or nothing (and the microphone hidden).
+ * Purpose: `useDictation()`, the dictation adapter this person's client may load: the first of the host's adapters
+ *          the server's rules allow (`pickDictation`), or nothing, and then the microphone is hidden.
  * Boundary: a React hook with no DOM, named apart from `@stackra/ui`'s recorder hook `useVoiceInput` (one home per
- *           exported name). It returns no port when dictation is off, or when the configuration asks for
- *           on-device only (a minor's session) and the port is not on the device: never a cloud fallback (ADR 0538
- *           decision 27). The transcript mode of `VoiceInput` and the adapters come in phase 3.
+ *           exported name). The rules are the public configuration the server wrote for this person
+ *           (`publicConfigFor`), so the client only applies them: a minor's rules are device-only with no `cloud` in
+ *           the order, and no cloud adapter can load; there is never a cloud fallback (ADR 0538 decision 27).
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decisions 25 and 27).
+ * Governing contract: ADR 0538 (decisions 25 and 27); STA-3328.
  */
+import { pickDictation } from "#client/functions/pick-dictation.function";
 import type { DictationPort } from "#contracts/types/dictation-port.type";
 import { useAssistantContext } from "#hooks/use-assistant-context";
 
 /**
- * The dictation port the widget may use, if any.
+ * The dictation adapter the server's rules allow, or none (hide the microphone).
  *
  * @example
  * const { port, isAvailable } = useDictation();
- * if (isAvailable) showMicrophone(port);
  */
 export function useDictation(): {
   readonly port: DictationPort | undefined;
   readonly isAvailable: boolean;
 } {
   const { config, dictation } = useAssistantContext();
-  const rules = config?.voice.dictation;
-  const isAllowed =
-    dictation !== undefined &&
-    rules?.enabled === true &&
-    (!rules.onDeviceOnly || dictation.onDevice);
-  return { port: isAllowed ? dictation : undefined, isAvailable: isAllowed };
+  const ports = dictation === undefined ? [] : Array.isArray(dictation) ? dictation : [dictation];
+  // a configuration without a voice section (a bundled partial one) offers no dictation
+  const port = pickDictation(ports as readonly DictationPort[], config?.voice?.dictation);
+  return { port, isAvailable: port !== undefined };
 }

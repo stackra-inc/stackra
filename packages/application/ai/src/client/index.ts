@@ -15,14 +15,17 @@ export { AssistantClientState } from "#client/enums/assistant-client-state.enum"
 export { TransportStatus } from "#client/enums/transport-status.enum";
 export { checkSend } from "#client/functions/check-send.function";
 export { createAssistantClient } from "#client/functions/create-assistant-client.function";
+export { createDeviceSpeechDictation } from "#client/functions/create-device-speech-dictation.function";
 export { createFallbackTransport } from "#client/functions/create-fallback-transport.function";
 export { createMockTransport } from "#client/functions/create-mock-transport.function";
 export { createSeqGate } from "#client/functions/create-seq-gate.function";
 export { createTransportCore } from "#client/functions/create-transport-core.function";
 export { createSocketTransport } from "#client/functions/create-socket-transport.function";
 export { createSseTransport } from "#client/functions/create-sse-transport.function";
+export { createWebSpeechDictation } from "#client/functions/create-web-speech-dictation.function";
 export { exposeTransport } from "#client/functions/expose-transport.function";
 export { nextBackoffDelay } from "#client/functions/next-backoff-delay.function";
+export { pickDictation } from "#client/functions/pick-dictation.function";
 export { reduceAssistantState } from "#client/functions/reduce-assistant-state.function";
 export { toChatTransport } from "#client/functions/to-chat-transport.function";
 export type { AssistantChatTransport } from "#client/types/assistant-chat-transport.type";
@@ -34,6 +37,7 @@ export type { AssistantSendInput } from "#client/types/assistant-send-input.type
 export type { AssistantSnapshot } from "#client/types/assistant-snapshot.type";
 export type { AssistantTransport } from "#client/types/assistant-transport.type";
 export type { Connectivity } from "#client/types/connectivity.type";
+export type { DeviceSpeechModule } from "#client/types/device-speech-module.type";
 export type { MockOutput } from "#client/types/mock-output.type";
 export type { MockTransportOptions } from "#client/types/mock-transport-options.type";
 export type { MockTransport } from "#client/types/mock-transport.type";
@@ -46,3 +50,4 @@ export type { SseTransportOptions } from "#client/types/sse-transport-options.ty
 export type { TransportCarrier } from "#client/types/transport-carrier.type";
 export type { TransportCore } from "#client/types/transport-core.type";
 export type { TransportNotice } from "#client/types/transport-notice.type";
+export type { WebSpeechEngine } from "#client/types/web-speech-engine.type";

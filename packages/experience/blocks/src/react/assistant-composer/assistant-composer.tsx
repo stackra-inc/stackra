@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `AssistantComposer`, where the person writes to the assistant: `@stackra/ui`'s `PromptInput` with Stop
  *          while an answer runs, the product's disclosure under it, and the reason in words when a send is refused.
- * Boundary: a block under `AssistantProvider`; it sends through `useAssistant().send`, which checks the send rule first,
+ * Boundary: a block under `AssistantProvider`; dictation is offered only when `useDictation` loads an adapter
+ *           the server's rules allow (never a cloud one for a minor), and the words land in the box, never sent
+ *           unread. It sends through `useAssistant().send`, which checks the send rule first,
  *           so a refused send keeps the text in the box and adds no message (ADR 0538 decision 15). A send whose write
  *           then fails (a refusal before anything streams) puts its text back in an empty box. Locked while the
  *           conversation is closed. The refusal line is an alert, read at once (WCAG 2.2 SC 3.3.1, 4.1.3).
@@ -11,8 +13,8 @@
  */
 import { AssistantClientState } from "@stackra/ai/client";
 import type { SendCheck } from "@stackra/ai/client";
-import { AssistantContext, useAssistant } from "@stackra/ai/hooks";
-import { PromptInput } from "@stackra/ui/react";
+import { AssistantContext, useAssistant, useDictation } from "@stackra/ai/hooks";
+import { PromptInput, VoiceInput } from "@stackra/ui/react";
 import { useContext, useEffect, useState, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
@@ -29,7 +31,10 @@ type SendProblem = Extract<SendCheck, { readonly ok: false }>["reason"];
 /** The composer of the assistant. */
 export function AssistantComposer({ maxLength, className }: AssistantComposerProps): ReactElement {
   const { send, stop, status, state } = useAssistant(maxLength === undefined ? {} : { maxLength });
-  const { name, disclosure, t } = useAssistantIdentity();
+  const { name, disclosure, locale, t } = useAssistantIdentity();
+  // The dictation adapter the server's rules allow for this person; none hides the microphone (a minor with no
+  // on-device engine). Each final phrase joins the text in the box, for the person to read before sending.
+  const { port } = useDictation();
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<SendProblem | undefined>(undefined);
   // The text of a send on its way: the box clears at once, and the text comes back if the write fails before the
@@ -82,6 +87,19 @@ export function AssistantComposer({ maxLength, className }: AssistantComposerPro
         isDisabled={state === AssistantClientState.Closed}
         onSubmit={submit}
         onStop={stop}
+        startActions={
+          port === undefined ? undefined : (
+            <VoiceInput
+              transcriber={port}
+              locale={locale}
+              size="sm"
+              isStatusVisible={false}
+              onTranscript={(words) =>
+                setText((now) => (now.trim() === "" ? words : `${now} ${words}`))
+              }
+            />
+          )
+        }
         footer={<span dir="auto">{disclosure}</span>}
       />
     </div>

@@ -7420,12 +7420,15 @@
         "isListening": "Whether it is listening, for a controlled VoiceInput; pair it with `onListeningChange`. While it is set, the\ndrawn state comes from this prop alone (listening, or idle) and the recorder is never started: a press, or Escape\non web, only asks through `onListeningChange`, and `onRecord` and `onStateChange` stay quiet. So a page, a review\nor a test draws the listening state without a microphone, and an app with its own speech service drives it.",
         "isStatusVisible": "False to hide the status line beside the button (it is still announced). Defaults to true.",
         "label": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
+        "locale": "In the transcript mode, the language to recognise (the reader's locale, such as `ar-EG`); defaults to `en`.",
         "onListeningChange": "Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press\nasking; uncontrolled, it reports `true` when a press asks for the microphone and `false` when listening ends:\nstopped, cancelled, refused, failed or unmounted.",
         "onRecord": "Called with each finished recording. While a returned promise runs the input shows \"Processing\", for example\nwhile the app transcribes; a rejection shows the error state.",
         "onStateChange": "Called each time the state changes.",
+        "onTranscript": "In the transcript mode, called with each final phrase heard.",
         "recorder": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",
         "size": "The button's size. Defaults to `md`.",
-        "status": "The whole drawn state, for a controlled VoiceInput that must show more than listening: `requesting`, `denied`,\n`error` or `processing` from the app's own speech service, or for a review. It wins over `isListening`, and like\nit never starts the recorder: a press asks through `onListeningChange` (and does nothing while `processing`)."
+        "status": "The whole drawn state, for a controlled VoiceInput that must show more than listening: `requesting`, `denied`,\n`error` or `processing` from the app's own speech service, or for a review. It wins over `isListening`, and like\nit never starts the recorder: a press asks through `onListeningChange` (and does nothing while `processing`).",
+        "transcriber": "The transcript mode (ADR 0538 decision 25): listen through this source of words instead of recording audio. A\npress starts and stops it, the interim words show as `heard`, and each final phrase goes to `onTranscript`;\n`recorder` and `onRecord` are not used. Pass only a source the app may use for this person (an on-device one for\na minor); with none, leave the input out."
       }
     },
     "waffle_chart": {

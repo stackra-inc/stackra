@@ -21,8 +21,11 @@ export interface AssistantProviderProps {
   /** The public configuration from the server, or bundled. */
   readonly config?: AssistantPublicConfig | undefined;
 
-  /** The host's dictation port (phase 3 adapters). */
-  readonly dictation?: DictationPort | undefined;
+  /**
+   * The host's dictation adapters (one, or several to choose from): `useDictation` loads the first the server's
+   * rules allow, and only an on-device one for a minor (ADR 0538 decisions 25 and 27).
+   */
+  readonly dictation?: DictationPort | readonly DictationPort[] | undefined;
 
   /** The page context to start with. */
   readonly pageContext?: PageContextV1 | undefined;

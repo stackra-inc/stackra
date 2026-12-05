@@ -47,6 +47,8 @@ export { RunCompleted } from "#core/events/run-completed.event";
 export { allowFields } from "#core/functions/allow-fields.function";
 export { assistantConfigOf } from "#core/functions/assistant-config-of.function";
 export { effectiveConfig } from "#core/functions/effective-config.function";
+export { publicConfigFor } from "#core/functions/public-config-for.function";
+export { voiceRulesFor } from "#core/functions/voice-rules-for.function";
 export { approvalFor } from "#core/functions/approval-for.function";
 export { checkBudget } from "#core/functions/check-budget.function";
 export { checkEgress } from "#core/functions/check-egress.function";

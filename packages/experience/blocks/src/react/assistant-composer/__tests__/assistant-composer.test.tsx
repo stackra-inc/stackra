@@ -12,7 +12,10 @@
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 
+import { AssistantProvider } from "@stackra/ai/hooks";
+
 import { ASSISTANT_FIXTURE } from "#react/__tests__/assistant.fixture";
+import { scriptedTranscriber } from "#react/__tests__/scripted-transcriber";
 import { AssistantComposer } from "#react/assistant-composer/assistant-composer";
 
 /** The shared fixture's parts this file uses. */
@@ -81,4 +84,52 @@ describe("AssistantComposer", () => {
       expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Where is 1042?"),
     );
   });
+
+  it("offers on-device dictation the server allows and puts the words in the box (STA-3328)", async () => {
+    const fake = scriptedTranscriber();
+    const device = fake.transcriber;
+    const { client } = scriptedAssistant();
+    await renderIn(
+      "en",
+      <AssistantProvider client={client} config={withVoice(true)} dictation={[CLOUD, device]}>
+        <AssistantComposer />
+      </AssistantProvider>,
+    );
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Start recording" })));
+    await act(async () => fake.say({ text: "Where is order 1042", final: true }));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Where is order 1042");
+  });
+
+  it("hides the microphone for a minor's rules when only a cloud adapter exists (STA-3328)", async () => {
+    const { client } = scriptedAssistant();
+    await renderIn(
+      "en",
+      <AssistantProvider client={client} config={withVoice(true)} dictation={[CLOUD]}>
+        <AssistantComposer />
+      </AssistantProvider>,
+    );
+    expect(screen.queryByRole("button", { name: "Start recording" })).toBeNull();
+  });
 });
+
+/** A cloud dictation adapter that never yields. */
+const CLOUD = {
+  onDevice: false,
+  start: async function* () {
+    // yields nothing
+  },
+};
+
+/** The fixture's configuration with dictation on, device-only as given (a minor's rules from the server). */
+const withVoice = (onDeviceOnly: boolean) =>
+  ({
+    ...ASSISTANT_FIXTURE.config,
+    voice: {
+      dictation: {
+        enabled: true,
+        order: onDeviceOnly ? ["device"] : ["device", "cloud"],
+        onDeviceOnly,
+      },
+      readAloud: { enabled: false },
+    },
+  }) as typeof ASSISTANT_FIXTURE.config;

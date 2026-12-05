@@ -13,6 +13,7 @@
 import { act, render } from "@testing-library/react";
 
 import { VoiceInput } from "#native/voice-input/voice-input";
+import { scriptedTranscriber } from "#react/hooks/__tests__/scripted-transcriber";
 
 const state = vi.hoisted(() => ({
   reduced: false,
@@ -129,6 +130,28 @@ describe("VoiceInput (native)", () => {
     expect(button()["label"]).toBe("Start recording");
     await press();
     expect(onListeningChange).toHaveBeenLastCalledWith(true);
+    expect(recorder.start).not.toHaveBeenCalled();
+  });
+
+  it("dictates through a transcriber in transcript mode, recording nothing (STA-3328)", async () => {
+    const fake = scriptedTranscriber();
+    const transcriber = fake.transcriber;
+    const recorder = { state: "idle" as const, start: vi.fn(), stop: vi.fn(), cancel: vi.fn() };
+    const onTranscript = vi.fn();
+    const { getByText } = render(
+      <VoiceInput
+        recorder={recorder}
+        transcriber={transcriber}
+        onTranscript={onTranscript}
+        locale="ar"
+      />,
+    );
+    await press();
+    expect(button()["label"]).toBe("Stop recording");
+    await act(async () => fake.say({ text: "احجز", final: false }));
+    expect(getByText("احجز")).toBeTruthy();
+    await act(async () => fake.say({ text: "احجز غرفة", final: true }));
+    expect(onTranscript).toHaveBeenCalledWith("احجز غرفة");
     expect(recorder.start).not.toHaveBeenCalled();
   });
 });
