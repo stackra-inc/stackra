@@ -1,0 +1,4 @@
+# The two service members of the Compose self-host proof (STA-3273, loop 1 step 10).
+# Purpose: lets a workspace install find both members; the Compose proof itself installs nothing on the host.
+packages:
+  - services/*
