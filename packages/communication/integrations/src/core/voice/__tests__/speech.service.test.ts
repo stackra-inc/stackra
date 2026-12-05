@@ -5,7 +5,9 @@
  *          audio, no provider refuses; `listen` and `speak` stream through and meter the stream's seconds once, also
  *          when the consumer stops early; `listenOn` and `sayOn` run over an `AudioDevice`; a minor's session is refused
  *          before any provider is resolved and meters nothing, and a region keeps only providers that declare it
- *          (review H2 of STA-3329); `speechFactsOf` applies the shared minors rule.
+ *          (review H2 of STA-3329); the facts come only from the host's `SpeechPolicySource` for the verified actor, so a
+ *          caller cannot state them; no residency region refuses; each request carries a minted grant; a declared
+ *          format outside speech's is refused (re-review R-M1, R-L2, R-L5, R-L7).
  * Boundary: test only; the store, the region map and the meter are in-test stand-ins, the Connections are
  *           constructed as `hydrateConnection` does, so their field initialisers (`retainsAudio`) run.
  * Runtime: node (vitest)
@@ -26,8 +28,9 @@ import { ConnectedAccount } from "#core/values/connected-account.value";
 import { MemoryAudioDeviceDriver } from "#core/voice/memory-audio-device.driver";
 import { SpeechService } from "#core/voice/speech.service";
 import type { VoiceMeter } from "#core/voice/voice-meter.service";
-import { speechFactsOf } from "#core/voice/speech-facts-of.function";
-import type { SpeechFacts } from "#core/voice/speech-facts.type";
+import { SpeechPolicySource } from "#contracts/voice/speech-policy-source.port";
+import { assertSpeechGrant } from "#core/voice/assert-speech-grant.function";
+import { checkSpeechFormat } from "#core/voice/check-speech-format.function";
 import type { VoiceUsage } from "#core/voice/voice-usage.type";
 import { CloudSpeechRefusedError } from "#core/errors/cloud-speech-refused.error";
 
@@ -36,6 +39,12 @@ abstract class EchoSpeech extends Connection implements Speech {
   abstract readonly label: string;
 
   abstract readonly retainsAudio: boolean;
+
+  /** The requests this connection was handed, to see their grant. */
+  readonly requests: SpeechRequest[] = [];
+
+  /** Every echo provider serves the test residency `xx`. */
+  servedRegion = (): string => "xx";
 
   async check(): Promise<ConnectedAccount> {
     return ConnectedAccount.create({ id: this.label });
@@ -47,6 +56,7 @@ abstract class EchoSpeech extends Connection implements Speech {
     audio: AsyncIterable<Uint8Array>,
     request: SpeechRequest,
   ): AsyncGenerator<Transcript> {
+    this.requests.push(request);
     for await (const chunk of audio)
       yield {
         text: `${this.label}:${chunk.byteLength}`,
@@ -57,7 +67,7 @@ abstract class EchoSpeech extends Connection implements Speech {
   }
 
   async *speak(text: string): AsyncGenerator<Uint8Array> {
-    for (const _ of text) yield new Uint8Array(2);
+    for (const _ of text) yield new Uint8Array(4000);
   }
 }
 class AlphaSpeech extends EchoSpeech {
@@ -135,82 +145,115 @@ function recordingMeter(): { meter: VoiceMeter; metered: [number, VoiceUsage][] 
 
 const request: SpeechRequest = {
   speech: { language: "ar-SA" },
-  format: { encoding: AudioEncoding.Linear16, sampleRate: 4, channels: 1 },
+  format: { encoding: AudioEncoding.Linear16, sampleRate: 8000, channels: 1 },
 };
 const usage: VoiceUsage = { reference: "lane_1", scopeId: "org_1" };
 
-/** The server's facts for an adult with no region or retention rule. */
-const ADULT: SpeechFacts = { minor: false, region: undefined, zeroRetention: false };
+/** A host policy: identity's answer, the minors mode, the residency and the retention rule (`null` for none). */
+class Policy extends SpeechPolicySource {
+  constructor(
+    private readonly known: boolean | null = false,
+    private readonly region: string | null = "xx",
+    private readonly unknownAgeIsMinor = true,
+    private readonly keepsNothing = false,
+  ) {
+    super();
+  }
+
+  async minorStatus(): Promise<boolean | undefined> {
+    return this.known ?? undefined;
+  }
+
+  async minors(): Promise<{ mode: "off"; unknownAgeIsMinor: boolean }> {
+    return { mode: "off", unknownAgeIsMinor: this.unknownAgeIsMinor };
+  }
+
+  async residency(): Promise<string | undefined> {
+    return this.region ?? undefined;
+  }
+
+  async zeroRetention(): Promise<boolean> {
+    return this.keepsNothing;
+  }
+}
 
 async function* chunks(...sizes: number[]): AsyncGenerator<Uint8Array> {
   for (const size of sizes) yield new Uint8Array(size);
 }
 
+/** The final transcript's text: the label of the connection that served. */
+async function servedBy(service: SpeechService, session: Parameters<SpeechService["listen"]>[2]) {
+  let last = "";
+  for await (const heard of service.listen(chunks(2), request, session)) last = heard.text;
+  return last;
+}
+
 describe("SpeechService", () => {
   it("serves from the region's platform Connection, the tenant's own first", async () => {
     const { meter } = recordingMeter();
-    const platform = new SpeechService(storeWith(), new Regions(), meter);
-    expect(await platform.connection({ drivers: DRIVERS, usage, facts: ADULT })).toMatchObject({
-      label: "alpha-platform",
-    });
+    const platform = new SpeechService(storeWith(), new Regions(), meter, new Policy());
+    expect(await servedBy(platform, { drivers: DRIVERS, usage })).toBe("alpha-platform");
     const own = new SpeechService(
       storeWith([[BetaSpeech, make(BetaSpeech, "beta-own")]]),
       new Regions(),
       meter,
+      new Policy(),
     );
-    expect(await own.connection({ drivers: DRIVERS, usage, facts: ADULT })).toMatchObject({
-      label: "beta-own",
-    });
+    expect(await servedBy(own, { drivers: DRIVERS, usage })).toBe("beta-own");
   });
 
   it("skips a provider that keeps audio when zero retention is asked, and refuses when none fits", async () => {
     const { meter } = recordingMeter();
-    const service = new SpeechService(storeWith(), new Regions(), meter);
-    expect(
-      await service.connection({ drivers: DRIVERS, usage, facts: ADULT, zeroRetention: true }),
-    ).toMatchObject({
-      label: "beta-platform",
-    });
+    const service = new SpeechService(storeWith(), new Regions(), meter, new Policy());
+    expect(await servedBy(service, { drivers: DRIVERS, usage, zeroRetention: true })).toBe(
+      "beta-platform",
+    );
+    const strict = new SpeechService(
+      storeWith(),
+      new Regions(),
+      meter,
+      new Policy(false, "xx", true, true),
+    );
+    expect(await servedBy(strict, { drivers: DRIVERS, usage })).toBe("beta-platform");
     await expect(
-      service.connection({
-        drivers: { alpha: AlphaSpeech },
-        usage,
-        facts: ADULT,
-        zeroRetention: true,
-      }),
+      servedBy(service, { drivers: { alpha: AlphaSpeech }, usage, zeroRetention: true }),
     ).rejects.toBeInstanceOf(NoProviderError);
     await expect(
-      new SpeechService(storeWith(), new Regions(null), meter).connection({
+      servedBy(new SpeechService(storeWith(), new Regions(null), meter, new Policy()), {
         drivers: DRIVERS,
         usage,
-        facts: ADULT,
       }),
     ).rejects.toBeInstanceOf(NoProviderError);
   });
 
-  it("streams recognition and meters the seconds sent", async () => {
+  it("streams recognition with a minted grant and meters the seconds sent", async () => {
     const { meter, metered } = recordingMeter();
-    const service = new SpeechService(storeWith(), new Regions(), meter);
+    const own = make(AlphaSpeech, "alpha-own");
+    const service = new SpeechService(
+      storeWith([[AlphaSpeech, own]]),
+      new Regions(),
+      meter,
+      new Policy(),
+    );
     const heard: string[] = [];
-    for await (const t of service.listen(chunks(8, 4), request, {
+    for await (const t of service.listen(chunks(16_000, 8000), request, {
       drivers: DRIVERS,
       usage,
-      facts: ADULT,
     }))
       heard.push(t.text);
-    expect(heard).toEqual(["alpha-platform:8", "alpha-platform:4", "alpha-platform"]);
-    // 12 bytes of 16-bit mono at 4 samples a second.
+    expect(heard).toEqual(["alpha-own:16000", "alpha-own:8000", "alpha-own"]);
+    // 24,000 bytes of 16-bit mono at 8,000 samples a second.
     expect(metered).toEqual([[1.5, usage]]);
+    expect(() => assertSpeechGrant(own.requests[0] ?? {})).not.toThrow();
   });
 
   it("meters once when the consumer stops early", async () => {
     const { meter, metered } = recordingMeter();
-    const service = new SpeechService(storeWith(), new Regions(), meter);
+    const service = new SpeechService(storeWith(), new Regions(), meter, new Policy());
     // oxlint-disable-next-line no-unreachable-loop -- reason: the consumer stops after the first transcript on purpose
-    for await (const _ of service.listen(chunks(8, 8, 8), request, {
+    for await (const _ of service.listen(chunks(16_000, 16_000, 16_000), request, {
       drivers: DRIVERS,
       usage,
-      facts: ADULT,
     }))
       break;
     expect(metered).toEqual([[1, usage]]);
@@ -218,16 +261,12 @@ describe("SpeechService", () => {
 
   it("synthesises on a device's speaker and meters the seconds produced", async () => {
     const { meter, metered } = recordingMeter();
-    const service = new SpeechService(storeWith(), new Regions(), meter);
-    const device = MemoryAudioDeviceDriver.with([new Uint8Array(16)]);
-    await service.sayOn(device, "abcd", request, { drivers: DRIVERS, usage, facts: ADULT });
+    const service = new SpeechService(storeWith(), new Regions(), meter, new Policy());
+    const device = MemoryAudioDeviceDriver.with([new Uint8Array(32_000)]);
+    await service.sayOn(device, "abcd", request, { drivers: DRIVERS, usage });
     expect(device.played).toHaveLength(4);
     const heard: Transcript[] = [];
-    for await (const t of service.listenOn(device, request, {
-      drivers: DRIVERS,
-      usage,
-      facts: ADULT,
-    }))
+    for await (const t of service.listenOn(device, request, { drivers: DRIVERS, usage }))
       heard.push(t);
     expect(heard.at(-1)).toEqual({ text: "alpha-platform", final: true, language: "ar-SA" });
     expect(metered).toEqual([
@@ -236,58 +275,60 @@ describe("SpeechService", () => {
     ]);
   });
 
-  it("refuses a minor's session before any provider is resolved, and meters nothing (review H2)", async () => {
+  it.each([
+    ["a known minor", new Policy(true)],
+    ["an unknown age treated as a minor", new Policy(null)],
+  ])("refuses %s before any provider is resolved, and meters nothing", async (_name, policy) => {
     const { meter, metered } = recordingMeter();
-    const service = new SpeechService(storeWith(), new Regions(), meter);
-    const minor = { drivers: DRIVERS, usage, facts: { ...ADULT, minor: true } };
-    await expect(service.connection(minor)).rejects.toBeInstanceOf(CloudSpeechRefusedError);
-    await expect(service.listen(chunks(8), request, minor).next()).rejects.toBeInstanceOf(
-      CloudSpeechRefusedError,
-    );
+    const service = new SpeechService(storeWith(), new Regions(), meter, policy);
+    await expect(
+      service.listen(chunks(8), request, { drivers: DRIVERS, usage }).next(),
+    ).rejects.toBeInstanceOf(CloudSpeechRefusedError);
     expect(metered).toEqual([]);
   });
 
-  it("serves only a provider that declares the session's region", async () => {
+  it("ignores any facts a caller writes into the session (re-review R-M1)", async () => {
     const { meter } = recordingMeter();
-    const service = new SpeechService(storeWith(), new Regions(), meter);
-    class EuSpeech extends BetaSpeech {
-      servedRegion = () => "eu";
-    }
-    await expect(
-      service.connection({ drivers: DRIVERS, usage, facts: { ...ADULT, region: "eu" } }),
-    ).rejects.toBeInstanceOf(NoProviderError);
-    const eu = new SpeechService(
-      storeWith([[EuSpeech, make(EuSpeech, "eu-own")]]),
-      new Regions(),
-      meter,
+    const service = new SpeechService(storeWith(), new Regions(), meter, new Policy(true));
+    const session: Parameters<SpeechService["listen"]>[2] = {
+      drivers: DRIVERS,
+      usage,
+      // @ts-expect-error -- a session has no facts: a caller cannot state that a child is an adult
+      facts: { minor: false, region: "xx", zeroRetention: false },
+    };
+    await expect(service.listen(chunks(8), request, session).next()).rejects.toBeInstanceOf(
+      CloudSpeechRefusedError,
     );
-    expect(
-      await eu.connection({
-        drivers: { beta: EuSpeech },
-        usage,
-        facts: { ...ADULT, region: "eu" },
-      }),
-    ).toMatchObject({ label: "eu-own" });
+  });
+
+  it("refuses when no residency region is set, and serves only a provider that declares it (R-L7)", async () => {
+    const { meter } = recordingMeter();
+    const none = new SpeechService(storeWith(), new Regions(), meter, new Policy(false, null));
+    await expect(servedBy(none, { drivers: DRIVERS, usage })).rejects.toBeInstanceOf(
+      CloudSpeechRefusedError,
+    );
+    const eu = new SpeechService(storeWith(), new Regions(), meter, new Policy(false, "eu"));
+    await expect(servedBy(eu, { drivers: DRIVERS, usage })).rejects.toBeInstanceOf(NoProviderError);
+  });
+
+  it("refuses a declared format outside speech's before metering anything (R-L5)", async () => {
+    const { meter, metered } = recordingMeter();
+    const service = new SpeechService(storeWith(), new Regions(), meter, new Policy());
+    const inflated = {
+      ...request,
+      format: { ...request.format, sampleRate: 192_000, channels: 8 },
+    };
+    await expect(
+      service.listen(chunks(8), inflated, { drivers: DRIVERS, usage }).next(),
+    ).rejects.toThrow("format_not_offered");
+    expect(metered).toEqual([]);
+    expect(() => checkSpeechFormat({ ...request.format, sampleRate: 16_000 })).not.toThrow();
   });
 });
 
-describe("speechFactsOf", () => {
-  it.each([
-    [true, "off", false, true],
-    [undefined, "off", true, true],
-    [false, "strict", false, true],
-    [false, "off", true, false],
-  ] as const)(
-    "known %s, mode %s, unknownAgeIsMinor %s: minor %s",
-    (known, mode, unknownAgeIsMinor, minor) => {
-      expect(
-        speechFactsOf({
-          minor: known,
-          minors: { mode, unknownAgeIsMinor },
-          region: "eu",
-          zeroRetention: true,
-        }),
-      ).toEqual({ minor, region: "eu", zeroRetention: true });
-    },
-  );
+describe("assertSpeechGrant", () => {
+  it("refuses a request with no grant or a hand-made one (re-review R-L2)", () => {
+    expect(() => assertSpeechGrant({})).toThrow("speech_not_granted");
+    expect(() => assertSpeechGrant({ grant: {} as never })).toThrow("speech_not_granted");
+  });
 });

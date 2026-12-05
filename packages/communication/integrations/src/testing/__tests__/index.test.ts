@@ -30,6 +30,7 @@ describe("@stackra/integrations/testing", () => {
       "runConnectorCase",
       "runEdiCase",
       "runFulfilmentCase",
+      "testSpeechGrant",
     ]);
     expect(testing.INTEGRATIONS_TESTING_PLUGIN.name).toBe("@stackra/integrations");
   });

@@ -12,21 +12,20 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 26 and 27); ADR 0376; STA-3329.
  */
-import {
-  CloudSpeechRefusedError,
-  NoProviderError,
-  SpeechService,
-  speechFactsOf,
-} from "@stackra/integrations";
+import { CloudSpeechRefusedError, NoProviderError, SpeechService } from "@stackra/integrations";
 import type {
   Connection,
   ConnectionFields,
   ConnectionStore,
   VoiceMeter,
 } from "@stackra/integrations";
-import { AudioEncoding, RegionMapSource } from "@stackra/integrations/contracts";
+import {
+  AudioEncoding,
+  RegionMapSource,
+  SpeechPolicySource,
+} from "@stackra/integrations/contracts";
 import type { SpeechRequest } from "@stackra/integrations/contracts";
-import { fakeIntegrationApi, makeConnection } from "@stackra/integrations/testing";
+import { fakeIntegrationApi, makeConnection, testSpeechGrant } from "@stackra/integrations/testing";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
@@ -48,11 +47,14 @@ async function* audio(seconds = 1) {
   for (let at = 0; at < seconds; at += 1) yield SILENCE;
 }
 
-/** A recognition or synthesis request in Egyptian Arabic. */
+/** A recognition or synthesis request in Egyptian Arabic, as `SpeechService` hands it (with no grant). */
 const REQUEST: SpeechRequest = {
   speech: { language: "ar-EG", voice: "voice_1" },
   format: { encoding: AudioEncoding.Linear16, sampleRate: 16_000, channels: 1 },
 };
+
+/** The same request with a test grant, for calling a driver directly. */
+const GRANTED: SpeechRequest = { ...REQUEST, grant: testSpeechGrant() };
 
 /** Collects a stream. */
 async function collect<T>(stream: AsyncIterable<T>): Promise<T[]> {
@@ -122,10 +124,25 @@ describe("the kit's speech connections", () => {
   });
 });
 
+describe("a driver loaded outside SpeechService (re-review R-L2)", () => {
+  it("refuses a request with no grant, before any request leaves", async () => {
+    const calls = stubFetch({ text: "x" });
+    await expect(collect(elevenLabs().listen(audio(), REQUEST))).rejects.toThrow(
+      "speech_not_granted",
+    );
+    await expect(collect(elevenLabs().speak("x", REQUEST))).rejects.toThrow("speech_not_granted");
+    await expect(collect(workersAi().listen(audio(), REQUEST))).rejects.toThrow(
+      "speech_not_granted",
+    );
+    expect(calls).toHaveLength(0);
+    expect(asked).toHaveLength(0);
+  });
+});
+
 describe("ElevenLabsSpeechConnection", () => {
   it("recognises with Scribe on the EU host in zero-retention mode, the key in its header", async () => {
     const calls = stubFetch({ text: "عايز أحجز", language_code: "ara" });
-    const heard = await collect(elevenLabs().listen(audio(), REQUEST));
+    const heard = await collect(elevenLabs().listen(audio(), GRANTED));
     expect(heard).toEqual([{ text: "عايز أحجز", final: true, language: "ar-EG" }]);
     expect(calls[0]?.url).toBe(
       "https://api.eu.residency.elevenlabs.io/v1/speech-to-text?enable_logging=false",
@@ -137,7 +154,7 @@ describe("ElevenLabsSpeechConnection", () => {
   });
 
   it("speaks with Flash through the managed client, in zero-retention mode", async () => {
-    const sound = await collect(elevenLabs().speak("أهلا", REQUEST));
+    const sound = await collect(elevenLabs().speak("أهلا", GRANTED));
     expect(sound[0]).toEqual(new Uint8Array([1, 2, 3, 4]));
     expect(asked[0]).toMatchObject({
       path: "voice_1",
@@ -148,7 +165,7 @@ describe("ElevenLabsSpeechConnection", () => {
 
   it("refuses a clip past the limit without a request", async () => {
     const calls = stubFetch({ text: "x" });
-    await expect(collect(elevenLabs().listen(audio(121), REQUEST))).rejects.toThrow(
+    await expect(collect(elevenLabs().listen(audio(121), GRANTED))).rejects.toThrow(
       "clip_too_long",
     );
     expect(calls).toHaveLength(0);
@@ -156,7 +173,7 @@ describe("ElevenLabsSpeechConnection", () => {
 
   it("fails on a provider error without echoing the audio", async () => {
     stubFetch({ detail: "no" }, 500);
-    await expect(collect(elevenLabs().listen(audio(), REQUEST))).rejects.toThrow(
+    await expect(collect(elevenLabs().listen(audio(), GRANTED))).rejects.toThrow(
       "elevenlabs_failed: 500",
     );
   });
@@ -164,7 +181,7 @@ describe("ElevenLabsSpeechConnection", () => {
 
 describe("WorkersAiSpeechConnection", () => {
   it("recognises with Whisper through the managed client, from a WAV built from the PCM", async () => {
-    const heard = await collect(workersAi().listen(audio(), REQUEST));
+    const heard = await collect(workersAi().listen(audio(), GRANTED));
     expect(heard).toEqual([{ text: "مرحبا", final: true, language: "ar-EG" }]);
     const body = asked[0]?.body as { audio: string; language: string };
     expect(asked[0]?.path).toBe("acct_1");
@@ -173,7 +190,7 @@ describe("WorkersAiSpeechConnection", () => {
   });
 
   it("refuses to speak: no Arabic voice is offered", async () => {
-    await expect(collect(workersAi().speak("أهلا", REQUEST))).rejects.toThrow("speak_not_offered");
+    await expect(collect(workersAi().speak("أهلا", GRANTED))).rejects.toThrow("speak_not_offered");
   });
 });
 
@@ -211,40 +228,77 @@ const meterOf = (metered: number[]) =>
     },
   }) as unknown as VoiceMeter;
 
-describe("the drivers through SpeechService (review H2)", () => {
+/** A host policy over identity and the configuration: minors mode off, unknown age a minor, residency `eu`. */
+class Policy extends SpeechPolicySource {
+  constructor(
+    private readonly known: boolean | null,
+    private readonly keepsNothing: boolean,
+  ) {
+    super();
+  }
+
+  async minorStatus(): Promise<boolean | undefined> {
+    return this.known ?? undefined;
+  }
+
+  async minors(): Promise<{ mode: "off"; unknownAgeIsMinor: true }> {
+    return { mode: "off", unknownAgeIsMinor: true };
+  }
+
+  async residency(): Promise<string | undefined> {
+    return "eu";
+  }
+
+  async zeroRetention(): Promise<boolean> {
+    return this.keepsNothing;
+  }
+}
+
+describe("the drivers through SpeechService (review H2, re-review R-M1)", () => {
   const drivers = { elevenlabs: ElevenLabsSpeechConnection, workers_ai: WorkersAiSpeechConnection };
   const usage = { reference: "thr_1", scopeId: "org_1" };
-  const minors = { mode: "off" as const, unknownAgeIsMinor: true };
 
   it("refuses a minor, or an unknown age treated as one, before any request, metering nothing", async () => {
     const calls = stubFetch({ text: "x" });
     const metered: number[] = [];
-    const service = new SpeechService(storeOf([elevenLabs()]), new EuRegion(), meterOf(metered));
-    for (const known of [true, undefined]) {
-      const facts = speechFactsOf({ minor: known, minors, region: "eu", zeroRetention: true });
+    for (const known of [true, null]) {
+      const service = new SpeechService(
+        storeOf([elevenLabs()]),
+        new EuRegion(),
+        meterOf(metered),
+        new Policy(known, true),
+      );
       await expect(
-        collect(service.listen(audio(), REQUEST, { drivers, usage, facts })),
+        collect(service.listen(audio(), REQUEST, { drivers, usage })),
       ).rejects.toBeInstanceOf(CloudSpeechRefusedError);
     }
     expect(calls).toHaveLength(0);
     expect(metered).toEqual([]);
   });
 
-  it("serves an adult's EU zero-retention session with ElevenLabs, metered", async () => {
+  it("serves an adult's EU zero-retention session with ElevenLabs, granted and metered", async () => {
     stubFetch({ text: "تمام" });
     const metered: number[] = [];
-    const service = new SpeechService(storeOf([elevenLabs()]), new EuRegion(), meterOf(metered));
-    const facts = speechFactsOf({ minor: false, minors, region: "eu", zeroRetention: true });
-    const heard = await collect(service.listen(audio(), REQUEST, { drivers, usage, facts }));
+    const service = new SpeechService(
+      storeOf([elevenLabs()]),
+      new EuRegion(),
+      meterOf(metered),
+      new Policy(false, true),
+    );
+    const heard = await collect(service.listen(audio(), REQUEST, { drivers, usage }));
     expect(heard).toEqual([{ text: "تمام", final: true, language: "ar-EG" }]);
     expect(metered).toEqual([1]);
   });
 
   it("never serves an EU session from a provider that promises no region", async () => {
-    const service = new SpeechService(storeOf([workersAi()]), new EuRegion(), meterOf([]));
-    const facts = speechFactsOf({ minor: false, minors, region: "eu", zeroRetention: false });
-    await expect(service.connection({ drivers, usage, facts })).rejects.toBeInstanceOf(
-      NoProviderError,
+    const service = new SpeechService(
+      storeOf([workersAi()]),
+      new EuRegion(),
+      meterOf([]),
+      new Policy(false, false),
     );
+    await expect(
+      collect(service.listen(audio(), REQUEST, { drivers, usage })),
+    ).rejects.toBeInstanceOf(NoProviderError);
   });
 });

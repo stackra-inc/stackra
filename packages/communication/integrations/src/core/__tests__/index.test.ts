@@ -81,7 +81,9 @@ describe("@stackra/integrations", () => {
       "WebhookEventIdMissingError",
       "assertBalanced",
       "assertPayInputs",
+      "assertSpeechGrant",
       "audioSeconds",
+      "checkSpeechFormat",
       "connectionsOf",
       "consentSteps",
       "conversionOf",
@@ -97,7 +99,6 @@ describe("@stackra/integrations", () => {
       "registerConnections",
       "requestToken",
       "resolvePlaceholders",
-      "speechFactsOf",
       "writeInterchange",
     ]);
     expect("managedClient" in integrations).toBe(false);

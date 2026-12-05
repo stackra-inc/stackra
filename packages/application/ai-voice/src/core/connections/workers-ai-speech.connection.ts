@@ -3,18 +3,20 @@
  * Purpose: `WorkersAiSpeechConnection`, one scope's Cloudflare account as a `Speech` driver: `listen` sends the clip as
  *          a WAV to Workers AI Whisper (`@cf/openai/whisper-large-v3-turbo`) and yields its words as one final
  *          transcript; `speak` is refused, since Workers AI offers no Arabic voice.
- * Boundary: server only, run through `SpeechService`, which refuses a minor's session before resolving this driver and
- *           meters `speech.seconds`. Every call goes through the managed client (`this.api`): the bearer token is a
- *           `@Secret` the client adds, the egress allowlist holds the call to the Cloudflare API origin, and errors are
- *           scrubbed. The kit asks for nothing to be kept and holds a clip in memory for the request only, up to
- *           `VOICE_CLIP_LIMITS`, so `retainsAudio` is false. Workers AI promises no region (`servedRegion` is
- *           `global`), so a session whose facts name a region never reaches it.
+ * Boundary: server only, run through `SpeechService`, which reads the session's facts from its policy port, refuses a
+ *           minor's session before resolving this driver and meters `speech.seconds`; each call first requires the
+ *           service's grant (`assertSpeechGrant`), so a driver loaded straight from the `ConnectionStore` refuses.
+ *           Every call goes through the managed client (`this.api`): the bearer token is a `@Secret` the client adds,
+ *           the egress allowlist holds the call to the Cloudflare API origin, and errors are scrubbed. The kit asks for
+ *           nothing to be kept and holds a clip in memory for the request only, up to `VOICE_CLIP_LIMITS`, so
+ *           `retainsAudio` is false. Workers AI promises no region (`servedRegion` is `global`), so a session whose
+ *           facts name a region never reaches it.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 26 and 27); ADR 0376 (decisions 1, 2 and 7); ADR 0308; STA-3329.
  */
 import { Secret } from "@stackra/config";
 import type { Speech, SpeechRequest, Transcript } from "@stackra/integrations/contracts";
-import { ConnectedAccount, Connection } from "@stackra/integrations";
+import { ConnectedAccount, Connection, assertSpeechGrant } from "@stackra/integrations";
 
 import { clipBytesOf } from "#core/functions/clip-bytes-of.function";
 import { collectAudio } from "#core/functions/collect-audio.function";
@@ -74,6 +76,8 @@ export class WorkersAiSpeechConnection
     audio: AsyncIterable<Uint8Array>,
     request: SpeechRequest,
   ): AsyncIterable<Transcript> {
+    // Only a request `SpeechService` checked and meters may run (re-review R-L2).
+    assertSpeechGrant(request);
     const clip = wavOf(await collectAudio(audio, clipBytesOf(request.format)), request.format);
     const heard = await this.api.post<{ readonly result?: { readonly text?: string } }>(
       `/accounts/${encodeURIComponent(this.accountId)}/ai/run/${WHISPER}`,

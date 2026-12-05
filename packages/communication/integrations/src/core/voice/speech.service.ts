@@ -11,10 +11,12 @@
  *           named here.
  *           Language and voice are the request's (from `VoicePack#voice`). Seconds are counted from the raw bytes
  *           (`audioSeconds`) and metered once, when the stream ends, is stopped or fails. Audio and text are passed
- *           through and never stored or logged. The session's server-built facts are enforced here, in the one metered
- *           path: a minor's session is refused before any provider is resolved (nothing is sent or metered), zero
- *           retention keeps only providers with `retainsAudio` false, and a region keeps only providers that declare
- *           it (`servedRegion`).
+ *           through and never stored or logged. The session's facts are read here from the host's `SpeechPolicySource`
+ *           for the verified actor and enforced in the one metered path: a minor's session, or one with no residency
+ *           region, is refused before any provider is resolved (nothing is sent or metered); zero retention keeps only
+ *           providers with `retainsAudio` false, and the region only providers that declare it (`servedRegion`). The
+ *           format is checked first (`checkSpeechFormat`), and each request a driver gets carries a minted grant
+ *           (`assertSpeechGrant`), so a driver run outside this service refuses. The connection itself is private.
  * Runtime: isomorphic
  * Governing contract: ADR 0376 (decisions 1, 2 and 7); R3-SO-11; R3-SO-10 (kiosk audio); RES-240; PUT-216; ADR 0538
  *                     (decisions 26 and 27).
@@ -23,6 +25,7 @@ import { Service } from "@stackra/container";
 
 import type { AudioDevice } from "#contracts/voice/audio-device.port";
 import type { RegionMapSource } from "#contracts/voice/region-map-source.port";
+import type { SpeechPolicySource } from "#contracts/voice/speech-policy-source.port";
 import type { Speech } from "#contracts/voice/speech.type";
 import type { SpeechRequest } from "#contracts/voice/speech-request.type";
 import type { Transcript } from "#contracts/voice/transcript.type";
@@ -31,8 +34,11 @@ import { CloudSpeechRefusedError } from "#core/errors/cloud-speech-refused.error
 import type { ConnectionStore } from "#core/ports/connection-store.port";
 import { ProviderResolver } from "#core/services/provider-resolver.service";
 import { audioSeconds } from "#core/voice/audio-seconds.function";
+import { checkSpeechFormat } from "#core/voice/check-speech-format.function";
 import { NoMarketContextDriver } from "#core/voice/no-market-context.driver";
 import { RegionMapProviderDefaultsDriver } from "#core/voice/region-map-provider-defaults.driver";
+import { speechFactsOf } from "#core/voice/speech-facts-of.function";
+import { mintSpeechGrant } from "#core/voice/mint-speech-grant.function";
 import type { SpeechSession } from "#core/voice/speech-session.type";
 import type { VoiceMeter } from "#core/voice/voice-meter.service";
 
@@ -56,12 +62,21 @@ export class SpeechService extends Service {
   /** Where seconds are metered. */
   private readonly meter: VoiceMeter;
 
+  /** The host's speech policy: identity's minor answer, the minors mode, residency and retention. */
+  private readonly policy: SpeechPolicySource;
+
   /**
    * @param store - the connection store bound in the host.
    * @param regions - the host's region-map source.
    * @param meter - the voice meter.
+   * @param policy - the host's speech policy.
    */
-  constructor(store: ConnectionStore, regions: RegionMapSource, meter: VoiceMeter) {
+  constructor(
+    store: ConnectionStore,
+    regions: RegionMapSource,
+    meter: VoiceMeter,
+    policy: SpeechPolicySource,
+  ) {
     super();
     this.resolver = new ProviderResolver(
       store,
@@ -70,29 +85,7 @@ export class SpeechService extends Service {
     );
     this.regions = regions;
     this.meter = meter;
-  }
-
-  /**
-   * The speech Connection for the tenant's data region.
-   *
-   * @throws CloudSpeechRefusedError when the session's facts say the person is handled as a minor.
-   * @throws NoProviderError when the region lists no provider the caller drives, none keeps nothing when
-   *         zero retention is asked for, or none declares the facts' region.
-   */
-  async connection(session: SpeechSession): Promise<Connection & Speech> {
-    // A minor's audio never reaches a cloud provider: refused here, in the one metered path, before resolving.
-    if (session.facts.minor) throw CloudSpeechRefusedError.create({ reason: "minor" });
-    const keepsNothing = session.zeroRetention === true || session.facts.zeroRetention;
-    const region = session.facts.region;
-    return this.resolver.resolve<Speech>(
-      SPEECH,
-      session.drivers,
-      (speech) =>
-        (!keepsNothing || !speech.retainsAudio) &&
-        (region === undefined || speech.servedRegion?.() === region),
-      // With no region, only the tenant's own Connections are tried (the resolver's no-Market rule).
-      this.regions.region(),
-    );
+    this.policy = policy;
   }
 
   /**
@@ -105,10 +98,11 @@ export class SpeechService extends Service {
     request: SpeechRequest,
     session: SpeechSession,
   ): AsyncGenerator<Transcript> {
+    checkSpeechFormat(request.format);
     const speech = await this.connection(session);
     const counter = { bytes: 0 };
     try {
-      yield* speech.listen(counted(audio, counter), request);
+      yield* speech.listen(counted(audio, counter), { ...request, grant: mintSpeechGrant() });
     } finally {
       await this.meter.speech(audioSeconds(counter.bytes, request.format), session.usage);
     }
@@ -124,10 +118,11 @@ export class SpeechService extends Service {
     request: SpeechRequest,
     session: SpeechSession,
   ): AsyncGenerator<Uint8Array> {
+    checkSpeechFormat(request.format);
     const speech = await this.connection(session);
     const counter = { bytes: 0 };
     try {
-      yield* counted(speech.speak(text, request), counter);
+      yield* counted(speech.speak(text, { ...request, grant: mintSpeechGrant() }), counter);
     } finally {
       await this.meter.speech(audioSeconds(counter.bytes, request.format), session.usage);
     }
@@ -154,6 +149,32 @@ export class SpeechService extends Service {
     session: SpeechSession,
   ): Promise<void> {
     await device.play(this.speak(text, request, session), request.format);
+  }
+
+  /**
+   * The speech Connection for the session, after its facts: private, so no caller holds a connection outside the
+   * metered streams below.
+   *
+   * @throws CloudSpeechRefusedError when the person is handled as a minor, or no residency region is set.
+   * @throws NoProviderError when the region lists no provider the caller drives, none keeps nothing when zero retention
+   *         is asked for, or none declares the residency region.
+   */
+  private async connection(session: SpeechSession): Promise<Connection & Speech> {
+    // The facts come from the host's policy for the verified actor, never from the caller.
+    const facts = await speechFactsOf(this.policy, session.usage);
+    // A minor's audio never reaches a cloud provider: refused here, in the one metered path, before resolving.
+    if (facts.minor) throw CloudSpeechRefusedError.create({ reason: "minor" });
+    // With no residency region nothing says where the audio may go, so no cloud provider serves.
+    const region = facts.region;
+    if (region === undefined) throw CloudSpeechRefusedError.create({ reason: "no_region" });
+    const keepsNothing = session.zeroRetention === true || facts.zeroRetention;
+    return this.resolver.resolve<Speech>(
+      SPEECH,
+      session.drivers,
+      (speech) => (!keepsNothing || !speech.retainsAudio) && speech.servedRegion?.() === region,
+      // With no region, only the tenant's own Connections are tried (the resolver's no-Market rule).
+      this.regions.region(),
+    );
   }
 }
 

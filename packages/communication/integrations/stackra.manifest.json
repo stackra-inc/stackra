@@ -384,6 +384,12 @@
             "name": "VoiceMeter",
             "from": "@stackra/integrations"
           }
+        },
+        {
+          "class": {
+            "name": "SpeechPolicySource",
+            "from": "@stackra/integrations/contracts"
+          }
         }
       ]
     },

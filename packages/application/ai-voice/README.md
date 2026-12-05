@@ -46,10 +46,14 @@ node scripts/bakeoff.ts --audio ~/bakeoff-clips --drivers ~/bakeoff/drivers.ts -
 to recognise; no Arabic voice, so `speak` is refused) are `Speech` connections for `@stackra/integrations`
 (ADR 0376). They run on the server only, through `SpeechService`, the one metered path.
 
-- Build each session's facts on the server with `speechFactsOf({ minor, minors, region, zeroRetention })`: `minor` is
-  identity's answer for the actor (`undefined` when the age is unknown), `minors` the effective configuration's mode.
-  `SpeechService` refuses a minor's session (`CloudSpeechRefusedError`) before any provider is resolved, keeps zero
-  retention to providers with `retainsAudio` false, and a region to providers that declare it (`servedRegion`).
+- Bind `SpeechPolicySource` on the server over identity and the effective configuration, and pass the authenticated
+  actor in `VoiceUsage.actor`. `SpeechService` reads the facts itself (nobody passes them): it refuses a minor's
+  session, or an unknown age the configuration treats as a minor (`CloudSpeechRefusedError`), and a session with no
+  residency region, before any provider is resolved; keeps zero retention to providers with `retainsAudio` false; and a
+  region to providers that declare it (`servedRegion`). Workers AI declares none, so it serves no session until a
+  region-bound offer is recorded.
+- Each driver call requires the service's grant (`assertSpeechGrant`): a driver loaded straight from the
+  `ConnectionStore` refuses. Only tests and the bake-off script mint one, from `@stackra/integrations/testing`.
 - No audio is kept: every kit driver has `retainsAudio: false`; ElevenLabs is always called in zero-retention mode
   (`enable_logging=false`) on its EU residency host, the only origin in its egress allowlist; a clip is held in memory
   for its request only, up to `VOICE_CLIP_LIMITS` (two minutes), and nothing is logged.

@@ -9,6 +9,7 @@
  */
 import type { SpeechVoice } from "#contracts/types/speech-voice.type";
 import type { AudioFormat } from "#contracts/voice/audio-format.type";
+import type { SpeechGrant } from "#contracts/voice/speech-grant.type";
 
 /** One speech stream's settings. */
 export interface SpeechRequest {
@@ -20,6 +21,9 @@ export interface SpeechRequest {
 
   /** Words the recogniser should expect (menu items, service and staff names). */
   readonly hints?: readonly string[];
+
+  /** Set by `SpeechService` only: the proof it checked and meters this request; a kit driver refuses one without it. */
+  readonly grant?: SpeechGrant;
 
   /** Ends the stream early (the caller hung up, the lane closed). */
   readonly signal?: AbortSignal;

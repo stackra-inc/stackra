@@ -18,6 +18,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import type { Speech } from "@stackra/integrations/contracts";
+import { testSpeechGrant } from "@stackra/integrations/testing";
 
 import { AudioEncoding } from "@stackra/integrations/contracts";
 
@@ -78,6 +79,8 @@ const results = await runBakeoff({
   },
   format: PCM_16K,
   now: () => performance.now(),
+  // test-only: the bake-off calls drivers directly, outside SpeechService, on synthetic or consented adult clips
+  grant: testSpeechGrant(),
 });
 const report = renderBakeoffReport(summarizeBakeoff(results), BAKEOFF_SAMPLES, {
   date: new Date().toISOString().slice(0, 10),

@@ -34,6 +34,7 @@ describe("@stackra/integrations/contracts", () => {
       "ProvisioningStatus",
       "RecordingConsent",
       "RegionMapSource",
+      "SpeechPolicySource",
     ]);
   });
 

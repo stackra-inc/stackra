@@ -33,6 +33,7 @@ export { INTEGRATIONS_TESTING_PLUGIN } from "#testing/constants/integrations-tes
 export { fakeIntegrationApi } from "#testing/functions/fake-integration-api.function";
 export { liveConnection } from "#testing/functions/live-connection.function";
 export { makeConnection } from "#testing/functions/make-connection.function";
+export { testSpeechGrant } from "#testing/functions/test-speech-grant.function";
 export type { FakeAnswer } from "#testing/types/fake-answer.type";
 export type { FakeIntegrationRoutes } from "#testing/types/fake-integration-routes.type";
 export type { LiveConnectionOptions } from "#testing/types/live-connection-options.type";

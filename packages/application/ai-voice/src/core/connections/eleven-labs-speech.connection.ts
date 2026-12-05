@@ -3,11 +3,13 @@
  * Purpose: `ElevenLabsSpeechConnection`, one scope's ElevenLabs account as a `Speech` driver, in the EU: `listen` sends
  *          the clip to Scribe (`scribe_v1`) and yields its words as one final transcript; `speak` returns Flash
  *          (`eleven_flash_v2_5`) audio in the request's PCM or mu-law format.
- * Boundary: server only, run through `SpeechService`, which refuses a minor's session before resolving this driver,
- *           keeps a session to its region (`servedRegion` is `eu`) and meters `speech.seconds`. `check` and `speak` go
- *           through the managed client (`this.api`), so auth, retries, error scrubbing and the egress allowlist apply.
- *           Scribe takes the clip as a multipart file, which the managed client cannot send, so `listen` posts it
- *           with `fetch` to the Integration's own EU origin and nowhere else. Every call runs in zero-retention mode
+ * Boundary: server only, run through `SpeechService`, which reads the session's facts from its policy port, refuses a
+ *           minor's session before resolving this driver, keeps a session to its region (`servedRegion` is `eu`) and
+ *           meters `speech.seconds`; each call first requires the service's grant (`assertSpeechGrant`), so a driver
+ *           loaded straight from the `ConnectionStore` refuses. `check` and `speak` go through the managed client
+ *           (`this.api`), so auth, retries, error scrubbing and the egress allowlist apply. Scribe takes the clip as a
+ *           multipart file, which the managed client cannot send, so `listen` posts it with `fetch` to the
+ *           Integration's own EU origin and nowhere else. Every call runs in zero-retention mode
  *           (`enable_logging=false`), so `retainsAudio` is false. A clip is held in memory for the request only, up to
  *           `VOICE_CLIP_LIMITS`; the key is a `@Secret`, sent in a header, never in a URL or a log. A provider error
  *           fails with its status only.
@@ -22,7 +24,7 @@ import type {
   SpeechRequest,
   Transcript,
 } from "@stackra/integrations/contracts";
-import { ConnectedAccount, Connection } from "@stackra/integrations";
+import { ConnectedAccount, Connection, assertSpeechGrant } from "@stackra/integrations";
 
 import { clipBytesOf } from "#core/functions/clip-bytes-of.function";
 import { collectAudio } from "#core/functions/collect-audio.function";
@@ -74,6 +76,8 @@ export class ElevenLabsSpeechConnection
     audio: AsyncIterable<Uint8Array>,
     request: SpeechRequest,
   ): AsyncIterable<Transcript> {
+    // Only a request `SpeechService` checked and meters may run (re-review R-L2).
+    assertSpeechGrant(request);
     const clip = wavOf(await collectAudio(audio, clipBytesOf(request.format)), request.format);
     const form = new FormData();
     form.set("model_id", "scribe_v1");
@@ -96,6 +100,7 @@ export class ElevenLabsSpeechConnection
    * @yields the audio, as one chunk.
    */
   async *speak(text: string, request: SpeechRequest): AsyncIterable<Uint8Array> {
+    assertSpeechGrant(request);
     const voice = request.speech.voice;
     if (voice === undefined) throw new Error("voice_missing");
     yield await this.api.post<Uint8Array>(

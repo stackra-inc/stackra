@@ -6,13 +6,14 @@
  * Boundary: it refuses to start when a clip has no provenance: a licensed clip needs its licence, a person's voice its
  *           consent record (ADR 0538 decision 27). The audio comes from the caller's `loadAudio`, which reads it from
  *           outside the repository; the harness keeps no audio and returns no transcript, only counts and timings.
- *           Drivers run one at a time, so latencies do not compete. It calls whatever drivers it is given: the tests
+ *           Drivers run one at a time, so latencies do not compete. The bake-off calls drivers directly, outside
+ *           `SpeechService`: a test-only path, so the owner's script passes a grant from `@stackra/integrations/testing`. It calls whatever drivers it is given: the tests
  *           give fakes, and only the owner's run gives real ones.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 5, 26 and 27); STA-3330.
  */
 import { AudioEncoding } from "@stackra/integrations/contracts";
-import type { AudioFormat, Speech } from "@stackra/integrations/contracts";
+import type { AudioFormat, Speech, SpeechGrant } from "@stackra/integrations/contracts";
 
 import { BAKEOFF_DIALECT_TAGS } from "#core/constants/bakeoff-dialect-tags.constant";
 import { wordErrorRate } from "#core/functions/word-error-rate.function";
@@ -42,6 +43,7 @@ async function runOne(
     readonly format: AudioFormat;
     readonly hintsOf: ((sample: BakeoffSample) => readonly string[]) | undefined;
     readonly now: () => number;
+    readonly grant: SpeechGrant | undefined;
   },
 ): Promise<BakeoffResult> {
   const base = { driver: name, sample: sample.id, dialect: sample.dialect };
@@ -54,6 +56,7 @@ async function runOne(
       speech: { language: BAKEOFF_DIALECT_TAGS[sample.dialect] },
       format: options.format,
       ...(hints === undefined ? {} : { hints }),
+      ...(options.grant === undefined ? {} : { grant: options.grant }),
     })) {
       first ??= options.now() - started;
       if (transcript.final) finals.push(transcript.text);
@@ -86,6 +89,7 @@ export async function runBakeoff(options: {
   readonly format?: AudioFormat;
   readonly hintsOf?: (sample: BakeoffSample) => readonly string[];
   readonly now: () => number;
+  readonly grant?: SpeechGrant;
 }): Promise<readonly BakeoffResult[]> {
   const missing = options.samples.find((sample) => !hasProvenance(sample));
   if (missing !== undefined) throw new Error(`sample_without_provenance: ${missing.id}`);
@@ -100,6 +104,7 @@ export async function runBakeoff(options: {
           format: options.format ?? PCM_16K,
           hintsOf: options.hintsOf,
           now: options.now,
+          grant: options.grant,
         }),
       );
   return results;
