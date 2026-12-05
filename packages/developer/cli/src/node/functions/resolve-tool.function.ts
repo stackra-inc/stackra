@@ -36,12 +36,11 @@ import {
 } from "@stackra/gen";
 import { parse } from "yaml";
 
-// The dev facts path is shared with `factsDatabaseUrl`, so the two readers can never disagree on it.
-import { DEV_FACTS_FILE } from "#node/constants/dev-facts-file.constant";
 import { engineRun } from "#node/engine/functions/engine-run.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
+// The one dev facts reader, shared with the dev database lookup.
+import { devFactsOf } from "#node/functions/dev-facts-of.function";
 import { runtimeBannerFilter } from "#node/functions/runtime-banner-filter.function";
-import { workspaceRoot } from "#node/functions/workspace-root.function";
 import type { Member } from "#node/types/member.type";
 import type { ToolRun } from "#node/types/tool-run.type";
 import type { ToolTask } from "#node/types/tool-task.type";
@@ -63,18 +62,9 @@ const SERVICE_RUNTIME = "the service runtime";
  * `writeDevFacts`), or undefined when there are no facts or no gateway, and the runtime keeps its own default.
  */
 function gatewayPort(memberRoot: string): number | undefined {
-  const file = join(workspaceRoot(memberRoot), DEV_FACTS_FILE);
-  if (!existsSync(file)) return undefined;
-  try {
-    const facts = JSON.parse(readFileSync(file, "utf8")) as {
-      infra?: { gateway?: { port?: unknown } };
-    };
-    const port = facts.infra?.gateway?.port;
-    return typeof port === "number" && Number.isInteger(port) ? port : undefined;
-  } catch {
-    // `stackra dev` checks the facts before writing them; a file broken since then leaves the runtime's default.
-    return undefined;
-  }
+  // A missing or broken facts file leaves the runtime's default (`devFactsOf` reads either as none).
+  const port = devFactsOf(memberRoot)?.infra?.["gateway"]?.port;
+  return typeof port === "number" && Number.isInteger(port) ? port : undefined;
 }
 
 /**

@@ -76,7 +76,7 @@ describe("DbMigrateCommand", () => {
     const result = await runCommandForTest([DbMigrateCommand], ["db:migrate"]);
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain(
-      "db (dev): database from DATABASE_URL in the shell: postgres://app:***@127.0.0.1:5432/shop",
+      "db (dev): database from DATABASE_URL in the shell: postgres://***@127.0.0.1:5432/shop",
     );
     expect(result.stdout).not.toContain("shell-pw");
   });
@@ -91,7 +91,7 @@ describe("DbMigrateCommand", () => {
     vi.stubEnv("DATABASE_URL", undefined);
     vi.mocked(devDatabaseAddress).mockReturnValueOnce({
       found: true,
-      line: "db (dev): database from the running engine: postgresql://shop:***@127.0.0.1:9500/shop",
+      line: "db (dev): database from the running engine: postgresql://***@127.0.0.1:9500/shop",
       env: { DATABASE_URL: "postgresql://shop:engine-pw@127.0.0.1:9500/shop" },
     });
     let seen: string | undefined;

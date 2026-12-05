@@ -36,7 +36,7 @@ describe(devDatabaseAddress, () => {
     const address = devDatabaseAddress("dev", "/repo/services/shop", sources);
     expect(address).toEqual({
       found: true,
-      line: "db (dev): database from DATABASE_URL in the shell: postgres://app:***@db.local:5432/shop",
+      line: "db (dev): database from DATABASE_URL in the shell: postgres://***@db.local:5432/shop",
       env: {},
     });
     // The variable wins outright: neither the facts nor the engine is asked.
@@ -74,7 +74,7 @@ describe(devDatabaseAddress, () => {
     const address = devDatabaseAddress("dev", "/repo/services/shop", sources);
     expect(address).toEqual({
       found: true,
-      line: "db (dev): database from the running engine: postgresql://shop:***@127.0.0.1:9500/shop?sslmode=disable",
+      line: "db (dev): database from the running engine: postgresql://***@127.0.0.1:9500/shop?sslmode=disable",
       env: { DATABASE_URL: ENGINE_URL },
     });
     expect(address.line).not.toContain("engine-pw");

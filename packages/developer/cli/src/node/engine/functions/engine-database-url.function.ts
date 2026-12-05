@@ -4,16 +4,17 @@
  *          it: the database name is read from the `database.ts` gen wrote under the member's generated service folder
  *          (`new SQLDatabase("<name>"`), then the engine's `db conn-uri <name> --admin` answers the address (admin,
  *          because the migration runner changes the schema). Undefined when the member has no generated database, the
- *          engine is not delivered, no engine daemon is running, the daemon is another engine's, or the engine gives
- *          no address.
+ *          engine is not delivered, no engine daemon is running, the daemon is another engine's, no `stackra dev`
+ *          session is running its app (`engineAppRunning`), or the engine gives no address.
  * Boundary: reads one generated file and runs one engine command, without a shell, with a 15 s limit, only when the
  *           delivered engine (`engineRun`, telemetry off) is the very binary holding the daemon port
  *           (`engineDaemonHolder`). An engine command reaches the daemon and, when the daemon is not running or is
- *           another engine's version, may start or restart it; so with no daemon, or another engine's, nothing runs
- *           and nothing is started or stopped. The address carries a password: it is returned, never printed here.
+ *           another engine's version, may start or restart it, and with no app running it may start the database
+ *           cluster; so with no daemon, another engine's, or no running app, nothing runs and nothing is started or
+ *           stopped. The address carries a password: it is returned, never printed here.
  * Runtime: node
  * Governing contract: STA-3299 (`stackra db` finds the dev database by itself); STA-3270 (one engine path, telemetry
- *                     off); amendment 2026-12-04 loop 1, step 5 (the binary holding the daemon decides).
+ *                     off); amendment 2026-12-04 loop 1, step 5 (the binary holding the daemon decides); review M1.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
@@ -21,6 +22,7 @@ import { join } from "node:path";
 
 import { ENCORE_SERVICES_DIR } from "@stackra/gen";
 
+import { engineAppRunning } from "#node/engine/functions/engine-app-running.function";
 import { engineDaemonHolder } from "#node/engine/functions/engine-daemon-holder.function";
 import { engineRun } from "#node/engine/functions/engine-run.function";
 import type { EngineAnswer } from "#node/engine/types/engine-answer.type";
@@ -114,6 +116,8 @@ export function engineDatabaseUrl(cwd: string, deps: EngineDatabaseDeps = {}): s
   // Only the delivered engine's own daemon is asked: another engine's would be restarted by this one's command.
   const holder = (deps.holder ?? engineDaemonHolder)();
   if (holder === undefined || !sameFile(holder, tool.command)) return undefined;
+  // A resident daemon is not a dev session: only a running app (whose database is already up) is asked.
+  if (!(deps.session ?? engineAppRunning)(cwd)) return undefined;
   const answer = (deps.run ?? runEngine)(tool);
   if (answer.status !== 0) return undefined;
   const url = answer.stdout.trim();

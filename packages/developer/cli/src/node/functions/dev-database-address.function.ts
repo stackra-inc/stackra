@@ -1,20 +1,20 @@
 /**
  * Stackra file contract:
  * Purpose: `devDatabaseAddress(environment, cwd, sources?)`, where a `stackra db` command (`migrate`, `rollback`,
- *          `seed`, and `seed-pack` through `runDbSeed`) finds its database during `stackra dev`. Outside `dev` nothing
- *          changes: the runner reads the shell's `DATABASE_DIRECT_URL`, else `DATABASE_URL`, as before, and no line is
- *          printed. On `dev` the first of these wins: a set `DATABASE_DIRECT_URL` or `DATABASE_URL` (a set variable
- *          always wins), the `postgres` entry of the dev facts file `stackra dev` wrote (`factsDatabaseUrl`), the
- *          running engine's address of the member's database (`engineDatabaseUrl`). It answers exactly one line naming
- *          the source it used, the address shown with its password redacted, or, when none answers, one line saying to
- *          start `stackra dev` or set the variable.
- * Boundary: reads; starts nothing (the engine is asked only when its own daemon already runs). A found address goes to
- *           the runner as `DATABASE_URL` through `env`, never through output: every printed address passes
- *           `redactDatabaseUrl`. `DATABASE_URL` rather than `DATABASE_DIRECT_URL`: a local address has no pooling proxy
- *           in front, which is the case `DATABASE_URL` stands for (ADR 0473 decision 3).
+ *          `seed`, and `seed-pack`, which asks once before its records) finds its database during `stackra dev`.
+ *          Outside `dev` nothing changes: the runner reads the shell's `DATABASE_DIRECT_URL`, else `DATABASE_URL`, as
+ *          before, and no line is printed. On `dev` the first of these wins: a set `DATABASE_DIRECT_URL` or
+ *          `DATABASE_URL` (a set variable always wins), the loopback `postgres` entry of the dev facts file
+ *          `stackra dev` wrote (`factsDatabaseUrl`), the running engine's address of the member's database
+ *          (`engineDatabaseUrl`). It answers exactly one line naming the source it used, the address shown with its
+ *          whole user part redacted, or, when none answers, one line saying to start `stackra dev` or set the variable.
+ * Boundary: reads; starts nothing (the engine is asked only when its own daemon runs a `stackra dev` app). A found
+ *           address goes to the runner as `DATABASE_URL` through `env`, never through output: every printed address
+ *           passes `redactDatabaseUrl`. `DATABASE_URL` rather than `DATABASE_DIRECT_URL`: a local address has no pooling
+ *           proxy in front, which is the case `DATABASE_URL` stands for (ADR 0473 decision 3).
  * Runtime: node
- * Governing contract: STA-3299 (accepted by the owner on 2026-12-04); ADR 0473 (decision 3: the direct URL); ADR 0296
- *                     (decision 1: the dev facts).
+ * Governing contract: STA-3299 (accepted by the owner on 2026-12-04; review H1, M1, L1, L2); ADR 0473 (decision 3:
+ *                     the direct URL); ADR 0296 (decision 1: the dev facts).
  */
 import { engineDatabaseUrl } from "#node/engine/functions/engine-database-url.function";
 import { factsDatabaseUrl } from "#node/functions/facts-database-url.function";
@@ -37,7 +37,7 @@ const PREFIX = "db (dev):";
  * @returns the address and its one line, or the one line that says how to give one.
  * @example
  * devDatabaseAddress("dev", "/repo/services/shop");
- * // { found: true, line: "db (dev): database from the running engine: postgresql://shop:***@127.0.0.1:9500/shop",
+ * // { found: true, line: "db (dev): database from the running engine: postgresql://***@127.0.0.1:9500/shop",
  * //   env: { DATABASE_URL: "postgresql://shop:…@127.0.0.1:9500/shop" } }
  */
 export function devDatabaseAddress(

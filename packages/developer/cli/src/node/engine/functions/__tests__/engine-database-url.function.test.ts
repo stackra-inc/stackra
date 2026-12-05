@@ -2,9 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `engineDatabaseUrl`: it reads the database name from the `database.ts` gen wrote and asks
  *          the delivered engine for `db conn-uri <name> --admin` in the member root; it asks nothing (and runs nothing)
- *          when gen wrote no database, when the engine is not delivered, when no daemon is running or when the daemon
- *          is another engine's; and it answers nothing when the engine fails or answers something that is not a
- *          Postgres address.
+ *          when gen wrote no database, when the engine is not delivered, when no daemon is running, when the daemon
+ *          is another engine's, or when no dev session runs the app (a resident daemon alone, review M1); and it
+ *          answers nothing when the engine fails or answers something that is not a Postgres address.
  * Boundary: test only; the member is a temp folder, and the engine, the daemon holder and the run are fakes, so no
  *           engine is started and no daemon is touched.
  * Runtime: node (vitest)
@@ -58,6 +58,7 @@ function fakes(holder: string | undefined, answer = { status: 0, stdout: `${URL}
       env: { DISABLE_ENCORE_TELEMETRY: "1" },
     })),
     holder: vi.fn(() => holder),
+    session: vi.fn(() => true),
     run: vi.fn(() => answer),
   };
 }
@@ -101,6 +102,14 @@ describe(engineDatabaseUrl, () => {
     withDatabase();
     const deps = fakes("/opt/homebrew/bin/encore");
     expect(engineDatabaseUrl(member, deps)).toBeUndefined();
+    expect(deps.run).not.toHaveBeenCalled();
+  });
+
+  it("runs nothing when the daemon is resident but no dev session runs the app", () => {
+    withDatabase();
+    const deps = { ...fakes(binary), session: vi.fn(() => false) };
+    expect(engineDatabaseUrl(member, deps)).toBeUndefined();
+    expect(deps.session).toHaveBeenCalledWith(member);
     expect(deps.run).not.toHaveBeenCalled();
   });
 

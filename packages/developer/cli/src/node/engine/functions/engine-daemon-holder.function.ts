@@ -9,18 +9,12 @@
  * Runtime: node
  * Governing contract: amendment 2026-12-04 loop 1, step 5 (V6: doctor says which binary holds the daemon ports).
  */
-import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
-/** The engine daemon's main local port. */
-const DAEMON_PORT = 9500;
-
-/** A read-only status command's output, or "" when it does not start or fails (5 s limit, no shell). */
-function run(cmd: string, args: string[]): string {
-  const result = spawnSync(cmd, args, { encoding: "utf8", timeout: 5000 });
-  return result.status === 0 ? result.stdout : "";
-}
+import { ENGINE_DAEMON_PORT } from "#node/engine/constants/engine-daemon-port.constant";
+import { listeningPid } from "#node/engine/functions/listening-pid.function";
+import { statusOutput } from "#node/engine/functions/status-output.function";
 
 /**
  * The program holding the daemon port.
@@ -29,9 +23,8 @@ function run(cmd: string, args: string[]): string {
  * @example
  * engineDaemonHolder(); // "/opt/homebrew/bin/encore", or undefined
  */
-export function engineDaemonHolder(port = DAEMON_PORT): string | undefined {
-  // `-Fp` prints one `p<pid>` line per listening process.
-  const pid = /^p(\d+)$/m.exec(run("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fp"]))?.[1];
+export function engineDaemonHolder(port = ENGINE_DAEMON_PORT): string | undefined {
+  const pid = listeningPid(port);
   if (pid === undefined) return undefined;
   // Linux names the executable in /proc; `ps` there gives only a short name, which cannot be compared.
   try {
@@ -40,6 +33,6 @@ export function engineDaemonHolder(port = DAEMON_PORT): string | undefined {
     // not Linux, or not our process to read
   }
   // macOS `ps -o comm=` prints the executable's full path.
-  const command = run("ps", ["-o", "comm=", "-p", pid]).trim();
+  const command = statusOutput("ps", ["-o", "comm=", "-p", pid]).trim();
   return isAbsolute(command) ? command : undefined;
 }

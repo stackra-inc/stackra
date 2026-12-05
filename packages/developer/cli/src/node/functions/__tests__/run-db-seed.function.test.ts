@@ -116,7 +116,7 @@ describe(runDbSeed, () => {
     const { io, output } = captureIo();
     expect(await runDbSeed({ cwd, profile: "minimal", environment: "dev", io })).toBe(0);
     expect(output()).toContain(
-      "db (dev): database from DATABASE_URL in the shell: postgres://app:***@127.0.0.1:5432/shop",
+      "db (dev): database from DATABASE_URL in the shell: postgres://***@127.0.0.1:5432/shop",
     );
     expect(output()).not.toContain("shell-pw");
     // The variable is the shell's, so the seed entry reads it itself; nothing is added to its environment.

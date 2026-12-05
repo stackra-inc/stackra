@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `factsDatabaseUrl`: it answers the `postgres` entry's `url` of the dev facts file at the
- *          workspace root around the member, and nothing when there is no file, no `postgres` entry or a broken file.
+ *          workspace root around the member when it is on this machine, and nothing when there is no file, no
+ *          `postgres` entry, a broken file, or an address on another host (review L1).
  * Boundary: test only; the workspace is a temp folder with a `pnpm-workspace.yaml` and a written facts file.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3299; ADR 0296 (decision 1: the dev facts).
@@ -46,6 +47,16 @@ describe(factsDatabaseUrl, () => {
       }),
     );
     expect(factsDatabaseUrl(member)).toBe("postgres://127.0.0.1:5432/shop");
+  });
+
+  it("ignores an address on another host, so a shipped facts file cannot redirect a dev command", () => {
+    writeFacts(
+      JSON.stringify({
+        version: 1,
+        infra: { postgres: { port: 5432, url: "postgres://db.example.com:5432/shop" } },
+      }),
+    );
+    expect(factsDatabaseUrl(member)).toBeUndefined();
   });
 
   it("answers nothing without a file, without a postgres entry, or for a broken file", () => {
