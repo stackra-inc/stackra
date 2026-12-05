@@ -105,12 +105,14 @@ export function emitEncoreQueues(
         "",
       ]),
       // Encore refuses a bare topic handed around as a value ("invalid topic usage"); a publisher ref is how it may go.
-      "registerBrokerTopics([",
+      // Only a process that hosts this member registers them (STA-3273).
+      "if (app.hosted !== false)",
+      "  registerBrokerTopics([",
       ...rows.map(
         ({ queue, topic }) =>
-          `  { name: ${JSON.stringify(`queue.${queue}`)}, topic: ${topic}.ref<Publisher<BrokerMessage>>() },`,
+          `    { name: ${JSON.stringify(`queue.${queue}`)}, topic: ${topic}.ref<Publisher<BrokerMessage>>() },`,
       ),
-      "]);",
+      "  ]);",
       "",
       "// The self-hosted worker: with STACKRA_QUEUE_WORKER=in-process (Runway's Compose target) no worker deployment",
       "// exists, so every replica works this member's stored jobs of each queue; the Postgres driver hands each job",
