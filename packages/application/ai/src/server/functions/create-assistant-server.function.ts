@@ -17,7 +17,8 @@
  *          and hand-offs go to the bound `AuditSink` as ids and counts. `publicConfig` answers a caller's public
  *          configuration with the dictation rules decided from the host's speech policy. `upload` checks and keeps an
  *          attachment in the bound `FileStore` (`acceptAttachment`) for the caller's person and scope; a `send` may
- *          name only files the store holds for its sender, and they reach the model as `store:` links.
+ *          name only files the store holds for its sender, read back from the store (`describe`), and they reach the
+ *          model as `store:` links.
  * Boundary: no second turn loop: the runtime streams, parks and stores (ADR 0538 decision 28). The entry is light: it
  *           imports no `database`, `model` or `ui`. A thread is a conversation: its id is the conversation id, its
  *           owner the conversation's principal. Nothing here logs message text, a ticket or a secret. Running runs,
@@ -31,6 +32,7 @@ import { Enum } from "@stackra/contracts";
 import type { UIMessageChunk } from "ai";
 
 import type { AssistantConfig } from "#contracts/config/assistant-config.type";
+import { ATTACHMENT_MEDIA_TYPES } from "#contracts/constants/attachment-media-types.constant";
 import { RunStatus } from "#contracts/enums/run-status.enum";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantAuditEvent } from "#contracts/types/assistant-audit-event.type";
@@ -610,30 +612,44 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   };
 
   /**
-   * True when every attachment a `send` names is a file the bound `FileStore` holds for the caller's person in the
-   * caller's scope (`url` answers only then), within the effective `maxFiles` and `maxImages`; none named is true. A
-   * foreign key and a missing one answer alike, so a `send` cannot probe for another person's files.
+   * The attachments a `send` names, as the bound `FileStore` kept them for the caller's person in the caller's scope
+   * (`describe`: the stored name, checked media type and size, never the client's reference), or `undefined` when one
+   * is not held for them, is named twice, is of a kind the effective rules no longer allow, or the files or images
+   * exceed `maxFiles` or `maxImages`; none named is an empty list. A foreign key and a missing one answer alike, so a
+   * `send` cannot probe for another person's files.
    */
-  const ownsAttachments = async (
+  const storedAttachments = async (
     caller: AssistantCaller,
     refs: readonly AttachmentRef[],
-  ): Promise<boolean> => {
-    if (refs.length === 0) return true;
+  ): Promise<readonly AttachmentRef[] | undefined> => {
+    if (refs.length === 0) return [];
     const rules = confOf(caller).public.attachments;
-    const images = refs.filter((ref) => ref.mediaType.startsWith("image/")).length;
-    if (
-      options.files === undefined ||
-      !rules.enabled ||
-      refs.length > rules.maxFiles ||
-      images > rules.maxImages
-    )
-      return false;
     const files = options.files;
-    const who = { scope: fileScopeOf(caller), owner: humanOf(caller.actor).id, ttlSeconds: 60 };
-    const links = await Promise.all(
-      refs.map((ref) => files.url(ref.id, who).catch(() => undefined)),
+    const keys = new Set(refs.map((ref) => ref.id));
+    if (
+      files === undefined ||
+      !rules.enabled ||
+      keys.size !== refs.length ||
+      refs.length > rules.maxFiles
+    )
+      return undefined;
+    const who = { scope: fileScopeOf(caller), owner: humanOf(caller.actor).id };
+    const stored = await Promise.all(
+      refs.map((ref) => files.describe(ref.id, who).catch(() => undefined)),
     );
-    return links.every((link) => link !== undefined);
+    const checked: AttachmentRef[] = [];
+    let images = 0;
+    for (const [index, ref] of refs.entries()) {
+      const held = stored[index];
+      const kind =
+        held !== undefined && Object.hasOwn(ATTACHMENT_MEDIA_TYPES, held.mediaType)
+          ? ATTACHMENT_MEDIA_TYPES[held.mediaType]?.kind
+          : undefined;
+      if (held === undefined || kind === undefined || !rules.kinds.includes(kind)) return undefined;
+      if (kind === "image") images += 1;
+      checked.push({ id: ref.id, name: held.name, mediaType: held.mediaType, bytes: held.bytes });
+    }
+    return images > rules.maxImages ? undefined : checked;
   };
 
   const runTurn = async (
@@ -817,10 +833,11 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     if (message.type === "send") {
       if (!confOf(caller).public.modes.includes(message.mode))
         return refuse(session, AssistantRefusal.ModeNotOffered, ref);
+      // Every attachment must be a file the store holds for this person in this scope, within the counts. It is read
+      // before the busy check, so nothing awaits between that check and `begin`: two sends can never both run.
+      const attachments = await storedAttachments(caller, message.attachments);
+      if (attachments === undefined) return refuse(session, AssistantRefusal.InvalidMessage, ref);
       if (active.has(threadId)) return refuse(session, AssistantRefusal.Busy, ref);
-      // Every attachment must be a file the store holds for this person in this scope, within the counts.
-      if (!(await ownsAttachments(caller, message.attachments)))
-        return refuse(session, AssistantRefusal.InvalidMessage, ref);
       if (repeated(threadId, message.clientId)) return;
       // The turn streams on; the connection reads its next frame (a `stop`) meanwhile.
       void runTurn(
@@ -830,7 +847,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         message.text,
         message.clientId,
         undefined,
-        message.attachments,
+        attachments,
       );
       return;
     }

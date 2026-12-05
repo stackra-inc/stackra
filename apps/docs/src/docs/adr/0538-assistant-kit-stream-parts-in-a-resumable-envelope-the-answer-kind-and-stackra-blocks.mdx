@@ -450,9 +450,11 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
   (`FileStore`) and `converter` (`OfficeConverter`). `AssistantServer.upload` runs `acceptAttachment` for the verified
   caller: the effective attachment rules, the caller's scope (`platform` for a platform caller) and person, rate
   limited like a write; with no store it answers `disabled`, and with no converter an office file is
-  `conversion_failed`. A `send` may name only files the store holds for its sender in its scope (`FileStore.url`
-  answers), within `maxFiles` and `maxImages`; anything else is `invalid_message` before any model call, a foreign key
-  answering like a missing one. Checked files reach the model as a line of names, types, sizes and `store:<key>`
+  `conversion_failed`. A `send` may name only files the store holds for its sender in its scope; the server reads
+  each file's name, checked media type and size back from the store (`FileStore.describe`, never the client's
+  reference), re-checks its kind against the effective rules, and counts `maxFiles` and `maxImages` from that; anything
+  else (or a key named twice) is `invalid_message` before any model call, a foreign key answering like a missing one.
+  The check runs before the busy check, so nothing awaits between that check and the run's start. Checked files reach the model as a line of names, types, sizes and `store:<key>`
   links after the page line, which the history shown back drops (`withoutTurnLines`). An attachment's wire `id` is a
   store key (`isStoreKey`, slashes included), no longer the plain wire id. Still open: the model sees references, not
   contents; showing an image or an office file's text to the model needs a `FileStore` read or file parts in

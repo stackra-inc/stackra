@@ -17,6 +17,8 @@ import { FileStore } from "#contracts/ports/file-store.port";
 interface Held {
   readonly scope: string;
   readonly owner: string;
+  readonly name: string;
+  readonly mediaType: string;
   readonly served: {
     readonly contentType: string;
     readonly disposition: "inline" | "attachment";
@@ -53,6 +55,8 @@ export class MemoryFileStoreDriver extends Driver(FileStore) {
     this.files.set(key, {
       scope: file.scope,
       owner: file.owner,
+      name: file.name,
+      mediaType: file.mediaType,
       served: file.served,
       bytes: file.bytes,
     });
@@ -65,6 +69,19 @@ export class MemoryFileStoreDriver extends Driver(FileStore) {
     options: { readonly scope: string; readonly owner: string; readonly ttlSeconds: number },
   ): Promise<string | undefined> {
     return this.ownedBy(key, options) ? `memory:${key}` : undefined;
+  }
+
+  /** The held file's name, media type and size, for the owner's key in the scope, else `undefined`. */
+  async describe(
+    key: string,
+    options: { readonly scope: string; readonly owner: string },
+  ): Promise<
+    { readonly name: string; readonly mediaType: string; readonly bytes: number } | undefined
+  > {
+    const held = this.ownedBy(key, options) ? this.files.get(key) : undefined;
+    return held === undefined
+      ? undefined
+      : { name: held.name, mediaType: held.mediaType, bytes: held.bytes.length };
   }
 
   /** Forgets the file, when the key is the owner's in the scope. */

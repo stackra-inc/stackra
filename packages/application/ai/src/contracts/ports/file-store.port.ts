@@ -7,8 +7,9 @@
  *          tests. Every driver must:
  *          - make keys unguessable (at least 122 random bits, never derived from the name) and well formed
  *            (`isStoreKey`: no `..`, no leading slash, no separator but `/`), and refuse any other key;
- *          - bind each file to its person (`owner`) and scope, and answer `url` and `remove` only for the same person
- *            in the same scope, so a model that names another person's key reaches nothing;
+ *          - bind each file to its person (`owner`) and scope, and answer `url`, `describe` and `remove` only for the
+ *            same person in the same scope, so a model that names another person's key reaches nothing;
+ *          - keep the name, the checked media type and the size it was put with, for `describe`;
  *          - serve the file with the `served` headers it was put with (`servedHeadersOf`: a safe content type,
  *            `Content-Disposition: attachment` for everything but the four image types, `nosniff`), never a type
  *            inferred from the name.
@@ -43,6 +44,17 @@ export abstract class FileStore extends Port {
     key: string,
     options: { readonly scope: string; readonly owner: string; readonly ttlSeconds: number },
   ): Promise<string | undefined>;
+
+  /**
+   * What the file was kept as (its name, its checked media type and its size in bytes), or `undefined` unless the key
+   * is `owner`'s in `scope`. The server reads a `send`'s attachments from here, never from the client's reference.
+   */
+  abstract describe(
+    key: string,
+    options: { readonly scope: string; readonly owner: string },
+  ): Promise<
+    { readonly name: string; readonly mediaType: string; readonly bytes: number } | undefined
+  >;
 
   /** Removes the file, when the key is `owner`'s in `scope`. */
   abstract remove(

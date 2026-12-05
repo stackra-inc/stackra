@@ -3,8 +3,10 @@
  * Purpose: tests of the assistant server's attachment path: `upload` checks and keeps a file in the bound `FileStore`
  *          for the caller's person and scope (`acceptAttachment`), refuses a disguised file, an office file with no
  *          converter, and everything when no store is bound; a `send` naming the uploaded file reaches the model as a
- *          `store:` link that the history shown back drops; a `send` naming another person's file, a made-up key, or
- *          more files than the configuration allows is refused before any model call; `attachmentsLine` and
+ *          `store:` link that the history shown back drops; a `send` naming another person's file, a made-up key, the
+ *          person's file from another scope, more of their own files than `maxFiles` or images than `maxImages` is
+ *          refused before any model call; files are counted and described as stored, not as labelled (a PNG labelled
+ *          `application/pdf` is still an image); two racing sends on one thread run one turn; `attachmentsLine` and
  *          `withoutTurnLines` write and strip the line.
  * Boundary: test only; the model is AI SDK's mock, the stores are the memory drivers, the sockets are in memory.
  * Runtime: node (vitest)
@@ -18,7 +20,7 @@ import { attachmentsLine } from "#server/functions/attachments-line.function";
 import { withoutTurnLines } from "#server/functions/without-turn-lines.function";
 import { kit } from "#server/functions/__tests__/assistant-server.fixture";
 
-const { HUMAN, OTHER, cookieSocket, serverOf, streamedText } = kit;
+const { FakeSocket, HUMAN, ORIGIN, OTHER, cookieSocket, serverOf, streamedText } = kit;
 
 /** A PNG head of 800 by 600 pixels. */
 function png(): Uint8Array {
@@ -31,6 +33,25 @@ function png(): Uint8Array {
 }
 
 const hello = { type: "hello", threadId: null } as const;
+
+/** Uploads a file (an 800 by 600 PNG by default) for `actor` and answers its reference. */
+async function upload(
+  server: Awaited<ReturnType<typeof serverOf>>["server"],
+  actor: typeof HUMAN,
+  name = "receipt.png",
+  mediaType = "image/png",
+  bytes: Uint8Array = png(),
+) {
+  const accepted = await server.upload({ actor }, { name, mediaType, bytes });
+  if (!accepted.ok) throw new Error(accepted.reason);
+  return accepted.ref;
+}
+
+/** The kit's configuration with these attachment rules. */
+const withAttachments = (rules: Partial<typeof kit.CONFIG.public.attachments>) => ({
+  ...kit.CONFIG,
+  public: { ...kit.CONFIG.public, attachments: { ...kit.CONFIG.public.attachments, ...rules } },
+});
 const isState = (frame: { type: string }) => frame.type === "state";
 
 describe("AssistantServer.upload", () => {
@@ -113,27 +134,150 @@ describe("a send that names attachments", () => {
     expect(JSON.stringify(turns)).toContain("What is this?");
   });
 
-  it("refuses another person's file, a made-up key and too many files before any model call", async () => {
+  it("refuses another person's file and a made-up key before any model call", async () => {
     const files = new MemoryFileStoreDriver();
     const { server, model } = await serverOf([streamedText("never")], { files });
-    const theirs = await server.upload(
-      { actor: OTHER },
-      { name: "theirs.png", mediaType: "image/png", bytes: png() },
-    );
-    if (!theirs.ok) throw new Error(theirs.reason);
+    const theirs = await upload(server, OTHER);
     const { socket, send } = cookieSocket(server);
     await send(hello);
-    const made = { ...theirs.ref, id: "att/00000000-0000-4000-8000-000000000000" };
-    const many = Array.from({ length: 6 }, () => theirs.ref);
+    const made = { ...theirs, id: "att/00000000-0000-4000-8000-000000000000" };
     for (const [clientId, attachments] of [
-      ["c1", [theirs.ref]],
+      ["c1", [theirs]],
       ["c2", [made]],
-      ["c3", many],
     ] as const) {
       await send({ type: "send", clientId, text: "Look", attachments, mode: "ask" });
       expect(socket.of("refused").at(-1)).toMatchObject({ code: "invalid_message", ref: clientId });
     }
     expect(model.doStreamCalls).toHaveLength(0);
+  });
+
+  it("refuses more of the sender's own files than maxFiles, or images than maxImages", async () => {
+    const config = withAttachments({ maxFiles: 2, maxImages: 1 });
+    const { server, model } = await serverOf([streamedText("One image.")], {
+      files: new MemoryFileStoreDriver(),
+      config,
+    });
+    const image = await upload(server, HUMAN);
+    const own = [image, await upload(server, HUMAN), await upload(server, HUMAN)];
+    const text = await upload(
+      server,
+      HUMAN,
+      "note.txt",
+      "text/plain",
+      new TextEncoder().encode("hi"),
+    );
+    const { socket, send } = cookieSocket(server);
+    await send(hello);
+    await send({
+      type: "send",
+      clientId: "c1",
+      text: "Look",
+      attachments: [text, ...own],
+      mode: "ask",
+    });
+    expect(socket.of("refused").at(-1)).toMatchObject({ code: "invalid_message", ref: "c1" });
+    await send({
+      type: "send",
+      clientId: "c2",
+      text: "Look",
+      attachments: own.slice(0, 2),
+      mode: "ask",
+    });
+    expect(socket.of("refused").at(-1)).toMatchObject({ code: "invalid_message", ref: "c2" });
+    expect(model.doStreamCalls).toHaveLength(0);
+    await send({
+      type: "send",
+      clientId: "c3",
+      text: "Look",
+      attachments: [image, text],
+      mode: "ask",
+    });
+    await socket.waitFor(isState);
+    expect(model.doStreamCalls).toHaveLength(1);
+  });
+
+  it("counts and describes files as stored, never as the client labels them", async () => {
+    const config = withAttachments({ maxImages: 1 });
+    const { server, conversations } = await serverOf([streamedText("A picture.")], {
+      files: new MemoryFileStoreDriver(),
+      config,
+    });
+    const first = await upload(server, HUMAN);
+    const second = await upload(server, HUMAN);
+    const asPdf = (ref: typeof first) => ({
+      ...ref,
+      name: "x.pdf",
+      mediaType: "application/pdf",
+      bytes: 1,
+    });
+    const { socket, send } = cookieSocket(server);
+    await send(hello);
+    const threadId = socket.of("ready")[0]?.threadId ?? "";
+    await send({
+      type: "send",
+      clientId: "c1",
+      text: "Look",
+      attachments: [asPdf(first), asPdf(second)],
+      mode: "ask",
+    });
+    expect(socket.of("refused").at(-1)).toMatchObject({ code: "invalid_message", ref: "c1" });
+    await send({
+      type: "send",
+      clientId: "c2",
+      text: "Look",
+      attachments: [asPdf(first)],
+      mode: "ask",
+    });
+    await socket.waitFor(isState);
+    const prompt = String(
+      (await conversations.messages(threadId)).find((m) => m.role === "user")?.content,
+    );
+    expect(prompt).toContain(`"receipt.png" image/png 40 bytes store:${first.id}`);
+    expect(prompt).not.toContain("application/pdf");
+  });
+
+  it("refuses the same person's file from another scope", async () => {
+    const files = new MemoryFileStoreDriver();
+    const { server, model } = await serverOf([streamedText("never")], { files });
+    const atHome = await upload(server, HUMAN);
+    const socket = new FakeSocket();
+    const elsewhere = { actor: HUMAN, scope: { id: "scp_2", path: "root.two" } } as const;
+    const connection = server.accept(socket, { caller: elsewhere as never, origin: ORIGIN });
+    await connection.receive(JSON.stringify(hello));
+    await connection.receive(
+      JSON.stringify({
+        type: "send",
+        clientId: "c1",
+        text: "Look",
+        attachments: [atHome],
+        mode: "ask",
+      }),
+    );
+    expect(socket.of("refused").at(-1)).toMatchObject({ code: "invalid_message", ref: "c1" });
+    expect(model.doStreamCalls).toHaveLength(0);
+  });
+
+  it("never runs two turns at once when two sends race on one thread", async () => {
+    const files = new MemoryFileStoreDriver();
+    const { server, model } = await serverOf([streamedText("One."), streamedText("Two.")], {
+      files,
+    });
+    const mine = await upload(server, HUMAN);
+    const first = cookieSocket(server);
+    await first.send(hello);
+    const threadId = first.socket.of("ready")[0]?.threadId ?? "";
+    const second = cookieSocket(server);
+    await second.send({ type: "hello", threadId });
+    await Promise.all([
+      first.send({ type: "send", clientId: "a", text: "Look", attachments: [mine], mode: "ask" }),
+      second.send({ type: "send", clientId: "b", text: "Hi", attachments: [], mode: "ask" }),
+    ]);
+    await first.socket.waitFor(isState);
+    const busy = [...first.socket.of("refused"), ...second.socket.of("refused")].filter(
+      (frame) => frame.code === "busy",
+    );
+    expect(busy).toHaveLength(1);
+    expect(model.doStreamCalls).toHaveLength(1);
   });
 });
 
