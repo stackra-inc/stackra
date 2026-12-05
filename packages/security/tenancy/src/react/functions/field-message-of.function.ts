@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `fieldMessageOf(error, value, words, t)`, the message a kit form shows under a field its schema handle
- *          refused (STA-3298): a server's message as it came, else the host's words for an empty field (`required`)
+ *          refused (STA-3298): a server's message as it came (a `tenancy::` key translated), else the host's words for an empty field (`required`)
  *          or a malformed one (`invalid`), else the schema's own message, a `tenancy::forms.*` key translated into the
  *          active language (review L7), so an Arabic screen never shows English.
  * Boundary: pure apart from the `t` it is given; the error is react-hook-form's field error (`type` "server" for one a
@@ -12,6 +12,17 @@
 
 /** The prefix of this package's catalogue keys. */
 const KEY_PREFIX = "tenancy::";
+
+/**
+ * A message in the active language when it is a `tenancy::` key, else as written.
+ *
+ * @param message - the message, if any.
+ * @param t - translates a catalogue key.
+ * @returns the words to show.
+ */
+function translated(message: string | undefined, t: (key: string) => string): string | undefined {
+  return message?.startsWith(KEY_PREFIX) === true ? t(message) : message;
+}
 
 /**
  * The message under a refused field.
@@ -31,11 +42,12 @@ export function fieldMessageOf(
   t: (key: string) => string,
 ): string | undefined {
   if (error === undefined) return undefined;
-  if (error.type === "server") return error.message;
+  // A server's own words show as they came; a `tenancy::` key (a memory driver reuses the schema) is translated, so
+  // a raw key never reaches a person (re-review N2).
+  if (error.type === "server") return translated(error.message, t);
   // Empty and malformed are told apart by the value, so the host's two phrases each land where they fit.
   const isEmpty = (typeof value === "string" ? value : String(value ?? "")).trim() === "";
   const host = isEmpty ? words.required : words.invalid;
   if (host !== undefined) return host;
-  const message = error.message;
-  return message?.startsWith(KEY_PREFIX) === true ? t(message) : message;
+  return translated(error.message, t);
 }

@@ -344,6 +344,27 @@ describe("MembersPage (web)", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toContain(LABELS.failed);
   });
 
+  it("translates a refusal that carries a tenancy key, so no raw key shows", async () => {
+    const { driver, wrap } = await setUp();
+    vi.spyOn(driver, "invite").mockRejectedValueOnce(
+      Object.assign(new Error("input_invalid"), {
+        code: "input_invalid",
+        fieldErrors: { email: "tenancy::forms.email_invalid" },
+      }),
+    );
+    render(wrap(<MembersPage roles={ROLES} inviteRoles={["staff"]} labels={LABELS} />));
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    const dialog = await screen.findByRole("dialog", { name: "Invite a member" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Email/ }), {
+      target: { value: "linus@example.com" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Invite" }));
+    });
+    expect(await within(dialog).findByText("Enter a valid email address")).toBeTruthy();
+    expect(within(dialog).queryByText(/tenancy::/)).toBeNull();
+  });
+
   it("revokes a pending invitation", async () => {
     const { wrap } = await setUp();
     render(wrap(<MembersPage roles={ROLES} labels={LABELS} />));

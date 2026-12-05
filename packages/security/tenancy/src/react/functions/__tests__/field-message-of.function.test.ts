@@ -19,8 +19,11 @@ const arabic = (key: string) =>
   })[key] ?? key;
 
 describe(fieldMessageOf, () => {
-  it("shows a server's message as it came", () => {
+  it("shows a server's message as it came, translating a tenancy key (re-review N2)", () => {
     expect(fieldMessageOf({ type: "server", message: "Taken" }, "x", {}, arabic)).toBe("Taken");
+    expect(
+      fieldMessageOf({ type: "server", message: "tenancy::forms.too_long" }, "x", {}, arabic),
+    ).toBe("استخدم 200 حرف على الأكثر");
   });
 
   it("prefers the host's words for an empty and a malformed field", () => {
