@@ -11,12 +11,13 @@
  *          an unknown URI, prompt or argument (STA-2919); the skill set is loaded on the first resource or prompt
  *          request only, once, and a failed load answers -32603 and is retried by the next request; no text the server
  *          serves (tool names and descriptions, every resource, every prompt) names the engine (owner ruling of
- *          2026-12-04).
+ *          2026-12-04); `ui_search` and `ui_describe` read the @stackra/ui catalogue it finds, and say so when there is
+ *          none (STA-3297).
  * Boundary: test only; in-memory streams, a fake runner, a fake engine tools peer and a throwaway repository in the
  *           OS temp directory. `loadSkillSet` is wrapped in a spy that runs the real loader unless a test overrides it
  *           once.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2919.
+ * Governing contract: ADR 0022 (test placement); ADR 0282 (decision 5 and enforcement); R-29; STA-2919; STA-3297.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -89,6 +90,7 @@ function start(
   encore: McpPeer | null = null,
   tools: readonly LocalTool[] = [],
   skills: readonly AgentDocument[] | null = SKILLS,
+  uiCatalogue?: string | null,
 ) {
   const toServer = new PassThrough();
   const toClient = new PassThrough();
@@ -101,6 +103,7 @@ function start(
     encore,
     tools,
     ...(skills === null ? {} : { skills }),
+    ...(uiCatalogue === undefined ? {} : { uiCatalogue }),
   });
   const client = connectMcp(toClient, toServer);
   return { client, served, disconnect: () => toServer.end() };
@@ -157,16 +160,87 @@ describe("serveLocalMcp", () => {
     };
     expect(tools.map((tool) => tool.name)).toEqual([
       "manifest",
+      "ui_search",
+      "ui_describe",
       "new",
       "gen",
       "validate",
       "verify",
     ]);
-    expect(tools[1]?.inputSchema).toMatchObject({ type: "object", required: ["kind", "name"] });
+    expect(tools.find((tool) => tool.name === "new")?.inputSchema).toMatchObject({
+      type: "object",
+      required: ["kind", "name"],
+    });
 
     await expect(client.request("completion/complete")).rejects.toMatchObject({ code: -32_601 });
     disconnect();
     await expect(served).resolves.toBeUndefined();
+  });
+
+  it("searches and describes the @stackra/ui catalogue offline (STA-3297)", async () => {
+    const dir = join(root, "node_modules", "@stackra", "ui", "assets", "data", "catalogue");
+    mkdirSync(join(dir, "components"), { recursive: true });
+    const button = {
+      key: "free/button",
+      slug: "button",
+      name: "Button",
+      title: "Button",
+      description: "Starts an action; shows a spinner while busy.",
+      category: "actions",
+      platforms: ["react", "native"],
+      parts: ["Button"],
+      keywords: ["press"],
+      imports: { react: 'import { Button } from "@stackra/ui/react";' },
+      file: "components/button.json",
+    };
+    writeFileSync(join(dir, "index.json"), JSON.stringify({ components: [button] }));
+    writeFileSync(
+      join(dir, "components", "button.json"),
+      JSON.stringify({
+        ...button,
+        api: { react: { parts: [{ name: "Button", props: [] }] }, native: {} },
+      }),
+    );
+    // no `uiCatalogue` option: the server finds the catalogue in the root node_modules itself
+    const { client, disconnect } = start(vi.fn<StackraRunner>());
+
+    const found = await client.request("tools/call", {
+      name: "ui_search",
+      arguments: { query: "busy", platform: "react" },
+    });
+    expect(JSON.parse(textOf(found))).toEqual([expect.objectContaining({ name: "Button" })]);
+    const missing = await client.request("tools/call", {
+      name: "ui_search",
+      arguments: { query: "zebra" },
+    });
+    expect(missing).toMatchObject({ isError: true });
+
+    const described = await client.request("tools/call", {
+      name: "ui_describe",
+      arguments: { name: "button", platform: "react" },
+    });
+    expect(JSON.parse(textOf(described))).toMatchObject({ name: "Button", api: { react: {} } });
+    expect(Object.keys(JSON.parse(textOf(described)).api as object)).toEqual(["react"]);
+    const unknown = await client.request("tools/call", {
+      name: "ui_describe",
+      arguments: { name: "Nope" },
+    });
+    expect(unknown).toMatchObject({ isError: true });
+    await expect(
+      client.request("tools/call", { name: "ui_search", arguments: { query: "" } }),
+    ).rejects.toMatchObject({ code: -32_602 });
+    disconnect();
+  });
+
+  it("says no catalogue is installed when none is found, or the option turns it off", async () => {
+    const { client, disconnect } = start(vi.fn<StackraRunner>(), null, [], SKILLS, null);
+    const result = await client.request("tools/call", {
+      name: "ui_search",
+      arguments: { query: "button" },
+    });
+    expect(result).toMatchObject({ isError: true });
+    expect(textOf(result)).toContain("No @stackra/ui component catalogue here");
+    disconnect();
   });
 
   it("reads manifests, filtered by member and narrowed to a section", async () => {

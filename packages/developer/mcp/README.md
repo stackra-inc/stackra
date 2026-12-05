@@ -59,14 +59,22 @@ process.exitCode = await execWithSecrets(argv); // or { secretsDir: "/path/to/fi
 
 `serveLocalMcp` speaks MCP over stdio (newline-delimited JSON-RPC 2.0) and offers:
 
-| Tool        | Does                                                                     |
-| ----------- | ------------------------------------------------------------------------ |
-| `manifest`  | reads the committed `stackra.manifest.json` files, by member and section |
-| `new`       | `stackra new <kind> <name> [flags]`                                      |
-| `gen`       | `stackra gen` (`--check` with `check: true`)                             |
-| `validate`  | `stackra validate`                                                       |
-| `verify`    | `stackra verify`                                                         |
-| `runtime_*` | every tool of the engine's local tools server, proxied                   |
+| Tool          | Does                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `manifest`    | reads the committed `stackra.manifest.json` files, by member and section                |
+| `ui_search`   | searches the component catalogue `@stackra/ui` ships, offline (name, part or purpose)   |
+| `ui_describe` | one component from that catalogue: import line, parts, guidance and the API per platform |
+| `new`         | `stackra new <kind> <name> [flags]`                                                     |
+| `gen`         | `stackra gen` (`--check` with `check: true`)                                            |
+| `validate`    | `stackra validate`                                                                      |
+| `verify`      | `stackra verify`                                                                        |
+| `runtime_*`   | every tool of the engine's local tools server, proxied                                  |
+
+`ui_search` and `ui_describe` (STA-3297) read `assets/data/catalogue` of the installed `@stackra/ui`: the copy the
+repository resolves, else the root `node_modules`, else the package folder in the Stackra repository, else the first
+app or package that installed it (`locateUiCatalogue`). They need no network. Each prop row carries its type, default,
+required flag, description, the HeroUI prop it replaces and any deprecation; `ui_describe` takes an export
+(`Button`), a part (`Dropdown.Item`), a slug or a key, and `platform` keeps one platform's API.
 
 A proxied tool is listed as `runtime_<name>` and forwarded to the engine's tools server as `<name>`; no other prefix
 is accepted. Every command tool runs through the `run` option, so a write passes the CLI's own commands and gates; the

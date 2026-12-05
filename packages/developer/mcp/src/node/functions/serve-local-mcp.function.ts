@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `serveLocalMcp(options)`, the local developer MCP behind `stackra mcp`: answers `initialize`, `ping`,
- *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads and the CLI's `new`, `gen`,
+ *          `tools/list` and `tools/call` over stdio with the `LOCAL_TOOLS` (manifest reads, the offline `ui_search`
+ *          and `ui_describe` over the catalogue @stackra/ui ships (STA-3297), and the CLI's `new`, `gen`,
  *          `validate` and `verify`) and every tool of the engine's local tools server, proxied as `runtime_<name>`
  *          (the engine's own name after the prefix); `resources/list`, `resources/templates/list` and
  *          `resources/read` with `stackra://guidelines`, the manifests and the rules and skills of
@@ -14,7 +15,8 @@
  *           separate deployment, not this server.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: local mode; decisions 6 and 7: layer 1 only); R-29 (`stackra mcp` proxies
- *                     the engine's local tools); STA-2919 (resources and prompts).
+ *                     the engine's local tools); STA-2919 (resources and prompts); ADR 0521 decision 11 and STA-3297
+ *                     (the UI catalogue tools).
  */
 import type { AgentDocument } from "@stackra/skills";
 import { loadSkillSet } from "@stackra/skills/node";
@@ -27,12 +29,17 @@ import { MCP_PROTOCOL_VERSIONS } from "#node/constants/mcp-protocol-versions.con
 import { McpProtocolError } from "#node/errors/mcp-protocol.error";
 import { argumentsOf } from "#node/functions/arguments-of.function";
 import { connectMcp } from "#node/functions/connect-mcp.function";
+import { findUiComponent } from "#core/functions/find-ui-component.function";
+import { searchUiCatalogue } from "#core/functions/search-ui-catalogue.function";
 import { getLocalPrompt } from "#node/functions/get-local-prompt.function";
 import { listLocalResources } from "#node/functions/list-local-resources.function";
+import { locateUiCatalogue } from "#node/functions/locate-ui-catalogue.function";
 import { openEncoreMcp } from "#node/functions/open-encore-mcp.function";
 import { promptArguments } from "#node/functions/prompt-arguments.function";
 import { readLocalResource } from "#node/functions/read-local-resource.function";
 import { readManifests } from "#node/functions/read-manifests.function";
+import { readUiCatalogue } from "#node/functions/read-ui-catalogue.function";
+import { readUiComponent } from "#node/functions/read-ui-component.function";
 import { spawnStackra } from "#node/functions/spawn-stackra.function";
 import type { CommandOutcome } from "#node/types/command-outcome.type";
 import type { LocalKnowledge } from "#node/types/local-knowledge.type";
@@ -61,6 +68,14 @@ const commandResult = (args: readonly string[], { exitCode, output }: CommandOut
     cut > 0 ? `… (${cut} earlier characters cut)\n${output.slice(-OUTPUT_LIMIT)}` : output;
   return textResult(`$ stackra ${args.join(" ")}\n${shown}\nexit ${exitCode}`, exitCode !== 0);
 };
+
+/** The UI tools' answer when no installed @stackra/ui ships a catalogue (STA-3297). */
+const noCatalogue = () =>
+  textResult(
+    "No @stackra/ui component catalogue here: install @stackra/ui (a version that ships " +
+      "assets/data/catalogue/index.json) in this repository.",
+    true,
+  );
 
 /**
  * Serves the local MCP until the client disconnects.
@@ -97,6 +112,14 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
   const knowledge = (): LocalKnowledge => {
     documents ??= loadSkillSet();
     return { root, documents, tools: toolNames };
+  };
+
+  // The UI catalogue folder, looked up on the first UI tool call (never by `initialize`); `null` means none was found.
+  // An explicit `null` stays none; only a missing option is looked up.
+  let uiCatalogue: string | null | undefined = options.uiCatalogue;
+  const catalogueDir = (): string | null => {
+    if (uiCatalogue === undefined) uiCatalogue = locateUiCatalogue(root) ?? null;
+    return uiCatalogue;
   };
 
   const callTool = async (params: unknown): Promise<unknown> => {
@@ -144,6 +167,31 @@ export async function serveLocalMcp(options: ServeLocalMcpOptions): Promise<void
             }))
           : manifests;
         return textResult(JSON.stringify(body, null, 2));
+      }
+      case "ui_search": {
+        const input = argumentsOf(LOCAL_TOOLS.ui_search.input, args);
+        const dir = catalogueDir();
+        if (dir === null) return noCatalogue();
+        const hits = searchUiCatalogue(readUiCatalogue(dir), input.query, {
+          ...(input.platform ? { platform: input.platform } : {}),
+          ...(input.category ? { category: input.category } : {}),
+          ...(input.limit ? { limit: input.limit } : {}),
+        });
+        if (hits.length === 0)
+          return textResult(`No @stackra/ui component matches "${input.query}".`, true);
+        return textResult(JSON.stringify(hits, null, 2));
+      }
+      case "ui_describe": {
+        const input = argumentsOf(LOCAL_TOOLS.ui_describe.input, args);
+        const dir = catalogueDir();
+        if (dir === null) return noCatalogue();
+        const row = findUiComponent(readUiCatalogue(dir), input.name);
+        if (!row)
+          return textResult(
+            `No @stackra/ui component is named "${input.name}"; find one with ui_search.`,
+            true,
+          );
+        return textResult(JSON.stringify(readUiComponent(dir, row, input.platform), null, 2));
       }
       case "new": {
         const input = argumentsOf(LOCAL_TOOLS.new.input, args);

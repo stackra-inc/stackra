@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
- *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools and
- *          the agent documents its resources and prompts serve.
+ *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools, the
+ *          agent documents its resources and prompts serve, and the UI catalogue folder its UI tools read.
  * Boundary: type only.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`).
+ * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`); STA-3297 (`uiCatalogue`).
  */
 import type { Readable, Writable } from "node:stream";
 
@@ -44,4 +44,10 @@ export type ServeLocalMcpOptions = {
    * open conventions `@stackra/skills` ships (`loadSkillSet()`), read on the first resource or prompt request.
    */
   readonly skills?: readonly AgentDocument[];
+
+  /**
+   * The folder of the @stackra/ui component catalogue `ui_search` and `ui_describe` read, `null` for none; defaults
+   * to the one `locateUiCatalogue(root)` finds, looked up on the first call (STA-3297).
+   */
+  readonly uiCatalogue?: string | null;
 };
