@@ -42,6 +42,10 @@ vi.mock("#native/text/text", async () => {
   };
 });
 vi.mock("#native/icon/icon", () => ({ Icon: () => null }));
+vi.mock("@stackra/icons/native/lucide-icons", () => ({
+  ArrowRight: () => null,
+  CheckCheck: () => null,
+}));
 vi.mock("#native/button/button", async () => {
   const { createElement } = await import("react");
   return {

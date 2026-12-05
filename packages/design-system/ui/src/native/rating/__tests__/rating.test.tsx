@@ -18,6 +18,7 @@ vi.mock("react-native", async () => (await import("#testing/fakes/native-dom")).
 vi.mock("#native/text/text", async () => (await import("#testing/fakes/text-dom")).textDom);
 vi.mock("heroui-native", () => ({ useThemeColor: () => ["orange", "grey"] }));
 vi.mock("#native/icon/icon", () => ({ Icon: () => null }));
+vi.mock("@stackra/icons/native/lucide-icons", () => ({ Star: () => null }));
 vi.mock("#native/haptics/haptics", () => ({
   haptics: { play: (kind: string) => played.push(kind) },
 }));
