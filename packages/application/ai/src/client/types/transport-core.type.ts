@@ -1,0 +1,57 @@
+/**
+ * Stackra file contract:
+ * Purpose: `TransportCore`, the part every assistant transport shares: its status and listeners, the `SeqGate`, the
+ *          refusal it was closed with, the checked `hello` and outgoing frames, and the parse of each incoming frame.
+ * Boundary: a type only; `createTransportCore` builds one, and the socket, SSE and mock transports wrap it, so the
+ *           ordering and refusal rules exist once.
+ * Runtime: isomorphic
+ * Governing contract: ADR 0538 (decisions 11, 12 and 13).
+ */
+import type { TransportStatus } from "#client/enums/transport-status.enum";
+import type { AssistantHello } from "#client/types/assistant-hello.type";
+import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
+import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
+import type { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
+import type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
+
+/** The shared state and rules of a transport. */
+export interface TransportCore {
+  /** Where the connection stands. */
+  readonly status: TransportStatus;
+
+  /** The last applied `seq`. */
+  readonly lastSeq: number;
+
+  /** The refusal that closed the connection for good, if one did. */
+  readonly refusal: AssistantRefusal | undefined;
+
+  /** The thread and page context of the latest `connect`. */
+  hello: AssistantHello;
+
+  /** Moves to `status` and tells the listeners once. */
+  readonly setStatus: (status: TransportStatus) => void;
+
+  /** Updates the page context the next `hello` carries. */
+  readonly setPageContext: (pageContext: PageContextV1 | undefined) => void;
+
+  /** The JSON `hello` frame: the thread, `after` when above 0, and the page context. */
+  readonly helloFrame: () => string;
+
+  /** The JSON frame of an outgoing message, checked by the client schema; throws a TypeError when it fails. */
+  readonly frame: (message: Exclude<AssistantClientMessage, { type: "hello" }>) => string;
+
+  /** Parses, checks and orders one incoming frame, telling the listeners when it applies. */
+  readonly receive: (data: unknown) => "applied" | "dropped" | "gap";
+
+  /** Reads a close code: true (and closed, with its refusal) when it is a refusal that must not be retried. */
+  readonly isRefusalClose: (code: number) => boolean;
+
+  /** Hears every applied server message. */
+  readonly subscribe: (listener: (message: AssistantServerMessage) => void) => () => void;
+
+  /** Hears every status change. */
+  readonly onStatus: (listener: (status: TransportStatus) => void) => () => void;
+
+  /** Forgets every listener (on close). */
+  readonly clear: () => void;
+}

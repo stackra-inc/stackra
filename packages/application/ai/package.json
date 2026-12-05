@@ -2,7 +2,7 @@
   "name": "@stackra/ai",
   "version": "0.33.1",
   "private": false,
-  "description": "Stackra AI kinds for a module's ai/ group: the Prompt, Skill and Facts<M> kind bases, the ToolSource and Approval vocabulary of the generated MCP tool table with approvalFor, retrieve(), the retrieval helper for Facts over the @stackra/search ports, and decide(), a typed choice, score or yes/no answer from a model on AI SDK core; plus the approval-mode resolver (resolveApproval, ApprovalMode) with the AI action permission matrix (ActionPermission, record scope, pack floor), the model router by task, region and data class (routeModel, resolveModel), the context field allow-list and redaction, token budgets, layered guardrails, eval runs and the intent router; the agent runtime (Agent, Promptable, AgentRuntime: prompt, stream, queue, resume) over the ConversationStore and RunStore ports, and in ./node the ADR 0100 tables (conversations, messages, runs, steps, tool calls, approvals, embeddings, A2A tasks) with the Postgres stores and the tenant-key encryption cast; and the PageReader port (readable text and schema.org product hints from one URL) with a memory driver and an egress-bounded HTTP driver; and in ./react the module UI kit (ADR 0504): ChatSurface, the assistant chat block on @stackra/ui",
+  "description": "Stackra AI kinds for a module's ai/ group: the Prompt, Skill and Facts<M> kind bases, the ToolSource and Approval vocabulary of the generated MCP tool table with approvalFor, retrieve(), the retrieval helper for Facts over the @stackra/search ports, and decide(), a typed choice, score or yes/no answer from a model on AI SDK core; plus the approval-mode resolver (resolveApproval, ApprovalMode) with the AI action permission matrix (ActionPermission, record scope, pack floor), the model router by task, region and data class (routeModel, resolveModel), the context field allow-list and redaction, token budgets, layered guardrails, eval runs and the intent router; the agent runtime (Agent, Promptable, AgentRuntime: prompt, stream, queue, resume) over the ConversationStore and RunStore ports, and in ./node the ADR 0100 tables (conversations, messages, runs, steps, tool calls, approvals, embeddings, A2A tasks) with the Postgres stores and the tenant-key encryption cast; and the PageReader port (readable text and schema.org product hints from one URL) with a memory driver and an egress-bounded HTTP driver; and in ./react the module UI kit (ADR 0504): ChatSurface, the assistant chat block on @stackra/ui; and the assistant kit (ADR 0538): the wire contract, PageContext version 1, decisions and the answer catalogue schemas in ./contracts, and the headless client in ./client (no React, no DOM: the client and its state machine, the WebSocket transport with replay after seq, the SSE fallback, the mock transport and the useChat bridge)",
   "keywords": [
     "ai",
     "ai-sdk",
@@ -37,6 +37,11 @@
   "type": "module",
   "sideEffects": false,
   "imports": {
+    "#client/*": [
+      "./src/client/*",
+      "./src/client/*.ts",
+      "./src/client/*/index.ts"
+    ],
     "#contracts/*": [
       "./src/contracts/*",
       "./src/contracts/*.ts",
@@ -70,6 +75,11 @@
       "@stackra/source": "./src/core/index.ts",
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
+    },
+    "./client": {
+      "@stackra/source": "./src/client/index.ts",
+      "types": "./dist/client.d.mts",
+      "default": "./dist/client.mjs"
     },
     "./contracts": {
       "@stackra/source": "./src/contracts/index.ts",
