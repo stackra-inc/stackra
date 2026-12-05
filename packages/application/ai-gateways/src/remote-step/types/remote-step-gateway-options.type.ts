@@ -12,7 +12,7 @@
 export interface RemoteStepGatewayOptions {
   /** The worker's step URL. */
   readonly url: string;
-  /** The id of the shared key. */
+  /** The id of the shared key; not a secret (it travels in a header), though a random one is recommended. */
   readonly kid: string;
   /** The shared HMAC SHA-256 key. */
   readonly key: CryptoKey;

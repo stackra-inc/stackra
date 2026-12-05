@@ -15,7 +15,10 @@ import { checkProviderTerms } from "#core/functions/check-provider-terms.functio
 import { createCircuitBreaker } from "#core/functions/create-circuit-breaker.function";
 import { createFallbackProvider } from "#core/functions/create-fallback-provider.function";
 import { routesWithinTerms } from "#core/functions/routes-within-terms.function";
+import { termsRequestOf } from "#core/functions/terms-request-of.function";
+import { withTermsFacts } from "#core/functions/with-terms-facts.function";
 import type { ProviderTerms } from "#core/types/provider-terms.type";
+import type { TermsFacts } from "#core/types/terms-facts.type";
 import type { V4Model } from "#core/types/v4-model.type";
 import { createMockGateway } from "#mock/functions/create-mock-gateway.function";
 
@@ -132,7 +135,13 @@ function breakersOf(time: () => number, timeoutMs = 500) {
 }
 
 /** The call facts of a minor's EU request with general data. */
-const minorEu = { stackra: { dataClass: "general", minor: true, zeroRetention: true } };
+const MINOR_EU = { dataClass: "general", minor: true, zeroRetention: true } as const;
+
+/** `chain`'s model in the EU, bound to a minor's server facts. */
+const boundModel = (
+  chain: ReturnType<typeof createFallbackProvider>,
+  facts: TermsFacts = MINOR_EU,
+) => withTermsFacts(chain.model("default", "eu") as V4Model, facts);
 
 describe(createFallbackProvider, () => {
   it("moves along the chain past a failing or open provider", async () => {
@@ -153,13 +162,14 @@ describe(createFallbackProvider, () => {
         { driver: secondary, model: "s1" },
       ],
       breakers: breakerOf,
+      termsOf: termsRequestOf,
       terms: [fitTerms("primary"), fitTerms("secondary")],
     });
-    const model = chain.model("default", "eu") as V4Model;
-    const first = await model.doGenerate({ prompt, providerOptions: minorEu });
+    const model = boundModel(chain);
+    const first = await model.doGenerate({ prompt });
     expect(first.content).toEqual([{ type: "text", text: "From secondary" }]);
     expect(breakerOf("primary").state()).toBe("open");
-    await model.doGenerate({ prompt, providerOptions: minorEu });
+    await model.doGenerate({ prompt });
     expect(primaryCalls).toBe(1);
   });
 
@@ -182,6 +192,7 @@ describe(createFallbackProvider, () => {
         { driver: gateway("fit"), model: "f" },
       ],
       breakers: breakersOf(() => 0),
+      termsOf: termsRequestOf,
       terms: [
         fitTerms("keeps", { zeroRetention: false }),
         fitTerms("us_only", { regions: ["us"] }),
@@ -189,8 +200,8 @@ describe(createFallbackProvider, () => {
         fitTerms("fit"),
       ],
     });
-    const model = chain.model("default", "eu") as V4Model;
-    expect((await model.doGenerate({ prompt, providerOptions: minorEu })).content).toEqual([
+    const model = boundModel(chain);
+    expect((await model.doGenerate({ prompt })).content).toEqual([
       { type: "text", text: "From fit" },
     ]);
     expect(calls).toEqual(["fit"]);
@@ -198,17 +209,31 @@ describe(createFallbackProvider, () => {
       provider: "assistant",
       chain: [{ driver: gateway("keeps"), model: "k" }],
       breakers: breakersOf(() => 0),
+      termsOf: termsRequestOf,
       terms: [fitTerms("keeps", { zeroRetention: false })],
     });
+    await expect(boundModel(none).doGenerate({ prompt })).rejects.toMatchObject({
+      code: "no_provider_within_terms",
+    });
+    // With no server facts at all, the request is taken at its strictest: an unknown class every provider refuses.
+    const unbound = chain.model("default", "eu") as V4Model;
+    await expect(unbound.doGenerate({ prompt })).rejects.toMatchObject({
+      code: "no_provider_within_terms",
+    });
+    // A caller's own facts can only make the request stricter: claiming an adult does not reach the adults-only one.
+    const adultsOnly = createFallbackProvider({
+      provider: "assistant",
+      chain: [{ driver: gateway("adults"), model: "a" }],
+      breakers: breakersOf(() => 0),
+      termsOf: termsRequestOf,
+      terms: [fitTerms("adults", { minors: false })],
+    });
     await expect(
-      (none.model("d", "eu") as V4Model).doGenerate({ prompt, providerOptions: minorEu }),
-    ).rejects.toMatchObject({
-      code: "no_provider_within_terms",
-    });
-    // With no facts at all, the request is taken at its strictest: an unknown class every provider refuses.
-    await expect(model.doGenerate({ prompt })).rejects.toMatchObject({
-      code: "no_provider_within_terms",
-    });
+      boundModel(adultsOnly).doGenerate({
+        prompt,
+        providerOptions: { stackra: { minor: false, zeroRetention: false } },
+      }),
+    ).rejects.toMatchObject({ code: "no_provider_within_terms" });
     expect(calls).toEqual(["fit"]);
   });
 
@@ -237,12 +262,12 @@ describe(createFallbackProvider, () => {
         { driver: second, model: "t" },
       ],
       breakers: breakerOf,
+      termsOf: termsRequestOf,
       terms: [fitTerms("slow"), fitTerms("second")],
     });
     await expect(
-      (chain.model("d", "eu") as V4Model).doGenerate({
+      boundModel(chain).doGenerate({
         prompt,
-        providerOptions: minorEu,
         abortSignal: controller.signal,
       }),
     ).rejects.toThrow();
@@ -278,11 +303,11 @@ describe(createFallbackProvider, () => {
         provider: "assistant",
         chain: [{ driver: stalled, model: "s" }],
         breakers: breakerOf,
+        termsOf: termsRequestOf,
         terms: [fitTerms("stalled")],
       });
-      const { stream } = await (chain.model("d", "eu") as V4Model).doStream({
+      const { stream } = await boundModel(chain).doStream({
         prompt,
-        providerOptions: minorEu,
       });
       const reader = stream.getReader();
       await reader.read();

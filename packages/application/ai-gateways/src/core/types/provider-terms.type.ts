@@ -10,7 +10,8 @@
 
 /** One provider's terms. */
 export interface ProviderTerms {
-  /** The provider key route rows name (`cloudflare`, `remote_step`). */
+  /** What the terms are for: an upstream model id (`openai/gpt-4o-mini`), an upstream provider (`openai`,
+   *  `workers-ai`), or, for a model with no upstream prefix, the driver's key (`remote_step`). */
   readonly provider: string;
 
   /** The data regions the provider serves from (`eu`, `me`, `us`). */

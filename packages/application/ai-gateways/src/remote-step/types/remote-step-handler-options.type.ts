@@ -11,7 +11,11 @@ import type { RemoteStepAnswer } from "#remote-step/types/remote-step-answer.typ
 
 /** How a worker serves remote steps. */
 export interface RemoteStepHandlerOptions {
-  /** The accepted keys by id (a rotation keeps the previous one for a while). */
+  /**
+   * The accepted keys by id (a rotation keeps the previous one for a while). A key id is not a secret: it travels in
+   * a header; the HMAC key is the secret. Prefer a non-guessable id (a random one per key) all the same, so a probe
+   * cannot tell which keys exist.
+   */
   readonly keys: Readonly<Record<string, CryptoKey>>;
   /** Runs one verified step. */
   readonly run: (step: RemoteStep) => Promise<RemoteStepAnswer>;

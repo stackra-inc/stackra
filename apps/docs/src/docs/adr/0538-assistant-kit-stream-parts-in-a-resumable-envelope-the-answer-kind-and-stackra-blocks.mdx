@@ -348,8 +348,10 @@ decision beyond 29 and 30. It covers STA-3324.
 - **Provider terms.** A provider takes a call only when it serves the call's region, keeps nothing when zero retention
   is required, accepts minors' data for a minor (decision 27), and accepts the data class. `routesWithinTerms`
   narrows the route table before `routeModel`, and `createFallbackProvider` checks every member against each call's
-  facts (`providerOptions.stackra`, taken at their strictest when missing) before calling anyone; a provider with no
-  recorded terms, or a call with no data class, is refused.
+  facts before calling anyone; a provider with no recorded terms, or a call with no data class, is refused. Terms are
+  recorded per upstream model or provider (`openai/gpt-4o-mini`, `openai`, `workers-ai`), not per gateway. The facts
+  come from the server: the host binds `createTermsAgentModels` as its `AgentModels`, which binds each run's model to
+  `termsFactsOf` over the run's actor, its scope and the minors mode; a call's own facts may only tighten them.
 - **Circuit breaker.** Per provider: open after N failures in a row, refuse for the cooldown, then one half-open trial;
   every call has a timeout that aborts it. `createFallbackProvider` tries providers in the configured order; a stream
   falls back only while it opens.

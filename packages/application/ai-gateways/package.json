@@ -101,6 +101,7 @@
   },
   "dependencies": {
     "@stackra/ai": "workspace:*",
+    "@stackra/contracts": "workspace:*",
     "ai": "catalog:"
   },
   "devDependencies": {
