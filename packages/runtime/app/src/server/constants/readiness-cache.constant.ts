@@ -4,7 +4,7 @@
  *          again. `/readyz` is public (the platform's checker and runway's verify reach it with no credential), so
  *          without a cache every request would query the database, the cache and any provider a check pings; with it, a
  *          caller looping the route costs at most one round of checks per window, and concurrent requests share the
- *          round in flight (`readinessOf`).
+ *          round in flight (`readinessOf`). A failure is reported to the error reporter only when the down set changes.
  * Boundary: a constant only. Short on purpose: an orchestrator polls every few seconds and must see a failure within
  *           one or two polls, so the window stays below a typical probe period (5 to 10 seconds).
  * Runtime: node
