@@ -55,6 +55,18 @@ Members built into one image share one path space. Put them in one host app (an 
 `services/`), so one member serves `/healthz` and `/readyz` and a package with routes has one host. The export refuses
 two services that declare one route, since the image would stop at start.
 
+## One process per member
+
+The runtime's database connection is process-wide, so members sharing a process would share a database. With several
+service members, `build` runs the engine once per member (`encore build docker --services <member> --gateways
+api-gateway`, the engine's build-time selection) and records each image. The engine trims each image's runtime config to
+its member's database and gateway, but still bundles every member's code, so `render` also sets
+`STACKRA_HOSTED_SERVICES=<member>` on each app service, and the process boots only that member (`createApp` and gen's
+generated files skip the others). Each member is its own Compose service, `app-<member>`, with
+`infra.app.replicas` containers and ports following the previous member's. The member that serves `/readyz` is
+health-checked there, the others on the engine's `/__encore/healthz`. A given or pinned `--image` still hosts every
+member in one process.
+
 ## What each command does
 
 - **`build`** builds the app image in four steps:
@@ -181,6 +193,10 @@ With a database, the Compose file also sets `STACKRA_QUEUE_WORKER=in-process`. G
 `@stackra/queue`'s `startInProcessQueueWorker`, which works each of the member's queues in every replica. The Postgres
 driver hands each job to one replica (`FOR UPDATE SKIP LOCKED`). Without the variable it does nothing.
 
+As a second line of defence, each member's app service also gets `STACKRA_QUEUE_NAMESPACE=<member>`: the Postgres
+driver stores and reserves its queue names and unique keys as `<member>:<name>`, so members whose processes share one
+database never take each other's jobs.
+
 ## What is proven
 
 - A Postgres integration test runs `SchedulerService` with the Postgres schedule and lock drivers, the Postgres queue
@@ -188,13 +204,13 @@ driver hands each job to one replica (`FOR UPDATE SKIP LOCKED`). Without the var
   once a minute, each job run once.
 - The Docker proof of 5 December 2026 ran a hand-written app with a stand-in scheduler.
 - A real app made by `stackra create --tarballs`, with two services in one host app, an event between them, a cron
-  and bearer auth, ran on Compose with two replicas: the smoke passed, the migrate one-off applied all 87 package and
-  app migrations, both replicas answered 401 without a token and 200 with one, an event crossed from one service's
-  outbox to the other's listener once, and the cron fired once per minute across the replicas into the Postgres queue.
+  and bearer auth, ran on Compose with one process per member and two replicas each: each member's image smoked clean,
+  the migrate one-off applied all 89 package and app migrations, both replicas of the notes service answered 401
+  without a token and 200 with one, an event crossed from one service's outbox to the other's listener once, and the
+  cron fired once per minute through the scheduler into the member's own Postgres queue, where its own worker ran the
+  job, which wrote one row per minute.
 
-Not proven yet: a tenant user's call (a served call gets no scope from the token, so IAM refuses it), and the cron's
-job running, because members built into one image share one database and the other member's worker takes the job.
-Until one process runs per member, build one service member per image.
+Not proven yet: a tenant user's call. A served call gets no scope from the token, so IAM refuses it.
 
 The migration role also gets `CREATEROLE` on Postgres 16 and later, and may grant and act as the packages'
 system-access role, which their migrations need. After the migrations, the migrator gives the app role the rights the
