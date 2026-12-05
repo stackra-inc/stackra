@@ -1,0 +1,97 @@
+{
+  "$comment": [
+    "Stackra file contract:",
+    "Purpose: the one table that maps a secrets-decrypt `scope` (the old figentra/secrets SOPS scope names, kept so",
+    "         no caller changes) to a vault project slug, environment and folder on the self-hosted Infisical at",
+    "         `domain` (ADR 0525, amendment 2026-12-05). Read by fetch-from-vault.mjs in CI and by the owner's",
+    "         platform/vault/scripts/import-sops.sh, so the import writes exactly where CI reads.",
+    "Resolution order: an exact `scopes` key; else a `products/<product>/<env>[/<folder>]` scope through `products`;",
+    "         else a `retired` prefix (refused, with its reason); anything else is an unknown scope and is refused.",
+    "Boundary: names and places only, never a value. `ci: false` marks a scope no CI identity may read (`agents`);",
+    "          the action refuses it even when the job's identity could log in.",
+    "Runtime: data (JSON, no comments allowed, so this key holds the contract).",
+    "Governing contract: ADR 0525 amendment 2026-12-05; ADR 0512 (layout by reader); STA-3262."
+  ],
+  "domain": "https://vault.figentra.com",
+  "scopes": {
+    "ci/build": { "project": "ci-build", "environment": "prod", "path": "/ci" },
+    "ci/build/registry": { "project": "ci-build", "environment": "prod", "path": "/ci/registry" },
+    "ci/build/turbo": { "project": "ci-build", "environment": "prod", "path": "/ci/turbo" },
+    "ci/build/heartbeats": {
+      "project": "ci-build",
+      "environment": "prod",
+      "path": "/ci/heartbeats"
+    },
+    "ci/build/verify": { "project": "ci-build", "environment": "prod", "path": "/ci/verify" },
+    "ci/deploy": { "project": "ci-deploy", "environment": "prod", "path": "/ci" },
+    "ci/deploy/release": { "project": "ci-deploy", "environment": "prod", "path": "/ci/release" },
+    "ci/deploy/store": { "project": "ci-deploy", "environment": "prod", "path": "/ci/store" },
+    "ci/deploy/observability": {
+      "project": "ci-deploy",
+      "environment": "prod",
+      "path": "/ci/observability"
+    },
+    "ci/deploy/turbo": { "project": "ci-deploy", "environment": "prod", "path": "/ci/turbo" },
+    "ci/deploy/encore": { "project": "ci-deploy", "environment": "prod", "path": "/ci/encore" },
+    "ci/production": { "project": "ci-production", "environment": "prod", "path": "/ci" },
+    "ci/production/registry": {
+      "project": "ci-production",
+      "environment": "prod",
+      "path": "/ci/registry"
+    },
+    "ci/production/release": {
+      "project": "ci-production",
+      "environment": "prod",
+      "path": "/ci/release"
+    },
+    "ci/production/store": {
+      "project": "ci-production",
+      "environment": "prod",
+      "path": "/ci/store"
+    },
+    "ci/production/product-release": {
+      "project": "ci-production",
+      "environment": "prod",
+      "path": "/ci/product-release"
+    },
+    "ci/production/edge": { "project": "ci-production", "environment": "prod", "path": "/ci/edge" },
+    "ci/infra": { "project": "ci-infra", "environment": "prod", "path": "/infra" },
+    "agents": { "project": "agents", "environment": "dev", "path": "/agents", "ci": false }
+  },
+  "products": {
+    "$comment": "products/<product>/<env>[/<folder>]: dev and staging live in <product>, production in <product>-prod.",
+    "allowed": ["figentra", "agentic", "stackra"],
+    "environments": {
+      "dev": { "suffix": "", "environment": "dev" },
+      "staging": { "suffix": "", "environment": "staging" },
+      "production": { "suffix": "-prod", "environment": "prod" },
+      "prod": { "suffix": "-prod", "environment": "prod" }
+    },
+    "path": "/runtime"
+  },
+  "retired": [
+    { "prefix": "ci/flow", "reason": "flow retired 2026-12-04; FFLOW_* are not migrated" },
+    {
+      "prefix": "ci/deploy/encore/",
+      "reason": "per-product Encore keys of deleted vault projects"
+    },
+    { "prefix": "products/os/", "reason": "the os vault project was deleted 2026-12-05" },
+    { "prefix": "products/pay/", "reason": "the pay vault project was deleted 2026-12-05" },
+    { "prefix": "products/billing/", "reason": "the billing vault project was deleted 2026-12-05" },
+    {
+      "prefix": "products/commerce/",
+      "reason": "the commerce vault project was deleted 2026-12-05"
+    },
+    {
+      "prefix": "products/invoicing/",
+      "reason": "the invoicing vault project was deleted 2026-12-05"
+    },
+    { "prefix": "products/tamo/", "reason": "the tamo vault project was deleted 2026-12-05" }
+  ],
+  "retiredNames": [
+    "FFLOW_GATE_APP_ID",
+    "FFLOW_GATE_PRIVATE_KEY",
+    "FFLOW_APPROVER_APP_ID",
+    "FFLOW_APPROVER_PRIVATE_KEY"
+  ]
+}

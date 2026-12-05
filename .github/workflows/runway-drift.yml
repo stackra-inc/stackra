@@ -53,6 +53,7 @@ jobs:
       - name: Read-only Cloudflare token (sops)
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/deploy
           names: CLOUDFLARE_API_TOKEN_READ
 

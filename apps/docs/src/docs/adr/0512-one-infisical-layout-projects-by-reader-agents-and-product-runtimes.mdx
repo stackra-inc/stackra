@@ -22,6 +22,14 @@ description: "Proposed · 2026-11-01"
   for runtimes: config and public values have a home in Infisical too, so every value has one home.
 </Note>
 
+<Note>
+  Revived 2026-12-05 for CI by [0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical)
+  (amendment 2026-12-05, STA-3262): the reader projects `ci-build`, `ci-deploy`, `ci-production`,
+  `ci-infra` and `agents` now live on the self-hosted vault `https://vault.figentra.com`, and CI
+  reads them over GitHub OIDC with one identity per repository and environment. The product runtime
+  projects are `figentra`, `agentic` and `stackra` with their `-prod` twins.
+</Note>
+
 ## Context
 
 The audit found the following:

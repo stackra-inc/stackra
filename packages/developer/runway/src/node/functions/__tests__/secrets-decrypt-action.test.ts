@@ -1,31 +1,26 @@
 /**
  * Stackra file contract:
- * Purpose: tests of the shared `secrets-decrypt` action's Decrypt step (STA-2954): the step's own bash, read from
- *          `.github/actions/secrets-decrypt/action.yml`, runs with the Stackra registry blocked (fake `npm` and `npx`
- *          that record a call and fail, a dead proxy) and decrypts a scope from runway's source at this checkout
- *          through `decrypt-from-source.mjs`; it falls back to the registry only when the source cannot load, an
- *          explicit `runway-version` still uses the registry, and a refused decrypt fails without a registry call or
- *          a value in the output. Running the real source also keeps the decrypt closure (`decryptScope`,
- *          `exportToGithubEnv`) loadable without an install.
- * Boundary: test only; `sops` and `mise` are fakes in a temporary bin folder, so no Cloud KMS, network or install
- *           runs. The fake secret value never appears outside the GITHUB_ENV file and the mask line.
+ * Purpose: tests of the shared `secrets-decrypt` action (ADR 0525, amendment 2026-12-05): the action's own bash, read
+ *          from `.github/actions/secrets-decrypt/action.yml`, runs against a fake GitHub OIDC endpoint and a fake
+ *          Infisical (a local HTTP server in this process) and must log in with the right identity (the PR identity
+ *          only for a pull request's subject), read the folder scopes.json maps the scope to, export masked values
+ *          into GITHUB_ENV, and refuse an unknown, retired or agents scope before any HTTP call. `resolveScope` is
+ *          checked against the table directly. These tests sit in runway's suite because the action has no package
+ *          of its own; runway's exportToGithubEnv is the format the action keeps.
+ * Boundary: test only; no network beyond 127.0.0.1, no install. The fake secret value never appears outside the
+ *           GITHUB_ENV file and the mask line.
  * Runtime: node (vitest), bash
- * Governing contract: ADR 0525 (CI decrypts in place); ADR 0022 (test placement); STA-2954.
+ * Governing contract: ADR 0525 amendment 2026-12-05; ADR 0022 (test placement); STA-3262.
  */
-import { spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { describe, expect, it } from "@stackra/testing";
+import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
 import { parse } from "yaml";
 
 /** The repository root of this checkout. */
@@ -34,147 +29,255 @@ const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "../../../../
 /** The action under test. */
 const ACTION = join(ROOT, ".github/actions/secrets-decrypt");
 
-/** The fake value the scope holds. */
-const VALUE = "s3cr3t-value-2954";
+/** The fake value the vault folder holds. */
+const VALUE = "s3cr3t-value-3262";
 
-/** The Decrypt step of action.yml: its env and its bash. */
-function decryptStep(): { env: Record<string, string>; run: string } {
-  const action = parse(readFileSync(join(ACTION, "action.yml"), "utf8")) as {
-    runs: { steps: { name: string; env?: Record<string, string>; run?: string }[] };
+/** What the fake vault saw, per run. */
+interface Seen {
+  logins: { identityId: string; jwt: string }[];
+  reads: URLSearchParams[];
+  audiences: string[];
+}
+
+let server: ReturnType<typeof createServer>;
+let base = "";
+let seen: Seen = { logins: [], reads: [], audiences: [] };
+/** The subject the fake GitHub OIDC endpoint puts in its token. */
+let subject = "repo:stackra-inc/stackra:ref:refs/heads/main";
+/** When true, the fake vault refuses every login. */
+let refuseLogin = false;
+
+/** One base64url JSON part of a JWT. */
+function jwtPart(value: object): string {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+/** A JWT-shaped token whose payload carries `sub`; the signature is not checked by the action. */
+function fakeJwt(sub: string): string {
+  return `${jwtPart({ alg: "RS256" })}.${jwtPart({ sub, aud: "x" })}.sig`;
+}
+
+/** Reads a request body as text. */
+async function bodyOf(request: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/** The fake GitHub OIDC endpoint and the fake Infisical API. */
+async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const url = new URL(request.url ?? "/", base);
+  const json = (status: number, body: object) => {
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(JSON.stringify(body));
   };
-  const step = action.runs.steps.find((candidate) => candidate.name === "Decrypt");
-  if (step?.run === undefined) throw new Error("action.yml has no Decrypt step");
-  return { env: step.env ?? {}, run: step.run };
+  if (url.pathname === "/token") {
+    seen.audiences.push(url.searchParams.get("audience") ?? "");
+    return json(200, { value: fakeJwt(subject) });
+  }
+  if (url.pathname === "/api/v1/auth/oidc-auth/login" && request.method === "POST") {
+    const body = JSON.parse(await bodyOf(request)) as { identityId: string; jwt: string };
+    seen.logins.push(body);
+    if (refuseLogin) return json(403, { message: "Access denied: OIDC subject not allowed." });
+    return json(200, { accessToken: "vault-access-token-3262", tokenType: "Bearer" });
+  }
+  if (url.pathname === "/api/v3/secrets/raw" && request.method === "GET") {
+    seen.reads.push(url.searchParams);
+    return json(200, {
+      secrets: [{ secretKey: "STACKRA_REGISTRY_TOKEN", secretValue: VALUE }],
+      imports: [
+        {
+          secretPath: "/ci",
+          secrets: [{ secretKey: "IMPORTED_NAME", secretValue: "imported-3262" }],
+        },
+      ],
+    });
+  }
+  return json(404, { message: "not found" });
 }
 
-/** Writes an executable script. */
-function script(path: string, body: string): void {
-  writeFileSync(path, `#!/usr/bin/env bash\n${body}\n`);
-  chmodSync(path, 0o755);
+beforeAll(async () => {
+  server = createServer((request, response) => void handle(request, response));
+  await new Promise<void>((done) => {
+    server.listen(0, "127.0.0.1", done);
+  });
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(async () => {
+  await new Promise<void>((done) => {
+    server.close(() => done());
+  });
+});
+
+/** The action's one step: its env and its bash. */
+function step(): { env: Record<string, string>; run: string } {
+  const action = parse(readFileSync(join(ACTION, "action.yml"), "utf8")) as {
+    runs: { steps: { env?: Record<string, string>; run?: string }[] };
+  };
+  const only = action.runs.steps[0];
+  if (only?.run === undefined) throw new Error("action.yml has no run step");
+  return { env: only.env ?? {}, run: only.run };
 }
 
-/**
- * Runs the Decrypt step in a temporary job: `sops` answers `{NAME: VALUE}` (or refuses with `sopsFails`), `mise`
- * installs nothing and points at this Node (or fails with `miseFails`), `npm`/`npx` record that the registry was
- * asked and fail.
- */
-function runStep(options: {
-  readonly inputs?: Readonly<Record<string, string>>;
-  readonly miseFails?: boolean;
-  readonly sopsFails?: boolean;
-}) {
-  const job = mkdtempSync(join(tmpdir(), "sta-2954-"));
-  const bin = join(job, "bin");
-  const temp = join(job, "runner-temp");
-  const registryLog = join(job, "registry.log");
+/** Runs the action's step in a temporary job against the fake endpoints. */
+async function runStep(inputs: Readonly<Record<string, string>>) {
+  seen = { logins: [], reads: [], audiences: [] };
+  const job = mkdtempSync(join(tmpdir(), "sta-3262-"));
   const envFile = join(job, "github-env");
-  mkdirSync(bin);
-  mkdirSync(join(temp, "secrets/ci/build/registry"), { recursive: true });
-  writeFileSync(
-    join(temp, "secrets/ci/build/registry/STACKRA_REGISTRY_TOKEN.enc.yaml"),
-    "sops: {}\n",
-  );
   writeFileSync(envFile, "");
-  script(
-    join(bin, "sops"),
-    options.sopsFails === true
-      ? 'echo "Error: PermissionDenied on key projects/x" >&2; exit 1'
-      : `name="$(basename "$4" .enc.yaml)"; printf '{"%s":"%s"}' "$name" "${VALUE}"`,
-  );
-  script(
-    join(bin, "mise"),
-    options.miseFails === true
-      ? "exit 1"
-      : `case "$1" in install) exit 0 ;; which) echo "${process.execPath}" ;; *) exit 1 ;; esac`,
-  );
-  for (const tool of ["npm", "npx"])
-    script(join(bin, tool), `echo "${tool} $*" >> "${registryLog}"; exit 1`);
-  const { env, run } = decryptStep();
-  const inputs: Record<string, string> = {
-    scope: "ci/build/registry",
+  const { env, run } = step();
+  const all: Record<string, string> = {
     names: "",
-    "runway-source": "auto",
-    "runway-version": "",
-    ...options.inputs,
+    "identity-id": "",
+    "pr-identity-id": "",
+    "vault-url": base,
+    ...inputs,
   };
   const stepEnv: Record<string, string> = {};
   for (const [name, value] of Object.entries(env))
     stepEnv[name] = value.replaceAll(
       /\$\{\{\s*inputs\.([a-z-]+)\s*\}\}/g,
-      (_, input: string) => inputs[input] ?? "",
+      (_, input: string) => all[input] ?? "",
     );
-  const result = spawnSync("bash", ["-c", run], {
+  const child = spawn("bash", ["-c", run], {
     cwd: job,
-    encoding: "utf8",
     env: {
-      PATH: `${bin}:/usr/local/bin:/usr/bin:/bin`,
+      PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,
       HOME: job,
       GITHUB_ACTION_PATH: ACTION,
       GITHUB_ENV: envFile,
-      RUNNER_TEMP: temp,
-      // Belt and braces: any HTTP client that ignored the fakes would hit a closed port.
-      HTTPS_PROXY: "http://127.0.0.1:9",
-      HTTP_PROXY: "http://127.0.0.1:9",
-      npm_config_registry: "http://127.0.0.1:9/",
+      ACTIONS_ID_TOKEN_REQUEST_URL: `${base}/token?api-version=2.0`,
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "runner-request-token",
       ...stepEnv,
     },
   });
-  return {
-    status: result.status,
-    output: `${result.stdout}${result.stderr}`,
-    githubEnv: readFileSync(envFile, "utf8"),
-    registryCalls: existsSync(registryLog) ? readFileSync(registryLog, "utf8") : "",
-  };
+  let output = "";
+  child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString("utf8")));
+  child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString("utf8")));
+  const status = await new Promise<number | null>((done) => {
+    child.on("close", done);
+  });
+  return { status, output, githubEnv: readFileSync(envFile, "utf8") };
 }
 
-describe("secrets-decrypt action without the Stackra registry", () => {
-  it("decrypts from runway's source at this ref and never asks the registry", () => {
-    const result = runStep({});
-    expect(result.registryCalls).toBe("");
+describe("secrets-decrypt action against the vault", () => {
+  it("logs in as the job's identity, reads the mapped folder and exports masked values", async () => {
+    subject = "repo:stackra-inc/stackra:ref:refs/heads/main";
+    refuseLogin = false;
+    const result = await runStep({
+      scope: "ci/build/registry",
+      names: "STACKRA_REGISTRY_TOKEN",
+      "identity-id": "main-id",
+      "pr-identity-id": "pr-id",
+    });
     expect(result.status).toBe(0);
+    expect(seen.audiences).toEqual([base]);
+    expect(seen.logins.map((login) => login.identityId)).toEqual(["main-id"]);
+    const read = seen.reads[0];
+    expect(read?.get("workspaceSlug")).toBe("ci-build");
+    expect(read?.get("environment")).toBe("prod");
+    expect(read?.get("secretPath")).toBe("/ci/registry");
+    expect(read?.get("expandSecretReferences")).toBe("true");
     expect(result.githubEnv).toMatch(
-      new RegExp(`^STACKRA_REGISTRY_TOKEN<<(runway_[0-9a-f]{32})\\n${VALUE}\\n\\1\\n$`),
+      new RegExp(`^STACKRA_REGISTRY_TOKEN<<(vault_[0-9a-f]{32})\\n${VALUE}\\n\\1\\n$`),
     );
-    expect(result.output).toContain("ci/build/registry: 1 exported (STACKRA_REGISTRY_TOKEN)");
     expect(result.output).toContain(`::add-mask::${VALUE}`);
+    expect(result.output).toContain("::add-mask::vault-access-token-3262");
     expect(result.output.replaceAll(`::add-mask::${VALUE}`, "")).not.toContain(VALUE);
+    expect(result.output).toContain("exported 1: STACKRA_REGISTRY_TOKEN");
   });
 
-  it("passes names through and refuses one the scope does not hold, without the registry", () => {
-    const result = runStep({ inputs: { names: "NOT_THERE" } });
+  it("exports the whole folder, imports included, when no names are given", async () => {
+    subject = "repo:stackra-inc/stackra:environment:static";
+    const result = await runStep({ scope: "ci/build/turbo", "identity-id": "static-id" });
+    expect(result.status).toBe(0);
+    expect(seen.reads[0]?.get("secretPath")).toBe("/ci/turbo");
+    expect(result.output).toContain("exported 2: IMPORTED_NAME, STACKRA_REGISTRY_TOKEN");
+  });
+
+  it("uses the PR identity only for a pull request's subject", async () => {
+    subject = "repo:stackra-inc/stackra:pull_request";
+    const result = await runStep({
+      scope: "ci/build",
+      names: "STACKRA_REGISTRY_TOKEN",
+      "identity-id": "main-id",
+      "pr-identity-id": "pr-id",
+    });
+    expect(result.status).toBe(0);
+    expect(seen.logins.map((login) => login.identityId)).toEqual(["pr-id"]);
+  });
+
+  it("refuses a name the folder does not hold, exporting nothing", async () => {
+    subject = "repo:stackra-inc/stackra:ref:refs/heads/main";
+    const result = await runStep({
+      scope: "ci/build",
+      names: "NOT_THERE",
+      "identity-id": "main-id",
+    });
     expect(result.status).toBe(1);
-    expect(result.output).toContain("ci/build/registry has no NOT_THERE");
-    expect(result.registryCalls).toBe("");
+    expect(result.output).toContain("not in ci-build/prod/ci: NOT_THERE");
     expect(result.githubEnv).toBe("");
   });
 
-  it("fails a refused decrypt with a value-free message and does not retry through the registry", () => {
-    const result = runStep({ sopsFails: true });
+  it("fails a refused login with a value-free message", async () => {
+    refuseLogin = true;
+    const result = await runStep({ scope: "ci/production/release", "identity-id": "main-id" });
+    refuseLogin = false;
     expect(result.status).toBe(1);
-    expect(result.output).toContain("this job's identity may not decrypt ci/build/registry");
-    expect(result.output).not.toContain("projects/x");
-    expect(result.registryCalls).toBe("");
+    expect(result.output).toContain(
+      "vault login refused for subject repo:stackra-inc/stackra:ref:refs/heads/main",
+    );
+    expect(seen.reads).toHaveLength(0);
+    expect(result.githubEnv).toBe("");
   });
 
-  it("falls back to the registry only when the source cannot load", () => {
-    const result = runStep({ miseFails: true });
-    expect(result.output).toContain("falling back to the Stackra registry");
-    expect(result.registryCalls).toMatch(/^npm view /m);
-    expect(result.status).not.toBe(0);
-  });
-
-  it("uses the registry for an explicit runway-version or runway-source: registry", () => {
-    const pinned = runStep({ inputs: { "runway-version": "0.33.1" } });
-    expect(pinned.registryCalls).toContain("npx --yes");
-    expect(pinned.registryCalls).toContain("@stackra/runway@0.33.1");
-    const registry = runStep({ inputs: { "runway-source": "registry" } });
-    expect(registry.registryCalls).toMatch(/^npm view /m);
-  });
-
-  it("refuses an unknown runway-source", () => {
-    const result = runStep({ inputs: { "runway-source": "mirror" } });
+  it("fails without an identity, naming the variable to set", async () => {
+    const result = await runStep({ scope: "ci/build" });
     expect(result.status).toBe(1);
-    expect(result.output).toContain("runway-source must be auto or registry");
-    expect(result.registryCalls).toBe("");
+    expect(result.output).toContain("vars.INFISICAL_IDENTITY_ID");
+    expect(seen.logins).toHaveLength(0);
+  });
+
+  it("refuses unknown, retired and agents scopes before any HTTP call", async () => {
+    for (const [scope, message] of [
+      ["ci/nowhere", "unknown scope ci/nowhere"],
+      ["ci/flow/gate", "retired scope ci/flow/gate"],
+      ["products/os/dev", "retired scope products/os/dev"],
+      ["agents", "not readable from CI"],
+    ] as const) {
+      const result = await runStep({ scope, "identity-id": "main-id" });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(message);
+      expect(seen.audiences).toHaveLength(0);
+    }
+  });
+});
+
+describe("resolveScope", () => {
+  it("maps every kind of scope through scopes.json", async () => {
+    const module = (await import(pathToFileURL(join(ACTION, "fetch-from-vault.mjs")).href)) as {
+      resolveScope: (table: unknown, scope: string) => Record<string, string> | undefined;
+    };
+    const table = JSON.parse(readFileSync(join(ACTION, "scopes.json"), "utf8")) as unknown;
+    expect(module.resolveScope(table, "ci/deploy/release")).toEqual({
+      project: "ci-deploy",
+      environment: "prod",
+      path: "/ci/release",
+    });
+    expect(module.resolveScope(table, "products/stackra/staging")).toEqual({
+      project: "stackra",
+      environment: "staging",
+      path: "/runtime",
+    });
+    expect(module.resolveScope(table, "products/figentra/production/gateway")).toEqual({
+      project: "figentra-prod",
+      environment: "prod",
+      path: "/runtime/gateway",
+    });
+    expect(module.resolveScope(table, "ci/deploy/encore/pay")).toEqual({
+      retired: "per-product Encore keys of deleted vault projects",
+    });
+    expect(module.resolveScope(table, "products/unknown/dev")).toBeUndefined();
   });
 });

@@ -21,12 +21,14 @@
 
 - Least privilege ([ADR 0019](../../apps/docs/src/docs/adr/0019-supply-chain-hardening.mdx) D2): `permissions` at the
   workflow is read-only or empty, and a job asks only for what it needs.
-- No token is a repository secret: a job decrypts the sops scope it needs with the shared `secrets-decrypt` action,
-  signing in to Google Cloud as itself over GitHub OIDC
-  ([ADR 0525](../../apps/docs/src/docs/adr/0525-secrets-sops-and-cloud-kms-replace-infisical.mdx)). figentra/infra's
-  `estate/secret-callers.mjs` grants each workflow, in its environment, its scopes: build and PR jobs read `ci/build`
-  scopes on any ref; deploy and release jobs read `ci/deploy`, `ci/production` or `ci/production/release` in a
-  protected environment, on main only.
+- No token is a repository secret: a job reads the scope it needs with the shared `secrets-decrypt` action, signing
+  in to the self-hosted vault (`https://vault.figentra.com`) as itself over GitHub OIDC
+  ([ADR 0525](../../apps/docs/src/docs/adr/0525-secrets-sops-and-cloud-kms-replace-infisical.mdx), amendment
+  2026-12-05). Every call passes `identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}` (and, in a workflow that runs on
+  pull requests, `pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}`). Each GitHub environment has its own vault
+  identity, listed in `.github/actions/secrets-decrypt/identities.json`: pull requests and main read `ci-build` only;
+  `docs`, `static` and `observability` read `ci-deploy`; only `production`, `registry` and `release` read
+  `ci-production`.
 - `stackra validate --repository` (rule `workflow-triggers`, STA-256) refuses a paid job (a macOS, Windows or larger
   runner, directly or from `strategy.matrix`; `eas build`; a device farm run; also inside a called local workflow) on a
   branch push, pull request or merge queue trigger, and, in a job with no `environment:`, a deploy credential in its

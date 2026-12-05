@@ -72,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # ADR 0525: GitHub OIDC token, exchanged with Google Cloud for the ci/build/turbo scope only
+      id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for the ci/build/turbo scope only
     steps:
       # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
       - name: Checkout
@@ -103,14 +103,16 @@ jobs:
           zizmor --config .github/zizmor.yml .github/workflows
 
       # STA-1393: Turborepo remote cache (turbo.stackra.figentra.com). Exports TURBO_API, TURBO_TOKEN, TURBO_TEAM and
-      # TURBO_REMOTE_CACHE_SIGNATURE_KEY from the sops scope ci/build/turbo (ADR 0525, P4): this job signs in to Google
-      # Cloud as itself through infra's `callers` provider and decrypts only that scope. Skipped on fork pull requests
+      # TURBO_REMOTE_CACHE_SIGNATURE_KEY from ci/build/turbo (ADR 0525, amendment 2026-12-05): this job signs in to the
+      # vault as itself over GitHub OIDC and reads only that folder. Skipped on fork pull requests
       # (no OIDC token there): turbo then has no TURBO_TOKEN and uses its local cache only, so no `--cache` flag is
       # needed to keep a fork from writing to the remote cache.
       - name: Turborepo remote cache (sops)
         if: ${{ !github.event.pull_request.head.repo.fork }}
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
           scope: ci/build/turbo
 
       # Every member but the two that alias `uniwind` to Uniwind Pro, whose postinstall downloads the licensed build
@@ -243,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # ADR 0525: GitHub OIDC token, exchanged with Google Cloud for the ci/build scope only
+      id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for the ci/build scope only
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -266,6 +268,8 @@ jobs:
       - name: Uniwind Pro token (sops)
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
           scope: ci/build
           names: UNIWIND_AUTH_TOKEN
 
@@ -393,7 +397,7 @@ jobs:
     if: github.event_name == 'schedule' && github.ref == 'refs/heads/main' && vars.HEARTBEATS_ENABLED == 'true'
     permissions:
       contents: read # checkout (the local secrets-decrypt action)
-      id-token: write # ADR 0525: GitHub OIDC token, exchanged with Google Cloud for ci/build/heartbeats only
+      id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for ci/build/heartbeats only
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -410,6 +414,8 @@ jobs:
       - name: Ping URL (sops)
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
           scope: ci/build/heartbeats
           names: HEARTBEAT_URL_CI_NIGHTLY
 

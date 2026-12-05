@@ -1,0 +1,578 @@
+{
+  "$comment": [
+    "Stackra file contract:",
+    "Purpose: every vault machine identity CI needs (ADR 0525, amendment 2026-12-05), one entry per identity, for the",
+    "         main session or the owner to create on https://vault.figentra.com (Figentra organisation) and then to set",
+    "         each identity's id on the GitHub variable `githubVariable` names. Machine-readable on purpose.",
+    "Model: one identity per (repository, GitHub environment), plus one for main-branch jobs without an environment",
+    "       and one for pull requests. Infisical OIDC auth matches `boundSubject` as ONE value (exact, or a picomatch",
+    "       glob; it is not comma-split: backend identity-oidc-auth-service.ts on main, v0.167.23 not re-read), so an",
+    "       identity that needs two exact subjects is split in two. No wildcard is used anywhere.",
+    "Access: the built-in project role `viewer` (read-only) on each listed project; no other project. Pull requests",
+    "        read ci-build only. ci-production is read only by the production-class environments (production,",
+    "        registry, release: protected, main only, owner-approved). No CI identity reads agents, ci-infra or a",
+    "        product runtime project. A job whose environment has no INFISICAL_IDENTITY_ID of its own falls back to the",
+    "        repository's (main) identity, whose subject does not match, so the login is refused (fail closed).",
+    "Not needed today: core environments env-sync, linear-sync, staging, store, store-production and testbed read no",
+    "        scope through the action (linear-sync still reads GitHub secrets; testbed uses INFISICAL_GATE_*), and",
+    "        stackra-inc/stackra-pro calls no secrets-decrypt at origin/main. Add an entry when one starts to.",
+    "Runtime: data (JSON; this key holds the contract).",
+    "Governing contract: ADR 0525 amendment 2026-12-05; ADR 0512 (one project per reader); STA-3262."
+  ],
+  "vault": "https://vault.figentra.com",
+  "roles": {
+    "viewer": "built-in read-only project role (Infisical free plan: no custom roles)"
+  },
+  "identities": [
+    {
+      "name": "gh-stackra-pr",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:pull_request",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_PR_IDENTITY_ID",
+        "level": "repository",
+        "repository": "stackra-inc/stackra",
+        "environment": null
+      },
+      "readers": "ci.yml Quality Gate, regen.yml (pull requests to main)"
+    },
+    {
+      "name": "gh-stackra-main",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:ref:refs/heads/main",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "repository",
+        "repository": "stackra-inc/stackra",
+        "environment": null
+      },
+      "readers": "ci.yml nightly and dispatch, heartbeats.yml, testbed-fallback.yml (main, no environment)"
+    },
+    {
+      "name": "gh-stackra-release-pr",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:environment:release-pr",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra",
+        "environment": "release-pr"
+      },
+      "readers": "release.yml -> runway-npm.yml turbo cache (version-PR runs)"
+    },
+    {
+      "name": "gh-stackra-docs",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:environment:docs",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-deploy",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra",
+        "environment": "docs"
+      },
+      "readers": "deploy-docs.yml -> runway-cloudflare-workers.yml (ci/build/*, ci/deploy, ci/deploy/release)"
+    },
+    {
+      "name": "gh-stackra-static",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:environment:static",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-deploy",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra",
+        "environment": "static"
+      },
+      "readers": "deploy-static.yml, deploy-turbo-cache.yml, runway-drift.yml"
+    },
+    {
+      "name": "gh-stackra-observability",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:environment:observability",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-deploy",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra",
+        "environment": "observability"
+      },
+      "readers": "apply-observability.yml (ci/deploy/observability)"
+    },
+    {
+      "name": "gh-stackra-release",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:environment:release",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-production",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra",
+        "environment": "release"
+      },
+      "readers": "release.yml prerelease and runway-npm.yml (ci/build/turbo, ci/production/release)"
+    },
+    {
+      "name": "gh-stackra-registry",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:environment:registry",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-production",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra",
+        "environment": "registry"
+      },
+      "readers": "deploy-registry.yml -> runway-cloudflare-workers.yml (ci/production, ci/production/registry, release)"
+    },
+    {
+      "name": "gh-stackra-production",
+      "repository": "stackra-inc/stackra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra:environment:production",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-production",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra",
+        "environment": "production"
+      },
+      "readers": "runway-store.yml live runs (ci/production/store)"
+    },
+    {
+      "name": "gh-stackra-template-pr",
+      "repository": "stackra-inc/stackra-template",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra-template:pull_request",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_PR_IDENTITY_ID",
+        "level": "repository",
+        "repository": "stackra-inc/stackra-template",
+        "environment": null
+      },
+      "readers": "ci.yml registry-auth (pull requests to main)"
+    },
+    {
+      "name": "gh-stackra-template-main",
+      "repository": "stackra-inc/stackra-template",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra-template:ref:refs/heads/main",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "repository",
+        "repository": "stackra-inc/stackra-template",
+        "environment": null
+      },
+      "readers": "ci.yml registry-auth (push to main)"
+    },
+    {
+      "name": "gh-stackra-template-dev",
+      "repository": "stackra-inc/stackra-template",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra-template:environment:dev",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-deploy",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra-template",
+        "environment": "dev"
+      },
+      "readers": "deploy.yml matrix (registry-auth, ci/deploy CLOUDFLARE_API_TOKEN)"
+    },
+    {
+      "name": "gh-stackra-template-staging",
+      "repository": "stackra-inc/stackra-template",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra-template:environment:staging",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-deploy",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra-template",
+        "environment": "staging"
+      },
+      "readers": "deploy.yml matrix (registry-auth, ci/deploy CLOUDFLARE_API_TOKEN)"
+    },
+    {
+      "name": "gh-stackra-template-production",
+      "repository": "stackra-inc/stackra-template",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra-template:environment:production",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-production",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra-template",
+        "environment": "production"
+      },
+      "readers": "deploy.yml promote (registry-auth, ci/production CLOUDFLARE_API_TOKEN), runway-store live"
+    },
+    {
+      "name": "gh-stackra-template-release",
+      "repository": "stackra-inc/stackra-template",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:stackra-inc/stackra-template:environment:release",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "stackra-inc/stackra-template",
+        "environment": "release"
+      },
+      "readers": "release.yml (registry-auth, ci/build/turbo)"
+    },
+    {
+      "name": "gh-figentra-pr",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra/figentra:pull_request",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_PR_IDENTITY_ID",
+        "level": "repository",
+        "repository": "figentra/figentra",
+        "environment": null
+      },
+      "readers": "ci.yml registry-auth (pull requests to main)"
+    },
+    {
+      "name": "gh-figentra-main",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra/figentra:ref:refs/heads/main",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "repository",
+        "repository": "figentra/figentra",
+        "environment": null
+      },
+      "readers": "ci.yml registry-auth (push to main)"
+    },
+    {
+      "name": "gh-figentra-dev",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra/figentra:environment:dev",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-deploy",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "figentra/figentra",
+        "environment": "dev"
+      },
+      "readers": "ci.yml deploy matrix (EXPO_TOKEN, CLOUDFLARE_API_TOKEN from ci/deploy)"
+    },
+    {
+      "name": "gh-figentra-staging",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra/figentra:environment:staging",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-deploy",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "figentra/figentra",
+        "environment": "staging"
+      },
+      "readers": "ci.yml deploy matrix (EXPO_TOKEN, CLOUDFLARE_API_TOKEN from ci/deploy)"
+    },
+    {
+      "name": "gh-figentra-registry",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra/figentra:environment:registry",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-production",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "figentra/figentra",
+        "environment": "registry"
+      },
+      "readers": "deploy-registry.yml, registry-copy.yml (ci/production, ci/production/registry)"
+    },
+    {
+      "name": "gh-figentra-production",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra/figentra:environment:production",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        },
+        {
+          "slug": "ci-production",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "figentra/figentra",
+        "environment": "production"
+      },
+      "readers": "promote.yml (ci/production, ci/production/store)"
+    },
+    {
+      "name": "gh-figentra-release",
+      "repository": "figentra/figentra",
+      "auth": "oidc",
+      "oidcDiscoveryUrl": "https://token.actions.githubusercontent.com",
+      "boundIssuer": "https://token.actions.githubusercontent.com",
+      "boundAudiences": "https://vault.figentra.com",
+      "boundSubject": "repo:figentra/figentra:environment:release",
+      "boundClaims": {},
+      "projects": [
+        {
+          "slug": "ci-build",
+          "role": "viewer"
+        }
+      ],
+      "githubVariable": {
+        "name": "INFISICAL_IDENTITY_ID",
+        "level": "environment",
+        "repository": "figentra/figentra",
+        "environment": "release"
+      },
+      "readers": "release.yml (registry-auth, ci/build/turbo)"
+    }
+  ]
+}

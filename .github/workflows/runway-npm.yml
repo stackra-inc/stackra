@@ -120,6 +120,7 @@ jobs:
         if: env.HAS_APP_SECRETS != 'true'
         uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/production/release
           names: STACKRA_BOT_APP_ID,STACKRA_BOT_PRIVATE_KEY
 
@@ -174,6 +175,7 @@ jobs:
         continue-on-error: true
         uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/build/turbo
 
       # Only what is published is built; each package's dist must exist before it is packed.

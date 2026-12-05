@@ -51,6 +51,8 @@ jobs:
         continue-on-error: true
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
         with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
           scope: ci/build/turbo
 
       # The lockfile first: a catalog change in pnpm-workspace.yaml leaves it stale, and a frozen install refuses it.

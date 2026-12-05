@@ -1,171 +1,96 @@
 # Stackra file contract:
-# Purpose: the one CI step that reads secrets (ADR 0525, P4): it signs in to Google Cloud as the job
-#          itself (direct Workload Identity Federation through figentra/infra's `callers` provider, no service account),
-#          copies one scope's ciphertext (`<NAME>.enc.yaml` under the flat prefix `<scope with . for />/`, published
-#          by figentra/secrets' sync.yml) from the private bucket, and runs `runway secrets decrypt`, which decrypts
-#          each file with Cloud KMS in memory and exports the values, masked, into the job's environment. The decrypt
-#          runs runway's own source from this action's checkout (decrypt-from-source.mjs, no install), so CI and every
-#          deploy decrypt while the Stackra registry is down; the registry's published runway is only the fallback
-#          when that source cannot load, and the path an explicit `runway-version` asks for (STA-2954).
-# Boundary: no GitHub token and no stored credential: figentra/infra grants the job's principal
-#           (`<repo>.<environment>.<workflow repo>.<workflow file>`, main only outside ci/build) a viewer condition on
-#           its scope's prefix and decrypt on its scope's key (estate/secret-callers.mjs). Values are never echoed; the
-#           ciphertext folder is removed after the decrypt. The job needs `permissions: id-token: write` and mise on
-#           PATH (jdx/mise-action) for sops.
+# Purpose: the one CI step that reads secrets (ADR 0525, amendment 2026-12-05): it signs in to the self-hosted
+#          Infisical vault at https://vault.figentra.com as the job itself (GitHub OIDC -> Infisical OIDC auth, no
+#          stored credential), reads the one folder its `scope` maps to in scopes.json (for example ci/build/turbo ->
+#          project ci-build, env prod, folder /ci/turbo), and exports the values, masked, into the job's environment
+#          (GITHUB_ENV) for the steps after it. The interface did not change: `scope` and `names` in, masked env vars
+#          out, so the callers kept their lines; they add only `identity-id` (composite actions cannot read `vars`).
+# Boundary: no GitHub secret and no third-party action: fetch-from-vault.mjs uses node builtins only. Which job may
+#           read which project is the vault's: each GitHub environment (and the repository, for jobs without one) has
+#           its own machine identity, bound to that environment's exact OIDC subject, with the built-in viewer role on
+#           only the projects that environment needs (identities.json beside this file). Pull requests read ci-build
+#           only, only the protected production environments read ci-production, and no CI identity reads agents.
+#           Values are never echoed. The job needs `permissions: id-token: write`.
 # Runtime: GitHub Actions (composite)
-# Governing contract: ADR 0525 (SOPS and Cloud KMS; CI decrypts in place); ADR 0019; ADR 0257; STA-2954.
+# Governing contract: ADR 0525 (amendment 2026-12-05: the self-hosted vault replaces SOPS and Cloud KMS in CI);
+#                     ADR 0512 (one project per reader); ADR 0019; ADR 0257; STA-3262.
 name: Secrets decrypt
-description: Decrypt one figentra/secrets scope into the job's environment (masked) with Workload Identity.
+description: Read one secrets scope from the Figentra vault into the job's environment (masked) over GitHub OIDC.
 inputs:
   scope:
-    description: The scope, e.g. ci/build/registry, ci/deploy or ci/production/release.
+    description: >-
+      The scope, e.g. ci/build/registry, ci/deploy or ci/production/release; scopes.json maps it to a vault project,
+      environment and folder. An unknown or retired scope fails the step.
     required: true
   names:
-    description: Only these names, comma-separated; the whole scope when empty.
+    description: Only these names, comma-separated; the whole folder when empty.
+    required: false
+    default: ""
+  identity-id:
+    description: >-
+      The vault machine identity this job logs in as. Pass `${{ vars.INFISICAL_IDENTITY_ID }}`: the GitHub
+      environment's variable when the job has an environment, else the repository's (or organisation's). A composite
+      action cannot read the `vars` context itself. Falls back to the job's INFISICAL_IDENTITY_ID environment variable.
+    required: false
+    default: ""
+  pr-identity-id:
+    description: >-
+      The identity for a pull request's OIDC subject (`repo:<owner>/<repo>:pull_request`), which may read ci-build
+      only. Pass `${{ vars.INFISICAL_PR_IDENTITY_ID }}` in workflows that run on pull requests; ignored for any other
+      subject. Falls back to the job's INFISICAL_PR_IDENTITY_ID environment variable.
+    required: false
+    default: ""
+  vault-url:
+    description: The vault's URL, also the OIDC audience; empty means scopes.json `domain` (https://vault.figentra.com).
     required: false
     default: ""
   workload-identity-provider:
-    description: The Workload Identity provider CI callers sign in through (figentra/infra stacks/secrets `callers`).
-    required: false
-    default: projects/330719355948/locations/global/workloadIdentityPools/github/providers/callers
-  bucket:
-    description: The ciphertext bucket sync.yml publishes to.
-    required: false
-    default: figentra-secrets-ciphertext
-  runway-source:
-    description: >-
-      Where `secrets decrypt` comes from. `auto` runs packages/developer/runway's source at this action's own ref
-      (no install, no registry) and falls back to the registry only when that source cannot load; `registry` always
-      downloads the published @stackra/runway.
-    required: false
-    default: auto
-  runway-version:
-    description: >-
-      A published @stackra/runway version to run from the Stackra registry instead of the source (implies
-      `runway-source: registry`). Empty on the registry path means the version of packages/developer/runway at the
-      same core ref as this action; while that version is not fully published (just after a version PR), the newest
-      stable version that is, with a notice.
+    description: Retired with Google Cloud (ADR 0525, amendment 2026-12-05); accepted and ignored.
     required: false
     default: ""
+    deprecationMessage: secrets-decrypt no longer uses Google Cloud; remove workload-identity-provider.
+  bucket:
+    description: Retired with the ciphertext mirror (ADR 0525, amendment 2026-12-05); accepted and ignored.
+    required: false
+    default: ""
+    deprecationMessage: secrets-decrypt no longer reads a ciphertext bucket; remove bucket.
+  runway-source:
+    description: Retired; the vault read needs no runway (ADR 0525, amendment 2026-12-05). Accepted and ignored.
+    required: false
+    default: ""
+    deprecationMessage: secrets-decrypt no longer runs runway; remove runway-source.
+  runway-version:
+    description: Retired; the vault read needs no runway (ADR 0525, amendment 2026-12-05). Accepted and ignored.
+    required: false
+    default: ""
+    deprecationMessage: secrets-decrypt no longer runs runway; remove runway-version.
 runs:
   using: composite
   steps:
-    - name: Google Cloud (Workload Identity)
-      uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
-      with:
-        workload_identity_provider: ${{ inputs.workload-identity-provider }}
-        create_credentials_file: true
-
-    - name: sops
-      shell: bash
-      run: |
-        set -euo pipefail
-        mise install aqua:getsops/sops@3.10.2
-        dirname "$(mise which --tool aqua:getsops/sops@3.10.2 sops)" >> "$GITHUB_PATH"
-
-    # sync.yml publishes each scope under a flat prefix, "/" replaced by "." (ci/production/release becomes
-    # ci.production.release/), so a viewer grant on one scope never covers a nested one (ADR 0525 decision 6).
-    # The files land in <dir>/<scope>/, the layout `runway secrets decrypt` reads.
-    - name: Ciphertext
-      shell: bash
-      env:
-        BUCKET: ${{ inputs.bucket }}
-        SCOPE: ${{ inputs.scope }}
-      run: |
-        set -euo pipefail
-        mkdir -p "$RUNNER_TEMP/secrets/$SCOPE"
-        gcloud storage cp "gs://$BUCKET/${SCOPE//\//.}/*.enc.yaml" "$RUNNER_TEMP/secrets/$SCOPE/"
-
-    - name: Decrypt
+    - name: Read from the vault
       shell: bash
       env:
         SCOPE: ${{ inputs.scope }}
         NAMES: ${{ inputs.names }}
-        RUNWAY_SOURCE: ${{ inputs.runway-source }}
-        RUNWAY_VERSION: ${{ inputs.runway-version }}
+        IDENTITY_ID: ${{ inputs.identity-id }}
+        PR_IDENTITY_ID: ${{ inputs.pr-identity-id }}
+        VAULT_URL: ${{ inputs.vault-url }}
       run: |
         set -euo pipefail
-        # Source first (STA-2954): runway's decrypt at this action's ref, run by the repository's pinned Node with no
-        # install, so a registry outage cannot stop CI or the deploy that would repair the registry. Exit 3 means
-        # the source could not load (no runway folder, a Node without module.registerHooks): fall back to the
-        # registry. Any other failure is the decrypt's own refusal, which the registry's copy would repeat.
-        case "$RUNWAY_SOURCE" in
-          auto | registry) ;;
-          *)
-            echo "::error title=secrets-decrypt::runway-source must be auto or registry"
-            exit 1
-            ;;
-        esac
-        if [ -z "$RUNWAY_VERSION" ] && [ "$RUNWAY_SOURCE" = auto ]; then
+        # The runner's own node first (GitHub-hosted images ship one); else the repository's pin through mise, which
+        # every caller already puts on PATH (jdx/mise-action). Nothing is installed from a package registry.
+        node_bin=""
+        if command -v node >/dev/null 2>&1 && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ]; then
+          node_bin="$(command -v node)"
+        elif command -v mise >/dev/null 2>&1; then
           root="$GITHUB_ACTION_PATH/../../.."
           node_version="$(sed -n 's/^node = "\([^"]*\)".*/\1/p' "$root/mise.toml" 2>/dev/null | head -n 1)"
           node_version="${node_version:-24}"
-          status=3
-          if mise install "node@$node_version" >/dev/null 2>&1 &&
-            node_bin="$(mise which --tool "node@$node_version" node 2>/dev/null)"; then
-            source_args=(--scope "$SCOPE" --dir "$RUNNER_TEMP/secrets")
-            if [ -n "$NAMES" ]; then source_args+=(--names "$NAMES"); fi
-            status=0
-            "$node_bin" "$GITHUB_ACTION_PATH/decrypt-from-source.mjs" "${source_args[@]}" || status=$?
-          else
-            echo "::warning title=secrets-decrypt::node $node_version could not be installed with mise"
-          fi
-          if [ "$status" -ne 3 ]; then exit "$status"; fi
-          echo "::warning title=secrets-decrypt::runway source unavailable; falling back to the Stackra registry"
+          mise install "node@$node_version" >/dev/null 2>&1 || true
+          node_bin="$(mise which --tool "node@$node_version" node 2>/dev/null || true)"
         fi
-        # @stackra/* reads anonymously from the Stackra registry, so this needs no token before any secret exists.
-        registry=https://npm.stackra.figentra.com/
-        # A version is usable once runway and every @stackra/* package it needs, directly or through another @stackra
-        # package, is on the registry. The fixed group's release publishes them one at a time, so runway (and a direct
-        # dependency) can be there before a package further down, as 0.33.1 was without @stackra/csp.
-        usable() {
-          local queue=("@stackra/runway@$1") seen=" " spec deps dep
-          while [ "${#queue[@]}" -gt 0 ]; do
-            spec="${queue[0]}"
-            queue=("${queue[@]:1}")
-            case "$seen" in *" $spec "*) continue ;; esac
-            seen="$seen$spec "
-            # One call per package: {version, dependencies}, or the bare version string for a package with no
-            # dependencies; nothing at all when that version is not published.
-            deps="$(npm view --registry "$registry" "$spec" version dependencies --json 2>/dev/null)" || return 1
-            [ -n "$(jq -r 'if type == "object" then .version // "" elif type == "string" then . else "" end' <<<"${deps:-null}")" ] ||
-              return 1
-            for dep in $(jq -r 'if type == "object" then .dependencies // {} else {} end | to_entries[] | select(.key | startswith("@stackra/")) | "\(.key)@\(.value)"' <<<"$deps"); do
-              queue+=("$dep")
-            done
-          done
-        }
-        # A remote action is the whole repository at its ref, so the runway package beside it names the version that
-        # ref released. Right after a version PR merges, that version is not fully published yet: fall back to the
-        # newest stable version that is. An explicit `runway-version` input is used as given.
-        if [ -z "$RUNWAY_VERSION" ]; then
-          wanted="$(jq -r .version "$GITHUB_ACTION_PATH/../../../packages/developer/runway/package.json")"
-          if usable "$wanted"; then
-            RUNWAY_VERSION="$wanted"
-          else
-            for version in $(npm view --registry "$registry" @stackra/runway versions --json |
-              jq -r 'if type == "string" then [.] else . end | map(select(test("-") | not)) | reverse[]'); do
-              if usable "$version"; then
-                RUNWAY_VERSION="$version"
-                break
-              fi
-            done
-            if [ -z "$RUNWAY_VERSION" ]; then
-              echo "::error title=secrets-decrypt::no published @stackra/runway has all its @stackra dependencies"
-              exit 1
-            fi
-            echo "::notice title=secrets-decrypt::@stackra/runway $wanted is not fully published yet; using $RUNWAY_VERSION"
-          fi
+        if [ -z "$node_bin" ]; then
+          echo "::error title=secrets-decrypt::no node >= 20 on PATH and none from mise"
+          exit 1
         fi
-        args=(secrets decrypt --scope "$SCOPE" --dir "$RUNNER_TEMP/secrets")
-        if [ -n "$NAMES" ]; then args+=(--names "$NAMES"); fi
-        npx --yes --@stackra:registry="$registry" -p "@stackra/runway@$RUNWAY_VERSION" runway "${args[@]}"
-
-    # The auth step writes its credentials file into the workspace (gha-creds-*.json), where a caller's format or
-    # secrets scan would find it. Nothing needs it after the decrypt, so it goes now, not at the end of the job.
-    - name: Ciphertext and credentials cleanup
-      if: always()
-      shell: bash
-      run: |
-        rm -rf "$RUNNER_TEMP/secrets"
-        if [ -n "${GOOGLE_GHA_CREDS_PATH:-}" ]; then rm -f "$GOOGLE_GHA_CREDS_PATH"; fi
+        "$node_bin" "$GITHUB_ACTION_PATH/fetch-from-vault.mjs"
