@@ -275,10 +275,25 @@ Recorded under the owner's order of 2026-12-04 ("apply all recommendations"), af
 - **Decision 33.** The tier check now covers transitive edges: `@stackra/blocks` depends on `@stackra/ai`,
   `@stackra/experience` and `@stackra/ui`, and nothing depends on `@stackra/blocks`. A longer-term fix (moving the
   three permission types, or `QueryRef`, to a lower contracts home) needs its own ADR.
-- **Decision 11, details.** The server sends `ready { threadId }` first after each `hello`, so a new thread resumes by
-  id. `refused` carries `ref`, the `clientId`, token or ask id it answers. `hello` may carry a short-lived, single-use
-  `ticket`, so no token sits in the socket URL. Close code 4410 (`replay_gone`) starts the thread over instead of
-  closing. A chunk the client refuses is skipped (the `seq` gate moves past it) rather than resynced.
+- **Decision 11, details.** The server sends `ready { threadId, streamId? }` first after each `hello`, so a new thread
+  resumes by id; an SSE stream's `streamId` names it on every later POST (`x-assistant-stream`). A `hello` for a known
+  thread with nothing applied carries `history: true`, and the server answers with `history { threadId, upTo, turns }`
+  (user and assistant turns, each with its text and answer blocks) before replaying after `upTo`, so a reload, a
+  thread switch or 4410 rebuilds the real conversation. `refused` carries `ref`, the `clientId`, token or ask id it
+  answers; a `write_failed`, `rate_limited` or `busy` refusal naming a decision token frees the card to be pressed
+  again. Close code 4410 (`replay_gone`) starts the thread over instead of closing.
+- **Skipped frames.** A frame the client cannot read or refuses (bad JSON, too large in UTF-8 bytes, too deep, a
+  refused chunk or `state`) is skipped: the `seq` gate moves past the `seq` its head shows, and the client always
+  shows it, never silently: the open answer ends with a `part_not_shown` error part and the widget shows an error. A
+  `state` is never skipped quietly. Gap resyncs, failed opens and failed ticket mints each count as a failed attempt;
+  the backoff resets only when a sequenced frame applies, and five failures in a row show an error while the capped
+  backoff continues. Limits cut for display rather than refuse: a decision preview line keeps 200 characters, an
+  error text 500; a run state carries up to 200 decisions; a `file` may be `https:`, a relative path or a `store:<key>`
+  reference into the product's storage, and `data:` and `javascript:` links stay refused.
+- **The sign-in ticket.** The host mints it from its own endpoint; it lives at most 60 seconds, is single use, and is
+  bound to one person and one thread. The socket sends it in `hello`, SSE in the stream request's
+  `x-assistant-ticket` header, never in a URL. A mint that fails or takes longer than 10 seconds counts as a failed
+  attempt; a 4401 close mints once more before it is final.
 - **Names.** House rules give `useDictation` (not `useVoiceInput`, an `@stackra/ui` export), `checkSend` (no `*Guard`
   names) and the `scope` layer of `effectiveConfig` (the word `tenant` stays in `@stackra/tenancy`). Only the
   organisation and scope layers may write content (guidance, fixed answers, starters, the name); the person's layer
