@@ -8,7 +8,8 @@
  *          (`defaultEncoreName`: `memberCronJobId`, `schedulesCronJobId`): a CronJob id is unique across an Encore
  *          app that may hold several members, and two members that host one package run the same cron keys
  *          (STA-2932). It ends with the self-hosted trigger: `startInProcessScheduler` with a tick that runs
- *          `SchedulerService.tick()` (every cron action and the stored schedules) through the app's handlers. It starts
+ *          `SchedulerService.tick(undefined, { crons: [this member's cron keys] })` (its own cron actions and its stored
+ *          schedules, never another member's, re-review R-H1) through the app's handlers. It starts
  *          only when the environment sets `STACKRA_SCHEDULER=in-process` (Runway's Compose target), where no engine
  *          CronJob fires; every replica runs it and the tick's lock lets one through per minute (STA-3273).
  * Boundary: pure; reads the manifest's actions, the hosted packages' included (`cronJobsOf`); each CronJob id is
@@ -81,14 +82,17 @@ export function emitEncoreCronJobs(
     "});",
     "",
   ]);
+  // Only this member's own cron keys: one process may host several members, each with its own store and lock.
+  const keys = rows.flatMap((row) => (row.key === undefined ? [] : [row.key]));
   const inProcess = [
     "// The self-hosted trigger: with STACKRA_SCHEDULER=in-process (Runway's Compose target) no CronJob above fires,",
-    "// so the service's own timer ticks every cron action and the stored schedules once a minute. Every replica runs",
-    "// it; SchedulerService.tick lets one runner through and records each fire, so a run is pushed once.",
+    "// so the service's own timer ticks this member's cron actions and its stored schedules once a minute. Every",
+    "// replica runs it; SchedulerService.tick lets one runner through and records each fire, so a run is pushed once.",
+    "// It names this member's cron keys: other members in the same process tick their own, in their own store.",
     "startInProcessScheduler({",
     "  tick: () =>",
     "    app.handlers.run(async (container) => {",
-    "      await container.get(SchedulerService).tick();",
+    `      await container.get(SchedulerService).tick(undefined, { crons: ${JSON.stringify(keys)} });`,
     "    }),",
     "});",
     "",
