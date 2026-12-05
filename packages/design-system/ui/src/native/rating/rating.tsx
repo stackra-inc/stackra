@@ -10,6 +10,7 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.4.1 and 4.1.2; STA-1371.
  */
 import { useThemeColor } from "heroui-native";
+import { IconRegistryProvider } from "@stackra/icons/native";
 import { useState, type ReactElement } from "react";
 import { Pressable, View } from "react-native";
 
@@ -20,6 +21,7 @@ import { useUiText } from "#react/hooks/use-ui-text";
 import { haptics } from "#native/haptics/haptics";
 import { useNumberFormat } from "#native/hooks/use-number-format";
 import { Icon } from "#native/icon/icon";
+import { RATING_ICONS } from "#native/rating/rating-icons.constant";
 import type { RatingProps } from "#native/rating/rating.props";
 import { Text } from "#native/text/text";
 
@@ -56,7 +58,14 @@ export function Rating({
   const positions = Array.from({ length: maxValue }, (_, index) => index + 1);
   const side = ICON_SIZES[size];
   const drawn = (color: string) =>
-    typeof icon === "string" ? <Icon name={icon} size={size} stroke={color} fill={color} /> : icon;
+    typeof icon === "string" ? (
+      // The default `star` is not in the default icon set: the rating brings its own drawing (STA-3219).
+      <IconRegistryProvider registry={RATING_ICONS}>
+        <Icon name={icon} size={size} stroke={color} fill={color} />
+      </IconRegistryProvider>
+    ) : (
+      icon
+    );
   const star = (position: number) => {
     const fill = starFillOf(current, position);
     return (

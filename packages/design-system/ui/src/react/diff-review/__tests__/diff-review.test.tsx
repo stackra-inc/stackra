@@ -2,6 +2,7 @@
  * Stackra file contract:
  * Purpose: proves the web `DiffReview` counts what is left, accepts all, and applies only once every change has an
  *          answer.
+ *          Its keep-all and arrow icons draw from its own registry (STA-3219).
  * Boundary: jsdom with real HeroUI and English words.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -47,5 +48,13 @@ describe("DiffReview (web)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
     expect(onApply).toHaveBeenCalledWith(decisions);
+  });
+
+  it("draws its keep-all and arrow icons with no registry of the app's (STA-3219)", () => {
+    const { container } = render(
+      <DiffReview label="Changes" changes={CHANGES} decisions={{}} onDecisionsChange={vi.fn()} />,
+    );
+    expect(container.querySelector("svg.lucide-check-check")).toBeTruthy();
+    expect(container.querySelector("svg.lucide-arrow-right")).toBeTruthy();
   });
 });

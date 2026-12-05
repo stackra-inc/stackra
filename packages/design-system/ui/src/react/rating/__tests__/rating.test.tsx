@@ -2,6 +2,7 @@
  * Stackra file contract:
  * Purpose: proves the web Rating is a named radio group of stars that picks, clears when `isClearable`, refuses when
  *          disabled, and read-only is one image naming the fraction with part of a star filled.
+ *          Its default star draws from its own registry (STA-3219).
  * Boundary: jsdom with the real HeroUI and React Aria components; the theme CSS is not loaded.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -50,5 +51,10 @@ describe("Rating (web)", () => {
   it("refuses picks when disabled", () => {
     render(<Rating isDisabled />);
     expect((screen.getByRole("radio", { name: "1 star" }) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("draws its default star with no registry of the app's (STA-3219)", () => {
+    const { container } = render(<Rating label="Service" />);
+    expect(container.querySelector("svg.lucide-star")).toBeTruthy();
   });
 });

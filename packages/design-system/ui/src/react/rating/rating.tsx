@@ -10,6 +10,7 @@
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.4.1, 2.1.1 and 4.1.2; STA-1371.
  */
 import { Description, FieldError, Label, cn } from "@heroui/react";
+import { IconRegistryProvider } from "@stackra/icons/react";
 import { useState, type ReactElement } from "react";
 import { Radio, RadioGroup } from "react-aria-components";
 
@@ -20,6 +21,7 @@ import { omitUndefined } from "#core/functions/omit-undefined.function";
 import { Icon } from "#react/icon/icon";
 import { useNumberFormat } from "#react/hooks/use-number-format";
 import { useUiText } from "#react/hooks/use-ui-text";
+import { RATING_ICONS } from "#react/rating/rating-icons.constant";
 import type { RatingProps } from "#react/rating/rating.props";
 
 const K = RATING_KEYS.ui.rating;
@@ -57,7 +59,14 @@ export function Rating({
   const star = (position: number) => {
     const fill = starFillOf(current, position);
     const drawn =
-      typeof icon === "string" ? <Icon name={icon} size={size} fill="currentColor" /> : icon;
+      typeof icon === "string" ? (
+        // The default `star` is not in the default icon set: the rating brings its own drawing (STA-3219).
+        <IconRegistryProvider registry={RATING_ICONS}>
+          <Icon name={icon} size={size} fill="currentColor" />
+        </IconRegistryProvider>
+      ) : (
+        icon
+      );
     return (
       <span className="relative inline-flex text-muted/60" style={box}>
         {drawn}
