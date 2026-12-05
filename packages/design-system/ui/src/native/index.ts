@@ -86,6 +86,7 @@ export { FilterPanel } from "#native/filter-panel/filter-panel";
 export type { FilterPanelProps } from "#native/filter-panel/filter-panel.props";
 export { FullscreenBar } from "#native/fullscreen-bar/fullscreen-bar";
 export type { FullscreenBarProps } from "#native/fullscreen-bar/fullscreen-bar.props";
+export { announce } from "#native/announce/announce.function";
 export type { HapticKind } from "#native/haptics/haptic-kind.type";
 export { haptics } from "#native/haptics/haptics";
 export { useHaptic } from "#native/haptics/use-haptic";

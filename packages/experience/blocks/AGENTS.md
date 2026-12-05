@@ -9,7 +9,7 @@ Governing contract: ADR 0538 (decision 32 and its amendment of 2026-12-05); ADR 
 -->
 
 Cross-module blocks (ADR 0538 decision 32): the assistant widget and the answer catalogue. Member at
-`packages/experience/blocks` (`tier:lib`). Entries `./answer` and `./assistant`; `./native/assistant` comes in phase 3.
+`packages/experience/blocks` (`tier:lib`). Entries `./answer`, `./assistant` and `./native/assistant` (the phone widget).
 
 ## Where code goes
 
@@ -20,6 +20,8 @@ Cross-module blocks (ADR 0538 decision 32): the assistant widget and the answer 
 | Isomorphic keys, catalogues and pure functions     | `src/core/{constants,functions}/`               |
 | A web block of the assistant                       | `src/react/assistant-<name>/` with its props    |
 | A React hook                                       | `src/react/hooks/`                              |
+| A phone block of the assistant (React Native)      | `src/native/<name>/`, on `@stackra/ui/native`   |
+| Logic the web and phone blocks share               | `src/core/functions/` (pure, no React)          |
 | The widget's own words                             | `assets/lang/<locale>/blocks.json`, all seven   |
 | A showcase entry                                   | `showcase/<slug>.json` (ADR 0504 decision 5)    |
 | A test                                             | `__tests__/<name>.test.ts(x)` beside it         |
@@ -27,6 +29,8 @@ Cross-module blocks (ADR 0538 decision 32): the assistant widget and the answer 
 ## This package
 
 - `./answer` imports no React and no DOM; `./assistant` may import `./answer` and `core`, never the reverse.
+- `./native/assistant` never imports `@stackra/ui/react`, React DOM or React Aria; it may reuse the DOM-free host
+  context and error boundary from `src/react`.
 - Nothing depends on `@stackra/blocks`. `@stackra/ai` never imports it or `@stackra/experience` (ADR 0538 amendment:
   the package cycle through `@stackra/rules`); the design system never imports it (ADR 0504 decision 3).
 - Block props are the zod constants of `@stackra/ai/contracts` (`ANSWER_CATALOGUE`), joined by `registerSchemas`;

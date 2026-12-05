@@ -11,7 +11,7 @@
 import { CodeBlock } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 
 /** A piece of code. */
 export function AnswerCode({ language, code }: AnswerBlockProps<"answer.code">): ReactElement {

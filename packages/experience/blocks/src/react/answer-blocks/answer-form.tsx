@@ -14,7 +14,7 @@ import { Button, PropertyList } from "@stackra/ui/react";
 import { useContext, useId, type ReactElement } from "react";
 
 import { refText } from "#core/functions/ref-text.function";
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 import { AssistantHostContext } from "#react/assistant-host/assistant-host-context";
 
 /** A prepared action, ready for the person to send. */

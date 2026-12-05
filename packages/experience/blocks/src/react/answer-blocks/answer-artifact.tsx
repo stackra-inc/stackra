@@ -11,7 +11,7 @@
 import { AttachmentCard } from "@stackra/ui/react";
 import { useContext, type ReactElement } from "react";
 
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 import { AssistantHostContext } from "#react/assistant-host/assistant-host-context";
 
 /** A file the assistant produced. */

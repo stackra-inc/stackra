@@ -11,7 +11,7 @@
 import { NoSourceMarker } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 
 /** The mark of an answer that cites no source. */
 export function AnswerNoSource({ reason }: AnswerBlockProps<"answer.no_source">): ReactElement {

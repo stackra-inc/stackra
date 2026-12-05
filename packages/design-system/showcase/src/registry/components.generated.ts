@@ -1480,7 +1480,7 @@ export const COMPONENTS: readonly ComponentEntry[] = Object.freeze([
     slug: "assistant-widget",
     tier: "free",
     category: "ai",
-    platforms: ["react"],
+    platforms: ["react", "native"],
     packageName: "@stackra/blocks",
     exportName: "AssistantWidget",
     parts: [

@@ -12,7 +12,7 @@ import { PropertyList } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
 import { refText } from "#core/functions/ref-text.function";
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 
 /** Label and value pairs. */
 export function AnswerProperties({ items }: AnswerBlockProps<"answer.properties">): ReactElement {

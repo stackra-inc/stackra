@@ -11,7 +11,7 @@ import { KpiGroup } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 import { AnswerKpi } from "#react/answer-blocks/answer-kpi";
 import { useBlocksText } from "#react/hooks/use-blocks-text";
 

@@ -18,37 +18,16 @@ import {
 } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
-
-/** A point's number, or `null` when it is not one. */
-const pointOf = (value: unknown): number | null => (typeof value === "number" ? value : null);
+import { chartDataOf } from "#core/functions/chart-data-of.function";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 
 /** A chart of a few series. */
-export function AnswerChart({
-  kind,
-  x,
-  categories,
-  series,
-  unit,
-}: AnswerBlockProps<"answer.chart">): ReactElement {
-  const length = Math.max(...series.map((line) => line.points.length));
-  const names = categories ?? Array.from({ length }, (_, index) => String(index + 1));
-  const keys = series.map((_, index) => `s${index}`);
-  const data = names.map((name, at) => ({
-    x: name,
-    ...Object.fromEntries(series.map((line, index) => [keys[index], pointOf(line.points[at])])),
-  }));
-  const lines = series.map((line, index) => ({
-    key: keys[index] ?? `s${index}`,
-    label: line.label,
-  }));
-  const label = unit === undefined ? x : `${x} (${unit})`;
+export function AnswerChart(props: AnswerBlockProps<"answer.chart">): ReactElement {
+  const { kind, x, unit } = props;
+  const { data, lines, label, points } = chartDataOf(props);
   let chart: ReactElement;
   if (kind === "scatter") {
     // A scatter plots each point at its place on the axis, one group per series.
-    const points = series.flatMap((line) =>
-      line.points.map((point, at) => ({ at: at + 1, y: pointOf(point), group: line.label })),
-    );
     chart = (
       <ScatterChart
         label={label}

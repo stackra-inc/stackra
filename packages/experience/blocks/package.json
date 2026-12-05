@@ -2,7 +2,7 @@
   "name": "@stackra/blocks",
   "version": "0.33.1",
   "private": false,
-  "description": "Stackra cross-module blocks (ADR 0538 decision 32, amending ADR 0504 decision 1): in ./answer (no React) the answer catalogue v1 as Block classes of kind answer, answerBlocks() and the AnswerValidator driver over validateDocument that the assistant server binds; in ./assistant the web assistant widget on @stackra/ui and the @stackra/ai hooks: AssistantWidget, AssistantLauncher, AssistantPanel, AssistantThread, AssistantComposer and AssistantStatus",
+  "description": "Stackra cross-module blocks (ADR 0538 decision 32, amending ADR 0504 decision 1): in ./answer (no React) the answer catalogue v1 as Block classes of kind answer, answerBlocks() and the AnswerValidator driver over validateDocument that the assistant server binds; in ./assistant the web assistant widget on @stackra/ui and the @stackra/ai hooks: AssistantWidget, AssistantLauncher, AssistantPanel, AssistantThread, AssistantComposer and AssistantStatus; and in ./native/assistant the phone assistant on @stackra/ui/native and the same hooks: AssistantWidget with a detented form sheet, the thread, the composer and the native AnswerBlocks through the native DocumentRenderer",
   "keywords": [
     "ai",
     "assistant",
@@ -45,6 +45,12 @@
       "./src/core/*.ts",
       "./src/core/*/index.ts"
     ],
+    "#native/*": [
+      "./src/native/*",
+      "./src/native/*.ts",
+      "./src/native/*.tsx",
+      "./src/native/*/index.ts"
+    ],
     "#react/*": [
       "./src/react/*",
       "./src/react/*.ts",
@@ -68,6 +74,11 @@
       "@stackra/source": "./src/react/index.ts",
       "types": "./dist/assistant.d.mts",
       "default": "./dist/assistant.mjs"
+    },
+    "./native/assistant": {
+      "@stackra/source": "./src/native/index.ts",
+      "types": "./dist/native-assistant.d.mts",
+      "default": "./dist/native-assistant.mjs"
     },
     "./assets/*": "./assets/*"
   },
@@ -145,7 +156,8 @@
     "category": "experience",
     "runtimes": [
       "isomorphic",
-      "browser"
+      "browser",
+      "react-native"
     ],
     "summary": "Use it to put the assistant on a web page (AssistantWidget) and to check and draw answer documents (answerBlocks, the AnswerValidator driver)."
   }

@@ -12,24 +12,12 @@ import { CodeBlock } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import { unifiedDiff } from "#core/functions/unified-diff.function";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 import { useBlocksText } from "#react/hooks/use-blocks-text";
 
 /** K: the answer words. */
 const K = BLOCKS_KEYS.blocks.answer;
-
-/** A file's before and after as unified diff lines: removed lines first, then added ones. */
-const unified = (before: string, after: string): string =>
-  [
-    ...before
-      .split("\n")
-      .filter((line) => line !== "")
-      .map((line) => `- ${line}`),
-    ...after
-      .split("\n")
-      .filter((line) => line !== "")
-      .map((line) => `+ ${line}`),
-  ].join("\n");
 
 /** Changes to files. */
 export function AnswerDiff({ files }: AnswerBlockProps<"answer.diff">): ReactElement {
@@ -40,7 +28,7 @@ export function AnswerDiff({ files }: AnswerBlockProps<"answer.diff">): ReactEle
         <CodeBlock
           key={file.path}
           title={file.path}
-          code={unified(file.before, file.after)}
+          code={unifiedDiff(file.before, file.after)}
           isDiff
         />
       ))}

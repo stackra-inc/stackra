@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `AssistantStarter`, one starter question of the current page in the reader's locale, ready for
  *          `PromptSuggestions`.
- * Boundary: a type only; `useAssistantIdentity` builds the list from the configuration's `identity.starters`.
- * Runtime: browser
+ * Boundary: a type only; `assistantIdentityOf` builds the list from the configuration's `identity.starters`.
+ * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 31); ADR 0305 (rules 10 and 12: one declaration per file).
  */
 

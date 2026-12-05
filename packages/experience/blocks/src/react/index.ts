@@ -12,7 +12,7 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0538 (decision 32).
  */
 export { ANSWER_BLOCK_COMPONENTS } from "#react/answer-blocks/answer-block-components.constant";
-export type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+export type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 export { AnswerBlocks } from "#react/answer-blocks/answer-blocks";
 export type { AnswerBlocksProps } from "#react/answer-blocks/answer-blocks.props";
 export { registerAnswerBlocks } from "#react/answer-blocks/register-answer-blocks.function";
@@ -39,5 +39,5 @@ export type { ConversationsPaneProps } from "#react/conversations-pane/conversat
 export { DecisionCard } from "#react/decision-card/decision-card";
 export type { DecisionCardProps } from "#react/decision-card/decision-card.props";
 export type { AssistantIdentity } from "#react/hooks/assistant-identity.type";
-export type { AssistantStarter } from "#react/hooks/assistant-starter.type";
+export type { AssistantStarter } from "#core/types/assistant-starter.type";
 export { useAssistantIdentity } from "#react/hooks/use-assistant-identity";

@@ -9,34 +9,18 @@
  * Governing contract: ADR 0538 (decisions 12, 15 and 32); Academorix ADR 0083's states, taken into the kit by the
  *                     approved plan, section 2.1; WCAG 2.2 SC 4.1.3.
  */
-import { AssistantClientState } from "@stackra/ai/client";
-import type { AssistantRefusal } from "@stackra/ai/contracts";
 import { useAssistant } from "@stackra/ai/hooks";
 import type { ReactElement } from "react";
 
-import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { statusWordsOf } from "#core/functions/status-words-of.function";
 import type { AssistantStatusProps } from "#react/assistant-status/assistant-status.props";
 import { useAssistantIdentity } from "#react/hooks/use-assistant-identity";
-
-/** K: the assistant words. */
-const K = BLOCKS_KEYS.blocks.assistant;
-
-/** The words of a refusal code; the template type makes a code without words a type error. */
-const refusalKey = (code: AssistantRefusal) => K[`refused_${code}`];
 
 /** The assistant's state, in words. */
 export function AssistantStatus({ className }: AssistantStatusProps): ReactElement {
   const { state, decisions, refusal } = useAssistant();
   const { name, t } = useAssistantIdentity();
-  let words: string | null = null;
-  if (refusal !== undefined) words = t(refusalKey(refusal));
-  else if (state === AssistantClientState.Connecting) words = t(K.status_connecting);
-  else if (state === AssistantClientState.Streaming) words = t(K.status_streaming, { name });
-  else if (state === AssistantClientState.WaitingDecision)
-    words = t(K.status_waiting_decision, { count: decisions.length });
-  else if (state === AssistantClientState.Offline) words = t(K.status_offline);
-  else if (state === AssistantClientState.Error) words = t(K.status_error);
-  else if (state === AssistantClientState.Closed) words = t(K.status_closed);
+  const words = statusWordsOf(state, refusal, decisions.length, name, t);
   return (
     <p
       role="status"

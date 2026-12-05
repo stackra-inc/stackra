@@ -26,6 +26,9 @@ Nothing depends on `@stackra/blocks`: `@stackra/ai` never imports it, and the de
 | `./assistant` | `AssistantAsk`, `ConversationsPane`                                            | a question back to the person; the past conversations                  |
 | `./assistant` | `AssistantHost`, `AssistantHostContext`                                        | what the page does for the blocks (open a record, run an action, …)    |
 | `./assistant` | `useAssistantIdentity`                                                         | the product's name, greeting, disclosure and starters in the locale    |
+| `./native/assistant` | `AssistantWidget`, `AssistantSheet`, `AssistantLauncher`                 | the phone assistant: provider, floating launcher and detented form sheet |
+| `./native/assistant` | `AssistantThread`, `AssistantComposer`, `AssistantStatus`, `AssistantDecisions` | the same parts on React Native, on the same hooks and state     |
+| `./native/assistant` | `AnswerBlocks`, `DecisionCard`, `AssistantAsk`                           | catalogue v1 through the native `DocumentRenderer`; decisions; asks    |
 
 ## Putting the assistant on a page
 
@@ -45,6 +48,20 @@ blocks their controls; a verb the host leaves out draws no control.
 
 The product's words (its assistant's name, greeting, starters and disclosure) come from its public configuration
 (`AssistantPublicConfig`); the widget's own words come from `assets/lang/<locale>/blocks.json` in seven languages.
+
+## Putting the assistant on a phone
+
+```tsx
+import { AssistantWidget } from "@stackra/blocks/native/assistant";
+
+<AssistantWidget client={client} config={publicConfig} detents={[0.6, 0.92]} host={host} />;
+```
+
+The phone widget shares the web widget's client, hooks and rules: the same send rule, decisions, asks and history,
+and the same navigation and link rules (app paths, and `https:` only on `host.allowedOrigins`). `detents` are shares
+of the screen; the full height is always the last stop, and the configuration's `placement.native.detents` apply when
+the prop is left out. The app's container binds the native document `Renderer`. `ToolCallCard`, `ScopeLine`,
+`PlanView` and `NoSourceMarker` have no native part yet, so the phone draws them as short lines in the same `ui` words.
 
 ## Checking answers on the server
 

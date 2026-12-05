@@ -11,27 +11,17 @@
  */
 import { AssistantClientState } from "@stackra/ai/client";
 import type { SendCheck } from "@stackra/ai/client";
-import { AssistantRefusal } from "@stackra/ai/contracts";
 import { AssistantContext, useAssistant } from "@stackra/ai/hooks";
 import { PromptInput } from "@stackra/ui/react";
 import { useContext, useEffect, useState, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { SEND_FAILURES } from "#core/constants/send-failures.constant";
 import type { AssistantComposerProps } from "#react/assistant-composer/assistant-composer.props";
 import { useAssistantIdentity } from "#react/hooks/use-assistant-identity";
 
 /** K: the assistant words. */
 const K = BLOCKS_KEYS.blocks.assistant;
-
-/** The refusals that mean a send never reached the run, so its text goes back in the box. */
-const SEND_FAILURES: ReadonlySet<string> = new Set([
-  AssistantRefusal.WriteFailed,
-  AssistantRefusal.Busy,
-  AssistantRefusal.RateLimited,
-  AssistantRefusal.OverBudget,
-  AssistantRefusal.ModeNotOffered,
-  AssistantRefusal.InvalidMessage,
-]);
 
 /** Why a send was refused. */
 type SendProblem = Extract<SendCheck, { readonly ok: false }>["reason"];

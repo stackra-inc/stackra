@@ -6,7 +6,7 @@
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 3, 31 and 36); ADR 0305 (rules 10 and 12: one declaration per file).
  */
-import type { AssistantStarter } from "#react/hooks/assistant-starter.type";
+import type { AssistantStarter } from "#core/types/assistant-starter.type";
 import type { useBlocksText } from "#react/hooks/use-blocks-text";
 
 /** The assistant as the reader sees it. */

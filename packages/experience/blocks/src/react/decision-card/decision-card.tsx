@@ -16,6 +16,7 @@ import type { ReactElement } from "react";
 import { useLocale } from "react-aria-components";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { decisionFieldsOf } from "#core/functions/decision-fields-of.function";
 import type { DecisionCardProps } from "#react/decision-card/decision-card.props";
 import { useBlocksText } from "#react/hooks/use-blocks-text";
 
@@ -27,25 +28,7 @@ export function DecisionCard({ decision, onDecide, isPending }: DecisionCardProp
   const t = useBlocksText();
   const { locale } = useLocale();
   const { kind, token, expiresAt, undoable, preview } = decision;
-  const amount = preview?.amount;
-  const fields = [
-    ...(amount === undefined
-      ? []
-      : [
-          {
-            label: t(K.amount),
-            // Intl formats a decimal string exactly (no float), in the reader's own currency layout.
-            value: new Intl.NumberFormat(locale, {
-              style: "currency",
-              currency: amount.currency,
-            }).format(amount.value as `${number}`),
-          },
-        ]),
-    ...(preview?.diff ?? []).map((change) => ({
-      label: change.path,
-      value: t(K.diff_change, { before: change.before ?? "", after: change.after ?? "" }),
-    })),
-  ];
+  const fields = decisionFieldsOf(decision, locale, t);
   const decide = (choice: DecisionChoice, note?: string) =>
     void onDecide(
       note === undefined ? { token, decision: choice } : { token, decision: choice, note },

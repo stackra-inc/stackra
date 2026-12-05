@@ -9,22 +9,19 @@
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 10, 11 and 18).
  */
-import { AskMode } from "@stackra/ai/contracts";
-import type { AskReply } from "@stackra/ai/contracts";
 import { QuestionnaireCard } from "@stackra/ui/react";
 import { AssistantContext } from "@stackra/ai/hooks";
 import { useContext, useEffect, useState, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
 import { PRESS_RELEASES } from "#core/constants/press-releases.constant";
+import { askQuestionOf } from "#core/functions/ask-question-of.function";
+import { askReplyOf } from "#core/functions/ask-reply-of.function";
 import type { AssistantAskProps } from "#react/assistant-ask/assistant-ask.props";
 import { useBlocksText } from "#react/hooks/use-blocks-text";
 
 /** K: the assistant words. */
 const K = BLOCKS_KEYS.blocks.assistant;
-
-/** The id the one question's answer is reported under. */
-const ANSWER = "answer";
 
 /** A question back to the person. */
 export function AssistantAsk({ ask, onReply }: AssistantAskProps): ReactElement {
@@ -39,39 +36,14 @@ export function AssistantAsk({ ask, onReply }: AssistantAskProps): ReactElement 
       }),
     [client, ask.askId],
   );
-  const options =
-    ask.mode === AskMode.YesNo
-      ? [
-          { value: "yes", label: t(K.yes) },
-          { value: "no", label: t(K.no) },
-        ]
-      : (ask.options ?? []);
-  const kind =
-    ask.mode === AskMode.Multiple ? "multiple" : ask.mode === AskMode.Text ? "text" : "single";
   return (
     <div data-slot="assistant-ask" data-mode={ask.mode} data-sent={sent ? "" : undefined}>
       <QuestionnaireCard
         title={t(K.decision_ask)}
-        questions={[
-          {
-            id: ANSWER,
-            title: ask.question,
-            kind,
-            ...(kind === "text" ? {} : { options }),
-            isRequired: ask.skippable !== true,
-          },
-        ]}
+        questions={[askQuestionOf(ask, t)]}
         isSubmitting={sent}
         onSubmit={(answers) => {
-          const value = answers[ANSWER];
-          const values =
-            value === undefined ? [] : typeof value === "string" ? [value] : [...value];
-          const filled = values.filter((entry) => entry.trim() !== "");
-          let reply: AskReply;
-          if (filled.length === 0) reply = { askId: ask.askId, skip: true };
-          else if (kind === "text") reply = { askId: ask.askId, text: filled.join("\n") };
-          else reply = { askId: ask.askId, values: filled };
-          if (onReply(reply)) setSent(true);
+          if (onReply(askReplyOf(ask, answers))) setSent(true);
         }}
       />
     </div>

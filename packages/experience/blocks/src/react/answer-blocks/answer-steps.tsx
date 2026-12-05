@@ -11,7 +11,7 @@
 import { PlanView } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 
 /** Steps and where each stands. */
 export function AnswerSteps({ items }: AnswerBlockProps<"answer.steps">): ReactElement {

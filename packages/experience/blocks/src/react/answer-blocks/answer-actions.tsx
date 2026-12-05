@@ -11,13 +11,12 @@
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 21, 22 and 32); ADR 0110 (decision 6).
  */
-import { ANSWER_HANDLE_SCHEMA } from "@stackra/ai/contracts";
 import { Button } from "@stackra/ui/react";
 import { useContext, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
-import { navigateTargetOf } from "#core/functions/navigate-target-of.function";
-import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
+import { actionPressOf } from "#core/functions/action-press-of.function";
+import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 import { AssistantHostContext } from "#react/assistant-host/assistant-host-context";
 import { useBlocksText } from "#react/hooks/use-blocks-text";
 
@@ -28,42 +27,25 @@ const K = BLOCKS_KEYS.blocks.answer;
 export function AnswerActions({ items }: AnswerBlockProps<"answer.actions">): ReactElement {
   const t = useBlocksText();
   const host = useContext(AssistantHostContext);
-  const runOf = {
-    open_record: host.openRecord,
-    navigate: host.navigate,
-    page_action: host.runPageAction,
-    prompt: host.prompt,
-  } as const;
   return (
     <div data-slot="answer-actions" className="flex flex-wrap gap-2">
       {items.map((item) => {
-        const run = runOf[item.action];
-        if (run === undefined) return null;
-        // A navigate target is the model's: only an app path or an allowed https URL opens, and an external one names
-        // its destination beside the label, so a label cannot hide where it leads.
-        const link =
-          item.action === "navigate"
-            ? navigateTargetOf(item.target, host.allowedOrigins)
-            : undefined;
-        if (item.action === "navigate" && link === undefined) return null;
-        // A record is opened only by a handle (`r1`), never an id or a path; a page action only by a key the page
-        // offers now (`pageActions`).
-        if (item.action === "open_record" && !ANSWER_HANDLE_SCHEMA.safeParse(item.target).success)
-          return null;
-        if (item.action === "page_action" && !(host.pageActions ?? []).includes(item.target))
-          return null;
+        // The rules live in `actionPressOf`, shared with the phone: an app path or an allowed https URL, a record
+        // handle, a page action the page offers now; an external link names its destination beside the label.
+        const action = actionPressOf(item, host);
+        if (action === undefined) return null;
         return (
           <Button
             key={`${item.action}:${item.target}`}
             size="sm"
             variant="secondary"
-            onPress={() => run(link?.href ?? item.target)}
+            onPress={action.press}
             data-action={item.action}
           >
             <span dir="auto">{item.label}</span>
-            {link?.external === undefined ? null : (
+            {action.external === undefined ? null : (
               <span data-slot="answer-action-destination" className="text-xs text-muted">
-                {t(K.opens, { host: link.external })}
+                {t(K.opens, { host: action.external })}
               </span>
             )}
           </Button>

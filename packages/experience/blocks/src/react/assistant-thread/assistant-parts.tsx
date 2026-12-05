@@ -17,6 +17,7 @@ import { Reasoning, ScopeLine, Sources, ToolCallCard } from "@stackra/ui/react";
 import { useContext, type ReactElement, type ReactNode } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { toolCallOf } from "#core/functions/tool-call-of.function";
 import { AnswerBlocks } from "#react/answer-blocks/answer-blocks";
 import { AssistantAsk } from "#react/assistant-ask/assistant-ask";
 import { AssistantHostContext } from "#react/assistant-host/assistant-host-context";
@@ -25,37 +26,6 @@ import { useBlocksText } from "#react/hooks/use-blocks-text";
 
 /** K: the assistant words. */
 const K = BLOCKS_KEYS.blocks.assistant;
-
-/** The longest tool input value or result shown. */
-const SHOWN = 500;
-
-/** A value as display text, cut to `SHOWN` characters. */
-const shortText = (value: unknown): string => {
-  const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "");
-  return text.length > SHOWN ? `${text.slice(0, SHOWN)}…` : text;
-};
-
-/** The card state of each AI SDK tool part state. */
-const TOOL_STATUS: Readonly<Record<string, "running" | "done" | "failed" | "denied">> =
-  Object.freeze({
-    "input-streaming": "running",
-    "input-available": "running",
-    "approval-requested": "running",
-    "approval-responded": "running",
-    "output-available": "done",
-    "output-error": "failed",
-    "output-denied": "denied",
-  });
-
-/** A tool part's fields, for the cards that render one. */
-interface ToolPart {
-  readonly type: string;
-  readonly toolName?: string;
-  readonly state: string;
-  readonly input?: unknown;
-  readonly output?: unknown;
-  readonly errorText?: string;
-}
 
 /** A message's parts, drawn. */
 export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
@@ -90,22 +60,7 @@ export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
     } else if (part.type === "source-document") {
       sources.push({ key: part.sourceId, title: part.title, description: part.mediaType });
     } else if (part.type === "dynamic-tool" || part.type.startsWith("tool-")) {
-      const tool = part as unknown as ToolPart;
-      const input = tool.input;
-      body.push(
-        <ToolCallCard
-          key={key}
-          title={tool.toolName ?? tool.type.slice("tool-".length)}
-          status={TOOL_STATUS[tool.state] ?? "running"}
-          fields={
-            typeof input === "object" && input !== null
-              ? Object.entries(input).map(([label, value]) => ({ label, value: shortText(value) }))
-              : []
-          }
-          {...(tool.output === undefined ? {} : { output: shortText(tool.output) })}
-          {...(tool.errorText === undefined ? {} : { error: shortText(tool.errorText) })}
-        />,
-      );
+      body.push(<ToolCallCard key={key} {...toolCallOf(part)} />);
     } else if (part.type === "data-blocks") {
       const checked = BLOCKS_PART_SCHEMA.safeParse(part.data);
       body.push(checked.success ? <AnswerBlocks key={key} part={checked.data} /> : notShown(key));

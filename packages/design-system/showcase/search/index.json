@@ -19541,7 +19541,7 @@
     "key": "free/assistant-widget",
     "keywords": ["ai", "assistant", "chat", "widget", "copilot", "kit", "blocks"],
     "lang": "en",
-    "platforms": ["react"],
+    "platforms": ["react", "native"],
     "propNames": [],
     "tier": "free",
     "title": "Assistant widget"
@@ -19553,7 +19553,7 @@
     "key": "free/assistant-widget",
     "keywords": ["ذكاء اصطناعي", "مساعد", "محادثة", "أداة", "كتل"],
     "lang": "ar",
-    "platforms": ["react"],
+    "platforms": ["react", "native"],
     "propNames": [],
     "tier": "free",
     "title": "أداة المساعد"
