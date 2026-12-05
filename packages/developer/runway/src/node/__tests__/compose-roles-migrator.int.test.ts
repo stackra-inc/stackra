@@ -17,7 +17,9 @@
  *            cannot alter that role or itself, and holds the system-access role with `SET` only (no `ADMIN`);
  *          - the roles SQL runs again cleanly, and refuses a role minted by hand that holds the system-access role;
  *          - the migrator applies nothing twice, moves a bare queued job into its member's namespace, and refuses a
- *            file at or below the applied version that never ran.
+ *            file at or below the applied version that never ran;
+ *          - with no bare job it takes no table lock, even while the app holds the queue table; it adopts a database
+ *            another runner migrated to a version this build knows, and refuses one it does not (round 7).
  * Boundary: integration tier (`.int`), run by `test:int`; needs Docker. Throwaway test passwords only; the container is
  *           removed after the file. The migrator script is the source under test with one line changed: its `pg`
  *           import points at the `pg` the workspace resolves (the build folder installs its own beside it).
@@ -372,5 +374,67 @@ describe("the Compose roles and the migrator on Postgres (R3b-M1)", () => {
         .then((result) => result.rows[0]?.["n"]),
     );
     expect(recorded).toBe(0);
+  });
+  it("takes no table lock on a migrate with no bare job, even while the app holds the queue table (round 7)", async () => {
+    const Client = state.Client;
+    if (Client === undefined) throw new Error("pg is not loaded");
+    // a running app reading the queue: an ACCESS SHARE lock an ALTER TABLE would wait behind
+    const reader = new Client({
+      host: container().getHost(),
+      port: container().getPort(),
+      user: "postgres",
+      password: PASSWORDS.admin,
+      database: DATABASE,
+    });
+    await reader.connect();
+    try {
+      await reader.query("begin");
+      await reader.query("lock table queue.jobs in access share mode");
+      const started = Date.now();
+      const quiet = await migrate();
+      expect(quiet.code, quiet.output).toBe(0);
+      expect(quiet.output).not.toContain("moved");
+      expect(Date.now() - started).toBeLessThan(30_000);
+      await reader.query("commit");
+    } finally {
+      await reader.end();
+    }
+  }, 60_000);
+
+  it("adopts a database another runner migrated to a version it knows, and refuses one it does not (round 7)", async () => {
+    const [state0] = await asRole("postgres", (client) =>
+      client
+        .query(
+          "select (select version from schema_migrations) as version, (select count(*)::int from schema_migrations_history) as n",
+        )
+        .then((result) => result.rows),
+    );
+    const version = Number(state0?.["version"]);
+    // the engine's own runner keeps no history: the applied version is one of this build's files
+    await asRole("postgres", (client) => client.query("delete from schema_migrations_history"));
+    const adopted = await migrate();
+    expect(adopted.code, adopted.output).toBe(0);
+    expect(adopted.output).toContain(
+      `${DATABASE}: adopted ${String(state0?.["n"])} files another runner applied`,
+    );
+    // a version this build does not know is refused with the remedy, and nothing is recorded
+    await asRole("postgres", (client) =>
+      client.query(
+        "delete from schema_migrations_history; update schema_migrations set version = 999999",
+      ),
+    );
+    const unknown = await migrate();
+    expect(unknown.code).not.toBe(0);
+    expect(unknown.output).toContain(
+      "migrated this database to version 999999, which this build does not know",
+    );
+    expect(unknown.output).toContain("STACKRA_MIGRATE_ADOPT=1");
+    // put it back, and the next run adopts it again
+    await asRole("postgres", (client) =>
+      client.query(`update schema_migrations set version = ${String(version)}`),
+    );
+    const again = await migrate();
+    expect(again.code, again.output).toBe(0);
+    expect(again.output).toContain("adopted");
   });
 });
