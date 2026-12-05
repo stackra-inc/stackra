@@ -11,7 +11,7 @@ import type { DecisionChoice } from "#contracts/wire/decision-choice.enum";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
 import type { PressSource } from "#server/types/press-source.type";
 
-/** One press. */
+/** One press on a decision card, as the service checks it. */
 export interface DecisionPress {
   /** The decision's token (the run approval id). */
   readonly token: string;
@@ -22,7 +22,7 @@ export interface DecisionPress {
   /** The note; a `change` carries its edit request here. */
   readonly note?: string | undefined;
 
-  /** Who pressed. */
+  /** The signed-in caller who pressed the card. */
   readonly presser: AssistantCaller;
 
   /** Where the press came from. */
