@@ -76,7 +76,8 @@ async function runOne(
  *   and the clock in milliseconds.
  * @returns one result per driver and clip, in driver then clip order.
  * @example
- * const results = await runBakeoff({ drivers: { elevenlabs, whisper }, samples: BAKEOFF_SAMPLES, loadAudio, now: Date.now });
+ * const drivers = { elevenlabs, whisper };
+ * const results = await runBakeoff({ drivers, samples: BAKEOFF_SAMPLES, loadAudio, now: Date.now });
  */
 export async function runBakeoff(options: {
   readonly drivers: Readonly<Record<string, Speech>>;

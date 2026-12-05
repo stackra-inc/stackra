@@ -8,7 +8,7 @@ Stackra assistant voice: the Arabic speech bake-off harness that scores Speech d
 
 | Import                        | Holds                                                                                | Exports today                           |
 | ----------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------- |
-| `@stackra/ai-voice`           | `src/config/`: the config classes a host subclasses; `src/core/`: isomorphic code     | the bake-off harness                    |
+| `@stackra/ai-voice`           | `src/config/`: the config classes a host subclasses; `src/core/`: isomorphic code     | the bake-off harness, the speech drivers |
 | `@stackra/ai-voice/node`      | `src/node/`: the module groups (and a root module, if it ever needs one)              | not yet: exported with its first file   |
 | `@stackra/ai-voice/contracts` | `src/contracts/`: the leaf (`ports/`, `enums/`, `types/`)                            | not yet: exported with its first file   |
 | `@stackra/ai-voice/testing`   | `src/testing/`: `fakes/` and `matchers/`                                             | not yet: exported with its first file   |
@@ -39,6 +39,23 @@ node scripts/bakeoff.ts --audio ~/bakeoff-clips --drivers ~/bakeoff/drivers.ts -
 - `--drivers` names a module that exports `drivers`, the real drivers built with the owner's own credentials. The
   tests use fakes only; nothing in the package calls a provider.
 - The report (`renderBakeoffReport`) holds counts, rates and timings, never a sentence, a transcript or audio.
+
+## Cloud speech drivers
+
+`ElevenLabsSpeechConnection` (Scribe to recognise, Flash to speak) and `WorkersAiSpeechConnection` (Whisper to
+recognise; no Arabic voice, so `speak` is refused) are `Speech` connections for `@stackra/integrations`
+(ADR 0376). They run on the server only, through `SpeechService`, which picks the connection for the data region and
+meters `speech.seconds` on `VoiceMeter`; the customer's credits pay where the customer owns the connection.
+
+- No audio is kept: every kit driver has `retainsAudio: false`, ElevenLabs is always called in zero-retention mode
+  (`enable_logging=false`) and, for an EU connection, on its EU residency host; a clip is held in memory for its
+  request only, and nothing is logged.
+- Bind the server's facts with `withVoiceTerms(connection, () => facts)`: a minor never reaches a cloud provider, a
+  call that needs zero retention never reaches a provider without it, and a call stays in its region. The facts come
+  from the server (identity, the scope's retention rule, the residency region), never from the caller.
+- `VOICE_PROVIDER_TERMS` is the kit's reading of each provider's terms, as data: confirm it against your own contract
+  (ElevenLabs' zero retention needs an eligible plan) and edit it.
+- The default provider for adults is chosen from the bake-off's numbers (ADR 0538 decision 5).
 
 ## Structure
 

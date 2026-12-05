@@ -1586,16 +1586,19 @@ importers:
 
   packages/application/ai-voice:
     dependencies:
+      '@stackra/config':
+        specifier: workspace:*
+        version: link:../../foundation/config
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
       '@stackra/i18n':
         specifier: workspace:*
         version: link:../../foundation/i18n
+    devDependencies:
       '@stackra/integrations':
         specifier: workspace:*
         version: link:../../communication/integrations
-    devDependencies:
       '@stackra/testing':
         specifier: workspace:*
         version: link:../../developer/testing

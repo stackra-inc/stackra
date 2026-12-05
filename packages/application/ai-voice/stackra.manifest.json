@@ -6,6 +6,7 @@
   "modules": [
     {
       "key": "ai_voice",
+      "class": "AiVoiceModule",
       "exports": [],
       "dependsOn": []
     }
@@ -16,7 +17,30 @@
   "errors": [],
   "models": [],
   "drivers": [],
-  "integrations": [],
+  "integrations": [
+    {
+      "key": "ai_voice.eleven_labs_speech",
+      "class": "ElevenLabsSpeechIntegration",
+      "module": "ai_voice",
+      "file": "src/core/integrations/eleven-labs-speech.integration.ts",
+      "connection": "ElevenLabsSpeechConnection",
+      "connectionFile": "src/core/connections/eleven-labs-speech.connection.ts",
+      "egress": {
+        "origin": "https://api.elevenlabs.io"
+      }
+    },
+    {
+      "key": "ai_voice.workers_ai_speech",
+      "class": "WorkersAiSpeechIntegration",
+      "module": "ai_voice",
+      "file": "src/core/integrations/workers-ai-speech.integration.ts",
+      "connection": "WorkersAiSpeechConnection",
+      "connectionFile": "src/core/connections/workers-ai-speech.connection.ts",
+      "egress": {
+        "origin": "https://api.cloudflare.com"
+      }
+    }
+  ],
   "sequences": [],
   "outcomes": [],
   "agents": [],
