@@ -49,9 +49,20 @@ describe("addDependency", () => {
     );
   });
 
-  it("leaves a declared package alone", () => {
-    const text = '{ "devDependencies": { "a": "1" } }';
+  it("leaves a package declared in dependencies alone, and adds one declared only as a dev dependency", () => {
+    const text = '{ "dependencies": { "a": "1" } }';
     expect(addDependency(text, "a", "2")).toBe(text);
+    expect(JSON.parse(addDependency('{ "devDependencies": { "a": "1" } }', "a", "2"))).toEqual({
+      devDependencies: { a: "1" },
+      dependencies: { a: "2" },
+    });
+  });
+
+  it("keeps CRLF line endings", () => {
+    const crlf = file('\n    "a": "1"\n  ').replaceAll("\n", "\r\n");
+    const result = addDependency(crlf, "b", "2");
+    expect(result).toBe(file('\n    "a": "1",\n    "b": "2"\n  ').replaceAll("\n", "\r\n"));
+    expect(result.replaceAll("\r\n", "")).not.toContain("\n");
   });
 });
 

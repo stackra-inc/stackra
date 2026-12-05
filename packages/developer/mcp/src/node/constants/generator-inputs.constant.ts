@@ -15,7 +15,7 @@
  *                     derived keys); STA-3294 question 7 (real generators in the dev MCP server; review H1, M2, M3, L3,
  *                     L4, L6 and L7).
  */
-import { kebabCase } from "@stackra/support";
+import { camelCase, kebabCase, snakeCase } from "@stackra/support";
 import { z } from "zod";
 
 import { RESERVED_FIELD_NAMES } from "#node/constants/reserved-field-names.constant";
@@ -96,8 +96,10 @@ const FIELD = z.strictObject({
     .string()
     .max(NAME_LIMIT)
     .regex(/^[a-z][a-zA-Z0-9]*$/, "A camelCase field name, such as `title` or `dueAt`")
+    // Checked on the column too: `tenantID` and `createdAT` become `tenant_id` and `created_at` (review N2).
     .refine(
-      (name) => !RESERVED_FIELD_NAMES.has(name),
+      (name) =>
+        !RESERVED_FIELD_NAMES.has(name) && !RESERVED_FIELD_NAMES.has(camelCase(snakeCase(name))),
       "A reserved name: a column gen or a trait adds (id, createdAt, tenantId, …), a base member, a prototype " +
         "name or a reserved word",
     )
@@ -123,13 +125,13 @@ const FIELD = z.strictObject({
     .describe("One sentence for the field's doc comment"),
 });
 
-/** The fields of a shape: up to 50, each name once. */
+/** The fields of a shape: up to 50, each column once (`dueAt` and `dueAT` are both `due_at`). */
 const FIELDS = z
   .array(FIELD)
   .max(50)
   .refine(
-    (fields) => new Set(fields.map((field) => field.name)).size === fields.length,
-    "Each field name once",
+    (fields) => new Set(fields.map((field) => snakeCase(field.name))).size === fields.length,
+    "Each field once: two names may not map to the same column (dueAt and dueAT are both due_at)",
   );
 
 /** One sentence for the generated doc comments. */

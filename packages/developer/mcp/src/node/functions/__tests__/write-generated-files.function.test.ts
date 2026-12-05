@@ -42,8 +42,12 @@ beforeEach(() => {
   writeFileSync(join(member, "package.json"), "old\n");
 });
 
+/** The real `node:fs`, whose `linkSync` every test starts from again. */
+const actualFs = await vi.importActual<typeof NodeFs>("node:fs");
+
 afterEach(() => {
   vi.mocked(linkSync).mockClear();
+  vi.mocked(linkSync).mockImplementation(actualFs.linkSync);
   rmSync(member, { recursive: true, force: true });
 });
 
@@ -90,6 +94,37 @@ describe("writeGeneratedFiles", () => {
     expect(() => writeGeneratedFiles(member, PLAN)).toThrow("EEXIST");
     expect(entries(member)).toEqual(["package.json"]);
     expect(readFileSync(join(member, "package.json"), "utf8")).toBe("old\n");
+  });
+
+  it("falls back to a rename where the file system has no hard links, and still rolls back", () => {
+    vi.mocked(linkSync).mockImplementation(() => {
+      throw Object.assign(new Error("EPERM: operation not permitted, link"), { code: "EPERM" });
+    });
+    writeGeneratedFiles(member, PLAN);
+    expect(readFileSync(join(member, "package.json"), "utf8")).toBe("new\n");
+    expect(readFileSync(join(member, "src/modules/notes/models/note.model.ts"), "utf8")).toBe(
+      "model\n",
+    );
+    expect(entries(member).filter((entry) => /stackra-(tmp|backup)/.test(entry))).toEqual([]);
+    // A file that appeared since the check is never replaced by the fallback, and the call rolls back.
+    rmSync(join(member, "src"), { recursive: true });
+    writeFileSync(join(member, "package.json"), "old\n");
+    mkdirSync(join(member, "src/modules/notes/database/migrations"), { recursive: true });
+    writeFileSync(
+      join(member, "src/modules/notes/database/migrations/0001-create-notes.migration.ts"),
+      "mine\n",
+    );
+    expect(() => writeGeneratedFiles(member, PLAN)).toThrow("EEXIST");
+    expect(readFileSync(join(member, "package.json"), "utf8")).toBe("old\n");
+    expect(
+      readFileSync(
+        join(member, "src/modules/notes/database/migrations/0001-create-notes.migration.ts"),
+        "utf8",
+      ),
+    ).toBe("mine\n");
+    expect(entries(member).filter((entry) => /stackra-(tmp|backup)|models/.test(entry))).toEqual(
+      [],
+    );
   });
 
   it("removes the new folders when a folder on the way is a file", () => {

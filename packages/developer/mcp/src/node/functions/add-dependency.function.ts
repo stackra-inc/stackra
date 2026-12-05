@@ -4,8 +4,9 @@
  *          one line inserted in name order into the existing multi-line block, the file's own indentation kept, so
  *          the diff is that one line (plus a comma) and the formatter has nothing to change. A file with no such
  *          block, or one written on a single line, is rewritten as two-space JSON instead.
- * Boundary: pure. Answers the text unchanged when `name` is declared already, in `dependencies` or
- *           `devDependencies`. The caller has checked that `text` parses as JSON.
+ * Boundary: pure. Answers the text unchanged when `dependencies` declares `name` already; a `devDependencies` entry
+ *           alone does not count, since the running service needs it. A file with CRLF line endings keeps them. The
+ *           caller has checked that `text` parses as JSON.
  * Runtime: node
  * Governing contract: STA-3294 question 7 (review H1: a tenant-owned model adds `@stackra/tenancy`, never a silent
  *                     global model).
@@ -28,8 +29,21 @@ const ENTRY = /^([ \t]*)"([^"]+)"\s*:/;
  */
 export function addDependency(text: string, name: string, spec: string): string {
   const pkg = JSON.parse(text) as Record<string, Record<string, string> | undefined>;
-  if (pkg["dependencies"]?.[name] !== undefined || pkg["devDependencies"]?.[name] !== undefined)
-    return text;
+  if (pkg["dependencies"]?.[name] !== undefined) return text;
+  // The edit works on LF lines; a CRLF file gets its CRLF endings back at the end (review R4).
+  const crlf = text.includes("\r\n");
+  const lf = crlf ? text.replaceAll("\r\n", "\n") : text;
+  const edited = edit(lf, pkg, name, spec);
+  return crlf ? edited.replaceAll("\n", "\r\n") : edited;
+}
+
+/** The LF text with the dependency added: one inserted line, or the JSON rewrite. */
+function edit(
+  text: string,
+  pkg: Record<string, Record<string, string> | undefined>,
+  name: string,
+  spec: string,
+): string {
   const rewrite = (): string => {
     const dependencies = { ...pkg["dependencies"], [name]: spec };
     const sorted = Object.fromEntries(

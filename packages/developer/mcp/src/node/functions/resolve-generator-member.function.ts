@@ -104,9 +104,6 @@ export function resolveGeneratorMember(
       },
     };
   }
-  const specs = Object.entries({ ...pkg.devDependencies, ...pkg.dependencies })
-    .filter(([name]) => name.startsWith("@stackra/"))
-    .map(([, spec]) => spec);
   return {
     key,
     root: real,
@@ -116,7 +113,7 @@ export function resolveGeneratorMember(
       ...Object.keys(pkg.devDependencies ?? {}),
     ]),
     aliases: new Set(Object.keys(pkg.imports ?? {})),
+    runtimeDependencies: new Set(Object.keys(pkg.dependencies ?? {})),
     manifest: text,
-    stackraSpec: specs[0] ?? "catalog:stackra",
   };
 }

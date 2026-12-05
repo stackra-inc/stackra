@@ -288,7 +288,7 @@ describe("runGenerator: the files of each kind", () => {
         '   "dependencies": {',
         '     "@stackra/app": "^0.33.1",',
         '     "@stackra/model": "^0.33.1",',
-        '+    "@stackra/tenancy": "^0.33.1",',
+        '+    "@stackra/tenancy": "catalog:stackra",',
         '     "zod": "^4.0.0"',
         "   }",
         " }",
@@ -307,7 +307,7 @@ describe("runGenerator: the files of each kind", () => {
     });
     expect(written.ok).toBe(true);
     expect(JSON.parse(readFileSync(join(member, "package.json"), "utf8"))).toMatchObject({
-      dependencies: { "@stackra/tenancy": "^0.33.1" },
+      dependencies: { "@stackra/tenancy": "catalog:stackra" },
     });
   });
 

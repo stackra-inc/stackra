@@ -5,8 +5,8 @@
  *          derives for the class (gen's own `tableName`, so the model and its migration agree). A model is
  *          tenant-owned (`BelongsToTenant`, row-level security) unless the call says `tenancy: false`; global is
  *          never inferred, since gen takes `Model.global` as a decision and would never flag it later. A tenant-owned
- *          model in a member that does not declare `@stackra/tenancy` adds it to the member's `package.json` (one
- *          line, in the plan and its diff). A missing module is created only with `createModule`, else refused.
+ *          model in a member whose `dependencies` lack `@stackra/tenancy` adds it there, always as `catalog:stackra`
+ *          (the app catalog's spec, never a copied pin), one line in the plan and its diff. A missing module is created only with `createModule`, else refused.
  *          Notes name the packages the member still has to declare.
  * Boundary: reads the module's folders for the next number and the member's `package.json`; writes nothing. Without
  *           `tableName` it refuses (`table_name_unavailable`) rather than guess a plural gen would not derive.
@@ -54,7 +54,8 @@ export function planModel(
   if ("refusal" in moduleFolder) return moduleFolder;
   // Tenant-owned unless the call chose global: a fail-closed default (review H1).
   const owned = input.tenancy !== false;
-  const addsTenancy = owned && !member.dependencies.has("@stackra/tenancy");
+  // A runtime dependency: a devDependencies entry alone is not enough for the running service (review R4).
+  const addsTenancy = owned && !member.runtimeDependencies.has("@stackra/tenancy");
   const qualified = tableName(snakeCase(input.module), input.name);
   const table = qualified.slice(qualified.indexOf(".") + 1);
   const folder = `src/modules/${input.module}`;
@@ -70,7 +71,7 @@ export function planModel(
               path: "package.json",
               status: "update" as const,
               previous: member.manifest,
-              content: addDependency(member.manifest, "@stackra/tenancy", member.stackraSpec),
+              content: addDependency(member.manifest, "@stackra/tenancy", "catalog:stackra"),
             },
           ]
         : []),
