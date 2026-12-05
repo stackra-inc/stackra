@@ -61,7 +61,9 @@ export async function generateBrand(
   const missing = [...new Set(outputs.flatMap((output) => missingSources(input, output)))];
   if (missing.length > 0) throw new InvalidBrandKitError(missing.map((path) => `missing ${path}`));
   const files: GeneratedFile[] = [];
-  for (const output of new Set(outputs)) files.push(...(await GENERATORS[output](input, render)));
+  // Each generator sees the run's outputs (the web manifest lists the maskable icons only when they are made).
+  const run = { ...input, outputs: [...new Set(outputs)] };
+  for (const output of run.outputs) files.push(...(await GENERATORS[output](run, render)));
   // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022
   return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }

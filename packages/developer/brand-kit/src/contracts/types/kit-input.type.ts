@@ -8,6 +8,7 @@
  */
 import type { Theme } from "@stackra/tokens/contracts";
 
+import type { BrandOutput } from "#contracts/enums/brand-output.enum";
 import type { BrandKit } from "#contracts/types/brand-kit.type";
 import type { StoreCaptionSet } from "#contracts/types/store-caption-set.type";
 
@@ -43,4 +44,7 @@ export interface KitInput {
   /** The Android adaptive icon's background colour (`#RRGGBB`); an app asset kit run sets it from `colors.brand`.
    *  Default: the theme's light `background`. */
   readonly iconBackground?: string;
+
+  /** The outputs of the run in progress; `generateBrand` sets it, so the web manifest lists only icons the run makes. */
+  readonly outputs?: readonly BrandOutput[];
 }

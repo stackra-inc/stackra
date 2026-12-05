@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: `generateWebManifest`, the `web_manifest` output: `web/manifest.webmanifest` (`id`, name and short name
- *          from `kit.json`, theme and background colours from the theme) and the icons it lists. When the kit has a
- *          maskable source (an app run always composes one) the manifest also lists the `maskable_icon` output's
- *          maskable and monochrome icons, each with its own `purpose` (web.dev: never `any maskable`).
+ *          from `kit.json`, theme and background colours from the theme) and the icons it lists. When the same run
+ *          makes the `maskable_icon` output (every app run with the web family does), the manifest also lists its
+ *          maskable and monochrome icons, each with its own `purpose` (web.dev: never `any maskable`); otherwise it
+ *          lists only icons it made.
  * Boundary: pure apart from the renderer port. The manifest's `lang` is English; per-locale manifests are not made.
  * Runtime: isomorphic
  * Governing contract: ADR 0441 (as amended: web manifest).
@@ -14,10 +15,10 @@ import type { KitInput } from "#contracts/types/kit-input.type";
 import type { SvgRenderer } from "#contracts/types/svg-renderer.type";
 import { BRAND_SIZES } from "#core/constants/brand-sizes.constant";
 import { KIT_SOURCES } from "#core/constants/kit-sources.constant";
+import { sourceSvg } from "#core/functions/source-svg.function";
 
 /** The file name of a manifest icon, which sits beside the manifest. */
 const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-import { sourceSvg } from "#core/functions/source-svg.function";
 
 /**
  * The web manifest and its icons.
@@ -34,7 +35,7 @@ export async function generateWebManifest(
   for (const { path, size } of BRAND_SIZES.web)
     out.push({ path, output: BrandOutput.WebManifest, bytes: await render(icon, size) });
   const { maskable, monochrome, size } = BRAND_SIZES.maskable;
-  const extra = input.sources.has(KIT_SOURCES.maskable)
+  const extra = input.outputs?.includes(BrandOutput.MaskableIcon)
     ? [
         {
           src: fileName(maskable),

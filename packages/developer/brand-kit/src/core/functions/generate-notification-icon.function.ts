@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `generateNotificationIcon`, the `notification_icon` output: Android's notification icon (96 x 96, the
- *          adaptive monochrome layer, else the foreground, as an all-white silhouette on transparent, which Android
+ *          monochrome source, else the adaptive layers, as an all-white silhouette on transparent, which Android
  *          requires) and `notification-icon.json` with the tint colour Expo's notifications plugin takes (the icon
  *          background, else the theme's accent).
  * Boundary: pure apart from the renderer port.
@@ -29,7 +29,13 @@ export async function generateNotificationIcon(
   render: SvgRenderer,
 ): Promise<GeneratedFile[]> {
   const { path, settings, size } = BRAND_SIZES.notification;
-  const layer = sourceSvg(input, KIT_SOURCES.adaptiveMonochrome, KIT_SOURCES.adaptiveForeground);
+  // An app run composes `monochrome` at `padding.monochrome` (0.83, the status bar's 20 of 24 dp).
+  const layer = sourceSvg(
+    input,
+    KIT_SOURCES.monochrome,
+    KIT_SOURCES.adaptiveMonochrome,
+    KIT_SOURCES.adaptiveForeground,
+  );
   const icon = composeSquare({ size, art: layer, share: 1, silhouette: ASSET_DEFAULTS.monochrome });
   const tint = { color: input.iconBackground ?? input.theme.colors.accent.hexLight };
   return [

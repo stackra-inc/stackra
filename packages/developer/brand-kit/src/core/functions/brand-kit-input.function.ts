@@ -77,7 +77,16 @@ export function brandKitInput(
       composeSquare({ size: ICON, art: mark, share: padding.adaptive, background: colors.brand }),
     );
   }
-  if (mono !== undefined)
+  if (mono !== undefined) {
+    put(
+      KIT_SOURCES.monochrome,
+      composeSquare({
+        size: ICON,
+        art: mono,
+        share: padding.monochrome,
+        silhouette: ASSET_DEFAULTS.monochrome,
+      }),
+    );
     put(
       KIT_SOURCES.adaptiveMonochrome,
       composeSquare({
@@ -87,6 +96,7 @@ export function brandKitInput(
         silhouette: ASSET_DEFAULTS.monochrome,
       }),
     );
+  }
   if (splash !== undefined) {
     const art = composeSquare({ size: ICON, art: splash, share: padding.splash });
     put(KIT_SOURCES.splashLight, art);

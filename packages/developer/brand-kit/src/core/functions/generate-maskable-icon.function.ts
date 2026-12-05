@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `generateMaskableIcon`, the `maskable_icon` output: the web manifest's maskable icon (the kit's
  *          `maskable.svg`, else the app icon, which is full bleed) and its monochrome icon (the adaptive monochrome
- *          layer, else the foreground, as a white silhouette: browsers read only its alpha), both 512 x 512.
+ *          source, else the adaptive monochrome layer, else the foreground, as a white silhouette: browsers read only
+ *          its alpha), both 512 x 512.
  * Boundary: pure apart from the renderer port.
  * Runtime: node
  * Governing contract: ADR 0441 (as amended: the app asset kit); web.dev maskable icons; MDN manifest icons.
@@ -29,8 +30,13 @@ export async function generateMaskableIcon(
 ): Promise<GeneratedFile[]> {
   const { maskable, monochrome, size } = BRAND_SIZES.maskable;
   const full = sourceSvg(input, KIT_SOURCES.maskable, KIT_SOURCES.appIconLight);
-  const layer = sourceSvg(input, KIT_SOURCES.adaptiveMonochrome, KIT_SOURCES.adaptiveForeground);
-  // The layer is already padded inside its 108 dp canvas, so it fills the whole square here.
+  const layer = sourceSvg(
+    input,
+    KIT_SOURCES.monochrome,
+    KIT_SOURCES.adaptiveMonochrome,
+    KIT_SOURCES.adaptiveForeground,
+  );
+  // The source is already padded (an app run composes `monochrome` at `padding.monochrome`), so it fills the square.
   const mono = composeSquare({ size, art: layer, share: 1, silhouette: ASSET_DEFAULTS.monochrome });
   return [
     { path: maskable, output: BrandOutput.MaskableIcon, bytes: await render(full, size) },

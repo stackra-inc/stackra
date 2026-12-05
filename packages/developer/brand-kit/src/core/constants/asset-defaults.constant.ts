@@ -30,8 +30,10 @@ export const ASSET_DEFAULTS = Object.freeze({
   storeDir: "assets/store",
   /** Splash and manifest background when `colors.background` is left out (the Stackra tile backgrounds). */
   background: { light: "#F5F6F3", dark: "#0B0D0F" },
-  /** Mark size as a share of the canvas: app icons; adaptive, maskable and monochrome icons; the splash image. */
-  padding: { appIcon: 0.6, adaptive: 0.55, splash: 0.4 },
+  /** Mark size as a share of the canvas: app icons; adaptive and maskable icons (inside 66 of 108 dp and the 40 %
+   *  circle); the notification and monochrome web icons (Android draws status icons about 20 of 24 dp, 0.83); the
+   *  splash image. */
+  padding: { appIcon: 0.6, adaptive: 0.55, monochrome: 0.83, splash: 0.4 },
   /** The silhouette colour of monochrome slots: Android and the web read only their alpha, and Android's
    *  notification icon must be white. */
   monochrome: "#FFFFFF",

@@ -27,6 +27,9 @@ export const KIT_SOURCES = Object.freeze({
   splashDark: "logos/splash/splash-dark.svg",
   /** The maskable web icon: full-bleed, art inside the central circle of radius 40 % (falls back to the app icon). */
   maskable: "logos/app-icon/maskable.svg",
+  /** The one-colour mark as a white silhouette filling most of its square, for the notification and monochrome web
+   *  icons (falls back to the adaptive monochrome layer, then the foreground). */
+  monochrome: "logos/app-icon/monochrome.svg",
   /** The horizontal logo for light backgrounds (email logo, README banner, social image). */
   logoLight: "logos/logo/logo-light.svg",
   /** The horizontal logo for dark backgrounds (falls back to the light one). */

@@ -55,8 +55,9 @@ export interface BrandDeclaration {
   readonly colors: {
     /** The icon background and the Android adaptive background; opaque. */
     readonly brand: string;
-    /** The mark's colour on `brand`, and the monochrome fill; at least 3:1 against `brand`. */
-    readonly onBrand: string;
+    /** The mark's colour on `brand`, checked for at least 3:1 against it. Optional and informative: no slot is filled
+     *  with it (monochrome slots are white, as Android's notification icon must be). */
+    readonly onBrand?: string;
     /** Splash and manifest background, light and dark. Default: Stackra's `#F5F6F3` and `#0B0D0F`. */
     readonly background?: { readonly light: string; readonly dark: string };
     /** The browser toolbar colour (manifest `theme_color`). Default: `brand`. */
@@ -79,8 +80,10 @@ export interface BrandDeclaration {
   readonly padding?: {
     /** App icons. Default 0.6. */
     readonly appIcon?: number;
-    /** Android adaptive, maskable and monochrome icons (inside their safe zones). Default 0.55. */
+    /** Android adaptive and maskable icons (inside their safe zones), at most 0.56. Default 0.55. */
     readonly adaptive?: number;
+    /** The notification and monochrome web icons. Default 0.83. */
+    readonly monochrome?: number;
     /** The splash image. Default 0.4. */
     readonly splash?: number;
   };

@@ -46,7 +46,7 @@ export const BRAND_YAML_SCHEMA = z
     logo: z.strictObject({ light: FILE, dark: FILE.optional() }).optional(),
     colors: z.strictObject({
       brand: COLOR,
-      onBrand: COLOR,
+      onBrand: COLOR.optional(),
       background: z.strictObject({ light: COLOR, dark: COLOR }).optional(),
       theme: COLOR.optional(),
     }),
@@ -61,7 +61,9 @@ export const BRAND_YAML_SCHEMA = z
     padding: z
       .strictObject({
         appIcon: SHARE.optional(),
-        adaptive: SHARE.optional(),
+        // At most 0.56: a square mark wider than that leaves the maskable 40 % circle (and near 0.61, Android's 66 dp).
+        adaptive: z.number().min(0.1).max(0.56).optional(),
+        monochrome: SHARE.optional(),
         splash: SHARE.optional(),
       })
       .optional(),
@@ -73,7 +75,8 @@ export const BRAND_YAML_SCHEMA = z
   .refine(
     (value) =>
       !HEX.test(value.colors?.brand ?? "") ||
-      !HEX.test(value.colors?.onBrand ?? "") ||
+      value.colors?.onBrand === undefined ||
+      !HEX.test(value.colors.onBrand) ||
       contrastRatio(value.colors.brand, value.colors.onBrand) >= 3,
     {
       path: ["colors", "onBrand"],
