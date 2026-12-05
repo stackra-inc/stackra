@@ -10,6 +10,11 @@
 
 /** The parts of a tick. */
 export interface TickOptions {
-  /** Whether the tick evaluates the crons of actions; `true` when absent. */
-  readonly crons?: boolean;
+  /**
+   * Which crons of actions the tick evaluates: all registered ones (`true`, the default), none (`false`), or only the
+   * keys listed. A member's in-process tick lists its own cron keys: one process can host several members, each with
+   * its own store and lock, and the action registry is process-wide, so ticking all of them from every member would
+   * push each cron once per member (re-review R-H1).
+   */
+  readonly crons?: boolean | readonly string[];
 }
