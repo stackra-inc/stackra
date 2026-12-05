@@ -73,6 +73,14 @@ export const COMPOSE_DEPLOY = Object.freeze({
    * make no role.
    */
   systemAccessRole: "stackra_system_access",
+  /**
+   * The oldest Postgres major the Compose target runs on: from 16, a role can be granted `SET` without `ADMIN` or
+   * inheritance, which the system-access grant relies on (R3b-L1). `up` refuses an older image tag, and the roles SQL
+   * refuses an older server (`server_version_num` below `postgresMinimumVersionNum`).
+   */
+  postgresMinimumMajor: 16,
+  /** `postgresMinimumMajor` as `server_version_num` writes it. */
+  postgresMinimumVersionNum: 160_000,
   /** The secret names Runway needs for the database, beside the ones the members declare. */
   databaseSecrets: Object.freeze({
     /** The Postgres superuser's password: only the `postgres` and `roles` services see it. */
