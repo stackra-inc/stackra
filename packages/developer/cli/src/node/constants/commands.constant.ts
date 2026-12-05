@@ -59,6 +59,7 @@ import { DoctorCommand } from "#node/commands/doctor.command";
 import { DuplicateExportsCommand } from "#node/commands/duplicate-exports.command";
 import { DuplicationCommand } from "#node/commands/duplication.command";
 import { LsCommand } from "#node/commands/ls.command";
+import { MakeCommand } from "#node/commands/make.command";
 import { McpSyncCommand } from "#node/commands/mcp-sync.command";
 import { MobileOnboardCommand } from "#node/commands/mobile-onboard.command";
 import { OpsBootstrapOperatorCommand } from "#node/commands/ops-bootstrap-operator.command";
@@ -85,6 +86,7 @@ import type { CliCommands } from "#node/types/cli-commands.type";
 export const COMMANDS: CliCommands = [
   CreateCommand,
   NEW_COMMAND,
+  MakeCommand,
   GEN_COMMAND,
   CONSOLE_COMMAND,
   DEV_COMMAND,
