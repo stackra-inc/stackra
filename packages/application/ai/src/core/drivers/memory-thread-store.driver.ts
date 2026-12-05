@@ -14,7 +14,7 @@ import { ThreadStore } from "#contracts/ports/thread-store.port";
 import type { ThreadEntry } from "#contracts/types/thread-entry.type";
 import type { AssistantEnvelope } from "#contracts/wire/assistant-envelope.type";
 
-/** How many messages a thread keeps when the caller names no window. */
+/** How many messages a thread keeps. */
 const DEFAULT_WINDOW = 2000;
 
 /** One thread's log. */
@@ -30,26 +30,15 @@ interface Log {
  * Keeps each thread's recent envelope messages in memory.
  *
  * @example
- * const threads = new MemoryThreadStoreDriver(500);
+ * const threads = new MemoryThreadStoreDriver();
  * const { seq } = await threads.append("cnv_1", { type: "state", state });
  */
 export class MemoryThreadStoreDriver extends Driver(ThreadStore) {
-  /** The most messages one thread keeps. */
-  private readonly window: number;
+  /** The most messages one thread keeps; a subclass may narrow it. */
+  protected readonly window: number = DEFAULT_WINDOW;
 
   /** The logs by thread id. */
   private readonly logs = new Map<string, Log>();
-
-  /**
-   * @param window - the most messages one thread keeps (2,000 when absent).
-   * @throws RangeError when `window` is not a positive integer.
-   */
-  constructor(window: number = DEFAULT_WINDOW) {
-    super();
-    if (!Number.isInteger(window) || window < 1)
-      throw new RangeError("MemoryThreadStoreDriver: window must be a positive integer");
-    this.window = window;
-  }
 
   /** Implements `ThreadStore.append`, documented there. */
   async append(threadId: string, entry: ThreadEntry): Promise<AssistantEnvelope> {

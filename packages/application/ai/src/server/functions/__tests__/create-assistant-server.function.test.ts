@@ -28,6 +28,11 @@ const send = (clientId: string, text = "Hi") => ({
 });
 const isState = (frame: { type: string }) => frame.type === "state";
 
+/** A thread store that keeps two messages per thread. */
+class SmallThreadStore extends MemoryThreadStoreDriver {
+  protected override readonly window = 2;
+}
+
 describe("createAssistantServer", () => {
   it("names a new thread, streams a run with seq from 1 and ends it with a state", async () => {
     const { server, conversations } = await serverOf([streamedText("Hello there")]);
@@ -82,7 +87,7 @@ describe("createAssistantServer", () => {
 
   it("closes with 4410 when the seq is older than what the thread keeps", async () => {
     const { server } = await serverOf([streamedText("One")], {
-      threads: new MemoryThreadStoreDriver(2),
+      threads: new SmallThreadStore(),
     });
     const { socket, send: write } = cookieSocket(server);
     await write(hello);

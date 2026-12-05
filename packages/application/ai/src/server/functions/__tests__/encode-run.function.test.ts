@@ -3,7 +3,7 @@
  * Purpose: unit tests of the envelope encoder and its helpers: `encodeRun` passes chunks through the steps in order,
  *          drops what the wire refuses and adds each step's closing chunks; `askLimitStep` keeps the `ask_user` limits;
  *          `createThreadHub` stores then broadcasts in `seq` order; `historyOf` builds the turns; `replyChunks` frames
- *          a settled answer; `OfferedToolDispatcher` offers and runs only allowed tools.
+ *          a settled answer; `OfferedToolDispatcherDriver` offers and runs only allowed tools.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 10, 11, 12 and 28).
@@ -12,7 +12,7 @@ import { describe, expect, it } from "@stackra/testing";
 import type { UIMessageChunk } from "ai";
 
 import { MemoryThreadStoreDriver } from "#core/drivers/memory-thread-store.driver";
-import { OfferedToolDispatcher } from "#server/drivers/offered-tool-dispatcher.driver";
+import { OfferedToolDispatcherDriver } from "#server/drivers/offered-tool-dispatcher.driver";
 import { askLimitStep } from "#server/functions/ask-limit-step.function";
 import { createThreadHub } from "#server/functions/create-thread-hub.function";
 import { encodeRun } from "#server/functions/encode-run.function";
@@ -117,16 +117,16 @@ describe(replyChunks, () => {
   });
 });
 
-describe(OfferedToolDispatcher, () => {
+describe(OfferedToolDispatcherDriver, () => {
   it("offers and runs only the allowed tools", async () => {
     const inner = new Dispatcher();
     const listing = { actor: HUMAN };
     const call = { actor: HUMAN, runId: "r", toolCallId: "t", idempotencyKey: "r:t" };
-    const allowed = new OfferedToolDispatcher(inner, ["legal.letter.send"]);
+    const allowed = new OfferedToolDispatcherDriver(inner, { allow: ["legal.letter.send"] });
     expect((await allowed.tools([], listing)).map((tool) => tool.action)).toEqual([
       "legal.letter.send@1",
     ]);
-    const none = new OfferedToolDispatcher(inner, []);
+    const none = new OfferedToolDispatcherDriver(inner, { allow: [] });
     expect(await none.tools([], listing)).toEqual([]);
     expect(await none.call(inner.tool, {}, call)).toEqual({
       outcome: "refused",

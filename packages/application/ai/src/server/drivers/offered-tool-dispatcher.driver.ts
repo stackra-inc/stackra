@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `OfferedToolDispatcher`, the assistant's offered-only tools: a `ToolDispatcher` over the host's own that
+ * Purpose: `OfferedToolDispatcherDriver`, the assistant's offered-only tools: a `ToolDispatcher` over the host's own that
  *          lists only the tools whose action key the effective configuration allows (`tools.allow`), and refuses a
  *          call to any other with `tool_not_offered`, so a model that names a tool it was never offered gets nothing.
  * Boundary: a decorator over the bound dispatcher: the action pipeline, permissions and approvals stay the inner
@@ -18,6 +18,7 @@ import type { AgentTool } from "#contracts/types/agent-tool.type";
 import type { ToolCallContext } from "#contracts/types/tool-call-context.type";
 import type { ToolCallResult } from "#contracts/types/tool-call-result.type";
 import type { ToolListing } from "#contracts/types/tool-listing.type";
+import type { OfferedToolsOptions } from "#server/types/offered-tools-options.type";
 
 /** An action key without its `@<version>` suffix. */
 const bare = (action: string): string => action.replace(/@\d+$/, "");
@@ -26,10 +27,10 @@ const bare = (action: string): string => action.replace(/@\d+$/, "");
  * Offers only the allowed tools.
  *
  * @example
- * const dispatcher = new OfferedToolDispatcher(pipelineDispatcher, config.server.tools.allow);
+ * const dispatcher = new OfferedToolDispatcherDriver(pipelineDispatcher, { allow: config.server.tools.allow });
  * const runtime = new AgentRuntime(conversations, runs, dispatcher, models, ...);
  */
-export class OfferedToolDispatcher extends Driver(ToolDispatcher) {
+export class OfferedToolDispatcherDriver extends Driver(ToolDispatcher) {
   /** The host's dispatcher. */
   private readonly inner: ToolDispatcher;
 
@@ -38,12 +39,12 @@ export class OfferedToolDispatcher extends Driver(ToolDispatcher) {
 
   /**
    * @param inner - the host's dispatcher (the action pipeline).
-   * @param allow - the action keys the configuration allows (`tools.allow`).
+   * @param options - the action keys the configuration allows (`tools.allow`).
    */
-  constructor(inner: ToolDispatcher, allow: readonly string[]) {
+  constructor(inner: ToolDispatcher, options: OfferedToolsOptions) {
     super();
     this.inner = inner;
-    this.allowed = new Set(allow.map(bare));
+    this.allowed = new Set(options.allow.map(bare));
   }
 
   /** Implements `ToolDispatcher.tools`: the inner listing, narrowed to the allowed keys. */
