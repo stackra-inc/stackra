@@ -93,13 +93,6 @@ function fakeWebSpeech(
   const made: Record<string, unknown>[] = [];
   const engine = function Recognition(this: Record<string, unknown>) {
     const listeners = new Map<string, (event: unknown) => void>();
-    let local = false;
-    Object.defineProperty(this, "processLocally", {
-      get: () => local,
-      set: (value: boolean) => {
-        if (honoursLocal) local = value;
-      },
-    });
     Object.assign(this, {
       lang: "",
       interimResults: false,
@@ -127,6 +120,9 @@ function fakeWebSpeech(
       abort: () => listeners.get("end")?.({}),
     });
   };
+  // A browser that knows `processLocally` defines it on the prototype; one that does not, would only grow an expando.
+  if (honoursLocal)
+    Object.defineProperty(engine.prototype, "processLocally", { value: false, writable: true });
   Object.assign(engine, {
     available: async (options: { langs: readonly string[]; processLocally: boolean }) =>
       options.processLocally && options.langs[0] === installed ? "available" : "unavailable",
@@ -162,11 +158,9 @@ describe("createWebSpeechDictation", () => {
     await expect(collect(dictation?.start({ locale: "en-US", signal }) ?? [])).rejects.toThrow(
       "locale_not_on_device",
     );
+    // a browser whose recogniser does not know `processLocally` gives no adapter (re-review R-L4)
     const ignoring = fakeWebSpeech("ar-EG", [], false);
-    const loose = await createWebSpeechDictation(ignoring.Recognition, "ar-EG");
-    await expect(collect(loose?.start({ locale: "ar-EG", signal }) ?? [])).rejects.toThrow(
-      "on_device_not_honoured",
-    );
+    expect(await createWebSpeechDictation(ignoring.Recognition, "ar-EG")).toBeUndefined();
     expect([...made, ...ignoring.made]).toEqual([]);
   });
 

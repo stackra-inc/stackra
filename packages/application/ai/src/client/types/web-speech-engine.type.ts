@@ -15,6 +15,8 @@ export interface WebSpeechEngine {
     readonly langs: readonly string[];
     readonly processLocally: boolean;
   }) => Promise<string>;
+  /** The recogniser's prototype: a browser that supports local processing defines `processLocally` on it. */
+  readonly prototype: object;
   /** Builds one recognition session. */
   new (): {
     lang: string;
