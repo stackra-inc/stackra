@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `SCHEDULER_CONFIG_SCHEMA`, the zod schema this package ships for `SchedulerConfig` (exported as
  *          `SchedulerConfig$`): which driver stores the schedules, how far back a tick catches up missed runs (one
- *          minute to one day), and the missed-run policy a schedule takes when it names none.
+ *          minute to one day), the missed-run policy a schedule takes when it names none, and the member namespace
+ *          (`STACKRA_SCHEDULER_NAMESPACE`, a lower-case key or empty).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults and a host's generated `SchedulerConfig$` can `.extend` it. The defaults equal
  *           `SchedulerOptions`' initializers (tested). No credential: the Postgres driver uses the service's own
@@ -41,4 +42,8 @@ export const SCHEDULER_CONFIG_SCHEMA = z.object({
     .custom<Duration>(isWindow, { message: "catchUpWindow is a Duration from 1m to 1d" })
     .default(Duration.hours(1)),
   misfire: z.enum(Enum.values(Misfire) as [Misfire, ...Misfire[]]).default(Misfire.CatchUp),
+  namespace: z
+    .string()
+    .regex(/^(?:[a-z][a-z0-9-]*)?$/)
+    .default(""),
 });

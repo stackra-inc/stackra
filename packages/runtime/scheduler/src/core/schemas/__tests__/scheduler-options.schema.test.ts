@@ -25,6 +25,7 @@ describe("SchedulerOptions", () => {
       driver: "postgres",
       catchUpWindow: "PT1H",
       misfire: "catch_up",
+      namespace: "",
     });
   });
 
