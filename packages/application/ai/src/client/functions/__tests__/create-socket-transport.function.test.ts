@@ -1,0 +1,249 @@
+/**
+ * Stackra file contract:
+ * Purpose: fake-socket tests of `createSocketTransport` (ADR 0538 Enforcement of 1.7): `hello` on open; delivery in
+ *          `seq` order; a replay after a drop resumes after the last `seq` and shows no duplicate; a gap resumes at
+ *          once; backoff doubles and stays under its cap; a refusal close is never retried; a write while not open is
+ *          refused and never sent later; the heartbeat pings and drops a silent socket; and the online report takes
+ *          the transport offline and back.
+ * Boundary: test only; a fake WebSocket and fake timers, no network.
+ * Runtime: node (vitest)
+ * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 12 and 13, and the Enforcement of 1.7).
+ */
+import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
+import { vi } from "vitest";
+
+import { createSocketTransport } from "#client/functions/create-socket-transport.function";
+import type { Connectivity } from "#client/types/connectivity.type";
+import type { SocketLike } from "#client/types/socket-like.type";
+import type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
+
+/** A fake WebSocket the test drives by hand. */
+class FakeSocket implements SocketLike {
+  static all: FakeSocket[] = [];
+
+  readonly listeners = new Map<string, ((event: { data?: unknown; code?: number }) => void)[]>();
+
+  readonly addEventListener = (
+    type: string,
+    listener: (event: { data?: unknown; code?: number }) => void,
+  ): void => {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  };
+
+  readonly send = (data: string): void => {
+    this.sent.push(JSON.parse(data));
+  };
+
+  readonly close = (code = 1000): void => {
+    this.closedWith = code;
+    this.readyState = 3;
+  };
+
+  readyState = 0;
+
+  sent: unknown[] = [];
+
+  closedWith: number | undefined;
+
+  constructor(readonly url: string) {
+    FakeSocket.all.push(this);
+  }
+
+  /** Tells the listeners of `type`. */
+  emit(type: string, event: { data?: unknown; code?: number } = {}): void {
+    for (const listener of this.listeners.get(type) ?? []) listener(event);
+  }
+
+  /** The server accepts the socket. */
+  open(): void {
+    this.readyState = 1;
+    this.emit("open");
+  }
+
+  /** The server sends one message (or raw text). */
+  push(message: unknown): void {
+    this.emit("message", { data: typeof message === "string" ? message : JSON.stringify(message) });
+  }
+
+  /** The connection ends with `code`. */
+  drop(code: number): void {
+    this.readyState = 3;
+    this.emit("close", { code });
+  }
+}
+
+/** A report that goes nowhere, until the transport subscribes. */
+const noReport = (_online: boolean): void => undefined;
+
+/** The latest fake socket. */
+const latest = (): FakeSocket => FakeSocket.all.at(-1) as FakeSocket;
+
+/** A text chunk with its `seq`. */
+const chunk = (seq: number): unknown => ({
+  type: "chunk",
+  seq,
+  runId: "run_1",
+  chunk: { type: "text-delta", id: "t", delta: `#${seq}` },
+});
+
+/** A transport, its fake socket class and the messages it delivered. */
+function setup(connectivity?: Connectivity) {
+  const transport = createSocketTransport({
+    url: "wss://app.test/assistant",
+    WebSocket: FakeSocket,
+    connectivity,
+    random: () => 1,
+  });
+  const delivered: AssistantServerMessage[] = [];
+  transport.subscribe((message) => delivered.push(message));
+  transport.connect({ threadId: "thr_1" });
+  return { transport, delivered };
+}
+
+/** The `seq` of each delivered sequenced message. */
+const seqs = (delivered: readonly AssistantServerMessage[]): number[] =>
+  delivered.flatMap((message) => ("seq" in message ? [message.seq] : []));
+
+beforeEach(() => {
+  FakeSocket.all = [];
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("createSocketTransport", () => {
+  it("sends hello on open and delivers valid messages only", () => {
+    const { transport, delivered } = setup();
+    expect(transport.status).toBe("connecting");
+    latest().open();
+    expect(transport.status).toBe("open");
+    expect(latest().sent).toEqual([{ type: "hello", threadId: "thr_1" }]);
+    latest().push(chunk(1));
+    latest().push("not json");
+    latest().push({
+      type: "chunk",
+      seq: 2,
+      runId: "run_1",
+      chunk: { type: "data-tamo-table", data: {} },
+    });
+    expect(seqs(delivered)).toEqual([1]);
+  });
+
+  it("replays after the last seq on reconnect, with no duplicate", () => {
+    const { transport, delivered } = setup();
+    latest().open();
+    latest().push(chunk(1));
+    latest().push(chunk(2));
+    latest().drop(1006);
+    expect(transport.status).toBe("reconnecting");
+    vi.advanceTimersByTime(625);
+    expect(FakeSocket.all).toHaveLength(2);
+    latest().open();
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_1", after: 2 });
+    latest().push(chunk(1));
+    latest().push(chunk(2));
+    latest().push(chunk(3));
+    expect(seqs(delivered)).toEqual([1, 2, 3]);
+    expect(transport.lastSeq).toBe(3);
+  });
+
+  it("heals a gap by resuming after the last applied seq at once", () => {
+    const { delivered } = setup();
+    latest().open();
+    latest().push(chunk(1));
+    latest().push(chunk(3));
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(FakeSocket.all[0]?.closedWith).toBe(4000);
+    latest().open();
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_1", after: 1 });
+    latest().push(chunk(2));
+    latest().push(chunk(3));
+    expect(seqs(delivered)).toEqual([1, 2, 3]);
+  });
+
+  it("backs off by doubling, and never past its cap", () => {
+    setup();
+    const delays: number[] = [];
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const before = FakeSocket.all.length;
+      latest().drop(1006);
+      let waited = 0;
+      while (FakeSocket.all.length === before) {
+        vi.advanceTimersByTime(100);
+        waited += 100;
+      }
+      delays.push(waited);
+    }
+    expect(delays.slice(0, 4)).toEqual([700, 1300, 2500, 5000]);
+    expect(Math.max(...delays)).toBeLessThanOrEqual(37_500);
+    expect(delays.at(-1)).toBe(37_500);
+  });
+
+  it("never retries after a refusal close, and keeps the refusal", () => {
+    const { transport, delivered } = setup();
+    latest().open();
+    latest().push({ type: "refused", code: "unauthenticated" });
+    latest().drop(4401);
+    vi.advanceTimersByTime(120_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(transport.status).toBe("closed");
+    expect(transport.refusal).toBe("unauthenticated");
+    expect(delivered.at(-1)).toEqual({ type: "refused", code: "unauthenticated" });
+  });
+
+  it("refuses a write while not open, and never sends it later", () => {
+    const { transport } = setup();
+    expect(transport.send({ type: "stop" })).toBe(false);
+    latest().open();
+    latest().drop(1006);
+    expect(transport.send({ type: "decide", token: "apr_1", decision: "approve" })).toBe(false);
+    vi.advanceTimersByTime(625);
+    latest().open();
+    expect(latest().sent).toEqual([{ type: "hello", threadId: "thr_1" }]);
+    expect(transport.send({ type: "stop" })).toBe(true);
+    expect(latest().sent.at(-1)).toEqual({ type: "stop" });
+    expect(() => transport.send({ type: "decide", token: "apr_1", decision: "change" })).toThrow(
+      TypeError,
+    );
+  });
+
+  it("pings every 15 seconds and drops a socket silent for 50", () => {
+    setup();
+    latest().open();
+    vi.advanceTimersByTime(15_000);
+    expect(latest().sent.at(-1)).toEqual({ type: "ping" });
+    vi.advanceTimersByTime(45_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    expect(FakeSocket.all[0]?.closedWith).toBe(4000);
+  });
+
+  it("goes offline on the host's report and reconnects when it is back", () => {
+    let report: (online: boolean) => void = noReport;
+    const { transport } = setup({
+      subscribe: (listener) => {
+        report = listener;
+        return () => undefined;
+      },
+    });
+    latest().open();
+    report(false);
+    expect(transport.status).toBe("offline");
+    expect(transport.send({ type: "stop" })).toBe(false);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+    report(true);
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("closes for good", () => {
+    const { transport } = setup();
+    latest().open();
+    transport.close();
+    expect(transport.status).toBe("closed");
+    expect(FakeSocket.all[0]?.closedWith).toBe(1000);
+    vi.advanceTimersByTime(60_000);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+});
