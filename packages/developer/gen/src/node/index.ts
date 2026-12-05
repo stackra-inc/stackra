@@ -5,7 +5,9 @@
  *          (`writeRepoGraph`, `mergeSystemGraphs`, ADR 0452), and the class-component compiler with its Vite plugin
  *          (`classComponents()`, which the generated Vite config imports), until `stackra gen` writes the entry
  *          barrels (STA-339). The experimental runtime folder's writer and watcher (`experimental…RuntimeFolder`,
- *          STA-3269) are exported for the `.stackra/runtime` spike only; no default gen run or CLI command calls them.
+ *          STA-3269) are exported for the `.stackra/runtime` spike only, and the build folder's exporter
+ *          (`experimentalExportBuildFolder`, STA-3273) for Runway's Compose target; no default gen run or CLI command
+ *          calls them.
  * Boundary: names each re-export and declares nothing. Node only: it reads files and opens TypeScript.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 15 and 26); ADR 0305 (rules 38 to 40); registry v3.1 A14 (gen ships the
@@ -17,6 +19,7 @@ export { compileClassComponents } from "#node/functions/compile-class-components
 export { experimentalAssembleRuntimeFolder } from "#node/functions/assemble-runtime-folder.function";
 export { checkMigrationDrift } from "#node/functions/check-migration-drift.function";
 export { compileMigrations } from "#node/functions/compile-migrations.function";
+export { experimentalExportBuildFolder } from "#node/functions/export-build-folder.function";
 export { discoverMember } from "#node/functions/discover-member.function";
 export { generateDocsSite } from "#node/functions/generate-docs-site.function";
 export { generate } from "#node/functions/generate.function";
@@ -28,6 +31,8 @@ export { readServiceManifests } from "#node/functions/read-service-manifests.fun
 export { experimentalWatchRuntimeFolder } from "#node/functions/watch-runtime-folder.function";
 export { watchDocsSite } from "#node/functions/watch-docs-site.function";
 export { writeRepoGraph } from "#node/functions/write-repo-graph.function";
+export type { BuildFolderFacts } from "#core/types/build-folder-facts.type";
+export type { BuildExport } from "#node/types/build-export.type";
 export type { ClassComponentsPlugin } from "#node/types/class-components-plugin.type";
 export type { DocsMember } from "#node/types/docs-member.type";
 export type { GenerateResult } from "#node/types/generate-result.type";
