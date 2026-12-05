@@ -74,5 +74,16 @@
     "guide_start": "Mostrami",
     "chart": "Grafico",
     "opens": "apre {host}"
+  },
+  "attachment": {
+    "disabled": "Gli allegati sono disattivati qui.",
+    "empty": "Questo file è vuoto.",
+    "kind_not_allowed": "Questo tipo di file non si può allegare.",
+    "too_large": "Questo file è troppo grande da allegare.",
+    "too_many": "Hai raggiunto il numero massimo di file allegabili.",
+    "content_mismatch": "Questo file non è ciò che il suo tipo dichiara, quindi non si può allegare.",
+    "image_too_large": "Questa immagine ha troppi pixel per essere allegata.",
+    "image_unreadable": "Impossibile leggere questa immagine.",
+    "conversion_failed": "Impossibile leggere questo documento. Prova con un PDF."
   }
 }

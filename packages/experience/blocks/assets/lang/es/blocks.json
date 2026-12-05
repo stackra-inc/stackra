@@ -74,5 +74,16 @@
     "guide_start": "Muéstrame",
     "chart": "Gráfico",
     "opens": "abre {host}"
+  },
+  "attachment": {
+    "disabled": "Los adjuntos están desactivados aquí.",
+    "empty": "Este archivo está vacío.",
+    "kind_not_allowed": "No se puede adjuntar este tipo de archivo.",
+    "too_large": "Este archivo es demasiado grande para adjuntarlo.",
+    "too_many": "Has llegado al máximo de archivos que puedes adjuntar.",
+    "content_mismatch": "Este archivo no es lo que indica su tipo, así que no se puede adjuntar.",
+    "image_too_large": "Esta imagen tiene demasiados píxeles para adjuntarla.",
+    "image_unreadable": "No se puede leer esta imagen.",
+    "conversion_failed": "No se pudo leer este documento. Prueba con un PDF."
   }
 }

@@ -66,6 +66,17 @@ export const BLOCKS_KEYS = keys({
       "answer_done",
       "dictation_device_only",
     ],
+    attachment: [
+      "disabled",
+      "empty",
+      "kind_not_allowed",
+      "too_large",
+      "too_many",
+      "content_mismatch",
+      "image_too_large",
+      "image_unreadable",
+      "conversion_failed",
+    ],
     answer: [
       "change_up",
       "change_down",

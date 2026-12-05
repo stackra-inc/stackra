@@ -113,3 +113,15 @@ describe("servedHeadersOf", () => {
       });
   });
 });
+
+describe("imageSizeOf, GIF frames (re-review R-L6)", () => {
+  it("counts a frame that declares more than the logical screen", () => {
+    const head = new Uint8Array(13 + 10 + 1 + 2 + 1);
+    head.set([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 10, 0, 10, 0, 0x00, 0, 0]);
+    // an image descriptor at 13: left 0, top 0, 30,000 by 30,000, no local colour table
+    head.set([0x2c, 0, 0, 0, 0, 0x30, 0x75, 0x30, 0x75, 0x00], 13);
+    head.set([0x02, 0x01, 0x00, 0x00], 23);
+    expect(imageSizeOf(head)).toEqual({ width: 30_000, height: 30_000 });
+    expect(checkImagePixels(head)).toEqual({ ok: false, reason: "image_too_large" });
+  });
+});

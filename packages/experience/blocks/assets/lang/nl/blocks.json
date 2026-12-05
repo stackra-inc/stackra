@@ -74,5 +74,16 @@
     "guide_start": "Laat zien",
     "chart": "Grafiek",
     "opens": "opent {host}"
+  },
+  "attachment": {
+    "disabled": "Bijlagen staan hier uit.",
+    "empty": "Dit bestand is leeg.",
+    "kind_not_allowed": "Dit soort bestand kan niet worden bijgevoegd.",
+    "too_large": "Dit bestand is te groot om bij te voegen.",
+    "too_many": "Je hebt het maximale aantal bijlagen bereikt.",
+    "content_mismatch": "Dit bestand is niet wat het type zegt en kan niet worden bijgevoegd.",
+    "image_too_large": "Deze afbeelding heeft te veel pixels om bij te voegen.",
+    "image_unreadable": "Deze afbeelding kan niet worden gelezen.",
+    "conversion_failed": "Dit document kon niet worden gelezen. Probeer een pdf."
   }
 }

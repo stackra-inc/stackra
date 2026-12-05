@@ -7,7 +7,9 @@
  * Boundary: the client is never trusted: every check runs on the bytes the server received. Nothing is stored until
  *           every check and the conversion have passed, so a refused file or a failed conversion leaves no orphan. A
  *           conversion that throws or runs past `timeoutMs` (default `ATTACHMENT_LIMITS.office.timeoutMs`) is refused
- *           as `conversion_failed`; its text is cut at `maxTextLength`. The served headers come from the checked media
+ *           as `conversion_failed`; its text is cut at `maxTextLength`. The time limit is a race on the event loop,
+ *           so only an out-of-process converter may be bound (a converter that runs synchronously here would block the
+ *           timer). Text and CSV are checked to their last byte (`isTextFile`). The served headers come from the checked media
  *           type (`servedHeadersOf`), never the client's name. The function logs nothing and keeps no bytes itself.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 28: `FileStore`; amendment of 2026-12-05: `store:<key>` links; the plan's
@@ -17,6 +19,7 @@ import type { AssistantPublicConfig } from "#contracts/config/assistant-public-c
 import { ATTACHMENT_LIMITS } from "#contracts/constants/attachment-limits.constant";
 import { checkAttachment } from "#contracts/functions/check-attachment.function";
 import { checkImagePixels } from "#contracts/functions/check-image-pixels.function";
+import { isTextFile } from "#contracts/functions/is-text-file.function";
 import { servedHeadersOf } from "#contracts/functions/served-headers-of.function";
 import type { FileStore } from "#contracts/ports/file-store.port";
 import type { OfficeConverter } from "#contracts/ports/office-converter.port";
@@ -100,6 +103,9 @@ export async function acceptAttachment(
     ports.current,
   );
   if (!check.ok) return check;
+  // The head sniff sees only 512 bytes: text and CSV are checked to the end.
+  if ((check.kind === "text" || check.kind === "csv") && !isTextFile(file.bytes))
+    return { ok: false, reason: "content_mismatch" };
   if (check.kind === "image") {
     const pixels = checkImagePixels(file.bytes);
     if (!pixels.ok) return pixels;

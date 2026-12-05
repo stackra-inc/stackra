@@ -74,5 +74,16 @@
     "guide_start": "Show me",
     "chart": "Chart",
     "opens": "opens {host}"
+  },
+  "attachment": {
+    "disabled": "Attachments are off here.",
+    "empty": "This file is empty.",
+    "kind_not_allowed": "This kind of file can't be attached.",
+    "too_large": "This file is too large to attach.",
+    "too_many": "You've reached the most files you can attach.",
+    "content_mismatch": "This file isn't what its type says, so it can't be attached.",
+    "image_too_large": "This image has too many pixels to attach.",
+    "image_unreadable": "This image can't be read.",
+    "conversion_failed": "This document couldn't be read. Try a PDF instead."
   }
 }

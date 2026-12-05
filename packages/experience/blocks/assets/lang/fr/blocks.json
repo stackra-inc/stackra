@@ -74,5 +74,16 @@
     "guide_start": "Montrez-moi",
     "chart": "Graphique",
     "opens": "ouvre {host}"
+  },
+  "attachment": {
+    "disabled": "Les pièces jointes sont désactivées ici.",
+    "empty": "Ce fichier est vide.",
+    "kind_not_allowed": "Ce type de fichier ne peut pas être joint.",
+    "too_large": "Ce fichier est trop volumineux pour être joint.",
+    "too_many": "Tu as atteint le nombre maximal de fichiers à joindre.",
+    "content_mismatch": "Ce fichier ne correspond pas à son type, il ne peut donc pas être joint.",
+    "image_too_large": "Cette image a trop de pixels pour être jointe.",
+    "image_unreadable": "Impossible de lire cette image.",
+    "conversion_failed": "Impossible de lire ce document. Essaie plutôt un PDF."
   }
 }

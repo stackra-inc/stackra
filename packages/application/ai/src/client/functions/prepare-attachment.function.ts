@@ -16,6 +16,7 @@ import type { AssistantPublicConfig } from "#contracts/config/assistant-public-c
 import { checkAttachment } from "#contracts/functions/check-attachment.function";
 import { checkImagePixels } from "#contracts/functions/check-image-pixels.function";
 import { fitWithin } from "#contracts/functions/fit-within.function";
+import { isTextFile } from "#contracts/functions/is-text-file.function";
 import type { AttachmentCheck } from "#contracts/types/attachment-check.type";
 
 /** The bytes the content check reads. */
@@ -54,6 +55,9 @@ export async function prepareAttachment(
     current,
   );
   if (!check.ok) return check;
+  // Text and CSV are checked to their last byte, not only the sniffed head.
+  if ((check.kind === "text" || check.kind === "csv") && !isTextFile(bytes))
+    return { ok: false, reason: "content_mismatch" };
   if (check.kind !== "image") return { ok: true, file, kind: check.kind };
   // The pixel count comes from the header, before anything decodes the image (a decompression bomb).
   const pixels = checkImagePixels(bytes);

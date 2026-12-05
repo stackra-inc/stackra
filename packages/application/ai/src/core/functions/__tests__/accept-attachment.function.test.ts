@@ -139,6 +139,19 @@ describe("acceptAttachment", () => {
     expect(files.size).toBe(0);
   });
 
+  it("refuses text whose head is clean but whose tail is binary, storing nothing", async () => {
+    const files = new MemoryFileStoreDriver();
+    const bytes = new Uint8Array(900);
+    bytes.fill(0x61);
+    bytes.set([0x00, 0x01], 800);
+    const result = await acceptAttachment(
+      { name: "notes.txt", mediaType: "text/plain", bytes },
+      { rules: RULES, files, converter: new MockOfficeConverterDriver(), ...WHO },
+    );
+    expect(result).toEqual({ ok: false, reason: "content_mismatch" });
+    expect(files.size).toBe(0);
+  });
+
   it("refuses a file whose bytes are not what it claims, storing nothing", async () => {
     const files = new MemoryFileStoreDriver();
     const result = await acceptAttachment(

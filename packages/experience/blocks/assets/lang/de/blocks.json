@@ -74,5 +74,16 @@
     "guide_start": "Zeig es mir",
     "chart": "Diagramm",
     "opens": "öffnet {host}"
+  },
+  "attachment": {
+    "disabled": "Anhänge sind hier ausgeschaltet.",
+    "empty": "Diese Datei ist leer.",
+    "kind_not_allowed": "Diese Art von Datei kann nicht angehängt werden.",
+    "too_large": "Diese Datei ist zu groß zum Anhängen.",
+    "too_many": "Du hast die Höchstzahl an Anhängen erreicht.",
+    "content_mismatch": "Diese Datei ist nicht das, was ihr Typ angibt, und kann nicht angehängt werden.",
+    "image_too_large": "Dieses Bild hat zu viele Pixel zum Anhängen.",
+    "image_unreadable": "Dieses Bild kann nicht gelesen werden.",
+    "conversion_failed": "Dieses Dokument konnte nicht gelesen werden. Versuche es mit einem PDF."
   }
 }
