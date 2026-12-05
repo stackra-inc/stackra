@@ -10,7 +10,7 @@
  */
 
 /**
- * The field.
+ * Reads one `--field` value into the field object the generators take.
  *
  * @example
  * parseFieldFlag("body:string:2000?"); // { name: "body", type: "string", max: 2000, optional: true }

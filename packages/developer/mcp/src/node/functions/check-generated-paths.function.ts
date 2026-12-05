@@ -11,6 +11,7 @@
 import { lstatSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
+import { parentFolders } from "#node/functions/parent-folders.function";
 import type { GeneratedFile } from "#node/types/generated-file.type";
 import type { GeneratorRefusal } from "#node/types/generator-refusal.type";
 
@@ -39,9 +40,7 @@ export function checkGeneratedPaths(
         message: `${file.path} is not a plain path inside the member.`,
         fix: "Use names the generator accepts; a path never leaves the member.",
       };
-    let at = memberRoot;
-    for (const folder of segments.slice(0, -1)) {
-      at = join(at, folder);
+    for (const { name: folder, at } of parentFolders(memberRoot, file.path)) {
       const stats = lstatSync(at, { throwIfNoEntry: false });
       if (stats === undefined) break;
       if (stats.isSymbolicLink() || !stats.isDirectory())

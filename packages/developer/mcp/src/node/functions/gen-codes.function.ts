@@ -14,7 +14,7 @@ import { refusalCodeOf } from "#node/functions/refusal-code-of.function";
 const FINDING = /\s(?:error|refusal|staged|warning)\s([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\s/g;
 
 /**
- * The codes.
+ * Lists the codes gen printed in `output`, each once, in order.
  *
  * @example
  * genCodes("src/a.ts:1:1 error empty_module A: …\n  fix: …"); // ["empty_module"]

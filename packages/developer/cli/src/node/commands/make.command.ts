@@ -89,7 +89,7 @@ export class MakeCommand extends Command({
   @Str({ max: 300 })
   description?: string;
 
-  /** Plan only. */
+  /** Prints the plan and its diffs without writing a file or running gen. */
   @Option({ description: "Print the plan and diffs; write nothing and run no gen" })
   dryRun = false;
 

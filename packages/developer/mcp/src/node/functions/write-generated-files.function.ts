@@ -12,6 +12,7 @@
 import { lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
+import { parentFolders } from "#node/functions/parent-folders.function";
 import type { GeneratedFile } from "#node/types/generated-file.type";
 
 /**
@@ -26,14 +27,13 @@ import type { GeneratedFile } from "#node/types/generated-file.type";
 export function writeGeneratedFiles(memberRoot: string, files: readonly GeneratedFile[]): void {
   for (const file of files) {
     if (file.status !== "create") continue;
-    const segments = file.path.split("/");
     let at = memberRoot;
-    for (const folder of segments.slice(0, -1)) {
-      at = join(at, folder);
+    for (const folder of parentFolders(memberRoot, file.path)) {
+      at = folder.at;
       const stats = lstatSync(at, { throwIfNoEntry: false });
       if (stats === undefined) mkdirSync(at);
       else if (stats.isSymbolicLink() || !stats.isDirectory())
-        throw new Error(`${file.path}: ${folder} is not a real folder`);
+        throw new Error(`${file.path}: ${folder.name} is not a real folder`);
     }
     // The folder's real path must still be the member's: nothing above it was swapped for a link meanwhile.
     if (realpathSync(at) !== at || !(at === memberRoot || at.startsWith(memberRoot + sep)))

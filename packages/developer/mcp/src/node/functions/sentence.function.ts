@@ -8,7 +8,7 @@
  */
 
 /**
- * The sentence.
+ * Turns `text` into one sentence that ends with a full stop, a question mark or an exclamation mark.
  *
  * @example
  * sentence("A note"); // "A note."
