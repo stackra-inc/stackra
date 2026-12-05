@@ -48,6 +48,13 @@ The folder also holds:
 Gen writes the folder. For now the export is experimental (`experimentalExportBuildFolder` from `@stackra/gen/node`)
 and is not yet a CLI step. It refuses a member that depends on one of the project's own packages.
 
+An app made from packed tarballs works too: each tarball its members reach is copied into the folder's `tarballs/`, and
+the lockfile points there.
+
+Members built into one image share one path space. Put them in one host app (an `encore.app` folder above them, such as
+`services/`), so one member serves `/healthz` and `/readyz` and a package with routes has one host. The export refuses
+two services that declare one route, since the image would stop at start.
+
 ## What each command does
 
 - **`build`** builds the app image in four steps:
@@ -56,7 +63,8 @@ and is not yet a CLI step. It refuses a member that depends on one of the projec
   2. It builds a builder image, which downloads the runtime engine the app pins and checks its SHA-256 first. It then
      runs the builder twice:
      - the install: `pnpm install --frozen-lockfile` of the production packages. This run has no Docker socket and
-       runs as your own user, so on Linux the files it writes stay yours;
+       runs as your own user, so on Linux the files it writes stay yours. The package store stays in the container's
+       `/tmp`, so it never reaches the image;
      - the engine's image build: the build folder is mounted read-only and copied inside the container. This run has
        no Docker socket either: it pushes the engine image to a throwaway registry on the loopback interface. The
        host pulls the image from there, then removes the registry. No container ever holds the host's Docker
@@ -166,13 +174,25 @@ let one replica through, so each cron run is pushed once.
 
 `render` refuses an app with a service that has crons but never starts the scheduler.
 
-What is proven, and how:
+## The queue worker
 
-- A Postgres integration test runs `SchedulerService` with the Postgres schedule and lock drivers and the queue
-  worker: two members, two replicas each, each cron once a minute.
+A self-hosted host has no worker deployment, so the jobs a tick or a call stores in the Postgres queue would never run.
+With a database, the Compose file also sets `STACKRA_QUEUE_WORKER=in-process`. Gen's `queues.ts` then starts
+`@stackra/queue`'s `startInProcessQueueWorker`, which works each of the member's queues in every replica. The Postgres
+driver hands each job to one replica (`FOR UPDATE SKIP LOCKED`). Without the variable it does nothing.
+
+## What is proven
+
+- A Postgres integration test runs `SchedulerService` with the Postgres schedule and lock drivers, the Postgres queue
+  store built from the queue package's own migrations, and the queue worker: two members, two replicas each, each cron
+  once a minute, each job run once.
 - The Docker proof of 5 December 2026 ran a hand-written app with a stand-in scheduler.
+- A real app made by `stackra create --tarballs`, with two services, an event between them, a cron and bearer auth,
+  was exported and built: the frozen install passed, the engine built the image, and the image refused to start
+  without its variables.
 
-A gen-built app on Compose is not proven yet.
+The signed-in call, the event and the cron of that real app on Compose are not proven yet: the last build stopped when
+the host ran out of disk. The image is about 1.4 GB, because `@stackra/scheduler` brings gen into it at run time.
 
 ## Exit codes
 
