@@ -84,6 +84,14 @@ function expectedSpecifier(
   return typeof override === "string" ? override : declared;
 }
 
+/**
+ * The snapshot key a dependency reaches: `<name>@<version>`, except for an npm alias (`typescript6:
+ * npm:typescript@6.0.3`), whose recorded version is the target's own key (`typescript@6.0.3`).
+ */
+function snapshotKeyOf(name: string, version: string): string {
+  return /^(?:@[^/@]+\/)?[^/@:()]+@/.test(version) ? version : `${name}@${version}`;
+}
+
 /** The `file:` path of a local tarball package (`file:../tarballs/x.tgz`), from its package entry; undefined if none. */
 function tarballOf(entry: unknown): string | undefined {
   const tarball = objectOf(objectOf(entry)["resolution"])["tarball"];
@@ -211,10 +219,10 @@ export function planBuildLockfile(input: {
       keptPackages.set(packageKey, packages[packageKey]);
       for (const field of ["dependencies", "optionalDependencies"])
         for (const [name, version] of Object.entries(objectOf(snapshot[field])))
-          pending.push(`${name}@${String(version)}`);
+          pending.push(snapshotKeyOf(name, String(version)));
     }
   };
-  walk([...direct.entries()].map(([name, { version }]) => `${name}@${version}`));
+  walk([...direct.entries()].map(([name, { version }]) => snapshotKeyOf(name, version)));
 
   // Each extra at the version the members resolved it to: a direct dependency, or the one version in their closure.
   for (const name of input.extras ?? []) {
@@ -283,7 +291,13 @@ export function planBuildLockfile(input: {
     [...direct.entries()]
       .map(
         ([name, { version }]) =>
-          [name, packageKeyOf(`${name}@${version}`).slice(name.length + 1)] as const,
+          [
+            name,
+            // A direct npm alias is declared as `npm:<target>@<version>`, as pnpm records its specifier.
+            snapshotKeyOf(name, version) === version
+              ? `npm:${packageKeyOf(version)}`
+              : packageKeyOf(`${name}@${version}`).slice(name.length + 1),
+          ] as const,
       )
       .toSorted(([a], [b]) => byText(a, b)),
   );
