@@ -7,6 +7,7 @@
  *          write can be undone; lists what will happen; is titled with neutral words by default (no product name);
  *          and keeps the note field and values in their own direction
  *          right to left.
+ *          Equal preview lines get distinct keys (review L12).
  * Boundary: jsdom with real HeroUI and React Aria; no run is answered, the callbacks are spies.
  * Runtime: browser
  * Governing contract: ADR 0507; ADR 0021; ADR 0022 (test placement); ADR 0538 (decisions 23, 24 and 44).
@@ -205,5 +206,21 @@ describe("ApprovalCard (web)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     // No dir of its own: a note that starts with a number or a Latin word keeps the page's right-to-left direction.
     expect(screen.getByRole("textbox").hasAttribute("dir")).toBe(false);
+  });
+
+  it("draws two equal lines with distinct keys", () => {
+    const warn = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <ApprovalCard
+        fields={[]}
+        lines={["Same", "Same"]}
+        status="requested"
+        onApprove={vi.fn()}
+        onDeny={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText("Same")).toHaveLength(2);
+    expect(warn.mock.calls.some((call) => String(call[0]).includes("same key"))).toBe(false);
+    warn.mockRestore();
   });
 });
