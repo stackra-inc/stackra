@@ -6,10 +6,10 @@
  * Boundary: an abstract class that is its own token, key `integrations.SpeechPolicySource`. The host binds it over
  *           identity and the assistant's effective configuration (until it does, `DeviceOnlySpeechPolicyDriver`
  *           serves no one); `checkSpeechPolicy` in `./testing` proves a host's driver. `SpeechService` reads the actor
- *           from the action pipeline's verified `RequestContext`, never from its caller, and judges the subject: the
- *           person an agent or service acts for (`actor.onBehalfOf ?? actor`). It calls `minorStatus` only with that
- *           person, a user actor; a non-user subject with no person behind it (an agent alone, a job, an anonymous
- *           visitor), and a call outside the pipeline, are an unknown age, and the minors mode then decides (a minor
+ *           from the action pipeline's verified `RequestContext`, never from its caller, and judges the person at the
+ *           origin of its delegation chain (`judgedPersonOf` from `@stackra/contracts`: `onBehalfOf` walked to the
+ *           end). It calls `minorStatus` only with that person, a user actor; a chain that ends in a non-user (an
+ *           agent alone, a service, a job, an anonymous visitor), and a call outside the pipeline, are an unknown age, and the minors mode then decides (a minor
  *           whenever `unknownAgeIsMinor` is set). A leaf file.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 26 and 27); ADR 0376 (decisions 1 and 7); ADR 0294 (decision 16).

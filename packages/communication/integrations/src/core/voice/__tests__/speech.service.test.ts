@@ -422,6 +422,27 @@ describe("SpeechService", () => {
     expect(await servedBy(lenient, { drivers: DRIVERS, usage })).toBe("alpha-platform");
   });
 
+  it("judges the child at the origin of a two-link chain, and a chain ending at a service as unknown", async () => {
+    const { meter } = recordingMeter();
+    const policy = new Policy(false);
+    const twoLinks: Actor = { ...AGENT, onBehalfOf: { ...AGENT, id: "agt_2", onBehalfOf: CHILD } };
+    const childPolicy = new Policy(true);
+    const deep = speechOf(storeWith(), new Regions(), meter, childPolicy, twoLinks);
+    await expect(servedBy(deep, { drivers: DRIVERS, usage })).rejects.toBeInstanceOf(
+      CloudSpeechRefusedError,
+    );
+    expect(childPolicy.asked).toEqual([CHILD]);
+    const toService: Actor = {
+      ...AGENT,
+      onBehalfOf: { kind: ActorKind.Service, id: "svc_1" } as Actor,
+    };
+    const ended = speechOf(storeWith(), new Regions(), meter, policy, toService);
+    await expect(servedBy(ended, { drivers: DRIVERS, usage })).rejects.toBeInstanceOf(
+      CloudSpeechRefusedError,
+    );
+    expect(policy.asked).toEqual([]);
+  });
+
   it("reads the actor from the verified call only: outside a call it is an unknown age (F-M1)", async () => {
     const { meter } = recordingMeter();
     const policy = new Policy(false);

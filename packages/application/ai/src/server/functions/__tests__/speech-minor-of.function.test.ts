@@ -63,6 +63,18 @@ describe("speechMinorOf", () => {
     expect(policy.asked).toEqual(["usr_kid"]);
   });
 
+  it("judges the child at the origin of a two-link chain, and a chain ending at a service as unknown", async () => {
+    const policy = policyOf();
+    const helper: Actor = { kind: ActorKind.Agent, id: "agt_2", onBehalfOf: CHILD };
+    const outer: Actor = { kind: ActorKind.Agent, id: "agt_1", onBehalfOf: helper };
+    await expect(speechMinorOf(policy, { actor: outer })).resolves.toBe(true);
+    const service = { kind: ActorKind.Service, id: "svc_1" } as Actor;
+    const toService: Actor = { kind: ActorKind.Agent, id: "agt_3", onBehalfOf: service };
+    await expect(speechMinorOf(policyOf("off", false), { actor: toService })).resolves.toBe(false);
+    await expect(speechMinorOf(policy, { actor: toService })).resolves.toBe(true);
+    expect(policy.asked).toEqual(["usr_kid"]);
+  });
+
   it("treats an adult as an adult in the off mode, and everyone as a minor in the strict mode", async () => {
     await expect(speechMinorOf(policyOf("off"), { actor: kit.HUMAN })).resolves.toBe(false);
     await expect(speechMinorOf(policyOf("strict"), { actor: kit.HUMAN })).resolves.toBe(true);

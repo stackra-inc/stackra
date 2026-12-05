@@ -443,8 +443,8 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
   `SpeechPolicySource` binding `SpeechService` reads, passed as is (`@stackra/ai` types only the two answers it asks,
   `AssistantSpeechPolicy`, since `@stackra/integrations` depends on `@stackra/ai`). `AssistantServer.publicConfig`
   answers a verified caller's public configuration through `publicConfigFor`, with the person's minor answer from
-  `speechMinorOf`: the subject and rule of `speechFactsOf` (`actor.onBehalfOf ?? actor`, identity asked only about a
-  user, `treatedAsMinor` over the policy's minors mode), and the configuration's own minors rule on top. With no policy
+  `speechMinorOf`: the person and rule of `speechFactsOf` (`judgedPersonOf`, below; identity asked only about that
+  person; `treatedAsMinor` over the policy's minors mode), and the configuration's own minors rule on top. With no policy
   every person is an unknown age. This settles the phase 3 amendment's open item on the server's binding.
 - **Attachments through the server (decision 28).** `createAssistantServer` takes the product's `files`
   (`FileStore`) and `converter` (`OfficeConverter`). `AssistantServer.upload` runs `acceptAttachment` for the verified
@@ -460,9 +460,16 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
 - **One minors rule for the gateways (decision 27).** The gateways' `termsFactsOf` had its own rule (a known minor, or
   an unknown age only in the strict mode), the reading the phase 3 amendment withdrew: it counted a known adult in the
   strict mode, and an unknown age in the off mode with `unknownAgeIsMinor` set, as adults. It now calls
-  `treatedAsMinor`, so dictation, speech and model routing agree, and like `speechFactsOf` it asks identity only about
-  a user (a chain that ends in an agent or a job is an unknown age). The person judged still differs on a chain deeper
-  than one link: the gateways take the end of the chain, the speech service `onBehalfOf ?? actor`.
+  `treatedAsMinor`, so dictation, speech and model routing agree.
+- **One person judged (decision 27).** Every minors check judges the human at the origin of the delegation chain:
+  `judgedPersonOf(actor)` in `@stackra/contracts` walks `onBehalfOf` to the end and returns that user, or no person
+  when the chain ends in a non-user (an agent alone, a service, a job, an anonymous visitor). The gateways'
+  `termsFactsOf`, the speech service's `speechFactsOf` and the server's `speechMinorOf` use it, and ask identity only
+  about the person it returns; no person is an unknown age, a minor whenever `unknownAgeIsMinor` is set. This replaces
+  the phase 3 amendment's `actor.onBehalfOf ?? actor` for speech, which judged only the first link (an agent acting
+  through another agent for a child was an unknown age, not the child). Other subsystems' subject rules are unchanged.
+- **Follow-up recorded.** The attachments' contents for the model (an image, an office file's text) wait for a
+  `FileStore` read or file parts in `AgentRuntime.stream`; until then the model gets `store:` references only.
 
 ## Supersedes and sources
 

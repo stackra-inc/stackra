@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `speechFactsOf(policy, actor, scopeId)`, the server's facts for one speech session, read from the host's
- *          `SpeechPolicySource` for the subject of the verified actor (the person an agent acts for: `onBehalfOf ??
- *          actor`) and the scope: the person is a minor by the shared rule (`treatedAsMinor`: identity says so, the
+ *          `SpeechPolicySource` for the person at the origin of the verified actor's delegation chain
+ *          (`judgedPersonOf`, shared with the assistant server and the model gateways) and the scope: the person is a minor by the shared rule (`treatedAsMinor`: identity says so, the
  *          strict mode, or an unknown age whenever `unknownAgeIsMinor` is set), plus the residency region and the
  *          zero-retention rule.
  * Boundary: internal to `SpeechService` (not exported from the package). The actor comes from the action pipeline's
@@ -11,7 +11,7 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 26 and 27); ADR 0376 (decision 7).
  */
-import { ActorKind, treatedAsMinor } from "@stackra/contracts";
+import { judgedPersonOf, treatedAsMinor } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 
 import type { SpeechPolicySource } from "#contracts/voice/speech-policy-source.port";
@@ -32,10 +32,10 @@ export async function speechFactsOf(
   actor: Actor | undefined,
   scopeId: string | undefined,
 ): Promise<SpeechFacts> {
-  // The subject of a delegated call is the person behind the agent; only a person has an age to ask about.
-  const subject = actor?.onBehalfOf ?? actor;
+  // The person at the origin of the delegation chain; a chain that ends in a non-user has no age to ask about.
+  const person = actor === undefined ? undefined : judgedPersonOf(actor);
   const [known, minors, region, zeroRetention] = await Promise.all([
-    subject?.kind === ActorKind.User ? policy.minorStatus(subject) : Promise.resolve(undefined),
+    person === undefined ? Promise.resolve(undefined) : policy.minorStatus(person),
     policy.minors(scopeId),
     policy.residency(scopeId),
     policy.zeroRetention(scopeId),

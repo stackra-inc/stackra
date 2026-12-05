@@ -40,6 +40,7 @@ export { actingScopeId } from "#core/functions/acting-scope-id.function";
 export { actorChainOverlaps } from "#core/functions/actor-chain-overlaps.function";
 export { actorsSharePerson } from "#core/functions/actors-share-person.function";
 export { treatedAsMinor } from "#core/functions/treated-as-minor.function";
+export { judgedPersonOf } from "#core/functions/judged-person-of.function";
 export { backoffDelay } from "#core/functions/backoff-delay.function";
 export { brand } from "#core/functions/brand.function";
 export { capabilityGuard } from "#core/functions/capability-guard.function";

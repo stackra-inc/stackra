@@ -12,8 +12,8 @@
  *           `VoicePack#voice`). Seconds are counted from the raw bytes (`audioSeconds`) and metered once, when the
  *           stream ends, is stopped or fails. Audio and text are passed through and never stored or logged. The
  *           session's facts are read here from the host's `SpeechPolicySource` for the subject of the verified call
- *           (`RequestContext`: the person an agent acts for, `onBehalfOf ?? actor`; a subject that is not a user, or a
- *           stream run outside every action or query call, is an unknown age; `VoiceUsage.actor` only bills and never
+ *           (`RequestContext`: the person at the origin of its delegation chain, `judgedPersonOf`; a chain that ends
+ *           in a non-user, or a stream run outside every action or query call, is an unknown age; `VoiceUsage.actor` only bills and never
  *           decides) and enforced in the one metered path: a minor's session, or one with no residency region, is
  *           refused before any provider is resolved (nothing is sent or metered); zero retention keeps only providers
  *           with `retainsAudio` false, and the region only providers that declare it (`servedRegion`). The format is

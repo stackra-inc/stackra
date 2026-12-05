@@ -61,6 +61,15 @@ describe(termsFactsOf, () => {
     expect(factsOf(ADULT, { mode: "strict", unknownAgeIsMinor: false }).minor).toBe(true);
   });
 
+  it("judges the child at the origin of a two-link chain, and a chain ending at a service as unknown", () => {
+    const outer = { kind: "agent", id: "agt_9", onBehalfOf: AGENT } as Actor;
+    expect(factsOf(outer).minor).toBe(true);
+    const service = { kind: "service", id: "svc_1" } as Actor;
+    const toService = { kind: "agent", id: "agt_8", onBehalfOf: service } as Actor;
+    expect(factsOf(toService, { mode: "off", unknownAgeIsMinor: false }).minor).toBe(false);
+    expect(factsOf(toService).minor).toBe(true);
+  });
+
   it("agrees with treatedAsMinor on every answer and mode, and asks identity only about a user", () => {
     const asked: string[] = [];
     for (const known of [true, false, undefined])

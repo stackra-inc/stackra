@@ -143,6 +143,7 @@ describe("@stackra/contracts", () => {
       "defineService",
       "defineWorker",
       "isPublicId",
+      "judgedPersonOf",
       "kmsKeyContext",
       "mintPublicId",
       "treatedAsMinor",
