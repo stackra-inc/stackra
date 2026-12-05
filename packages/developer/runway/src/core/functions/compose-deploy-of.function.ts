@@ -14,7 +14,8 @@
  *          5. `app`, or with one image per member (`serviceImages`) one `app-<member>` service each, so each member
  *             runs in its own process with its own database connection, scheduler and queue worker (STA-3273): the
  *             app image (`infra.app.replicas` containers, one host port each; member N's ports follow member N-1's),
- *             each member's queue names prefixed with its key (`STACKRA_QUEUE_NAMESPACE`), started after the
+ *             each member's queue names prefixed with its key (`STACKRA_QUEUE_NAMESPACE`) and the process booting
+ *             only that member (`STACKRA_HOSTED_SERVICES`: the engine bundles every member into each image), started after the
  *             migrations finished and the queue is healthy, published on 127.0.0.1 only, as a non-root user with a
  *             read-only root file system, every capability dropped and no new privileges, healthy once `/readyz`
  *             answers; with crons it starts the in-process scheduler (`STACKRA_SCHEDULER=in-process`, A3), whose tick
@@ -59,7 +60,7 @@ const MAX_PORT = 65_535;
 
 /** Names a member secret may not take: Runway's own database names and variables the runtime or Runway set. */
 const RESERVED_SECRET =
-  /^(?:STACKRA_DB_[A-Z_]+|STACKRA_SCHEDULER|STACKRA_QUEUE_WORKER|NODE_[A-Z_]+|ENCORE_[A-Z_]+|PG[A-Z_]+|PATH|HOME)$/;
+  /^(?:STACKRA_DB_[A-Z_]+|STACKRA_SCHEDULER|STACKRA_QUEUE_WORKER|STACKRA_QUEUE_NAMESPACE|STACKRA_HOSTED_SERVICES|NODE_[A-Z_]+|ENCORE_[A-Z_]+|PG[A-Z_]+|PATH|HOME)$/;
 
 /** The most processes one container may start. */
 const PIDS_LIMIT = 512;
@@ -265,6 +266,8 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
     if (hasDatabase) environment["STACKRA_QUEUE_WORKER"] = "in-process";
     // A second line of defence: members whose processes share a database never take each other's jobs.
     if (member !== undefined && hasDatabase) environment["STACKRA_QUEUE_NAMESPACE"] = member;
+    // The engine bundles every member into each image: the process boots only the member it hosts.
+    if (member !== undefined) environment["STACKRA_HOSTED_SERVICES"] = member;
     return {
       image,
       pull_policy: LOCAL_ID.test(image) ? "never" : "missing",
