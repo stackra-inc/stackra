@@ -53,7 +53,7 @@ describe("emitEncoreCronJobs", () => {
     expect(content).toContain("api({ expose: false }");
   });
 
-  it("ends with the in-process trigger, which ticks every cron and the stored schedules (STA-3273)", () => {
+  it("ends with the in-process trigger, which ticks this member's own crons and its stored schedules (STA-3273)", () => {
     const content =
       emitEncoreCronJobs(BILLING_IR, buildManifest(BILLING_IR).manifest)?.content ?? "";
     expect(content).toContain(
@@ -67,7 +67,7 @@ describe("emitEncoreCronJobs", () => {
             "startInProcessScheduler({",
             "  tick: () =>",
             "    app.handlers.run(async (container) => {",
-            "      await container.get(SchedulerService).tick();",
+            '      await container.get(SchedulerService).tick(undefined, { crons: ["billing.invoice.send_reminders@1"] });',
             "    }),",
             "});",
           ].join("\n"),
