@@ -95,6 +95,10 @@ DOM) and `./hooks` (React, no DOM); never add a dependency on `@stackra/experien
   `database`, `model` or `ui`. A thread is a conversation (its id, its owner). Every `chunk` and `state` is stored in
   the `ThreadStore` before it is broadcast; no message text, ticket or secret is ever logged; a cookie connection must
   come from an allowed origin, any other signs in with the single-use ticket in its first `hello`.
+- Thread stores (ADR 0538 decision 14): `./edge` keeps the envelope log in a Durable Object
+  (`createDurableObjectThreadStore`, no Workers import); a Node host binds `MemoryThreadStoreDriver`, whose window lives
+  in the process while the durable truth stays in the ADR 0100 tables (a resume past the window reloads `history`).
+  Never add a table for chunk text: text lives only in conversations.
 - Assistant kit (ADR 0538): `./client` and `./hooks` never import the DOM, `@stackra/ui` or the core entry; every
   sequenced message passes the transport's `SeqGate`; no transport queues a write while not open; no provider is
   named in client code. New kit names are neutral (`Assistant*`, `Ai*`), never `Tamo*`.
