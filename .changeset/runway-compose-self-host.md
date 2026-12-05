@@ -4,6 +4,8 @@
 "@stackra/scheduler": minor
 "@stackra/queue": minor
 "@stackra/locking": minor
+"@stackra/events": patch
+"@stackra/outbox": patch
 ---
 
 Compose on one host is the first self-hosted target (loop 1 step 10, STA-3273).
@@ -61,6 +63,12 @@ migrations (`CreateJobsMigration`, `AddJobFairnessMigration`, `ContractQueueTena
 - a migrator that keeps `stackra db migrate`'s `schema_migrations` bookkeeping and applies the packages' migrations
   with the app's own, each under its timeout header;
 - the local tarball packages of an app made from packed tarballs, with the lockfile pointing at the copies.
+
+A run of a real two-service app on Compose fixed the rest of the path: gen binds the outbox's ports, `SchedulerService`
+and its stores; a consumed event mirror may share its producer's wire name in one process; each member keeps its own
+broker topic under a shared name; the roles SQL makes the packages' system-access role for the migration role; and the
+migrator gives the app role the migration role's rights. Members built into one image still share one database, so
+build one service member per image for now.
 
 The export refuses two services that declare one route (members built together share a host app), finds a
 subscription's topic through its own file and import, and follows npm aliases. Gen no longer puts model factories in

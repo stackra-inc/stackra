@@ -388,10 +388,24 @@ rules change, and one fix lands:
      test (two members, two replicas each, every job run once by the worker).
 
    The image found three faults on the way (the factory import, the overlapping routes, the package store copied into
-   the image), each fixed above. The last build stopped when the host's disk ran out, so the signed-in call, the
-   event and the cron on Compose with this app are **not proven yet**. The image is still about 1.4 GB:
-   `@stackra/scheduler` imports gen's cron-name helpers at run time, which brings gen and its compilers into every
-   service image, and the lockfile subset keeps the optional peers (vitest, vite) the workspace resolved.
+   the image), each fixed above.
+
+6. **Round 4b: the same app on Compose, two replicas.** Each run found the next fault, and each is fixed: the outbox's
+   ports and `SchedulerService` had no binding in a service, a producer and its consumer's generated mirror shared a
+   wire name in one process, two members registered one broker topic name, the migration role could not make or
+   grant the packages' system-access role, and the app role had none of the rights the package migrations grant to
+   `current_user`. Proven, from clean volumes: the smoke; the roles and migrate one-offs applying all 87 package and
+   app migrations as the migration role; a signed-in call on both replicas (401 without a token, 200 with a bearer
+   from an OIDC issuer, through the real IAM decision); an event from the example service's outbox to the digest
+   service's listener through the relay, NSQ, the subscription and the inbox, once; and one cron fire per minute
+   across both replicas into the Postgres queue.
+
+   **Not proven, and why.** A tenant user's call is refused: no transport step gives a served call its scope from
+   the token, so IAM cannot read the caller's node under row security. And members built into one image share one
+   database (`provideDatabaseUrl` and `ACTIVE_DATABASE` are process-wide), so the digest cron's job landed in the
+   example database, where the example member's worker took it and failed. One process per member (the engine's
+   `hosted_services`) or a database per container is the next step. The image is about 920 MB, since
+   `@stackra/scheduler` imports gen's cron-name helpers at run time.
 
 ## Supersedes and sources
 

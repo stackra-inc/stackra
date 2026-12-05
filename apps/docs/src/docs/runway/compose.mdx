@@ -187,12 +187,18 @@ driver hands each job to one replica (`FOR UPDATE SKIP LOCKED`). Without the var
   store built from the queue package's own migrations, and the queue worker: two members, two replicas each, each cron
   once a minute, each job run once.
 - The Docker proof of 5 December 2026 ran a hand-written app with a stand-in scheduler.
-- A real app made by `stackra create --tarballs`, with two services, an event between them, a cron and bearer auth,
-  was exported and built: the frozen install passed, the engine built the image, and the image refused to start
-  without its variables.
+- A real app made by `stackra create --tarballs`, with two services in one host app, an event between them, a cron
+  and bearer auth, ran on Compose with two replicas: the smoke passed, the migrate one-off applied all 87 package and
+  app migrations, both replicas answered 401 without a token and 200 with one, an event crossed from one service's
+  outbox to the other's listener once, and the cron fired once per minute across the replicas into the Postgres queue.
 
-The signed-in call, the event and the cron of that real app on Compose are not proven yet: the last build stopped when
-the host ran out of disk. The image is about 1.4 GB, because `@stackra/scheduler` brings gen into it at run time.
+Not proven yet: a tenant user's call (a served call gets no scope from the token, so IAM refuses it), and the cron's
+job running, because members built into one image share one database and the other member's worker takes the job.
+Until one process runs per member, build one service member per image.
+
+The migration role also gets `CREATEROLE` on Postgres 16 and later, and may grant and act as the packages'
+system-access role, which their migrations need. After the migrations, the migrator gives the app role the rights the
+migration role holds on what it made.
 
 ## Exit codes
 
