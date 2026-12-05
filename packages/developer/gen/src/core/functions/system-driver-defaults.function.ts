@@ -26,7 +26,9 @@
  *          outbox for its inbox, and with no driver bound these ports stopped its production image at start (the
  *          Compose proof, STA-3273). One that declares `@stackra/scheduler` and `@stackra/database` binds
  *          `ScheduleDriver` to `postgres`, the store of the stored schedules and the fire records that let one replica
- *          tick a minute (STA-3273).
+ *          tick a minute (STA-3273); with `@stackra/tenancy` and `@stackra/scope` too, `CronScopes` takes `tenancy`, so a
+ *          per-scope cron runs once for each tenant the scope tree shows (with SchedulerService bound, the port had two
+ *          candidates and no default, and the image stopped at start).
  * Boundary: pure. A package's own wiring is left to its test default; a host that does not declare the port's package
  *           gets none. One wiring serves every runtime of an app, so an app with both a browser and a native target
  *           takes `memory` in its wiring and asks for the `native` rows again for its native entry's `nativeWiring`.
@@ -178,6 +180,13 @@ const SYSTEM_PORTS: readonly SystemPort[] = [
     requires: ["@stackra/database"],
     port: { name: "ScheduleDriver", from: "@stackra/scheduler/contracts" },
     server: "postgres",
+  },
+  // The scopes a per-scope cron runs for: each tenant node of the scope tree (STA-3273).
+  {
+    package: "@stackra/tenancy",
+    requires: ["@stackra/scheduler", "@stackra/scope"],
+    port: { name: "CronScopes", from: "@stackra/scheduler/contracts" },
+    server: "tenancy",
   },
   // The scope tree the access driver and the scope resolvers read a node from: the service's own table (STA-2810).
   {

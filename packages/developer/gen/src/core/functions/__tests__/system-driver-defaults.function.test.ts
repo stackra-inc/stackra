@@ -309,6 +309,17 @@ describe("systemDriverDefaults", () => {
       pairs({ ...COMMERCE_IR, packages: ["@stackra/scheduler", "@stackra/database"] }),
     ).toContainEqual(store);
     expect(pairs({ ...COMMERCE_IR, packages: ["@stackra/scheduler"] })).not.toContainEqual(store);
+    // per-scope crons run for each tenant once tenancy and scope are declared too
+    const scopes = ["CronScopes", "tenancy"];
+    expect(
+      pairs({
+        ...COMMERCE_IR,
+        packages: ["@stackra/tenancy", "@stackra/scheduler", "@stackra/scope"],
+      }),
+    ).toContainEqual(scopes);
+    expect(
+      pairs({ ...COMMERCE_IR, packages: ["@stackra/tenancy", "@stackra/scope"] }),
+    ).not.toContainEqual(scopes);
   });
 
   it("binds no access row in a service that declares neither iam nor scope, or only one of them", () => {
