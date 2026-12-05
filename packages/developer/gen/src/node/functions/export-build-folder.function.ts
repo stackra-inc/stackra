@@ -16,7 +16,7 @@
  * Governing contract: ADR 0091 (amendments of 2026-12-05); ADR 0352 (gen is Runway's build step); the 2026-12-04 loop 1
  *                     plan, step 10 and item A2.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { parse, parseAllDocuments } from "yaml";
@@ -30,7 +30,7 @@ import type { BuildExport } from "#node/types/build-export.type";
 type Manifest = {
   packageManager?: unknown;
   dependencies?: Record<string, string>;
-  stackra?: { engine?: unknown };
+  stackra?: { engine?: unknown; encore?: unknown };
 };
 
 /** The workspace's patch paths by key (`patchedDependencies` of the root `pnpm-workspace.yaml`), and their files. */
@@ -79,7 +79,7 @@ function manifestOf(folder: string): Manifest {
 /**
  * Replaces `.stackra/build/<group>/` with a clean export of the given service members.
  *
- * @param repositoryRoot - the absolute repository root (its package.json names `stackra.engine`).
+ * @param repositoryRoot - the absolute repository root (its package.json names `stackra.engine` or `stackra.encore`).
  * @param memberRoots - the service member folders the group's image hosts, relative to the repository root.
  * @param group - the topology group; `app` (every service in one image) when not given.
  * @returns the folder, the files written and the facts, or the refusals.
@@ -94,7 +94,8 @@ export function experimentalExportBuildFolder(
 ): BuildExport {
   const folder = `${BUILD_FOLDER.root}/${group}`;
   const manifest = manifestOf(repositoryRoot);
-  const engine = manifest.stackra?.engine;
+  // `stackra.engine` (the runtime folder's name) or `stackra.encore` (what `stackra create` writes).
+  const engine = manifest.stackra?.engine ?? manifest.stackra?.encore;
   const members = readRuntimeMembers(repositoryRoot, memberRoots);
   const { patches, files } = patchesOf(repositoryRoot);
   const plan = planBuildFolder(members, {
@@ -120,6 +121,11 @@ export function experimentalExportBuildFolder(
     const path = join(root, file.path);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, file.content);
+  }
+  // The local tarball packages the lockfile subset names, byte for byte (the install checks their integrity).
+  for (const [target, source] of Object.entries(plan.tarballs)) {
+    mkdirSync(dirname(join(root, target)), { recursive: true });
+    copyFileSync(join(repositoryRoot, source), join(root, target));
   }
   return { folder, written: plan.files.map((file) => file.path), facts: plan.facts, errors: [] };
 }

@@ -8,6 +8,8 @@
  *            an unreached one is dropped;
  *          - an extra is taken at the version a member resolved it to, never a newer one elsewhere in the workspace,
  *            and refused when no member resolves it;
+ *          - a local tarball package is carried to `tarballs/`, every reference to it relocated, and its catalog
+ *            reference read through its override when checking for staleness, as pnpm records it;
  *          - each refusal returns no document: no lockfile, a member missing from it, a `package.json` that differs
  *            from its importer (a stale lockfile), a project package, two locked versions of one package, a missing
  *            snapshot, a package with no integrity hash, a patch with no file named.
@@ -99,6 +101,61 @@ describe("planBuildLockfile", () => {
     });
     expect(alone.document).toBeUndefined();
     expect(alone.errors.map((error) => error.code)).toEqual(["build_lockfile_extra_missing"]);
+  });
+
+  it("carries a local tarball package, its catalog reference read through its override when checking for staleness", () => {
+    const abs = "file:/work/tarballs/stackra-app-0.33.1.tgz";
+    const lockfile = {
+      lockfileVersion: "9.0",
+      catalogs: { stackra: { "@stackra/app": { specifier: abs, version: "0.33.1" } } },
+      overrides: {
+        "@stackra/app": abs,
+        "@stackra/unused": "file:/work/tarballs/stackra-unused-0.33.1.tgz",
+      },
+      importers: {
+        "services/example": {
+          dependencies: {
+            "@stackra/app": {
+              specifier: abs,
+              version: "file:../tarballs/stackra-app-0.33.1.tgz(react@19.3.0)",
+            },
+          },
+        },
+      },
+      packages: {
+        "@stackra/app@file:../tarballs/stackra-app-0.33.1.tgz": {
+          resolution: {
+            integrity: "sha512-test-app",
+            tarball: "file:../tarballs/stackra-app-0.33.1.tgz",
+          },
+          version: "0.33.1",
+        },
+        "react@19.3.0": { resolution: { integrity: "sha512-test-react" } },
+      },
+      snapshots: {
+        "@stackra/app@file:../tarballs/stackra-app-0.33.1.tgz(react@19.3.0)": {
+          dependencies: { react: "19.3.0" },
+        },
+        "react@19.3.0": {},
+      },
+    };
+    const lock = planBuildLockfile({
+      lockfile,
+      members: [{ root: "services/example", dependencies: { "@stackra/app": "catalog:stackra" } }],
+    });
+    expect(lock.errors).toEqual([]);
+    expect(lock.tarballs).toEqual({
+      "tarballs/stackra-app-0.33.1.tgz": "../tarballs/stackra-app-0.33.1.tgz",
+    });
+    expect(lock.dependencies).toEqual({ "@stackra/app": "file:tarballs/stackra-app-0.33.1.tgz" });
+    const text = JSON.stringify(lock.document);
+    expect(text).not.toContain("../tarballs");
+    expect(text).not.toContain("/work/");
+    expect(text).toContain('"tarball":"file:tarballs/stackra-app-0.33.1.tgz"');
+    expect(lock.overrides).toEqual({
+      "@stackra/app": "file:tarballs/stackra-app-0.33.1.tgz",
+      "@stackra/unused": "file:tarballs/stackra-unused-0.33.1.tgz",
+    });
   });
 
   it("refuses a stale lockfile: a package.json that differs from its importer", () => {
