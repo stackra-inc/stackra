@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `scanBuildFacts(files, group, engine)`, the build facts of one planned build folder (loop 1 step 10,
- *          STA-3273): the services (`new Service("…")` in `services/<service>/encore.service.ts`), each database
+ *          STA-3273): the services (`new Service("…")` in `services/<member>/encore.service.ts`, with each member key
+ *          beside the engine name it declares, R4-H1), each database
  *          (`new SQLDatabase("…", { migrations: "./…" })`, its folder resolved from the declaring file), each topic
  *          (`new Topic…("…")`) with the subscriptions to it (`new Subscription(<topic>, "…")`, the topic found by the
  *          name it is bound to: in the subscription's own file first, then through that file's relative import of
@@ -114,6 +115,8 @@ export function scanBuildFacts(
 } {
   const errors: GenError[] = [];
   const services = new Set<string>();
+  // Member key (the service folder) to the engine service name it declares.
+  const members = new Map<string, string>();
   const databases = new Map<string, BuildDatabase>();
   const topics = new Map<string, Set<string>>();
   // Each file's topic bindings (binding name to topic name), and each file's relative imports (local name to the
@@ -157,7 +160,11 @@ export function scanBuildFacts(
     const service = file.path.split("/")[1] ?? "";
     const folder = file.path.slice(0, file.path.lastIndexOf("/"));
     const text = file.content;
-    for (const [, name] of text.matchAll(SERVICE)) if (name !== undefined) services.add(name);
+    for (const [, name] of text.matchAll(SERVICE))
+      if (name !== undefined) {
+        services.add(name);
+        members.set(service, name);
+      }
     for (const [, name, migrations] of text.matchAll(DATABASE)) {
       if (name === undefined || !claim("database", name, file.path)) continue;
       databases.set(name, {
@@ -260,6 +267,9 @@ export function scanBuildFacts(
       group,
       engine,
       services: [...services].toSorted(byText),
+      members: [...members.entries()]
+        .map(([member, name]) => ({ member, service: name }))
+        .toSorted((a, b) => byText(a.member, b.member)),
       databases: sortedNames(databases.values()),
       topics: [...topics.entries()]
         .map(([name, subs]) => ({ name, subscriptions: [...subs].toSorted(byText) }))

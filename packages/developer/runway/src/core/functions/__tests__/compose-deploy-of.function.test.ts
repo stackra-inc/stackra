@@ -1,12 +1,15 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `composeDeployOf` (with one app service per member when the build made one image per
- *          member, STA-3273), the Compose target's plan (STA-3273): the proof app's facts give the golden
- *          Compose file byte for byte (postgres, roles, migrate, nsqd, app; every image pinned; every secret a
- *          `${NAME}`), the roles SQL and the secret names; each service sees only the secrets it needs; the app is
- *          published on 127.0.0.1 only, hardened, and runs the in-process scheduler only when there is a cron; a group
- *          with no database or topic gets neither; a registry-pinned app image may be pulled; and every refusal returns
- *          no file.
+ * Purpose: unit tests of `composeDeployOf`, the Compose target's plan (STA-3273): the proof app's two members, one
+ *          image each, give the golden Compose file byte for byte (postgres, roles, migrate, nsqd, app-catalogue,
+ *          app-channels; every image pinned; every secret a `${NAME}`), the roles SQL and the secret names; each member
+ *          runs in its own process named by its member key, with its hosted list, queue and scheduler namespaces and
+ *          the self-hosted marker, an adopted engine name never reaching any of them (R4-H1); one image for several
+ *          members, a member with no image and an image for no member are refused (R4-H2); an app of one member runs
+ *          one image as `app`, still as that member; each service sees only the secrets it needs; the app is published
+ *          on 127.0.0.1 only, hardened, and runs the in-process scheduler only when there is a cron; a group with no
+ *          database or topic gets neither; a registry-pinned app image may be pulled; and every refusal returns no
+ *          file.
  * Boundary: test only; pure input.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10 and item A3; ADR 0173.
@@ -24,11 +27,17 @@ import type { ComposeDeployInput } from "#core/types/compose-deploy-input.type";
 /** A digest-pinned image of `name`. */
 const pinned = (name: string): string => `${name}@sha256:${"a".repeat(64)}`;
 
-/** The proof's input: a local image id, the default images, port 18080. */
-const INPUT: ComposeDeployInput = {
+/** The proof's member images: local image ids, one per member. */
+const IMAGES = {
+  catalogue: `sha256:${"b".repeat(64)}`,
+  channels: `sha256:${"c".repeat(64)}`,
+};
+
+/** The proof's input with one image for the whole app (refused for two members). */
+const SINGLE: ComposeDeployInput = {
   project: "compose-proof",
   environment: "production",
-  image: `sha256:${"b".repeat(64)}`,
+  image: IMAGES.catalogue,
   postgresImage: pinned("postgres:17-alpine"),
   nsqImage: pinned("nsqio/nsq:v1.3.0"),
   hostPort: 18_080,
@@ -36,12 +45,25 @@ const INPUT: ComposeDeployInput = {
   memberSecrets: ["STACKRA_AUTH_SIGNING_KEY"],
 };
 
+/** The proof's input: one local image per member, the default images, port 18080. */
+const INPUT: ComposeDeployInput = { ...SINGLE, serviceImages: IMAGES };
+
+/** An app of one member (`channels`, with the cron), which may run one image as `app`. */
+const ONE: ComposeDeployInput = {
+  ...SINGLE,
+  image: IMAGES.channels,
+  facts: {
+    ...COMPOSE_FACTS,
+    services: ["channels"],
+    members: [{ member: "channels", service: "channels" }],
+    crons: [{ name: "channels-publish-tick", service: "channels" }],
+    probes: "channels",
+  },
+};
+
 describe("composeDeployOf", () => {
   it("runs each member in its own process when the build made one image per member (STA-3273)", () => {
-    const serviceImages = {
-      catalogue: `sha256:${"c".repeat(64)}`,
-      channels: `sha256:${"d".repeat(64)}`,
-    };
+    const serviceImages = IMAGES;
     const plan = composeDeployOf({
       ...INPUT,
       replicas: 2,
@@ -69,7 +91,9 @@ describe("composeDeployOf", () => {
       STACKRA_SCHEDULER: "in-process",
       STACKRA_QUEUE_WORKER: "in-process",
       STACKRA_QUEUE_NAMESPACE: "catalogue",
+      STACKRA_SCHEDULER_NAMESPACE: "catalogue",
       STACKRA_HOSTED_SERVICES: "catalogue",
+      STACKRA_HOSTING: "compose",
     });
     expect(channels?.environment).not.toHaveProperty("STACKRA_SCHEDULER");
     expect(channels?.environment).toMatchObject({
@@ -88,8 +112,62 @@ describe("composeDeployOf", () => {
     expect(missing.issues.map((issue) => issue.code)).toEqual(["compose_image_missing"]);
   });
 
+  it("names every per-member setting by member key, never by an adopted engine name (R4-H1)", () => {
+    // golden adopted-encore-names: member shop runs as the engine service orders
+    const facts = {
+      ...COMPOSE_FACTS,
+      services: ["channels", "orders"],
+      members: [
+        { member: "channels", service: "channels" },
+        { member: "shop", service: "orders" },
+      ],
+      crons: [{ name: "shop-publish-tick", service: "shop" }],
+      probes: "shop",
+    };
+    const plan = composeDeployOf({
+      ...INPUT,
+      serviceImages: { channels: IMAGES.channels, shop: IMAGES.catalogue },
+      facts,
+    });
+    expect(plan.issues).toEqual([]);
+    const services = plan.document?.services ?? {};
+    expect(Object.keys(services)).toContain("app-shop");
+    expect(Object.keys(services)).not.toContain("app-orders");
+    expect(services["app-shop"]?.environment).toMatchObject({
+      STACKRA_HOSTED_SERVICES: "shop",
+      STACKRA_QUEUE_NAMESPACE: "shop",
+      STACKRA_SCHEDULER_NAMESPACE: "shop",
+      STACKRA_SCHEDULER: "in-process",
+    });
+    expect(JSON.stringify(services["app-shop"]?.healthcheck)).toContain("/readyz");
+    expect(JSON.stringify(plan.document)).not.toContain("orders");
+  });
+
+  it("refuses one image for several members, and an image for no member (R4-H2)", () => {
+    const single = composeDeployOf(SINGLE);
+    expect(single.document).toBeUndefined();
+    expect(single.issues.map((issue) => issue.code)).toEqual(["compose_image_single"]);
+    expect(single.issues[0]?.message).toContain("--image catalogue=<image>,channels=<image>");
+    const unknown = composeDeployOf({
+      ...INPUT,
+      serviceImages: { ...IMAGES, orders: IMAGES.channels },
+    });
+    expect(unknown.issues.map((issue) => issue.code)).toEqual(["compose_image_unknown"]);
+  });
+
+  it("runs an app of one member from one image as app, still as that member", () => {
+    const plan = composeDeployOf(ONE);
+    expect(plan.issues).toEqual([]);
+    expect(plan.document?.services["app"]?.environment).toMatchObject({
+      STACKRA_HOSTED_SERVICES: "channels",
+      STACKRA_QUEUE_NAMESPACE: "channels",
+      STACKRA_HOSTING: "compose",
+      STACKRA_SCHEDULER: "in-process",
+    });
+  });
+
   it("passes the role passwords to psql through its environment only, and leaves the app reading /readyz", () => {
-    const services = composeDeployOf(INPUT).document?.services ?? {};
+    const services = composeDeployOf(ONE).document?.services ?? {};
     expect(services["roles"]?.command).toEqual([
       "psql",
       "-v",
@@ -107,7 +185,7 @@ describe("composeDeployOf", () => {
   });
 
   it("runs several replicas on a range of loopback ports", () => {
-    const app = composeDeployOf({ ...INPUT, replicas: 2 }).document?.services["app"];
+    const app = composeDeployOf({ ...ONE, replicas: 2 }).document?.services["app"];
     expect(app?.ports).toEqual(["127.0.0.1:18080-18081:8080"]);
     expect(app?.deploy).toEqual({ replicas: 2 });
   });
@@ -123,10 +201,12 @@ describe("composeDeployOf", () => {
         "STACKRA_DB_ADMIN_PASSWORD",
         "NODE_OPTIONS",
         "STACKRA_QUEUE_WORKER",
+        "STACKRA_HOSTING",
       ],
     });
     expect(plan.document).toBeUndefined();
     expect(plan.issues.map((issue) => issue.code)).toEqual([
+      "compose_secret_reserved",
       "compose_secret_reserved",
       "compose_secret_reserved",
       "compose_secret_reserved",
@@ -151,7 +231,7 @@ describe("composeDeployOf", () => {
   });
 
   it("gives each service only the secrets it needs, as placeholders", () => {
-    const services = composeDeployOf(INPUT).document?.services ?? {};
+    const services = composeDeployOf(ONE).document?.services ?? {};
     expect(Object.keys(services)).toEqual(["postgres", "roles", "migrate", "nsqd", "app"]);
     expect(services["postgres"]?.environment).toEqual({
       POSTGRES_USER: "postgres",
@@ -166,11 +246,15 @@ describe("composeDeployOf", () => {
       STACKRA_AUTH_SIGNING_KEY: "${STACKRA_AUTH_SIGNING_KEY}",
       STACKRA_SCHEDULER: "in-process",
       STACKRA_QUEUE_WORKER: "in-process",
+      STACKRA_QUEUE_NAMESPACE: "channels",
+      STACKRA_SCHEDULER_NAMESPACE: "channels",
+      STACKRA_HOSTED_SERVICES: "channels",
+      STACKRA_HOSTING: "compose",
     });
   });
 
   it("starts the app after the migrations, hardened and on the loopback interface only", () => {
-    const app = composeDeployOf(INPUT).document?.services["app"];
+    const app = composeDeployOf(ONE).document?.services["app"];
     expect(app?.depends_on).toEqual({
       migrate: { condition: "service_completed_successfully" },
       nsqd: { condition: "service_healthy" },
@@ -186,9 +270,9 @@ describe("composeDeployOf", () => {
 
   it("leaves out the database, the queue and the scheduler when the group has none", () => {
     const plan = composeDeployOf({
-      ...INPUT,
+      ...ONE,
       image: pinned("registry.example.com/acme"),
-      facts: { ...COMPOSE_FACTS, databases: [], topics: [], crons: [], secrets: [] },
+      facts: { ...ONE.facts, databases: [], topics: [], crons: [], secrets: [] },
       memberSecrets: [],
     });
     expect(plan.issues).toEqual([]);
@@ -196,19 +280,23 @@ describe("composeDeployOf", () => {
     expect(plan.document?.volumes).toEqual({});
     expect(plan.rolesSql).toBeUndefined();
     expect(plan.secretNames).toEqual([]);
-    expect(plan.document?.services["app"]?.environment).toBeUndefined();
+    // only the member it boots, as no database means no queue or scheduler namespace
+    expect(plan.document?.services["app"]?.environment).toEqual({
+      STACKRA_HOSTED_SERVICES: "channels",
+      STACKRA_HOSTING: "compose",
+    });
     expect(plan.document?.services["app"]?.pull_policy).toBe("missing");
   });
 
   it("refuses unpinned images, an undeclared secret, a bad port, bad names and a missing migrate command", () => {
     const { migrate: _migrate, ...withoutMigrate } = COMPOSE_FACTS;
     const plan = composeDeployOf({
-      ...INPUT,
+      ...ONE,
       project: "Compose Proof",
       image: "acme:latest",
       postgresImage: "postgres:17",
       hostPort: 70_000,
-      facts: withoutMigrate,
+      facts: { ...withoutMigrate, services: ONE.facts.services, members: ONE.facts.members },
       memberSecrets: [],
     });
     expect(plan.document).toBeUndefined();

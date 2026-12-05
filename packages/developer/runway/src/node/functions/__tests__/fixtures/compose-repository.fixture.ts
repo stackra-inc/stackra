@@ -21,8 +21,11 @@ import type { CommandRunner } from "#node/types/command-runner.type";
 /** A Postgres image pinned by digest, as the proof's override. */
 export const POSTGRES_OVERRIDE = `postgres:16-alpine@sha256:${"e".repeat(64)}`;
 
-/** The image id the fake build reports. */
+/** The image id the fake build reports: the first member's (`catalogue`). */
 export const IMAGE_ID = `sha256:${"f".repeat(64)}`;
+
+/** The second member's (`channels`) image id the recorded build holds. */
+export const CHANNELS_IMAGE_ID = `sha256:${"9".repeat(64)}`;
 
 /** The root runway: the compose preset, a Postgres override and port 18080. */
 const ROOT = [
@@ -75,6 +78,17 @@ export function composeRepository(options: { facts?: boolean; image?: boolean } 
         engine: "1.58.10",
         target: "linux_arm64",
         builtAt: "2026-12-05T04:00:00.000Z",
+        // One image per member, by member key, as a build of two members records them (R4-H2).
+        services: {
+          catalogue: {
+            reference: "stackra-compose-proof-production-catalogue:0123456789ab",
+            id: IMAGE_ID,
+          },
+          channels: {
+            reference: "stackra-compose-proof-production-channels:0123456789ab",
+            id: CHANNELS_IMAGE_ID,
+          },
+        },
       })}\n`;
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });

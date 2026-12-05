@@ -14,6 +14,7 @@ import { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.err
 import {
   composeRepository,
   fakeDocker,
+  CHANNELS_IMAGE_ID,
   IMAGE_ID,
   TEST_VALUES,
 } from "#node/functions/__tests__/fixtures/compose-repository.fixture";
@@ -50,18 +51,29 @@ describe("composeSmoke", () => {
       withoutVariables: "refused",
       healthz: '200 {"status":"ok"}',
     });
+    // two members, one image each: each smoked twice, as its own member (STA-3273)
     const runs = docker.calls.filter((call) => call[1] === "run");
-    expect(runs).toHaveLength(2);
+    expect(runs).toHaveLength(4);
     for (const call of runs)
       expect(call.join(" ")).toContain(
         "--network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true",
       );
-    expect(runs[0]).not.toContain("-e");
+    expect(runs[0]?.join(" ")).toContain(
+      "-e STACKRA_HOSTED_SERVICES=catalogue -e STACKRA_HOSTING=compose",
+    );
+    expect(runs[0]?.join(" ")).not.toContain("STACKRA_AUTH_SIGNING_KEY");
     expect(runs[1]?.join(" ")).toContain(
       "-e STACKRA_AUTH_SIGNING_KEY=smoke-placeholder-not-a-secret",
     );
+    expect(runs[3]?.join(" ")).toContain("-e STACKRA_HOSTED_SERVICES=channels");
+    expect(runs[3]?.at(-1)).toBe(CHANNELS_IMAGE_ID);
     for (const value of Object.values(TEST_VALUES)) expect(runs[1]?.join(" ")).not.toContain(value);
-    expect(docker.calls.filter((call) => call[1] === "rm").length).toBeGreaterThanOrEqual(4);
+    expect(docker.calls.filter((call) => call[1] === "rm").length).toBeGreaterThanOrEqual(8);
+    // the probe routes' owner answers /healthz, the other member the engine's own health route
+    expect(result.services).toMatchObject({
+      catalogue: { path: "/healthz" },
+      channels: { path: "/__encore/healthz" },
+    });
     expect(lines.join("\n")).toContain("refused to start");
   });
 

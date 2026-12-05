@@ -19,9 +19,13 @@
  *          4. removes the engine image (the app image holds all it needs) and records the app image's tag and id in
  *             `image.json`, which the render pins.
  *          A group of several service members gets steps 2 (the engine's build) to 4 once per member, the engine
- *          hosting that member alone (`--services <member> --gateways api-gateway`), so each member runs in its own
- *          process with its own database connection, scheduler and queue worker; `image.json` records each member's
- *          image under `services` (STA-3273). One install serves every member.
+ *          hosting that member alone (`--services <engine service> --gateways api-gateway`), so each member runs in its
+ *          own process with its own database connection, scheduler and queue worker; `image.json` records each
+ *          member's image under `services`, by member key (STA-3273, R4-H1). One install serves every member. Each app
+ *          image bakes in the member it boots (`STACKRA_HOSTED_SERVICES=<member key>`, `STACKRA_HOSTING=compose`), so
+ *          a run without Runway's file cannot host every bundled member (R4-M1). The host pulls each engine image by
+ *          the digest the push left, read in the engine-build container straight after the push, from a repository
+ *          name no one can guess, and checks the pulled image carries that digest (R3b-L2).
  *          The tag is a content hash of the build folder (its lockfile included, its `node_modules` left out), the
  *          runtime config and the engine; the frozen install makes the same export install the same packages.
  *          A new build removes the environment's `pin.json`, so `up` runs it.
@@ -34,7 +38,7 @@
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and rulings 1 and 3 (the engine is hidden; `.stackra/` is
  *                     the build folder); ADR 0517 (decision 4); the spike report's "What step 10 needs".
  */
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -43,11 +47,13 @@ import { COMPOSE_IMAGES } from "#core/constants/compose-images.constant";
 import { ENGINE_RELEASES } from "#core/constants/engine-releases.constant";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { builderDockerfileOf } from "#core/functions/builder-dockerfile-of.function";
+import { composeMembersOf } from "#core/functions/compose-members-of.function";
 import { imageDockerfileOf } from "#core/functions/image-dockerfile-of.function";
 import { runtimeConfigOf } from "#core/functions/runtime-config-of.function";
 import { prepareComposeFolder } from "#node/functions/prepare-compose-folder.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeContext } from "#node/types/compose-context.type";
+import type { ComposeMember } from "#core/types/compose-member.type";
 import type { ComposeImage } from "#node/types/compose-image.type";
 
 /** The registry's port inside its own container, which the engine-build container shares. */
@@ -64,6 +70,32 @@ function userFlag(): string[] {
   const uid = process.getuid?.();
   const gid = process.getgid?.();
   return uid === undefined || gid === undefined ? [] : ["--user", `${uid}:${gid}`];
+}
+
+/** The line the engine-build container prints with the digest it pushed, read straight after the push. */
+const PUSHED_DIGEST = /^STACKRA_PUSHED_DIGEST (sha256:[\da-f]{64})$/m;
+
+/** The manifest types a registry may answer for the pushed image: an index or a single manifest, OCI or Docker. */
+const MANIFEST_TYPES = [
+  "application/vnd.oci.image.index.v1+json",
+  "application/vnd.oci.image.manifest.v1+json",
+  "application/vnd.docker.distribution.manifest.list.v2+json",
+  "application/vnd.docker.distribution.manifest.v2+json",
+].join(",");
+
+/**
+ * The command, run in the engine-build container straight after the push, that prints the digest the registry holds
+ * for `repository:tag` (`STACKRA_PUSHED_DIGEST sha256:…`) and fails without one.
+ */
+function digestCommand(repository: string, tag: string): string {
+  const script = [
+    `fetch("http://localhost:${REGISTRY_PORT}/v2/${repository}/manifests/${tag}",`,
+    `{method:"HEAD",headers:{accept:"${MANIFEST_TYPES}"}})`,
+    '.then((r)=>{const d=r.headers.get("docker-content-digest");',
+    'if(!r.ok||!d){console.error("no digest for the pushed image");process.exit(1)}',
+    'console.log("STACKRA_PUSHED_DIGEST "+d)},()=>process.exit(1))',
+  ].join("");
+  return `node -e '${script}'`;
 }
 
 /** The engine image variables the app image keeps: the engine's own (`ENCORE_*`); the base sets the rest. */
@@ -187,11 +219,12 @@ export async function composeBuild(
     {},
   );
   /**
-   * The engine image of `members` (every member when undefined), then the app image over it; the engine image is
-   * removed once the app image exists.
+   * The engine image of `member` (the whole app when undefined), then the app image over it; the engine image is
+   * removed once the app image exists. `baked` is the member key the app image boots (its `STACKRA_HOSTED_SERVICES`).
    */
   const buildImage = async (
-    members: readonly string[] | undefined,
+    member: ComposeMember | undefined,
+    baked: string | undefined,
     suffix: string,
   ): Promise<{ readonly reference: string; readonly id: string }> => {
     const engineImage = `stackra-${project}-${context.environment}${suffix}-engine:${tag}`;
@@ -199,7 +232,7 @@ export async function composeBuild(
     // The engine's image build pushes to a throwaway registry on the loopback interface; the host pulls from it. No
     // container holds the Docker socket, so nothing the engine runs can reach the host's Docker (re-review R-M2).
     log(
-      `building the engine image ${engineImage}${members === undefined ? "" : ` hosting ${members.join(", ")}`} from a copy of the build folder (no Docker socket)`,
+      `building the engine image ${engineImage}${member === undefined ? "" : ` hosting ${member.member}`} from a copy of the build folder (no Docker socket)`,
     );
     const registry = `stackra-${project}-${context.environment}-registry`;
     await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
@@ -216,19 +249,21 @@ export async function composeBuild(
       ],
       {},
     );
-    const pushed = `localhost:${REGISTRY_PORT}/${engineImage}`;
-    // One process per member: the engine bundles only the named service and serves it through its own gateway.
+    // A repository name no one can guess, so nothing else on the host can push to it before the digest is read.
+    const repository = `${randomUUID()}/${engineImage.slice(0, engineImage.indexOf(":"))}`;
+    const pushed = `localhost:${REGISTRY_PORT}/${repository}:${tag}`;
+    // One process per member: the engine bundles only the member's engine service and serves it through its gateway.
     const selection =
-      members === undefined
+      member === undefined
         ? ""
-        : ` --services ${members.join(",")} --gateways ${COMPOSE_DEPLOY.gateway}`;
+        : ` --services ${member.service} --gateways ${COMPOSE_DEPLOY.gateway}`;
     let pulled = "";
     try {
       const published =
         (await run("docker", ["port", registry, `${REGISTRY_PORT}/tcp`], {}))
           .trim()
           .split("\n")[0] ?? "";
-      await run(
+      const output = await run(
         "docker",
         [
           "run",
@@ -249,13 +284,31 @@ export async function composeBuild(
             "cp -a /src /work",
             "cd /work",
             `encore build docker --push --arch ${target.replace("linux_", "")} --base ${COMPOSE_IMAGES.node} --config /config/${COMPOSE_DEPLOY.runtimeConfigFile}${selection} ${pushed}`,
+            // The digest the push left, read at once in the same container (R3b-L2).
+            digestCommand(repository, tag),
           ].join(" && "),
         ],
         {},
       );
-      // The host's Docker trusts a loopback registry over plain HTTP; the pulled image is tagged with the local name.
-      pulled = `${published}/${engineImage}`;
+      const digest = PUSHED_DIGEST.exec(output)?.[1];
+      if (digest === undefined)
+        throw new RunwayUnresolvedError(
+          `the engine image build printed no digest for ${engineImage}, so the host cannot pull it by digest`,
+        );
+      // The host pulls by that digest, never by tag, and checks the image it got carries it (R3b-L2). The host's Docker
+      // trusts a loopback registry over plain HTTP; the pulled image is tagged with the local name.
+      pulled = `${published}/${repository}@${digest}`;
       await run("docker", ["pull", "-q", pulled], {});
+      const digests = await run(
+        "docker",
+        ["image", "inspect", "--format", "{{json .RepoDigests}}", pulled],
+        {},
+      );
+      if (!digests.includes(`@${digest}`))
+        throw new RunwayUnresolvedError(
+          `the engine image pulled for ${engineImage} does not carry the digest pushed (${digest})`,
+        );
+      log(`pulled the engine image by its pushed digest ${digest}`);
       await run("docker", ["tag", pulled, engineImage], {});
     } finally {
       if (pulled !== "") await run("docker", ["image", "rm", pulled], {}).catch(() => "");
@@ -275,13 +328,18 @@ export async function composeBuild(
     );
     const workdir = engineConfig.WorkingDir ?? "/workspace";
     const probes =
-      members === undefined || facts.probes === undefined || members.includes(facts.probes);
+      member === undefined || facts.probes === undefined || facts.probes === member.member;
     writeFileSync(
       join(dockerfiles, "image.Dockerfile"),
       imageDockerfileOf({
         engineImage,
         nodeImage: COMPOSE_IMAGES.node,
-        env,
+        // The member this image boots, baked in, so a run without Runway's file cannot leave it unset and host every
+        // bundled member on one connection (R4-M1); the self-hosted marker makes an unset list refuse to start.
+        env:
+          baked === undefined
+            ? env
+            : { ...env, STACKRA_HOSTED_SERVICES: baked, STACKRA_HOSTING: "compose" },
         workdir,
         entrypoint: engineConfig.Entrypoint ?? [],
         folders: ["/encore", workdir],
@@ -306,12 +364,16 @@ export async function composeBuild(
   };
 
   // One image per member when the group has several, so each runs in its own process (STA-3273); one otherwise.
-  const perMember = facts.services.length > 1;
+  // Each is recorded and named by member key; the engine's build selects the member's engine service (R4-H1).
+  const members = composeMembersOf(facts);
+  const perMember = members.length > 1;
   const services: Record<string, { readonly reference: string; readonly id: string }> = {};
   if (perMember)
-    for (const member of facts.services)
-      services[member] = await buildImage([member], `-${member}`);
-  const first = perMember ? services[facts.services[0] ?? ""] : await buildImage(undefined, "");
+    for (const member of members)
+      services[member.member] = await buildImage(member, member.member, `-${member.member}`);
+  const first = perMember
+    ? services[members[0]?.member ?? ""]
+    : await buildImage(undefined, members[0]?.member, "");
   if (first === undefined) throw new RunwayUnresolvedError("the build made no image");
   const image: ComposeImage = {
     reference: first.reference,

@@ -61,11 +61,11 @@ describe("runway compose", () => {
     const root = composeRepository({ image: true });
     const printed = await run(RUNWAY_COMMANDS, ["compose", "render"], root);
     expect(printed.exitCode).toBe(0);
-    expect(printed.stdout).toContain("postgres, roles, migrate, nsqd, app");
+    expect(printed.stdout).toContain("postgres, roles, migrate, nsqd, app-catalogue, app-channels");
     expect(printed.stdout).toContain("STACKRA_AUTH_SIGNING_KEY");
     const json = await run(RUNWAY_COMMANDS, ["compose:render", "--json"], root);
     expect((json.json as { data: unknown }).data).toMatchObject({
-      services: ["postgres", "roles", "migrate", "nsqd", "app"],
+      services: ["postgres", "roles", "migrate", "nsqd", "app-catalogue", "app-channels"],
     });
   });
 

@@ -3,8 +3,9 @@
  * Purpose: `composeUp(context, options)`, `stackra runway compose up` (loop 1 step 10, STA-3273): deploys one
  *          environment of the group on this Docker host, in the order the plan needs and stopping at the first failure:
  *          1. checks the secrets file (`checkComposeSecrets`: present, mode 0600, every name);
- *          2. refuses a Postgres image whose major version differs from the one the last good `up` ran on the same
- *             data (review M7: a new default after a Runway upgrade would otherwise crash-loop Postgres);
+ *          2. refuses a Postgres image below the supported major (16, R3b-L1), and one whose major version differs
+ *             from the one the last good `up` ran on the same data (review M7: a new default after a Runway upgrade
+ *             would otherwise crash-loop Postgres);
  *          3. renders the Compose files again (`composeRender`, with the `--image` given, else the pinned or built
  *             image, review M5), so what starts is what the runway says now;
  *          4. runs the no-network smoke of that image (`composeSmoke`) before anything else touches it;
@@ -12,8 +13,9 @@
  *             then the app, each waiting for the one before it to be healthy or to have exited 0, so the migrations
  *             finish before the app takes traffic. `--wait` returns once every long-running service is healthy;
  *          6. records the good `up`: `state.json` (the Postgres image now on the data) and one line in
- *             `deploys.jsonl` (when, which app image, which Postgres image), the image to roll back to with
- *             `up --image <an earlier image>` (review M8).
+ *             `deploys.jsonl` (when, which app image and every member's image by member key, which Postgres image).
+ *             `up --rollback previous|<at>` runs every member's image of one record together
+ *             (`composeRollbackImagesOf`), and `up --image <member>=<image>,…` any images (review M8, R4-H2).
  * Boundary: runs `docker` through the given runner, in the environment's folder. It reads no secret value: Compose
  *           reads the secrets file itself. Throws `RunwayUnresolvedError` for a missing input or a Postgres major
  *           change, `RunwayComposeFailedError` when the smoke or Compose fails (with the services' last log lines).
@@ -30,7 +32,8 @@ import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
 import { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { checkComposeSecrets } from "#node/functions/check-compose-secrets.function";
-import { composeImageOf } from "#node/functions/compose-image-of.function";
+import { composeImagesOf } from "#node/functions/compose-images-of.function";
+import { composeRollbackImagesOf } from "#node/functions/compose-rollback-images-of.function";
 import { composeRender } from "#node/functions/compose-render.function";
 import { composeSmoke } from "#node/functions/compose-smoke.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
@@ -56,6 +59,10 @@ async function checkPostgresMajor(context: ComposeContext, run: CommandRunner): 
   if (now === undefined)
     throw new RunwayUnresolvedError(
       `the Postgres image ${context.postgresImage} names no major version in its tag, so up cannot tell whether it reads ${context.environment}'s data: use a tag such as postgres:17-alpine@sha256:<digest>`,
+    );
+  if (Number(now) < COMPOSE_DEPLOY.postgresMinimumMajor)
+    throw new RunwayUnresolvedError(
+      `the Postgres image ${context.postgresImage} is Postgres ${now}, and the Compose target needs Postgres ${COMPOSE_DEPLOY.postgresMinimumMajor} or later (the migration role acts as the system-access role through SET membership, which older servers lack): pin environments.${context.environment}.infra.postgres.image to a newer image`,
     );
   const path = join(context.deployDir, COMPOSE_DEPLOY.stateFile);
   if (!existsSync(path)) {
@@ -100,19 +107,28 @@ export async function composeUp(
     readonly log: (line: string) => void;
     readonly waitSeconds?: number;
     readonly image?: string;
+    readonly rollback?: string;
     readonly now?: () => Date;
   },
 ): Promise<string> {
   const { run, log } = options;
+  if (options.image !== undefined && options.rollback !== undefined)
+    throw new RunwayUnresolvedError("give --image or --rollback, not both");
   const secrets = checkComposeSecrets(context);
+  // A rollback runs every member's image of one recorded good up, together, as if given with --image (review M8).
+  const given =
+    options.rollback === undefined
+      ? options.image
+      : composeRollbackImagesOf(context, options.rollback);
+  if (options.rollback !== undefined) log(`rolling back ${context.environment} to ${given}`);
   await checkPostgresMajor(context, run);
-  composeRender(context, options.image);
-  const image = composeImageOf(context, options.image);
-  // A given image is smoked as given; otherwise the last build's, one per member when it made one per member.
+  composeRender(context, given);
+  const images = composeImagesOf(context, given);
+  // Given images are smoked as given; otherwise the pinned or last built ones, one per member for several members.
   await composeSmoke(context, {
     run,
     log,
-    ...(options.image === undefined ? {} : { image: options.image }),
+    ...(given === undefined ? {} : { image: given }),
   });
   const file = join(context.deployDir, COMPOSE_DEPLOY.composeFile);
   const compose = ["compose", "-f", file, "--env-file", secrets];
@@ -148,7 +164,15 @@ export async function composeUp(
   );
   appendFileSync(
     join(context.deployDir, COMPOSE_DEPLOY.deploysFile),
-    `${JSON.stringify({ at, environment: context.environment, image, postgresImage: context.postgresImage, replicas: context.replicas })}\n`,
+    `${JSON.stringify({
+      at,
+      environment: context.environment,
+      image: images?.image,
+      // Every member's image, by member key, so a rollback brings back all of them together (R4-H2).
+      ...(images?.members === undefined ? {} : { images: images.members }),
+      postgresImage: context.postgresImage,
+      replicas: context.replicas,
+    })}\n`,
   );
   log(`up: ${context.baseUrl} (recorded in ${COMPOSE_DEPLOY.deploysFile})`);
   return status;

@@ -148,6 +148,7 @@ describe("@stackra/runway", () => {
       "cloudflareResourcePlanOf",
       "compareWithDefaults",
       "composeDeployOf",
+      "composeMembersOf",
       "composeSecretNamesOf",
       "createExtensionsScript",
       "cutoverChecklist",
