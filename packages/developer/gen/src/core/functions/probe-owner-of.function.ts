@@ -52,8 +52,10 @@ export function probeOwnerOf(input: {
     const matches = hostMembers.filter(({ key }) => key === named);
     if (matches.length !== 1) {
       const keys = [...new Set(hostMembers.map(({ key }) => key))];
-      const listed = keys.length === 0 ? "none: no service sits in a host app" : keys.join(", ");
+      const listed = keys.join(", ");
       const unknown = matches.length === 0;
+      // With no host app at all the key has nothing to choose: deleting it is the only fix.
+      const noHost = keys.length === 0;
       return {
         owns: false,
         errors: [
@@ -63,15 +65,21 @@ export function probeOwnerOf(input: {
             line: 0,
             column: 0,
             subject: PROBE_SERVICE_UNKNOWN.key,
-            message: unknown
-              ? `\`${PROBE_SERVICE_UNKNOWN.key}\` in the root runway.yaml names \`${named}\`, which is no member of a ` +
-                `host app (host-app members: ${listed}); a standalone service always serves its own probes`
-              : `\`${PROBE_SERVICE_UNKNOWN.key}\` in the root runway.yaml names \`${named}\`, a member key of ` +
-                `${matches.length} host apps (${matches.map(({ path }) => path).join(", ")})`,
-            fix: unknown
-              ? `set \`${PROBE_SERVICE_UNKNOWN.key}\` to a host-app member (${listed}), or delete it so each host ` +
-                "app's first member serves /healthz and /readyz"
-              : "rename one of the member folders so the key names one member, or delete the key",
+            message: noHost
+              ? `\`${PROBE_SERVICE_UNKNOWN.key}\` in the root runway.yaml names \`${named}\`, but no service of this ` +
+                "repository sits in a host app, so the key has nothing to choose: every standalone service serves " +
+                "its own probes"
+              : unknown
+                ? `\`${PROBE_SERVICE_UNKNOWN.key}\` in the root runway.yaml names \`${named}\`, which is no member of a ` +
+                  `host app (host-app members: ${listed}); a standalone service always serves its own probes`
+                : `\`${PROBE_SERVICE_UNKNOWN.key}\` in the root runway.yaml names \`${named}\`, a member key of ` +
+                  `${matches.length} host apps (${matches.map(({ path }) => path).join(", ")})`,
+            fix: noHost
+              ? `delete \`${PROBE_SERVICE_UNKNOWN.key}\` from the root runway.yaml`
+              : unknown
+                ? `set \`${PROBE_SERVICE_UNKNOWN.key}\` to a host-app member (${listed}), or delete it so each host ` +
+                  "app's first member serves /healthz and /readyz"
+                : "rename one of the member folders so the key names one member, or delete the key",
           },
         ],
       };

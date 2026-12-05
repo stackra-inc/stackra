@@ -7,7 +7,8 @@
  *          endpoints file, so a second route there would be a duplicate path.
  * Boundary: pure; reads the same list the endpoints file is written from (`encoreAdapterTargets`). Runs only for the
  *           owner (`ir.probes`); another member's or a hand-written service's route in the same host app is
- *           `probePathsInHost`'s. A wildcard controller (`/api/*`) is not a probe path.
+ *           `probePathsInHost`'s. A path matches with or without a trailing slash (`/healthz/`); a wildcard controller
+ *           (`/api/*`) is not a probe path.
  * Runtime: isomorphic
  * Governing contract: ADR 0091 (amendment of 2026-12-05: the probe routes); ADR 0294 (decision 22: a refusal carries
  *                     its fix); STA-3274 (review MEDIUM-2).
@@ -22,6 +23,9 @@ import type { MemberIR } from "#core/types/member-ir.type";
 
 /** The probe paths, as a set for the lookups below. */
 const PROBES: ReadonlySet<string> = new Set(PROBE_PATHS);
+
+/** Whether `path` is a probe path, with or without a trailing slash (`/healthz/`). */
+const isProbePath = (path: string): boolean => PROBES.has(path.replace(/(.)\/$/, "$1"));
 
 /** One refusal of the owner's `route` (`GET /readyz`) of `subject`, declared in `file`. */
 function refusal(subject: string, file: string, route: string): GenError {
@@ -52,12 +56,12 @@ export function checkProbePaths(ir: MemberIR, manifest: StackraManifest): GenErr
     ir.classes.find((declared) => declared.name === name)?.file ?? from;
   return [
     ...targets.actions
-      .filter(({ path }) => PROBES.has(path))
+      .filter(({ path }) => isProbePath(path))
       .map(({ key, method, path, className, importPath }) =>
         refusal(key, fileOf(className, importPath), `${method} ${path}`),
       ),
     ...targets.controllers
-      .filter(({ path }) => PROBES.has(path))
+      .filter(({ path }) => isProbePath(path))
       .map(({ name, from, path }) => refusal(name, fileOf(name, from), `* ${path}`)),
   ];
 }

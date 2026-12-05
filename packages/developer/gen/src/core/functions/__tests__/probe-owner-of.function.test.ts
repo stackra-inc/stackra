@@ -4,7 +4,8 @@
  *          own (two standalone services both do); inside a host app the first member does and no other; the root
  *          runway's `probes.service` hands them to another member of that host app, and leaves another host app with
  *          its first member; a key that is no host-app member (a standalone service's included) is
- *          `probe_service_unknown`, a key two host apps share is `probe_service_ambiguous`, and then no service owns
+ *          `probe_service_unknown` (whose only fix, in a repository with no host app, is deleting the key), a key two
+ *          host apps share is `probe_service_ambiguous`, and then no service owns
  *          them; members are told apart by folder, so two folders with one name never both own them.
  * Boundary: test only; pure inputs, no file system.
  * Runtime: node (vitest)
@@ -75,6 +76,24 @@ describe(probeOwnerOf, () => {
         message:
           "`probes.service` in the root runway.yaml names `web`, which is no member of a host app (host-app members: sales, stock); a standalone service always serves its own probes",
         fix: "set `probes.service` to a host-app member (sales, stock), or delete it so each host app's first member serves /healthz and /readyz",
+      },
+    ]);
+  });
+
+  it("tells a repository with no host app to delete probes.service, its only fix", () => {
+    const ownership = probeOwnerOf({
+      member: at("services/web"),
+      hostMembers: [],
+      named: "web",
+      runway: RUNWAY,
+    });
+    expect(ownership.owns).toBe(false);
+    expect(ownership.errors.map(({ code, message, fix }) => ({ code, message, fix }))).toEqual([
+      {
+        code: "probe_service_unknown",
+        message:
+          "`probes.service` in the root runway.yaml names `web`, but no service of this repository sits in a host app, so the key has nothing to choose: every standalone service serves its own probes",
+        fix: "delete `probes.service` from the root runway.yaml",
       },
     ]);
   });

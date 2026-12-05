@@ -860,7 +860,8 @@ with `Cache-Control: no-store`:
 | `GET /readyz`  | `{"status":"ready"}`  | `{"status":"not_ready"}`, a check is down or draining |
 
 The readiness body names no dependency: the runtime runs the health checks single-flight, reuses a round for a
-couple of seconds and reports the down checks' names to the error reporter only. A probe runs outside `answerCall`,
+couple of seconds and reports the down checks' names to the error reporter only, once each time the set of down
+checks changes. A probe runs outside `answerCall`,
 `handlers.run` and the request guards, so a draining app still answers its liveness probe and no guard refuses the
 platform's checker. `/readyz` is the exact path runway's verify polls after a deploy (`<origin>/readyz`, status code
 only).
@@ -880,14 +881,19 @@ probes:
   service: billing
 ```
 
-The key applies to the host app that holds that member; any other host app keeps its first member. A key that is no
-host-app member (a standalone service's included) is refused as `probe_service_unknown`, and a key members of two host
+The key applies to the host app that holds that member (a host app inside a package folder included); any other host
+app keeps its first member. A key that is no host-app member (a standalone service's included) is refused as
+`probe_service_unknown` (in a repository with no host app the fix is to delete the key), and a key members of two host
 apps share as `probe_service_ambiguous`, on every service's run, with nothing written. A package, an app, a worker or
 a v2 service (authored `src/main.ts`) never serves them.
 
-A route that already sits on `/healthz` or `/readyz` in the owner's app is refused as `probe_path_taken`, naming the
-file: the owner's own actions, queries and controllers (adopted routes included, `checkProbePaths`), and in a host app
-the other members' endpoints and any hand-written service's `path` (`probePathsInHost`). Move it to another path.
+A route that already sits on `/healthz` or `/readyz` (a trailing slash included) in the owner's app is refused as
+`probe_path_taken`, naming the file: the owner's own actions, queries and controllers (adopted routes included,
+`checkProbePaths`), and in a host app the other members' endpoints (their manifests and committed endpoints files,
+controllers included) and the hand-written services' own source (each folder with an `encore.service.ts`; `.ts`,
+`.tsx`, `.mts`, tests left out; `probePathsInHost`). Move it to another path. Files outside those (a client, a test, a
+script) are never read. The hand-written match is textual: a path held in a constant (`path: HEALTH`) is not seen by
+gen and meets the runtime's own duplicate-path refusal at build time instead.
 
 ## Call options from a request (design, ADR 0472)
 

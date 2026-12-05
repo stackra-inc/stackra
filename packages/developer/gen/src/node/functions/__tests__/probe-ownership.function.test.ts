@@ -4,7 +4,8 @@
  *          a temporary folder: two standalone services each own their probes; in a host app (`services/encore.app`)
  *          only the first member by path does, and a standalone service declared beside it still owns its own; the
  *          root runway's `probes.service` hands a host app's routes to the member it names; a key that is no host-app
- *          member is refused as `probe_service_unknown` with the root runway's path, relative to the member; a worker,
+ *          member is refused as `probe_service_unknown` with the root runway's path, relative to the member; a host app
+ *          inside a package folder is found by both host detections, so its named member is accepted; a worker,
  *          a package and a v2 service never own them.
  * Boundary: test only; writes a throwaway workspace under the system temp folder, removed after each case.
  * Runtime: node (vitest)
@@ -101,6 +102,17 @@ describe(probeOwnership, () => {
     ]);
     expect(found.errors[0]?.fix).toContain("a host-app member (sales)");
     expect(ownership("services/shop").codes).toEqual(["probe_service_unknown"]);
+  });
+
+  it("accepts probes.service naming a member of a host app inside a package folder", () => {
+    // `backend` is a package (it has a package.json) holding the host app: both host detections must find it.
+    write("backend/package.json", JSON.stringify({ name: "@probe/backend", version: "0.0.0" }));
+    host("backend/services");
+    member("backend/services/sales");
+    member("backend/services/stock");
+    write("runway.yaml", "version: 3\nprobes:\n  service: stock\n");
+    expect(ownership("backend/services/sales")).toEqual({ owns: false, codes: [] });
+    expect(ownership("backend/services/stock")).toEqual({ owns: true, codes: [] });
   });
 
   it("never gives the routes to a worker, a package or a v2 service", () => {
