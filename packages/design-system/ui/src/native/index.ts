@@ -677,6 +677,8 @@ export { TamoButton } from "#native/tamo-button/tamo-button";
 export type { TamoButtonProps } from "#native/tamo-button/tamo-button.props";
 export { TamoDraftReview } from "#native/tamo-draft-review/tamo-draft-review";
 export type { TamoDraftReviewProps } from "#native/tamo-draft-review/tamo-draft-review.props";
+export { ApprovalCard } from "#native/approval-card/approval-card";
+export type { ApprovalCardProps } from "#native/approval-card/approval-card.props";
 export { TamoGhostText } from "#native/tamo-ghost-text/tamo-ghost-text";
 export type { TamoGhostTextProps } from "#native/tamo-ghost-text/tamo-ghost-text.props";
 export { TamoLauncher } from "#native/tamo-launcher/tamo-launcher";

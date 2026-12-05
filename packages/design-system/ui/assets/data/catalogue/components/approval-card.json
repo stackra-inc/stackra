@@ -1,5 +1,94 @@
 {
   "api": {
+    "native": {
+      "generatedFrom": {
+        "propsFiles": ["ui/src/native/approval-card/approval-card.props.ts"]
+      },
+      "importLine": "import { ApprovalCard } from \"@stackra/ui/native\";",
+      "key": "free/approval-card",
+      "parts": [
+        {
+          "events": [
+            {
+              "description": "Called when the person approves the call.",
+              "name": "onApprove",
+              "required": true,
+              "source": "stackra",
+              "type": "() => void"
+            },
+            {
+              "description": "Called when the person denies the call.",
+              "name": "onDeny",
+              "required": true,
+              "source": "stackra",
+              "type": "() => void"
+            }
+          ],
+          "name": "ApprovalCard",
+          "props": [
+            {
+              "default": "\"Tamo wants to run this\"",
+              "description": "What will run, for example the action's label; defaults to \"Tamo wants to run this\".",
+              "name": "title",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "The call's input, in order.",
+              "name": "fields",
+              "required": true,
+              "source": "stackra",
+              "type": "readonly ApprovalCardField[]"
+            },
+            {
+              "description": "A short risk level, for example \"L3\"; left out, no risk is shown.",
+              "name": "risk",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Where the approval stands: only `requested` shows Approve and Deny.",
+              "name": "status",
+              "required": true,
+              "source": "stackra",
+              "type": "\"requested\" | \"approved\" | \"denied\" | \"expired\""
+            },
+            {
+              "description": "True while the answer is being sent: Approve and Deny are disabled.",
+              "name": "isLoading",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "deprecated": "Use `isLoading` (ADR 0303 decision 7, STA-3297); `isPending` is removed in version 0.36.0\nof this package.",
+              "description": "True while the answer is being sent: Approve and Deny are disabled.",
+              "name": "isPending",
+              "required": false,
+              "source": "stackra",
+              "type": "boolean"
+            },
+            {
+              "description": "Why the call was denied, shown under a denied status.",
+              "name": "reason",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            },
+            {
+              "description": "Classes added to the root `View`.",
+              "name": "className",
+              "required": false,
+              "source": "stackra",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "platform": "native"
+    },
     "react": {
       "generatedFrom": {
         "propsFiles": ["ui/src/react/approval-card/approval-card.props.ts"]
@@ -99,13 +188,14 @@
     "when": "Use it in an assistant's conversation when a tool call needs approval."
   },
   "imports": {
+    "native": "import { ApprovalCard } from \"@stackra/ui/native\";",
     "react": "import { ApprovalCard } from \"@stackra/ui/react\";"
   },
   "key": "free/approval-card",
   "keywords": ["approve", "deny", "tool call", "human in the loop", "permission", "approval"],
   "name": "ApprovalCard",
   "parts": ["ApprovalCard"],
-  "platforms": ["react"],
+  "platforms": ["react", "native"],
   "related": ["free/tamo-draft-review", "free/chat-message", "free/tamo-launcher"],
   "slug": "approval-card",
   "title": "Approval card",

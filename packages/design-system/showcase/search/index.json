@@ -20197,7 +20197,7 @@
     "key": "free/approval-card",
     "keywords": ["approve", "deny", "tool call", "human in the loop", "permission", "approval"],
     "lang": "en",
-    "platforms": ["react"],
+    "platforms": ["react", "native"],
     "propNames": [
       "className",
       "fields",
@@ -20220,7 +20220,7 @@
     "key": "free/approval-card",
     "keywords": ["موافقة", "رفض", "استدعاء أداة", "قرار بشري"],
     "lang": "ar",
-    "platforms": ["react"],
+    "platforms": ["react", "native"],
     "propNames": [
       "className",
       "fields",

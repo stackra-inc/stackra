@@ -13,12 +13,13 @@ export const FREE_APPROVAL_CARD: ComponentEntry = {
   slug: "approval-card",
   tier: "free",
   category: "ai",
-  platforms: ["react"],
+  platforms: ["react", "native"],
   packageName: "@stackra/ui",
   exportName: "ApprovalCard",
   parts: ["ApprovalCard"],
   hero: {},
-  // one usage example; the showcase demos come later (a missing demo is reported, never fatal)
+  // one usage example; the showcase demos come later (a missing demo is reported, never fatal). The phone card
+  // (src/native/approval-card) ships with this entry, STA-3297 ask 4.
   examples: [{ id: "usage", card: true }],
   related: ["free/tamo-draft-review", "free/chat-message", "free/tamo-launcher"],
   tokens: ["color.warning", "color.surface"],

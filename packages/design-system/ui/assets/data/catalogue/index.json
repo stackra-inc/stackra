@@ -5271,13 +5271,14 @@
       "description": "A tool call that waits for a person: what will run, its input and risk, and Approve or Deny.",
       "file": "components/approval-card.json",
       "imports": {
+        "native": "import { ApprovalCard } from \"@stackra/ui/native\";",
         "react": "import { ApprovalCard } from \"@stackra/ui/react\";"
       },
       "key": "free/approval-card",
       "keywords": ["approve", "deny", "tool call", "human in the loop", "permission", "approval"],
       "name": "ApprovalCard",
       "parts": ["ApprovalCard"],
-      "platforms": ["react"],
+      "platforms": ["react", "native"],
       "slug": "approval-card",
       "title": "Approval card"
     },
