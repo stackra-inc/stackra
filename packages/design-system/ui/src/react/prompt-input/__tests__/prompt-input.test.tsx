@@ -99,4 +99,28 @@ describe("PromptInput (web)", () => {
     rerender(<PromptInput onSubmit={vi.fn()} onStop={onStop} status="streaming" />);
     expect(screen.getByRole("button", { name: "Stop generating" }).textContent).toBe("");
   });
+
+  it("keeps the visible Stop word inside a caller's stopLabel (STA-3212, WCAG 2.5.3)", () => {
+    const { rerender } = render(
+      <PromptInput
+        onSubmit={vi.fn()}
+        onStop={vi.fn()}
+        status="streaming"
+        isStopWordVisible
+        stopLabel="Stop the answer"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Stop the answer" }).textContent).toBe("Stop");
+    // A name without the word: the name is the visible text, so voice control finds the button by what it shows.
+    rerender(
+      <PromptInput
+        onSubmit={vi.fn()}
+        onStop={vi.fn()}
+        status="streaming"
+        isStopWordVisible
+        stopLabel="Cancel reply"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Cancel reply" }).textContent).toBe("Cancel reply");
+  });
 });

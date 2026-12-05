@@ -51,7 +51,8 @@ export interface PromptInputContractProps {
   /**
    * True to show the catalogue's short "Stop" word beside the Stop button's square while a reply streams, in the
    * reader's language, so the button does not rest on an icon alone. Its accessible name stays `stopLabel` (or
-   * "Stop generating"), which holds the word. Defaults to false: the square alone.
+   * "Stop generating"), which holds the word; a `stopLabel` that does not hold it is shown instead of the word, so
+   * the visible text is always part of the name (WCAG 2.5.3). Defaults to false: the square alone.
    */
   readonly isStopWordVisible?: boolean | undefined;
 }

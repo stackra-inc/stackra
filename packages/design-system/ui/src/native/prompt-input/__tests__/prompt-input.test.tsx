@@ -68,4 +68,16 @@ describe("PromptInput (native)", () => {
       onPress: onStop,
     });
   });
+
+  it("keeps the visible Stop word inside a caller's stopLabel (STA-3212)", () => {
+    render(
+      <PromptInput
+        onSubmit={() => {}}
+        status="streaming"
+        isStopWordVisible
+        stopLabel="Cancel reply"
+      />,
+    );
+    expect(button()).toMatchObject({ children: "Cancel reply", label: "Cancel reply" });
+  });
 });

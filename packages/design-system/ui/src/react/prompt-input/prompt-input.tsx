@@ -10,7 +10,9 @@
  *           `data-status` carries the run state for themes, tests and agents (STA-3297).
  *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212). With
  *           `isStopWordVisible` Stop is a pill Button with the square at its inline start and the catalogue's short
- *           "Stop" word, still named by `stopLabel` (which holds the word, WCAG 2.5.3), so it mirrors in Arabic.
+ *           "Stop" word, still named by `stopLabel`; a `stopLabel` without the word is shown in its place, so the
+ *           name always holds the visible text (WCAG 2.5.3). The square sits at the inline start, so it mirrors in
+ *           Arabic.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 2.1.1, 2.4.7, 2.5.3
  *          and 4.1.2; STA-1371 (component gaps, owner approval 2026-10-31); STA-3212.
@@ -20,6 +22,7 @@ import { IconRegistryProvider } from "@stackra/icons/react";
 import { useState, type DragEvent, type ReactElement } from "react";
 
 import { AI_PARTS_KEYS } from "#core/constants/ai-parts-keys.constant";
+import { visibleStopWord } from "#core/functions/visible-stop-word.function";
 import { Button } from "#react/button/button";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { IconButton } from "#react/icon-button/icon-button";
@@ -126,7 +129,7 @@ export function PromptInput({
                 shape="pill"
                 {...(onStop ? { onPress: onStop } : {})}
               >
-                {t(K.stop_word)}
+                {visibleStopWord(t(K.stop_word), stopLabel ?? t(K.stop))}
               </Button>
             ) : status === "streaming" ? (
               <IconButton

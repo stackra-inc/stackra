@@ -8,7 +8,8 @@
  *           the layout direction, so it mirrors in Arabic.
  *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212). With
  *           `isStopWordVisible` Stop is a pill Button with the square at its start and the catalogue's short "Stop"
- *           word, still named by `stopLabel` (which holds the word), so it mirrors in Arabic.
+ *           word, still named by `stopLabel`; a `stopLabel` without the word is shown in its place, so the name
+ *           always holds the visible text. Its row follows the layout direction, so it mirrors in Arabic.
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 2.5.3 and 4.1.2; STA-1371
  *          (component gaps, owner approval 2026-10-31); STA-3212.
@@ -18,6 +19,7 @@ import { useState, type ReactElement } from "react";
 import { TextInput, View } from "react-native";
 
 import { AI_PARTS_KEYS } from "#core/constants/ai-parts-keys.constant";
+import { visibleStopWord } from "#core/functions/visible-stop-word.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { Button } from "#native/button/button";
 import { IconButton } from "#native/icon-button/icon-button";
@@ -94,7 +96,7 @@ export function PromptInput({
                 shape="pill"
                 {...(onStop ? { onPress: onStop } : {})}
               >
-                {t(K.stop_word)}
+                {visibleStopWord(t(K.stop_word), stopLabel ?? t(K.stop))}
               </Button>
             ) : status === "streaming" ? (
               <IconButton
