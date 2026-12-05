@@ -15,7 +15,12 @@
  *          6. records the good `up`: `state.json` (the Postgres image now on the data) and one line in
  *             `deploys.jsonl` (when, which app image and every member's image by member key, which Postgres image).
  *             `up --rollback previous|<at>` runs every member's image of one record together
- *             (`composeRollbackImagesOf`), and `up --image <member>=<image>,…` any images (review M8, R4-H2).
+ *             (`composeRollbackImagesOf`), and `up --image <member>=<image>,…` any images (review M8, R4-H2). A
+ *             record also holds each database's applied version after the up (`schema`) and, for a rollback, the
+ *             record it went back to (`rollbackOf`): `previous` then steps back through the history, and a rollback
+ *             to code older than the schema is warned about (round 7).
+ *          The migration role's password is made for each up and handed to Compose in its environment only; the
+ *          one-off containers that held it are removed after the up, so it is never kept on the host (round 7).
  * Boundary: runs `docker` through the given runner, in the environment's folder. It reads no secret value: Compose
  *           reads the secrets file itself. Throws `RunwayUnresolvedError` for a missing input or a Postgres major
  *           change, `RunwayComposeFailedError` when the smoke or Compose fails (with the services' last log lines).
@@ -25,6 +30,7 @@
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and item A3; ADR 0352 (decisions 3 and 7, in part);
  *                     questionnaire X8 (migrations before traffic).
  */
+import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -116,11 +122,13 @@ export async function composeUp(
     throw new RunwayUnresolvedError("give --image or --rollback, not both");
   const secrets = checkComposeSecrets(context);
   // A rollback runs every member's image of one recorded good up, together, as if given with --image (review M8).
-  const given =
-    options.rollback === undefined
-      ? options.image
-      : composeRollbackImagesOf(context, options.rollback);
-  if (options.rollback !== undefined) log(`rolling back ${context.environment} to ${given}`);
+  const rollback =
+    options.rollback === undefined ? undefined : composeRollbackImagesOf(context, options.rollback);
+  const given = rollback === undefined ? options.image : rollback.images;
+  if (rollback !== undefined) {
+    log(`rolling back ${context.environment} to the up at ${rollback.at}: ${rollback.images}`);
+    if (rollback.warning !== undefined) log(`warning: ${rollback.warning}`);
+  }
   await checkPostgresMajor(context, run);
   composeRender(context, given);
   const images = composeImagesOf(context, given);
@@ -133,6 +141,12 @@ export async function composeUp(
   const file = join(context.deployDir, COMPOSE_DEPLOY.composeFile);
   const compose = ["compose", "-f", file, "--env-file", secrets];
   log(`starting ${context.project}-${context.environment}: postgres, roles, nsqd, migrate, app`);
+  // The migration role's password lives for this up only (round 7): made here, handed to Compose in its environment
+  // (never written to the secrets file), set by the roles one-off and used by the migrate one-off, whose containers are
+  // removed once the up is done, so no copy stays on the host.
+  const migrator = {
+    [COMPOSE_DEPLOY.databaseSecrets.migrator]: randomBytes(32).toString("base64url"),
+  };
   try {
     await run(
       "docker",
@@ -144,7 +158,7 @@ export async function composeUp(
         "--wait-timeout",
         String(options.waitSeconds ?? 180),
       ],
-      { cwd: context.deployDir },
+      { cwd: context.deployDir, env: migrator },
     );
   } catch (error) {
     const logs = await run("docker", [...compose, "logs", "--no-color", "--tail", "30"], {
@@ -157,6 +171,38 @@ export async function composeUp(
     [...compose, "ps", "--all", "--format", "{{.Service}} {{.Status}}"],
     { cwd: context.deployDir },
   );
+  // The one-offs are done: their containers, which hold the migration role's password, go.
+  if (context.facts.databases.length > 0)
+    await run("docker", [...compose, "rm", "--force", "--stop", "roles", "migrate"], {
+      cwd: context.deployDir,
+    }).catch(() => "");
+  // Each database's applied version after this up, so a later rollback can tell older code from a newer schema.
+  const schema: Record<string, number> = {};
+  for (const { name } of context.facts.databases) {
+    const version = Number.parseInt(
+      (
+        await run(
+          "docker",
+          [
+            ...compose,
+            "exec",
+            "-T",
+            "postgres",
+            "psql",
+            "-U",
+            "postgres",
+            "-d",
+            name,
+            "-Atc",
+            "SELECT coalesce(max(version), 0) FROM schema_migrations",
+          ],
+          { cwd: context.deployDir },
+        ).catch(() => "")
+      ).trim(),
+      10,
+    );
+    if (Number.isInteger(version)) schema[name] = version;
+  }
   const at = (options.now ?? (() => new Date()))().toISOString();
   writeFileSync(
     join(context.deployDir, COMPOSE_DEPLOY.stateFile),
@@ -172,6 +218,9 @@ export async function composeUp(
       ...(images?.members === undefined ? {} : { images: images.members }),
       postgresImage: context.postgresImage,
       replicas: context.replicas,
+      ...(Object.keys(schema).length === 0 ? {} : { schema }),
+      // A rollback names the record it went back to, so the next `--rollback previous` steps further back.
+      ...(rollback === undefined ? {} : { rollbackOf: rollback.at }),
     })}\n`,
   );
   log(`up: ${context.baseUrl} (recorded in ${COMPOSE_DEPLOY.deploysFile})`);

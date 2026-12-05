@@ -34,7 +34,7 @@ const OWNER_ONLY = 0o600;
  * @throws RunwayUnresolvedError when a value is missing, cannot be held, or is a weak database password.
  * @example
  * writeComposeSecrets(readComposeContext(root, "production"), process.env);
- * // ["STACKRA_DB_ADMIN_PASSWORD", "STACKRA_DB_APP_PASSWORD", "STACKRA_DB_MIGRATOR_PASSWORD", "STACKRA_AUTH_SIGNING_KEY"]
+ * // ["STACKRA_DB_ADMIN_PASSWORD", "STACKRA_DB_APP_PASSWORD", "STACKRA_AUTH_SIGNING_KEY"]
  */
 export function writeComposeSecrets(
   context: ComposeContext,

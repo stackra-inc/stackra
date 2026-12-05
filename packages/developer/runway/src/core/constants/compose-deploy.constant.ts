@@ -87,7 +87,10 @@ export const COMPOSE_DEPLOY = Object.freeze({
     admin: "STACKRA_DB_ADMIN_PASSWORD",
     /** The app role's password: the services see it, through the runtime config. */
     app: "STACKRA_DB_APP_PASSWORD",
-    /** The migration role's password: only the `roles` and `migrate` services see it. */
+    /**
+     * The migration role's password: only the `roles` and `migrate` services see it. `up` makes a new one for each run
+     * and hands it to Compose in its environment, never in the secrets file (round 7).
+     */
     migrator: "STACKRA_DB_MIGRATOR_PASSWORD",
   }),
 });

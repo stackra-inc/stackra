@@ -57,6 +57,10 @@ const healthy = (compose: string | Error = "") =>
     [/^compose .* logs /, "migrate-1 | [migrate] refused: boom"],
   ]);
 
+/** One image per member: `catalogue` on digit `n`, `channels` on the next digit. */
+const map = (n: string) =>
+  `catalogue=sha256:${n.repeat(64)},channels=sha256:${String(Number(n) + 1).repeat(64)}`;
+
 describe("composeUp", () => {
   it("refuses before anything runs when there is no secrets file", async () => {
     const docker = healthy();
@@ -287,6 +291,92 @@ describe("composeUp records and pins", () => {
         image: first.catalogue,
       }),
     ).rejects.toThrow(/--image or --rollback, not both/);
+  });
+
+  it("steps back through the history on each --rollback previous, and warns when the code is older than the schema (round 7)", async () => {
+    const root = ready();
+    const folder = folderOf(root, "production");
+    // each up reads each database's applied version: it grows with each deploy
+    let version = 10;
+    const docker = () =>
+      fakeDocker([
+        [/^inspect /, "exited 1"],
+        [
+          /^-c docker logs .*-closed 2>&1$/,
+          "Error: failed to resolve password: environment variable not found",
+        ],
+        [/^exec /, '200 {"status":"ok"}'],
+        [/^compose .* exec -T postgres psql /, () => `${version}\n`],
+        [/^compose .* ps /, "app Up 5 seconds (healthy)\n"],
+      ]);
+    for (const [index, n] of ["1", "3", "5"].entries()) {
+      version = 10 + index;
+      await composeUp(readComposeContext(root, "production"), {
+        run: docker().run,
+        log: () => undefined,
+        image: map(n),
+        now: () => new Date(`2026-12-05T0${index + 1}:00:00.000Z`),
+      });
+    }
+    const lines = () =>
+      readFileSync(join(folder, "deploys.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              images: Record<string, string>;
+              schema?: unknown;
+              rollbackOf?: string;
+            },
+        );
+    expect(lines().at(-1)?.schema).toEqual({ channels: 12 });
+    const logged: string[] = [];
+    await composeUp(readComposeContext(root, "production"), {
+      run: docker().run,
+      log: (line) => logged.push(line),
+      rollback: "previous",
+    });
+    // to the second deploy, with a warning: its code was built for schema 11, the database is at 12
+    expect(lines().at(-1)?.images["catalogue"]).toBe(`sha256:${"3".repeat(64)}`);
+    expect(lines().at(-1)?.rollbackOf).toBe("2026-12-05T02:00:00.000Z");
+    expect(logged.join("\n")).toContain(
+      "warning: the code at 2026-12-05T02:00:00.000Z is older than the database schema (channels 11 < 12)",
+    );
+    // a second previous goes further back, not back to the third deploy
+    await composeUp(readComposeContext(root, "production"), {
+      run: docker().run,
+      log: () => undefined,
+      rollback: "previous",
+    });
+    expect(lines().at(-1)?.images["catalogue"]).toBe(`sha256:${"1".repeat(64)}`);
+    await expect(
+      composeUp(readComposeContext(root, "production"), {
+        run: docker().run,
+        log: () => undefined,
+        rollback: "previous",
+      }),
+    ).rejects.toThrow(/no earlier good up/);
+  });
+
+  it("makes the migration role's password for each up, outside the secrets file, and removes the one-offs after it (round 7)", async () => {
+    const root = ready();
+    const docker = healthy();
+    const seen: (Readonly<Record<string, string>> | undefined)[] = [];
+    await composeUp(readComposeContext(root, "production"), {
+      run: async (command, args, options) => {
+        if (args.includes("up")) seen.push(options.env);
+        return docker.run(command, args, options);
+      },
+      log: () => undefined,
+    });
+    expect(Object.keys(seen[0] ?? {})).toEqual(["STACKRA_DB_MIGRATOR_PASSWORD"]);
+    expect(seen[0]?.["STACKRA_DB_MIGRATOR_PASSWORD"]).toMatch(/^[\w-]{43}$/);
+    const secrets = readFileSync(join(folderOf(root, "production"), "secrets.env"), "utf8");
+    expect(secrets).not.toContain("STACKRA_DB_MIGRATOR_PASSWORD");
+    expect(
+      docker.calls.some((call) => call.join(" ").endsWith("rm --force --stop roles migrate")),
+    ).toBe(true);
   });
 
   it("refuses to roll an app of two members back to a record of one image", async () => {

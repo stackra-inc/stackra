@@ -125,7 +125,7 @@ describe("writeComposeSecrets and checkComposeSecrets", () => {
     const root = composeRepository();
     const context = readComposeContext(root, "production");
     const path = join(root, ".stackra/deploy/compose/production/secrets.env");
-    expect(writeComposeSecrets(context, TEST_VALUES)).toHaveLength(4);
+    expect(writeComposeSecrets(context, TEST_VALUES)).toHaveLength(3);
     chmodSync(path, 0o644);
     writeComposeSecrets(context, TEST_VALUES);
     expect(statSync(path).mode & 0o777).toBe(0o600);
