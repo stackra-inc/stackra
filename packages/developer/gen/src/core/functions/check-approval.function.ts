@@ -19,6 +19,7 @@ import { settingsKeyOf } from "#core/functions/settings-key-of.function";
 import type { DeclaredClass } from "#core/types/declared-class.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** The actor kinds an approval may gate, as the options reader evaluates `ActorKind`. */
 const ALLOWED_ACTORS: ReadonlySet<string> = new Set(["user", "agent", "external_agent"]);
@@ -95,7 +96,12 @@ function windowOf(text: unknown): number | undefined {
  */
 export function checkApproval(ir: MemberIR): GenError[] {
   const errors: GenError[] = [];
-  const refuse = (declared: DeclaredClass, code: string, message: string, fix: string): void => {
+  const refuse = (
+    declared: DeclaredClass,
+    code: RefusalCode,
+    message: string,
+    fix: string,
+  ): void => {
     errors.push({
       code,
       file: declared.file,

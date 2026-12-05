@@ -23,6 +23,7 @@ import { generatedHeader } from "#core/functions/generated-header.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A JSON object. */
 type Json = Record<string, unknown>;
@@ -53,7 +54,7 @@ const pluginName = (entry: unknown): unknown => (Array.isArray(entry) ? entry[0]
 
 /** A refusal about `stackra.config.ts` (or another member file). */
 const refusal = (
-  code: string,
+  code: RefusalCode,
   subject: string,
   message: string,
   fix: string,

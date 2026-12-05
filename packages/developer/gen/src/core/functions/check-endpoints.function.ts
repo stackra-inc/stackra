@@ -32,6 +32,7 @@ import { isBaseLocale } from "#core/functions/is-base-locale.function";
 import type { Endpoint } from "#core/types/endpoint.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** One action or query entry of the manifest. */
 type Entry = NonNullable<StackraManifest["actions"]>[number];
@@ -53,7 +54,7 @@ const JOB_ACTORS = new Set(["system", "job"]);
 
 /** One refusal about an entry's class. */
 function refusal(
-  code: string,
+  code: RefusalCode,
   file: string,
   subject: string,
   message: string,

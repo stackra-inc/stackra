@@ -22,6 +22,7 @@ import { settingsKeyOf } from "#core/functions/settings-key-of.function";
 import type { FieldIR } from "#core/types/field-ir.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 import type { ShapeIR } from "#core/types/shape-ir.type";
 
 /** One settings group of the manifest's `settings` section. */
@@ -49,7 +50,7 @@ export function settingsOf(ir: MemberIR): {
   const errors: GenError[] = [];
   const refuse = (
     file: string,
-    code: string,
+    code: RefusalCode,
     subject: string,
     message: string,
     fix: string,

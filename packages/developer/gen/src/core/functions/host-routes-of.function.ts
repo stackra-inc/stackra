@@ -16,6 +16,7 @@ import { routeKey } from "#core/functions/route-key.function";
 import type { Contribution } from "#core/types/contribution.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A recorded route or menu, as a manifest holds it. */
 type UiEntry = {
@@ -77,7 +78,7 @@ export function hostRoutesOf(ir: MemberIR): {
   );
 
   const errors: GenError[] = [];
-  const refuse = (code: string, key: string, message: string): void => {
+  const refuse = (code: RefusalCode, key: string, message: string): void => {
     errors.push({
       code,
       file: "package.json",

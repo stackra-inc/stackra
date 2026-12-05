@@ -20,6 +20,7 @@ import type { Json } from "@stackra/contracts";
 import { entryOf } from "#core/functions/entry-of.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A manifest row. */
 type Entry = { [key: string]: Json };
@@ -66,7 +67,7 @@ export function commandsOf(ir: MemberIR): {
   const rows: Entry[] = [];
   const errors: GenError[] = [];
   for (const declared of ir.classes.filter((candidate) => candidate.kind === "command")) {
-    const fail = (code: string, message: string, fix: string): void => {
+    const fail = (code: RefusalCode, message: string, fix: string): void => {
       errors.push({
         code,
         file: declared.file,

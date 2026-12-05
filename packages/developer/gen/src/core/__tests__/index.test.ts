@@ -9,7 +9,8 @@
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 15); ADR 0127 2026-10-24 note; plan item V13
- *                     (`RUNWAY_ENGINE_BLOCK_REMOVED`, the one refusal gen and the CLI share).
+ *                     (`RUNWAY_ENGINE_BLOCK_REMOVED`, the one refusal gen and the CLI share); STA-3294 question 8 (the
+ *                     published refusal catalogue: `REFUSAL_CATALOGUE`, `refusalDocument`, `renderRefusalsPage`).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
@@ -43,6 +44,10 @@ describe("@stackra/gen", () => {
       "MIGRATIONS_DIR",
       "MIGRATION_SAFETY_FILE",
       "PUBLIC_ID_PREFIXES",
+      "REFUSALS_DOCS_URL",
+      "REFUSALS_FILE",
+      "REFUSAL_CATALOGUE",
+      "REFUSAL_PHASES",
       "RUNWAY_ENGINE_BLOCK_REMOVED",
       "SCOPE_OWNER_TRAITS",
       "TRAIT_COLUMNS",
@@ -131,6 +136,8 @@ describe("@stackra/gen", () => {
       "portKey",
       "postgresTypeAgrees",
       "postgresTypeOf",
+      "refusalDocument",
+      "renderRefusalsPage",
       "reportsOf",
       "rootModuleOf",
       "routeKey",

@@ -29,6 +29,7 @@ import { BELOW_CONTAINER_PACKAGES } from "#core/constants/below-container-packag
 import { KIND_FILES } from "#core/constants/kind-files.constant";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** `<stem>.<suffix>.ts` under `src/`. */
 const KIND_FILE = /^src\/(?:.*\/)?([^/.]+)\.([a-z][a-z0-9-]*)\.ts$/;
@@ -44,7 +45,7 @@ const SUFFIXES = new Set(Object.values(KIND_FILES).map((row) => row.file));
 
 /** One whole-file or whole-class refusal. */
 function error(
-  code: string,
+  code: RefusalCode,
   file: string,
   subject: string,
   message: string,

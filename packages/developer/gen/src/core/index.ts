@@ -6,7 +6,8 @@
  *          blocks (with `registerResources` and the resource label keys), the generated service clients, the setting keys
  *          (`#stackra/settings`, stackra-209), the class-component facade (`#stackra/ui`, STA-2069), the tool configs,
  *          the openapi projection, the docs-site target, its `DocsConfig` base and the docs member's `navigationOfMeta`, the public id prefix registry and
- *          `stackra db diff`'s expected schema, comparison and type map (STA-1808), the IR types, the surface targets and the extension bundle's modulepreload list), until `stackra gen` writes the
+ *          `stackra db diff`'s expected schema, comparison and type map (STA-1808), the published refusal catalogue
+ *          (`REFUSAL_CATALOGUE`, `refusalDocument`, `renderRefusalsPage`, STA-3294), the IR types, the surface targets and the extension bundle's modulepreload list), until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Isomorphic: no file system and no TypeScript host here; those
  *           are `./node`. The case helpers, the import printer and the emitters' path helpers stay internal.
@@ -35,6 +36,10 @@ export { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
 export { SCOPE_OWNER_TRAITS } from "#core/constants/scope-owner-traits.constant";
 export { TRAIT_COLUMNS } from "#core/constants/trait-columns.constant";
 export { PUBLIC_ID_PREFIXES } from "#core/constants/public-id-prefixes.constant";
+export { REFUSAL_CATALOGUE } from "#core/constants/refusal-catalogue.constant";
+export { REFUSAL_PHASES } from "#core/constants/refusal-phases.constant";
+export { REFUSALS_DOCS_URL } from "#core/constants/refusals-docs-url.constant";
+export { REFUSALS_FILE } from "#core/constants/refusals-file.constant";
 export { RUNWAY_ENGINE_BLOCK_REMOVED } from "#core/constants/runway-engine-block-removed.constant";
 export { TYPECHECK_TSCONFIG } from "#core/constants/typecheck-tsconfig.constant";
 export { actionKey } from "#core/functions/action-key.function";
@@ -127,6 +132,8 @@ export { traitColumnsOf } from "#core/functions/trait-columns-of.function";
 export { orderMigrations } from "#core/functions/order-migrations.function";
 export { permissionKey } from "#core/functions/permission-key.function";
 export { portKey } from "#core/functions/port-key.function";
+export { refusalDocument } from "#core/functions/refusal-document.function";
+export { renderRefusalsPage } from "#core/functions/render-refusals-page.function";
 export { reportsOf } from "#core/functions/reports-of.function";
 export { rootModuleOf } from "#core/functions/root-module-of.function";
 export { routeKey } from "#core/functions/route-key.function";
@@ -172,6 +179,12 @@ export type { MigrationSafetyFinding } from "#core/types/migration-safety-findin
 export type { MigrationSafetyRow } from "#core/types/migration-safety-row.type";
 export type { MigrationUnit } from "#core/types/migration-unit.type";
 export type { OpenApiDocument } from "#core/types/open-api-document.type";
+export type { RefusalCode } from "#core/types/refusal-code.type";
+export type { RefusalDocument } from "#core/types/refusal-document.type";
+export type { RefusalEntry } from "#core/types/refusal-entry.type";
+export type { RefusalPhase } from "#core/types/refusal-phase.type";
+export type { RefusalRow } from "#core/types/refusal-row.type";
+export type { RefusalSeverity } from "#core/types/refusal-severity.type";
 export type { RegexValue } from "#core/types/regex-value.type";
 export type { RelationIR } from "#core/types/relation-ir.type";
 export type { SchemaDifference } from "#core/types/schema-difference.type";

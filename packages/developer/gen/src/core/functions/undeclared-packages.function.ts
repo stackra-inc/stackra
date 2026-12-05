@@ -13,6 +13,7 @@
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A static import's package root: `@stackra/clients` of `from "@stackra/clients/contracts"`, `zod` of `"zod/v4"`. */
 const PACKAGE_IMPORT = /^import\s(?:[^"]*\sfrom\s)?"((?:@[\w.-]+\/)?[\w.-]+)/gm;
@@ -31,7 +32,7 @@ const PACKAGE_IMPORT = /^import\s(?:[^"]*\sfrom\s)?"((?:@[\w.-]+\/)?[\w.-]+)/gm;
 export function undeclaredPackages(
   ir: MemberIR,
   files: readonly GeneratedFile[],
-  code: string,
+  code: RefusalCode,
   also: readonly string[] = [],
 ): GenError[] {
   if (ir.packages === undefined) return [];

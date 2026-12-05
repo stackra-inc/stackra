@@ -103,6 +103,7 @@ import { generateMember } from "#core/functions/generate-member.function";
 import { migrationLockOf } from "#core/functions/migration-lock-of.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 import { compileMigrations } from "#node/functions/compile-migrations.function";
 import { discoverMember } from "#node/functions/discover-member.function";
 import { encoreApp } from "#node/functions/encore-app.function";
@@ -137,7 +138,7 @@ const mergesGenerated = (tool: string, source: string): boolean =>
   new RegExp(`["']\\./\\.stackra/${tool}\\.config(?:\\.ts)?["']`).test(source);
 
 /** One whole-file refusal at the member root. */
-const refusal = (code: string, file: string, message: string, fix: string): GenError => ({
+const refusal = (code: RefusalCode, file: string, message: string, fix: string): GenError => ({
   code,
   file,
   line: 0,

@@ -10,6 +10,7 @@
  */
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /**
  * The refusals for the packages reached from `seeds` (the undeclared packages the wiring imports directly) through
@@ -23,7 +24,7 @@ import type { MemberIR } from "#core/types/member-ir.type";
 export function transitiveRefusals(
   ir: MemberIR,
   seeds: readonly string[],
-  code: string,
+  code: RefusalCode,
 ): GenError[] {
   const { specifier = "catalog:stackra", packages = [] } = ir.transitiveDependencies ?? {};
   const requires = new Map(packages.map((entry) => [entry.package, entry.requires]));

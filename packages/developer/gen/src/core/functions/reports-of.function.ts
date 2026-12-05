@@ -26,6 +26,7 @@ import type { ClassValue } from "#core/types/class-value.type";
 import type { DeclaredClass } from "#core/types/declared-class.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A report's one home: `reports/<kebab-name>.report.ts`. */
 const HOME = /(^|\/)reports\/[a-z0-9]+(?:-[a-z0-9]+)*\.report\.ts$/;
@@ -105,7 +106,7 @@ export function reportsOf(ir: MemberIR): {
 
   const keys = new Map<string, DeclaredClass>();
   for (const declared of ir.classes.filter((candidate) => candidate.kind === "report")) {
-    const fail = (code: string, message: string, fix: string): void => {
+    const fail = (code: RefusalCode, message: string, fix: string): void => {
       errors.push({
         code,
         file: declared.file,

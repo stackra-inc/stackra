@@ -21,6 +21,7 @@ import type { Json } from "@stackra/contracts";
 import { emitI18n } from "#core/functions/emit-i18n.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 import type { ModuleLoader } from "#node/types/module-loader.type";
 
 /** What the cache module reports for one file. */
@@ -70,7 +71,7 @@ function cacheModule(resources: readonly { file: string; name: string }[]): stri
 
 /** A refusal about one resource class. */
 const refuse = (
-  code: string,
+  code: RefusalCode,
   file: string,
   subject: string,
   message: string,

@@ -9,10 +9,15 @@
  *                     (snake_case machine codes); ADR 0101 (Enforcement: gen warns).
  */
 
+import type { RefusalCode } from "#core/types/refusal-code.type";
+
 /** One gen finding: a refusal, or a warning when `severity` says so. */
 export interface GenError {
-  /** The machine code, such as `shape_number_kind` or `identity_collision`. */
-  readonly code: string;
+  /**
+   * The machine code, such as `shape_number_kind` or `identity_collision`. Typed as a key of `REFUSAL_CATALOGUE`, so
+   * a finding cannot be built with a code the published catalogue does not explain (STA-3294 question 8).
+   */
+  readonly code: RefusalCode;
 
   /** The file, relative to the member root. */
   readonly file: string;

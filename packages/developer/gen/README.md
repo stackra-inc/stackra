@@ -17,7 +17,7 @@ Governing contract: ADR 0294; ADR 0295; ADR 0260 (generated clients); ADR 0261; 
                     STA-1363 (consumed services' lang, forms over remote shapes, `Settings.pick`, unresolved enum
                     cases); stackra-209 (the `#stackra/settings` keys and `Settings.pick` forms); STA-1365 (gen agrees with the
                     base-matches-suffix lint, `I18nKey`, members off the container); ADR 0101 and STA-340 (gen
-                    warnings, the action-first checks).
+                    warnings, the action-first checks); STA-3294 question 8 (the published refusal catalogue).
 -->
 
 The Stackra compiler. Gen reads a member's source through the TypeScript compiler API, derives every identity and
@@ -90,6 +90,16 @@ so `oxfmt --check` passes on it without a format step (stackra-247). Every refus
 snake_case code, a position and the fix; when there is one, nothing is written. A warning (`GenError.severity:
 "warning"`) carries the same and prints as `<at> warning <code> ...`, but never blocks writing: the full pass returns
 it in `warnings`, and `stackra gen` and `stackra gen --check` print it and exit 0 (STA-340).
+
+The refusal catalogue (STA-3294 question 8): `REFUSAL_CATALOGUE` (`src/core/constants/refusal-catalogue.constant.ts`)
+is the one source of truth for every code gen reports: a one-line summary, the cause, the fix, the phase and the
+severity (`refusal`, `staged` for the `STAGED_REFUSAL_CODES`, or `warning`). `GenError.code` is `RefusalCode`, a key of
+that map, so a code without an entry does not type-check at its emit site; the refusal-catalogue test also greps the
+source for an inline code outside it and for an entry no source names. `refusalDocument()` publishes it: as
+`refusals.json` in this package (`@stackra/gen/refusals.json`), as the docs page `/build/refusals` (`renderRefusalsPage`,
+one heading per code, so `REFUSALS_DOCS_URL#<code>` is each code's anchor) and through `stackra mcp` (`refusal_explain`,
+`stackra://refusals`). A new code is a new entry plus `stackra refusals`, which rewrites the JSON and the page;
+`stackra validate --repository` fails when they drift.
 
 Action first (ADR 0101, STA-340; `checkActionFirst`, full pass only): `action_without_workflow` warns an action whose
 constructor takes another service's client (`#stackra/clients/<service>`), a sibling module's service or the

@@ -27,6 +27,7 @@ import { splitSqlStatements } from "#core/functions/split-sql-statements.functio
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { MigrationUnit } from "#core/types/migration-unit.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** The folder of a module that holds its adopted history. */
 const APPLIED = "database/applied";
@@ -36,7 +37,7 @@ const ADOPTED_FILE = /^(\d+)_([^.]+)\.(up|down)\.sql$/;
 
 /** One whole-file refusal. */
 const refusal = (
-  code: string,
+  code: RefusalCode,
   file: string,
   subject: string,
   message: string,

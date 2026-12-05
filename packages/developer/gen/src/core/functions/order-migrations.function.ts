@@ -15,9 +15,15 @@
  */
 import type { GenError } from "#core/types/gen-error.type";
 import type { MigrationUnit } from "#core/types/migration-unit.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** One refusal on a migration file. */
-const refusal = (code: string, unit: MigrationUnit, message: string, fix: string): GenError => ({
+const refusal = (
+  code: RefusalCode,
+  unit: MigrationUnit,
+  message: string,
+  fix: string,
+): GenError => ({
   code,
   file: unit.file,
   line: 0,

@@ -28,6 +28,7 @@ import { encoreSchemasOf } from "#core/functions/encore-schemas-of.function";
 import { schemaKeyOf } from "#core/functions/schema-key-of.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A JSON Schema node, read loosely. */
 type Node = Readonly<Record<string, unknown>>;
@@ -43,7 +44,7 @@ const QUERY_METHODS: ReadonlySet<string> = new Set(["GET", "DELETE", "HEAD"]);
 
 /** One refusal. */
 function refusal(
-  code: string,
+  code: RefusalCode,
   file: string,
   subject: string,
   message: string,

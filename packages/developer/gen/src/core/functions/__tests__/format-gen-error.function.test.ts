@@ -11,7 +11,7 @@ import { describe, expect, it } from "@stackra/testing";
 import { formatGenError } from "#core/functions/format-gen-error.function";
 
 const ERROR = {
-  code: "shape_number_kind",
+  code: "shape_number_kind" as const,
   file: "src/node/schemas/x.schema.ts",
   line: 4,
   column: 3,

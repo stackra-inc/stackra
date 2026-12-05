@@ -24,6 +24,7 @@ import { toolName } from "#core/functions/tool-name.function";
 import type { ClientToolIR } from "#core/types/client-tool-ir.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A JSON Schema under construction. */
 type JsonSchema = { [key: string]: Json };
@@ -147,7 +148,7 @@ export function clientToolsOf(ir: MemberIR): {
   if (ir.layout !== "app" || ir.app?.definition["ai"] === false) return { tools: [], errors: [] };
   const errors: GenError[] = [];
   const fail = (
-    code: string,
+    code: RefusalCode,
     file: string,
     subject: string,
     message: string,

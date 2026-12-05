@@ -20,6 +20,7 @@
 import { FIRST_FACTOR_ENROLMENT_ACTIONS } from "#core/constants/first-factor-enrolment-actions.constant";
 import type { DeclaredClass } from "#core/types/declared-class.type";
 import type { GenError } from "#core/types/gen-error.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** The risk levels a query may not have, and the ones that need step-up from a user. */
 const ABOVE_L1: ReadonlySet<string> = new Set(["L2", "L3", "L4"]);
@@ -39,7 +40,7 @@ export function checkCallShape(
   resolved: { readonly risk: string | undefined; readonly routed: boolean; readonly tool: boolean },
 ): GenError[] {
   const errors: GenError[] = [];
-  const refuse = (code: string, message: string, fix: string): void => {
+  const refuse = (code: RefusalCode, message: string, fix: string): void => {
     errors.push({
       code,
       file: declared.file,

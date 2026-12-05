@@ -72,6 +72,7 @@ import type { DocsSiteInput } from "#core/types/docs-site-input.type";
 import type { DocsSite } from "#core/types/docs-site.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A page file. */
 const PAGE = /\.mdx?$/;
@@ -315,7 +316,7 @@ export function emitDocsSite(
           : `${source.root}/${path}`;
   const fumadocs = renderer === "fumadocs";
   const errors: GenError[] = [];
-  const refuse = (code: string, file: string, subject: string, message: string, fix: string) =>
+  const refuse = (code: RefusalCode, file: string, subject: string, message: string, fix: string) =>
     errors.push({ code, file, line: 0, column: 0, subject, message, fix });
   const warnings: GenError[] = [];
 

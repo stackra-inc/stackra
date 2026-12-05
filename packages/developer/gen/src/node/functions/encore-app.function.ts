@@ -34,6 +34,7 @@ import { RUNWAY_ENGINE_BLOCK_REMOVED } from "#core/constants/runway-engine-block
 import { emitEncoreApp } from "#core/functions/emit-encore-app.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { GeneratedFile } from "#core/types/generated-file.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 import { encoreHostDependencies } from "#node/functions/encore-host-dependencies.function";
 import { encoreHostOf } from "#node/functions/encore-host-of.function";
 import { encoreHostPaths } from "#node/functions/encore-host-paths.function";
@@ -44,7 +45,7 @@ const ENCORE_APP = "encore.app";
 const REMOVED_BLOCK = ["providers", "encore"] as const;
 
 /** One whole-file refusal, its file relative to the member root. */
-const refusal = (code: string, file: string, message: string, fix: string): GenError => ({
+const refusal = (code: RefusalCode, file: string, message: string, fix: string): GenError => ({
   code,
   file,
   line: 0,

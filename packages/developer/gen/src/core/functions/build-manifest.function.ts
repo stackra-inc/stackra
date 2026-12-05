@@ -132,6 +132,7 @@ import type { DeclaredClass } from "#core/types/declared-class.type";
 import type { FieldIR } from "#core/types/field-ir.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 import type { RegexValue } from "#core/types/regex-value.type";
 import type { ShapeIR } from "#core/types/shape-ir.type";
 import type { TokenRef } from "#core/types/token-ref.type";
@@ -194,7 +195,7 @@ export function buildManifest(ir: MemberIR): {
   readonly errors: readonly GenError[];
 } {
   const errors: GenError[] = [];
-  const fail = (owner: DeclaredClass, code: string, message: string, fix: string): void => {
+  const fail = (owner: DeclaredClass, code: RefusalCode, message: string, fix: string): void => {
     errors.push({ code, file: owner.file, line: 0, column: 0, subject: owner.name, message, fix });
   };
   const byName = new Map(ir.classes.map((declared) => [declared.name, declared]));

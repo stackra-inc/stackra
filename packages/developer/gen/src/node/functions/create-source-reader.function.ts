@@ -77,6 +77,7 @@ import type { FieldDefault } from "#core/types/field-default.type";
 import type { FieldIR } from "#core/types/field-ir.type";
 import type { FieldRule } from "#core/types/field-rule.type";
 import type { GenError } from "#core/types/gen-error.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 import type { RelationIR } from "#core/types/relation-ir.type";
 import type { ShapeIR } from "#core/types/shape-ir.type";
 import type { SlotFillIR } from "#core/types/slot-fill-ir.type";
@@ -386,7 +387,7 @@ export function createSourceReader(
   const fail = (
     node: TsNode,
     subject: string,
-    code: string,
+    code: RefusalCode,
     message: string,
     fix: string,
   ): void => {

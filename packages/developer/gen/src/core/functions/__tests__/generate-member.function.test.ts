@@ -224,7 +224,7 @@ describe("generateMember", () => {
       ...COMMERCE_IR,
       errors: [
         {
-          code: "shape_number_kind",
+          code: "shape_number_kind" as const,
           file: "x.ts",
           line: 1,
           column: 1,
@@ -242,8 +242,12 @@ describe("generateMember", () => {
 
   it("writes every file beside a warning, returns it in `warnings`, and keeps it beside a refusal (STA-340)", () => {
     const finding = { file: "x.ts", line: 0, column: 0, subject: "X", message: "m", fix: "f" };
-    const warning = { ...finding, code: "action_without_workflow", severity: "warning" as const };
-    const refusal = { ...finding, code: "shape_number_kind" };
+    const warning = {
+      ...finding,
+      code: "action_without_workflow" as const,
+      severity: "warning" as const,
+    };
+    const refusal = { ...finding, code: "shape_number_kind" as const };
     const warned = generateMember({ ...COMMERCE_IR, errors: [warning] });
     expect(warned.errors).toEqual([]);
     expect(warned.warnings).toEqual([warning]);

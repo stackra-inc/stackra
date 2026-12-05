@@ -66,6 +66,7 @@ import type { MemberIR } from "#core/types/member-ir.type";
 import type { MigrationSafety } from "#core/types/migration-safety.type";
 import type { MigrationUnit } from "#core/types/migration-unit.type";
 import type { OwnMacro } from "#core/types/own-macro.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 import { dependencyPath } from "#node/functions/dependency-path.function";
 import { loadSourceModule } from "#node/functions/load-source-module.function";
 import { migrationSha256 } from "#node/functions/migration-sha256.function";
@@ -122,7 +123,7 @@ interface FoundMigration {
 
 /** One whole-file refusal. */
 const refusal = (
-  code: string,
+  code: RefusalCode,
   file: string,
   subject: string,
   message: string,

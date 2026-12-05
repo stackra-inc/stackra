@@ -29,6 +29,7 @@ import type { DocsGroup } from "#core/types/docs-group.type";
 import type { DocsMetaInput } from "#core/types/docs-meta-input.type";
 import type { DocsTab } from "#core/types/docs-tab.type";
 import type { GenError } from "#core/types/gen-error.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A folder's meta.json once checked. */
 type Meta = {
@@ -115,8 +116,13 @@ export function navigationOfMeta(input: DocsMetaInput): {
   errors: GenError[];
 } {
   const errors: GenError[] = [];
-  const refuse = (code: string, folder: string, subject: string, message: string, fix: string) =>
-    errors.push({ code, file: metaFile(folder), line: 0, column: 0, subject, message, fix });
+  const refuse = (
+    code: RefusalCode,
+    folder: string,
+    subject: string,
+    message: string,
+    fix: string,
+  ) => errors.push({ code, file: metaFile(folder), line: 0, column: 0, subject, message, fix });
 
   // Folders: the given ones, every page's, and all their parents; the pages and subfolders of each.
   const folders = new Set<string>([""]);

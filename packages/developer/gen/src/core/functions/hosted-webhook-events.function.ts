@@ -17,6 +17,7 @@ import type { ClassRef } from "#core/types/class-ref.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { HostedWebhookEvent } from "#core/types/hosted-webhook-event.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A `{ class, from }` value of a manifest row, or undefined when it names none. */
 function classRefOf(value: unknown): ClassRef | undefined {
@@ -42,7 +43,7 @@ export function hostedWebhookEvents(ir: MemberIR): {
   const events: HostedWebhookEvent[] = [];
   const errors: GenError[] = [];
   if (ir.layout !== "service") return { events, errors };
-  const refuse = (code: string, file: string, subject: string, message: string, fix: string) =>
+  const refuse = (code: RefusalCode, file: string, subject: string, message: string, fix: string) =>
     errors.push({ code, file, line: 0, column: 0, subject, message, fix });
   // The class that holds each `<package>#<Integration>|<type>` route, as the refusal names it.
   const routes = new Map<string, string>();

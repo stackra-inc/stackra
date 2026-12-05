@@ -45,6 +45,7 @@ import { usesDatabase } from "#core/functions/uses-database.function";
 import { usesEncoreCache } from "#core/functions/uses-encore-cache.function";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /** A resource before its name is chosen. */
 interface Subject {
@@ -77,7 +78,7 @@ const KEYSPACES = ["cache.entries", "cache.sets"] as const;
 const CONFIG = "stackra.config.ts";
 
 /** One refusal about an adopted name. */
-function refusal(code: string, subject: string, message: string, fix: string): GenError {
+function refusal(code: RefusalCode, subject: string, message: string, fix: string): GenError {
   return { code, file: CONFIG, line: 0, column: 0, subject, message, fix };
 }
 

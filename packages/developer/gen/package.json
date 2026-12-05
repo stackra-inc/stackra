@@ -28,6 +28,7 @@
     "src",
     "schema",
     "stackra.manifest.json",
+    "refusals.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -83,6 +84,7 @@
       "types": "./dist/metro-transformer.d.mts",
       "default": "./dist/metro-transformer.mjs"
     },
+    "./refusals.json": "./refusals.json",
     "./schema/*.json": "./schema/*.json"
   },
   "publishConfig": {

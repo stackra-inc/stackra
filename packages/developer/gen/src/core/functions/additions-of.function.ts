@@ -21,6 +21,7 @@ import { tableName } from "#core/functions/table-name.function";
 import type { AdditionEntry } from "#core/types/addition-entry.type";
 import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { RefusalCode } from "#core/types/refusal-code.type";
 
 /**
  * The model additions of `ir`, and what is wrong with them.
@@ -38,7 +39,7 @@ export function additionsOf(ir: MemberIR): {
   const additions: AdditionEntry[] = [];
   const errors: GenError[] = [];
   for (const declared of ir.classes.filter((candidate) => candidate.kind === "model_addition")) {
-    const fail = (code: string, message: string, fix: string): void => {
+    const fail = (code: RefusalCode, message: string, fix: string): void => {
       errors.push({
         code,
         file: declared.file,

@@ -7,7 +7,7 @@
  * Governing contract: the JSON vs JSONC rule (STA-299); ADR 0294 (R10); ADR 0305 (rule 1); ADR 0296; ADR 0002
  *                     (2026-10-27 amendment, the docs layout sweep stackra-177); ADR 0514 (amendment of 2026-11-09: a docs
  *                     member's meta.json); the owner's ruling of 2026-12-04 that Flow is retired (its entries are
- *                     deprecated for one release).
+ *                     deprecated for one release); STA-3294 question 8 (gen's published refusal catalogue).
  */
 
 /**
@@ -98,6 +98,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
   [
     /(^|\/)([\w-]+\.)?stackra\.manifest\.json$/,
     "stackra gen writes the committed manifest as strict JSON (ADR 0294 R10); test fixtures copy it",
+  ],
+  [
+    /^packages\/developer\/gen\/refusals\.json$/,
+    "gen's published refusal catalogue (STA-3294): `stackra refusals` writes it as strict JSON and consumers import it as `@stackra/gen/refusals.json`, a JSON module",
   ],
   [
     /(^|\/)openapi\.json$/,
