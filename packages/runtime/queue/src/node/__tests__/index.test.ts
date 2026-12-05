@@ -13,6 +13,7 @@ describe("@stackra/queue/node", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(node).sort()).toEqual([
       "AddJobFairnessMigration",
+      "AddNamespacedReservationMigration",
       "BrokerQueueDriver",
       "ContractQueueTenancyMigration",
       "CreateJobsMigration",

@@ -31,6 +31,7 @@ import { CreateLockTokensMigration, PostgresLockDriver } from "@stackra/locking/
 import { QueueService, registerJobs } from "@stackra/queue";
 import {
   AddJobFairnessMigration,
+  AddNamespacedReservationMigration,
   ContractQueueTenancyMigration,
   CreateJobsMigration,
   PostgresQueueDriver,
@@ -165,6 +166,7 @@ describe.skipIf(HOST === undefined)("the in-process scheduler on Postgres", () =
         CreateJobsMigration,
         AddJobFairnessMigration,
         ContractQueueTenancyMigration,
+        AddNamespacedReservationMigration,
       ].entries())
         await postgres.apply(
           compileMigration(migration, { schema: "queue", createsSchema: index === 0 }),
