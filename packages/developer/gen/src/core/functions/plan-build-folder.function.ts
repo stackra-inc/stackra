@@ -200,6 +200,7 @@ export function planBuildFolder(
   return {
     files: files.toSorted((a, b) => byText(a.path, b.path)),
     facts,
+    tarballs: lock.tarballs,
     errors,
   };
 }
