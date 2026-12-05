@@ -3,8 +3,8 @@
  * Purpose: `resolveGeneratorMember(root, member)`, the service member a generator may write into: `services/<key>` of
  *          the repository at `root`, a real directory (never a symbolic link, and inside the repository once every
  *          link above it is resolved) that holds a `stackra.config.ts` calling `defineService` and a `package.json`.
- *          Anything else is refused: `member_unknown` (naming the services there are), `not_a_service` or
- *          `path_escape`.
+ *          Anything else is refused: `member_unknown` (naming the services there are), `not_a_service`,
+ *          `member_unreadable` (a `package.json` that is not JSON) or `path_escape`.
  * Boundary: reads only: the member folder's link status, its config's text and its `package.json`.
  * Runtime: node
  * Governing contract: ADR 0010 (services are independent members); ADR 0295 (`defineService`); STA-3294 question 7.
@@ -87,11 +87,26 @@ export function resolveGeneratorMember(
         fix: "The generators write into service members; create one with `stackra new service`.",
       },
     };
-  const pkg = JSON.parse(readFileSync(manifest, "utf8")) as {
+  const text = readFileSync(manifest, "utf8");
+  let pkg: {
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
     imports?: Record<string, unknown>;
   };
+  try {
+    pkg = JSON.parse(text) as typeof pkg;
+  } catch (error) {
+    return {
+      refusal: {
+        code: "member_unreadable",
+        message: `services/${key}/package.json is not JSON: ${(error as Error).message}.`,
+        fix: "Repair the member's package.json, then call again.",
+      },
+    };
+  }
+  const specs = Object.entries({ ...pkg.devDependencies, ...pkg.dependencies })
+    .filter(([name]) => name.startsWith("@stackra/"))
+    .map(([, spec]) => spec);
   return {
     key,
     root: real,
@@ -101,5 +116,7 @@ export function resolveGeneratorMember(
       ...Object.keys(pkg.devDependencies ?? {}),
     ]),
     aliases: new Set(Object.keys(pkg.imports ?? {})),
+    manifest: text,
+    stackraSpec: specs[0] ?? "catalog:stackra",
   };
 }

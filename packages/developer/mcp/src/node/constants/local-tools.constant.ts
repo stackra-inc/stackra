@@ -89,8 +89,9 @@ export const LOCAL_TOOLS = {
   generate_model: {
     description:
       "Create a model and its create-table migration in a service module: a PascalCase class, a public id " +
-      "prefix, tenant-owned or global, and typed fields. Refuses existing files and bad names; `dryRun` shows the " +
-      "plan and diffs. Then runs `stackra gen` for the member and explains any refusal.",
+      "prefix, tenant-owned (the default; `tenancy: false` for global by design) and typed fields. Refuses " +
+      "existing files, bad names and a missing module unless `createModule`; `dryRun` shows the plan and diffs. " +
+      "Then runs `stackra gen` for the member and explains any refusal.",
     readOnly: false,
     input: GENERATOR_INPUTS.model,
   },

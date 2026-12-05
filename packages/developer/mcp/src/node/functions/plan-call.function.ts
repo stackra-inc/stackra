@@ -8,7 +8,9 @@
  *          query, the verb for an action), and refused (`permission_missing`, with the line to add) when it lacks it.
  *          The input gets the `<resource>Id` route parameter for `get`, `update` and `delete`, typed with the prefix of
  *          the resource's model when the module has one.
- * Boundary: reads the member config (its area), the resource's model and its permissions class; writes nothing.
+ *          A missing module is created only with `createModule`, else refused (`module_unknown`).
+ * Boundary: reads the member config (its area), the resource's model and its permissions class (comments and strings
+ *           left out, `hasPermissionStatic`); writes nothing.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 20 and 21); ADR 0098; ADR 0099; STA-3294 question 7.
  */
@@ -19,8 +21,10 @@ import { camelCase, kebabCase, pascalCase, snakeCase } from "@stackra/support";
 import { callFile } from "#node/functions/call-file.function";
 import { callRoute } from "#node/functions/call-route.function";
 import { fieldWords } from "#node/functions/field-words.function";
+import { hasPermissionStatic } from "#node/functions/has-permission-static.function";
 import { memberNotes } from "#node/functions/member-notes.function";
 import { permissionsFile } from "#node/functions/permissions-file.function";
+import { planModuleFolder } from "#node/functions/plan-module-folder.function";
 import { readMemberText } from "#node/functions/read-member-text.function";
 import { sentence } from "#node/functions/sentence.function";
 import { shapeFile } from "#node/functions/shape-file.function";
@@ -62,6 +66,8 @@ export function planCall(
   const permissionsPath = `${folder}/access/${kebabCase(resource)}.permissions.ts`;
   const permissionsClass = `${pascalCase(resource)}Permissions`;
 
+  const moduleFolder = planModuleFolder(member, input.module, input.createModule === true);
+  if ("refusal" in moduleFolder) return moduleFolder;
   const existing = readMemberText(join(member.root, permissionsPath));
   if (existing === "link")
     return {
@@ -71,10 +77,7 @@ export function planCall(
         fix: "Replace the link with the permissions class itself.",
       },
     };
-  if (
-    existing !== undefined &&
-    !new RegExp(`static\\s+readonly\\s+${permissionStatic}\\s*=`).test(existing)
-  )
+  if (existing !== undefined && !hasPermissionStatic(existing, permissionStatic))
     return {
       refusal: {
         code: "permission_missing",
@@ -129,6 +132,7 @@ export function planCall(
   const inputName = `${base}Input`;
   const outputName = `${base}Output`;
   const files: GeneratedFile[] = [
+    ...moduleFolder.files,
     {
       path: `${folder}/${kind === "action" ? "actions" : "queries"}/${stem}.${kind}.ts`,
       status: "create",

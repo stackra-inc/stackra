@@ -17,6 +17,7 @@
  *                     unknown member, existing files and path escape; dry run against write).
  */
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -54,6 +55,13 @@ const fakeGen =
     genCalls.push(memberRoot);
     return Promise.resolve(outcome);
   };
+
+/** A gen runner that records the member and answers after a short wait, so calls overlap. */
+const slowGen = (memberRoot: string) =>
+  new Promise<CommandOutcome>((resolve) => {
+    genCalls.push(memberRoot);
+    setTimeout(() => resolve({ exitCode: 0, output: "" }), 20);
+  });
 
 /** Gen's table naming, reduced to the plain plural these names take. */
 const tableName = (module: string, className: string): string =>
@@ -203,7 +211,7 @@ describe("runGenerator: the files of each kind", () => {
       module: "catalogue",
       name: "CountryRegion",
       prefix: "crg",
-      tenancy: "global",
+      tenancy: false,
       fields: [{ name: "name", type: "string" }],
     });
     expect(model.files.map((file) => file.path)).toEqual([
@@ -219,16 +227,101 @@ describe("runGenerator: the files of each kind", () => {
     for (const result of [model, action]) expectGolden(result);
   });
 
-  it("defaults to a global model when the member does not use @stackra/tenancy, and notes what it lacks", async () => {
-    writeFileSync(join(member, "package.json"), JSON.stringify({ name: "@acme/service-desk" }));
-    const model = await run("model", {
+  it("makes a model tenant-owned by default, and global only when the call says so", async () => {
+    mkdirSync(join(member, "src/modules/notes"), { recursive: true });
+    const owned = await run("model", {
       member: "desk",
       module: "notes",
       name: "Note",
       prefix: "not",
       dryRun: true,
     });
-    expect(model.files[0]?.content).toContain("Model.global(");
+    expect(owned.files.map((file) => file.path)).toEqual([
+      "src/modules/notes/models/note.model.ts",
+      "src/modules/notes/database/migrations/0001-create-notes.migration.ts",
+    ]);
+    expect(owned.files[0]?.content).toContain(
+      'Model.with(HasPublicId("not"), BelongsToTenant, Timestamps)',
+    );
+    expect(owned.files[1]?.content).toContain("t.belongsToTenant();");
+    const global = await run("model", {
+      member: "desk",
+      module: "notes",
+      name: "Note",
+      prefix: "not",
+      tenancy: false,
+      dryRun: true,
+    });
+    expect(global.files[0]?.content).toContain('Model.global(HasPublicId("not"), Timestamps)');
+    expect(global.files[1]?.content).not.toContain("belongsToTenant");
+  });
+
+  it("adds @stackra/tenancy to a service that lacks it, in the plan and its diff, never a silent global", async () => {
+    const manifest = `${JSON.stringify(
+      {
+        name: "@acme/service-desk",
+        dependencies: { "@stackra/app": "^0.33.1", "@stackra/model": "^0.33.1", zod: "^4.0.0" },
+      },
+      null,
+      2,
+    )}\n`;
+    writeFileSync(join(member, "package.json"), manifest);
+    const plan = await run("model", {
+      member: "desk",
+      module: "notes",
+      name: "Note",
+      prefix: "not",
+      createModule: true,
+      dryRun: true,
+    });
+    expect(plan.files.map((file) => [file.path, file.status])).toEqual([
+      ["src/modules/notes/README.md", "create"],
+      ["package.json", "update"],
+      ["src/modules/notes/models/note.model.ts", "create"],
+      ["src/modules/notes/database/migrations/0001-create-notes.migration.ts", "create"],
+    ]);
+    expect(plan.files[1]?.diff).toBe(
+      [
+        "--- a/services/desk/package.json",
+        "+++ b/services/desk/package.json",
+        "@@ -3,6 +3,7 @@",
+        '   "dependencies": {',
+        '     "@stackra/app": "^0.33.1",',
+        '     "@stackra/model": "^0.33.1",',
+        '+    "@stackra/tenancy": "^0.33.1",',
+        '     "zod": "^4.0.0"',
+        "   }",
+        " }",
+        "",
+      ].join("\n"),
+    );
+    expect(plan.files[2]?.content).toContain("BelongsToTenant");
+    expect(plan.notes[0]).toContain("package.json now declares @stackra/tenancy");
+    // The write applies the same one-line change.
+    const written = await run("model", {
+      member: "desk",
+      module: "notes",
+      name: "Note",
+      prefix: "not",
+      createModule: true,
+    });
+    expect(written.ok).toBe(true);
+    expect(JSON.parse(readFileSync(join(member, "package.json"), "utf8"))).toMatchObject({
+      dependencies: { "@stackra/tenancy": "^0.33.1" },
+    });
+  });
+
+  it("notes the packages and the import alias a member lacks", async () => {
+    writeFileSync(join(member, "package.json"), JSON.stringify({ name: "@acme/service-desk" }));
+    mkdirSync(join(member, "src/modules/notes"), { recursive: true });
+    const model = await run("model", {
+      member: "desk",
+      module: "notes",
+      name: "Note",
+      prefix: "not",
+      tenancy: false,
+      dryRun: true,
+    });
     expect(model.notes).toEqual([
       "services/desk/package.json does not declare @stackra/database, @stackra/model, zod; add them to dependencies " +
         "(catalog:stackra in an app), then install.",
@@ -242,6 +335,19 @@ describe("runGenerator: the files of each kind", () => {
     expect(query.notes).toHaveLength(2);
     expect(query.notes[1]).toContain('"#modules/*"');
   });
+
+  it("runs calls on one member one at a time, so concurrent models take 0001 and 0002", async () => {
+    mkdirSync(join(member, "src/modules/notes"), { recursive: true });
+    const [first, second] = await Promise.all([
+      run("model", { member: "desk", module: "notes", name: "Note", prefix: "not" }, slowGen),
+      run("model", { member: "desk", module: "notes", name: "Tag", prefix: "tag" }, slowGen),
+    ]);
+    expect(first?.ok && second?.ok).toBe(true);
+    expect(filesUnder(join(member, "src/modules/notes/database/migrations"))).toEqual([
+      "0001-create-notes.migration.ts",
+      "0002-create-tags.migration.ts",
+    ]);
+  });
 });
 
 describe("runGenerator: dry run against write", () => {
@@ -250,6 +356,7 @@ describe("runGenerator: dry run against write", () => {
       member: "desk",
       module: "help-desk",
       key: "ticket.update",
+      createModule: true,
       dryRun: true,
     });
     expect(result).toMatchObject({ ok: true, dryRun: true, kind: "action", member: "desk" });
@@ -272,7 +379,7 @@ describe("runGenerator: dry run against write", () => {
       "services/desk/src/x.ts:1:1 warning not_in_catalogue X: y\n";
     const result = await run(
       "query",
-      { member: "desk", module: "help-desk", key: "ticket.list" },
+      { member: "desk", module: "help-desk", key: "ticket.list", createModule: true },
       fakeGen({ exitCode: 1, output }),
     );
     expect(result.ok).toBe(false);
@@ -314,6 +421,54 @@ const expectRefused = (result: GeneratorResult, code: string) => {
 
 describe("runGenerator: refusals leave the repository as it was", () => {
   it.each([
+    // Reserved field names (review M2): trait columns, tenant and scope ids, prototype names, reserved words.
+    ...[
+      "createdAt",
+      "updatedAt",
+      "deletedAt",
+      "tenantId",
+      "scopeId",
+      "version",
+      "constructor",
+      "__proto__",
+      "class",
+    ].map(
+      (name) =>
+        [
+          "model",
+          {
+            member: "desk",
+            module: "notes",
+            name: "Note",
+            prefix: "not",
+            fields: [{ name, type: "string" }],
+          },
+        ] as const,
+    ),
+    [
+      "action",
+      {
+        member: "desk",
+        module: "notes",
+        key: "note.create",
+        fields: [{ name: "tenantId", type: "string" }],
+      },
+    ],
+    // Lengths, names that would not compile, device names and non-printable descriptions (review L3, L4, L6, L7).
+    ["module", { member: "desk", name: `a${"b".repeat(64)}`, description: "x" }],
+    ["model", { member: "desk", module: "notes", name: `N${"o".repeat(64)}`, prefix: "not" }],
+    ["model", { member: "desk", module: "notes", name: "Timestamps", prefix: "not" }],
+    ["model", { member: "desk", module: "notes", name: "HasPublicId", prefix: "not" }],
+    ["model", { member: "desk", module: "notes", name: "Con", prefix: "not" }],
+    ["action", { member: "desk", module: "notes", key: "note.name" }],
+    ["action", { member: "desk", module: "notes", key: "note.read" }],
+    ["query", { member: "desk", module: "notes", key: "aux.get" }],
+    ["module", { member: "desk", name: "con", description: "x" }],
+    ["module", { member: "nul", name: "notes", description: "x" }],
+    ["module", { member: "desk", name: "notes", description: "two\rlines" }],
+    ["module", { member: "desk", name: "notes", description: "a\u2028b" }],
+    ["module", { member: "desk", name: "notes", description: "<script>x</script>" }],
+    ["model", { member: "desk", module: "notes", name: "Note", prefix: "not", tenancy: "global" }],
     ["module", { member: "desk", name: "Help_Desk", description: "x" }],
     ["module", { member: "../etc", name: "notes", description: "x" }],
     ["module", { member: "desk", name: "notes", description: "ends */ early" }],
@@ -352,6 +507,74 @@ describe("runGenerator: refusals leave the repository as it was", () => {
     const result = await runGenerator("module", undefined, { root });
     expect(result.refusal?.code).toBe("invalid_input");
     expect(result.member).toBe("");
+  });
+
+  it("refuses a model, action or query in a module that does not exist, naming the modules there are", async () => {
+    mkdirSync(join(member, "src/modules/notes"), { recursive: true });
+    mkdirSync(join(member, "src/modules/tags"), { recursive: true });
+    const result = await run("model", {
+      member: "desk",
+      module: "note",
+      name: "Note",
+      prefix: "not",
+    });
+    expectRefused(result, "module_unknown");
+    expect(result.refusal?.message).toBe(
+      "services/desk has no module src/modules/note/; its modules: notes, tags.",
+    );
+    expect(existsSync(join(member, "src/modules/note"))).toBe(false);
+    expectRefused(
+      await run("query", { member: "desk", module: "note", key: "note.get" }),
+      "module_unknown",
+    );
+    rmSync(join(member, "src"), { recursive: true });
+    const none = await run("action", { member: "desk", module: "notes", key: "note.create" });
+    expect(none.refusal?.message).toContain("it has no module yet");
+  });
+
+  it("refuses a package.json that is not JSON as a result, never by throwing", async () => {
+    writeFileSync(join(member, "package.json"), "{ not json");
+    expectRefused(
+      await run("module", { member: "desk", name: "notes", description: "Notes." }),
+      "member_unreadable",
+    );
+  });
+
+  it("answers a file-system error while planning as plan_failed", async () => {
+    mkdirSync(join(member, "src/modules/notes"), { recursive: true });
+    // A module folder nobody may enter: listing its migrations fails with EACCES.
+    chmodSync(join(member, "src/modules/notes"), 0o000);
+    try {
+      const result = await run("model", {
+        member: "desk",
+        module: "notes",
+        name: "Note",
+        prefix: "not",
+      });
+      expectRefused(result, "plan_failed");
+      expect(result.refusal?.message).toContain("EACCES");
+    } finally {
+      chmodSync(join(member, "src/modules/notes"), 0o755);
+    }
+  });
+
+  it("removes everything it made when a write fails part way", async () => {
+    mkdirSync(join(member, "src/modules/notes/database"), { recursive: true });
+    chmodSync(join(member, "src/modules/notes/database"), 0o555);
+    try {
+      const result = await run("model", {
+        member: "desk",
+        module: "notes",
+        name: "Note",
+        prefix: "not",
+      });
+      expectRefused(result, "write_failed");
+      expect(result.refusal?.message).toContain("Nothing of this call was kept.");
+      expect(filesUnder(join(member, "src"))).toEqual([]);
+      expect(readdirSync(join(member, "src/modules/notes"))).toEqual(["database"]);
+    } finally {
+      chmodSync(join(member, "src/modules/notes/database"), 0o755);
+    }
   });
 
   it("refuses an unknown member and names the services there are", async () => {
@@ -468,7 +691,7 @@ describe("runGenerator: refusals leave the repository as it was", () => {
   });
 
   it("refuses an action whose permissions class lacks its verb, naming the line to add", async () => {
-    await run("query", { member: "desk", module: "notes", key: "note.get" });
+    await run("query", { member: "desk", module: "notes", key: "note.get", createModule: true });
     genCalls = [];
     const result = await run("action", { member: "desk", module: "notes", key: "note.publish" });
     expectRefused(result, "permission_missing");
@@ -489,11 +712,11 @@ describe("runGenerator: refusals leave the repository as it was", () => {
   it("names no route when the host passed no table naming", async () => {
     const result = await runGenerator(
       "query",
-      { member: "desk", module: "notes", key: "note.list", dryRun: true },
+      { member: "desk", module: "notes", key: "note.list", createModule: true, dryRun: true },
       { root },
     );
     // The header wraps its lines; read it as one sentence.
-    expect(result.files[0]?.content.replaceAll(/\n \*\s+/g, " ")).toContain(
+    expect(result.files[1]?.content.replaceAll(/\n \*\s+/g, " ")).toContain(
       "Its route follows the endpoint convention",
     );
   });

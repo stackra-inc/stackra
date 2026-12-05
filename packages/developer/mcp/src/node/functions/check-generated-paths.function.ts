@@ -3,12 +3,13 @@
  * Purpose: `checkGeneratedPaths(memberRoot, files)`, the check every planned file passes before the first write: its
  *          path is relative, has no `..` or empty segment, and stays inside the member; no folder on the way is a
  *          symbolic link or a file (`path_escape`); and no file to create exists already, as a file, a folder or a
- *          dangling link (`file_exists`, every one named). Kept files are not checked: they are never written.
+ *          dangling link (`file_exists`, every one named). A file to update must be a real file (never a link) whose
+ *          text is still the one the plan read (`file_changed`). Kept files are not checked: they are never written.
  * Boundary: reads link status only and writes nothing, so a refused call leaves the repository as it was.
  * Runtime: node
  * Governing contract: STA-3294 question 7 (a realpath check, no symlink writes, refuse to overwrite existing files).
  */
-import { lstatSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 import { parentFolders } from "#node/functions/parent-folders.function";
@@ -29,7 +30,7 @@ export function checkGeneratedPaths(
 ): GeneratorRefusal | undefined {
   const existing: string[] = [];
   for (const file of files) {
-    if (file.status !== "create") continue;
+    if (file.status === "keep") continue;
     const segments = file.path.split("/");
     if (
       isAbsolute(file.path) ||
@@ -50,8 +51,24 @@ export function checkGeneratedPaths(
           fix: "Replace the link or file with a real folder, or choose another name.",
         };
     }
-    if (lstatSync(join(memberRoot, file.path), { throwIfNoEntry: false }) !== undefined)
-      existing.push(file.path);
+    const leaf = lstatSync(join(memberRoot, file.path), { throwIfNoEntry: false });
+    if (file.status === "create") {
+      if (leaf !== undefined) existing.push(file.path);
+      continue;
+    }
+    // An update replaces a real file, and only the text the plan read: never a link, never a file changed since.
+    if (leaf === undefined || leaf.isSymbolicLink() || !leaf.isFile())
+      return {
+        code: "path_escape",
+        message: `${file.path} is not a real file inside the member, so it is never updated.`,
+        fix: "Replace the link with the file itself, then call again.",
+      };
+    if (readFileSync(join(memberRoot, file.path), "utf8") !== file.previous)
+      return {
+        code: "file_changed",
+        message: `${file.path} changed while the call was planned.`,
+        fix: "Call again.",
+      };
   }
   if (existing.length === 0) return undefined;
   return {

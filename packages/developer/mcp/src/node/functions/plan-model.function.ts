@@ -2,22 +2,28 @@
  * Stackra file contract:
  * Purpose: `planModel(member, input, tableName)`, the plan of `generate_model`: `models/<name>.model.ts` and the
  *          module's next migration, `database/migrations/NNNN-create-<table>.migration.ts`, which creates the table gen
- *          derives for the class (gen's own `tableName`, so the model and its migration agree). Tenancy defaults to
- *          tenant-owned when the member uses `@stackra/tenancy` and to global otherwise. Notes name the packages the
- *          member still has to declare.
- * Boundary: reads the module's migration folder for the next number; writes nothing. Without `tableName` it refuses
- *           (`table_name_unavailable`) rather than guess a plural gen would not derive.
+ *          derives for the class (gen's own `tableName`, so the model and its migration agree). A model is
+ *          tenant-owned (`BelongsToTenant`, row-level security) unless the call says `tenancy: false`; global is
+ *          never inferred, since gen takes `Model.global` as a decision and would never flag it later. A tenant-owned
+ *          model in a member that does not declare `@stackra/tenancy` adds it to the member's `package.json` (one
+ *          line, in the plan and its diff). A missing module is created only with `createModule`, else refused.
+ *          Notes name the packages the member still has to declare.
+ * Boundary: reads the module's folders for the next number and the member's `package.json`; writes nothing. Without
+ *           `tableName` it refuses (`table_name_unavailable`) rather than guess a plural gen would not derive.
  * Runtime: node
- * Governing contract: ADR 0294 (decision 20: model key and table); ADR 0159; ADR 0321; STA-3294 question 7.
+ * Governing contract: ADR 0294 (decision 20: model key and table); ADR 0159; ADR 0321; STA-3294 question 7 (review H1,
+ *                     M3).
  */
 import { join } from "node:path";
 
 import { kebabCase, snakeCase } from "@stackra/support";
 
+import { addDependency } from "#node/functions/add-dependency.function";
 import { migrationFile } from "#node/functions/migration-file.function";
 import { memberNotes } from "#node/functions/member-notes.function";
 import { modelFile } from "#node/functions/model-file.function";
 import { nextMigrationNumber } from "#node/functions/next-migration-number.function";
+import { planModuleFolder } from "#node/functions/plan-module-folder.function";
 import type { GeneratorInput } from "#node/types/generator-input.type";
 import type { GeneratorMember } from "#node/types/generator-member.type";
 import type { GeneratorPlan } from "#node/types/generator-plan.type";
@@ -44,9 +50,11 @@ export function planModel(
         fix: "Run `stackra make model` or the `generate_model` tool of `stackra mcp`, which pass it.",
       },
     };
-  const owned =
-    (input.tenancy ?? (member.dependencies.has("@stackra/tenancy") ? "tenant" : "global")) ===
-    "tenant";
+  const moduleFolder = planModuleFolder(member, input.module, input.createModule === true);
+  if ("refusal" in moduleFolder) return moduleFolder;
+  // Tenant-owned unless the call chose global: a fail-closed default (review H1).
+  const owned = input.tenancy !== false;
+  const addsTenancy = owned && !member.dependencies.has("@stackra/tenancy");
   const qualified = tableName(snakeCase(input.module), input.name);
   const table = qualified.slice(qualified.indexOf(".") + 1);
   const folder = `src/modules/${input.module}`;
@@ -55,6 +63,17 @@ export function planModel(
   const fields = input.fields ?? [];
   return {
     files: [
+      ...moduleFolder.files,
+      ...(addsTenancy
+        ? [
+            {
+              path: "package.json",
+              status: "update" as const,
+              previous: member.manifest,
+              content: addDependency(member.manifest, "@stackra/tenancy", member.stackraSpec),
+            },
+          ]
+        : []),
       {
         path: `${folder}/models/${kebabCase(input.name)}.model.ts`,
         status: "create",
@@ -82,19 +101,26 @@ export function planModel(
         }),
       },
     ],
-    notes: memberNotes(
-      member,
-      [
-        "@stackra/database",
-        "@stackra/model",
-        ...(owned ? ["@stackra/tenancy"] : []),
-        ...(fields.some((field) => ["string", "integer", "decimal"].includes(field.type))
-          ? ["@stackra/validation"]
-          : []),
-        // Gen compiles the model's shape into `.stackra/gen/schemas/`, which imports zod.
-        "zod",
-      ],
-      false,
-    ),
+    notes: [
+      ...(addsTenancy
+        ? [
+            "package.json now declares @stackra/tenancy for the tenant-owned model; run the install before gen " +
+              "can resolve it (gen refuses until then).",
+          ]
+        : []),
+      ...memberNotes(
+        member,
+        [
+          "@stackra/database",
+          "@stackra/model",
+          ...(fields.some((field) => ["string", "integer", "decimal"].includes(field.type))
+            ? ["@stackra/validation"]
+            : []),
+          // Gen compiles the model's shape into `.stackra/gen/schemas/`, which imports zod.
+          "zod",
+        ],
+        false,
+      ),
+    ],
   };
 }

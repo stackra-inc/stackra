@@ -205,7 +205,8 @@ describe("serveLocalMcp", () => {
     const service = join(root, "services", "desk");
     mkdirSync(service, { recursive: true });
     writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
-    writeFileSync(join(service, "package.json"), "{}");
+    writeFileSync(join(service, "package.json"), '{ "dependencies": { "@stackra/tenancy": "1" } }');
+    mkdirSync(join(service, "src", "modules", "notes"), { recursive: true });
     const gen = vi.fn(() => Promise.resolve({ exitCode: 0, output: "clean\n" }));
     const { client, disconnect } = start(vi.fn<StackraRunner>(), null, [], SKILLS, [], {
       gen,

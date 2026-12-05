@@ -81,12 +81,17 @@ gen's published refusal catalogue (STA-3294), which the CLI passes in as the `re
 
 The four generators are `runGenerator`, exported here and shared with `stackra make` (STA-3294 question 7). Each takes
 a checked input (`GENERATOR_INPUTS`: the service `member`, the `module` folder, the name in the casing gen expects, a
-model's `prefix`, `tenancy` and `fields`, an action's or query's `key` and input `fields`, and `dryRun`), writes only new
-files inside `services/<member>`, never through a symbolic link and never over an existing file, and then runs gen over
-the member and answers its exit code, output and each code it printed explained from the catalogue. `dryRun` answers
-the plan with a creation diff per file and writes nothing. A refusal (`invalid_input`, `member_unknown`,
-`not_a_service`, `file_exists`, `path_escape`, `permission_missing`, `table_name_unavailable`) is a tool result marked
-as an error, with the result as its structured content, and is decided before the first write. The host passes gen's
+model's `prefix`, `tenancy` and `fields`, an action's or query's `key` and input `fields`, `createModule` and `dryRun`),
+writes only inside `services/<member>`, never through a symbolic link and never over an existing file, and then runs gen
+over the member and answers its exit code, output and each code it printed explained from the catalogue. A model is
+tenant-owned unless `tenancy: false`; when the member lacks `@stackra/tenancy`, the plan adds it to the member's
+`package.json` (the one file a generator updates). A missing module is created only with `createModule`. `dryRun`
+answers the plan with a diff per file and writes nothing. A refusal (`invalid_input`, `member_unknown`,
+`not_a_service`, `member_unreadable`, `module_unknown`, `file_exists`, `file_changed`, `path_escape`,
+`permission_missing`, `table_name_unavailable`, `plan_failed`, `write_failed`) is a tool result marked as an error,
+with the result as its structured content. Every refusal but `write_failed` is decided before the first write; a write
+is all or nothing (temporary siblings, then links into place), so `write_failed` removes what the call made. Calls on
+one member run one at a time. The host passes gen's
 `tableName` (the model's migration names the table gen derives) and a `gen` runner; the CLI passes both, and without a
 runner gen is spawned in the member folder.
 
