@@ -17,7 +17,9 @@
  *           `app.tenant_id`. Input, origin and last error are `jsonb`. With a namespace (`QueueConfig.namespace`, the
  *           member key a Compose target sets), every queue name and unique key it stores, reserves or lists is
  *           `<namespace>:<name>`, and read back without it, so members whose processes share one database keep their
- *           jobs apart; a reserve with no queue named then takes the default queue (STA-3273).
+ *           jobs apart. A reserve, a dead-letter claim or list with no queue named keeps to the driver's namespace
+ *           (`queue.reserve_job_in`, `queue.claim_dead_jobs_in`): a namespaced driver takes any queue of its own, and a
+ *           driver with no namespace takes only bare names, never a member's `<namespace>:` jobs (STA-3273, round 6).
  * Runtime: node
  * Governing contract: ADR 0148 (decisions 1, 2 and 3: fair queues, Postgres with SKIP LOCKED); ADR 0239 (2026-11-07
  *                     amendment, gaps A and C); ADR 0160 (raw SQL is parameterised and typed with zod); ADR 0142
@@ -32,7 +34,6 @@ import { z } from "zod";
 import type { QueueConfig } from "#config/queue.config";
 import { QueueDriver } from "#contracts/index";
 import type { JobBatch, JobClaim, JobError, QueuedJob } from "#contracts/index";
-import { JOB_DEFAULTS } from "#core/constants/job-defaults.constant";
 import { JOB_ROW_SCHEMA } from "#core/constants/job-row-schema.constant";
 import { JOB_TABLE } from "#core/constants/job-table.constant";
 import { jobOfRow } from "#core/functions/job-of-row.function";
@@ -165,13 +166,13 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
     // raw-sql: the system function leases across owners with FOR UPDATE SKIP LOCKED (ADR 0148 d3), which no owner's
     // session may read; it hands back the id and owner only
     const [claim] = claimsOf(
-      await this.database
-        .em()
-        .execute("select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)", [
-          // A namespaced driver reserves only its own queues: with none named, its default one.
-          this.prefix === "" ? (queue ?? null) : this.stored(queue ?? JOB_DEFAULTS.queue),
-          now,
-        ]),
+      await this.database.em().execute(
+        queue === undefined
+          ? // No queue named: any queue of this driver's namespace, or, with none, any bare name (STA-3273).
+            "select id, tenant_id from queue.reserve_job_in(?::varchar, ?::timestamptz)"
+          : "select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)",
+        [queue === undefined ? this.prefix : this.stored(queue), now],
+      ),
     );
     return claim;
   }
@@ -233,7 +234,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
       queue !== undefined
         ? " and queue = ?"
         : this.prefix === ""
-          ? ""
+          ? " and strpos(queue, ':') = 0"
           : " and starts_with(queue, ?)";
     const params =
       queue !== undefined
@@ -259,16 +260,17 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
   }): Promise<readonly JobClaim[]> {
     // raw-sql: the system function claims dead letters across owners (ids and owners); each loads in its owner
     return claimsOf(
-      await this.database
-        .em()
-        .execute(
-          "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
-          [
-            options.id ?? null,
-            options.queue === undefined ? null : this.stored(options.queue),
-            options.limit,
-          ],
-        ),
+      await this.database.em().execute(
+        options.queue === undefined
+          ? // No queue named: dead letters of this driver's namespace only, or of bare names with none.
+            "select id, tenant_id from queue.claim_dead_jobs_in(?::varchar, ?::varchar, ?::integer)"
+          : "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
+        [
+          options.id ?? null,
+          options.queue === undefined ? this.prefix : this.stored(options.queue),
+          options.limit,
+        ],
+      ),
     );
   }
 
