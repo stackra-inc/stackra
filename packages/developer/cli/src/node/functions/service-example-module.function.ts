@@ -3,9 +3,12 @@
  * Purpose: `serviceExampleModule(options)`, the files of the example module `stackra new service --data` writes:
  *          `src/modules/notes/` with one model (`Note`), its migration, a unit test that runs the migration on PGlite
  *          and one integration test that runs it on Testcontainers Postgres. The model, migration and their shape are
- *          the consumer gate's fixture (STA-1813): a plain non-tenant model with a public id and timestamps.
- * Boundary: pure; returns text and writes nothing. The model is not tenant-owned; the tenancy rule applies to the
- *           first tenant-owned table. The tests read the table through raw SQL, since they check the migration.
+ *          the consumer gate's fixture (STA-1813): a global model (`Model.global`) with a public id and timestamps.
+ * Boundary: pure; returns text and writes nothing. The model is global by an explicit decision, so the service stays
+ *           valid with or without `@stackra/tenancy`: once a tenant-owned model (`stackra make model`) adds tenancy,
+ *           gen checks every model for a scope, and a model that is neither owned nor global would be refused
+ *           (`model_tenancy_missing`, STA-3294 review N1). The tests read the table through raw SQL, since they check
+ *           the migration.
  * Runtime: node
  * Governing contract: ADR 0294 (the v3 shape); ADR 0159 (migrations); ADR 0182 (test tiers); ADR 0266 and 0269 (the
  *                     memory driver and `usePostgres`); STA-1819.
@@ -42,15 +45,16 @@ export function serviceExampleModule({ packageName }: TemplateOptions): readonly
       content: [
         header(
           `\`Note\`, the one model of the example module of ${packageName}: a note with a text.`,
-          "data only; a plain non-tenant model, replace it with your own.",
+          "data only; global by design (one table for every tenant), so the service is valid with or without " +
+            "@stackra/tenancy; replace it with your own, tenant-owned through `stackra make model`.",
           "node",
           "ADR 0294 (the v3 shape); ADR 0305 (one declaration per file).",
         ),
         'import { HasPublicId, Model, Timestamps } from "@stackra/model";',
         'import { Str } from "@stackra/validation";',
         "",
-        "/** A note. */",
-        'export class Note extends Model.with(HasPublicId("not"), Timestamps) {',
+        "/** A note; global by design, so gen accepts it with or without @stackra/tenancy in the service. */",
+        'export class Note extends Model.global(HasPublicId("not"), Timestamps) {',
         "  /** The note's text. */",
         "  @Str({ max: 500 })",
         "  text!: string;",

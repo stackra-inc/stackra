@@ -34,6 +34,8 @@ import { generate } from "@stackra/gen/node";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
 
 import { MakeCommand } from "#node/commands/make.command";
+import { serviceExampleModule } from "#node/functions/service-example-module.function";
+import type { TemplateOptions } from "#node/types/template-options.type";
 
 /** The repository root, six folders above this file. */
 const REPO = fileURLToPath(new URL("../../../../../../../", import.meta.url));
@@ -91,21 +93,23 @@ function packageFolders(): Map<string, string> {
 let root: string;
 let member: string;
 
-beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), "stackra-make-gen-"));
-  member = join(root, "services", "desk");
-  mkdirSync(member, { recursive: true });
-  writeFileSync(join(root, "pnpm-workspace.yaml"), 'packages:\n  - "services/*"\n');
-  writeFileSync(join(root, "runway.yaml"), "version: 3\nenvironments: {}\n");
+/**
+ * Lays out the service `name` in the workspace: its config, a `package.json` declaring `declared` (and the registry
+ * packages), its tsconfig, and `node_modules` links to every linked package, `@stackra/tenancy` included, so a
+ * dependency the generator adds resolves without an install.
+ */
+function layService(name: string, declared: readonly string[]): string {
+  const folder = join(root, "services", name);
+  mkdirSync(folder, { recursive: true });
   writeFileSync(
-    join(member, "stackra.config.ts"),
+    join(folder, "stackra.config.ts"),
     'import { ApiArea, defineService } from "@stackra/contracts";\n\nexport default defineService({ area: ApiArea.App });\n',
   );
   writeFileSync(
-    join(member, "package.json"),
+    join(folder, "package.json"),
     `${JSON.stringify(
       {
-        name: "@acme/service-desk",
+        name: `@acme/service-${name}`,
         version: "0.0.0",
         private: true,
         type: "module",
@@ -114,8 +118,8 @@ beforeAll(() => {
           "#stackra/*": ["./.stackra/gen/*", "./.stackra/gen/*.ts", "./.stackra/gen/*/index.ts"],
         },
         dependencies: {
-          ...Object.fromEntries(LINKED.map((name) => [name, "workspace:*"])),
-          ...Object.fromEntries(Object.keys(EXTERNAL).map((name) => [name, "*"])),
+          ...Object.fromEntries(declared.map((dependency) => [dependency, "workspace:*"])),
+          ...Object.fromEntries(Object.keys(EXTERNAL).map((dependency) => [dependency, "*"])),
         },
       },
       null,
@@ -123,19 +127,27 @@ beforeAll(() => {
     )}\n`,
   );
   writeFileSync(
-    join(member, "tsconfig.json"),
+    join(folder, "tsconfig.json"),
     '{ "extends": "@stackra/typescript-config/service" }\n',
   );
   const folders = packageFolders();
-  for (const [name, path] of Object.entries(EXTERNAL))
-    folders.set(name, realpathSync(join(REPO, path)));
-  for (const name of [...LINKED, ...Object.keys(EXTERNAL)]) {
-    const target = folders.get(name);
-    if (target === undefined) throw new Error(`no package ${name} in the repository`);
-    const link = join(member, "node_modules", name);
+  for (const [dependency, path] of Object.entries(EXTERNAL))
+    folders.set(dependency, realpathSync(join(REPO, path)));
+  for (const dependency of [...LINKED, ...Object.keys(EXTERNAL)]) {
+    const target = folders.get(dependency);
+    if (target === undefined) throw new Error(`no package ${dependency} in the repository`);
+    const link = join(folder, "node_modules", dependency);
     mkdirSync(dirname(link), { recursive: true });
     symlinkSync(target, link, "dir");
   }
+  return folder;
+}
+
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), "stackra-make-gen-"));
+  writeFileSync(join(root, "pnpm-workspace.yaml"), 'packages:\n  - "services/*"\n');
+  writeFileSync(join(root, "runway.yaml"), "version: 3\nenvironments: {}\n");
+  member = layService("desk", LINKED);
 });
 
 afterAll(() => {
@@ -264,5 +276,43 @@ describe("stackra make: the generated files pass gen", { timeout: 300_000 }, () 
     const check = await generate(member, { check: true });
     expect(check.errors).toEqual([]);
     expect(check.changed).toEqual([]);
+  });
+
+  it("adds a tenant-owned model to a fresh --data service, whose example model stays valid", async () => {
+    // `stackra new service --data` declares no @stackra/tenancy, and its example module holds the global `Note`.
+    const plain = layService(
+      "plain",
+      LINKED.filter((name) => name !== "@stackra/tenancy"),
+    );
+    for (const file of serviceExampleModule({
+      packageName: "@acme/service-plain",
+    } as TemplateOptions))
+      if (!file.path.includes("__tests__")) {
+        mkdirSync(dirname(join(plain, file.path)), { recursive: true });
+        writeFileSync(join(plain, file.path), file.content);
+      }
+    const { exitCode, result } = await make([
+      "model",
+      "Ticket",
+      "--member",
+      "plain",
+      "--module",
+      "notes",
+      "--prefix",
+      "tkt",
+      "--field",
+      "title:string:120",
+    ]);
+    // The generator added @stackra/tenancy, so gen now checks every model's scope: `Note` passes as global.
+    expect({ output: result.gen?.output, codes: result.gen?.codes }).toEqual({
+      output: expect.any(String),
+      codes: [],
+    });
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(readFileSync(join(plain, "package.json"), "utf8"))).toMatchObject({
+      dependencies: { "@stackra/tenancy": "catalog:stackra" },
+    });
+    const check = await generate(plain, { check: true });
+    expect(check.errors).toEqual([]);
   });
 });
