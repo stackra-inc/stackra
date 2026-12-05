@@ -31,7 +31,7 @@ const provenance = (sample: BakeoffSample): string => {
 };
 
 /**
- * The report.
+ * Writes the bake-off report as Markdown from the summary and the clips that were run.
  *
  * @param summary - the bake-off's numbers and pick.
  * @param samples - the clips that were run.
