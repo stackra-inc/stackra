@@ -5,7 +5,9 @@
  *          (`new SQLDatabase("…", { migrations: "./…" })`, its folder resolved from the declaring file), each topic
  *          (`new Topic…("…")`) with the subscriptions to it (`new Subscription(<topic>, "…")`, the topic found by the
  *          exported name it is bound to), each cron (`new CronJob("…")`) and each secret the code reads
- *          (`secret("…")`), and whether the code starts the in-process scheduler (`startInProcessScheduler(`).
+ *          (`secret("…")`), and whether every service with a cron starts the in-process scheduler in its own engine
+ *          files (`startInProcessScheduler(` outside a comment line; re-review: one service's timer ticks only its own
+ *          crons).
  *          Runway deploys from these facts without reading the code: a database it creates and
  *          migrates, a topic it routes, a secret it maps.
  * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
@@ -100,7 +102,8 @@ export function scanBuildFacts(
   const subscriptions: { binding: string; name: string; file: string }[] = [];
   const crons = new Map<string, BuildCron>();
   const secrets = new Set<string>();
-  let inProcess = false;
+  // The services whose own engine files start the in-process scheduler, outside comment lines.
+  const started = new Set<string>();
   const seen = new Map<string, string>();
 
   /** Records `kind`'s `name` once; a second declaration is refused. */
@@ -150,7 +153,11 @@ export function scanBuildFacts(
       if (name !== undefined && claim("cron job", name, file.path))
         crons.set(name, { name, service });
     for (const [, name] of text.matchAll(SECRET)) if (name !== undefined) secrets.add(name);
-    if (IN_PROCESS.test(text)) inProcess = true;
+    const code = text
+      .split("\n")
+      .filter((line) => !/^\s*(?:\/\/|\*|\/\*)/.test(line))
+      .join("\n");
+    if (IN_PROCESS.test(code)) started.add(service);
   }
 
   for (const { binding, name, file } of subscriptions) {
@@ -184,7 +191,10 @@ export function scanBuildFacts(
         .toSorted((a, b) => byText(a.name, b.name)),
       crons: sortedNames(crons.values()),
       secrets: [...secrets].toSorted(byText),
-      ...(inProcess ? { scheduler: "in-process" as const } : {}),
+      // Every service with a cron must start the scheduler itself; another service's timer ticks only its own crons.
+      ...(crons.size > 0 && [...crons.values()].every((cron) => started.has(cron.service))
+        ? { scheduler: "in-process" as const }
+        : {}),
     },
     errors,
   };
