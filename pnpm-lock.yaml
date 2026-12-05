@@ -1489,6 +1489,9 @@ importers:
       '@stackra/events':
         specifier: workspace:*
         version: link:../../foundation/events
+      '@stackra/experience':
+        specifier: workspace:*
+        version: link:../../experience/experience
       '@stackra/model':
         specifier: workspace:*
         version: link:../../data/model

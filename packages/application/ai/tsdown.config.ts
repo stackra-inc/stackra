@@ -21,6 +21,7 @@ export default {
   ...generated,
   ...library({
     index: "src/core/index.ts",
+    answer: "src/answer/index.ts",
     contracts: "src/contracts/index.ts",
     node: "src/node/index.ts",
     react: "src/react/index.ts",
