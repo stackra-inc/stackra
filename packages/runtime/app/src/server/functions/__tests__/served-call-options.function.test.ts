@@ -82,12 +82,15 @@ describe(servedCallOptions, () => {
     }
   });
 
-  it("never lets tenant B's user reach tenant A, whatever header it sends", async () => {
-    for (const header of [ACME.path, `${ACME.path}.riyadh`, ROOT_PATH])
-      await expect(scopeOf(B_USER, header)).resolves.toEqual({
-        id: GLOBEX.id,
-        path: GLOBEX.path,
-      });
+  it("refuses tenant B's user naming tenant A, never serving it in tenant B instead (review R1)", async () => {
+    for (const header of [ACME.path, `${ACME.path}.riyadh`, ROOT_PATH]) {
+      const refused = await scopeOf(B_USER, header).catch((error: unknown) => error);
+      expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
+    }
+    await expect(scopeOf(B_USER, GLOBEX.path)).resolves.toEqual({
+      id: GLOBEX.id,
+      path: GLOBEX.path,
+    });
   });
 
   it("resolves inside one session over exactly the caller's grants", async () => {
@@ -98,7 +101,8 @@ describe(servedCallOptions, () => {
       requestWith(GLOBEX.path),
       undefined,
     );
-    expect(database.sessions).toEqual([[ACME.path, GLOBEX.path]]);
+    // the rolled-back read of the grants' current nodes over the root label, then the grants session
+    expect(database.sessions).toEqual([[ROOT_PATH], [ACME.path, GLOBEX.path]]);
   });
 
   it("resolves without a session when the service has no database", async () => {

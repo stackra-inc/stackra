@@ -60,17 +60,18 @@ describe(resolveCallerScope, () => {
     }
   });
 
-  it("keeps tenant B's caller in tenant B when it asks for tenant A", async () => {
-    for (const requested of [ACME.path, `${ACME.path}.riyadh`])
-      await expect(resolveCallerScope(scopedContainer(), B_USER, requested)).resolves.toEqual(
-        refOf(GLOBEX),
-      );
+  it("refuses tenant B's caller asking for tenant A, never serving it in tenant B instead (review R1)", async () => {
+    for (const requested of [ACME.path, `${ACME.path}.riyadh`]) {
+      const refused = await refusalOf(resolveCallerScope(scopedContainer(), B_USER, requested));
+      expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
+    }
   });
 
   it("resolves inside one session over exactly the caller's grants", async () => {
     const database = new RecordingDatabase();
     await resolveCallerScope(scopedContainer(database), TWO_GRANTS, ACME.path);
-    expect(database.sessions).toEqual([[ACME.path, GLOBEX.path]]);
+    // the rolled-back read of the grants' current nodes over the root label, then the grants session
+    expect(database.sessions).toEqual([[ROOT_PATH], [ACME.path, GLOBEX.path]]);
   });
 
   it("has nothing to resolve for an anonymous visitor, an API key or a service without the chain", async () => {

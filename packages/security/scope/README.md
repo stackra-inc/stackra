@@ -106,12 +106,17 @@ await pipeline.execute(type, input, { actor, scope });
 ```
 
 `resolveRequestScope` reads the caller's grants and runs the chain inside `Database.withScope(grants)`, so row-level
-security shows each step only the nodes the caller is granted. It then checks the answer in code, so the rules hold
-without row security too: the answer must sit inside a grant, and inside the scope the caller's credential names when
-it names one. The chain asks, in order:
+security shows each step only the nodes the caller is granted. The grants are first settled against the current tree
+(each grant's node read by its id, at its current path), so a moved node's old path never opens a session. It then
+checks the answer in code, so the rules hold without row security too: the answer must be the tree's node, sit inside
+a grant, sit inside the scope the caller's credential names when it names one, and be the scope the request named when
+it named one. The chain asks, in order:
 
 1. `X-Scope-Path`: accepted only when it is a scope path at or below a path the caller holds a grant for
-   (`GrantedScopes`), and dropped otherwise, never refused.
+   (`GrantedScopes`). A request that names a scope is served in exactly that scope or refused `scope_unresolved`
+   (403), never dropped and served elsewhere, so a stale selection or a revoked grant never writes into the wrong
+   scope; every such refusal is the same, so it reveals nothing about which scopes exist (ADR 0327, note of
+   2026-12-05). A generated endpoint names the scope a call ran in on its answer, in `Stackra-Scope`.
 2. The verified credential's scope: the token's scope path claim, `SCOPE_PATH_CLAIM` (`urn:stackra:scope_path`,
    which identity's `IDENTITY_CLAIMS.scopePath` re-uses) when the transport has it, else the scope id the verified
    actor carries (identity's `actorOf` sets a user's from that same claim).

@@ -21,7 +21,8 @@
  *           amendment allows (a first hop, or a second into an action that declares it), never past the call; a
  *           streamed call ends when its stream does. The scope step runs inside the call's refusal mapping, so an
  *           unresolved scope is the `scope_unresolved` envelope (403), and every caller, generated or hand-written,
- *           passes its `container`: there is no path through this function that skips the step.
+ *           passes its `container`: there is no path through this function that skips the step. A successful answer
+ *           of a call that resolved a scope names it in `Stackra-Scope` (`SCOPE_RESPONSE_HEADER`).
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order and the
  *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0327
@@ -37,6 +38,7 @@ import {
   RateLimitedError,
 } from "@stackra/errors";
 
+import { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
 import { VERIFIED_EDGE_SCOPE } from "#server/constants/verified-edge-scope.constant";
 import { coerceQueryInput } from "#server/functions/coerce-query-input.function";
 import { eventStreamResponse } from "#server/functions/event-stream-response.function";
@@ -46,6 +48,7 @@ import { readCappedBody } from "#server/functions/read-capped-body.function";
 import { servedCallOptions } from "#server/functions/served-call-options.function";
 import type { GuardedCallOptions } from "#server/types/guarded-call-options.type";
 import type { KeyCallOptions } from "#server/types/key-call-options.type";
+import type { ServedCallOptions } from "#server/types/served-call-options.type";
 import type { VisitorIdentity } from "#server/types/visitor-identity.type";
 
 /** Methods whose input is the body; every other method's input is the query string. */
@@ -69,6 +72,15 @@ function invalidBody(): Response {
     { code: "invalid_body", category: "validation", retryable: false },
     { status: 400 },
   );
+}
+
+/** `response` naming the scope the call ran in (`Stackra-Scope`), or as it is when the call resolved none. */
+function scoped(response: Response, path: string | undefined): Response {
+  if (path === undefined) return response;
+  // a raw answer may have immutable headers: copy it once
+  const answer = new Response(response.body, response);
+  answer.headers.set(SCOPE_RESPONSE_HEADER, path);
+  return answer;
 }
 
 /** `response` carrying `visitor`'s token back, when it has one to carry. */
@@ -179,20 +191,20 @@ export async function serveGuardedCall(options: GuardedCallOptions): Promise<Res
   }
 
   let output: unknown;
+  // The scope the call ran in, named on its answer (`Stackra-Scope`) so the client sees where it acted.
+  let ranIn: string | undefined;
   try {
     // The one place a call's forwardable user token is held: for this call only, emptied when it ends (ADR 0209).
-    output = await holdCallerToken(guarded.headers, actor, options.action, async () =>
-      options.execute(
-        input,
-        actor,
-        guarded,
-        // An action's or a query's signed-in caller acts in its resolved scope (STA-3274); a raw controller reads its
-        // own request and takes none.
+    output = await holdCallerToken(guarded.headers, actor, options.action, async () => {
+      // An action's or a query's signed-in caller acts in its resolved scope (STA-3274); a raw controller reads its
+      // own request and takes none.
+      const served: ServedCallOptions | undefined =
         options.raw === true
           ? call
-          : await servedCallOptions(options.container, actor, guarded, call),
-      ),
-    );
+          : await servedCallOptions(options.container, actor, guarded, call);
+      ranIn = served?.scope?.path;
+      return options.execute(input, actor, guarded, served);
+    });
   } catch (error) {
     if (!isRefusal(error) || isRefusal(error, RateLimitedError)) throw error;
     return carry(
@@ -212,6 +224,9 @@ export async function serveGuardedCall(options: GuardedCallOptions): Promise<Res
     options.action !== undefined &&
     kindOf(options.action)?.options["stream"] === true
   )
-    return carry(eventStreamResponse(output), visitor);
-  return carry(output instanceof Response ? output : Response.json(output ?? null), visitor);
+    return carry(scoped(eventStreamResponse(output), ranIn), visitor);
+  return carry(
+    scoped(output instanceof Response ? output : Response.json(output ?? null), ranIn),
+    visitor,
+  );
 }

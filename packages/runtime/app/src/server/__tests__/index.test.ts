@@ -48,6 +48,7 @@ describe("@stackra/app/server", () => {
       "OriginGuard",
       "OriginNotAllowedError",
       "RequestGuard",
+      "SCOPE_RESPONSE_HEADER",
       "SecretsEdgeSigningKeysDriver",
       "ServiceClientSessionDriver",
       "TYPED_KEY_FIELDS",

@@ -7,7 +7,9 @@
  *          unresolved request is the `scope_unresolved` refusal. Every answer is checked in code: inside a grant (also
  *          with no database and on a connection that bypasses row security, review M1) and inside the caller's
  *          verified scope (a member with a platform-level grant stays in its tenant, review M2); a grant whose node
- *          moved never opens a session on its stale path (review L1).
+ *          moved never opens a session on its stale path (review L1), and its old path never resolves to the node
+ *          that took it over (R2); an answer's id must be the tree's node at its path (R3); a header that does not
+ *          resolve to exactly its node is refused, never dropped and served elsewhere (R1).
  * Boundary: test only; the steps are the real chain over a memory tree that applies the row security of
  *           `scope.scope_nodes` (a node is visible only at or below a path the open session grants), and a stand-in
  *           database that records each session's paths. The Postgres policy itself is tested in `./node`'s
@@ -177,8 +179,9 @@ describe(resolveRequestScope, () => {
       id: ACME.id,
       path: ACME.path,
     });
-    // the grants session, then the rolled-back read of the caller's own node over the root label (rule 2)
-    expect(sessions.opened).toEqual([[ACME.path], [ROOT.path]]);
+    // the rolled-back read of the grants' current nodes over the root label (R2), the grants session, then the
+    // rolled-back read of the caller's own node over the root label (rule 2)
+    expect(sessions.opened).toEqual([[ROOT.path], [ACME.path], [ROOT.path]]);
     // the scope path claim itself, when a transport has it, resolves the same
     await expect(resolveRequestScope({ actor: A_USER, claim: ACME.path }, ports)).resolves.toEqual({
       id: ACME.id,
@@ -213,11 +216,10 @@ describe(resolveRequestScope, () => {
   });
 
   it("never lets tenant B's user reach tenant A, by header or by claim", async () => {
+    // a header naming tenant A is refused, never dropped and served in tenant B (review R1)
     for (const header of [ACME.path, ACME_RIYADH.path, ` ${ACME.path} `]) {
-      await expect(resolveRequestScope({ actor: B_USER, header }, ports)).resolves.toEqual({
-        id: GLOBEX.id,
-        path: GLOBEX.path,
-      });
+      const refused = await refusalOf(resolveRequestScope({ actor: B_USER, header }, ports));
+      expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
     }
     // tenant A's path as a claim is hidden too, so the caller still lands in its own grant
     await expect(resolveRequestScope({ actor: B_USER, claim: ACME.path }, ports)).resolves.toEqual({
@@ -307,14 +309,74 @@ describe(resolveRequestScope, () => {
       id: ACME_RIYADH.id,
       path: ACME_RIYADH.path,
     });
-    // a header above its grant is dropped, never accepted: it still acts in its branch
-    await expect(
+    // a header above its grant is refused, never accepted and never moved to the branch (review R1)
+    const above = await refusalOf(
       resolveRequestScope({ actor: BRANCH_MEMBER, header: ACME.path }, ports),
+    );
+    expect(isRefusal(above, ScopeUnresolvedError)).toBe(true);
+    // its own branch, named, is served
+    await expect(
+      resolveRequestScope({ actor: BRANCH_MEMBER, header: ACME_RIYADH.path }, ports),
     ).resolves.toEqual({ id: ACME_RIYADH.id, path: ACME_RIYADH.path });
   });
 
-  it("never opens a session on a grant's stale path after its node moved (review L1)", async () => {
+  it("never opens a session on a grant's stale path after its node moved (review L1, R2)", async () => {
     const refused = await refusalOf(resolveRequestScope({ actor: STALE }, ports));
+    expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
+    expect(sessions.opened.flat()).not.toContain("platform.acme_old");
+  });
+
+  it("never resolves a moved node's old path to the node that took it over (review R2)", async () => {
+    // the snapshot still grants MOVED at its old path, where SUCCESSOR now sits; MOVED itself sits elsewhere now
+    const moved: ScopeEntry = {
+      id: "scp_01j9z3k4m5n6p7q8r9s0t1v2m1",
+      path: "platform.moved_new",
+      level: "product",
+      name: "Moved",
+    };
+    const successor: ScopeEntry = {
+      id: "scp_01j9z3k4m5n6p7q8r9s0t1v2m2",
+      path: "platform.moved_old",
+      level: "product",
+      name: "Successor",
+    };
+    class StaleGrantsDriver extends Driver(GrantedScopes) {
+      async of(): Promise<readonly ScopeRef[]> {
+        return [{ id: moved.id, path: successor.path }];
+      }
+    }
+    const stale = new StaleGrantsDriver();
+    const caller = user("10");
+    for (const [label, nodes, db] of [
+      ["row security", new RowSecureTree().seed([ROOT, moved, successor]), database],
+      ["no database", new MemoryScopeTreeDriver().seed([ROOT, moved, successor]), undefined],
+    ] as const) {
+      const chain = new ChainScopeResolverDriver(nodes, stale, buildConfig(ScopeConfig));
+      const these = {
+        resolver: chain,
+        granted: stale,
+        tree: nodes,
+        ...(db === undefined ? {} : { database: db }),
+      };
+      const refused = await refusalOf(
+        resolveRequestScope({ actor: caller, header: successor.path }, these),
+      );
+      expect(isRefusal(refused, ScopeUnresolvedError), label).toBe(true);
+    }
+  });
+
+  it("refuses a host resolver's answer that pairs an id with another node's path (review R3)", async () => {
+    class MismatchedScopeResolverDriver extends Driver(ScopeResolver) {
+      async resolve(): Promise<ScopeRef | undefined> {
+        return { id: GLOBEX.id, path: ACME.path };
+      }
+    }
+    const refused = await refusalOf(
+      resolveRequestScope(
+        { actor: ONE_GRANT },
+        { ...ports, resolver: new MismatchedScopeResolverDriver() },
+      ),
+    );
     expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
   });
 

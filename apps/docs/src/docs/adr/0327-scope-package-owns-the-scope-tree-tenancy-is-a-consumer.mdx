@@ -1,7 +1,21 @@
 ---
 title: "0327 — @stackra/scope owns the scope tree; tenancy is one consumer"
-description: "Accepted · 2026-10-24 · amended 2026-10-24 (STA-348) and 2026-12-05 (STA-3274)"
+description: "Accepted · 2026-10-24 · amended 2026-10-24 (STA-348) and 2026-12-05 (STA-3274, with a note on refusing headers)"
 ---
+
+<Note>
+  Note of 2026-12-05 (STA-3274), applied under the owner's standing order of 2026-12-04 ("apply all
+  recommendations for all pending stuff and decisions") on the security re-review's recommendation
+  R1, and reversible by an owner ruling: decision 7's "dropped otherwise" is replaced. A request
+  that names a scope (`X-Scope-Path`, or a socket's requested path) is served in exactly that scope
+  or refused with `scope_unresolved` (403); it is never dropped and served in another scope.
+  Dropping it let a stale console selection or a revoked grant write into the caller's other scope.
+  Every header that does not resolve is refused the same way, whether its node is missing or outside
+  the caller's grants, so the refusal reveals nothing about which scopes exist, which keeps decision
+  7's anti-probing aim. A generated endpoint names the scope a call ran in on its answer, in
+  `Stackra-Scope`. To reverse it, drop rule 3 in `resolveRequestScope` and flip its tests; the
+  response header can stay.
+</Note>
 
 <Note>
   Amended 2026-12-05 (STA-3274), after the Compose run of 2026-12-05 found that no served call took
@@ -77,8 +91,8 @@ matter, and it stays where it is.
    or impersonation. Each such switch is audited.
 
 7. **Resolver chain.** The scope of a request is resolved by a chain, in this order: a request header (`X-Scope-Path`,
-   accepted only when its path is one the caller holds a grant for, and dropped otherwise), a token claim, tenancy, and a
-   root fallback. Each step is a driver behind a resolver port ([0142](/adr/0142-cross-service-transport-through-drivers)).
+   accepted only when its path is one the caller holds a grant for, and dropped otherwise; see the note of 2026-12-05
+   below: a header that does not resolve is now refused), a token claim, tenancy, and a root fallback. Each step is a driver behind a resolver port ([0142](/adr/0142-cross-service-transport-through-drivers)).
    The chain runs in the tenancy step of the action pipeline ([0138](/adr/0138-pipeline-order-is-fixed)).
 
 8. **Tenancy is a consumer.** `@stackra/tenancy` maps each tenant to a scope node, and it contributes the tenant level and
@@ -114,15 +128,18 @@ gets. This amendment decides them.
    pipeline": the client's scope input exists only at the transport, and `@stackra/actions` cannot depend on
    `@stackra/scope`.
 2. **The chain runs inside the caller's grants, and its answer is checked in code.** `resolveRequestScope`
-   (`@stackra/scope/node`) reads the caller's granted scopes (`GrantedScopes`, IAM's snapshot) and runs the chain
-   inside `Database.withScope` over exactly those scopes, so row-level security on `scope.scope_nodes` shows every
-   step only the nodes the caller is granted. It does not rest on row security alone: before returning, it requires
-   the answer to equal a granted path or sit below one, and, when the caller's credential names a scope
+   (`@stackra/scope/node`) reads the caller's granted scopes (`GrantedScopes`, IAM's snapshot), settles each against
+   the current tree (the grant's node read by its id, at its current path; a node the tree no longer holds is dropped),
+   and runs the chain inside `Database.withScope` over exactly those scopes, so row-level security on
+   `scope.scope_nodes` shows every step only the nodes the caller is granted. It does not rest on row security alone:
+   before returning, it requires the answer to be the tree's node (its id at its path), to equal a granted path or sit
+   below one, and, when the caller's credential names a scope
    (`actingScopeId`), to sit at or below that node. So no grant resolves nothing (not even the root) with no database
    or on a connection that bypasses row security, and a tenant's member never acts in another tenant, even with a
    platform-level grant in its snapshot or in a service without tenancy's isolation check. A platform caller (no scope
    in its credential) is bounded by its grants alone.
-3. **The steps, in order:** the `X-Scope-Path` header, accepted only at or below a granted path; the verified
+3. **The steps, in order:** the `X-Scope-Path` header, accepted only at or below a granted path (and, per the note
+   of this date, a header that does not resolve to exactly its node is refused, not dropped); the verified
    credential's scope (the token's scope path claim when the transport has it, else the scope id the verified actor
    carries, which identity's `actorOf` takes from that same claim); **the grant step**, new: the one scope the caller
    holds grants in, when it holds grants in exactly one and the tree still holds that node at the grant's path; tenancy, where a host adds it; the root, which the session

@@ -43,7 +43,6 @@ import {
   A_USER,
   ACME,
   B_USER,
-  GLOBEX,
   refOf,
   scopedContainer,
   TWO_GRANTS,
@@ -640,9 +639,14 @@ describe("serveTypedCall's scope step (STA-3274)", () => {
     expect(execute).toHaveBeenCalledWith(A_USER, { scope: refOf(ACME) });
   });
 
-  it("keeps tenant B's caller in tenant B when it names tenant A in X-Scope-Path", async () => {
-    const { execute } = await typedAs(B_USER, ACME.path);
-    expect(execute).toHaveBeenCalledWith(B_USER, { scope: refOf(GLOBEX) });
+  it("refuses tenant B's caller naming tenant A in X-Scope-Path with 403, never running it (review R1)", async () => {
+    const { answer, execute } = await typedAs(B_USER, ACME.path);
+    expect(answer).toMatchObject({
+      ok: false,
+      status: 403,
+      envelope: { code: "scope_unresolved" },
+    });
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it("answers an unresolved scope with the scope_unresolved envelope and never runs the call", async () => {

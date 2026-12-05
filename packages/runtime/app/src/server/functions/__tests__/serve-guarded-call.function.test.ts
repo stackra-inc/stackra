@@ -49,7 +49,6 @@ import {
   A_USER,
   ACME,
   B_USER,
-  GLOBEX,
   refOf,
   scopedContainer,
   TWO_GRANTS,
@@ -771,15 +770,19 @@ const servedAs = async (actor: Actor, options: { header?: string; raw?: boolean 
 };
 
 describe("serveGuardedCall's scope step for a hand-written caller (STA-3274)", () => {
-  it("runs a tenant user's call in the scope its token names", async () => {
+  it("runs a tenant user's call in the scope its token names, and names it in Stackra-Scope", async () => {
     const { response, execute } = await servedAs(A_USER);
     expect(response.status).toBe(200);
     expect(execute.mock.calls[0]?.[3]).toEqual({ scope: refOf(ACME) });
+    expect(response.headers.get("stackra-scope")).toBe(ACME.path);
   });
 
-  it("keeps tenant B's caller in tenant B when it names tenant A in X-Scope-Path", async () => {
-    const { execute } = await servedAs(B_USER, { header: ACME.path });
-    expect(execute.mock.calls[0]?.[3]).toEqual({ scope: refOf(GLOBEX) });
+  it("refuses tenant B's caller naming tenant A in X-Scope-Path with 403, never running it (review R1)", async () => {
+    const { response, execute } = await servedAs(B_USER, { header: ACME.path });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "scope_unresolved" });
+    expect(response.headers.get("stackra-scope")).toBeNull();
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it("answers an unresolved scope with the scope_unresolved envelope and never runs the call", async () => {
@@ -796,5 +799,6 @@ describe("serveGuardedCall's scope step for a hand-written caller (STA-3274)", (
     const { response, execute } = await servedAs(TWO_GRANTS, { raw: true });
     expect(response.status).toBe(200);
     expect(execute.mock.calls[0]?.[3]).toBeUndefined();
+    expect(response.headers.get("stackra-scope")).toBeNull();
   });
 });

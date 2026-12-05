@@ -9,7 +9,8 @@
  *          `ServiceClientSessionDriver` (a service call's own token and the user's token it forwards),
  *          `corsHeaders`, `serveGuardedCall` (the one path of every generated HTTP adapter) with `HttpConfig`,
  *          `servedCallOptions` (the scope a signed-in caller's served call acts in, STA-3274) with its type,
- *          `resolveCallerScope` (the one scope resolution every server transport asks, STA-3274),
+ *          `resolveCallerScope` (the one scope resolution every server transport asks, STA-3274) with
+ *          `SCOPE_RESPONSE_HEADER` (the `Stackra-Scope` answer header naming where a served call ran),
  *          `serveTypedCall` (the one path of every generated typed Encore endpoint, STA-2934) with its
  *          `ENCORE_ERROR_CODES` and `TYPED_KEY_FIELDS`, `nodeBodyStream`
  *          (the adapter's request body as a web stream, STA-2794), and `apiCacheControl`, the rule 22 `private, no-store` header),
@@ -30,6 +31,7 @@ export { VisitorConfig } from "#config/visitor.config";
 export { Controller } from "#server/bases/controller.base";
 export { RequestGuard } from "#server/bases/request-guard.base";
 export { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constant";
+export { SCOPE_RESPONSE_HEADER } from "#server/constants/scope-response-header.constant";
 export { TYPED_KEY_FIELDS } from "#server/constants/typed-key-fields.constant";
 export { CacheEdgeNonceStoreDriver } from "#server/drivers/cache-edge-nonce-store.driver";
 export { EnvEdgeSigningKeysDriver } from "#server/drivers/env-edge-signing-keys.driver";
