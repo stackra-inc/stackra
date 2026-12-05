@@ -3,6 +3,8 @@
  * Purpose: `VoiceUsage`, whom a call's or a speech stream's usage is billed to: our reference for it, the scope node
  *          that pays and who started it.
  * Boundary: a type only. The reference becomes the usage event's call id, so one call or stream is metered once.
+ *           It bills and decides nothing: `SpeechService` judges a speaker's age from the verified call
+ *           (`RequestContext`), never from `actor` here, which a caller fills in.
  * Runtime: isomorphic
  * Governing contract: ADR 0216 (decision 2); R3-SO-11.
  */
@@ -16,6 +18,6 @@ export interface VoiceUsage {
   /** The scope node's public id that pays; absent for a platform call. */
   readonly scopeId?: string;
 
-  /** Who started it. */
+  /** Who started it, for the usage event only; never read to decide whether speech may leave the device. */
   readonly actor?: Actor;
 }

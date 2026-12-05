@@ -6,13 +6,15 @@
  *          with Whisper through the managed client from a WAV and refuses to speak; a clip past the limit is refused
  *          without a request; and, through `SpeechService`, the one metered path, a minor's session with ElevenLabs
  *          configured is refused before any request and meters nothing, while an adult's EU zero-retention session is
- *          served by ElevenLabs and metered, and a provider that promises no region never serves an EU session.
+ *          served by ElevenLabs and metered, and a provider that promises no region never serves an EU session. The
+ *          speaking actor is the verified call's (a stand-in `RequestContext` inside an adult user's call).
  * Boundary: unit tier; the managed client is `fakeIntegrationApi` and the one direct call (Scribe's multipart upload) a
  *           stubbed `fetch`. No real API call, no real audio (silence of the right length), no secret.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 26 and 27); ADR 0376; STA-3329.
  */
 import { CloudSpeechRefusedError, NoProviderError, SpeechService } from "@stackra/integrations";
+import { ActorKind, Realm } from "@stackra/contracts";
 import type {
   Connection,
   ConnectionFields,
@@ -228,6 +230,15 @@ const meterOf = (metered: number[]) =>
     },
   }) as unknown as VoiceMeter;
 
+/** A stand-in `RequestContext` inside an adult user's call in the `org_1` tenant. */
+const adultCall = (): ConstructorParameters<typeof SpeechService>[4] =>
+  ({
+    current: () => ({
+      actor: { kind: ActorKind.User, id: "usr_00000000000000000000000001", realm: Realm.Customer },
+      scopeId: "org_1",
+    }),
+  }) as unknown as ConstructorParameters<typeof SpeechService>[4];
+
 /** A host policy over identity and the configuration: minors mode off, unknown age a minor, residency `eu`. */
 class Policy extends SpeechPolicySource {
   constructor(
@@ -267,6 +278,7 @@ describe("the drivers through SpeechService (review H2, re-review R-M1)", () => 
         new EuRegion(),
         meterOf(metered),
         new Policy(known, true),
+        adultCall(),
       );
       await expect(
         collect(service.listen(audio(), REQUEST, { drivers, usage })),
@@ -284,6 +296,7 @@ describe("the drivers through SpeechService (review H2, re-review R-M1)", () => 
       new EuRegion(),
       meterOf(metered),
       new Policy(false, true),
+      adultCall(),
     );
     const heard = await collect(service.listen(audio(), REQUEST, { drivers, usage }));
     expect(heard).toEqual([{ text: "تمام", final: true, language: "ar-EG" }]);
@@ -296,6 +309,7 @@ describe("the drivers through SpeechService (review H2, re-review R-M1)", () => 
       new EuRegion(),
       meterOf([]),
       new Policy(false, false),
+      adultCall(),
     );
     await expect(
       collect(service.listen(audio(), REQUEST, { drivers, usage })),

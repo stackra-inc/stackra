@@ -4,10 +4,13 @@
  *          answer whether the actor is a minor, the scope's minors mode, its data residency region and whether only a
  *          provider that keeps nothing may serve it.
  * Boundary: an abstract class that is its own token, key `integrations.SpeechPolicySource`. The host binds it over
- *           identity and the assistant's effective configuration; `SpeechService` calls it for every session with the
- *           verified actor of the request (`VoiceUsage.actor`, set by the server from the authenticated context), so no
- *           caller ever states the facts itself. An answer of `undefined` for the minor status means the age is
- *           unknown, and the minors mode then decides. A leaf file.
+ *           identity and the assistant's effective configuration (until it does, `DeviceOnlySpeechPolicyDriver`
+ *           serves no one); `checkSpeechPolicy` in `./testing` proves a host's driver. `SpeechService` reads the actor
+ *           from the action pipeline's verified `RequestContext`, never from its caller, and judges the subject: the
+ *           person an agent or service acts for (`actor.onBehalfOf ?? actor`). It calls `minorStatus` only with that
+ *           person, a user actor; a non-user subject with no person behind it (an agent alone, a job, an anonymous
+ *           visitor), and a call outside the pipeline, are an unknown age, and the minors mode then decides (a minor
+ *           whenever `unknownAgeIsMinor` is set). A leaf file.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 26 and 27); ADR 0376 (decisions 1 and 7); ADR 0294 (decision 16).
  */
@@ -24,8 +27,8 @@ export abstract class SpeechPolicySource extends Port {
   /** Type-only port key. */
   declare readonly "~key": "integrations.SpeechPolicySource";
 
-  /** Identity's answer for the actor: `true` a minor, `false` an adult, `undefined` an unknown age (or no actor). */
-  abstract minorStatus(actor: Actor | undefined): Promise<boolean | undefined>;
+  /** Identity's answer for the person (always a user actor): `true` a minor, `false` an adult, `undefined` unknown. */
+  abstract minorStatus(person: Actor): Promise<boolean | undefined>;
 
   /** The scope's minors mode and whether an unknown age counts as a minor. */
   abstract minors(scopeId: string | undefined): Promise<{

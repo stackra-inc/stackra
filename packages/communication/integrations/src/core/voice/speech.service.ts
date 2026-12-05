@@ -1,26 +1,29 @@
 /**
  * Stackra file contract:
- * Purpose: `SpeechService`, the one way to run speech: it picks the speech Connection for the tenant's data region
- *          (the tenant's own Connection of a provider the region map lists, else the region's platform Connection),
- *          streams recognition (`listen`) or synthesis (`speak`) through it, and meters the stream's audio seconds on
+ * Purpose: `SpeechService`, the one way to run speech: it picks the speech Connection for the tenant's data region (the
+ *          tenant's own Connection of a provider the region map lists, else the region's platform Connection), streams
+ *          recognition (`listen`) or synthesis (`speak`) through it, and meters the stream's audio seconds on
  *          `speech.seconds`; `listenOn` and `sayOn` run the same over a local `AudioDevice` (drive-through lane, till,
  *          kiosk).
- * Boundary: a service over the `ConnectionStore`, `RegionMapSource` and `VoiceMeter`. It builds its own
- *           `ProviderResolver` over `RegionMapProviderDefaultsDriver` and `NoMarketContextDriver`, so the provider
- *           comes from `region-map:<region>.providers.speech`, never the market pack, and no region or provider is
- *           named here.
- *           Language and voice are the request's (from `VoicePack#voice`). Seconds are counted from the raw bytes
- *           (`audioSeconds`) and metered once, when the stream ends, is stopped or fails. Audio and text are passed
- *           through and never stored or logged. The session's facts are read here from the host's `SpeechPolicySource`
- *           for the verified actor and enforced in the one metered path: a minor's session, or one with no residency
- *           region, is refused before any provider is resolved (nothing is sent or metered); zero retention keeps only
- *           providers with `retainsAudio` false, and the region only providers that declare it (`servedRegion`). The
- *           format is checked first (`checkSpeechFormat`), and each request a driver gets carries a minted grant
+ * Boundary: a service over the `ConnectionStore`, `RegionMapSource`, `VoiceMeter`, `SpeechPolicySource` and
+ *           `RequestContext`. It builds its own `ProviderResolver` over `RegionMapProviderDefaultsDriver` and
+ *           `NoMarketContextDriver`, so the provider comes from `region-map:<region>.providers.speech`, never the
+ *           market pack, and no region or provider is named here. Language and voice are the request's (from
+ *           `VoicePack#voice`). Seconds are counted from the raw bytes (`audioSeconds`) and metered once, when the
+ *           stream ends, is stopped or fails. Audio and text are passed through and never stored or logged. The
+ *           session's facts are read here from the host's `SpeechPolicySource` for the subject of the verified call
+ *           (`RequestContext`: the person an agent acts for, `onBehalfOf ?? actor`; a subject that is not a user, or a
+ *           stream run outside every action or query call, is an unknown age; `VoiceUsage.actor` only bills and never
+ *           decides) and enforced in the one metered path: a minor's session, or one with no residency region, is
+ *           refused before any provider is resolved (nothing is sent or metered); zero retention keeps only providers
+ *           with `retainsAudio` false, and the region only providers that declare it (`servedRegion`). The format is
+ *           checked first (`checkSpeechFormat`), and each request a driver gets carries a minted grant
  *           (`assertSpeechGrant`), so a driver run outside this service refuses. The connection itself is private.
  * Runtime: isomorphic
  * Governing contract: ADR 0376 (decisions 1, 2 and 7); R3-SO-11; R3-SO-10 (kiosk audio); RES-240; PUT-216; ADR 0538
  *                     (decisions 26 and 27).
  */
+import type { ExtensionContext, RequestContext } from "@stackra/actions";
 import { Service } from "@stackra/container";
 
 import type { AudioDevice } from "#contracts/voice/audio-device.port";
@@ -65,17 +68,22 @@ export class SpeechService extends Service {
   /** The host's speech policy: identity's minor answer, the minors mode, residency and retention. */
   private readonly policy: SpeechPolicySource;
 
+  /** Answers which action or query call is running, and so who is verified to be speaking. */
+  private readonly request: RequestContext;
+
   /**
    * @param store - the connection store bound in the host.
    * @param regions - the host's region-map source.
    * @param meter - the voice meter.
    * @param policy - the host's speech policy.
+   * @param request - the running call's verified context, the only source of the speaking actor.
    */
   constructor(
     store: ConnectionStore,
     regions: RegionMapSource,
     meter: VoiceMeter,
     policy: SpeechPolicySource,
+    request: RequestContext,
   ) {
     super();
     this.resolver = new ProviderResolver(
@@ -86,6 +94,7 @@ export class SpeechService extends Service {
     this.regions = regions;
     this.meter = meter;
     this.policy = policy;
+    this.request = request;
   }
 
   /**
@@ -160,8 +169,11 @@ export class SpeechService extends Service {
    *         is asked for, or none declares the residency region.
    */
   private async connection(session: SpeechSession): Promise<Connection & Speech> {
-    // The facts come from the host's policy for the verified actor, never from the caller.
-    const facts = await speechFactsOf(this.policy, session.usage);
+    // The facts come from the host's policy for the verified call's subject, never from the caller: outside every call
+    // there is no actor (an unknown age), and only then does the billed scope name whose settings apply.
+    const call = this.call();
+    const scopeId = call === undefined ? session.usage.scopeId : call.scopeId;
+    const facts = await speechFactsOf(this.policy, call?.actor, scopeId);
     // A minor's audio never reaches a cloud provider: refused here, in the one metered path, before resolving.
     if (facts.minor) throw CloudSpeechRefusedError.create({ reason: "minor" });
     // With no residency region nothing says where the audio may go, so no cloud provider serves.
@@ -175,6 +187,16 @@ export class SpeechService extends Service {
       // With no region, only the tenant's own Connections are tried (the resolver's no-Market rule).
       this.regions.region(),
     );
+  }
+
+  /** The running call's verified context, or undefined outside every action or query call. */
+  private call(): ExtensionContext | undefined {
+    try {
+      return this.request.current();
+    } catch {
+      // `current()` throws only outside every call; for speech that is a session with no verified actor.
+      return undefined;
+    }
   }
 }
 

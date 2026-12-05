@@ -237,6 +237,17 @@
       }
     },
     {
+      "port": "SpeechPolicySource",
+      "key": "integrations.SpeechPolicySource",
+      "candidates": ["device_only_speech_policy"],
+      "classes": {
+        "device_only_speech_policy": {
+          "class": "DeviceOnlySpeechPolicyDriver",
+          "from": "@stackra/integrations"
+        }
+      }
+    },
+    {
       "port": "AudioDevice",
       "key": "integrations.AudioDevice",
       "candidates": ["memory", "rtp"],
@@ -389,6 +400,12 @@
           "class": {
             "name": "SpeechPolicySource",
             "from": "@stackra/integrations/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "RequestContext",
+            "from": "@stackra/actions"
           }
         }
       ]

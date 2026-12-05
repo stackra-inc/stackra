@@ -318,14 +318,23 @@ its independent review. It settles what decisions 25 to 28 left open and correct
   device has no on-device engine, `useDictation` returns `refusal: "device_only"` and the composer says why; the
   microphone stays hidden and nothing falls back to the cloud.
 - **Enforced in the one metered path (decision 26).** `SpeechService` builds each session's facts itself, from the
-  host's `SpeechPolicySource` port (identity's minor answer for the verified `VoiceUsage.actor`, the minors mode, the
-  residency region and the retention rule). Sessions carry no facts, and `SpeechFacts` is a branded type only the
+  host's `SpeechPolicySource` port (identity's minor answer, the minors mode, the residency region and the retention
+  rule). The person judged is the subject of the verified call, read from the action pipeline's `RequestContext` and
+  never from a caller: the person an agent or a service acts for (`actor.onBehalfOf ?? actor`). A subject that is not
+  a user (an agent with no person behind it, a job, an anonymous visitor), and a stream run outside every call, is an
+  unknown age, so a minor whenever `unknownAgeIsMinor` is set; `VoiceUsage.actor` only bills. Until a host binds its
+  own policy, `DeviceOnlySpeechPolicyDriver` (the package's only one) keeps every session on the device, and
+  `checkSpeechPolicy` in `./testing` is the conformance check a host runs against its driver. Sessions carry no facts, and `SpeechFacts` is a branded type only the
   service makes, so no host or client can state that a child is an adult. The service refuses a minor's session, and
   a session with no residency region, with `CloudSpeechRefusedError` before resolving any provider (nothing is sent or
   metered); zero retention keeps providers with `retainsAudio` false; the region keeps providers that declare it
-  (`Speech.servedRegion`); a declared format outside speech's is refused. Its connection is private, and every request
+  (`Speech.servedRegion`). The server measures a stream by its bytes, with no decoder, so it takes only an allow-list
+  of one format per encoding (16-bit PCM at 16 kHz mono; G.711 mu-law or A-law at 8 kHz mono) and refuses stereo and
+  every other rate: the declared format cannot shrink the seconds metered or capped. Its connection is private, and every request
   a driver gets carries a minted grant that the kit's drivers require (`assertSpeechGrant`), so a driver loaded from
-  the `ConnectionStore` refuses. Only tests and the bake-off script (a test-only path) mint a grant, from `./testing`.
+  the `ConnectionStore` refuses. Only tests and the bake-off script (a test-only path) mint a grant, from `./testing`;
+  `testSpeechGrant` refuses outside a test runner unless the owner starts the bake-off with
+  `STACKRA_SPEECH_BAKEOFF=1`, and a guard test fails when a production file imports `@stackra/integrations/testing`.
 - **Device adapters (decision 25).** The web adapter runs Web Speech only with `processLocally`, only for the language
   checked as installed, and only where the recogniser's prototype defines `processLocally` (an assignment alone would
   make an expando); it never uses the browser's own cloud recognition. The catalogue has no speech module and ADR 0478

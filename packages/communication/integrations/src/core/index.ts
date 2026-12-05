@@ -3,7 +3,8 @@
  * Purpose: Stand-in barrel: the `.` entry of @stackra/integrations, which has several public files, until `stackra gen`
  *          writes the entry barrels (STA-339). No vendor Integration is here: Chatwoot moved to the OS integrations
  *          service with the other connectors (R3-8, STA-1281). The voice folder adds `SpeechService`, `VoicePack`,
- *          `VoiceMeter`, the region-map and memory audio drivers, `VOICE_METERS` and the consent and handover steps. The
+ *          `VoiceMeter`, `DeviceOnlySpeechPolicyDriver`, the region-map and memory audio drivers, `VOICE_METERS` and
+ *          the consent and handover steps. The
  *          accounting folder adds `mapJournal`, `postMappedJournal` and `UnmappedAccountError` (STA-794); the ads folder
  *          adds `matchKeysOf`, the hashed match keys of a person for an ad platform (STA-793), and the conversion
  *          bridge (`ConversionBridge`, `conversionOf`, the `Conversion` type; stackra-412). The edi
@@ -112,6 +113,7 @@ export type { WebhookEventIdPart } from "#core/types/webhook-event-id-part.type"
 export type { WebhookSignature } from "#core/types/webhook-signature.type";
 export { audioSeconds } from "#core/voice/audio-seconds.function";
 export { consentSteps } from "#core/voice/consent-steps.function";
+export { DeviceOnlySpeechPolicyDriver } from "#core/voice/device-only-speech-policy.driver";
 export { handoverSteps } from "#core/voice/handover-steps.function";
 export { MemoryAudioDeviceDriver } from "#core/voice/memory-audio-device.driver";
 export { RegionMapProviderDefaultsDriver } from "#core/voice/region-map-provider-defaults.driver";

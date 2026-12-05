@@ -1,13 +1,14 @@
 /**
  * Stackra file contract:
- * Purpose: `node scripts/bakeoff.ts --audio <dir> --drivers <module> --out <file> [--setup <text>]`: the owner's
- *          scripted run of the Arabic speech bake-off. It reads the fixed clips from an audio folder outside every
- *          repository (16 kHz mono 16-bit WAV, the header checked), runs each `Speech` driver the given module exports
- *          (`export const drivers = { … }`), and writes the Markdown report.
+ * Purpose: `STACKRA_SPEECH_BAKEOFF=1 node scripts/bakeoff.ts --audio <dir> --drivers <module> --out <file> [--setup
+ *          <text>]`: the owner's scripted run of the Arabic speech bake-off. It reads the fixed clips from an audio
+ *          folder outside every repository (16 kHz mono 16-bit WAV, the header checked), runs each `Speech` driver the
+ *          given module exports (`export const drivers = { … }`), and writes the Markdown report.
  * Boundary: a manual tool, never run by tests or CI. It refuses an audio folder or a report path inside a git
- *           repository, so no clip and no report lands in one by mistake. It reads each clip once into memory, keeps
- *           no copy, logs no audio and no transcript, and prints only the report's path. The drivers module builds the
- *           real drivers with the owner's own credentials; this script names no provider and reads no secret.
+ *           repository, so no clip and no report lands in one by mistake. It reads each clip once into memory, keeps no
+ *           copy, logs no audio and no transcript, and prints only the report's path. The drivers module builds the
+ *           real drivers with the owner's own credentials; this script names no provider and reads no secret. The
+ *           `STACKRA_SPEECH_BAKEOFF=1` opt-in is what lets `testSpeechGrant` mint outside a test runner.
  * Runtime: node
  * Governing contract: ADR 0538 (decisions 5 and 27: the bake-off on clips kept outside every repository); STA-3330.
  */
@@ -53,7 +54,7 @@ const { values } = parseArgs({
 const { audio, drivers: driversModule, out, setup } = values;
 if (audio === undefined || driversModule === undefined || out === undefined) {
   process.stderr.write(
-    "usage: node scripts/bakeoff.ts --audio <dir> --drivers <module> --out <file>\n",
+    "usage: STACKRA_SPEECH_BAKEOFF=1 node scripts/bakeoff.ts --audio <dir> --drivers <module> --out <file>\n",
   );
   process.exit(2);
 }

@@ -22,6 +22,7 @@ describe("@stackra/integrations/testing", () => {
       "MemoryAdPlatform",
       "MemoryFulfilmentProvider",
       "MemoryPayrollConnector",
+      "checkSpeechPolicy",
       "fakeIntegrationApi",
       "liveConnection",
       "makeConnection",

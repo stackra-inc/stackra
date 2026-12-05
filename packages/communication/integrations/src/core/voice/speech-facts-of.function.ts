@@ -1,38 +1,44 @@
 /**
  * Stackra file contract:
- * Purpose: `speechFactsOf(policy, usage)`, the server's facts for one speech session, read from the host's
- *          `SpeechPolicySource` for the session's verified actor and scope: the person is a minor by the shared rule
- *          (`treatedAsMinor`: identity says so, the strict mode, or an unknown age whenever `unknownAgeIsMinor` is set),
- *          plus the residency region and the zero-retention rule.
- * Boundary: internal to `SpeechService` (not exported from the package), so a host never builds facts: it binds the
- *           policy port and passes the actor the server authenticated. No caller-supplied minor answer exists.
+ * Purpose: `speechFactsOf(policy, actor, scopeId)`, the server's facts for one speech session, read from the host's
+ *          `SpeechPolicySource` for the subject of the verified actor (the person an agent acts for: `onBehalfOf ??
+ *          actor`) and the scope: the person is a minor by the shared rule (`treatedAsMinor`: identity says so, the
+ *          strict mode, or an unknown age whenever `unknownAgeIsMinor` is set), plus the residency region and the
+ *          zero-retention rule.
+ * Boundary: internal to `SpeechService` (not exported from the package). The actor comes from the action pipeline's
+ *           `RequestContext`, never from a caller. A subject that is not a user (an agent with no person behind it,
+ *           a job, an anonymous visitor) or no actor at all is an unknown age: identity is not asked.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 26 and 27); ADR 0376 (decision 7).
  */
-import { treatedAsMinor } from "@stackra/contracts";
+import { ActorKind, treatedAsMinor } from "@stackra/contracts";
+import type { Actor } from "@stackra/contracts";
 
 import type { SpeechPolicySource } from "#contracts/voice/speech-policy-source.port";
 import type { SpeechFacts } from "#core/voice/speech-facts.type";
-import type { VoiceUsage } from "#core/voice/voice-usage.type";
 
 /**
  * The facts of one speech session.
  *
  * @param policy - the host's speech policy.
- * @param usage - the session's billing record, with the verified actor and the scope that pays.
+ * @param actor - the verified actor of the running call, or `undefined` outside the action pipeline.
+ * @param scopeId - the scope whose residency, retention and minors mode apply (the call's own scope).
  * @returns the facts `SpeechService` enforces.
  * @example
- * const facts = await speechFactsOf(this.policy, session.usage);
+ * const facts = await speechFactsOf(this.policy, call?.actor, call === undefined ? usage.scopeId : call.scopeId);
  */
 export async function speechFactsOf(
   policy: SpeechPolicySource,
-  usage: VoiceUsage,
+  actor: Actor | undefined,
+  scopeId: string | undefined,
 ): Promise<SpeechFacts> {
+  // The subject of a delegated call is the person behind the agent; only a person has an age to ask about.
+  const subject = actor?.onBehalfOf ?? actor;
   const [known, minors, region, zeroRetention] = await Promise.all([
-    policy.minorStatus(usage.actor),
-    policy.minors(usage.scopeId),
-    policy.residency(usage.scopeId),
-    policy.zeroRetention(usage.scopeId),
+    subject?.kind === ActorKind.User ? policy.minorStatus(subject) : Promise.resolve(undefined),
+    policy.minors(scopeId),
+    policy.residency(scopeId),
+    policy.zeroRetention(scopeId),
   ]);
   return { minor: treatedAsMinor(known, minors), region, zeroRetention } as SpeechFacts;
 }

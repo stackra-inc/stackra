@@ -45,6 +45,7 @@ describe("@stackra/integrations", () => {
       "ConnectorGateway",
       "ConnectorKind",
       "ConversionBridge",
+      "DeviceOnlySpeechPolicyDriver",
       "EDI_MESSAGE_CODES",
       "HostedConnectionStoreDriver",
       "Integration",
