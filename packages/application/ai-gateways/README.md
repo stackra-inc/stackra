@@ -13,7 +13,7 @@ do not fit it, and a per-provider circuit breaker with a fallback order.
 | ---------------------------------- | ------------------------------------------------------------------------------------------ |
 | `@stackra/ai-gateways`             | `checkProviderTerms`, `routesWithinTerms`, `createCircuitBreaker`, `createFallbackProvider` |
 | `@stackra/ai-gateways/mock`        | `createMockGateway`: scripted answers, no network (tests, evals, demos)                    |
-| `@stackra/ai-gateways/cloudflare`  | `createCloudflareGateway`, `costCents`: the AI Gateway's compat endpoint over `fetch`      |
+| `@stackra/ai-gateways/cloudflare`  | `createCloudflareGateway`, `costMicroCents`: the AI Gateway's compat endpoint over `fetch` |
 | `@stackra/ai-gateways/remote-step` | `createRemoteStepGateway`, `createRemoteStepHandler`: a step run by a remote worker        |
 
 ## Use
@@ -32,6 +32,7 @@ const assistant = createFallbackProvider({
   provider: "assistant",
   chain: [{ driver: cloudflare, model: "openai/gpt-4o-mini" }, { driver: remote, model: "local/llama" }],
   breakers: breakerOf,
+  terms: providerTerms, // each call's facts come in providerOptions.stackra: dataClass, minor, zeroRetention
 });
 // Narrow the route table to providers whose terms fit the call before routeModel chooses.
 const routes = routesWithinTerms(allRoutes, providerTerms, { region: "eu", zeroRetention: true, minor: false });
@@ -43,6 +44,15 @@ const routes = routesWithinTerms(allRoutes, providerTerms, { region: "eu", zeroR
 - Secrets are resolved by the host at call time (a token function, an imported `CryptoKey`); nothing here reads a
   key or logs one, and no prompt or answer text is ever logged. Refusals are codes.
 - Prices, terms, breaker numbers and fallback order are configuration, never constants in a driver.
+
+## Residency and billing
+
+- The Cloudflare gateway's region only labels the usage: where the upstream provider behind the compat endpoint keeps
+  data is what that provider's recorded terms say, so keep `ProviderTerms` accurate; `createFallbackProvider` drops
+  every member whose terms do not fit the call before it calls anyone.
+- Usage is in millionths of a cent (`costMicroCents`), exact; round only when you report or bill. A count the provider
+  did not report is a conservative estimate (`estimateTokens`, safe for Arabic) and is marked `estimated`. Add the
+  payer id (ADR 0538 decision 34) when you write the usage row.
 
 ## Data
 

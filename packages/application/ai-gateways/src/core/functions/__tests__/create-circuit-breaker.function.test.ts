@@ -15,6 +15,7 @@ import { checkProviderTerms } from "#core/functions/check-provider-terms.functio
 import { createCircuitBreaker } from "#core/functions/create-circuit-breaker.function";
 import { createFallbackProvider } from "#core/functions/create-fallback-provider.function";
 import { routesWithinTerms } from "#core/functions/routes-within-terms.function";
+import type { ProviderTerms } from "#core/types/provider-terms.type";
 import type { V4Model } from "#core/types/v4-model.type";
 import { createMockGateway } from "#mock/functions/create-mock-gateway.function";
 
@@ -60,6 +61,26 @@ describe(createCircuitBreaker, () => {
     expect(breaker.state()).toBe("closed");
   });
 
+  it("does not close for a slow call that succeeds after it opened", async () => {
+    const breaker = createCircuitBreaker({
+      failures: 1,
+      cooldownMs: 1000,
+      timeoutMs: 5000,
+      now: () => 0,
+    });
+    const held: { release?: (value: string) => void } = {};
+    const slow = breaker.run(
+      () =>
+        new Promise<string>((resolve) => {
+          held.release = resolve;
+        }),
+    );
+    await expect(breaker.run(failing)).rejects.toThrow("down");
+    held.release?.("late");
+    expect(await slow).toBe("late");
+    expect(breaker.state()).toBe("open");
+  });
+
   it("times a call out, aborts its signal and counts it as a failure", async () => {
     vi.useFakeTimers();
     try {
@@ -88,17 +109,34 @@ describe(createCircuitBreaker, () => {
   });
 });
 
+/** Terms for a provider: EU, zero retention, minors allowed, general data. */
+const fitTerms = (provider: string, overrides: Partial<ProviderTerms> = {}): ProviderTerms => ({
+  provider,
+  regions: ["eu"],
+  zeroRetention: true,
+  minors: true,
+  dataClasses: ["general"],
+  ...overrides,
+});
+
+/** A breaker per provider over the clock `time()`. */
+function breakersOf(time: () => number, timeoutMs = 500) {
+  const breakers = new Map<string, ReturnType<typeof createCircuitBreaker>>();
+  return (provider: string) => {
+    const found =
+      breakers.get(provider) ??
+      createCircuitBreaker({ failures: 1, cooldownMs: 1000, timeoutMs, now: time });
+    breakers.set(provider, found);
+    return found;
+  };
+}
+
+/** The call facts of a minor's EU request with general data. */
+const minorEu = { stackra: { dataClass: "general", minor: true, zeroRetention: true } };
+
 describe(createFallbackProvider, () => {
   it("moves along the chain past a failing or open provider", async () => {
-    let time = 0;
-    const breakers = new Map<string, ReturnType<typeof createCircuitBreaker>>();
-    const breakerOf = (provider: string) => {
-      const found =
-        breakers.get(provider) ??
-        createCircuitBreaker({ failures: 1, cooldownMs: 1000, timeoutMs: 500, now: () => time });
-      breakers.set(provider, found);
-      return found;
-    };
+    const breakerOf = breakersOf(() => 0);
     let primaryCalls = 0;
     const primary = createMockGateway({
       provider: "primary",
@@ -115,26 +153,146 @@ describe(createFallbackProvider, () => {
         { driver: secondary, model: "s1" },
       ],
       breakers: breakerOf,
+      terms: [fitTerms("primary"), fitTerms("secondary")],
     });
     const model = chain.model("default", "eu") as V4Model;
-    const first = await model.doGenerate({ prompt });
+    const first = await model.doGenerate({ prompt, providerOptions: minorEu });
     expect(first.content).toEqual([{ type: "text", text: "From secondary" }]);
     expect(breakerOf("primary").state()).toBe("open");
-    await model.doGenerate({ prompt });
+    await model.doGenerate({ prompt, providerOptions: minorEu });
     expect(primaryCalls).toBe(1);
-    const streamed = await model.doStream({ prompt });
-    const parts: unknown[] = [];
-    for await (const part of streamed.stream as unknown as AsyncIterable<unknown>) parts.push(part);
-    expect(parts).toContainEqual({ type: "text-delta", id: "t0", delta: "From secondary" });
-    time = 5000;
-    const none = createFallbackProvider({
-      provider: "none",
-      chain: [{ driver: primary, model: "p1" }],
-      breakers: breakerOf,
+  });
+
+  it("never sends a minor's EU request to a provider that keeps data or is US-only, and refuses when none fits", async () => {
+    const calls: string[] = [];
+    const gateway = (provider: string) =>
+      createMockGateway({
+        provider,
+        answer: () => {
+          calls.push(provider);
+          return `From ${provider}`;
+        },
+      });
+    const chain = createFallbackProvider({
+      provider: "assistant",
+      chain: [
+        { driver: gateway("keeps"), model: "k" },
+        { driver: gateway("us_only"), model: "u" },
+        { driver: gateway("adults"), model: "a" },
+        { driver: gateway("fit"), model: "f" },
+      ],
+      breakers: breakersOf(() => 0),
+      terms: [
+        fitTerms("keeps", { zeroRetention: false }),
+        fitTerms("us_only", { regions: ["us"] }),
+        fitTerms("adults", { minors: false }),
+        fitTerms("fit"),
+      ],
     });
-    await expect((none.model("default", "eu") as V4Model).doGenerate({ prompt })).rejects.toThrow(
-      "down",
-    );
+    const model = chain.model("default", "eu") as V4Model;
+    expect((await model.doGenerate({ prompt, providerOptions: minorEu })).content).toEqual([
+      { type: "text", text: "From fit" },
+    ]);
+    expect(calls).toEqual(["fit"]);
+    const none = createFallbackProvider({
+      provider: "assistant",
+      chain: [{ driver: gateway("keeps"), model: "k" }],
+      breakers: breakersOf(() => 0),
+      terms: [fitTerms("keeps", { zeroRetention: false })],
+    });
+    await expect(
+      (none.model("d", "eu") as V4Model).doGenerate({ prompt, providerOptions: minorEu }),
+    ).rejects.toMatchObject({
+      code: "no_provider_within_terms",
+    });
+    // With no facts at all, the request is taken at its strictest: an unknown class every provider refuses.
+    await expect(model.doGenerate({ prompt })).rejects.toMatchObject({
+      code: "no_provider_within_terms",
+    });
+    expect(calls).toEqual(["fit"]);
+  });
+
+  it("stops at the caller's abort without counting it or falling back", async () => {
+    const breakerOf = breakersOf(() => 0);
+    const controller = new AbortController();
+    let secondCalls = 0;
+    const slow = createMockGateway({
+      provider: "slow",
+      answer: () => {
+        controller.abort();
+        throw new Error("aborted by the user");
+      },
+    });
+    const second = createMockGateway({
+      provider: "second",
+      answer: () => {
+        secondCalls += 1;
+        return "x";
+      },
+    });
+    const chain = createFallbackProvider({
+      provider: "assistant",
+      chain: [
+        { driver: slow, model: "s" },
+        { driver: second, model: "t" },
+      ],
+      breakers: breakerOf,
+      terms: [fitTerms("slow"), fitTerms("second")],
+    });
+    await expect(
+      (chain.model("d", "eu") as V4Model).doGenerate({
+        prompt,
+        providerOptions: minorEu,
+        abortSignal: controller.signal,
+      }),
+    ).rejects.toThrow();
+    expect(breakerOf("slow").state()).toBe("closed");
+    expect(secondCalls).toBe(0);
+  });
+
+  it("counts a stream that stalls after it opened against its provider", async () => {
+    vi.useFakeTimers();
+    try {
+      const breakerOf = breakersOf(() => 0, 50);
+      const stalled = {
+        provider: "stalled",
+        model: () =>
+          ({
+            specificationVersion: "v4",
+            provider: "stalled",
+            modelId: "s",
+            supportedUrls: {},
+            doGenerate: async () => {
+              throw new Error("unused");
+            },
+            doStream: async () => ({
+              stream: new ReadableStream({
+                start(controller) {
+                  controller.enqueue({ type: "stream-start", warnings: [] });
+                },
+              }),
+            }),
+          }) as unknown as V4Model,
+      };
+      const chain = createFallbackProvider({
+        provider: "assistant",
+        chain: [{ driver: stalled, model: "s" }],
+        breakers: breakerOf,
+        terms: [fitTerms("stalled")],
+      });
+      const { stream } = await (chain.model("d", "eu") as V4Model).doStream({
+        prompt,
+        providerOptions: minorEu,
+      });
+      const reader = stream.getReader();
+      await reader.read();
+      const next = expect(reader.read()).rejects.toMatchObject({ code: "gateway_timeout" });
+      await vi.advanceTimersByTimeAsync(60);
+      await next;
+      expect(breakerOf("stalled").state()).toBe("open");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -172,7 +330,7 @@ describe(checkProviderTerms, () => {
     const kept = routesWithinTerms(
       [route("cloudflare"), route("remote_step"), route("unknown")],
       [terms, { ...terms, provider: "remote_step", minors: true }],
-      { region: "eu", zeroRetention: true, minor: true },
+      { region: "eu", zeroRetention: true, minor: true, dataClass: "general" },
     );
     expect(kept.map((each) => each.provider)).toEqual(["remote_step"]);
   });
