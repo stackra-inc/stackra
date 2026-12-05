@@ -120,7 +120,7 @@ components:
     type: database
     label: application
     sublabel: browser, isomorphic, node, react-native, worker
-    tag: 7 packages
+    tag: 8 packages
     row: 3
     col: 0
     size: *a1
@@ -286,7 +286,7 @@ cards:
   - dot: violet
     title: tier:lib (one box per category)
     items:
-      - "application: achievements, actions, ai, clients, registry, rules, segments"
+      - "application: achievements, actions, ai, ai-gateways, clients, registry, rules, segments"
       - "commerce: fiscal, ledger, loyalty-kit, money, payments, pricing, shipping"
       - "communication: integrations, notifications, versioning, webhooks"
       - "cross-cutting: analytics, seo"

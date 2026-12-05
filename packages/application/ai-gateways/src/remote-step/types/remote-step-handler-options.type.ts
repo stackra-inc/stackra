@@ -1,0 +1,20 @@
+/**
+ * Stackra file contract:
+ * Purpose: `RemoteStepHandlerOptions`, what `createRemoteStepHandler` serves with: the accepted keys by id, the step
+ *          runner (the worker's own model call) and the clock.
+ * Boundary: a type only. The runner receives the verified step and answers text and counts; it logs nothing.
+ * Runtime: isomorphic
+ * Governing contract: ADR 0538 (decision 29).
+ */
+import type { RemoteStep } from "#remote-step/types/remote-step.type";
+import type { RemoteStepAnswer } from "#remote-step/types/remote-step-answer.type";
+
+/** How a worker serves remote steps. */
+export interface RemoteStepHandlerOptions {
+  /** The accepted keys by id (a rotation keeps the previous one for a while). */
+  readonly keys: Readonly<Record<string, CryptoKey>>;
+  /** Runs one verified step. */
+  readonly run: (step: RemoteStep) => Promise<RemoteStepAnswer>;
+  /** The current time in epoch milliseconds (`Date.now` by default). */
+  readonly now?: (() => number) | undefined;
+}
