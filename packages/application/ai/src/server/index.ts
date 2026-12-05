@@ -27,6 +27,7 @@ export { createThreadHub } from "#server/functions/create-thread-hub.function";
 export { createTicketSigner } from "#server/functions/create-ticket-signer.function";
 export { encodeRun } from "#server/functions/encode-run.function";
 export { historyOf } from "#server/functions/history-of.function";
+export { neutralTurnText } from "#server/functions/neutral-turn-text.function";
 export { resolveBlocks } from "#server/functions/resolve-blocks.function";
 export { pageContextLine } from "#server/functions/page-context-line.function";
 export { planTurn } from "#server/functions/plan-turn.function";

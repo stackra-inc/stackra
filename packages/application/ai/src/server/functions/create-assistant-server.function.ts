@@ -57,6 +57,7 @@ import { createThreadHub } from "#server/functions/create-thread-hub.function";
 import { createTicketSigner } from "#server/functions/create-ticket-signer.function";
 import { encodeRun } from "#server/functions/encode-run.function";
 import { historyOf } from "#server/functions/history-of.function";
+import { neutralTurnText } from "#server/functions/neutral-turn-text.function";
 import { pageContextLine } from "#server/functions/page-context-line.function";
 import { planTurn } from "#server/functions/plan-turn.function";
 import { scopeOf } from "#server/functions/scope-of.function";
@@ -676,8 +677,9 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         await answerWithout(threadId, caller, plan);
         return;
       }
-      // The page line, then the checked attachments as `store:` links, then the person's words.
-      const prompt = `${await pageLineOf(session, threadId, conf)}${attachmentsLine(attachments)}${text}`;
+      // The page line, then the checked attachments as `store:` links, then the person's words, whose own server-like
+      // lines are escaped so only the server writes those.
+      const prompt = `${await pageLineOf(session, threadId, conf)}${attachmentsLine(attachments)}${neutralTurnText(text)}`;
       const loopAgent = {
         ...agent,
         maxSteps: Math.min(agent.maxSteps, conf.server.models.maxSteps),
@@ -1073,6 +1075,13 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         link: accepted.link,
         ...(accepted.text === undefined ? {} : { text: accepted.text }),
       };
+    },
+    async fileUrl(caller, key, ttlSeconds = 300) {
+      // The same person and scope the send check and `upload` use, so a link opens only for the file's owner.
+      if (options.files === undefined) return undefined;
+      return options.files
+        .url(key, { scope: fileScopeOf(caller), owner: humanOf(caller.actor).id, ttlSeconds })
+        .catch(() => undefined);
     },
     async publicConfig(caller) {
       // The person's minor answer comes from the policy `SpeechService` enforces; the configuration's own minors rule

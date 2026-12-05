@@ -455,7 +455,10 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
   reference), re-checks its kind against the effective rules, and counts `maxFiles` and `maxImages` from that; anything
   else (or a key named twice) is `invalid_message` before any model call, a foreign key answering like a missing one.
   The check runs before the busy check, so nothing awaits between that check and the run's start. Checked files reach the model as a line of names, types, sizes and `store:<key>`
-  links after the page line, which the history shown back drops (`withoutTurnLines`). An attachment's wire `id` is a
+  links after the page line, which the history shown back drops (`withoutTurnLines`). Only the server writes those
+  lines: a line the person types that starts like one is escaped for the model (`neutralTurnText`) and shown back as
+  typed. A `store:` link opens only through `AssistantServer.fileUrl(caller, key)`, which mints it for the owner and
+  scope the send check uses. An attachment's wire `id` is a
   store key (`isStoreKey`, slashes included), no longer the plain wire id. Still open: the model sees references, not
   contents; showing an image or an office file's text to the model needs a `FileStore` read or file parts in
   `AgentRuntime.stream`.

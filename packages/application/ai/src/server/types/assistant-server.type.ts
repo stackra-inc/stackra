@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `AssistantServer`, what `createAssistantServer` returns: `accept` for a WebSocket, `sse` for the
  *          server-sent-events fallback (the stream `GET` and each write `POST`), `mintTicket` for the host's
- *          ticket endpoint, `publicConfig` for the host's configuration endpoint, and `upload` for its upload endpoint.
+ *          ticket endpoint, `publicConfig` for the host's configuration endpoint, `upload` for its upload endpoint,
+ *          and `fileUrl` for its `store:` links.
  * Boundary: a type only. The host owns its HTTP routes and socket library and calls these; the server owns the
  *           envelope, the thread log and the runs.
  * Runtime: isomorphic
@@ -75,6 +76,19 @@ export interface AssistantServer {
    *
    * @param current - the files and images the person's message already holds, for the count limits.
    */
+  /**
+   * A short-lived link to the file a `store:<key>` names, minted by the bound `FileStore` for `caller`'s person in
+   * `caller`'s scope (the owner and scope `upload` and the send check use), or `undefined` for anyone else, an unknown
+   * key or no store. The host's `openFile` and tools open `store:` links through it, never through the store directly.
+   *
+   * @param ttlSeconds - how long the link lives, 300 seconds by default.
+   */
+  readonly fileUrl: (
+    caller: AssistantCaller,
+    key: string,
+    ttlSeconds?: number,
+  ) => Promise<string | undefined>;
+
   readonly upload: (
     caller: AssistantCaller,
     file: { readonly name: string; readonly mediaType: string; readonly bytes: Uint8Array },
