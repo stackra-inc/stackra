@@ -19,7 +19,8 @@
  *          for every app on the machine), prints the server with its user part redacted, records the mode in the
  *          session record, and the member runs give the engine its four external Postgres settings. A password in
  *          the flag itself draws a warning (it shows in the process list; the variable form does not, review M3). A
- *          member run turbo started reads the root's `--no-infra` from `STACKRA_DEV_NO_INFRA` (review M4). Without
+ *          member run turbo started (`TURBO_HASH`) reads the root's `--no-infra` from `STACKRA_DEV_NO_INFRA`, which is
+ *          ignored outside such a run (review M4, N4). Without
  *          `--postgres`, a service run refuses a daemon a `--postgres` session started (review M1).
  * Boundary: data plus dispatch; a surface flag without `--surface` is a usage error, never ignored, and so is an infra
  *           flag in the surface, mobile or product mode. A member run that turbo started from the root run
@@ -128,7 +129,11 @@ async function runMode(context: CliContext): Promise<number> {
   const refusals = await devPostgresRefusals(root, context.cwd, postgres, {
     lane,
     optIn: optInOf(context),
-    noInfra: context.values["no-infra"] === true || process.env[DEV_NO_INFRA_VARIABLE] === "1",
+    // The variable counts only in a member run turbo started from a root `--no-infra` run, where the compose step is
+    // the root's too; an exported one elsewhere is ignored, as `devInfra` ignores it (review N4).
+    noInfra:
+      context.values["no-infra"] === true ||
+      (process.env["TURBO_HASH"] !== undefined && process.env[DEV_NO_INFRA_VARIABLE] === "1"),
     turboMember: process.env["TURBO_HASH"] !== undefined,
   });
   for (const line of refusals) context.io.err(`${line}\n`);

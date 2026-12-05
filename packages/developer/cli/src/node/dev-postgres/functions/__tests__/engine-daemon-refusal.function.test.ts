@@ -159,9 +159,11 @@ describe("engineDaemonRefusal in the default mode (M1)", () => {
       daemon(66_940, devPostgresEngineEnv(POSTGRES)),
     );
     expect(line).toBe(
-      "stackra dev: the engine daemon (pid 66940) runs with the --postgres server 127.0.0.1:55433, and this run without it would restart it on the Docker driver for every app on this machine; it serves every app here, so leave it running: give this run the same STACKRA_DEV_POSTGRES_URL",
+      "stackra dev: the engine daemon (pid 66940) runs with an external Postgres, and this run without it would restart it on the Docker driver for every app on this machine; it serves every app here, so leave it running: give this run the same STACKRA_DEV_POSTGRES_URL",
     );
     expect(line).not.toContain(SECRET);
+    // No value read from the daemon is printed, its host included (N2).
+    expect(line).not.toContain("127.0.0.1");
   });
 
   it("goes on with a Docker-driver daemon, no daemon, or nothing proven", async () => {

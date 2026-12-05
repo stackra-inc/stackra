@@ -6,7 +6,8 @@
  *          path), each refusal showing the address with its password redacted; `devPostgresOf` takes the flag before
  *          `STACKRA_DEV_POSTGRES_URL`, refuses a flag without a URL, and answers nothing in the default mode;
  *          `devPostgresEngineEnv` gives the four engine daemon settings. Passwords the URL parser misreads (digits then
- *          `?`, `/` or `#`, or a space) never print in a refusal (review M2).
+ *          `?`, `/` or `#`, or a space) never print in a refusal (review M2), and a URL with two unencoded `@` is
+ *          refused before any part of it reaches `server` (review N1).
  * Boundary: test only; pure functions, no process or network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3294 (question 10; review M2); STA-3299 (redaction).
@@ -95,6 +96,20 @@ describe(parseDevPostgresUrl, () => {
         for (const part of password.split(/[?/#\s]/)) expect(message).not.toContain(part);
       }
     }
+  });
+
+  it("refuses two unencoded @, so no part of the password reaches the printed server (N1)", () => {
+    const message = messageOf(() =>
+      parseDevPostgresUrl("postgresql://app@corp:2024/Spring@127.0.0.1"),
+    );
+    expect(message).toBe(
+      "--postgres: more than one @: postgresql://***@127.0.0.1 (expected postgresql://<user>:<password>@<host>:<port>/<database>, with @ : / ? # and spaces in the password percent-encoded)",
+    );
+    for (const part of ["corp", "2024", "Spring"]) expect(message).not.toContain(part);
+    // Encoded, the same login parses, and its server holds none of it.
+    expect(parseDevPostgresUrl("postgresql://app%40corp:2024%2FSpring@127.0.0.1").server).toBe(
+      "postgresql://127.0.0.1:5432/postgres",
+    );
   });
 
   it("names the variable when the address came from it", () => {

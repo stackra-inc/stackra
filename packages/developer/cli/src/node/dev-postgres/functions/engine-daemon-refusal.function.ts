@@ -16,8 +16,9 @@
  *            `--postgres` server, which this run would restart on the Docker driver (review M1); anything less goes on
  *            as before. A peer that runs the engine itself, not through `stackra dev`, is not covered.
  * Boundary: read-only: socket connections, `/proc` or `lsof`, `ps`; it never stops, restarts or starts a daemon. A
- *           line names the daemon's pid and the server's host and port at most, never a password, and never tells the
- *           reader to stop a daemon that serves every app on the machine (review L6).
+ *           line names the daemon's pid and the socket path at most, never a setting value read from the daemon (not
+ *           even its host, review N2), and never tells the reader to stop a daemon that serves every app on the
+ *           machine (review L6).
  * Runtime: node
  * Governing contract: STA-3294 (question 10, risk R2: refuse rather than restart the machine's shared daemon; review
  *                     H1, M1, M5, L6).
@@ -81,7 +82,8 @@ export async function engineDaemonRefusal(
     const pid = holder(socket);
     const server = pid === undefined ? undefined : settings(pid)?.["ENCORE_SQLDB_HOST"];
     if (pid === undefined || server === undefined || server === "") return undefined;
-    return `stackra dev: the engine daemon (pid ${pid}) runs with the --postgres server ${server}, and this run without it would restart it on the Docker driver for every app on this machine; it serves every app here, so leave it running: give this run the same STACKRA_DEV_POSTGRES_URL`;
+    // No setting value is printed, the host included: a value read from another process is compared, never shown.
+    return `stackra dev: the engine daemon (pid ${pid}) runs with an external Postgres, and this run without it would restart it on the Docker driver for every app on this machine; it serves every app here, so leave it running: give this run the same STACKRA_DEV_POSTGRES_URL`;
   }
 
   const wanted = devPostgresEngineEnv(postgres);

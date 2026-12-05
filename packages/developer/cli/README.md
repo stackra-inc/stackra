@@ -140,7 +140,8 @@ local user, so the run warns and the variable is the documented form. One mode, 
 "no Docker" would promise more than it gives. The URL is a `postgres:` or `postgresql:` URL with a host and a user, an
 optional password, port (5432) and database (`postgres`), and no parameters. Every printed form is made before the
 URL is parsed, with the whole user part cut by pattern up to the last `@`, so a password the parser misreads
-(`?`, `/`, `#`, spaces) never prints; a text that is not a URL is not echoed. Before anything starts:
+(`?`, `/`, `#`, spaces) never prints; a URL with more than one unencoded `@` is refused, since where its user part
+ends cannot be told; a text that is not a URL is not echoed. Before anything starts:
 
 - the quick doctor checks that the server accepts a TCP connection (`dev Postgres reachable`) and runs no
   `docker info`;

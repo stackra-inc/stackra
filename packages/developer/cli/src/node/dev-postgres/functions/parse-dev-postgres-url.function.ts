@@ -7,11 +7,13 @@
  * Boundary: pure; throws `CliUsageError` for an address it refuses. The printable form is made before the URL is
  *           parsed (`redactDatabaseUrl` cuts the whole user part by pattern, up to the last `@`), and every refusal
  *           shows only that form, so a password the parser misreads (holding `?`, `/`, `#` or a space, review M2)
- *           never prints; text that does not parse as a URL is not shown at all. Each refusal says to percent-encode
- *           those characters in the password. Query parameters are refused, not dropped: the
+ *           never prints; text that does not parse as a URL is not shown at all. A URL with more than one unencoded
+ *           `@` is refused before parsing: where its user part ends cannot be told, and a parse could put part of the
+ *           password into the host or database, and so into `server`, which is printed and recorded (review N1).
+ *           Each refusal says to percent-encode those characters in the password. Query parameters are refused, not dropped: the
  *           engine's driver has no place for them (`sslmode`, `options`), so keeping them would silently change nothing.
  * Runtime: node
- * Governing contract: STA-3294 (question 10: the four daemon settings the spike found; review M2); STA-3299
+ * Governing contract: STA-3294 (question 10: the four daemon settings the spike found; review M2, N1); STA-3299
  *                     (redaction).
  */
 import type { DevPostgres } from "#node/dev-postgres/types/dev-postgres.type";
@@ -62,6 +64,8 @@ export function parseDevPostgresUrl(text: string, source = "--postgres"): DevPos
   const refuse = (why: string): never => {
     throw new CliUsageError(`${source}: ${why}: ${shown} (expected ${SHAPE})`);
   };
+  // Two unencoded `@`: the user part's end is ambiguous, so nothing parsed from it may be printed or kept (N1).
+  if (text.split("@").length > 2) refuse("more than one @");
   let parsed: URL;
   try {
     parsed = new URL(text);
