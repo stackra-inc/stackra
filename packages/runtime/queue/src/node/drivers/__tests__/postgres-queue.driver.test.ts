@@ -5,7 +5,8 @@
  *          through their system functions answering ids and owners (none for a platform job), a unique conflict read
  *          as `false`, a load reading the row back into a job (scope, origin, keys and failure), redrive guarded by the
  *          unique key read through `queue.unique_key_holders`, the fairness columns written and read back, a throttle
- *          release that gives the attempt back, and batches counted in place. The fair pick's SQL is the migration's
+ *          release that gives the attempt back, batches counted in place, and a namespaced member's queue names and
+ *          unique keys stored as `<namespace>:<name>` and read back bare (STA-3273). The fair pick's SQL is the migration's
  *          (`queue.reserve_job`), tested there and in the integration tier.
  * Boundary: test only; a stand-in entity manager records each statement and answers fixed rows, so no database runs.
  *           The SQL itself runs in the integration tier.
@@ -16,6 +17,7 @@ import { Duration } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { describe, expect, it } from "@stackra/testing";
 
+import type { QueueConfig } from "#config/queue.config";
 import { JobStatus, QueueDriver } from "#contracts/index";
 import type { QueuedJob } from "#contracts/index";
 import { PostgresQueueDriver } from "#node/drivers/postgres-queue.driver";
@@ -123,6 +125,36 @@ describe(PostgresQueueDriver, () => {
       null,
     ]);
     expectBound(statements);
+  });
+
+  it("keeps a namespaced member's queue names and unique keys apart, and reads them back bare", async () => {
+    const config = { namespace: "digest" } as QueueConfig;
+    const pushed = databaseWith([{ id: "job_a" }]);
+    await new PostgresQueueDriver(pushed.database, config).push(job);
+    expect(pushed.statements[0]?.params[1]).toBe("digest:delivery");
+    expect(pushed.statements[0]?.params[8]).toBe("digest:messages.message.deliver@1:scp_1");
+    const reserved = databaseWith([]);
+    const driver = new PostgresQueueDriver(reserved.database, config);
+    await driver.reserve("delivery", NOON);
+    await driver.reserve(undefined, NOON);
+    expect(reserved.statements.map((statement) => statement.params[0])).toEqual([
+      "digest:delivery",
+      "digest:default",
+    ]);
+    const loaded = databaseWith([
+      { ...ROW, queue: "digest:delivery", unique_key: "digest:messages.message.deliver@1:scp_1" },
+    ]);
+    const read = await new PostgresQueueDriver(loaded.database, config).load("job_a");
+    expect(read?.queue).toBe("delivery");
+    expect(read?.uniqueKey).toBe("messages.message.deliver@1:scp_1");
+    const listed = databaseWith([]);
+    await new PostgresQueueDriver(listed.database, config).deadLetters(undefined, 5);
+    expect(listed.statements[0]?.sql).toContain("starts_with(queue, ?)");
+    expect(listed.statements[0]?.params).toEqual(["digest:", 5]);
+    // without a namespace nothing changes
+    const plain = databaseWith([{ id: "job_a" }]);
+    await new PostgresQueueDriver(plain.database).push(job);
+    expect(plain.statements[0]?.params[1]).toBe("delivery");
   });
 
   it("writes and reads back the fairness columns", async () => {
