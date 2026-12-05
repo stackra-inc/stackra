@@ -14,7 +14,10 @@
  *           under the caller's row-level security, so a job is read or changed only in its owner's isolation (a
  *           platform job in the platform's). A redrive's check for a live job holding the same unique key reads every
  *           owner through `queue.unique_key_holders`. `tenant_id` is never written here: its default takes the call's
- *           `app.tenant_id`. Input, origin and last error are `jsonb`.
+ *           `app.tenant_id`. Input, origin and last error are `jsonb`. With a namespace (`QueueConfig.namespace`, the
+ *           member key a Compose target sets), every queue name and unique key it stores, reserves or lists is
+ *           `<namespace>:<name>`, and read back without it, so members whose processes share one database keep their
+ *           jobs apart; a reserve with no queue named then takes the default queue (STA-3273).
  * Runtime: node
  * Governing contract: ADR 0148 (decisions 1, 2 and 3: fair queues, Postgres with SKIP LOCKED); ADR 0239 (2026-11-07
  *                     amendment, gaps A and C); ADR 0160 (raw SQL is parameterised and typed with zod); ADR 0142
@@ -26,6 +29,7 @@ import type { Actor, Duration, PublicId } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { z } from "zod";
 
+import type { QueueConfig } from "#config/queue.config";
 import { JobStatus, QueueDriver } from "#contracts/index";
 import type {
   ChainedJob,
@@ -35,6 +39,7 @@ import type {
   JobThrottle,
   QueuedJob,
 } from "#contracts/index";
+import { JOB_DEFAULTS } from "#core/constants/job-defaults.constant";
 
 /** The job table, in the package's schema. */
 const TABLE = '"queue"."jobs"';
@@ -103,11 +108,13 @@ function claimsOf(rows: unknown): readonly JobClaim[] {
   );
 }
 
-/** The job of one row. */
-function jobOf(row: z.infer<typeof ROW>): QueuedJob {
+/** The job of one row, its queue name and unique key read back without `prefix`. */
+function jobOf(row: z.infer<typeof ROW>, prefix = ""): QueuedJob {
+  const bare = (value: string): string =>
+    prefix !== "" && value.startsWith(prefix) ? value.slice(prefix.length) : value;
   return Object.freeze({
     id: row.id as PublicId<"job">,
-    queue: row.queue,
+    queue: bare(row.queue),
     key: row.job_key,
     input: row.input,
     ...(row.origin === null ? {} : { origin: row.origin as unknown as Actor }),
@@ -115,7 +122,7 @@ function jobOf(row: z.infer<typeof ROW>): QueuedJob {
       ? {}
       : { scope: { id: row.scope_id as PublicId<"scp">, path: row.scope_path } }),
     ...(row.idempotency_key === null ? {} : { idempotencyKey: row.idempotency_key }),
-    ...(row.unique_key === null ? {} : { uniqueKey: row.unique_key }),
+    ...(row.unique_key === null ? {} : { uniqueKey: bare(row.unique_key) }),
     ...(row.caused_by === null ? {} : { causedBy: row.caused_by }),
     status: row.status,
     attempts: row.attempts,
@@ -146,12 +153,17 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
   /** The connected database. */
   private readonly database: Database;
 
+  /** `<namespace>:` when the configuration names a namespace, else empty. */
+  private readonly prefix: string;
+
   /**
    * @param database - the connected database whose running transaction each statement joins.
+   * @param config - the queue configuration; its `namespace` keeps this member's jobs apart in a shared database.
    */
-  constructor(database: Database) {
+  constructor(database: Database, config?: QueueConfig) {
     super();
     this.database = database;
+    this.prefix = config?.namespace ? `${config.namespace}:` : "";
   }
 
   /** Stores `job` as waiting; `false` when a live job holds its `uniqueKey`. */
@@ -166,14 +178,14 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
           "on conflict (unique_key) where status in ('waiting', 'running') do nothing returning id",
         [
           job.id,
-          job.queue,
+          this.stored(job.queue),
           job.key,
           JSON.stringify(job.input ?? null),
           job.origin === undefined ? null : JSON.stringify(job.origin),
           job.scope?.id ?? null,
           job.scope?.path ?? null,
           job.idempotencyKey ?? null,
-          job.uniqueKey ?? null,
+          job.uniqueKey === undefined ? null : this.stored(job.uniqueKey),
           job.causedBy ?? null,
           job.status,
           job.attempts,
@@ -202,7 +214,8 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
       await this.database
         .em()
         .execute("select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)", [
-          queue ?? null,
+          // A namespaced driver reserves only its own queues: with none named, its default one.
+          this.prefix === "" ? (queue ?? null) : this.stored(queue ?? JOB_DEFAULTS.queue),
           now,
         ]),
     );
@@ -215,7 +228,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
     const [row] = ROWS.parse(
       await this.database.em().execute(`select ${COLUMNS} from ${TABLE} where id = ?`, [id]),
     );
-    return row === undefined ? undefined : jobOf(row);
+    return row === undefined ? undefined : jobOf(row, this.prefix);
   }
 
   /** Makes job `id` wait again until `runAt`, keeping `error`. */
@@ -262,8 +275,18 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
 
   /** Lists up to `limit` dead-lettered jobs of `queue`, oldest first. */
   async deadLetters(queue: string | undefined, limit: number): Promise<readonly QueuedJob[]> {
-    const filter = queue === undefined ? "" : " and queue = ?";
-    const params = queue === undefined ? [limit] : [queue, limit];
+    const filter =
+      queue !== undefined
+        ? " and queue = ?"
+        : this.prefix === ""
+          ? ""
+          : " and starts_with(queue, ?)";
+    const params =
+      queue !== undefined
+        ? [this.stored(queue), limit]
+        : this.prefix === ""
+          ? [limit]
+          : [this.prefix, limit];
     // raw-sql: the job table has no model; ids are UUIDv7, so ordering by id is queue order
     const rows = await this.database
       .em()
@@ -271,7 +294,7 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
         `select ${COLUMNS} from ${TABLE} where status = 'dead'${filter} order by id limit ?`,
         params,
       );
-    return ROWS.parse(rows).map(jobOf);
+    return ROWS.parse(rows).map((row) => jobOf(row, this.prefix));
   }
 
   /** Claims dead-lettered jobs across owners (see `QueueDriver.claimDead`). */
@@ -286,7 +309,11 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
         .em()
         .execute(
           "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
-          [options.id ?? null, options.queue ?? null, options.limit],
+          [
+            options.id ?? null,
+            options.queue === undefined ? null : this.stored(options.queue),
+            options.limit,
+          ],
         ),
     );
   }
@@ -340,5 +367,10 @@ export class PostgresQueueDriver extends Driver(QueueDriver) {
       .em()
       .execute(`select id, total, done, failed from ${BATCHES} where id = ?`, [id]);
     return batchOf(rows);
+  }
+
+  /** A queue name or unique key as stored: with this driver's namespace. */
+  private stored(name: string): string {
+    return this.prefix + name;
   }
 }

@@ -23,6 +23,7 @@ describe("QueueOptions", () => {
     expect(QUEUE_CONFIG_SCHEMA.parse({})).toEqual({
       driver: "postgres",
       health: { timeout: "PT2S", critical: true },
+      namespace: "",
     });
   });
 
