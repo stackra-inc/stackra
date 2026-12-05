@@ -4,7 +4,9 @@
  *          the published JSON (`refusalDocument()` in oxfmt's shape through gen's `formatJson`, one trailing
  *          newline) and the docs page (`renderRefusalsPage`). `stackra refusals` writes these and the drift check compares against them, so the
  *          two can never disagree about what "current" means.
- * Boundary: pure: builds text from `@stackra/gen`'s catalogue; reads and writes nothing.
+ * Boundary: pure: builds text from `@stackra/gen`'s catalogue; reads and writes nothing. An installed CLI reads gen's
+ *           built `dist`, so after editing the catalogue rebuild gen before `stackra refusals` (the gen and CLI tests
+ *           read the source and catch a stale file either way).
  * Runtime: node
  * Governing contract: ADR 0294 (decision 22); STA-3294 question 8 (the published refusal catalogue).
  */
