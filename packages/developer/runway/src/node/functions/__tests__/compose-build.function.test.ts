@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `composeBuild` (STA-3273), with a fake `docker`: it writes the runtime config (names only) and
- *          both Dockerfiles, builds the builder, runs it over the build folder with the runtime config read-only and
- *          the Docker socket, installs production packages only and runs the engine's image build for the host's
- *          architecture, builds the app image from the engine image's own settings, removes the engine image and
- *          records the app image; the same export gives the same tag; and an architecture with no pinned engine
- *          release is refused before anything runs.
+ *          both Dockerfiles (the builder with the engine's telemetry off), builds the builder, installs the locked
+ *          production packages with a frozen lockfile in a run with no Docker socket, as the invoking user, then runs
+ *          the engine's image build on a read-only copy of the build folder, with the socket; builds the app image
+ *          from the engine image's own settings, removes the engine image and records the app image; the same export
+ *          gives the same tag; and an architecture with no pinned engine release is refused before anything runs.
  * Boundary: test only; no Docker is reached; temporary repositories.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10.
@@ -56,33 +56,44 @@ describe("composeBuild", () => {
       now: () => new Date("2026-12-05T04:00:00.000Z"),
     });
     expect(image).toMatchObject({ id: IMAGE_ID, engine: "1.58.10", target: "linux_arm64" });
-    expect(image.reference).toMatch(/^stackra-compose-proof:[\da-f]{12}$/);
+    expect(image.reference).toMatch(/^stackra-compose-proof-production:[\da-f]{12}$/);
     const steps = docker.calls.map((call) => call.slice(1, 3).join(" "));
     expect(steps).toEqual([
       "info --format",
       "build -q",
+      "run --rm",
       "run --rm",
       "image inspect",
       "build -q",
       "image inspect",
       "image rm",
     ]);
-    const builder = docker.calls[2]?.join(" ") ?? "";
-    expect(builder).toContain(`${join(root, ".stackra/build/app")}:/app`);
-    expect(builder).toContain("runtime.config.json:/config/runtime.config.json:ro");
-    expect(builder).toContain("/var/run/docker.sock:/var/run/docker.sock");
-    expect(builder).toContain("npm install --omit=dev");
-    expect(builder).toContain(
-      "encore build docker --arch arm64 --base node:22-bookworm-slim@sha256:",
+    // The install: the frozen lockfile, as the invoking user, telemetry off, and never the Docker socket.
+    const install = docker.calls[2]?.join(" ") ?? "";
+    expect(install).toContain(`${join(root, ".stackra/build/app")}:/app`);
+    expect(install).toContain(
+      "corepack pnpm@12.16.1 install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted",
     );
-    const deploy = join(root, ".stackra/deploy/compose");
+    expect(install).toContain("DISABLE_ENCORE_TELEMETRY=1");
+    expect(install).not.toContain("docker.sock");
+    if (process.getuid !== undefined) expect(install).toContain(`--user ${process.getuid()}:`);
+    // The engine build: the socket, but the build folder read-only and copied inside the container.
+    const engine = docker.calls[3]?.join(" ") ?? "";
+    expect(engine).toContain(`${join(root, ".stackra/build/app")}:/src:ro`);
+    expect(engine).toContain("runtime.config.json:/config/runtime.config.json:ro");
+    expect(engine).toContain("/var/run/docker.sock:/var/run/docker.sock");
+    expect(engine).toContain("DISABLE_ENCORE_TELEMETRY=1");
+    expect(engine).toContain(
+      "cp -a /src /work && cd /work && encore build docker --arch arm64 --base node:22-bookworm-slim@sha256:",
+    );
+    const deploy = join(root, ".stackra/deploy/compose/production");
     expect(JSON.parse(readFileSync(join(deploy, "image.json"), "utf8"))).toEqual(image);
     const dockerfile = readFileSync(join(deploy, "build/image.Dockerfile"), "utf8");
     expect(dockerfile).toContain("USER node");
     expect(dockerfile).not.toMatch(/\bPATH=/);
-    expect(readFileSync(join(deploy, "build/builder.Dockerfile"), "utf8")).toContain(
-      "linux_arm64.tar.gz",
-    );
+    const builderFile = readFileSync(join(deploy, "build/builder.Dockerfile"), "utf8");
+    expect(builderFile).toContain("linux_arm64.tar.gz");
+    expect(builderFile).toContain("DISABLE_ENCORE_TELEMETRY=1");
     expect(readFileSync(join(deploy, "runtime.config.json"), "utf8")).toContain(
       '"$env": "STACKRA_AUTH_SIGNING_KEY"',
     );

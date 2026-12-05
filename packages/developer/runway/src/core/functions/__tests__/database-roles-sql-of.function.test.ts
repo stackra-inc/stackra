@@ -24,6 +24,9 @@ describe("databaseRolesSqlOf", () => {
       expect(sql).toContain(
         `ALTER ROLE "${role}" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'`,
       );
+    expect(sql).toContain("\\getenv app_password STACKRA_DB_APP_PASSWORD");
+    expect(sql).toContain("\\getenv migrator_password STACKRA_DB_MIGRATOR_PASSWORD");
+    expect(sql).toContain("SET log_min_error_statement = 'panic';");
     expect(sql).toContain(":'app_password'");
     expect(sql).toContain(":'migrator_password'");
     expect(sql).not.toMatch(/PASSWORD '/);

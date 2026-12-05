@@ -3,7 +3,7 @@
  * Purpose: `RunwayComposeBuildCommand`, `runway compose build [--env <env>]` (`compose:build`; loop 1 step 10,
  *          STA-3273): builds the group's app image from the clean export in `.stackra/build/app/` (`composeBuild`):
  *          the builder image with the pinned runtime engine, the pinned production install, the engine image, then the
- *          multi-stage, non-root app image with its `/healthz` check, recorded in `.stackra/deploy/compose/image.json`.
+ *          multi-stage, non-root app image with its `/healthz` check, recorded in `.stackra/deploy/compose/<env>/image.json`.
  * Boundary: runs `docker` on this host only; pushes nothing and deploys nothing. The engine runs only inside the
  *           builder container. The work is `composeBuild`'s; this class parses options and prints.
  * Runtime: node

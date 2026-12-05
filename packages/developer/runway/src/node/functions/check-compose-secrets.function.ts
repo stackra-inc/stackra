@@ -23,7 +23,7 @@ import type { ComposeContext } from "#node/types/compose-context.type";
  * @returns the file's absolute path.
  * @throws RunwayUnresolvedError naming what is wrong (never a value).
  * @example
- * checkComposeSecrets(readComposeContext(root, "production")); // "/work/acme/.stackra/deploy/compose/secrets.env"
+ * checkComposeSecrets(readComposeContext(root, "production")); // "/work/acme/.stackra/deploy/compose/production/secrets.env"
  */
 export function checkComposeSecrets(context: ComposeContext): string {
   const path = join(context.deployDir, COMPOSE_DEPLOY.secretsFile);

@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `composeDown(context, options)`, `stackra runway compose down` (loop 1 step 10, STA-3273): stops and removes
- *          the group's Compose project. With `volumes` it also removes its named volumes (the database's and the
+ *          one environment's Compose project: the file in that environment's own folder, and only when its project
+ *          name is `<project>-<env>` (review H2: another environment's data is never touched). With `volumes` it also removes its named volumes (the database's and the
  *          queue's data); with `images` it also removes the app image `compose build` recorded and the builder image,
  *          so a host can be left as it was before the first build.
  * Boundary: runs `docker` through the given runner and touches only this project's containers, network and volumes
@@ -14,6 +15,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
+import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeContext } from "#node/types/compose-context.type";
 import type { ComposeImage } from "#node/types/compose-image.type";
@@ -23,6 +25,7 @@ import type { ComposeImage } from "#node/types/compose-image.type";
  *
  * @param context - the Compose context (`readComposeContext`).
  * @param options - the runner, a line logger, and whether to remove the volumes and the images too.
+ * @throws RunwayUnresolvedError when the environment's Compose file names another project.
  * @example
  * await composeDown(readComposeContext(root, "production"), { run: runProgram, log: console.log, volumes: true });
  */
@@ -38,6 +41,12 @@ export async function composeDown(
   const { run, log } = options;
   const file = join(context.deployDir, COMPOSE_DEPLOY.composeFile);
   if (existsSync(file)) {
+    const expected = `${context.project}-${context.environment}`;
+    const named = /^name: (.+)$/m.exec(readFileSync(file, "utf8"))?.[1]?.trim();
+    if (named !== expected)
+      throw new RunwayUnresolvedError(
+        `${COMPOSE_DEPLOY.composeFile} in ${context.environment}'s folder runs the project ${named ?? "(no name)"}, not ${expected}: render it again before down`,
+      );
     const secrets = join(context.deployDir, COMPOSE_DEPLOY.secretsFile);
     await run(
       "docker",

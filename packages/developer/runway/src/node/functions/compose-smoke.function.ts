@@ -9,22 +9,20 @@
  *          2. with a throwaway placeholder for each variable (never a real secret: nothing is reachable with no
  *             network), `/healthz` must answer 200 from inside the container within the time limit (questionnaire
  *             Z6: the production tree boots with no network). The in-process scheduler is not started.
- * Boundary: runs `docker` through the given runner; starts two containers named `stackra-<project>-smoke-*` and
- *           removes both whatever happens. Reads the image id from `image.json`. Throws `RunwayComposeFailedError` when
+ * Boundary: runs `docker` through the given runner; starts two containers named `stackra-<project>-<env>-smoke*` and
+ *           removes both whatever happens. The image is `composeImageOf`'s: the one given, the pinned one, or the last
+ *           build's. Throws `RunwayComposeFailedError` when
  *           a check fails, with the container's last log lines, and `RunwayUnresolvedError` when no image is built.
  * Runtime: node
  * Governing contract: the 2026-12-04 loop 1 plan, step 10; questionnaire sections Z (row 6) and X4 (check 10);
  *                     ADR 0289 (decision 8: an image is smoked before it is promoted).
  */
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
 import { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import { composeImageOf } from "#node/functions/compose-image-of.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeContext } from "#node/types/compose-context.type";
-import type { ComposeImage } from "#node/types/compose-image.type";
 import type { ComposeSmokeResult } from "#node/types/compose-smoke-result.type";
 
 /** The hardening the smoke runs the image with, the same as the Compose file's. */
@@ -64,6 +62,7 @@ export async function composeSmoke(
     readonly run: CommandRunner;
     readonly log: (line: string) => void;
     readonly timeoutSeconds?: number;
+    readonly image?: string;
     readonly sleep?: (milliseconds: number) => Promise<void>;
     readonly now?: () => number;
   },
@@ -77,15 +76,16 @@ export async function composeSmoke(
       }));
   const now = options.now ?? (() => Date.now());
   const limit = (options.timeoutSeconds ?? 60) * 1000;
-  const recordPath = join(context.deployDir, COMPOSE_DEPLOY.imageFile);
-  if (!existsSync(recordPath))
-    throw new RunwayUnresolvedError("no app image yet: run `stackra runway compose build` first");
-  const { id } = JSON.parse(readFileSync(recordPath, "utf8")) as ComposeImage;
+  const id = composeImageOf(context, options.image);
+  if (id === undefined)
+    throw new RunwayUnresolvedError(
+      "no app image yet: run `stackra runway compose build` first, or pass --image <repository>@sha256:<digest>",
+    );
   const variables = [
     ...(context.facts.databases.length > 0 ? [COMPOSE_DEPLOY.databaseSecrets.app] : []),
     ...context.facts.secrets,
   ];
-  const name = `stackra-${context.project}-smoke`;
+  const name = `stackra-${context.project}-${context.environment}-smoke`;
   const remove = async (container: string): Promise<void> => {
     await run("docker", ["rm", "-f", container], {}).catch(() => "");
   };

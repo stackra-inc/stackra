@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: test fixture: the build facts of the Compose proof's app (STA-3273), as gen's exporter wrote them for
  *          `.stackra/build/app/stackra-build.json`: two services, one database with migrations, one topic with one
- *          subscription, one cron and one secret, and the migrate command; plus a helper for a golden fixture's body.
+ *          subscription, one cron and one secret, the migrate command, the package manager and the in-process
+ *          scheduler; plus a helper for a golden fixture's body.
  * Boundary: test only; checked through `BUILD_FACTS_SCHEMA`, so it is a valid facts file. Every value is test data.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10.
@@ -17,6 +18,7 @@ export const COMPOSE_FACTS: ComposeBuildFacts = BUILD_FACTS_SCHEMA.parse({
   version: 1,
   group: "app",
   engine: "1.58.10",
+  packageManager: "pnpm@12.16.1",
   services: ["catalogue", "channels"],
   databases: [
     { name: "channels", service: "channels", migrations: "services/channels/migrations" },
@@ -30,6 +32,7 @@ export const COMPOSE_FACTS: ComposeBuildFacts = BUILD_FACTS_SCHEMA.parse({
   crons: [{ name: "catalogue-publish-tick", service: "catalogue" }],
   secrets: ["STACKRA_AUTH_SIGNING_KEY"],
   migrate: ["node", "stackra-migrate.mjs"],
+  scheduler: "in-process",
 });
 
 /**

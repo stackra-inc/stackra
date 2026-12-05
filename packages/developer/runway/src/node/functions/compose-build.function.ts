@@ -3,26 +3,32 @@
  * Purpose: `composeBuild(context, options)`, `stackra runway compose build` (loop 1 step 10, STA-3273): builds the
  *          group's app image from the clean export in `.stackra/build/app/`, in four steps, all on the host's Docker:
  *          1. writes the runtime config (`runtimeConfigOf`) and the builder Dockerfile (`builderDockerfileOf`, the
- *             engine release pinned by SHA-256 for the host's architecture) into `.stackra/deploy/compose/`;
- *          2. builds the builder image, then runs it once over the build folder: it installs the folder's pinned
- *             production packages (real `node_modules`, no workspace links) and runs the engine's image build with
- *             the runtime config, which writes the engine image into the host's Docker through its socket;
+ *             engine release pinned by SHA-256 for the host's architecture) into the environment's folder;
+ *          2. builds the builder image, then runs it twice over the build folder:
+ *             - the install, with no Docker socket and as the invoking user (`--user <uid>:<gid>`, so on Linux the
+ *               host files stay the operator's): `pnpm install --prod --frozen-lockfile` against the folder's
+ *               lockfile subset (every transitive package with its integrity hash, review H3), into a real, hoisted
+ *               `node_modules`;
+ *             - the engine's image build, with the socket and the build folder mounted read-only: it copies the
+ *               folder inside the container and builds there, so it writes nothing on the host but the image;
+ *             both with the engine's telemetry off (`DISABLE_ENCORE_TELEMETRY=1`, review M1);
  *          3. reads that image's variables, working folder and entrypoint, writes the app Dockerfile
  *             (`imageDockerfileOf`: multi-stage, non-root, health check on `/healthz`) and builds the app image;
  *          4. removes the engine image (the app image holds all it needs) and records the app image's tag and id in
  *             `image.json`, which the render pins.
- *          The tag is a content hash of the build folder (without its install), the runtime config and the engine,
- *          so the same export builds the same tag.
- * Boundary: runs `docker` through the given runner and writes only under `.stackra/deploy/compose/` and the build
- *           folder's install (`node_modules`, `package-lock.json`). The engine and its daemon run only inside the
- *           builder container, never on the host. No secret is read or written: the runtime config holds names. It
+ *          The tag is a content hash of the build folder (its lockfile included, its `node_modules` left out), the
+ *          runtime config and the engine; the frozen install makes the same export install the same packages.
+ *          A new build removes the environment's `pin.json`, so `up` runs it.
+ * Boundary: runs `docker` through the given runner and writes only under the environment's folder and the build
+ *           folder's `node_modules`. The engine and its daemon run only inside the builder container, never on the
+ *           host; the container that installs packages never sees the Docker socket. No secret is read or written: the runtime config holds names. It
  *           throws `RunwayUnresolvedError` for an engine version or architecture Runway has no pinned release for.
  * Runtime: node
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and rulings 1 and 3 (the engine is hidden; `.stackra/` is
  *                     the build folder); ADR 0517 (decision 4); the spike report's "What step 10 needs".
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
@@ -41,7 +47,17 @@ import type { ComposeImage } from "#node/types/compose-image.type";
 const DOCKER_SOCKET = "/var/run/docker.sock";
 
 /** What the build folder's own install adds; left out of the content hash. */
-const INSTALL_ENTRIES = new Set(["node_modules", "package-lock.json"]);
+const INSTALL_ENTRIES = new Set(["node_modules"]);
+
+/** The engine's documented switch that turns its CLI telemetry off; needs no daemon, unlike `telemetry disable`. */
+const NO_TELEMETRY = "DISABLE_ENCORE_TELEMETRY=1";
+
+/** `--user <uid>:<gid>` of the invoking user, where the platform has one (not on Windows). */
+function userFlag(): string[] {
+  const uid = process.getuid?.();
+  const gid = process.getgid?.();
+  return uid === undefined || gid === undefined ? [] : ["--user", `${uid}:${gid}`];
+}
 
 /** The engine image variables the app image keeps: the engine's own (`ENCORE_*`); the base sets the rest. */
 const ENGINE_VARIABLE = /^ENCORE_[A-Z_]+$/;
@@ -94,7 +110,7 @@ export async function composeBuild(
     );
 
   // 1. The runtime config and the builder Dockerfile.
-  prepareComposeFolder(deployDir);
+  prepareComposeFolder(context);
   const dockerfiles = join(deployDir, COMPOSE_DEPLOY.dockerfilesFolder);
   const configPath = join(deployDir, COMPOSE_DEPLOY.runtimeConfigFile);
   const config = `${JSON.stringify(runtimeConfigOf({ ...context, facts }), null, 2)}\n`;
@@ -124,8 +140,8 @@ export async function composeBuild(
   hash.update(config).update(facts.engine).update(target);
   const tag = hash.digest("hex").slice(0, 12);
   const builder = `stackra-${project}-builder:${facts.engine}-${target}`;
-  const engineImage = `stackra-${project}-engine:${tag}`;
-  const reference = `stackra-${project}:${tag}`;
+  const engineImage = `stackra-${project}-${context.environment}-engine:${tag}`;
+  const reference = `stackra-${project}-${context.environment}:${tag}`;
 
   // 2. The builder, then the install and the engine's image build inside it.
   log(`building the builder image ${builder}`);
@@ -134,14 +150,44 @@ export async function composeBuild(
     ["build", "-q", "-t", builder, "-f", join(dockerfiles, "builder.Dockerfile"), dockerfiles],
     {},
   );
-  log(`installing the pinned production packages and building the engine image ${engineImage}`);
+  log(`installing the locked production packages (frozen lockfile, no Docker socket)`);
   await run(
     "docker",
     [
       "run",
       "--rm",
+      ...userFlag(),
+      "-e",
+      "HOME=/tmp",
+      "-e",
+      "COREPACK_HOME=/tmp/corepack",
+      "-e",
+      NO_TELEMETRY,
       "-v",
       `${buildDir}:/app`,
+      "-w",
+      "/app",
+      builder,
+      "corepack",
+      facts.packageManager,
+      "install",
+      "--prod",
+      "--frozen-lockfile",
+      "--ignore-scripts",
+      "--config.node-linker=hoisted",
+    ],
+    {},
+  );
+  log(`building the engine image ${engineImage} from a copy of the build folder`);
+  await run(
+    "docker",
+    [
+      "run",
+      "--rm",
+      "-e",
+      NO_TELEMETRY,
+      "-v",
+      `${buildDir}:/src:ro`,
       "-v",
       `${configPath}:/config/${COMPOSE_DEPLOY.runtimeConfigFile}:ro`,
       "-v",
@@ -150,7 +196,8 @@ export async function composeBuild(
       "sh",
       "-ec",
       [
-        "npm install --omit=dev --no-audit --no-fund --ignore-scripts",
+        "cp -a /src /work",
+        "cd /work",
         `encore build docker --arch ${target.replace("linux_", "")} --base ${COMPOSE_IMAGES.node} --config /config/${COMPOSE_DEPLOY.runtimeConfigFile} ${engineImage}`,
       ].join(" && "),
     ],
@@ -199,6 +246,7 @@ export async function composeBuild(
     builtAt: (options.now ?? (() => new Date()))().toISOString(),
   };
   writeFileSync(join(deployDir, COMPOSE_DEPLOY.imageFile), `${JSON.stringify(image, null, 2)}\n`);
+  rmSync(join(deployDir, COMPOSE_DEPLOY.pinFile), { force: true });
   log(`built ${reference} (${id})`);
   return image;
 }

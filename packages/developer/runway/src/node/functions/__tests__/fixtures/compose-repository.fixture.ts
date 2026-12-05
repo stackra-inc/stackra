@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: test fixtures for the Compose target's node steps (STA-3273): a temporary repository in the Compose proof's
- *          shape (the root runway on the `compose` preset with a Postgres override and port 18080, the catalogue
+ *          shape (the root runway on the `compose` preset: production with a Postgres override and port 18080,
+ *          staging on port 18090, the catalogue
  *          member declaring `STACKRA_AUTH_SIGNING_KEY`, the channels member, and the exported build facts), an image
  *          record, the proof's four secret names with test values, and a fake `docker` runner that records each call
  *          and answers from a table.
@@ -35,6 +36,10 @@ const ROOT = [
   `        image: ${POSTGRES_OVERRIDE}`,
   "      gateway:",
   "        port: 18080",
+  "  staging:",
+  "    infra:",
+  "      gateway:",
+  "        port: 18090",
   "",
 ].join("\n");
 
@@ -63,13 +68,14 @@ export function composeRepository(options: { facts?: boolean; image?: boolean } 
   if (options.facts !== false)
     files[".stackra/build/app/stackra-build.json"] = `${JSON.stringify(COMPOSE_FACTS, null, 2)}\n`;
   if (options.image === true)
-    files[".stackra/deploy/compose/image.json"] = `${JSON.stringify({
-      reference: "stackra-compose-proof:0123456789ab",
-      id: IMAGE_ID,
-      engine: "1.58.10",
-      target: "linux_arm64",
-      builtAt: "2026-12-05T04:00:00.000Z",
-    })}\n`;
+    for (const environment of ["production", "staging"])
+      files[`.stackra/deploy/compose/${environment}/image.json`] = `${JSON.stringify({
+        reference: "stackra-compose-proof:0123456789ab",
+        id: IMAGE_ID,
+        engine: "1.58.10",
+        target: "linux_arm64",
+        builtAt: "2026-12-05T04:00:00.000Z",
+      })}\n`;
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);

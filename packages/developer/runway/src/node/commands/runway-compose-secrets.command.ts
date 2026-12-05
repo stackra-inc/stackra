@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `RunwayComposeSecretsCommand`, `runway compose secrets [--env <env>]` (`compose:secrets`; loop 1 step 10,
- *          STA-3273): writes `.stackra/deploy/compose/secrets.env` with mode 0600 from this command's environment, one
+ *          STA-3273): writes `.stackra/deploy/compose/<env>/secrets.env` with mode 0600 from this command's environment, one
  *          value for each name the plan needs (Runway's three database passwords and the names the member runways
  *          declare): the operator exports them for this one command, or runs it under their secret tool.
  * Boundary: names only in its output; a value is never printed, generated or committed (the folder ignores itself in
@@ -39,7 +39,7 @@ export class RunwayComposeSecretsCommand extends Command({
   handle(io: CommandIo): { file: string; names: readonly string[] } {
     const context = readComposeContext(repositoryRoot(io.cwd), this.env);
     const names = writeComposeSecrets(context, this.values);
-    const file = `${COMPOSE_DEPLOY.folder}/${COMPOSE_DEPLOY.secretsFile}`;
+    const file = `${COMPOSE_DEPLOY.folder}/${this.env}/${COMPOSE_DEPLOY.secretsFile}`;
     if (!io.json) io.output.line(`wrote ${file} (mode 0600): ${names.join(", ")}`);
     return { file, names };
   }

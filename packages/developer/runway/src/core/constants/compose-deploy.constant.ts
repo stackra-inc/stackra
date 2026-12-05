@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `COMPOSE_DEPLOY`, the fixed names of the Compose target (loop 1 step 10, STA-3273): where Runway writes its
- *          files (`.stackra/deploy/compose/`), the names of those files, the build folder it reads
+ *          files (`.stackra/deploy/compose/<env>/`, one folder per environment, so two environments on one host never
+ *          share a Compose file, a secrets file or a project, review H2), the names of those files, the build folder it reads
  *          (`.stackra/build/<group>/`, written by gen's exporter), the one topology group of loop 1 (`app`: every
  *          service in one image), the port the image listens on, the two database roles and the three database
  *          secret names Runway itself needs.
@@ -15,8 +16,10 @@
 
 /** The Compose target's names. */
 export const COMPOSE_DEPLOY = Object.freeze({
-  /** Runway's folder for the target, relative to the repository root; never committed (it holds a `.gitignore`). */
+  /** Runway's folder for the target, relative to the repository root; each environment has its own child folder. */
   folder: ".stackra/deploy/compose",
+  /** The folder whose `.gitignore` keeps everything Runway deploys out of git. */
+  ignoredFolder: ".stackra/deploy",
   /** The Compose file Runway renders. */
   composeFile: "compose.yaml",
   /** The SQL that makes the database roles, run by the one-off `roles` service. */
@@ -27,6 +30,12 @@ export const COMPOSE_DEPLOY = Object.freeze({
   runtimeConfigFile: "runtime.config.json",
   /** The record of the last image built: its reference and its image id. */
   imageFile: "image.json",
+  /** The image `render --image` pinned, which `up` and `smoke` keep until the next `build` or pin. */
+  pinFile: "pin.json",
+  /** What the last good `up` ran (its Postgres image), checked by the next `up` (a Postgres major change is refused). */
+  stateFile: "state.json",
+  /** One line per good `up`: when, which image, which Postgres image; the image to roll back to. */
+  deploysFile: "deploys.jsonl",
   /** The folder the two Dockerfiles are written to. */
   dockerfilesFolder: "build",
   /** The build folders' parent (gen's exporter writes `<this>/<group>/`). */
@@ -41,6 +50,8 @@ export const COMPOSE_DEPLOY = Object.freeze({
   containerPort: 8080,
   /** The host port the listener is published on (127.0.0.1 only) when `infra.gateway.port` names none. */
   hostPort: 8080,
+  /** How many app containers run when `infra.app.replicas` names none. */
+  replicas: 1,
   /** The database role the services connect as: rows only, no schema change. */
   appRole: "stackra_app",
   /** The database role the migrations run as: owns each database's tables. */

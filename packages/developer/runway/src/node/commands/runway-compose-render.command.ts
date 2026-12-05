@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `RunwayComposeRenderCommand`, `runway compose render [--env <env>] [--image <reference>]`
- *          (`compose:render`; loop 1 step 10, STA-3273): writes `.stackra/deploy/compose/compose.yaml` (every image
+ *          (`compose:render`; loop 1 step 10, STA-3273): writes `.stackra/deploy/compose/<env>/compose.yaml` (every image
  *          pinned) and `roles.sql` from the root runway, the member runways and the build facts (`composeRender`), and
  *          prints the secret names the secrets file must hold.
  * Boundary: writes files only; starts nothing and reads no secret value. The work is `composeRender`'s.
@@ -21,7 +21,7 @@ export class RunwayComposeRenderCommand extends Command({
   name: "compose:render",
   bin: true,
   description:
-    "Write the Compose file (images pinned) and the database roles SQL into .stackra/deploy/compose/",
+    "Write the Compose file (images pinned) and the database roles SQL into .stackra/deploy/compose/<env>/",
   examples: [
     "runway compose render",
     "runway compose render --image registry.example.com/acme@sha256:<digest>",
@@ -48,10 +48,10 @@ export class RunwayComposeRenderCommand extends Command({
     const services = Object.keys(plan.document?.services ?? {});
     if (!io.json) {
       io.output.line(
-        `wrote ${COMPOSE_DEPLOY.folder}/${COMPOSE_DEPLOY.composeFile}: ${services.join(", ")}`,
+        `wrote ${COMPOSE_DEPLOY.folder}/${this.env}/${COMPOSE_DEPLOY.composeFile}: ${services.join(", ")}`,
       );
       if (plan.rolesSql !== undefined)
-        io.output.line(`wrote ${COMPOSE_DEPLOY.folder}/${COMPOSE_DEPLOY.rolesFile}`);
+        io.output.line(`wrote ${COMPOSE_DEPLOY.folder}/${this.env}/${COMPOSE_DEPLOY.rolesFile}`);
       io.output.line(`the secrets file needs: ${plan.secretNames.join(", ")}`);
     }
     return { services, secretNames: plan.secretNames };

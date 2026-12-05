@@ -33,13 +33,25 @@ export class RunwayComposeUpCommand extends Command({
   @Str
   env = COMPOSE_DEPLOY.environment;
 
+  /** An image to run instead of the pinned or built one. */
+  @Option({
+    description:
+      "Run this image (<repository>@sha256:<digest>) instead of the pinned or last built one",
+  })
+  @Str
+  image?: string;
+
   /** The runner `docker` goes through; a test replaces it. */
   run = runProgram;
 
   /** Starts the group and returns each service's state (the `--json` data). */
   async handle(io: CommandIo): Promise<{ services: string[] }> {
     const context = readComposeContext(repositoryRoot(io.cwd), this.env);
-    const status = await composeUp(context, { run: this.run, log: (line) => io.output.line(line) });
+    const status = await composeUp(context, {
+      run: this.run,
+      log: (line) => io.output.line(line),
+      ...(this.image === undefined ? {} : { image: this.image }),
+    });
     const services = status.split("\n").filter((line) => line !== "");
     if (!io.json) for (const line of services) io.output.line(line);
     return { services };
