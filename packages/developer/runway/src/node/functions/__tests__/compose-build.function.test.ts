@@ -77,9 +77,11 @@ describe("composeBuild", () => {
     );
     const perMember = (member: string) => [
       "rm -f",
+      "rm -f",
       "run -d",
-      "port stackra-compose-proof-production-registry",
       "run --rm",
+      "run -d",
+      "port stackra-compose-proof-production-registry-read",
       "pull -q",
       "image inspect",
       // pulled by the pushed digest, from a repository name no one can guess (R3b-L2)
@@ -89,6 +91,7 @@ describe("composeBuild", () => {
         ),
       ),
       "image rm",
+      "rm -f",
       "rm -f",
       "image inspect",
       "build -q",
@@ -114,8 +117,16 @@ describe("composeBuild", () => {
     if (process.getuid !== undefined) expect(install).toContain(`--user ${process.getuid()}:`);
     // The engine build: no Docker socket in any container; it pushes to the throwaway loopback registry instead.
     expect(docker.calls.some((call) => call.join(" ").includes("docker.sock"))).toBe(false);
-    const registry = docker.calls[4]?.join(" ") ?? "";
-    expect(registry).toContain("-p 127.0.0.1::5000 registry:2.8.3@sha256:");
+    // The push registry publishes no port; the host pulls from a read-only one over its storage (round 7).
+    const registry = docker.calls[5]?.join(" ") ?? "";
+    expect(registry).toMatch(
+      /^docker run -d --name stackra-compose-proof-production-registry registry:2\.8\.3@sha256:/,
+    );
+    expect(registry).not.toContain("-p ");
+    const reader = docker.calls[7]?.join(" ") ?? "";
+    expect(reader).toContain(
+      "--volumes-from stackra-compose-proof-production-registry:ro -p 127.0.0.1::5000 registry:2.8.3@sha256:",
+    );
     const engine = docker.calls[6]?.join(" ") ?? "";
     expect(engine).toContain("--network container:stackra-compose-proof-production-registry");
     expect(engine).toContain(`${join(root, ".stackra/build/app")}:/src:ro`);
@@ -130,11 +141,11 @@ describe("composeBuild", () => {
     );
     // the digest is read in the same container, straight after the push, and the host pulls by it
     expect(engine).toContain("docker-content-digest");
-    const pull = docker.calls[7]?.join(" ") ?? "";
+    const pull = docker.calls[9]?.join(" ") ?? "";
     expect(pull).toMatch(
       new RegExp(`^docker pull -q 127\\.0\\.0\\.1:55000/[\\da-f-]{36}/\\S+@${DIGEST}$`),
     );
-    expect(docker.calls[19]?.join(" ") ?? "").toContain(
+    expect(docker.calls[22]?.join(" ") ?? "").toContain(
       "--services channels --gateways api-gateway",
     );
     // The registry goes whatever happens, with its volume.

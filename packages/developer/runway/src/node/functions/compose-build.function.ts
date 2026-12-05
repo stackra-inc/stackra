@@ -11,8 +11,8 @@
  *               `node_modules`, with the package store in the container's `/tmp` so it never reaches the image;
  *             - the engine's image build, with the build folder mounted read-only (it copies the folder inside the
  *               container and builds there) and no Docker socket: it pushes the engine image to a throwaway registry
- *               on the loopback interface (`registry:2.8.3`, pinned), which the host pulls from and then removes
- *               (re-review R-M2: no container holds the socket);
+ *               (`registry:2.8.3`, pinned) that publishes no port, and the host pulls from a read-only twin on the
+ *               loopback interface, then removes both (re-review R-M2: no container holds the socket);
  *             both with the engine's telemetry off (`DISABLE_ENCORE_TELEMETRY=1`, review M1);
  *          3. reads that image's variables, working folder and entrypoint, writes the app Dockerfile
  *             (`imageDockerfileOf`: multi-stage, non-root, health check on `/healthz`) and builds the app image;
@@ -25,7 +25,9 @@
  *          image bakes in the member it boots (`STACKRA_HOSTED_SERVICES=<member key>`, `STACKRA_HOSTING=compose`), so
  *          a run without Runway's file cannot host every bundled member (R4-M1). The host pulls each engine image by
  *          the digest the push left, read in the engine-build container straight after the push, from a repository
- *          name no one can guess, and checks the pulled image carries that digest (R3b-L2).
+ *          name no one can guess, and checks the pulled image carries that digest (R3b-L2). The registry the engine
+ *          pushes to publishes no port on the host; the host pulls from a second one over the same storage, mounted
+ *          read-only, on a random loopback port, so no one on the host can push in between (round 7).
  *          The tag is a content hash of the build folder (its lockfile included, its `node_modules` left out), the
  *          runtime config and the engine; the frozen install makes the same export install the same packages.
  *          A new build removes the environment's `pin.json`, so `up` runs it.
@@ -229,26 +231,19 @@ export async function composeBuild(
   ): Promise<{ readonly reference: string; readonly id: string }> => {
     const engineImage = `stackra-${project}-${context.environment}${suffix}-engine:${tag}`;
     const reference = `stackra-${project}-${context.environment}${suffix}:${tag}`;
-    // The engine's image build pushes to a throwaway registry on the loopback interface; the host pulls from it. No
+    // The engine's image build pushes to a throwaway registry; the host pulls from its read-only twin. No
     // container holds the Docker socket, so nothing the engine runs can reach the host's Docker (re-review R-M2).
     log(
       `building the engine image ${engineImage}${member === undefined ? "" : ` hosting ${member.member}`} from a copy of the build folder (no Docker socket)`,
     );
+    // The push goes to a registry with no port on the host, so nothing on the host can reach it while the engine
+    // pushes; the host then pulls from a second registry over the same storage, mounted read-only, on a random loopback
+    // port, which refuses every push (round 7: the swap race closed, not only narrowed).
     const registry = `stackra-${project}-${context.environment}-registry`;
+    const reader = `${registry}-read`;
+    await run("docker", ["rm", "-f", "-v", reader], {}).catch(() => "");
     await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
-    await run(
-      "docker",
-      [
-        "run",
-        "-d",
-        "--name",
-        registry,
-        "-p",
-        `127.0.0.1::${REGISTRY_PORT}`,
-        COMPOSE_IMAGES.registry,
-      ],
-      {},
-    );
+    await run("docker", ["run", "-d", "--name", registry, COMPOSE_IMAGES.registry], {});
     // A repository name no one can guess, so nothing else on the host can push to it before the digest is read.
     const repository = `${randomUUID()}/${engineImage.slice(0, engineImage.indexOf(":"))}`;
     const pushed = `localhost:${REGISTRY_PORT}/${repository}:${tag}`;
@@ -259,10 +254,6 @@ export async function composeBuild(
         : ` --services ${member.service} --gateways ${COMPOSE_DEPLOY.gateway}`;
     let pulled = "";
     try {
-      const published =
-        (await run("docker", ["port", registry, `${REGISTRY_PORT}/tcp`], {}))
-          .trim()
-          .split("\n")[0] ?? "";
       const output = await run(
         "docker",
         [
@@ -295,6 +286,25 @@ export async function composeBuild(
         throw new RunwayUnresolvedError(
           `the engine image build printed no digest for ${engineImage}, so the host cannot pull it by digest`,
         );
+      // The read-only registry the host pulls from: the push's storage, mounted read-only, on a random loopback port.
+      await run(
+        "docker",
+        [
+          "run",
+          "-d",
+          "--name",
+          reader,
+          "--volumes-from",
+          `${registry}:ro`,
+          "-p",
+          `127.0.0.1::${REGISTRY_PORT}`,
+          COMPOSE_IMAGES.registry,
+        ],
+        {},
+      );
+      const published =
+        (await run("docker", ["port", reader, `${REGISTRY_PORT}/tcp`], {})).trim().split("\n")[0] ??
+        "";
       // The host pulls by that digest, never by tag, and checks the image it got carries it (R3b-L2). The host's Docker
       // trusts a loopback registry over plain HTTP; the pulled image is tagged with the local name.
       pulled = `${published}/${repository}@${digest}`;
@@ -312,6 +322,7 @@ export async function composeBuild(
       await run("docker", ["tag", pulled, engineImage], {});
     } finally {
       if (pulled !== "") await run("docker", ["image", "rm", pulled], {}).catch(() => "");
+      await run("docker", ["rm", "-f", "-v", reader], {}).catch(() => "");
       await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
     }
 
