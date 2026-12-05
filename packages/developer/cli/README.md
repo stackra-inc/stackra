@@ -7,7 +7,7 @@ Purpose: the package's reader guide: the `stackra` binary, its commands (gen's t
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0294; ADR 0260; ADR 0349 (member names); ADR 0453 (add,
-                    publish); amendment 2026-12-04 item A45 (the front door).
+                    publish); amendment 2026-12-04 item A45 (the front door); STA-3294 question 8 (`stackra refusals`).
 -->
 
 The `stackra` binary (ADR 0083, ADR 0282 decision 3). It runs gen, runs each member's tools against the configs gen
@@ -67,6 +67,7 @@ and `yaml`.
 | `stackra eas-preflight check\|record`                     | before a local EAS build: clean tree, deployed sha, free disk; `record` logs the build id                                                 |
 | `stackra structure [--write-docs]`                        | print or write the generated repository structure standards page                                                                          |
 | `stackra architecture-map [--check]`                      | write the docs architecture map (archify), or fail when it drifted                                                                        |
+| `stackra refusals [--check]`                              | write gen's refusal catalogue (`refusals.json` and the docs page), or fail when either drifted                                            |
 | `stackra doc-standard`                                    | contract headers and TSDoc of every source file (ADR 0007)                                                                                |
 | `stackra catalogue-completeness`                          | every lang catalogue has English's keys and placeholders (ADR 0403)                                                                       |
 | `stackra cycles`                                          | fail on any workspace package cycle, printing its path                                                                                    |

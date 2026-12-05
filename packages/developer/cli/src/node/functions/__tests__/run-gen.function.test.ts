@@ -36,7 +36,11 @@ const FINDING = {
   message: "RefundOrderAction reaches past its module but starts no workflow",
   fix: "start a workflow",
 };
-const WARNING = { ...FINDING, code: "action_without_workflow", severity: "warning" as const };
+const WARNING = {
+  ...FINDING,
+  code: "action_without_workflow" as const,
+  severity: "warning" as const,
+};
 
 describe("runGen", () => {
   it("prints a warning and still passes a write run and a check run", async () => {
@@ -55,7 +59,7 @@ describe("runGen", () => {
 
   it("still fails a run with an error beside a warning, printing both", async () => {
     fake.mockResolvedValue({
-      errors: [{ ...FINDING, code: "workflow_without_action" }],
+      errors: [{ ...FINDING, code: "workflow_without_action" as const }],
       warnings: [WARNING],
       files: [],
       changed: [],

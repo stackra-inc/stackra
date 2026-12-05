@@ -78,6 +78,7 @@ describe("COMMANDS", () => {
         "eas-preflight",
         "structure",
         "architecture-map",
+        "refusals",
         "doc-standard",
         "catalogue-completeness",
         "cycles",

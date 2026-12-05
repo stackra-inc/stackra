@@ -6,7 +6,7 @@
  *          the package cycles, the Expo native dependencies, the duplicate exports, the `any` ratchet, the reviewed
  *          row-security declarations (`t.platformTable`, `t.reviewedPolicy`, `t.systemAccess`, `schema.systemFunction`;
  *          ADR 0239 amendment) and the
- *          architecture map drift, the Python placement (ADR 0492 decision 7), the package entity lists (STA-1793), the lang
+ *          architecture map drift, the refusal catalogue drift (STA-3294), the Python placement (ADR 0492 decision 7), the package entity lists (STA-1793), the lang
  *          catalogue exports (STA-1798), the launch files' drift from the runways (STA-2081) and the
  *          session settings (ADR 0495 decision 3, STA-1699). `--repository` prints the findings as `<dir>: <finding>` and a count and exits 1,
  *          or prints nothing.
@@ -33,6 +33,7 @@ import { launchConfigFindings } from "#node/launch-config/functions/launch-confi
 import { langAssetsFindings } from "#node/lang-assets/functions/lang-assets-findings.function";
 import { packageEntitiesFindings } from "#node/package-entities/functions/package-entities-findings.function";
 import { pythonPlacementFindings } from "#node/python-placement/functions/python-placement-findings.function";
+import { refusalCatalogueFindings } from "#node/refusals/functions/refusal-catalogue-findings.function";
 import { rowSecurityDeclarationFindings } from "#node/row-security-declarations/functions/row-security-declaration-findings.function";
 import { sessionSettingFindings } from "#node/session-settings/functions/session-setting-findings.function";
 import type { CliCommand } from "#node/types/cli-command.type";
@@ -68,6 +69,7 @@ export const VALIDATE_COMMAND: CliCommand = {
       ...anyRatchetFindings(root),
       ...rowSecurityDeclarationFindings(root),
       ...architectureMapFindings(root),
+      ...refusalCatalogueFindings(root),
       ...pythonPlacementFindings(root),
       ...packageEntitiesFindings(root),
       ...langAssetsFindings(root),

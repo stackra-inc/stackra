@@ -7,7 +7,8 @@
  *          command, the engine fetch (`engine fetch`, the pinned engine for offline work), the settings pack commands, the search reindex and status commands, the offline audit check, the operator bootstrap (`ops
  *          bootstrap-operator`, STA-1586), ls, the testbed (`testbed <verb>`, ADR 0484), the consumer gate (`consumer-gate`, ADR 0500), the local MCP and agent-file commands (`agents sync`/`check`, `spec gate`/`trace`, retired 2026-12-04 and kept one release as notices, STA-2941),
  *          the registry item commands (add, publish; ADR 0453), and the repository commands moved from
- *          `tools/scripts` (doctor, eas-preflight, structure, architecture-map, the single checks `pnpm validate` runs
+ *          `tools/scripts` (doctor, eas-preflight, structure, architecture-map, refusals (gen's refusal catalogue,
+ *          STA-3294), the single checks `pnpm validate` runs
  *          and `validate --repository`), and last the front-door task commands and `x` (A45).
  * Boundary: data only. Figentra-internal operations (Linear, bot identities, merge, the secrets inbox, delegation)
  *           are never added here (ADR 0282 decision 4); `stackra db seed` runs the member's seeders (STA-1709) and
@@ -63,6 +64,7 @@ import { MobileOnboardCommand } from "#node/commands/mobile-onboard.command";
 import { OpsBootstrapOperatorCommand } from "#node/commands/ops-bootstrap-operator.command";
 import { PromoteCommand } from "#node/commands/promote.command";
 import { PublishCommand } from "#node/commands/publish.command";
+import { RefusalsCommand } from "#node/commands/refusals.command";
 import { RunwayCommand } from "#node/commands/runway.command";
 import { SearchReindexCommand } from "#node/commands/search-reindex.command";
 import { SearchStatusCommand } from "#node/commands/search-status.command";
@@ -147,6 +149,7 @@ export const COMMANDS: CliCommands = [
   EAS_PREFLIGHT_COMMAND,
   StructureCommand,
   ArchitectureMapCommand,
+  RefusalsCommand,
   ConstitutionCommand,
   EncorePrepareCommand,
   DocStandardCommand,
