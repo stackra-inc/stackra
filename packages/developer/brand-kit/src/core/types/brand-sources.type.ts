@@ -19,4 +19,7 @@ export interface BrandSources {
 
   /** The source files by `assets/brand/`-relative path (a `.icon` folder file by file). */
   readonly files: ReadonlyMap<string, Uint8Array>;
+
+  /** Sources refused before reading (a symlink, a path that leaves `assets/brand/`), one line each. */
+  readonly problems?: readonly string[];
 }

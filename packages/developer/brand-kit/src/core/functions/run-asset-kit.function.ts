@@ -10,15 +10,16 @@
  *          Check mode writes nothing: it builds twice (determinism) and compares the output folder's manifest, the
  *          committed images and the README block with a fresh build (drift).
  * Boundary: the only writer of the app asset kit; it writes under `.stackra/brand/app/`, the committed image paths of
- *           `ASSET_SLOTS` and the README block, nothing else. A missing or invalid `brand.yaml` is an issue, never a
- *           throw.
+ *           `ASSET_SLOTS` and the README block, nothing else, and never through a committed symlink (`unsafe_path`).
+ *           A missing or invalid `brand.yaml`, a source resvg cannot render and a corrupt local manifest are issues
+ *           or ignored, never a throw.
  * Runtime: node
  * Governing contract: ADR 0441 (as amended: the app asset kit, decisions D3, D6, D7 and D9; generated files never
  *                     committed, except the repository images).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 import { SlotMake } from "#contracts/enums/slot-make.enum";
 import { SlotState } from "#contracts/enums/slot-state.enum";
@@ -46,6 +47,7 @@ import { missingSources } from "#core/functions/missing-sources.function";
 import { readBrandSources } from "#core/functions/read-brand-sources.function";
 import { renderSlotBlock } from "#core/functions/render-slot-block.function";
 import { spliceSlotBlock } from "#core/functions/splice-slot-block.function";
+import { unsafeWritePath } from "#core/functions/unsafe-write-path.function";
 
 /** Same bytes? */
 const same = (one: Uint8Array | undefined, two: Uint8Array) =>
@@ -60,6 +62,19 @@ const hashes = (value: AssetManifest) =>
 /** The file at `path`, or `undefined`. */
 const readOptional = (path: string) =>
   existsSync(path) ? new Uint8Array(readFileSync(path)) : undefined;
+
+/** The asset manifest an earlier run left, or `undefined` when there is none or it is not JSON (a fresh run rewrites
+ *  it; a corrupt local file must not stop `stackra gen`). */
+function readManifest(path: string): AssetManifest | undefined {
+  const bytes = readOptional(path);
+  if (bytes === undefined) return undefined;
+  try {
+    const value = JSON.parse(new TextDecoder().decode(bytes)) as AssetManifest;
+    return Array.isArray(value.files) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Every made file of the declared families: the rendered outputs plus the copied slots. */
 async function build(
@@ -131,7 +146,18 @@ export async function runAssetKit(options: AssetKitRunOptions = {}): Promise<Ass
     }
 
   const render = options.render ?? (await createResvgRenderer([]));
-  const made = await build(input, outputs, copies, render);
+  let made: GeneratedFile[];
+  try {
+    made = await build(input, outputs, copies, render);
+  } catch (error) {
+    // A malformed SVG makes resvg throw: one issue naming the cause, never a stack trace out of `stackra gen`.
+    issues.push({
+      code: "render_failed",
+      path: ASSET_DEFAULTS.brandDir,
+      message: `a source could not be rendered (${error instanceof Error ? error.message : String(error)}); check that each SVG opens in a browser`,
+    });
+    return { ok: false, issues, changed: [], report };
+  }
   // A made file is a placeholder when any source of a slot listing it is one (whatever families are declared, since
   // the app icon output also writes the desktop PNGs); a file no slot lists follows the mark.
   const roleState = new Map(report.sources.map((source) => [source.role, source.state]));
@@ -171,40 +197,60 @@ export async function runAssetKit(options: AssetKitRunOptions = {}): Promise<Ass
   const outDir = join(root, ASSET_DEFAULTS.outDir);
   const manifestPath = join(outDir, BRAND_DEFAULTS.manifestFile);
   const changed: string[] = [];
+  // Every place the kit writes must be a real path inside the app: a committed symlink is refused, not followed.
+  const unsafe = new Map<string, string>();
+  for (const path of [
+    ASSET_DEFAULTS.outDir,
+    ASSET_DEFAULTS.readme,
+    ...committed.map((file) => file.path),
+  ]) {
+    const reason = unsafeWritePath(root, path);
+    if (reason !== undefined) {
+      unsafe.set(path, reason);
+      issues.push({ code: "unsafe_path", path, message: reason });
+    }
+  }
+  const outSafe = !unsafe.has(ASSET_DEFAULTS.outDir);
 
   if (options.check !== true) {
-    const previous = readOptional(manifestPath);
-    const before =
-      previous === undefined
-        ? undefined
-        : (JSON.parse(new TextDecoder().decode(previous)) as AssetManifest);
+    const before = outSafe ? readManifest(manifestPath) : undefined;
     const kept = new Set(made.map((file) => file.path));
-    for (const old of before?.files ?? [])
-      if (!kept.has(old.path) && !old.path.split("/").includes(".."))
-        await rm(join(outDir, old.path), { force: true });
-    for (const file of made) {
+    // Only paths that resolve inside the output folder are removed (a tampered manifest may hold `..\\x` on Windows).
+    for (const old of before?.files ?? []) {
+      const target = resolve(outDir, String(old.path));
+      if (!kept.has(old.path) && target.startsWith(`${outDir}${sep}`))
+        await rm(target, { force: true });
+    }
+    for (const file of outSafe ? made : []) {
       const target = join(outDir, file.path);
       if (same(readOptional(target), file.bytes)) continue;
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, file.bytes);
       changed.push(`${ASSET_DEFAULTS.outDir}/${file.path}`);
     }
-    await mkdir(outDir, { recursive: true });
-    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-    for (const file of committed) {
+    if (outSafe) {
+      await mkdir(outDir, { recursive: true });
+      await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    }
+    for (const file of committed.filter((entry) => !unsafe.has(entry.path))) {
       if (same(readOptional(join(root, file.path)), file.bytes)) continue;
       await mkdir(dirname(join(root, file.path)), { recursive: true });
       await writeFile(join(root, file.path), file.bytes);
       changed.push(file.path);
     }
-    if (!same(readmeNow, readme)) {
+    if (!unsafe.has(ASSET_DEFAULTS.readme) && !same(readmeNow, readme)) {
       await writeFile(readmePath, readme);
       changed.push(ASSET_DEFAULTS.readme);
     }
     return { ok: issues.length === 0, issues, changed, manifest, report };
   }
 
-  const again = assetManifestOf(input, await build(input, outputs, copies, render));
+  let again: AssetManifest;
+  try {
+    again = assetManifestOf(input, await build(input, outputs, copies, render));
+  } catch {
+    again = { ...manifest, files: [] };
+  }
   const second = hashes(again);
   for (const file of manifest.files)
     if (second.get(file.path) !== file.sha256)
@@ -213,9 +259,9 @@ export async function runAssetKit(options: AssetKitRunOptions = {}): Promise<Ass
         path: file.path,
         message: "two builds from the same sources gave different bytes",
       });
-  const previous = readOptional(manifestPath);
+  const previous = outSafe ? readManifest(manifestPath) : undefined;
   if (previous !== undefined) {
-    const old = hashes(JSON.parse(new TextDecoder().decode(previous)) as AssetManifest);
+    const old = hashes(previous);
     const fresh = hashes(manifest);
     for (const path of new Set([...old.keys(), ...fresh.keys()]))
       if (old.get(path) !== fresh.get(path)) {
