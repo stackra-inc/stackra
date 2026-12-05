@@ -90,6 +90,18 @@ describe("Block", () => {
     ]);
   });
 
+  it("takes an assistant block that fits only an answer document (ADR 0538 decisions 19 and 20)", () => {
+    class AnswerNoteBlock extends Block({
+      category: BlockCategory.Assistant,
+      icon: "sparkles",
+      kinds: [ExperienceKind.Answer],
+    }) {}
+    expect(kindOf(AnswerNoteBlock)?.options).toMatchObject({
+      category: "assistant",
+      kinds: ["answer"],
+    });
+  });
+
   it("refuses empty or unknown kinds", () => {
     expect(bad({ category: BlockCategory.Content, icon: "house", kinds: [] })).toThrow(RangeError);
     expect(bad({ category: BlockCategory.Content, icon: "house", kinds: ["sms"] })).toThrow(

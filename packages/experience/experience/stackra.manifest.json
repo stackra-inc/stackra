@@ -65,12 +65,13 @@
         "email_template",
         "print_document",
         "theme_section",
-        "dashboard"
+        "dashboard",
+        "answer"
       ]
     },
     "experience.BlockCategory": {
       "type": "string",
-      "enum": ["layout", "content", "media", "marketing", "commerce"]
+      "enum": ["layout", "content", "media", "marketing", "commerce", "assistant"]
     },
     "experience.CapabilityState": {
       "type": "string",

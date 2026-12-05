@@ -5,7 +5,7 @@
  *          (`ExperienceKind`) and the validator's `DocumentProblem` are typed here; nothing else is exported.
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decision 15).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decision 15); ADR 0538 (decision 19: the `answer` kind).
  */
 import type { Json } from "@stackra/contracts";
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
@@ -42,6 +42,7 @@ describe("@stackra/experience/contracts", () => {
       | "print_document"
       | "theme_section"
       | "dashboard"
+      | "answer"
     >();
     expectTypeOf<DocumentProblem["path"]>().toEqualTypeOf<string>();
     expectTypeOf<DocumentProblem["props"]>().toEqualTypeOf<readonly string[] | undefined>();
