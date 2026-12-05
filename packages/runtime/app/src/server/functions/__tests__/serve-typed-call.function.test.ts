@@ -15,6 +15,9 @@
  *          anonymous actor) is the generic 401 even where the call lists the anonymous actor, as in the raw mode
  *          (STA-2947); an API key (an `api_client` actor, or auth data with a
  *          key, scope or sandbox field, or a host's declared key field) is the generic 403 and never runs.
+ *          The scope step (STA-3274): a signed-in caller's call gets the scope its token names, tenant B's caller
+ *          naming tenant A in `X-Scope-Path` stays in tenant B, and an unresolved scope is the `scope_unresolved`
+ *          envelope (403) with the call never run.
  * Boundary: test only; real Web Crypto signing with `signEdgeRequest` against real `Date.now()`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0237 (STA-2934 note); ADR 0437 (decisions 4 and 8); ADR 0140.
@@ -22,6 +25,7 @@
 import { createHash } from "node:crypto";
 
 import { Action } from "@stackra/actions";
+import type { Container } from "@stackra/container";
 import { ActorKind, Enum, Realm } from "@stackra/contracts";
 import type { Actor } from "@stackra/contracts";
 import { ErrorKind, RateLimitedError, Refusal } from "@stackra/errors";
@@ -35,9 +39,27 @@ import { ENCORE_ERROR_CODES } from "#server/constants/encore-error-codes.constan
 import { ON_BEHALF_OF_TOKEN } from "#server/constants/on-behalf-of-token.constant";
 import { MemoryEdgeNonceStoreDriver } from "#server/drivers/memory-edge-nonce-store.driver";
 import { MemoryEdgeSigningKeysDriver } from "#server/drivers/memory-edge-signing-keys.driver";
+import {
+  A_USER,
+  ACME,
+  B_USER,
+  GLOBEX,
+  refOf,
+  scopedContainer,
+  TWO_GRANTS,
+} from "#server/__tests__/fixtures/scoped-service.fixture";
 import { serveTypedCall } from "#server/functions/serve-typed-call.function";
 import { EdgeHeaderGuard } from "#server/services/edge-header.guard";
+import type { ServedCallOptions } from "#server/types/served-call-options.type";
 import type { TypedCallOptions } from "#server/types/typed-call-options.type";
+
+/** A call's container that binds no resolver chain, so the scope step leaves the call's options as they are. */
+const NO_CHAIN = {
+  has: () => false,
+  get: () => {
+    throw new Error("this test binds nothing");
+  },
+} as unknown as Pick<Container, "get" | "has">;
 
 const SECRET = "edge-secret";
 const SCOPE_A = "scp_01j9z3k4m5n6p7q8r9s0t1v2aa";
@@ -141,7 +163,7 @@ function edgeGuard(): EdgeHeaderGuard {
 
 /** A typed call's options with a spy on the call; `overrides` replace any of them. */
 function options(overrides: Partial<TypedCallOptions> = {}) {
-  const execute = vi.fn(async (_actor: Actor): Promise<unknown> => ({
+  const execute = vi.fn(async (_actor: Actor, _call?: ServedCallOptions): Promise<unknown> => ({
     status: "cancelled",
     cancelledAt: new Date("2026-11-30T10:00:00.000Z"),
   }));
@@ -160,6 +182,7 @@ function options(overrides: Partial<TypedCallOptions> = {}) {
       action: CancelOrderAction,
       guard,
       execute,
+      container: NO_CHAIN,
       ...overrides,
     } satisfies TypedCallOptions,
   };
@@ -170,7 +193,7 @@ describe(serveTypedCall, () => {
     const { options: call, execute, guard } = options();
     const answer = await serveTypedCall(call);
     expect(guard).toHaveBeenCalledWith(call.request);
-    expect(execute).toHaveBeenCalledWith(MEMBER);
+    expect(execute).toHaveBeenCalledWith(MEMBER, undefined);
     // dates travel as a raw adapter sends them: ISO strings
     expect(answer).toEqual({
       ok: true,
@@ -243,7 +266,7 @@ describe(serveTypedCall, () => {
       guard: (request) => guard.check(request),
     });
     expect((await serveTypedCall(call)).ok).toBe(true);
-    expect(execute).toHaveBeenCalledWith(MEMBER);
+    expect(execute).toHaveBeenCalledWith(MEMBER, undefined);
   });
 
   it("refuses an actor of another tenant than the one the edge signed, with the generic 403", async () => {
@@ -278,7 +301,7 @@ describe(serveTypedCall, () => {
       guard: (request) => guard.check(request),
     });
     expect((await serveTypedCall(call)).ok).toBe(true);
-    expect(execute).toHaveBeenCalledWith(MEMBER);
+    expect(execute).toHaveBeenCalledWith(MEMBER, undefined);
     // an anonymous visitor acts in the tenant the header-only signature vouched for
     const visitor = options({
       request: await headerSigned(SCOPE_B),
@@ -588,5 +611,47 @@ describe(serveTypedCall, () => {
   it("maps every refusal kind to an Encore code", () => {
     for (const kind of Enum.values(ErrorKind))
       expect(ENCORE_ERROR_CODES[kind]).toMatch(/^[a-z_]+$/);
+  });
+});
+
+/** Runs one typed call as `actor` over the scoped fixture, with `X-Scope-Path` when `header` is given. */
+const typedAs = async (actor: Actor, header?: string) => {
+  const execute = vi.fn(async (_actor: Actor, _call?: ServedCallOptions) => ({ ok: true }));
+  const answer = await serveTypedCall({
+    container: scopedContainer(),
+    request: new Request("https://api.example.test/notes", {
+      method: "POST",
+      headers: header === undefined ? {} : { "x-scope-path": header },
+    }),
+    actor,
+    authData: { userID: actor.id, actor },
+    anonymous: false,
+    action: CancelOrderAction,
+    guard: async () => {},
+    execute,
+  });
+  return { answer, execute };
+};
+
+describe("serveTypedCall's scope step (STA-3274)", () => {
+  it("runs a tenant user's call in the scope its token names", async () => {
+    const { answer, execute } = await typedAs(A_USER);
+    expect(answer.ok).toBe(true);
+    expect(execute).toHaveBeenCalledWith(A_USER, { scope: refOf(ACME) });
+  });
+
+  it("keeps tenant B's caller in tenant B when it names tenant A in X-Scope-Path", async () => {
+    const { execute } = await typedAs(B_USER, ACME.path);
+    expect(execute).toHaveBeenCalledWith(B_USER, { scope: refOf(GLOBEX) });
+  });
+
+  it("answers an unresolved scope with the scope_unresolved envelope and never runs the call", async () => {
+    const { answer, execute } = await typedAs(TWO_GRANTS);
+    expect(answer).toMatchObject({
+      ok: false,
+      status: 403,
+      envelope: { code: "scope_unresolved", category: "forbidden" },
+    });
+    expect(execute).not.toHaveBeenCalled();
   });
 });

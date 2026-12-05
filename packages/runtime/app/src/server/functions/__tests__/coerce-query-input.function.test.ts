@@ -8,6 +8,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0237 (STA-2577 note); ADR 0095 as amended by 0294.
  */
+import type { Container } from "@stackra/container";
 import { ActorKind } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 import { registerSchemas, schemaOf } from "@stackra/validation";
@@ -16,6 +17,14 @@ import { z } from "zod";
 
 import { coerceQueryInput } from "#server/functions/coerce-query-input.function";
 import { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
+
+/** A call's container that binds no resolver chain, so the scope step leaves the call's options as they are. */
+const NO_CHAIN = {
+  has: () => false,
+  get: () => {
+    throw new Error("this test binds nothing");
+  },
+} as unknown as Pick<Container, "get" | "has">;
 
 /** A list query's input. */
 class ListInput {}
@@ -85,6 +94,7 @@ describe("serveGuardedCall query input", () => {
   it("passes a GET's typed query to the call", async () => {
     const execute = vi.fn(async (_input: unknown) => ({}));
     await serveGuardedCall({
+      container: NO_CHAIN,
       request: new Request("https://api.example.test/orders?limit=20&ids=a&active=true"),
       path: "/orders",
       maxBodyBytes: 1024,

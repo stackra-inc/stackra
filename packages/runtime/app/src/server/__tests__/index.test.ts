@@ -61,6 +61,7 @@ describe("@stackra/app/server", () => {
       "devSignInUser",
       "nodeBodyStream",
       "providePlatformEnvironment",
+      "resolveCallerScope",
       "runningEnvironment",
       "serveGuardedCall",
       "serveTypedCall",

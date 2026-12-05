@@ -103,12 +103,16 @@ matter, and it stays where it is.
 Decision 7 says what the chain asks; it did not say who asks it, in which session, or what a caller with no claim
 gets. This amendment decides them.
 
-1. **The transport asks the chain, once per served call.** Every generated endpoint (raw and typed) resolves the
-   scope of a signed-in user, agent or service after the caller is verified and before the action pipeline runs
-   (`servedCallOptions` of `@stackra/app/server`), and passes it to the call as `CallOptions.scope`. The pipeline's
-   tenancy step and every later step (`CallIsolation`, the permission check, the audit) read that scope. This replaces
-   "the chain runs in the tenancy step of the action pipeline": the header exists only at the transport, and
-   `@stackra/actions` cannot depend on `@stackra/scope`.
+1. **The transport asks the chain, once per served call, through one function.** `serveGuardedCall` and
+   `serveTypedCall` (`@stackra/app/server`), which every generated endpoint and every hand-written caller goes through
+   and which require the call's container, resolve the scope of a signed-in user, agent or service after the caller
+   is verified and before the action pipeline runs, and pass it to the call as `CallOptions.scope`. A transport that is
+   not a plain request (a socket's caller, a realtime subscribe token, an MCP gateway's or an AI run's tool call) asks
+   the same function, `resolveCallerScope`, with the verified actor and the scope path its client asked for; no
+   transport resolves a scope another way. The pipeline's tenancy step and every later step (`CallIsolation`, the
+   permission check, the audit) read that scope. This replaces "the chain runs in the tenancy step of the action
+   pipeline": the client's scope input exists only at the transport, and `@stackra/actions` cannot depend on
+   `@stackra/scope`.
 2. **The chain runs inside the caller's grants.** `resolveRequestScope` (`@stackra/scope/node`) reads the caller's
    granted scopes (`GrantedScopes`, IAM's snapshot) and runs the chain inside `Database.withScope` over exactly those
    scopes. Row-level security on `scope.scope_nodes` then shows every step only the nodes the caller is granted, so no

@@ -5,8 +5,8 @@
  *          bound `CorsConfig`, and adds those headers to every other answer (`Vary` appended) with `apiCacheControl`'s
  *          `private, no-store` (ADR 0325 rule 22); a service that declares @stackra/errors answers a `RateLimitedError`
  *          with 429 and `rateLimitHeaders` (STA-1477), one without it keeps the plain answer; the request body is
- *          `nodeBodyStream(req)`, never `Readable.toWeb` (STA-2794); an action's or a query's call, raw or typed, takes
- *          the options `servedCallOptions` adds and a raw controller's does not (STA-3274); a service without
+ *          `nodeBodyStream(req)`, never `Readable.toWeb` (STA-2794); both bridges hand the serve function the call's
+ *          container, whose scope step resolves the served options, and pass those options on (STA-3274); a service without
  *          @stackra/app, a package and an app get none.
  * Boundary: test only; asserts on the generated source text of the IR fixtures.
  * Runtime: node (vitest)
@@ -60,17 +60,17 @@ describe(emitEncoreHttp, () => {
     expect(content).not.toContain("body: Readable.toWeb(req)");
   });
 
-  it("adds a signed-in caller's resolved scope to an action's or a query's call, never a controller's (STA-3274)", () => {
+  it("hands serveGuardedCall the container its scope step resolves over, and the served options to the call (STA-3274)", () => {
     const content = emitEncoreHttp(BILLING_IR)?.content ?? "";
     for (const line of [
-      "  servedCallOptions,",
       "  type ServedCallOptions,",
       "    call: ServedCallOptions | undefined,",
-      "      execute: async (input, actor, guarded, options) => {",
-      "        const served = call.raw === true ? options : await servedCallOptions(container, actor, guarded, options);",
-      "        return call.execute(container, input, actor, guarded, served);",
+      "      container,",
+      "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",
     ])
       expect(content).toContain(line);
+    // the scope step lives in serveGuardedCall, the one path, so the adapter never resolves a scope itself
+    expect(content).not.toContain("servedCallOptions(");
     expect(content).not.toContain("KeyCallOptions");
   });
 
@@ -121,11 +121,12 @@ describe("emitEncoreHttp in typed mode (STA-2934)", () => {
       expect(content).toContain(line);
   });
 
-  it("adds the served options to a typed call too, from the verified actor and the request (STA-3274)", () => {
+  it("hands serveTypedCall the container and passes its served options to the typed call (STA-3274)", () => {
     expect(content).toContain("    call: ServedCallOptions | undefined,\n  ) => Promise<unknown>;");
     expect(content).toContain(
-      "        call.execute(container, input, verified, request, await servedCallOptions(container, verified, request, undefined)),",
+      "      container,\n      execute: (verified, served) => call.execute(container, input, verified, request, served),",
     );
+    expect(content).not.toContain("servedCallOptions(");
   });
 
   it("answers a typed output with serveTypedCall's Cache-Control in its header field (ADR 0325 r22)", () => {

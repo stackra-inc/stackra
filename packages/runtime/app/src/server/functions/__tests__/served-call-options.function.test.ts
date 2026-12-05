@@ -7,118 +7,34 @@
  *          `scope_unresolved` refusal (403), never a call with no scope. The chain runs in a session over the caller's
  *          grants when the service has a database. An anonymous visitor, an API key and a service without the chain
  *          keep their options as they were.
- * Boundary: test only; the chain is the real `ChainScopeResolverDriver` of @stackra/scope over its memory tree, the
- *           grants a stand-in, the database a stand-in that records each session, and the container a map of the
- *           bindings each case needs. The memory tree has no row security, so it holds no root node (no caller here is
- *           granted one); row security itself is tested by `resolveRequestScope`'s own tests.
+ * Boundary: test only; the service is the shared scoped fixture (`scoped-service.fixture.ts`): the real
+ *           `ChainScopeResolverDriver` over a memory tree with no root node, stand-in grants and a database stand-in
+ *           that records each session. Row security itself is tested by `resolveRequestScope`'s own tests.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0327 (decision 7 and its amendment of 2026-12-05); ADR 0098;
  *                     security-tenancy-isolation-test (tenant B never reaches tenant A); STA-3274.
  */
 import { CallOriginKind } from "@stackra/actions/contracts";
-import { buildConfig } from "@stackra/config";
-import { Driver } from "@stackra/container";
-import type { Container } from "@stackra/container";
-import { ActorKind, Enum, Realm } from "@stackra/contracts";
+import { ActorKind, Enum } from "@stackra/contracts";
 import type { Actor, ScopeRef } from "@stackra/contracts";
-import { Database } from "@stackra/database";
 import { ErrorKind, isRefusal } from "@stackra/errors";
-import {
-  ChainScopeResolverDriver,
-  MemoryScopeTreeDriver,
-  ScopeConfig,
-  ScopeUnresolvedError,
-} from "@stackra/scope";
-import { GrantedScopes, ScopeResolver } from "@stackra/scope/contracts";
-import type { ScopeEntry } from "@stackra/scope/contracts";
+import { ScopeUnresolvedError } from "@stackra/scope";
 import { describe, expect, it } from "@stackra/testing";
 
+import {
+  A_USER,
+  ACME,
+  B_USER,
+  containerOf,
+  GLOBEX,
+  ONE_GRANT,
+  RecordingDatabase,
+  ROOT_PATH,
+  scopedContainer as serviceContainer,
+  TWO_GRANTS,
+} from "#server/__tests__/fixtures/scoped-service.fixture";
 import { servedCallOptions } from "#server/functions/served-call-options.function";
 import type { KeyCallOptions } from "#server/types/key-call-options.type";
-
-/** The root's path: not in this tree, as row security hides it from every caller not granted it. */
-const ROOT_PATH = "platform";
-const ACME: ScopeEntry = {
-  id: "scp_01j9z3k4m5n6p7q8r9s0t1v2wa",
-  path: "platform.acme",
-  level: "product",
-  name: "Acme",
-};
-const GLOBEX: ScopeEntry = {
-  id: "scp_01j9z3k4m5n6p7q8r9s0t1v2wb",
-  path: "platform.globex",
-  level: "product",
-  name: "Globex",
-};
-
-/** A tenant user of `id`, claiming `scopeId` when its token named one (as `actorOf` maps it). */
-const user = (id: string, scopeId?: ScopeRef["id"]): Actor => ({
-  kind: ActorKind.User,
-  id: `usr_01j9z3k4m5n6p7q8r9s0t1v2w${id}`,
-  realm: Realm.Staff,
-  ...(scopeId === undefined ? {} : { scopeId }),
-});
-
-const A_USER = user("1", ACME.id);
-const B_USER = user("2", GLOBEX.id);
-const ONE_GRANT = user("3");
-const TWO_GRANTS = user("4");
-
-/** Each caller's grants: A's and B's users in their own tenant, one user in A, one in both. */
-class GrantsByUserDriver extends Driver(GrantedScopes) {
-  async of(actor: Actor): Promise<readonly ScopeRef[]> {
-    if (actor.id === A_USER.id || actor.id === ONE_GRANT.id) return [ACME];
-    if (actor.id === B_USER.id) return [GLOBEX];
-    return actor.id === TWO_GRANTS.id ? [ACME, GLOBEX] : [];
-  }
-}
-
-/** A database that records the paths each scope session grants and runs the work inside it. */
-class RecordingDatabase extends Database {
-  readonly sessions: (readonly string[])[] = [];
-
-  em(): ReturnType<Database["em"]> {
-    throw new Error("the scope step opens sessions only");
-  }
-
-  transaction<T>(work: () => Promise<T>): Promise<T> {
-    return work();
-  }
-
-  async withScope<T>(scopes: ScopeRef | readonly ScopeRef[], work: () => Promise<T>): Promise<T> {
-    this.sessions.push(("path" in scopes ? [scopes] : scopes).map((scope) => scope.path));
-    return work();
-  }
-
-  async close(): Promise<void> {
-    await Promise.resolve();
-  }
-}
-
-/** A call's container holding `bindings` only. */
-function containerOf(bindings: ReadonlyMap<unknown, object>): Pick<Container, "get" | "has"> {
-  return {
-    has: (token: unknown) => bindings.has(token),
-    get: (token: unknown) => {
-      const bound = bindings.get(token);
-      if (bound === undefined) throw new Error("this case binds no such token");
-      return bound;
-    },
-  } as Pick<Container, "get" | "has">;
-}
-
-/** A service container with the chain, the grants and, unless left out, a recording database. */
-function serviceContainer(database: RecordingDatabase | undefined = new RecordingDatabase()) {
-  const tree = new MemoryScopeTreeDriver().seed([ACME, GLOBEX]);
-  const granted = new GrantsByUserDriver();
-  const chain = new ChainScopeResolverDriver(tree, granted, buildConfig(ScopeConfig));
-  const bindings = new Map<unknown, object>([
-    [ScopeResolver, chain],
-    [GrantedScopes, granted],
-  ]);
-  if (database !== undefined) bindings.set(Database, database);
-  return containerOf(bindings);
-}
 
 /** A served request, with an `X-Scope-Path` header when `header` is given. */
 const requestWith = (header?: string): Request =>

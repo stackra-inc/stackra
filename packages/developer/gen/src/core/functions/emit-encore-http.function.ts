@@ -5,9 +5,8 @@
  *          of every action, query and controller endpoint: Node's request becomes a Fetch `Request` with a streamed
  *          body (`nodeBodyStream`, never `Readable.toWeb`, which crashes on Encore's raw request, STA-2794),
  *          `serveGuardedCall` (`@stackra/app/server`) reads it under `HttpConfig.maxBodyBytes`, runs the guards
- *          over the exact bytes, authenticates through `CallAuthenticator` and runs the call (an action or a query
- *          with the options `servedCallOptions` adds: a signed-in caller's resolved scope, STA-3274; a raw
- *          controller with none), and the answer is written
+ *          over the exact bytes, authenticates through `CallAuthenticator`, resolves an action's or a query's signed-in
+ *          caller's scope over the call's `container` (STA-3274) and runs the call, and the answer is written
  *          to the `ServerResponse` (STA-2577), its body piped as it is produced, so a server-sent-events answer streams. It answers an `OPTIONS` preflight with 204
  *          and `corsHeaders(request, CorsConfig)`, and adds the same CORS headers to every other answer, with
  *          `Cache-Control: private, no-store` where `apiCacheControl` forces it (ADR 0325 rule 22), inside
@@ -18,8 +17,8 @@
  *          path and query, headers; a `Cookie` split by Encore is joined back with `; `) becomes a body-less Fetch
  *          `Request`, the actor is the app's auth data (`getAuthData()` of `~encore/auth`) through the configured
  *          `actor` function (or its own `actor` field), the path parameters win over the parsed input, and
- *          `serveTypedCall` runs the guards and the call inside `app.handlers.run`, the call with the options
- *          `servedCallOptions` adds; a refusal is thrown as Encore's `APIError` with the envelope as its details.
+ *          `serveTypedCall` runs the guards, the scope step over the call's `container` and the call inside
+ *          `app.handlers.run`; a refusal is thrown as Encore's `APIError` with the envelope as its details.
  * Boundary: pure; written only for a service that declares `@stackra/app` (the wiring then binds `CorsConfig` as
  *           `app.cors`). The adapter never decides an origin itself: `corsHeaders` echoes only an allowed one and
  *           `OriginGuard` refuses the request. `Vary: Origin` is appended to what the handler set, never replacing it.
@@ -83,7 +82,6 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "  corsHeaders,",
       "  HttpConfig,",
       "  nodeBodyStream,",
-      "  servedCallOptions,",
       "  type ServedCallOptions,",
       "  serveGuardedCall,",
       ...(typed === undefined ? [] : ["  serveTypedCall,"]),
@@ -177,12 +175,9 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "      guard: (guarded) => app.handlers.guard(guarded, container),",
       "      authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),",
       "      visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),",
-      "      // An action's or a query's signed-in caller gets its scope, resolved inside its grants, beside an API key's",
-      "      // options (STA-3274); a raw controller reads its own request and takes no scope.",
-      "      execute: async (input, actor, guarded, options) => {",
-      "        const served = call.raw === true ? options : await servedCallOptions(container, actor, guarded, options);",
-      "        return call.execute(container, input, actor, guarded, served);",
-      "      },",
+      "      // serveGuardedCall resolves an action's or a query's signed-in caller's scope over this container (STA-3274).",
+      "      container,",
+      "      execute: (input, actor, guarded, options) => call.execute(container, input, actor, guarded, options),",
       "    }),",
       "  );",
       "  for (const [name, value] of response.headers)",
