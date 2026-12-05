@@ -122,6 +122,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint .",
     "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.ts",
     "test:coverage": "vitest run --coverage",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
