@@ -11,9 +11,13 @@
  *           named here.
  *           Language and voice are the request's (from `VoicePack#voice`). Seconds are counted from the raw bytes
  *           (`audioSeconds`) and metered once, when the stream ends, is stopped or fails. Audio and text are passed
- *           through and never stored or logged.
+ *           through and never stored or logged. The session's server-built facts are enforced here, in the one metered
+ *           path: a minor's session is refused before any provider is resolved (nothing is sent or metered), zero
+ *           retention keeps only providers with `retainsAudio` false, and a region keeps only providers that declare
+ *           it (`servedRegion`).
  * Runtime: isomorphic
- * Governing contract: ADR 0376 (decisions 1, 2 and 7); R3-SO-11; R3-SO-10 (kiosk audio); RES-240; PUT-216.
+ * Governing contract: ADR 0376 (decisions 1, 2 and 7); R3-SO-11; R3-SO-10 (kiosk audio); RES-240; PUT-216; ADR 0538
+ *                     (decisions 26 and 27).
  */
 import { Service } from "@stackra/container";
 
@@ -23,6 +27,7 @@ import type { Speech } from "#contracts/voice/speech.type";
 import type { SpeechRequest } from "#contracts/voice/speech-request.type";
 import type { Transcript } from "#contracts/voice/transcript.type";
 import type { Connection } from "#core/bases/connection.base";
+import { CloudSpeechRefusedError } from "#core/errors/cloud-speech-refused.error";
 import type { ConnectionStore } from "#core/ports/connection-store.port";
 import { ProviderResolver } from "#core/services/provider-resolver.service";
 import { audioSeconds } from "#core/voice/audio-seconds.function";
@@ -70,14 +75,21 @@ export class SpeechService extends Service {
   /**
    * The speech Connection for the tenant's data region.
    *
-   * @throws NoProviderError when the region lists no provider the caller drives, or none keeps nothing when
-   *         `zeroRetention` asks for that.
+   * @throws CloudSpeechRefusedError when the session's facts say the person is handled as a minor.
+   * @throws NoProviderError when the region lists no provider the caller drives, none keeps nothing when
+   *         zero retention is asked for, or none declares the facts' region.
    */
   async connection(session: SpeechSession): Promise<Connection & Speech> {
+    // A minor's audio never reaches a cloud provider: refused here, in the one metered path, before resolving.
+    if (session.facts.minor) throw CloudSpeechRefusedError.create({ reason: "minor" });
+    const keepsNothing = session.zeroRetention === true || session.facts.zeroRetention;
+    const region = session.facts.region;
     return this.resolver.resolve<Speech>(
       SPEECH,
       session.drivers,
-      (speech) => session.zeroRetention !== true || !speech.retainsAudio,
+      (speech) =>
+        (!keepsNothing || !speech.retainsAudio) &&
+        (region === undefined || speech.servedRegion?.() === region),
       // With no region, only the tenant's own Connections are tried (the resolver's no-Market rule).
       this.regions.region(),
     );

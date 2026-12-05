@@ -30,6 +30,13 @@
       "class": "MalformedEdiError"
     },
     {
+      "code": "cloud_speech_refused",
+      "kind": "forbidden",
+      "category": "forbidden",
+      "module": "integrations",
+      "class": "CloudSpeechRefusedError"
+    },
+    {
       "code": "connection_ambiguous",
       "kind": "conflict",
       "category": "conflict",

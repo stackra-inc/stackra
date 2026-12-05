@@ -3,11 +3,12 @@
  * Purpose: `WorkersAiSpeechConnection`, one scope's Cloudflare account as a `Speech` driver: `listen` sends the clip as
  *          a WAV to Workers AI Whisper (`@cf/openai/whisper-large-v3-turbo`) and yields its words as one final
  *          transcript; `speak` is refused, since Workers AI offers no Arabic voice.
- * Boundary: server only: the token is a `@Secret`, sent as a bearer header, never in a URL or a log. The kit asks for
- *           nothing to be kept and holds the clip in memory for the request only, so `retainsAudio` is false; the
- *           provider is not recorded as zero retention (`VOICE_PROVIDER_TERMS`), so `withVoiceTerms` keeps calls that
- *           need it away. Run it through `SpeechService`, which meters `speech.seconds`. A provider error fails with
- *           its status only.
+ * Boundary: server only, run through `SpeechService`, which refuses a minor's session before resolving this driver and
+ *           meters `speech.seconds`. Every call goes through the managed client (`this.api`): the bearer token is a
+ *           `@Secret` the client adds, the egress allowlist holds the call to the Cloudflare API origin, and errors are
+ *           scrubbed. The kit asks for nothing to be kept and holds a clip in memory for the request only, up to
+ *           `VOICE_CLIP_LIMITS`, so `retainsAudio` is false. Workers AI promises no region (`servedRegion` is
+ *           `global`), so a session whose facts name a region never reaches it.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 26 and 27); ADR 0376 (decisions 1, 2 and 7); ADR 0308; STA-3329.
  */
@@ -15,14 +16,10 @@ import { Secret } from "@stackra/config";
 import type { Speech, SpeechRequest, Transcript } from "@stackra/integrations/contracts";
 import { ConnectedAccount, Connection } from "@stackra/integrations";
 
-import { VOICE_PROVIDER_TERMS } from "#core/constants/voice-provider-terms.constant";
+import { clipBytesOf } from "#core/functions/clip-bytes-of.function";
 import { collectAudio } from "#core/functions/collect-audio.function";
 import { wavOf } from "#core/functions/wav-of.function";
 import type { WorkersAiSpeechIntegration } from "#core/integrations/workers-ai-speech.integration";
-import type { VoiceProviderTerms } from "#core/types/voice-provider-terms.type";
-
-/** The Cloudflare API. */
-const API = "https://api.cloudflare.com/client/v4";
 
 /** The Whisper model the kit calls. */
 const WHISPER = "@cf/openai/whisper-large-v3-turbo";
@@ -45,7 +42,7 @@ export class WorkersAiSpeechConnection
 {
   /** The account's API token. */
   @Secret("WORKERS_AI_SPEECH_API_TOKEN")
-  apiToken!: string;
+  apiKey!: string;
 
   /** The Cloudflare account id. */
   accountId!: string;
@@ -55,11 +52,6 @@ export class WorkersAiSpeechConnection
     return false;
   }
 
-  /** Workers AI's recorded terms. */
-  voiceTerms(): VoiceProviderTerms {
-    return VOICE_PROVIDER_TERMS.workers_ai;
-  }
-
   /** Workers AI promises no region. */
   servedRegion(): string {
     return "global";
@@ -67,11 +59,9 @@ export class WorkersAiSpeechConnection
 
   /** Proves the token works and names it. */
   async check(): Promise<ConnectedAccount> {
-    const response = await fetch(`${API}/user/tokens/verify`, {
-      headers: { authorization: `Bearer ${this.apiToken}` },
-    });
-    if (!response.ok) throw new Error(`workers_ai_failed: ${response.status}`);
-    const token = (await response.json()) as { readonly result?: { readonly id?: string } };
+    const token = await this.api.get<{ readonly result?: { readonly id?: string } }>(
+      "/user/tokens/verify",
+    );
     return ConnectedAccount.create({ id: token.result?.id ?? this.accountId });
   }
 
@@ -84,21 +74,15 @@ export class WorkersAiSpeechConnection
     audio: AsyncIterable<Uint8Array>,
     request: SpeechRequest,
   ): AsyncIterable<Transcript> {
-    const clip = wavOf(await collectAudio(audio), request.format);
-    const response = await fetch(
-      `${API}/accounts/${encodeURIComponent(this.accountId)}/ai/run/${WHISPER}`,
+    const clip = wavOf(await collectAudio(audio, clipBytesOf(request.format)), request.format);
+    const heard = await this.api.post<{ readonly result?: { readonly text?: string } }>(
+      `/accounts/${encodeURIComponent(this.accountId)}/ai/run/${WHISPER}`,
       {
-        method: "POST",
-        headers: { authorization: `Bearer ${this.apiToken}`, "content-type": "application/json" },
-        body: JSON.stringify({
-          audio: base64Of(clip),
-          language: request.speech.language.split("-")[0] ?? request.speech.language,
-        }),
-        ...(request.signal === undefined ? {} : { signal: request.signal }),
+        audio: base64Of(clip),
+        language: request.speech.language.split("-")[0] ?? request.speech.language,
       },
+      request.signal === undefined ? {} : { signal: request.signal },
     );
-    if (!response.ok) throw new Error(`workers_ai_failed: ${response.status}`);
-    const heard = (await response.json()) as { readonly result?: { readonly text?: string } };
     yield { text: heard.result?.text ?? "", final: true, language: request.speech.language };
   }
 

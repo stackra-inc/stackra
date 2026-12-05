@@ -26,7 +26,7 @@
       "connection": "ElevenLabsSpeechConnection",
       "connectionFile": "src/core/connections/eleven-labs-speech.connection.ts",
       "egress": {
-        "origin": "https://api.elevenlabs.io"
+        "origin": "https://api.eu.residency.elevenlabs.io"
       }
     },
     {

@@ -42,19 +42,19 @@ node scripts/bakeoff.ts --audio ~/bakeoff-clips --drivers ~/bakeoff/drivers.ts -
 
 ## Cloud speech drivers
 
-`ElevenLabsSpeechConnection` (Scribe to recognise, Flash to speak) and `WorkersAiSpeechConnection` (Whisper to
-recognise; no Arabic voice, so `speak` is refused) are `Speech` connections for `@stackra/integrations`
-(ADR 0376). They run on the server only, through `SpeechService`, which picks the connection for the data region and
-meters `speech.seconds` on `VoiceMeter`; the customer's credits pay where the customer owns the connection.
+`ElevenLabsSpeechConnection` (Scribe to recognise, Flash to speak, in the EU) and `WorkersAiSpeechConnection` (Whisper
+to recognise; no Arabic voice, so `speak` is refused) are `Speech` connections for `@stackra/integrations`
+(ADR 0376). They run on the server only, through `SpeechService`, the one metered path.
 
-- No audio is kept: every kit driver has `retainsAudio: false`, ElevenLabs is always called in zero-retention mode
-  (`enable_logging=false`) and, for an EU connection, on its EU residency host; a clip is held in memory for its
-  request only, and nothing is logged.
-- Bind the server's facts with `withVoiceTerms(connection, () => facts)`: a minor never reaches a cloud provider, a
-  call that needs zero retention never reaches a provider without it, and a call stays in its region. The facts come
-  from the server (identity, the scope's retention rule, the residency region), never from the caller.
-- `VOICE_PROVIDER_TERMS` is the kit's reading of each provider's terms, as data: confirm it against your own contract
-  (ElevenLabs' zero retention needs an eligible plan) and edit it.
+- Build each session's facts on the server with `speechFactsOf({ minor, minors, region, zeroRetention })`: `minor` is
+  identity's answer for the actor (`undefined` when the age is unknown), `minors` the effective configuration's mode.
+  `SpeechService` refuses a minor's session (`CloudSpeechRefusedError`) before any provider is resolved, keeps zero
+  retention to providers with `retainsAudio` false, and a region to providers that declare it (`servedRegion`).
+- No audio is kept: every kit driver has `retainsAudio: false`; ElevenLabs is always called in zero-retention mode
+  (`enable_logging=false`) on its EU residency host, the only origin in its egress allowlist; a clip is held in memory
+  for its request only, up to `VOICE_CLIP_LIMITS` (two minutes), and nothing is logged.
+- `check` and synthesis go through the managed client; Scribe's multipart upload is the one direct `fetch`, to the
+  Integration's own EU origin.
 - The default provider for adults is chosen from the bake-off's numbers (ADR 0538 decision 5).
 
 ## Structure

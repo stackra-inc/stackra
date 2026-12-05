@@ -59,6 +59,7 @@ export { ConnectionAmbiguousError } from "#core/errors/connection-ambiguous.erro
 export { ConnectionCheckFailedError } from "#core/errors/connection-check-failed.error";
 export { InvalidSignatureError } from "#core/errors/invalid-signature.error";
 export { WebhookEventIdMissingError } from "#core/errors/webhook-event-id-missing.error";
+export { CloudSpeechRefusedError } from "#core/errors/cloud-speech-refused.error";
 export { NoProviderError } from "#core/errors/no-provider.error";
 export { ProviderRefusedError } from "#core/errors/provider-refused.error";
 export { ProviderUnavailableError } from "#core/errors/provider-unavailable.error";
@@ -115,8 +116,10 @@ export { handoverSteps } from "#core/voice/handover-steps.function";
 export { MemoryAudioDeviceDriver } from "#core/voice/memory-audio-device.driver";
 export { RegionMapProviderDefaultsDriver } from "#core/voice/region-map-provider-defaults.driver";
 export { SpeechService } from "#core/voice/speech.service";
+export { speechFactsOf } from "#core/voice/speech-facts-of.function";
 export { VOICE_METERS } from "#core/voice/voice-meters.constant";
 export { VoiceMeter } from "#core/voice/voice-meter.service";
 export { VoicePack } from "#core/voice/voice-pack.service";
+export type { SpeechFacts } from "#core/voice/speech-facts.type";
 export type { SpeechSession } from "#core/voice/speech-session.type";
 export type { VoiceUsage } from "#core/voice/voice-usage.type";

@@ -34,6 +34,7 @@ describe("@stackra/integrations", () => {
     expect(Object.keys(integrations).sort()).toEqual([
       "AuthType",
       "ClientConnectionHostDriver",
+      "CloudSpeechRefusedError",
       "ConnectedAccount",
       "Connection",
       "ConnectionAmbiguousError",
@@ -96,6 +97,7 @@ describe("@stackra/integrations", () => {
       "registerConnections",
       "requestToken",
       "resolvePlaceholders",
+      "speechFactsOf",
       "writeInterchange",
     ]);
     expect("managedClient" in integrations).toBe(false);

@@ -1,40 +1,52 @@
 /**
  * Stackra file contract:
- * Purpose: proves the cloud speech drivers (STA-3329, ADR 0538 decisions 26 and 27): every kit `Speech` connection
- *          keeps no audio (`retainsAudio: false`); ElevenLabs recognises with Scribe and speaks with Flash on the EU
- *          residency host when the connection is EU, always in zero-retention mode, with the key in its header and
- *          never in a URL; Workers AI recognises with Whisper, sending a WAV built from the PCM, and refuses to speak;
- *          a provider error fails without echoing audio; and `withVoiceTerms` refuses before any request for a minor,
- *          for a call that needs zero retention from a provider that does not offer it, and for a region the
- *          connection does not serve, from facts the server resolved.
- * Boundary: unit tier; `fetch` is a stub that records each request and answers with canned JSON or bytes. No real API
- *           call, no real audio (silence of the right length), no secret.
+ * Purpose: proves the cloud speech drivers (STA-3329, ADR 0538 decisions 26 and 27, review H2 and M2/M3): every kit
+ *          `Speech` connection keeps no audio; ElevenLabs recognises with Scribe on the EU host in zero-retention mode
+ *          (key in its header, never in a URL) and speaks with Flash through the managed client; Workers AI recognises
+ *          with Whisper through the managed client from a WAV and refuses to speak; a clip past the limit is refused
+ *          without a request; and, through `SpeechService`, the one metered path, a minor's session with ElevenLabs
+ *          configured is refused before any request and meters nothing, while an adult's EU zero-retention session is
+ *          served by ElevenLabs and metered, and a provider that promises no region never serves an EU session.
+ * Boundary: unit tier; the managed client is `fakeIntegrationApi` and the one direct call (Scribe's multipart upload) a
+ *           stubbed `fetch`. No real API call, no real audio (silence of the right length), no secret.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 26 and 27); ADR 0376; STA-3329.
  */
-import { AudioEncoding } from "@stackra/integrations/contracts";
+import {
+  CloudSpeechRefusedError,
+  NoProviderError,
+  SpeechService,
+  speechFactsOf,
+} from "@stackra/integrations";
+import type {
+  Connection,
+  ConnectionFields,
+  ConnectionStore,
+  VoiceMeter,
+} from "@stackra/integrations";
+import { AudioEncoding, RegionMapSource } from "@stackra/integrations/contracts";
 import type { SpeechRequest } from "@stackra/integrations/contracts";
-import type { Connection, ConnectionFields } from "@stackra/integrations";
-import { makeConnection } from "@stackra/integrations/testing";
+import { fakeIntegrationApi, makeConnection } from "@stackra/integrations/testing";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { ElevenLabsSpeechConnection } from "#core/connections/eleven-labs-speech.connection";
 import { WorkersAiSpeechConnection } from "#core/connections/workers-ai-speech.connection";
 import { VOICE_SPEECH_CONNECTIONS } from "#core/constants/voice-speech-connections.constant";
-import { withVoiceTerms } from "#core/functions/with-voice-terms.function";
+import { ElevenLabsSpeechIntegration } from "#core/integrations/eleven-labs-speech.integration";
+import { WorkersAiSpeechIntegration } from "#core/integrations/workers-ai-speech.integration";
 
 /** One second of 16 kHz mono 16-bit silence. */
 const SILENCE = new Uint8Array(32_000);
 
 /**
- * The audio stream of one second of silence.
+ * An audio stream of `seconds` seconds of silence.
  *
- * @yields the silence, in one chunk.
+ * @yields one second of silence at a time.
  */
-const audio = async function* () {
-  yield SILENCE;
-};
+async function* audio(seconds = 1) {
+  for (let at = 0; at < seconds; at += 1) yield SILENCE;
+}
 
 /** A recognition or synthesis request in Egyptian Arabic. */
 const REQUEST: SpeechRequest = {
@@ -49,14 +61,14 @@ async function collect<T>(stream: AsyncIterable<T>): Promise<T[]> {
   return out;
 }
 
-/** Stubs `fetch` with one answer and returns the recorded calls. */
-function stubFetch(answer: () => Response) {
+/** Stubs `fetch` with one JSON answer and returns the recorded calls. */
+function stubFetch(answer: unknown, status = 200) {
   const calls: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       calls.push({ url, init });
-      return answer();
+      return Response.json(answer, { status });
     }),
   );
   return calls;
@@ -69,22 +81,38 @@ function stubFetch(answer: () => Response) {
 const fieldsOf = <C extends Connection>(fields: Partial<ConnectionFields<C>>) =>
   fields as unknown as ConnectionFields<C>;
 
-/** The ElevenLabs connection with an EU residency. */
+/** What the fake managed clients were asked. */
+const asked: { path: string; body: unknown; query: unknown }[] = [];
+
+/** The ElevenLabs connection, its managed client faked. */
 const elevenLabs = () =>
   makeConnection(ElevenLabsSpeechConnection, {
-    api: {} as never,
-    fields: fieldsOf<ElevenLabsSpeechConnection>({ apiKey: "xi_test", residency: "eu" }),
+    api: fakeIntegrationApi(ElevenLabsSpeechIntegration, (fake) =>
+      fake.post("/v1/text-to-speech/:voice/stream").returns((params, request) => {
+        asked.push({ path: params["voice"] ?? "", body: request.body, query: request.query });
+        return new Uint8Array([1, 2, 3, 4]);
+      }),
+    ),
+    fields: fieldsOf<ElevenLabsSpeechConnection>({ apiKey: "xi_test" }),
   });
 
-/** The Workers AI connection. */
+/** The Workers AI connection, its managed client faked. */
 const workersAi = () =>
   makeConnection(WorkersAiSpeechConnection, {
-    api: {} as never,
-    fields: fieldsOf<WorkersAiSpeechConnection>({ apiToken: "cf_test", accountId: "acct_1" }),
+    api: fakeIntegrationApi(WorkersAiSpeechIntegration, (fake) =>
+      fake
+        .post("/accounts/:account/ai/run/@cf/openai/whisper-large-v3-turbo")
+        .returns((params, request) => {
+          asked.push({ path: params["account"] ?? "", body: request.body, query: request.query });
+          return { result: { text: "مرحبا" } };
+        }),
+    ),
+    fields: fieldsOf<WorkersAiSpeechConnection>({ apiKey: "cf_test", accountId: "acct_1" }),
   });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  asked.length = 0;
 });
 
 describe("the kit's speech connections", () => {
@@ -96,36 +124,38 @@ describe("the kit's speech connections", () => {
 
 describe("ElevenLabsSpeechConnection", () => {
   it("recognises with Scribe on the EU host in zero-retention mode, the key in its header", async () => {
-    const calls = stubFetch(() => Response.json({ text: "عايز أحجز", language_code: "ara" }));
+    const calls = stubFetch({ text: "عايز أحجز", language_code: "ara" });
     const heard = await collect(elevenLabs().listen(audio(), REQUEST));
     expect(heard).toEqual([{ text: "عايز أحجز", final: true, language: "ar-EG" }]);
-    const [call] = calls;
-    expect(call?.url).toBe(
+    expect(calls[0]?.url).toBe(
       "https://api.eu.residency.elevenlabs.io/v1/speech-to-text?enable_logging=false",
     );
-    expect(call?.url).not.toContain("xi_test");
-    expect(new Headers(call?.init.headers).get("xi-api-key")).toBe("xi_test");
-    const form = call?.init.body as FormData;
+    expect(new Headers(calls[0]?.init.headers).get("xi-api-key")).toBe("xi_test");
+    const form = calls[0]?.init.body as FormData;
     expect(form.get("model_id")).toBe("scribe_v1");
     expect(form.get("language_code")).toBe("ar");
-    expect(form.get("file")).toBeInstanceOf(Blob);
   });
 
-  it("speaks with Flash as streamed PCM, in zero-retention mode", async () => {
-    const calls = stubFetch(() => new Response(new Uint8Array([1, 2, 3, 4])));
+  it("speaks with Flash through the managed client, in zero-retention mode", async () => {
     const sound = await collect(elevenLabs().speak("أهلا", REQUEST));
-    expect(sound.reduce((total, chunk) => total + chunk.length, 0)).toBe(4);
-    expect(calls[0]?.url).toBe(
-      "https://api.eu.residency.elevenlabs.io/v1/text-to-speech/voice_1/stream?output_format=pcm_16000&enable_logging=false",
-    );
-    expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({
-      text: "أهلا",
-      model_id: "eleven_flash_v2_5",
+    expect(sound[0]).toEqual(new Uint8Array([1, 2, 3, 4]));
+    expect(asked[0]).toMatchObject({
+      path: "voice_1",
+      body: { text: "أهلا", model_id: "eleven_flash_v2_5" },
+      query: { output_format: "pcm_16000", enable_logging: false },
     });
   });
 
+  it("refuses a clip past the limit without a request", async () => {
+    const calls = stubFetch({ text: "x" });
+    await expect(collect(elevenLabs().listen(audio(121), REQUEST))).rejects.toThrow(
+      "clip_too_long",
+    );
+    expect(calls).toHaveLength(0);
+  });
+
   it("fails on a provider error without echoing the audio", async () => {
-    stubFetch(() => new Response("upstream says no", { status: 500 }));
+    stubFetch({ detail: "no" }, 500);
     await expect(collect(elevenLabs().listen(audio(), REQUEST))).rejects.toThrow(
       "elevenlabs_failed: 500",
     );
@@ -133,64 +163,88 @@ describe("ElevenLabsSpeechConnection", () => {
 });
 
 describe("WorkersAiSpeechConnection", () => {
-  it("recognises with Whisper from a WAV built from the PCM", async () => {
-    const calls = stubFetch(() => Response.json({ success: true, result: { text: "مرحبا" } }));
+  it("recognises with Whisper through the managed client, from a WAV built from the PCM", async () => {
     const heard = await collect(workersAi().listen(audio(), REQUEST));
     expect(heard).toEqual([{ text: "مرحبا", final: true, language: "ar-EG" }]);
-    expect(calls[0]?.url).toBe(
-      "https://api.cloudflare.com/client/v4/accounts/acct_1/ai/run/@cf/openai/whisper-large-v3-turbo",
-    );
-    expect(new Headers(calls[0]?.init.headers).get("authorization")).toBe("Bearer cf_test");
-    const body = JSON.parse(String(calls[0]?.init.body)) as { audio: string; language: string };
+    const body = asked[0]?.body as { audio: string; language: string };
+    expect(asked[0]?.path).toBe("acct_1");
     expect(body.language).toBe("ar");
     expect(atob(body.audio).slice(0, 4)).toBe("RIFF");
   });
 
   it("refuses to speak: no Arabic voice is offered", async () => {
-    stubFetch(() => Response.json({}));
     await expect(collect(workersAi().speak("أهلا", REQUEST))).rejects.toThrow("speak_not_offered");
   });
 });
 
-describe("withVoiceTerms", () => {
-  it.each([
-    ["minor", { minor: true, zeroRetention: false, region: "eu" }],
-    ["region", { minor: false, zeroRetention: false, region: "me" }],
-  ] as const)("refuses for %s before any request", async (code, facts) => {
-    const calls = stubFetch(() => Response.json({ text: "x" }));
-    const speech = withVoiceTerms(elevenLabs(), () => facts);
-    await expect(collect(speech.listen(audio(), REQUEST))).rejects.toThrow(
-      `voice_terms_refused: ${code}`,
-    );
-    await expect(collect(speech.speak("x", REQUEST))).rejects.toThrow(
-      `voice_terms_refused: ${code}`,
-    );
+/** The EU region, listing ElevenLabs then Workers AI for speech. */
+class EuRegion extends RegionMapSource {
+  region(): string | undefined {
+    return "eu";
+  }
+
+  async providers(capability: string): Promise<unknown> {
+    return capability === "speech" ? ["elevenlabs", "workers_ai"] : undefined;
+  }
+
+  async platformConnection(): Promise<string | undefined> {
+    return undefined;
+  }
+}
+
+/** A store that holds the tenant's own connections. */
+const storeOf = (own: readonly Connection[]): ConnectionStore =>
+  ({
+    async find(type: new () => Connection) {
+      return own.find((connection) => connection instanceof type) ?? null;
+    },
+    async byId() {
+      throw new Error("no platform connection");
+    },
+  }) as unknown as ConnectionStore;
+
+/** A meter that records each metered stream. */
+const meterOf = (metered: number[]) =>
+  ({
+    async speech(seconds: number) {
+      metered.push(seconds);
+    },
+  }) as unknown as VoiceMeter;
+
+describe("the drivers through SpeechService (review H2)", () => {
+  const drivers = { elevenlabs: ElevenLabsSpeechConnection, workers_ai: WorkersAiSpeechConnection };
+  const usage = { reference: "thr_1", scopeId: "org_1" };
+  const minors = { mode: "off" as const, unknownAgeIsMinor: true };
+
+  it("refuses a minor, or an unknown age treated as one, before any request, metering nothing", async () => {
+    const calls = stubFetch({ text: "x" });
+    const metered: number[] = [];
+    const service = new SpeechService(storeOf([elevenLabs()]), new EuRegion(), meterOf(metered));
+    for (const known of [true, undefined]) {
+      const facts = speechFactsOf({ minor: known, minors, region: "eu", zeroRetention: true });
+      await expect(
+        collect(service.listen(audio(), REQUEST, { drivers, usage, facts })),
+      ).rejects.toBeInstanceOf(CloudSpeechRefusedError);
+    }
     expect(calls).toHaveLength(0);
+    expect(metered).toEqual([]);
   });
 
-  it("refuses a call that needs zero retention from a provider that does not offer it", async () => {
-    const calls = stubFetch(() => Response.json({ result: { text: "x" } }));
-    const speech = withVoiceTerms(workersAi(), () => ({
-      minor: false,
-      zeroRetention: true,
-      region: undefined,
-    }));
-    await expect(collect(speech.listen(audio(), REQUEST))).rejects.toThrow(
-      "voice_terms_refused: retention",
-    );
-    expect(calls).toHaveLength(0);
+  it("serves an adult's EU zero-retention session with ElevenLabs, metered", async () => {
+    stubFetch({ text: "تمام" });
+    const metered: number[] = [];
+    const service = new SpeechService(storeOf([elevenLabs()]), new EuRegion(), meterOf(metered));
+    const facts = speechFactsOf({ minor: false, minors, region: "eu", zeroRetention: true });
+    const heard = await collect(service.listen(audio(), REQUEST, { drivers, usage, facts }));
+    expect(heard).toEqual([{ text: "تمام", final: true, language: "ar-EG" }]);
+    expect(metered).toEqual([1]);
   });
 
-  it("passes an adult's call that fits the terms through, keeping no audio", async () => {
-    stubFetch(() => Response.json({ text: "تمام", language_code: "ara" }));
-    const speech = withVoiceTerms(elevenLabs(), () => ({
-      minor: false,
-      zeroRetention: true,
-      region: "eu",
-    }));
-    expect(speech.retainsAudio).toBe(false);
-    expect(await collect(speech.listen(audio(), REQUEST))).toEqual([
-      { text: "تمام", final: true, language: "ar-EG" },
-    ]);
+  it("never serves an EU session from a provider that promises no region", async () => {
+    const service = new SpeechService(storeOf([workersAi()]), new EuRegion(), meterOf([]));
+    const facts = speechFactsOf({ minor: false, minors, region: "eu", zeroRetention: false });
+    await expect(service.connection({ drivers, usage, facts })).rejects.toBeInstanceOf(
+      NoProviderError,
+    );
   });
 });

@@ -26,6 +26,12 @@ export interface Speech {
    */
   readonly retainsAudio: boolean;
 
+  /**
+   * The data region the provider serves this connection from (`eu`), when it promises one. A session whose facts name
+   * a region reaches only a provider that declares that region.
+   */
+  readonly servedRegion?: () => string;
+
   /** Recognises `audio` (raw, in `request.format`) as it arrives, yielding interim and final transcripts. */
   listen: (audio: AsyncIterable<Uint8Array>, request: SpeechRequest) => AsyncIterable<Transcript>;
 
