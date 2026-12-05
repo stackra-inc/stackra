@@ -12,7 +12,11 @@ import type { RuleCondition } from "#contracts/types/rule-condition.type";
 import type { SortDescriptor } from "#contracts/types/sort-descriptor.type";
 import type { TamoFieldHint } from "#contracts/types/tamo-field-hint.type";
 
-/** The Tamo tasks: `input` is what a part sends, `output` what the AI module answers. */
+/**
+ * The Tamo tasks: `input` is what a part sends, `output` what the AI module answers.
+ *
+ * @deprecated Use `AiTasks`; `TamoTasks` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoTasks {
   /** A text action (a `TamoActionKind` or a contributed action's id) on the text; the new text. */
   readonly transform: {

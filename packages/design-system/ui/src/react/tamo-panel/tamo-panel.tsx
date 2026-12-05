@@ -35,7 +35,11 @@ interface Turn {
   readonly isFailed?: boolean | undefined;
 }
 
-/** The Ask Tamo panel. */
+/**
+ * The Ask Tamo panel.
+ *
+ * @deprecated Use `AiPanel`; `TamoPanel` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoPanel({ className }: TamoPanelProps): ReactElement | null {
   const t = useUiText();
   const { locale } = useLocale();

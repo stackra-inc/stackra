@@ -10,7 +10,7 @@
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 31 and 32); WCAG 2.2 SC 1.1.1, 2.1.1, 4.1.2; ADR 0060 (right to left).
  */
-import { Button, TamoMark } from "@stackra/ui/react";
+import { Button, AssistantMark } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
@@ -55,7 +55,7 @@ export function AssistantLauncher({
         .filter(Boolean)
         .join(" ")}
     >
-      <TamoMark size="sm" />
+      <AssistantMark size="sm" />
       {kind === "pill" ? <span>{name}</span> : null}
       {pending > 0 ? (
         <span

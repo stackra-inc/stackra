@@ -7,7 +7,11 @@
  */
 import type { TamoMenuContractProps } from "#contracts/types/tamo-menu-contract-props.type";
 
-/** Props of the web TamoMenu: the shared contract plus a class for its root. */
+/**
+ * Props of the web TamoMenu: the shared contract plus a class for its root.
+ *
+ * @deprecated Use `AiMenuProps`; `TamoMenuProps` stays for one minor (ADR 0538 decision 35).
+ */
 export type TamoMenuProps = TamoMenuContractProps & {
   /** Classes added to the root. */
   readonly className?: string | undefined;

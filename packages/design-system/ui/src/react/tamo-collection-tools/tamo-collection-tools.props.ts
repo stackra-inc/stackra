@@ -10,7 +10,11 @@ import type { CollectionItem } from "#contracts/types/collection-item.type";
 import type { DataGridChanges } from "#contracts/types/data-grid-changes.type";
 import type { DataGridValue } from "#contracts/types/data-grid-value.type";
 
-/** Props of the web TamoCollectionTools. */
+/**
+ * Props of the web TamoCollectionTools.
+ *
+ * @deprecated Use `AiCollectionToolsProps`; `TamoCollectionToolsProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoCollectionToolsProps<TItem extends CollectionItem = CollectionItem> {
   /** The engine Tamo filters, sorts, summarises and fills. */
   readonly collection: CollectionController<TItem>;

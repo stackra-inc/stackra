@@ -8,7 +8,11 @@
  */
 import type { TamoStatus } from "#contracts/enums/tamo-status.enum";
 
-/** Props shared by the web and native `TamoDraftReview`. */
+/**
+ * Props shared by the web and native `TamoDraftReview`.
+ *
+ * @deprecated Use `AiDraftReviewContractProps`; `TamoDraftReviewContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoDraftReviewContractProps {
   /** The text as it is now; empty for a first draft. */
   readonly before: string;

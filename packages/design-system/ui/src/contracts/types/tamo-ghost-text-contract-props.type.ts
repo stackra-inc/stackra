@@ -8,7 +8,11 @@
  */
 import type { ReactNode } from "react";
 
-/** Props shared by the web and native `TamoGhostText`. */
+/**
+ * Props shared by the web and native `TamoGhostText`.
+ *
+ * @deprecated Use `AiGhostTextContractProps`; `TamoGhostTextContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoGhostTextContractProps {
   /** The field the suggestion is drawn under. */
   readonly children: ReactNode;

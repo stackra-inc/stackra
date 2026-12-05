@@ -11,7 +11,7 @@
  * Governing contract: ADR 0538 (decisions 31, 32 and 44); ADR 0490 (decision 13); WCAG 2.2 SC 2.1.2, 2.4.3.
  */
 import { AssistantContext } from "@stackra/ai/hooks";
-import { Drawer, TamoMark } from "@stackra/ui/react";
+import { Drawer, AssistantMark } from "@stackra/ui/react";
 import { useContext, type ReactElement } from "react";
 
 import { AssistantComposer } from "#react/assistant-composer/assistant-composer";
@@ -41,7 +41,7 @@ export function AssistantPanel({
       <Drawer.Header>
         <Drawer.Title>
           <span className="inline-flex items-center gap-2" data-slot="assistant-panel-title">
-            <TamoMark size="md" />
+            <AssistantMark size="md" />
             {name}
           </span>
         </Drawer.Title>

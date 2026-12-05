@@ -44,7 +44,11 @@ function shimmerSeconds(): number {
   return Number.isFinite(ms) && ms > 0 ? (value.endsWith("ms") ? ms / 1000 : ms) : 1.6;
 }
 
-/** The Tamo action button. */
+/**
+ * The Tamo action button.
+ *
+ * @deprecated Use `AiButton`; `TamoButton` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoButton({
   label,
   isIconOnly = false,

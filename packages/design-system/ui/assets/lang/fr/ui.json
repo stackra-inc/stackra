@@ -1371,6 +1371,14 @@
     "cancel": "Annuler",
     "expires": "{minutes, plural, one {Expire dans # minute} other {Expire dans # minutes}}",
     "undoable": "Vous pourrez l'annuler ensuite.",
-    "not_undoable": "Cette action est définitive."
+    "not_undoable": "Cette action est définitive.",
+    "title": "Approbation requise",
+    "waiting": "En attente de votre approbation.",
+    "approve": "Approuver",
+    "deny": "Refuser",
+    "approved": "Approuvé",
+    "denied": "Refusé",
+    "expired": "Expiré",
+    "risk": "Risque {level}"
   }
 }

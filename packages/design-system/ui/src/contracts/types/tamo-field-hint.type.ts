@@ -8,7 +8,11 @@
  */
 import type { RuleFieldType } from "#contracts/enums/rule-field-type.enum";
 
-/** One column or field, as Tamo is told about it. */
+/**
+ * One column or field, as Tamo is told about it.
+ *
+ * @deprecated Use `AiFieldHint`; `TamoFieldHint` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoFieldHint {
   /** The column id or the field name. */
   readonly id: string;

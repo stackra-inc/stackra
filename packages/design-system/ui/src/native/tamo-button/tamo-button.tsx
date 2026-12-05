@@ -38,7 +38,11 @@ const ICON_BOX = { sm: "size-7", md: "size-8", lg: "size-10" } as const;
 /** The gradient runs from the start edge to the end edge. */
 const ACROSS = { start: { x: 0, y: 0.5 }, end: { x: 1, y: 0.5 } } as const;
 
-/** The Tamo action button. */
+/**
+ * The Tamo action button.
+ *
+ * @deprecated Use `AiButton`; `TamoButton` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoButton({
   label,
   isIconOnly = false,

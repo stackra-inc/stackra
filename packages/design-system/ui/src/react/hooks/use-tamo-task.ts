@@ -28,7 +28,11 @@ interface TamoTask<T> {
   readonly reset: () => void;
 }
 
-/** The state of one Tamo task. */
+/**
+ * The state of one Tamo task.
+ *
+ * @deprecated Use `useAiTask`; `useTamoTask` stays for one minor (ADR 0538 decision 35).
+ */
 export function useTamoTask<T>(): TamoTask<T> {
   const [state, setState] = useState<{ status: TamoStatus; result?: T; error?: unknown }>({
     status: "idle",

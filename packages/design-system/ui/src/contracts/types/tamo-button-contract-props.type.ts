@@ -9,7 +9,11 @@
 import type { Size } from "#contracts/enums/size.enum";
 import type { TamoStatus } from "#contracts/enums/tamo-status.enum";
 
-/** Props shared by the web and native `TamoButton`. */
+/**
+ * Props shared by the web and native `TamoButton`.
+ *
+ * @deprecated Use `AiButtonContractProps`; `TamoButtonContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoButtonContractProps {
   /** The words, and the name when icon-only. Defaults to "Ask Tamo". */
   readonly label?: string | undefined;

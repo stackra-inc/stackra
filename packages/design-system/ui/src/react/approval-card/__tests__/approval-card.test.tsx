@@ -4,7 +4,8 @@
  *          denied or expired, and disables both buttons while the answer is being sent; asks for a change with a note
  *          (offered only with `onChange`, sent trimmed, refused while empty, cancelled without a call); shows the
  *          minutes left before `expiresAt` and the expired state with no button once it has passed; says whether the
- *          write can be undone; lists what will happen; and keeps the note field and values in their own direction
+ *          write can be undone; lists what will happen; is titled with neutral words by default (no product name);
+ *          and keeps the note field and values in their own direction
  *          right to left.
  * Boundary: jsdom with real HeroUI and React Aria; no run is answered, the callbacks are spies.
  * Runtime: browser
@@ -138,6 +139,14 @@ describe("ApprovalCard (web)", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.getByText("Expired")).toBeTruthy();
     expect(screen.getByRole("region").getAttribute("data-status")).toBe("expired");
+  });
+
+  it("is titled with neutral words by default, with no product name", () => {
+    render(
+      <ApprovalCard fields={FIELDS} status="requested" onApprove={vi.fn()} onDeny={vi.fn()} />,
+    );
+    expect(screen.getByRole("region", { name: "Approval needed" })).toBeTruthy();
+    expect(screen.queryByText(/Tamo/)).toBeNull();
   });
 
   it("lists what will happen, each line in its own direction", () => {

@@ -15,7 +15,11 @@ import { TamoMark } from "#native/tamo-mark/tamo-mark";
 import { Text } from "#native/text/text";
 import type { TamoMarkerProps } from "#native/tamo-marker/tamo-marker.props";
 
-/** The AI-made marker. */
+/**
+ * The AI-made marker.
+ *
+ * @deprecated Use `AiMarker`; `TamoMarker` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoMarker({
   needsReview = false,
   label,

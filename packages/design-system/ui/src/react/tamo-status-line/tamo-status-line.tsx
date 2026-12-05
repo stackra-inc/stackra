@@ -19,7 +19,11 @@ import type { TamoStatusLineProps } from "#react/tamo-status-line/tamo-status-li
 /** K: the Tamo words. */
 const K = TAMO_KEYS.ui.tamo;
 
-/** Tamo's working and error line. */
+/**
+ * Tamo's working and error line.
+ *
+ * @deprecated Use `AiStatusLine`; `TamoStatusLine` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoStatusLine({
   status,
   onStop,

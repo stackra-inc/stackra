@@ -11,7 +11,11 @@ import type { TamoActionKind } from "#contracts/enums/tamo-action-kind.enum";
 import type { TamoStatus } from "#contracts/enums/tamo-status.enum";
 import type { TamoActionItem } from "#contracts/types/tamo-action-item.type";
 
-/** Props shared by the web and native `TamoMenu`. */
+/**
+ * Props shared by the web and native `TamoMenu`.
+ *
+ * @deprecated Use `AiMenuContractProps`; `TamoMenuContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoMenuContractProps {
   /** Called with the chosen action: a `TamoActionKind`, `continue`, `draft` or a contributed action's id. */
   readonly onAction: (action: string) => void;

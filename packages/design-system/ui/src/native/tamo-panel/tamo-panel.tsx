@@ -35,7 +35,11 @@ interface Turn {
   readonly failed?: boolean | undefined;
 }
 
-/** The Ask Tamo panel. Draws nothing without the AI module or with Tamo off for the screen. */
+/**
+ * The Ask Tamo panel. Draws nothing without the AI module or with Tamo off for the screen.
+ *
+ * @deprecated Use `AiPanel`; `TamoPanel` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoPanel({ className }: TamoPanelProps): ReactElement | null {
   const t = useUiText();
   const { locale } = useDesignSystem();

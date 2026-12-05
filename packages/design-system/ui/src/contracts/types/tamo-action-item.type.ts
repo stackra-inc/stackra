@@ -6,7 +6,11 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0507 (Ask Tamo: AI slots in the design system).
  */
-/** A contributed Tamo action. */
+/**
+ * A contributed Tamo action.
+ *
+ * @deprecated Use `AiActionItem`; `TamoActionItem` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoActionItem {
   /** The action's key, passed as `action` to the `transform` task. */
   readonly id: string;

@@ -9,5 +9,9 @@
  */
 import { createContext } from "react";
 
-/** The field names awaiting the person's check. */
+/**
+ * The field names awaiting the person's check.
+ *
+ * @deprecated Use `AiReviewContext`; `TamoReviewContext` stays for one minor (ADR 0538 decision 35).
+ */
 export const TamoReviewContext = createContext<ReadonlySet<string>>(new Set());

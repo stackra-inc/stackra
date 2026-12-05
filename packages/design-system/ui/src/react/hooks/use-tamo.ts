@@ -18,6 +18,8 @@ import { TamoContext } from "#react/hooks/tamo-context";
  *
  * @example
  * const tamo = useTamo({ field: name }, ai !== false);
+ *
+ * @deprecated Use `useAiSlot`; `useTamo` stays for one minor (ADR 0538 decision 35).
  */
 export function useTamo(scope: TamoScope = {}, isWanted = true): TamoSlot | null {
   const slot = useContext(TamoContext);

@@ -17,7 +17,11 @@ import type { TamoGhostTextProps } from "#react/tamo-ghost-text/tamo-ghost-text.
 /** K: the Tamo words. */
 const K = TAMO_KEYS.ui.tamo;
 
-/** Tamo's suggestion under a field. */
+/**
+ * Tamo's suggestion under a field.
+ *
+ * @deprecated Use `AiGhostText`; `TamoGhostText` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoGhostText({
   children,
   value,

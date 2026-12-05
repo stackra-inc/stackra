@@ -7,7 +7,11 @@
  */
 import type { TamoAskBoxContractProps } from "#contracts/types/tamo-ask-box-contract-props.type";
 
-/** Props of the native TamoAskBox: the shared contract plus a class for its root. */
+/**
+ * Props of the native TamoAskBox: the shared contract plus a class for its root.
+ *
+ * @deprecated Use `AiAskBoxProps`; `TamoAskBoxProps` stays for one minor (ADR 0538 decision 35).
+ */
 export type TamoAskBoxProps<TProposal> = TamoAskBoxContractProps<TProposal> & {
   /** Classes added to the root. */
   readonly className?: string | undefined;

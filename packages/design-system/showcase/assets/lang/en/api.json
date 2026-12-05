@@ -200,7 +200,7 @@
         "reason": "Why the call was denied, shown under a denied status.",
         "risk": "A short risk level, for example \"L3\"; left out, no risk is shown.",
         "status": "Where the approval stands: only `requested` shows Approve and Deny.",
-        "title": "What will run, for example the action's label; defaults to \"Tamo wants to run this\".",
+        "title": "What will run, for example the action's label; defaults to the catalogue's neutral \"Approval needed\".",
         "undoable": "True when the write can be undone afterwards, false when it cannot; left out, nothing is said."
       }
     },

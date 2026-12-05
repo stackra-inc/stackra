@@ -15,7 +15,11 @@ import { useUiText } from "#react/hooks/use-ui-text";
 import { TamoButton } from "#native/tamo-button/tamo-button";
 import type { TamoLauncherProps } from "#native/tamo-launcher/tamo-launcher.props";
 
-/** The Ask Tamo launcher. */
+/**
+ * The Ask Tamo launcher.
+ *
+ * @deprecated Use `AiLauncher`; `TamoLauncher` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoLauncher({
   // Accepted for one API with web; a touch screen has no shortcut to show.
   shortcut: _shortcut,

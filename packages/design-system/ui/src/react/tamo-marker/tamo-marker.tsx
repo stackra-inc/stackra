@@ -14,7 +14,11 @@ import { useUiText } from "#react/hooks/use-ui-text";
 import { TamoMark } from "#react/tamo-mark/tamo-mark";
 import type { TamoMarkerProps } from "#react/tamo-marker/tamo-marker.props";
 
-/** The AI-made marker. */
+/**
+ * The AI-made marker.
+ *
+ * @deprecated Use `AiMarker`; `TamoMarker` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoMarker({
   needsReview = false,
   label,

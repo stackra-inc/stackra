@@ -1371,6 +1371,14 @@
     "cancel": "Cancelar",
     "expires": "{minutes, plural, one {Caduca en # minuto} other {Caduca en # minutos}}",
     "undoable": "Podrás deshacerlo después.",
-    "not_undoable": "Esto no se puede deshacer."
+    "not_undoable": "Esto no se puede deshacer.",
+    "title": "Se necesita aprobación",
+    "waiting": "Esperando tu aprobación.",
+    "approve": "Aprobar",
+    "deny": "Rechazar",
+    "approved": "Aprobado",
+    "denied": "Rechazado",
+    "expired": "Caducado",
+    "risk": "Riesgo {level}"
   }
 }

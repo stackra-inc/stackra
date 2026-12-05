@@ -23,7 +23,11 @@ import type { TamoDraftReviewProps } from "#react/tamo-draft-review/tamo-draft-r
 /** K: the Tamo words. */
 const K = TAMO_KEYS.ui.tamo;
 
-/** Tamo's draft beside the text it would replace. */
+/**
+ * Tamo's draft beside the text it would replace.
+ *
+ * @deprecated Use `AiDraftReview`; `TamoDraftReview` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoDraftReview({
   before,
   after,

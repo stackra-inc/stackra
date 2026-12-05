@@ -7,7 +7,11 @@
  */
 import type { TamoMarkContractProps } from "#contracts/types/tamo-mark-contract-props.type";
 
-/** Props of the native TamoMark: the shared contract plus a class for its root. */
+/**
+ * Props of the native TamoMark: the shared contract plus a class for its root.
+ *
+ * @deprecated Use `AssistantMarkProps`; `TamoMarkProps` stays for one minor (ADR 0538 decision 35).
+ */
 export type TamoMarkProps = TamoMarkContractProps & {
   /** Classes added to the root. */
   readonly className?: string | undefined;

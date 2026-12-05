@@ -13,7 +13,7 @@
  * Governing contract: ADR 0538 (decisions 15, 31 and 32, amendment of 2026-12-05); WCAG 2.2 SC 1.3.1, 4.1.3.
  */
 import { useAssistant } from "@stackra/ai/hooks";
-import { ChatMessage, MessageScroller, PromptSuggestions, TamoMark } from "@stackra/ui/react";
+import { ChatMessage, MessageScroller, PromptSuggestions, AssistantMark } from "@stackra/ui/react";
 import { useContext, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
@@ -62,7 +62,7 @@ export function AssistantThread({ className }: AssistantThreadProps): ReactEleme
   const last = messages.at(-1);
   // The answer has been asked for and nothing has streamed yet: a "Thinking…" stand-in holds its place.
   const isWaiting = status === "submitted" && last?.role === "user";
-  const avatar = <TamoMark size="md" />;
+  const avatar = <AssistantMark size="md" />;
   return (
     <AssistantHostContext.Provider value={verbs}>
       <div data-slot="assistant-thread" className={root}>

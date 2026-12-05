@@ -1371,6 +1371,14 @@
     "cancel": "Abbrechen",
     "expires": "{minutes, plural, one {Läuft in # Minute ab} other {Läuft in # Minuten ab}}",
     "undoable": "Sie können das später rückgängig machen.",
-    "not_undoable": "Das lässt sich nicht rückgängig machen."
+    "not_undoable": "Das lässt sich nicht rückgängig machen.",
+    "title": "Freigabe nötig",
+    "waiting": "Wartet auf Ihre Freigabe.",
+    "approve": "Freigeben",
+    "deny": "Ablehnen",
+    "approved": "Freigegeben",
+    "denied": "Abgelehnt",
+    "expired": "Abgelaufen",
+    "risk": "Risiko {level}"
   }
 }

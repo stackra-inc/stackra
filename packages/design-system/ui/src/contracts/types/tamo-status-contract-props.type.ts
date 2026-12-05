@@ -8,7 +8,11 @@
  */
 import type { TamoStatus } from "#contracts/enums/tamo-status.enum";
 
-/** Props shared by the web and native `TamoStatusLine`. */
+/**
+ * Props shared by the web and native `TamoStatusLine`.
+ *
+ * @deprecated Use `AiStatusContractProps`; `TamoStatusContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoStatusContractProps {
   /** The task's state. */
   readonly status: TamoStatus;

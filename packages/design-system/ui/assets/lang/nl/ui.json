@@ -1371,6 +1371,14 @@
     "cancel": "Annuleren",
     "expires": "{minutes, plural, one {Verloopt over # minuut} other {Verloopt over # minuten}}",
     "undoable": "Je kunt dit achteraf ongedaan maken.",
-    "not_undoable": "Dit kan niet ongedaan worden gemaakt."
+    "not_undoable": "Dit kan niet ongedaan worden gemaakt.",
+    "title": "Goedkeuring nodig",
+    "waiting": "Wacht op je goedkeuring.",
+    "approve": "Goedkeuren",
+    "deny": "Weigeren",
+    "approved": "Goedgekeurd",
+    "denied": "Geweigerd",
+    "expired": "Verlopen",
+    "risk": "Risico {level}"
   }
 }

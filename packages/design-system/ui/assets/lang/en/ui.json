@@ -1371,6 +1371,14 @@
     "cancel": "Cancel",
     "expires": "{minutes, plural, one {Expires in # minute} other {Expires in # minutes}}",
     "undoable": "You can undo this afterwards.",
-    "not_undoable": "This can't be undone."
+    "not_undoable": "This can't be undone.",
+    "title": "Approval needed",
+    "waiting": "Waiting for your approval.",
+    "approve": "Approve",
+    "deny": "Deny",
+    "approved": "Approved",
+    "denied": "Denied",
+    "expired": "Expired",
+    "risk": "Risk {level}"
   }
 }

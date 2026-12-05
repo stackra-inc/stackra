@@ -8,7 +8,11 @@
  */
 import type { ReactNode } from "react";
 
-/** Props shared by the web and native `TamoAskBox`. */
+/**
+ * Props shared by the web and native `TamoAskBox`.
+ *
+ * @deprecated Use `AiAskBoxContractProps`; `TamoAskBoxContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoAskBoxContractProps<TProposal> {
   /** Sends the words; resolves with the proposal, or `null` when there is nothing to propose. */
   readonly onAsk: (text: string, signal: AbortSignal) => Promise<TProposal | null>;

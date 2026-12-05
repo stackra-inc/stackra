@@ -17,7 +17,7 @@ import type { ApprovalCardField } from "#contracts/types/approval-card-field.typ
 
 /** Props shared by the web and native `ApprovalCard`. */
 export interface ApprovalCardContractProps {
-  /** What will run, for example the action's label; defaults to "Tamo wants to run this". */
+  /** What will run, for example the action's label; defaults to the catalogue's neutral "Approval needed". */
   readonly title?: string | undefined;
   /** The call's input, in order. */
   readonly fields: readonly ApprovalCardField[];

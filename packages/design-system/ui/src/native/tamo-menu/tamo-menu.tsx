@@ -27,7 +27,11 @@ const NONE: readonly never[] = [];
 const IMPROVE = new Set<string>(["rewrite", "shorten", "expand", "fix_grammar"]);
 const TONE = new Set<string>(["formal", "friendly"]);
 
-/** Tamo's action menu on a text. */
+/**
+ * Tamo's action menu on a text.
+ *
+ * @deprecated Use `AiMenu`; `TamoMenu` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoMenu({
   onAction,
   kinds = TamoActionKind,

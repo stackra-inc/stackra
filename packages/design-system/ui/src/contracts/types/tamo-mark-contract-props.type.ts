@@ -8,7 +8,11 @@
 import type { Size } from "#contracts/enums/size.enum";
 import type { TamoStatus } from "#contracts/enums/tamo-status.enum";
 
-/** Props shared by the web and native `TamoMark`. */
+/**
+ * Props shared by the web and native `TamoMark`.
+ *
+ * @deprecated Use `AssistantMarkContractProps`; `TamoMarkContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoMarkContractProps {
   /** The mark's spoken name; left out, the mark is hidden from assistive technology. */
   readonly label?: string | undefined;

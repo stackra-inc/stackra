@@ -7,7 +7,11 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0507 (Ask Tamo: AI slots in the design system); ADR 0508 (shortcuts).
  */
-/** Props shared by the web and native `TamoLauncher`. */
+/**
+ * Props shared by the web and native `TamoLauncher`.
+ *
+ * @deprecated Use `AiLauncherContractProps`; `TamoLauncherContractProps` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoLauncherContractProps {
   /** The launcher's shortcut, as `Mod+J` (Cmd on Apple, Ctrl elsewhere); bound on web. Defaults to `Mod+J`. */
   readonly shortcut?: string | undefined;

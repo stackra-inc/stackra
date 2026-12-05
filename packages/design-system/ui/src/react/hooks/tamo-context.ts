@@ -10,5 +10,9 @@ import { createContext } from "react";
 
 import type { TamoSlot } from "#contracts/types/tamo-slot.type";
 
-/** The Tamo slot of the tree, or `null` with no AI module. */
+/**
+ * The Tamo slot of the tree, or `null` with no AI module.
+ *
+ * @deprecated Use `AiSlotContext`; `TamoContext` stays for one minor (ADR 0538 decision 35).
+ */
 export const TamoContext = createContext<TamoSlot | null>(null);

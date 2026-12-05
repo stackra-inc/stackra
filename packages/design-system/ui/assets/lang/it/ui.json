@@ -1371,6 +1371,14 @@
     "cancel": "Annulla",
     "expires": "{minutes, plural, one {Scade tra # minuto} other {Scade tra # minuti}}",
     "undoable": "Potrai annullarlo in seguito.",
-    "not_undoable": "Questa azione non si può annullare."
+    "not_undoable": "Questa azione non si può annullare.",
+    "title": "Serve un'approvazione",
+    "waiting": "In attesa della tua approvazione.",
+    "approve": "Approva",
+    "deny": "Rifiuta",
+    "approved": "Approvato",
+    "denied": "Rifiutato",
+    "expired": "Scaduto",
+    "risk": "Rischio {level}"
   }
 }

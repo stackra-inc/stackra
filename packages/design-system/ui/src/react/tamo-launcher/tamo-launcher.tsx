@@ -25,7 +25,11 @@ function shortcutText(shortcut: string): string {
   return isApple ? shortcut.replace(/Mod\+/u, "⌘") : shortcut.replace(/Mod/u, "Ctrl");
 }
 
-/** The Ask Tamo launcher. */
+/**
+ * The Ask Tamo launcher.
+ *
+ * @deprecated Use `AiLauncher`; `TamoLauncher` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoLauncher({
   shortcut = "Mod+J",
   label,

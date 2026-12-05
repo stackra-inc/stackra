@@ -24,7 +24,11 @@ import type { TamoAskBoxProps } from "#native/tamo-ask-box/tamo-ask-box.props";
 /** K: the Tamo words. */
 const K = TAMO_KEYS.ui.tamo;
 
-/** Ask Tamo in words; review its proposal. */
+/**
+ * Ask Tamo in words; review its proposal.
+ *
+ * @deprecated Use `AiAskBox`; `TamoAskBox` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoAskBox<TProposal>({
   onAsk,
   renderProposal,

@@ -9,7 +9,11 @@ import type { PressableProps } from "react-native";
 
 import type { TamoButtonContractProps } from "#contracts/types/tamo-button-contract-props.type";
 
-/** Props of the native TamoButton: the shared contract plus the Pressable's props (a Menu trigger's `asChild`). */
+/**
+ * Props of the native TamoButton: the shared contract plus the Pressable's props (a Menu trigger's `asChild`).
+ *
+ * @deprecated Use `AiButtonProps`; `TamoButtonProps` stays for one minor (ADR 0538 decision 35).
+ */
 export type TamoButtonProps = TamoButtonContractProps &
   Omit<PressableProps, keyof TamoButtonContractProps | "children" | "disabled" | "style"> & {
     /** Classes added to the root. */

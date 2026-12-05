@@ -36,7 +36,11 @@ const THINK = {
 /** The mark's side in pixels by size. */
 const PX = { sm: 16, md: 20, lg: 28 } as const;
 
-/** Draws Tamo's mark, whose eyes scan while Tamo works and go flat on an error. */
+/**
+ * Draws Tamo's mark, whose eyes scan while Tamo works and go flat on an error.
+ *
+ * @deprecated Use `AssistantMark`; `TamoMark` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoMark({
   label,
   status = "idle",

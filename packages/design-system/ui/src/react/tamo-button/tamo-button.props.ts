@@ -10,7 +10,11 @@ import type { ButtonProps as AriaButtonProps } from "react-aria-components";
 
 import type { TamoButtonContractProps } from "#contracts/types/tamo-button-contract-props.type";
 
-/** Props of the web TamoButton: the shared contract plus React Aria's button props (a menu or popover trigger's). */
+/**
+ * Props of the web TamoButton: the shared contract plus React Aria's button props (a menu or popover trigger's).
+ *
+ * @deprecated Use `AiButtonProps`; `TamoButtonProps` stays for one minor (ADR 0538 decision 35).
+ */
 export type TamoButtonProps = TamoButtonContractProps &
   Omit<AriaButtonProps, keyof TamoButtonContractProps | "children" | "className" | "style"> & {
     /** Classes added to the root. */

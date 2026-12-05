@@ -34,7 +34,11 @@ import type { TamoCollectionToolsProps } from "#react/tamo-collection-tools/tamo
 /** K: the Tamo words. */
 const K = TAMO_KEYS.ui.tamo;
 
-/** Tamo's tools on a collection. */
+/**
+ * Tamo's tools on a collection.
+ *
+ * @deprecated Use `AiCollectionTools`; `TamoCollectionTools` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoCollectionTools<TItem extends CollectionItem = CollectionItem>({
   collection,
   label,

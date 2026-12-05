@@ -7,7 +7,11 @@
  */
 import type { TamoMarkerContractProps } from "#contracts/types/tamo-marker-contract-props.type";
 
-/** Props of the web TamoMarker: the shared contract plus a class for its root. */
+/**
+ * Props of the web TamoMarker: the shared contract plus a class for its root.
+ *
+ * @deprecated Use `AiMarkerProps`; `TamoMarkerProps` stays for one minor (ADR 0538 decision 35).
+ */
 export type TamoMarkerProps = TamoMarkerContractProps & {
   /** Classes added to the root. */
   readonly className?: string | undefined;

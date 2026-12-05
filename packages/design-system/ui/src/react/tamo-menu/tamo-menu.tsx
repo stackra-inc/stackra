@@ -31,7 +31,11 @@ const TONE = new Set<string>(["formal", "friendly"]);
 /** No contributed actions, one array for every render. */
 const NO_ACTIONS: readonly TamoActionItem[] = [];
 
-/** Tamo's action menu on a text. */
+/**
+ * Tamo's action menu on a text.
+ *
+ * @deprecated Use `AiMenu`; `TamoMenu` stays for one minor (ADR 0538 decision 35).
+ */
 export function TamoMenu({
   onAction,
   kinds = TamoActionKind,

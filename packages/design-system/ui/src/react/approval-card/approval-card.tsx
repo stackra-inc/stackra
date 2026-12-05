@@ -16,20 +16,16 @@ import { cn } from "@heroui/react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 
 import { AI_KIT_KEYS } from "#core/constants/ai-kit-keys.constant";
-import { TAMO_KEYS } from "#core/constants/tamo-keys.constant";
 import type { ApprovalCardProps } from "#react/approval-card/approval-card.props";
 import { Button } from "#react/button/button";
 import { Chip } from "#react/chip/chip";
 import { useClock } from "#react/hooks/use-clock";
 import { useUiText } from "#react/hooks/use-ui-text";
 import { PropertyList } from "#react/property-list/property-list";
-import { TamoMark } from "#react/tamo-mark/tamo-mark";
+import { AssistantMark } from "#react/tamo-mark/assistant-mark";
 import { TextArea } from "#react/text-area/text-area";
 
-/** K: the Tamo words. */
-const K = TAMO_KEYS.ui.tamo;
-
-/** A: the approval card's own neutral words (change, expiry, undo). */
+/** A: the approval card's own neutral words, with no product name in them (ADR 0538 decision 3). */
 const A = AI_KIT_KEYS.ui.approval_card;
 
 /** The longest change note the wire takes (ADR 0538 decision 23). */
@@ -40,9 +36,9 @@ const NO_LINES: readonly string[] = Object.freeze([]);
 
 /** The status line's word for each answered state. */
 const STATUS_KEY = Object.freeze({
-  approved: K.approved,
-  denied: K.denied,
-  expired: K.expired,
+  approved: A.approved,
+  denied: A.denied,
+  expired: A.expired,
 } as const);
 
 /** A tool call Tamo wants to run, for the person to approve or deny. */
@@ -62,7 +58,7 @@ export function ApprovalCard({
   className,
 }: ApprovalCardProps): ReactElement {
   const t = useUiText();
-  const heading = title ?? t(K.approval_title);
+  const heading = title ?? t(A.title);
   const [note, setNote] = useState<string | null>(null);
   const changeRef = useRef<HTMLDivElement>(null);
   // The time left before `expiresAt`, ticking while the approval waits (the shared countdown clock).
@@ -98,11 +94,11 @@ export function ApprovalCard({
       }
     >
       <header className="flex items-center gap-2 text-sm font-medium">
-        <TamoMark size="sm" />
+        <AssistantMark size="sm" />
         <span className="min-w-0 flex-1">{heading}</span>
         {risk === undefined ? null : (
           <Chip size="sm" tone="warning">
-            {t(K.risk, { level: risk })}
+            {t(A.risk, { level: risk })}
           </Chip>
         )}
       </header>
@@ -132,7 +128,7 @@ export function ApprovalCard({
       {waiting ? (
         <>
           <p className="m-0 text-sm text-muted">
-            {t(K.approval_waiting)}
+            {t(A.waiting)}
             {expiresAt === undefined ? null : (
               <span data-slot="approval-card-expiry">
                 {" "}
@@ -143,7 +139,7 @@ export function ApprovalCard({
           {note === null ? (
             <div className="flex flex-wrap gap-2">
               <Button size="sm" isDisabled={isPending} onPress={onApprove}>
-                {t(K.approve)}
+                {t(A.approve)}
               </Button>
               {onChange === undefined ? null : (
                 <Button
@@ -156,7 +152,7 @@ export function ApprovalCard({
                 </Button>
               )}
               <Button size="sm" variant="secondary" isDisabled={isPending} onPress={onDeny}>
-                {t(K.deny)}
+                {t(A.deny)}
               </Button>
             </div>
           ) : (

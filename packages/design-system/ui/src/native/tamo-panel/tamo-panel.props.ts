@@ -7,7 +7,11 @@
  */
 import type { TamoPanelContractProps } from "#contracts/types/tamo-panel-contract-props.type";
 
-/** Props of the native TamoPanel: the shared contract plus a class for its log. */
+/**
+ * Props of the native TamoPanel: the shared contract plus a class for its log.
+ *
+ * @deprecated Use `AiPanelProps`; `TamoPanelProps` stays for one minor (ADR 0538 decision 35).
+ */
 export type TamoPanelProps = TamoPanelContractProps & {
   /** Classes added to the panel's log. */
   readonly className?: string | undefined;

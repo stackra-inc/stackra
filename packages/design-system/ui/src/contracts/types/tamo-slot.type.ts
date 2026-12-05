@@ -12,7 +12,11 @@ import type { TamoActionItem } from "#contracts/types/tamo-action-item.type";
 import type { TamoScope } from "#contracts/types/tamo-scope.type";
 import type { TamoTasks } from "#contracts/types/tamo-tasks.type";
 
-/** What the AI module provides to the design system's Tamo parts. */
+/**
+ * What the AI module provides to the design system's Tamo parts.
+ *
+ * @deprecated Use `AiSlot`; `TamoSlot` stays for one minor (ADR 0538 decision 35).
+ */
 export interface TamoSlot {
   /** Whether Tamo is on here: the workspace's, the screen's and the field's settings, a locked level winning. */
   readonly isEnabled: (scope: TamoScope) => boolean;
