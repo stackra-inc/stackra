@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `./contracts` entry of @stackra/ai: the six runtime ports, the run
  *          enums, the client tool enums, the Tamo part enums, the `PageReader` port and `PageReadRefusal` are exported, nothing else is as a value, and the exchanged records resolve;
- *          the reply to an ask has the neutral name `AskReply` (ADR 0538 decision 18).
+ *          the reply to an ask has the neutral name `AskReply` (ADR 0538 decision 18), and the assistant wire
+ *          contract's enums, limits, schemas and `assistantPartTypeOf` are exported (decisions 10 to 12, 22, 23).
  * Boundary: test only; imports the stand-in barrel through its `#contracts` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 15); STA-781; ADR 0450; ADR 0490; ADR 0538.
@@ -29,22 +30,42 @@ describe("@stackra/ai/contracts", () => {
   it("exports exactly its ports and enums", () => {
     expect(Object.keys(contracts).sort()).toEqual([
       "A2aDirection",
+      "ANSWER_NODE_SCHEMA",
+      "ASK_PART_SCHEMA",
+      "ASK_REPLY_SCHEMA",
+      "ASSISTANT_CHUNK_FAMILIES",
+      "ASSISTANT_CHUNK_SCHEMA",
+      "ASSISTANT_CLIENT_MESSAGE_SCHEMA",
+      "ASSISTANT_FRAME_CHUNKS",
+      "ASSISTANT_RUN_STATE_SCHEMA",
+      "ASSISTANT_SERVER_MESSAGE_SCHEMA",
+      "ASSISTANT_WIRE_LIMITS",
+      "ATTACHMENT_REF_SCHEMA",
       "AgentModels",
       "AgentQueue",
+      "AskMode",
+      "AssistantMode",
+      "AssistantPartType",
+      "AssistantRefusal",
+      "BLOCKS_PART_SCHEMA",
       "ClientToolKind",
       "ConversationStore",
+      "DecisionChoice",
       "InstructionSource",
       "PageReadRefusal",
       "PageReader",
+      "RUN_EVENT_PART_SCHEMA",
       "RunApprovalStatus",
       "RunStatus",
       "RunStore",
+      "SCOPE_PART_SCHEMA",
       "SurfaceKind",
       "TamoChartKind",
       "TamoMetricFormat",
       "TamoPartKind",
       "ToolCallOutcome",
       "ToolDispatcher",
+      "assistantPartTypeOf",
     ]);
   });
 

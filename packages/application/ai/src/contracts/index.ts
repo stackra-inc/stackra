@@ -3,7 +3,8 @@
  * Purpose: Stand-in barrel: the `./contracts` entry of @stackra/ai (the agent runtime's ports, the run vocabulary,
  *          the records the ports exchange, and the `PageReader` port with its reading, hints and refusals, and the client tool vocabulary: `ClientToolKind`,
  *          `SurfaceKind`, the tool row and table, the surface descriptor, the part, answer and pending call, Tamo's typed chat data parts, and
- *          the assistant kit's neutral names, starting with `AskReply` (ADR 0538)) until
+ *          the assistant kit's neutral names (`AskReply`) and its wire contract: the pinned part list, the envelope
+ *          schemas and the four data part schemas (ADR 0538)) until
  *          `stackra gen` writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. The leaf entry: it imports no other entry of this package
  *           (ADR 0294 decision 15).
@@ -68,3 +69,33 @@ export type { ToolCallContext } from "#contracts/types/tool-call-context.type";
 export type { ToolCallRecord } from "#contracts/types/tool-call-record.type";
 export type { ToolCallResult } from "#contracts/types/tool-call-result.type";
 export type { ToolListing } from "#contracts/types/tool-listing.type";
+export { ANSWER_NODE_SCHEMA } from "#contracts/wire/answer-node-schema.constant";
+export { AskMode } from "#contracts/wire/ask-mode.enum";
+export { ASK_PART_SCHEMA } from "#contracts/wire/ask-part-schema.constant";
+export { ASK_REPLY_SCHEMA } from "#contracts/wire/ask-reply-schema.constant";
+export { ASSISTANT_CHUNK_FAMILIES } from "#contracts/wire/assistant-chunk-families.constant";
+export { ASSISTANT_CHUNK_SCHEMA } from "#contracts/wire/assistant-chunk-schema.constant";
+export { ASSISTANT_CLIENT_MESSAGE_SCHEMA } from "#contracts/wire/assistant-client-message-schema.constant";
+export { ASSISTANT_FRAME_CHUNKS } from "#contracts/wire/assistant-frame-chunks.constant";
+export { AssistantMode } from "#contracts/wire/assistant-mode.enum";
+export { assistantPartTypeOf } from "#contracts/wire/assistant-part-type-of.function";
+export { AssistantPartType } from "#contracts/wire/assistant-part-type.enum";
+export { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
+export { ASSISTANT_RUN_STATE_SCHEMA } from "#contracts/wire/assistant-run-state-schema.constant";
+export { ASSISTANT_SERVER_MESSAGE_SCHEMA } from "#contracts/wire/assistant-server-message-schema.constant";
+export { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
+export { ATTACHMENT_REF_SCHEMA } from "#contracts/wire/attachment-ref-schema.constant";
+export { BLOCKS_PART_SCHEMA } from "#contracts/wire/blocks-part-schema.constant";
+export { DecisionChoice } from "#contracts/wire/decision-choice.enum";
+export { RUN_EVENT_PART_SCHEMA } from "#contracts/wire/run-event-part-schema.constant";
+export { SCOPE_PART_SCHEMA } from "#contracts/wire/scope-part-schema.constant";
+export type { AnswerNode } from "#contracts/wire/answer-node.type";
+export type { AskPart } from "#contracts/wire/ask-part.type";
+export type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
+export type { AssistantEnvelope } from "#contracts/wire/assistant-envelope.type";
+export type { AssistantRunState } from "#contracts/wire/assistant-run-state.type";
+export type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
+export type { AttachmentRef } from "#contracts/wire/attachment-ref.type";
+export type { BlocksPart } from "#contracts/wire/blocks-part.type";
+export type { RunEventPart } from "#contracts/wire/run-event-part.type";
+export type { ScopePart } from "#contracts/wire/scope-part.type";
