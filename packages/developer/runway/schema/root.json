@@ -1527,6 +1527,60 @@
         }
       },
       "description": "Optional: Observability (ADR 0184). Closed: a misspelt key fails. infra-observability reads it with its own defaults."
+    },
+    "ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional: the app's CI workflow, which `stackra gen` renders from this block (the Quality Gate, one `stackra check` run) and `stackra gen --check` and `stackra validate` hold to it. Without the block the app gets the generated gate with every default.",
+      "properties": {
+        "eject": {
+          "type": "boolean",
+          "description": "true stops the generation: the workflow file becomes the app's own and is never written or compared again. Keep `stackra check` as its entry. Default false."
+        },
+        "provider": {
+          "enum": ["github"],
+          "description": "The CI service to render for. Default github (.github/workflows/ci.yml)."
+        },
+        "branch": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$",
+          "description": "The default branch the gate guards: pushes to it and pull requests into it. Default main."
+        },
+        "allowSkip": {
+          "type": "array",
+          "description": "`stackra check` phases CI may skip when their tool is missing (`--allow-skip`). By default CI fails closed on every phase.",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]*$"
+          },
+          "uniqueItems": true
+        },
+        "setup": {
+          "type": "array",
+          "description": "Steps after the toolchain and before the install, such as a registry login.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "uses"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9 ()._/-]{0,79}$",
+                "description": "The step's name in the run log: letters, digits, spaces and ( ) . _ / -."
+              },
+              "uses": {
+                "type": "string",
+                "pattern": "^(?:\\./[A-Za-z0-9._/-]+|[A-Za-z0-9-]+/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._/-]+)?@[0-9a-f]{40})$",
+                "description": "A local action (./.github/actions/<name>) or <owner>/<repo>@<full commit SHA> (ADR 0019)."
+              },
+              "idToken": {
+                "type": "boolean",
+                "description": "true when the step needs the job's OIDC token; the gate job then gets id-token: write."
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

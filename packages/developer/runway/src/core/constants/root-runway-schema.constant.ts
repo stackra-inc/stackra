@@ -4,7 +4,8 @@
  *          container `workloads` it provisions (ADR 0493), the project, the product (an edition's base), the web
  *          surfaces and mobile apps the product ships into the OS shells (`surfaces`, `mobile`), the providers
  *          and accounts (AWS and GCP among them, and the npm registry packages publish to), the regions (each with its cloud and cloud region), each environment (destinations, shared resources, defaults, topology), the deploy targets,
- *          the edge, the secret defaults with the CI and gateway secret names, the release policy and observability.
+ *          the edge, the secret defaults with the CI and gateway secret names, the release policy, observability, and
+ *          how Runway renders the app's CI workflow (`ci`, `CI_SECTION_SCHEMA`: STA-3278).
  * Boundary: internal; `parseRunway("root", …)` and `runwayJsonSchema("root")` read it, and it accepts what the
  *           canonical `tools/schemas/runway-root.schema.json` accepts. Strict at the top and in `secrets`, so a
  *           misspelt section fails; the targets Runway knows (`TARGETS_SCHEMA`, STA-1975), the edge, release,
@@ -31,6 +32,7 @@
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
 
+import { CI_SECTION_SCHEMA } from "#core/constants/ci-section-schema.constant";
 import { EDGE_SECTION_SCHEMA } from "#core/constants/edge-section-schema.constant";
 import { GITHUB_SECTION_SCHEMA } from "#core/constants/github-section-schema.constant";
 import { MOBILE_APP_SCHEMA } from "#core/constants/mobile-app-schema.constant";
@@ -205,6 +207,8 @@ export const ROOT_RUNWAY_SCHEMA = z
       .optional(),
     release: RELEASE_SECTION_SCHEMA.optional(),
     observability: OBSERVABILITY_SECTION_SCHEMA.optional(),
+    // The app's generated CI workflow (STA-3278): `stackra gen` renders it unless `eject` is true.
+    ci: CI_SECTION_SCHEMA.optional(),
   })
   .superRefine((root, context) => {
     // A record lives in the declared zone its name ends with, so figentra/infra knows where to write it.

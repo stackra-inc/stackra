@@ -3,7 +3,7 @@
  * Purpose: Stand-in barrel: the `.` entry of @stackra/runway until `stackra gen` writes the entry barrels (STA-339):
  *          the runway readers the generated configs import (`baseUrlOf`, `devPorts`, `updateFeed`, folded in from the
  *          old `./ports` entry, owner Q4; `productOf`, ADR 0335), the version 3 runway check, the JSON Schema derivation, the placement
- *          check, the duplicate dev port check (`checkPorts`, STA-863), the dev compose plan (`devComposeOf`, `DEV_INFRA_KINDS`, STA-2664), the requirement driver check (`checkRequires`, STA-2049), the durable action store check (`checkActionStores`, STA-2798), the runtime-only config check (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`, STA-1796), the region check and reader (ADR 0354), the one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and the
+ *          check, the duplicate dev port check (`checkPorts`, STA-863), the dev compose plan (`devComposeOf`, `DEV_INFRA_KINDS`, STA-2664), the requirement driver check (`checkRequires`, STA-2049), the durable action store check (`checkActionStores`, STA-2798), the runtime-only config check (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`, STA-1796), the region check and reader (ADR 0354), the app's generated CI (`ciPlanOf`, `renderCiFiles`, `isGeneratedCiFile`, `CiProvider` and the `CiRenderer` port, STA-3278), the one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and the
  *          `deploy`, `promote` and `rollback` orchestration (ADR 0352 decision 3, ADR 0400), the per-environment
  *          deploy lock (`withDeployLock`, ADR 0435), the preview database plan (`previewDatabaseOf`, `previewSeedStep`,
  *          the `PreviewDatabaseBrancher` port, ADR 0238 decision 1), the mobile onboarding ports and the store id derivation
@@ -38,6 +38,7 @@ export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { AppleCapability } from "#core/enums/apple-capability.enum";
 export { CacheEviction } from "#core/enums/cache-eviction.enum";
 export { CacheMode } from "#core/enums/cache-mode.enum";
+export { CiProvider } from "#core/enums/ci-provider.enum";
 export { DeployKind } from "#core/enums/deploy-kind.enum";
 export { EnvironmentTier } from "#core/enums/environment-tier.enum";
 export { HostingPreset } from "#core/enums/hosting-preset.enum";
@@ -64,6 +65,7 @@ export { RunwaySmokeFailedError } from "#core/errors/runway-smoke-failed.error";
 export { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 export { baseUrlOf } from "#core/functions/base-url-of.function";
 export { checkActionStores } from "#core/functions/check-action-stores.function";
+export { ciPlanOf } from "#core/functions/ci-plan-of.function";
 export { checkPlacement } from "#core/functions/check-placement.function";
 export { checkDestinations } from "#core/functions/check-destinations.function";
 export { checkEnvironmentRegion } from "#core/functions/check-environment-region.function";
@@ -82,6 +84,7 @@ export { deploy } from "#core/functions/deploy.function";
 export { deployTargets } from "#core/functions/deploy-targets.function";
 export { devComposeOf } from "#core/functions/dev-compose-of.function";
 export { devPorts } from "#core/functions/dev-ports.function";
+export { isGeneratedCiFile } from "#core/functions/is-generated-ci-file.function";
 export { mobileIdsOf } from "#core/functions/mobile-ids-of.function";
 export { parseRunway } from "#core/functions/parse-runway.function";
 export { plannedDestinations } from "#core/functions/planned-destinations.function";
@@ -92,6 +95,7 @@ export { previewSeedStep } from "#core/functions/preview-seed-step.function";
 export { productOf } from "#core/functions/product-of.function";
 export { promote } from "#core/functions/promote.function";
 export { regionsOf } from "#core/functions/regions-of.function";
+export { renderCiFiles } from "#core/functions/render-ci-files.function";
 export { renderResolvedRunway } from "#core/functions/render-resolved-runway.function";
 export { resolveMemberRunway } from "#core/functions/resolve-member-runway.function";
 export { resolveRootRunway } from "#core/functions/resolve-root-runway.function";
@@ -117,6 +121,10 @@ export { SmokeDriver } from "#core/ports/smoke-driver.port";
 export { VaultWriter } from "#core/ports/vault-writer.port";
 export type { AppRunway } from "#core/types/app-runway.type";
 export type { AppleBundle } from "#core/types/apple-bundle.type";
+export type { CiFile } from "#core/types/ci-file.type";
+export type { CiPlan } from "#core/types/ci-plan.type";
+export type { CiRenderer } from "#core/types/ci-renderer.type";
+export type { CiSetupStep } from "#core/types/ci-setup-step.type";
 export type { DefaultsDiff } from "#core/types/defaults-diff.type";
 export type { DeployLock } from "#core/types/deploy-lock.type";
 export type { DeployRecord } from "#core/types/deploy-record.type";

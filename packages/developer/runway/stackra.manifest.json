@@ -440,6 +440,10 @@
       "type": "string",
       "enum": ["serverless", "nodes"]
     },
+    "runway.CiProvider": {
+      "type": "string",
+      "enum": ["github"]
+    },
     "runway.DeployKind": {
       "type": "string",
       "enum": ["services", "web", "mobile", "desktop", "docs"]

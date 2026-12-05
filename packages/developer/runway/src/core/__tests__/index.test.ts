@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: the consumer contract of the `.` entry: every value the template imports from `@stackra/runway`
  *          (`baseUrlOf`, `devPorts`, `updateFeed`) and the registry row's schemas check, JSON Schema derivation,
- *          placement and dev port checks, enums and errors are exported, nothing else is (the zod schemas and the facts reader stay
+ *          placement and dev port checks, the CI generator (STA-3278), enums and errors are exported, nothing else is (the zod schemas and the facts reader stay
  *          internal), and the public types resolve.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
@@ -34,6 +34,7 @@ describe("@stackra/runway", () => {
       "AppleDeveloper",
       "CacheEviction",
       "CacheMode",
+      "CiProvider",
       "DEV_INFRA_KINDS",
       "DeployKind",
       "ENGINE_BLOCK_REMOVED",
@@ -87,6 +88,7 @@ describe("@stackra/runway", () => {
       "checkRequires",
       "checkRuntimeOnlyConfig",
       "checkZoneOwners",
+      "ciPlanOf",
       "compareWithDefaults",
       "createExtensionsScript",
       "deploy",
@@ -97,6 +99,7 @@ describe("@stackra/runway", () => {
       "diffWorkerSettings",
       "environmentSizesOf",
       "holdsEngineBlock",
+      "isGeneratedCiFile",
       "mobileIdsOf",
       "parseRunway",
       "plannedDestinations",
@@ -107,6 +110,7 @@ describe("@stackra/runway", () => {
       "productOf",
       "promote",
       "regionsOf",
+      "renderCiFiles",
       "renderResolvedRunway",
       "renderWranglerConfig",
       "resolveMemberRunway",
