@@ -13,7 +13,8 @@
  *          resolved from the run's tool outputs, record ids made handles, `checkAnswer` through the bound
  *          `AnswerValidator`, refused when none is bound), the `ask_user` limits and the scope line. Before any model
  *          call a turn passes the topic checks (`planTurn`: a fixed answer, a refused topic, a hand-off to the
- *          `HandoffTarget`) and the page-context re-check (`resolvePageContext`).
+ *          `HandoffTarget`) and the page-context re-check (`resolvePageContext`). Decisions, writes after an approval
+ *          and hand-offs go to the bound `AuditSink` as ids and counts.
  * Boundary: no second turn loop: the runtime streams, parks and stores (ADR 0538 decision 28). The entry is light: it
  *           imports no `database`, `model` or `ui`. A thread is a conversation: its id is the conversation id, its
  *           owner the conversation's principal. Nothing here logs message text, a ticket or a secret. Running runs,
@@ -28,12 +29,14 @@ import type { UIMessageChunk } from "ai";
 
 import { RunStatus } from "#contracts/enums/run-status.enum";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
+import type { AssistantAuditEvent } from "#contracts/types/assistant-audit-event.type";
 import { resolvePageContext } from "#core/functions/resolve-page-context.function";
 import type { AgentReply } from "#core/types/agent-reply.type";
 import { ASSISTANT_CLIENT_MESSAGE_SCHEMA } from "#contracts/wire/assistant-client-message-schema.constant";
 import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
 import type { AssistantEnvelope } from "#contracts/wire/assistant-envelope.type";
 import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
+import { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
 import type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
 import { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
 import { askLimitStep } from "#server/functions/ask-limit-step.function";
@@ -216,6 +219,12 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   });
   const loopAgent = { ...agent, maxSteps: Math.min(agent.maxSteps, config.server.models.maxSteps) };
 
+  /** Writes one audit entry when the configuration audits its kind; a failed write never fails the turn. */
+  const audited = async (event: Omit<AssistantAuditEvent, "at">): Promise<void> => {
+    if (options.audit === undefined || !config.server.audit.events.includes(event.kind)) return;
+    await options.audit.record({ ...event, at: clock.now() }).catch(() => undefined);
+  };
+
   /** Takes one token from each bucket that applies; false when one is empty. */
   const allowed = async (caller: AssistantCaller): Promise<boolean> => {
     const store = options.rateLimits;
@@ -329,7 +338,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       const upTo = running === undefined ? head : Math.min(head, running.firstSeq - 1);
       const turns = historyOf(
         await conversations.messages(threadId),
-        config.server.memory.threads.historyTurns,
+        Math.min(config.server.memory.threads.historyTurns, ASSISTANT_WIRE_LIMITS.historyTurns),
         withoutPageContext,
       );
       write(session, { type: "history", threadId, upTo, turns });
@@ -477,6 +486,14 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
                 })
                 .catch(() => ({ accepted: false }))
             ).accepted;
+      await audited({
+        kind: "handoff",
+        principalId: human.id,
+        ...(caller.scope === undefined ? {} : { scopeId: caller.scope.id }),
+        threadId,
+        outcome: accepted ? "ok" : "refused",
+        ...(accepted ? {} : { code: "unavailable" }),
+      });
       chunks = [
         { type: "start", messageId: runId },
         event("handoff", { accepted }),
@@ -566,6 +583,21 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         (value) => value.text,
         () => "",
       );
+      // A granted approval ran the write: on record, by run, never its arguments or output.
+      if (outcome.granted && stored !== undefined)
+        await audited({
+          kind: "write",
+          principalId: humanOf(stored.actor).id,
+          ...(stored.scope === undefined ? {} : { scopeId: stored.scope.id }),
+          threadId,
+          runId,
+          outcome: (await reply.then(
+            () => true,
+            () => false,
+          ))
+            ? "ok"
+            : "refused",
+        });
       await encodeRun(replyChunks(runId, text), stepsFor(threadId, runId), (chunk) =>
         hub.publish(threadId, { type: "chunk", runId, chunk }),
       );
@@ -580,6 +612,14 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   /** Checks one press and, when accepted, resumes its run; the refusal code otherwise. */
   const decide = async (press: DecisionPress): Promise<AssistantRefusal | undefined> => {
     const outcome = await decisionService.press(press);
+    await audited({
+      kind: "decision",
+      principalId: humanOf(press.presser.actor).id,
+      ...(press.presser.scope === undefined ? {} : { scopeId: press.presser.scope.id }),
+      ...(outcome.ok ? { threadId: outcome.threadId, runId: outcome.runId } : {}),
+      outcome: outcome.ok ? "ok" : "refused",
+      code: outcome.ok ? press.decision : outcome.code,
+    });
     if (!outcome.ok) return outcome.code;
     void resumeRun(outcome, press.token, press.presser.locale);
     return undefined;

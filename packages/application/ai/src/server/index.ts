@@ -13,6 +13,7 @@
 export { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
 export { PAGE_CONTEXT_MARKER } from "#server/constants/page-context-marker.constant";
 export { PUBLIC_ID_PATTERN } from "#server/constants/public-id-pattern.constant";
+export { AssistantDataRights } from "#server/drivers/assistant-data-rights.driver";
 export { OfferedToolDispatcher } from "#server/drivers/offered-tool-dispatcher.driver";
 export { askLimitStep } from "#server/functions/ask-limit-step.function";
 export { createAssistantServer } from "#server/functions/create-assistant-server.function";

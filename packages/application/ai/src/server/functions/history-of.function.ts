@@ -4,7 +4,8 @@
  *          message and each assistant message with text becomes one turn with its text, the last `limit` kept, so a
  *          reload, a thread switch or a 4410 rebuilds the real conversation (ADR 0538's amendment).
  * Boundary: pure. Reads the AI SDK `ModelMessage`s `ConversationStore.messages` returns; tool calls, tool results and
- *           reasoning are not turns. Text is cut to the wire's bound, never refused. Turn ids are the message's place
+ *           reasoning are not turns. Text is cut to `maxText` (the wire's bound by default), never refused; the
+ *           caller keeps `limit` within the wire's `historyTurns`, and an export passes no limit at all. Turn ids are the message's place
  *           in the conversation (`m<index>`), stable for one conversation. Answer blocks are not stored in the
  *           conversation, so a history turn carries none.
  * Runtime: isomorphic
@@ -34,18 +35,17 @@ export function historyOf(
   messages: readonly ModelMessage[],
   limit: number,
   strip: (text: string) => string = (text) => text,
+  maxText: number = ASSISTANT_WIRE_LIMITS.textLength,
 ): HistoryTurn[] {
   const turns: HistoryTurn[] = [];
   for (const [index, message] of messages.entries()) {
     if (message.role !== "user" && message.role !== "assistant") continue;
     const raw = textOf(message.content);
-    const text = (message.role === "user" ? strip(raw) : raw).slice(
-      0,
-      ASSISTANT_WIRE_LIMITS.textLength,
-    );
+    const whole = message.role === "user" ? strip(raw) : raw;
+    const text = whole.length > maxText ? whole.slice(0, maxText) : whole;
     if (text === "") continue;
     turns.push({ id: `m${index}`, role: message.role, text });
   }
-  const kept = Math.min(Math.max(limit, 0), ASSISTANT_WIRE_LIMITS.historyTurns);
-  return kept === 0 ? [] : turns.slice(-kept);
+  const kept = Math.max(limit, 0);
+  return kept === 0 ? [] : Number.isFinite(kept) ? turns.slice(-kept) : turns;
 }

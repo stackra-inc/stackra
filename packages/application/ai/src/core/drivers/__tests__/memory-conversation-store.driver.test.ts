@@ -43,4 +43,10 @@ describe(MemoryConversationStoreDriver, () => {
     expect(await store.get(theirs.id)).toEqual(theirs);
     expect(await store.forget("usr_1")).toBe(0);
   });
+  it("lists a principal's conversations, oldest first", async () => {
+    const store = new MemoryConversationStoreDriver();
+    const first = await store.open({ agent: "a", principalId: "usr_1" });
+    await store.open({ agent: "a", principalId: "usr_2" });
+    expect((await store.ofPrincipal("usr_1")).map((row) => row.id)).toEqual([first.id]);
+  });
 });

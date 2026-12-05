@@ -14,6 +14,7 @@ import type { Clock } from "@stackra/contracts";
 
 import type { AssistantConfig } from "#contracts/config/assistant-config.type";
 import type { AnswerValidator } from "#contracts/ports/answer-validator.port";
+import type { AuditSink } from "#contracts/ports/audit-sink.port";
 import type { HandoffTarget } from "#contracts/ports/handoff-target.port";
 import type { ConversationStore } from "#contracts/ports/conversation-store.port";
 import type { RunStore } from "#contracts/ports/run-store.port";
@@ -79,6 +80,9 @@ export interface AssistantServerOptions {
 
   /** Where a hand-off topic goes; without it a hand-off answers that no human can take it. */
   readonly handoff?: HandoffTarget | undefined;
+
+  /** Where decisions, writes after an approval and hand-offs are audited (ids and counts); none when absent. */
+  readonly audit?: AuditSink | undefined;
 
   /** The words of a tool in the scope line (the host's labels); the action key when absent. */
   readonly toolLabels?: ((tool: string) => string | undefined) | undefined;
