@@ -71,6 +71,7 @@
     "changes": "Cambios",
     "open_widget": "Abrir en el panel",
     "guide_start": "Muéstrame",
-    "chart": "Gráfico"
+    "chart": "Gráfico",
+    "opens": "abre {host}"
   }
 }

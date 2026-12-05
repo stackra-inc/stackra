@@ -71,6 +71,7 @@
     "changes": "Modifications",
     "open_widget": "Ouvrir dans le tableau de bord",
     "guide_start": "Montrez-moi",
-    "chart": "Graphique"
+    "chart": "Graphique",
+    "opens": "ouvre {host}"
   }
 }

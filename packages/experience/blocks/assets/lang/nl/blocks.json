@@ -71,6 +71,7 @@
     "changes": "Wijzigingen",
     "open_widget": "Openen in het dashboard",
     "guide_start": "Laat zien",
-    "chart": "Grafiek"
+    "chart": "Grafiek",
+    "opens": "opent {host}"
   }
 }

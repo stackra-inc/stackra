@@ -13,13 +13,23 @@ import type { Json } from "@stackra/contracts";
 
 /** What the host does for the assistant. */
 export interface AssistantHost {
-  /** Opens a route of the app by its key or path. */
-  readonly navigate?: ((route: string) => void) | undefined;
+  /**
+   * Opens a path on the app's own origin (`/orders/1042`), or an `https:` URL whose origin is in `allowedOrigins`. The
+   * widget refuses every other target a model names (`javascript:`, `data:`, `//host`, `/\host`, a route key) before
+   * it reaches this verb, and shows the destination's host name beside an external link.
+   */
+  readonly navigate?: ((href: string) => void) | undefined;
+  /** The `https:` origins `navigate` may open (`https://help.example.com`); none allows no external link. */
+  readonly allowedOrigins?: readonly string[] | undefined;
   /** Opens the record a handle (`r1`) names. */
   readonly openRecord?: ((handle: string) => void) | undefined;
   /** Runs an action the page offers, by its key. */
   readonly runPageAction?: ((key: string) => void) | undefined;
-  /** Runs an action with a form's values (`answer.form`), through the host's own client. */
+  /**
+   * Runs an action with a form's values (`answer.form`), through the host's own client. The button's label is the
+   * model's, so the host must apply the action's own approval floor (a write waits for a person, ADR 0021) and never
+   * treat the press as consent to a write.
+   */
   readonly runAction?: ((key: string, input: Readonly<Record<string, Json>>) => void) | undefined;
   /** Opens an artifact by its id. */
   readonly openArtifact?: ((artifactId: string) => void) | undefined;

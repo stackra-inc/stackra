@@ -71,6 +71,7 @@
     "changes": "Modifiche",
     "open_widget": "Apri nella dashboard",
     "guide_start": "Mostrami",
-    "chart": "Grafico"
+    "chart": "Grafico",
+    "opens": "apre {host}"
   }
 }

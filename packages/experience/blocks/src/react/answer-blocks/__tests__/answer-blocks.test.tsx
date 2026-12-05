@@ -166,6 +166,7 @@ const host = (): Required<AssistantHost> & { readonly prompt: (text: string) => 
   openArtifact: vi.fn(),
   openWidget: vi.fn(),
   startGuide: vi.fn(),
+  allowedOrigins: [],
   prompt: vi.fn(),
 });
 
@@ -229,7 +230,7 @@ describe("AnswerBlocks", () => {
               props: {
                 items: [
                   { label: "Open order", action: "open_record", target: "r1" },
-                  { label: "Go to orders", action: "navigate", target: "orders.index" },
+                  { label: "Go to orders", action: "navigate", target: "/orders" },
                   { label: "Export", action: "page_action", target: "orders.export" },
                 ],
               },
@@ -261,7 +262,7 @@ describe("AnswerBlocks", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open order" }));
     expect(verbs.openRecord).toHaveBeenCalledWith("r1");
     fireEvent.click(screen.getByRole("button", { name: "Go to orders" }));
-    expect(verbs.navigate).toHaveBeenCalledWith("orders.index");
+    expect(verbs.navigate).toHaveBeenCalledWith("/orders");
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     expect(verbs.runPageAction).toHaveBeenCalledWith("orders.export");
     fireEvent.click(screen.getByRole("button", { name: "Refund" }));
@@ -292,12 +293,17 @@ describe("AnswerBlocks", () => {
                 submitLabel: "Refund",
               },
             },
+            {
+              block: "answer.suggestions",
+              props: { items: [{ label: "Ship today?", prompt: "Which ship today?" }] },
+            },
           )}
         />,
       ),
     );
     expect(screen.queryByRole("button", { name: "Open order" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Refund" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ship today?" })).toBeNull();
   });
 
   it("draws an unresolved reference as an em dash", async () => {

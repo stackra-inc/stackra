@@ -71,6 +71,7 @@
     "changes": "Änderungen",
     "open_widget": "Im Dashboard öffnen",
     "guide_start": "Zeig es mir",
-    "chart": "Diagramm"
+    "chart": "Diagramm",
+    "opens": "öffnet {host}"
   }
 }

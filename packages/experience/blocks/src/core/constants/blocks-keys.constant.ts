@@ -88,6 +88,7 @@ export const BLOCKS_KEYS = keys({
       "open_widget",
       "guide_start",
       "chart",
+      "opens",
     ],
   },
 });
