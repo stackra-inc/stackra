@@ -316,6 +316,9 @@ lane B (STA-3318 to STA-3323). It adds server details decisions 11, 24 and 28 la
   `same-origin`; its `POST`s always need an allowed `Origin`, and a ticket stream's random id is its capability.
 - **Decision bindings** (decision 24) live in the shared `DecisionStore` port, beside `RateLimitStore` and
   `EdgeNonceStore`: any instance finds a binding, and an atomic `claim` makes the token single use across instances.
+  `./node`'s `PostgresDecisionStoreDriver` keeps it beside its approval in `ai.run_approvals` (migration 0007, no
+  preview text) and claims with one conditional `update … where claimed_at is null`. The lifetime and the press
+  sources are the asker's and the presser's effective configuration.
   The lifetime runs from when the run parked. When a thread reconnects, the server re-issues the decision of each run
   still parked (`RunStore.parked`), so a restart, an eviction or a replica never strands a waiting run.
 - **Who changes.** Only the asker may `change`; a named approver approves or rejects. A change is a new turn in the

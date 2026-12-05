@@ -18,6 +18,7 @@ describe("@stackra/ai/node", () => {
       "Conversation",
       "Message",
       "PostgresConversationStoreDriver",
+      "PostgresDecisionStoreDriver",
       "PostgresRunStoreDriver",
       "Run",
       "RunApproval",

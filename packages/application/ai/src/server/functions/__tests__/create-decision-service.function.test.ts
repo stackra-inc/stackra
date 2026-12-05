@@ -38,7 +38,7 @@ async function parked(policy?: Parameters<typeof createDecisionService>[0]["poli
     runs: parts.runs,
     conversations: parts.conversations,
     clock: parts.clock,
-    config: CONFIG.server,
+    configOf: () => CONFIG.server,
     policy,
     store: parts.decisionStore,
   });

@@ -27,6 +27,7 @@ import { AppendOnlyAiTablesMigration } from "#node/database/migrations/0003-appe
 import { AddClientToolParkMigration } from "#node/database/migrations/0004-add-client-tool-park.migration";
 import { RunStepsAppendOnlyMigration } from "#node/database/migrations/0005-run-steps-append-only.migration";
 import { RenameRunPoliciesMigration } from "#node/database/migrations/0006-rename-run-policies.migration";
+import { AddDecisionBindingsMigration } from "#node/database/migrations/0007-add-decision-bindings.migration";
 import { PostgresConversationStoreDriver } from "#node/drivers/postgres-conversation-store.driver";
 import { PostgresRunStoreDriver } from "#node/drivers/postgres-run-store.driver";
 import { AI_ENTITIES } from "#node/entities.gen";
@@ -73,6 +74,7 @@ const postgres = usePostgres({
     AddClientToolParkMigration,
     RunStepsAppendOnlyMigration,
     RenameRunPoliciesMigration,
+    AddDecisionBindingsMigration,
   ].map((migration, index) =>
     compileMigration(migration, {
       schema: "ai",

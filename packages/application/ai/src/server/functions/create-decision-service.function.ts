@@ -30,6 +30,7 @@ import { DecisionKind } from "#contracts/wire/decision-kind.enum";
 import type { DecisionRequest } from "#contracts/wire/decision-request.type";
 import { bindingHash } from "#server/functions/binding-hash.function";
 import type { DecisionStore } from "#contracts/ports/decision-store.port";
+import type { AssistantCaller } from "#server/types/assistant-caller.type";
 import type { DecisionPolicy } from "#server/types/decision-policy.type";
 import type { DecisionService } from "#server/types/decision-service.type";
 
@@ -41,8 +42,8 @@ interface DecisionServiceOptions {
   readonly conversations: ConversationStore;
   /** The current time. */
   readonly clock: Clock;
-  /** The effective server configuration (`tools.approvals`). */
-  readonly config: AssistantServerConfig;
+  /** The server configuration (`tools.approvals`) in effect for a caller: the asker's at issue, the presser's at press. */
+  readonly configOf: (caller: AssistantCaller) => AssistantServerConfig;
   /** The host's answers: named approvers, previews, undoability. */
   readonly policy?: DecisionPolicy | undefined;
   /** Where the bindings live, shared by every server instance. */
@@ -70,12 +71,12 @@ function inputOf(messages: readonly ModelMessage[], toolCallId: string): Json | 
  * A decision service.
  *
  * @example
- * const decisions = createDecisionService({ runs, conversations, clock, config: config.server, policy });
+ * const decisions = createDecisionService({ runs, conversations, clock, configOf, policy, store });
  * const request = await decisions.issue(run, reply.pending);
  * const outcome = await decisions.press({ token, decision: "approve", presser: caller, source: "in_app" });
  */
 export function createDecisionService(options: DecisionServiceOptions): DecisionService {
-  const { runs, conversations, clock, config, policy, store } = options;
+  const { runs, conversations, clock, configOf, policy, store } = options;
   /** Tokens whose press is being checked in this process: a double press answers `busy`. */
   const pressing = new Set<string>();
 
@@ -96,7 +97,11 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
       const parkedAt =
         (await runs.approvals(run.id)).find((each) => each.approvalId === pending.approvalId)?.at ??
         clock.now();
-      const expiresAt = parkedAt.getTime() + config.tools.approvals.ttlSeconds * 1000;
+      const asker = configOf({
+        actor: run.actor,
+        ...(run.scope === undefined ? {} : { scope: run.scope }),
+      });
+      const expiresAt = parkedAt.getTime() + asker.tools.approvals.ttlSeconds * 1000;
       const request: DecisionRequest = {
         kind: approvers.length > 0 ? DecisionKind.NamedApproval : DecisionKind.Approval,
         token: pending.approvalId,
@@ -123,7 +128,7 @@ export function createDecisionService(options: DecisionServiceOptions): Decision
       if (binding === undefined) return { ok: false, code: AssistantRefusal.DecisionExpired };
       if (await store.isUsed(press.token))
         return { ok: false, code: AssistantRefusal.DecisionUsed };
-      if (!config.tools.approvals.pressSources.includes(press.source))
+      if (!configOf(press.presser).tools.approvals.pressSources.includes(press.source))
         return { ok: false, code: AssistantRefusal.Forbidden };
       const presser = humanOf(press.presser.actor).id;
       const isNamed = binding.approvers.length > 0;

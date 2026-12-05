@@ -20,6 +20,8 @@ import { ToolCallOutcome } from "#contracts/enums/tool-call-outcome.enum";
 import { AgentModels } from "#contracts/ports/agent-models.port";
 import { AgentQueue } from "#contracts/ports/agent-queue.port";
 import { InstructionSource } from "#contracts/ports/instruction-source.port";
+import type { ConversationStore } from "#contracts/ports/conversation-store.port";
+import type { RunStore } from "#contracts/ports/run-store.port";
 import { ToolDispatcher } from "#contracts/ports/tool-dispatcher.port";
 import type { AgentTool } from "#contracts/types/agent-tool.type";
 import type { ToolCallContext } from "#contracts/types/tool-call-context.type";
@@ -224,10 +226,7 @@ async function ticketKey(): Promise<CryptoKey> {
 function runtimeOf(
   answers: readonly unknown[],
   generated: readonly unknown[] = [],
-  shared?: {
-    readonly conversations: MemoryConversationStoreDriver;
-    readonly runs: MemoryRunStoreDriver;
-  },
+  shared?: { readonly conversations: ConversationStore; readonly runs: RunStore },
 ) {
   const conversations = shared?.conversations ?? new MemoryConversationStoreDriver();
   const runs = shared?.runs ?? new MemoryRunStoreDriver();
