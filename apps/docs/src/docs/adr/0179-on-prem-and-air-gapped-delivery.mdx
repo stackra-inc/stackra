@@ -50,29 +50,36 @@ planned — the release job generates and tests the Helm and Compose artefacts, 
 Loop 1 step 10 of the plan of 2026-12-04 (STA-3273) built the first self-hosted target: Compose on one host. Decision 1
 said gen generates the Compose files from `app-manifest.json`. ADR 0352 (decision 3) and ADR 0517 (decision 4) say
 Runway is the one deploy tool and Compose is one of its providers. The owner's ruling of 2026-12-04 says Runway
-provisions the self-hosted targets, Compose first. Those two readings are the open question of STA-2051. This step
-follows ADR 0352: Runway places the app and gen builds it.
+provisions the self-hosted targets, Compose first. Those two readings are the open question of STA-2051. To build the
+step at all, the Compose target follows ADR 0352: Runway places the app and gen builds it. This amendment records that
+reading for the Compose files only; it decides nothing else.
 
 1. **Gen writes the build folder.** `.stackra/build/<group>/` is a clean export of a group's services. It holds the
-   runtime folder's engine app, a `package.json` that pins every production package exactly, the build facts
-   (`stackra-build.json`) and the migrator. Gen's exporter is `experimentalExportBuildFolder`. It names no host, port,
-   role or secret.
-2. **Runway writes the deploy files.** `stackra runway compose build|render|secrets|smoke|up|down` writes into
-   `.stackra/deploy/compose/` from the root runway, the member runways and the build facts. It writes:
+   runtime folder's engine app, a lockfile subset of the workspace's with a `package.json` of the direct dependencies,
+   the build facts (`stackra-build.json`) and the migrator. Gen's exporter is `experimentalExportBuildFolder`. It names
+   no host, port, role or secret.
+2. **Runway writes the Compose deploy files.** `stackra runway compose build|render|secrets|smoke|up|down` writes into
+   `.stackra/deploy/compose/<env>/` from the root runway, the member runways and the build facts. It writes:
    - the runtime config;
    - the Dockerfiles of the builder and of the app image;
    - `compose.yaml`, with every image pinned;
    - the roles SQL;
-   - the secrets file, with mode 0600 and the operator's values.
+   - the secrets file, with mode 0600 and the operator's values;
+   - a local record of each `up`.
 
    Nothing under `.stackra/deploy/` is committed.
 
 3. **What decision 1 keeps.** The smoke test on every release (amended by ADR 0289, decision 8) is Runway's
    `compose smoke`: the image boots with no network, refuses to start without its variables, and answers `/healthz`.
-   Helm and Zarf still start with the first on-prem prospect. When they start, Runway writes them too, unless the owner
-   decides otherwise.
-4. **Still open for the owner (STA-2051).** This amendment records the reading this step was built on. It does not
-   close STA-2051. If the owner rules for gen, the planners move to gen, and the Compose file's shape stays the same.
+   Who writes the Helm and Zarf files is not decided here. They still start with the first on-prem prospect, and the
+   owner decides then.
+4. **Still open for the owner (STA-2051).** This amendment does not close STA-2051. If the owner rules for gen, the
+   Compose planners move to gen, and the Compose file's shape stays the same.
+5. **Not yet ADR 0352's provider.** The Compose commands are not behind the provider port of ADR 0352 (decision 3):
+   `runway deploy` and `runway promote` do not drive Compose. Each `up` writes a local record (when, which image,
+   which Postgres image) that `up --image` can roll back to, not the deployment record of decision 7. Secrets come
+   from the operator's shell, not from Infisical (ADR 0173). The provider port, the deployment record and the
+   Infisical source are the next step for this target.
 
 ## Alternatives
 
