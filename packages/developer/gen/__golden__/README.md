@@ -70,6 +70,18 @@ A refusal fixture names a `base` in the runner's `FIXTURES` table and overlays a
 | `refusal-docs-config`                | `apps/handbook`                           | `docs_config_invalid`                                                                                                                                                                                                                                                                                                                                                                     |
 | `refusal-client-unknown`             | `services/channels`                       | `client_service_unknown` (the producer has no manifest yet)                                                                                                                                                                                                                                                                                                                               |
 
+## The runtime-folder spike fixture
+
+`runtime-folder-spike/` is not in the runner's `FIXTURES` table and `golden.test.ts` never runs it. It is the
+two-service app of the `.stackra/runtime` spike (STA-3269, loop 1 step 7; ADR 0091, amendment of 2026-12-05):
+`services/catalogue` and `services/channels`, one event (`catalogue.item.published.v1`) and one cron
+(`catalogue-publish-tick`) between them, both members using `#modules/shared/name` for different files. Its input is a
+hand-written stand-in in the shape `stackra gen` writes (`stackra-encore/<service>/`, `.stackra/entry/`,
+`.stackra/gen/`), using only the engine package and one small runtime package per member, so it runs with no Stackra
+package built and no database. The spike installs it in an isolated container, runs
+`experimentalAssembleRuntimeFolder` from `@stackra/gen/node` over both members and runs the engine in
+`.stackra/runtime/`; the report is `stackra-example/reports/stackra-runtime-spike-2026-12-05.md`.
+
 ## Refresh the expected output
 
 On ci-box only (nothing runs on the Mac), from the repository root:
