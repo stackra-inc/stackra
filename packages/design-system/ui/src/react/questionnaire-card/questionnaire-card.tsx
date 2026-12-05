@@ -8,6 +8,7 @@
  *           change focus moves to the new question's heading (or the summary's) and a polite status region says where
  *           the person is; Skip shows only on a question that is not required, and Next waits for a required answer.
  *           `data-slot` and `data-step` mark the card for themes, tests and agents (STA-3297).
+ *           With a single question the progress bar is not drawn (STA-3213).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 1.3.1, 2.4.3, 3.3.2, 4.1.3; STA-1371 (wave D, owner approval
  *          2026-10-30).
@@ -95,7 +96,8 @@ export function QuestionnaireCard({
         {description ? <Card.Description>{description}</Card.Description> : null}
       </Card.Header>
       <Card.Content className="grid gap-4">
-        {question ? (
+        {/* One question has no progress to show (STA-3213): the bar would read "1 of 1" as noise. */}
+        {question && q.total > 1 ? (
           <ProgressBar
             value={q.step + 1}
             maxValue={Math.max(q.total, 1)}

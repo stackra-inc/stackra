@@ -4,6 +4,7 @@
  *          heading and announces the step, waits for a required answer, takes an "Other" text, skips, summarises the
  *          answers with an edit that returns to the summary, and sends the answers.
  *          Its data hooks (STA-3317).
+ *          No progress bar for a single question (STA-3213).
  * Boundary: jsdom with real HeroUI.
  * Runtime: browser
  * Governing contract: ADR 0022 (test placement); WCAG 2.2 SC 2.4.3, 4.1.3; STA-1371 (wave D).
@@ -111,5 +112,27 @@ describe("QuestionnaireCard (web)", () => {
     );
     const card = container.querySelector("[data-slot=questionnaire-card]");
     expect(card?.getAttribute("data-step")).toBe("0");
+  });
+
+  it("draws no progress bar for a single question, and one for several (STA-3213)", () => {
+    const { rerender } = render(
+      <QuestionnaireCard
+        title="One"
+        questions={[{ id: "q", title: "Anything?", kind: "text" }]}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    rerender(
+      <QuestionnaireCard
+        title="Two"
+        questions={[
+          { id: "a", title: "First?", kind: "text" },
+          { id: "b", title: "Second?", kind: "text" },
+        ]}
+        onSubmit={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("progressbar")).toBeTruthy();
   });
 });

@@ -7,6 +7,7 @@
  *           CheckboxGroup, TextArea, TextField, Chip and Button. Each step change is announced ("Question 2 of 4: …")
  *           through `announceForAccessibility`; focus is not moved (React Native has no portable way to move it to a
  *           heading). Skip shows only on a question that is not required, and Next waits for a required answer.
+ *           With a single question the progress bar is not drawn (STA-3213).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); WCAG 2.2 SC 1.3.1, 3.3.2, 4.1.3; STA-1371 (wave D, owner approval
  *          2026-10-30).
@@ -81,7 +82,8 @@ export function QuestionnaireCard({
         {description ? <Card.Description>{description}</Card.Description> : null}
       </Card.Header>
       <Card.Content className="gap-4">
-        {question ? (
+        {/* One question has no progress to show (STA-3213): the bar would read "1 of 1" as noise. */}
+        {question && q.total > 1 ? (
           <ProgressBar
             value={q.step + 1}
             maxValue={Math.max(q.total, 1)}
