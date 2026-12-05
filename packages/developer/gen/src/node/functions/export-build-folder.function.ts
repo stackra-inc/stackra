@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: `experimentalExportBuildFolder`, the experimental writer of one build folder, `.stackra/build/<group>/`
  *          (loop 1 step 10, STA-3273): the clean export Runway's Compose target builds the image from. It reads the
- *          given service members (`readRuntimeMembers`), reads the exact engine version and the package manager from
- *          the root package.json (`stackra.engine`, `packageManager`) and the workspace lockfile's main document
- *          (`pnpm-lock.yaml`), plans the folder (`planBuildFolder`) and replaces the folder with the plan: a clean
+ *          given service members (`readRuntimeMembers`, each package.json's declared `dependencies`), reads the exact
+ *          engine version and the package manager from the root package.json (`stackra.engine`, `packageManager`),
+ *          the workspace lockfile's main document (`pnpm-lock.yaml`) and the workspace's patches (`patchedDependencies`
+ *          of `pnpm-workspace.yaml`, with each patch file), plans the folder (`planBuildFolder`) and replaces the folder with the plan: a clean
  *          export, so no file of an earlier export or a local install survives into the image.
  * Boundary: writes only inside `<repository>/.stackra/build/<group>/`, which it deletes first; writes nothing and
  *           leaves the old folder when the plan has a refusal. It never installs: the image build's own stage
@@ -18,7 +19,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { parseAllDocuments } from "yaml";
+import { parse, parseAllDocuments } from "yaml";
 
 import { BUILD_FOLDER } from "#core/constants/build-folder.constant";
 import { planBuildFolder } from "#core/functions/plan-build-folder.function";
@@ -26,7 +27,32 @@ import { readRuntimeMembers } from "#node/functions/read-runtime-members.functio
 import type { BuildExport } from "#node/types/build-export.type";
 
 /** The parsed parts of a package.json the exporter reads. */
-type Manifest = { packageManager?: unknown; stackra?: { engine?: unknown } };
+type Manifest = {
+  packageManager?: unknown;
+  dependencies?: Record<string, string>;
+  stackra?: { engine?: unknown };
+};
+
+/** The workspace's patch paths by key (`patchedDependencies` of the root `pnpm-workspace.yaml`), and their files. */
+function patchesOf(repositoryRoot: string): {
+  readonly patches: Record<string, string>;
+  readonly files: Record<string, string>;
+} {
+  const path = join(repositoryRoot, "pnpm-workspace.yaml");
+  if (!existsSync(path)) return { patches: {}, files: {} };
+  const config = parse(readFileSync(path, "utf8")) as { patchedDependencies?: unknown } | null;
+  const patches = Object.fromEntries(
+    Object.entries(config?.patchedDependencies ?? {}).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
+  );
+  const files = Object.fromEntries(
+    Object.values(patches)
+      .filter((file) => existsSync(join(repositoryRoot, file)))
+      .map((file) => [file, readFileSync(join(repositoryRoot, file), "utf8")]),
+  );
+  return { patches, files };
+}
 
 /**
  * The workspace lockfile's main document: of the documents in `pnpm-lock.yaml` (pnpm writes its own install first),
@@ -69,7 +95,17 @@ export function experimentalExportBuildFolder(
   const folder = `${BUILD_FOLDER.root}/${group}`;
   const manifest = manifestOf(repositoryRoot);
   const engine = manifest.stackra?.engine;
-  const plan = planBuildFolder(readRuntimeMembers(repositoryRoot, memberRoots), {
+  const members = readRuntimeMembers(repositoryRoot, memberRoots);
+  const { patches, files } = patchesOf(repositoryRoot);
+  const plan = planBuildFolder(members, {
+    memberDependencies: Object.fromEntries(
+      members.map((member) => [
+        member.root,
+        manifestOf(join(repositoryRoot, member.root)).dependencies ?? {},
+      ]),
+    ),
+    patches,
+    patchFiles: files,
     engineVersion: typeof engine === "string" ? engine : "",
     group,
     lockfile: lockfileOf(repositoryRoot, memberRoots),

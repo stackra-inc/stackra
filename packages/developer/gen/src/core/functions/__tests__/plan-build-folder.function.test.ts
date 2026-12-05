@@ -14,7 +14,11 @@
  */
 import { describe, expect, it } from "@stackra/testing";
 
-import { BUILD_LOCKFILE } from "#core/__tests__/fixtures/build-lockfile.fixture";
+import {
+  BUILD_LOCKFILE,
+  BUILD_MANIFESTS,
+  BUILD_PATCHES,
+} from "#core/__tests__/fixtures/build-lockfile.fixture";
 import { planBuildFolder } from "#core/functions/plan-build-folder.function";
 import type { RuntimeMember } from "#core/types/runtime-member.type";
 
@@ -32,6 +36,9 @@ const OPTIONS = {
   group: "app",
   lockfile: BUILD_LOCKFILE,
   packageManager: "pnpm@12.16.1",
+  memberDependencies: BUILD_MANIFESTS,
+  patches: BUILD_PATCHES,
+  patchFiles: { "patches/kleur@4.1.5.patch": "--- a/index.js\n+++ b/index.js\n" },
 };
 
 /** The proof's two members, reduced to their resource declarations. */
@@ -78,7 +85,13 @@ describe("planBuildFolder", () => {
     expect(lockfile.startsWith('lockfileVersion: "9.0"')).toBe(true);
     expect(lockfile).toContain("pg-pool@3.7.0(pg@8.13.1):");
     expect(lockfile).toContain("integrity: sha512-test-pg-cloudflare");
-    expect(lockfile).not.toContain("vitest");
+    expect(lockfile).not.toContain("vitest@5.0.5:\n    resolution");
+    // The overrides and the reached package's patch, for the frozen install to check.
+    const workspace = body(plan, "pnpm-workspace.yaml");
+    expect(workspace).toContain("ms@<2.1.3: 2.1.3");
+    expect(workspace).toContain("kleur@4.1.5: patches/kleur@4.1.5.patch");
+    expect(workspace).not.toContain("vitest");
+    expect(body(plan, "patches/kleur@4.1.5.patch")).toContain("+++ b/index.js");
     expect(plan.files.some((file) => file.path.startsWith("node_modules/"))).toBe(false);
   });
 
@@ -158,6 +171,7 @@ describe("planBuildFolder", () => {
       ],
       {
         ...OPTIONS,
+        memberDependencies: { "services/a": { "encore.dev": "1.58.10" } },
         lockfile: {
           ...BUILD_LOCKFILE,
           importers: {

@@ -2,3 +2,8 @@
 # Purpose: lets a workspace install find both members; the Compose proof itself installs nothing on the host.
 packages:
   - services/*
+
+# A no-op override (it matches no locked version), so the proof shows the build folder carries the workspace's
+# overrides into its own pnpm-workspace.yaml and lockfile subset, and the frozen install accepts them.
+overrides:
+  "ms@<2.1.3": "2.1.3"
