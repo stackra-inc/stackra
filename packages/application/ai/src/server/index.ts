@@ -3,7 +3,7 @@
  * Purpose: Stand-in barrel: the `./server` entry of @stackra/ai, the assistant kit's server module (ADR 0538 decision
  *          28): `createAssistantServer` over `AgentRuntime` (the socket and SSE envelope, one `seq` per thread, replay
  *          and history, the sign-in ticket, rate and size limits), the envelope encoder and its steps, the in-process
- *          thread hub, and `OfferedToolDispatcher` for offered-only tools, until `stackra gen` writes the entry
+ *          thread hub, and `OfferedToolDispatcherDriver` for offered-only tools, until `stackra gen` writes the entry
  *          barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Light: no `@stackra/database`, `@stackra/model` or
  *           `@stackra/ui` import, and no socket or HTTP library (the host adapts its own).
@@ -13,8 +13,8 @@
 export { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
 export { PAGE_CONTEXT_MARKER } from "#server/constants/page-context-marker.constant";
 export { PUBLIC_ID_PATTERN } from "#server/constants/public-id-pattern.constant";
-export { AssistantDataRights } from "#server/drivers/assistant-data-rights.driver";
-export { OfferedToolDispatcher } from "#server/drivers/offered-tool-dispatcher.driver";
+export { AssistantDataRightsDriver } from "#server/drivers/assistant-data-rights.driver";
+export { OfferedToolDispatcherDriver } from "#server/drivers/offered-tool-dispatcher.driver";
 export { askLimitStep } from "#server/functions/ask-limit-step.function";
 export { createAssistantServer } from "#server/functions/create-assistant-server.function";
 export { bindingHash } from "#server/functions/binding-hash.function";
@@ -46,6 +46,7 @@ export type { DecisionOutcome } from "#server/types/decision-outcome.type";
 export type { DecisionPolicy } from "#server/types/decision-policy.type";
 export type { DecisionPress } from "#server/types/decision-press.type";
 export type { DecisionService } from "#server/types/decision-service.type";
+export { OfferedToolsOptions } from "#server/types/offered-tools-options.type";
 export type { OutputCheckOptions } from "#server/types/output-check-options.type";
 export type { PressSource } from "#server/types/press-source.type";
 export type { RecordHandles } from "#server/types/record-handles.type";

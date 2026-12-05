@@ -1,10 +1,10 @@
 /**
  * Stackra file contract:
- * Purpose: `AssistantDataRights`, the assistant's `DataRightsHook`: `export` gives a person's threads with every turn
+ * Purpose: `AssistantDataRightsDriver`, the assistant's `DataRightsHook`: `export` gives a person's threads with every turn
  *          (who spoke and the text, the page line taken off); `erase` drops each thread's envelope log, then erases
  *          the person's conversations with their messages (`ConversationStore.forget`, which removes those
  *          conversations' runs first) and the runs that acted for them elsewhere (`RunStore.forget`). Both are
- *          audited as ids and counts when an `AuditSink` is bound.
+ *          audited as ids and counts through the `AuditSink`.
  * Boundary: a driver over the existing stores; it adds no table. A legal hold keeps what it covers (the stores' rule),
  *           so a held conversation and its log stay. Idempotent: a second erase removes nothing more.
  * Runtime: isomorphic
@@ -29,10 +29,10 @@ import { withoutPageContext } from "#server/functions/without-page-context.funct
  * The assistant's data rights.
  *
  * @example
- * const rights = new AssistantDataRights(conversations, runs, threads, clock, audit);
+ * const rights = new AssistantDataRightsDriver(conversations, runs, threads, clock, audit);
  * await rights.erase("usr_1"); // from the host's erasure saga
  */
-export class AssistantDataRights extends Driver(DataRightsHook) {
+export class AssistantDataRightsDriver extends Driver(DataRightsHook) {
   private readonly conversations: ConversationStore;
 
   private readonly runs: RunStore;
@@ -41,21 +41,21 @@ export class AssistantDataRights extends Driver(DataRightsHook) {
 
   private readonly clock: Clock;
 
-  private readonly audit: AuditSink | undefined;
+  private readonly audit: AuditSink;
 
   /**
    * @param conversations - where the threads and their text live.
    * @param runs - where the runs live.
    * @param threads - each thread's envelope log.
    * @param clock - the current time, for the audit entries.
-   * @param audit - where export and erase are audited; none when absent.
+   * @param audit - where export and erase are audited.
    */
   constructor(
     conversations: ConversationStore,
     runs: RunStore,
     threads: ThreadStore,
     clock: Clock,
-    audit?: AuditSink,
+    audit: AuditSink,
   ) {
     super();
     this.conversations = conversations;
@@ -111,7 +111,7 @@ export class AssistantDataRights extends Driver(DataRightsHook) {
     event: Pick<AssistantAuditEvent, "kind" | "principalId" | "counts">,
   ): Promise<void> {
     await this.audit
-      ?.record({ ...event, at: this.clock.now(), outcome: "ok" })
+      .record({ ...event, at: this.clock.now(), outcome: "ok" })
       .catch(() => undefined);
   }
 }

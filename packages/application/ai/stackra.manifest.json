@@ -1017,6 +1017,17 @@
       }
     },
     {
+      "port": "ThreadStore",
+      "key": "ai.ThreadStore",
+      "candidates": ["memory"],
+      "classes": {
+        "memory": {
+          "class": "MemoryThreadStoreDriver",
+          "from": "@stackra/ai"
+        }
+      }
+    },
+    {
       "port": "OfficeConverter",
       "key": "ai.OfficeConverter",
       "candidates": ["mock"],
@@ -1024,6 +1035,74 @@
         "mock": {
           "class": "MockOfficeConverterDriver",
           "from": "@stackra/ai"
+        }
+      }
+    },
+    {
+      "port": "DataRightsHook",
+      "key": "ai.DataRightsHook",
+      "candidates": ["assistant_data_rights"],
+      "classes": {
+        "assistant_data_rights": {
+          "class": "AssistantDataRightsDriver",
+          "from": "@stackra/ai/server",
+          "deps": [
+            {
+              "class": {
+                "name": "ConversationStore",
+                "from": "@stackra/ai/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "RunStore",
+                "from": "@stackra/ai/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "ThreadStore",
+                "from": "@stackra/ai/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "AuditSink",
+                "from": "@stackra/ai/contracts"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "port": "ToolDispatcher",
+      "key": "ai.ToolDispatcher",
+      "candidates": ["offered"],
+      "classes": {
+        "offered": {
+          "class": "OfferedToolDispatcherDriver",
+          "from": "@stackra/ai/server",
+          "deps": [
+            {
+              "class": {
+                "name": "ToolDispatcher",
+                "from": "@stackra/ai/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "OfferedToolsOptions",
+                "from": "@stackra/ai/server"
+              }
+            }
+          ]
         }
       }
     }
