@@ -1,0 +1,28 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the catalogue's business logic: builds the published item, explodes on purpose for the stack-trace check.
+ * Boundary: imports a runtime package (`ms`, installed only in this member) and its own `#modules/shared/name`.
+ */
+import ms from "ms";
+
+import { memberName } from "#modules/shared/name";
+
+/** Bumped by the reload check (Z3): the endpoint reports it, so a save shows up in the next answer. */
+export const VERSION = "v1";
+
+/** One published item. */
+export interface PublishedItem {
+  readonly id: string;
+  readonly from: string;
+  readonly ttlMs: number;
+}
+
+/** Builds an item to publish; `ms` proves this member's own package resolves in the copy. */
+export function buildItem(id: string): PublishedItem {
+  return { id, from: memberName, ttlMs: ms("2 minutes") };
+}
+
+/** Throws on purpose so the stack trace can be read (Z2): the throw is on line 27 of this file. */
+export function explode(): never {
+  throw new Error("boom from the catalogue");
+}

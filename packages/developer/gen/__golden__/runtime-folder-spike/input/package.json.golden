@@ -1,0 +1,10 @@
+{
+  "name": "runtime-folder-spike",
+  "private": true,
+  "type": "module",
+  "description": "Two services, one event and one cron between them, for the .stackra/runtime spike (STA-3269).",
+  "stackra": {
+    "engine": "1.58.10"
+  },
+  "scripts": {}
+}
