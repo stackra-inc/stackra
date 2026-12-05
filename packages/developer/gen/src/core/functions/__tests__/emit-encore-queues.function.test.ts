@@ -46,7 +46,8 @@ describe("emitEncoreQueues", () => {
       'import { registerBrokerTopics, startInProcessQueueWorker } from "@stackra/queue";',
     );
     expect(content).toContain('  queues: ["default"],');
-    expect(content).toContain("    await worker.work(queue, { signal });");
+    expect(content).toContain("      await worker.work(queue, { signal });");
+    expect(content).toContain("if (app.hosted !== false)");
   });
 
   it("names a queue's topic and subscription as the manifest locks or adopts them (STA-2933)", () => {
