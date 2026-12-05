@@ -8,7 +8,7 @@
  *             - the install, with no Docker socket and as the invoking user (`--user <uid>:<gid>`, so on Linux the
  *               host files stay the operator's): `pnpm install --prod --frozen-lockfile` against the folder's
  *               lockfile subset (every transitive package with its integrity hash, review H3), into a real, hoisted
- *               `node_modules`;
+ *               `node_modules`, with the package store in the container's `/tmp` so it never reaches the image;
  *             - the engine's image build, with the build folder mounted read-only (it copies the folder inside the
  *               container and builds there) and no Docker socket: it pushes the engine image to a throwaway registry
  *               on the loopback interface (`registry:2.8.3`, pinned), which the host pulls from and then removes
@@ -178,6 +178,9 @@ export async function composeBuild(
       "--frozen-lockfile",
       "--ignore-scripts",
       "--config.node-linker=hoisted",
+      // The store stays in the throwaway container's /tmp: inside the folder it would ship in the image (374 MB in
+      // the two-service proof, STA-3273 round 4).
+      "--store-dir=/tmp/pnpm-store",
     ],
     {},
   );
