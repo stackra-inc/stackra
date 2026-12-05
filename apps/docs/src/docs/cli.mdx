@@ -21,9 +21,14 @@ workspace root the task commands fan out through Turborepo; in a member they run
 | `stackra dev token`                  | a dev access token that services under `stackra dev` accept, never a deployed one             |
 | `stackra build`                      | gen, then build: tsdown, Vite, `expo export`, a Wrangler dry run                              |
 | `stackra typecheck`, `test`, `lint`  | gen, then `tsc --noEmit`, vitest (or Playwright and Maestro by tier), `oxlint .`              |
-| `stackra validate`                   | the config, structure, docs, catalogue and spec phases of the quality gate                    |
+| `stackra validate`                   | the config, structure, docs, catalogue and asset phases of the quality gate                   |
 | `stackra verify`                     | the whole gate, tests included                                                                |
 | `stackra ls [section]`               | the identities a committed manifest locks: actions, events, permissions, …                    |
+| `stackra assets list`                | every app icon, splash, favicon and social image slot: size, file, still the placeholder?     |
+
+`stackra assets sync` renders every slot from `assets/brand/brand.yaml` (one mark, one logo, two colours), and
+`stackra gen` runs it for you; `stackra doctor` warns while a slot is still the Stackra placeholder, and a production
+release refuses one.
 
 A refusal names its code, its position and the fix; nothing is written when gen refuses. `stackra validate` is what
 CI runs on every pull request; `verify` is what runs on the box before a merge counts.

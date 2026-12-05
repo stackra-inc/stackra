@@ -26,6 +26,9 @@ and `yaml`.
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
+| `stackra assets list [--all]`                             | the app asset slots `assets/brand/brand.yaml` declares: size, file, still the Stackra placeholder, what if missing; `--json` for agents |
+| `stackra assets sync`                                     | render every slot from `brand.yaml` into `.stackra/brand/app/`, the committed README banners and social preview, the README slot block |
+| `stackra assets check [--production]`                     | `brand.yaml`, determinism and drift of every slot; placeholders warn, `--production` fails them (a production release refuses them)    |
 | `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
 | `stackra dev --mobile <app> --os <c>`                     | a product mobile app from its template line, Release build on the iOS simulator (`--device`)                                              |
@@ -42,7 +45,7 @@ and `yaml`.
 | `stackra test [--tier unit\|int\|e2e]`                    | gen, then vitest (unit, or integration through `.stackra/vitest.int.config.ts`), Playwright (web and desktop e2e) or Maestro (native e2e) |
 | `stackra lint`                                            | `oxlint .`                                                                                                                                |
 | `stackra check [flags]`                                   | the quality gate: every check phase in order at the workspace root (see below)                                                            |
-| `stackra validate`                                        | `check --only config,structure,docs,catalogues`                                                                                      |
+| `stackra validate`                                        | `check --only config,structure,docs,catalogues,assets`                                                                                    |
 | `stackra validate --repository`                           | the repository-shape gate of `pnpm validate`: repo checks, cycles, native deps, ratchets, map, Python, session settings                   |
 | `stackra verify`                                          | `check --with-tests`                                                                                                                      |
 | `stackra code:check` / `code:fix`                         | `check --only format,lint` (`code:fix` adds `--fix`)                                                                                      |
