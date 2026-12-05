@@ -5218,9 +5218,15 @@ importers:
       '@ai-sdk/react':
         specifier: catalog:frontend
         version: 4.0.140(react@19.3.0)(zod@4.6.7)
+      '@stackra/ai-gateways':
+        specifier: workspace:*
+        version: link:../../application/ai-gateways
       '@stackra/config':
         specifier: workspace:*
         version: link:../../foundation/config
+      '@stackra/integrations':
+        specifier: workspace:*
+        version: link:../../communication/integrations
       '@stackra/testing':
         specifier: workspace:*
         version: link:../../developer/testing

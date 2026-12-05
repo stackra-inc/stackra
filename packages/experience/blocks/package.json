@@ -109,7 +109,9 @@
   },
   "devDependencies": {
     "@ai-sdk/react": "catalog:frontend",
+    "@stackra/ai-gateways": "workspace:*",
     "@stackra/config": "workspace:*",
+    "@stackra/integrations": "workspace:*",
     "@stackra/testing": "workspace:*",
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",
