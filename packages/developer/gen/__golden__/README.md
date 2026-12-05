@@ -97,7 +97,8 @@ spike's app and adds:
 - a stand-in of `@stackra/scheduler`'s `startInProcessScheduler` in the server entry, started by
   `STACKRA_SCHEDULER=in-process`. Its tick records the minute in `scheduler_fires` first, so of the two replicas only
   one fires each minute;
-- the workspace lockfile (`pnpm-lock.yaml`, written by pnpm 12.16.1), which the build folder's lockfile is a subset of.
+- the workspace lockfile (`pnpm-lock.yaml`, written by pnpm 12.16.1), which the build folder's lockfile is a subset of,
+  and a no-op override in `pnpm-workspace.yaml`, so the proof shows the build folder carries overrides.
 
 The fixture installs no Stackra package, so its scheduler is a stand-in for the shipped one, which gen's `cron.ts`
 wires with `SchedulerService`. The proof copies the input without the `.golden` suffixes and exports it with
