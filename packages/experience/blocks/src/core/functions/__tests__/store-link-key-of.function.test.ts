@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: tests of `storeKeyOf` (STA-3331): a `store:<key>` file link gives its key into the product's storage; any
+ * Purpose: tests of `storeLinkKeyOf` (STA-3331): a `store:<key>` file link gives its key into the product's storage; any
  *          other link, a `store:` link with a forbidden character, or an empty key gives none.
  * Boundary: unit tier, pure.
  * Runtime: node (vitest)
@@ -8,11 +8,11 @@
  */
 import { describe, expect, it } from "@stackra/testing";
 
-import { storeKeyOf } from "#core/functions/store-key-of.function";
+import { storeLinkKeyOf } from "#core/functions/store-link-key-of.function";
 
-describe("storeKeyOf", () => {
+describe("storeLinkKeyOf", () => {
   it("gives the key of a store link", () => {
-    expect(storeKeyOf("store:att/2c1f.pdf")).toBe("att/2c1f.pdf");
+    expect(storeLinkKeyOf("store:att/2c1f.pdf")).toBe("att/2c1f.pdf");
   });
 
   it.each([
@@ -23,6 +23,6 @@ describe("storeKeyOf", () => {
     "store:../x?y",
     "STORE:a",
   ])("gives no key for %s", (url) => {
-    expect(storeKeyOf(url)).toBeUndefined();
+    expect(storeLinkKeyOf(url)).toBeUndefined();
   });
 });

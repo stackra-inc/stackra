@@ -17,7 +17,7 @@ import { Button, Reasoning, ScopeLine, Sources, ToolCallCard } from "@stackra/ui
 import { useContext, type ReactElement, type ReactNode } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
-import { storeKeyOf } from "#core/functions/store-key-of.function";
+import { storeLinkKeyOf } from "#core/functions/store-link-key-of.function";
 import { toolCallOf } from "#core/functions/tool-call-of.function";
 import { AnswerBlocks } from "#react/answer-blocks/answer-blocks";
 import { AssistantAsk } from "#react/assistant-ask/assistant-ask";
@@ -85,7 +85,7 @@ export function AssistantParts({ parts }: AssistantPartsProps): ReactElement {
       const name = part.filename ?? t(K.file);
       // A `store:<key>` link names a file in the product's storage: the host opens it (`openFile`), and without that
       // verb only its name shows. Any other link stays a link.
-      const stored = storeKeyOf(part.url);
+      const stored = storeLinkKeyOf(part.url);
       if (stored === undefined)
         body.push(
           <a key={key} href={part.url} data-slot="assistant-file" className="text-sm underline">
