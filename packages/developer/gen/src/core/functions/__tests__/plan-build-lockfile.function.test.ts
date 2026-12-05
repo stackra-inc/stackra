@@ -10,6 +10,7 @@
  *            and refused when no member resolves it;
  *          - a local tarball package is carried to `tarballs/`, every reference to it relocated, and its catalog
  *            reference read through its override when checking for staleness, as pnpm records it;
+ *          - an optional peer nothing else reaches is left out, edge and package, and one a member depends on stays;
  *          - an npm alias, direct or reached, is followed to its target's own entry, and a direct one is declared
  *            with its `npm:` specifier;
  *          - each refusal returns no document: no lockfile, a member missing from it, a `package.json` that differs
@@ -36,6 +37,30 @@ const MEMBERS = Object.entries(BUILD_MANIFESTS).map(([root, dependencies]) => ({
 
 /** The catalogue member alone. */
 const CATALOGUE = MEMBERS.filter((member) => member.root === "services/catalogue");
+
+/** A lockfile where `lib` declares vitest as an optional peer, with the importer's `direct` dependencies. */
+function lockfileWith(
+  direct: Record<string, { specifier: string; version: string }>,
+): Record<string, unknown> {
+  return {
+    lockfileVersion: "9.0",
+    importers: { "services/example": { dependencies: direct } },
+    packages: {
+      "lib@1.0.0": {
+        resolution: { integrity: "sha512-test-lib" },
+        peerDependencies: { vitest: "5.0.5" },
+        peerDependenciesMeta: { vitest: { optional: true } },
+      },
+      "ms@2.1.3": { resolution: { integrity: "sha512-test-ms" } },
+      "vitest@5.0.5": { resolution: { integrity: "sha512-test-vitest" } },
+    },
+    snapshots: {
+      "lib@1.0.0(vitest@5.0.5)": { dependencies: { ms: "2.1.3", vitest: "5.0.5" } },
+      "ms@2.1.3": {},
+      "vitest@5.0.5": {},
+    },
+  };
+}
 
 describe("planBuildLockfile", () => {
   it("keeps one importer and exactly the packages the production dependencies reach", () => {
@@ -193,6 +218,27 @@ describe("planBuildLockfile", () => {
     expect(lock.dependencies).toEqual({ tool: "1.0.0", ts6: "npm:typescript@6.0.3" });
     const document = lock.document as Record<string, Record<string, unknown>>;
     expect(Object.keys(document["packages"] ?? {})).toEqual(["tool@1.0.0", "typescript@6.0.3"]);
+  });
+
+  it("leaves out an optional peer nothing else reaches, and keeps one a member depends on", () => {
+    const lib = { specifier: "1.0.0", version: "1.0.0(vitest@5.0.5)" };
+    const alone = planBuildLockfile({
+      lockfile: lockfileWith({ lib }),
+      members: [{ root: "services/example", dependencies: { lib: "1.0.0" } }],
+    });
+    expect(alone.errors).toEqual([]);
+    const document = alone.document as Record<string, Record<string, unknown>>;
+    expect(Object.keys(document["packages"] ?? {})).toEqual(["lib@1.0.0", "ms@2.1.3"]);
+    expect(document["snapshots"]?.["lib@1.0.0(vitest@5.0.5)"]).toEqual({
+      dependencies: { ms: "2.1.3" },
+    });
+    const both = planBuildLockfile({
+      lockfile: lockfileWith({ lib, vitest: { specifier: "5.0.5", version: "5.0.5" } }),
+      members: [{ root: "services/example", dependencies: { lib: "1.0.0", vitest: "5.0.5" } }],
+    });
+    expect(Object.keys((both.document as Record<string, object>)["packages"] ?? {})).toContain(
+      "vitest@5.0.5",
+    );
   });
 
   it("refuses a stale lockfile: a package.json that differs from its importer", () => {
