@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `composeRender(context, image?)`, `stackra runway compose render` (loop 1 step 10, STA-3273): plans the
  *          deploy (`composeDeployOf`) and writes it into the environment's folder, `.stackra/deploy/compose/<env>/`:
- *          `compose.yaml` (every image pinned: the app by `composeImageOf`, so an `--image` given here is recorded in
- *          `pin.json` and kept by `up` and `smoke`, else the last build's image id; Postgres and the queue by digest)
+ *          `compose.yaml` (every image pinned: the app's by `composeImagesOf`, one per member for an app of several
+ *          (R4-H2), so an `--image` given here, `<member>=<image>,…` or one image, is recorded in `pin.json` and kept
+ *          by `up` and `smoke`, else the last build's image ids; Postgres and the queue by digest)
  *          and `roles.sql` (the two database roles). Each file starts with a header comment saying it is generated
  *          and what it holds.
  * Boundary: writes only those files (and the folder's ignore file); runs nothing. No value is written: the Compose
@@ -22,8 +23,7 @@ import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { composeDeployOf } from "#core/functions/compose-deploy-of.function";
 import type { ComposeDeployPlan } from "#core/types/compose-deploy-plan.type";
-import { composeImageOf } from "#node/functions/compose-image-of.function";
-import { composeServiceImagesOf } from "#node/functions/compose-service-images-of.function";
+import { composeImagesOf } from "#node/functions/compose-images-of.function";
 import { prepareComposeFolder } from "#node/functions/prepare-compose-folder.function";
 import type { ComposeContext } from "#node/types/compose-context.type";
 
@@ -43,7 +43,8 @@ function header(context: ComposeContext): string {
  * Renders the Compose files.
  *
  * @param context - the Compose context (`readComposeContext`).
- * @param image - an image reference to pin instead of the last build's (`<repository>@sha256:<digest>`).
+ * @param image - the images to pin instead of the last build's: `<repository>@sha256:<digest>` for an app of one member,
+ *                else `<member>=<image>,…`.
  * @returns the plan written.
  * @throws RunwayUnresolvedError when no image is known or the plan refuses.
  * @example
@@ -51,17 +52,16 @@ function header(context: ComposeContext): string {
  * // { postgres: …, roles: …, nsqd: …, migrate: …, app: … }
  */
 export function composeRender(context: ComposeContext, image?: string): ComposeDeployPlan {
-  const pinned = composeImageOf(context, image);
-  if (pinned === undefined)
+  const images = composeImagesOf(context, image);
+  if (images === undefined)
     throw new RunwayUnresolvedError(
-      "no app image yet: run `stackra runway compose build` first, or pass --image <repository>@sha256:<digest>",
+      "no app image yet: run `stackra runway compose build` first, or pass --image <repository>@sha256:<digest> (one per member: <member>=<image>,…)",
     );
-  const serviceImages = composeServiceImagesOf(context, image);
   const plan = composeDeployOf({
     project: context.project,
     environment: context.environment,
-    image: pinned,
-    ...(serviceImages === undefined ? {} : { serviceImages }),
+    image: images.image,
+    ...(images.members === undefined ? {} : { serviceImages: images.members }),
     postgresImage: context.postgresImage,
     nsqImage: context.nsqImage,
     hostPort: context.hostPort,
@@ -77,7 +77,14 @@ export function composeRender(context: ComposeContext, image?: string): ComposeD
   if (image !== undefined && image !== "")
     writeFileSync(
       join(context.deployDir, COMPOSE_DEPLOY.pinFile),
-      `${JSON.stringify({ image, pinnedAt: new Date().toISOString() }, null, 2)}\n`,
+      `${JSON.stringify(
+        {
+          ...(images.members === undefined ? { image: images.image } : { images: images.members }),
+          pinnedAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      )}\n`,
     );
   writeFileSync(
     join(context.deployDir, COMPOSE_DEPLOY.composeFile),

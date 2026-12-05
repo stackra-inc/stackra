@@ -4,8 +4,10 @@
  *          runs when the secrets file is missing, otherwise renders, smokes the image with no network first and then
  *          runs `docker compose up --detach --wait` with the secrets file, returning each service's state; a failed
  *          `up` carries the services' last log lines; a good `up` is recorded (`deploys.jsonl`, `state.json`) and a
- *          Postgres major change on the same data is refused; an image pinned with `render --image` is the one `up`
- *          smokes and runs; staging and production keep their own folder, project, port and secrets file, and `down`
+ *          Postgres major change on the same data is refused, as is Postgres below 16; the images pinned with `render
+ *          --image` (one per member) are the ones `up` smokes and runs, each member as itself; one image for an app of
+ *          two members is refused; each `up` records every member's image, and `--rollback previous|<at>` brings all
+ *          of them back together (R4-H2), refusing an unknown time, both flags, and a one-image record; staging and production keep their own folder, project, port and secrets file, and `down`
  *          acts only on the named one (refusing a file that names another project); `down` removes the project, its
  *          volumes only when asked, and the app and builder images only when asked.
  * Boundary: test only; no Docker is reached; temporary repositories; test values only.
@@ -154,6 +156,20 @@ describe("composeUp records and pins", () => {
     expect(existsSync(join(folder, "state.json"))).toBe(false);
   });
 
+  it("refuses a Postgres image below 16 before anything runs (R3b-L1)", async () => {
+    const root = ready();
+    const runway = join(root, "runway.yaml");
+    writeFileSync(
+      runway,
+      readFileSync(runway, "utf8").replace(/postgres:16-alpine@/, "postgres:15-alpine@"),
+    );
+    const docker = healthy();
+    await expect(
+      composeUp(readComposeContext(root, "production"), { run: docker.run, log: () => undefined }),
+    ).rejects.toThrow(/is Postgres 15, and the Compose target needs Postgres 16 or later/);
+    expect(docker.calls).toEqual([]);
+  });
+
   it("forgets the Postgres record when down removes the data", async () => {
     const root = ready();
     await composeUp(readComposeContext(root, "production"), {
@@ -170,20 +186,123 @@ describe("composeUp records and pins", () => {
     expect(existsSync(state)).toBe(false);
   });
 
-  it("keeps an image pinned with render --image for up and its smoke", async () => {
+  it("keeps the images pinned with render --image for up and its smoke, each member on its own image", async () => {
     const root = ready();
-    const pinned = `registry.example.com/acme@sha256:${"1".repeat(64)}`;
-    composeRender(readComposeContext(root, "production"), pinned);
+    const catalogue = `registry.example.com/acme@sha256:${"1".repeat(64)}`;
+    const channels = `registry.example.com/acme@sha256:${"2".repeat(64)}`;
+    composeRender(
+      readComposeContext(root, "production"),
+      `catalogue=${catalogue},channels=${channels}`,
+    );
     const docker = healthy();
     await composeUp(readComposeContext(root, "production"), {
       run: docker.run,
       log: () => undefined,
     });
+    // each smoke run boots one member's image as that member
     const runs = docker.calls.filter((call) => call[1] === "run");
-    expect(runs.every((call) => call.at(-1) === pinned)).toBe(true);
-    expect(readFileSync(join(folderOf(root, "production"), "compose.yaml"), "utf8")).toContain(
-      `image: ${pinned}`,
+    expect(runs.filter((call) => call.at(-1) === catalogue).length).toBeGreaterThan(0);
+    expect(runs.filter((call) => call.at(-1) === channels).length).toBeGreaterThan(0);
+    for (const call of runs)
+      expect(call).toContain(
+        `STACKRA_HOSTED_SERVICES=${call.at(-1) === catalogue ? "catalogue" : "channels"}`,
+      );
+    const text = readFileSync(join(folderOf(root, "production"), "compose.yaml"), "utf8");
+    expect(text).toContain(`image: ${catalogue}`);
+    expect(text).toContain(`image: ${channels}`);
+  });
+
+  it("refuses a single pinned image for an app of two members before anything runs (R4-H2)", async () => {
+    const root = ready();
+    const docker = healthy();
+    await expect(
+      composeUp(readComposeContext(root, "production"), {
+        run: docker.run,
+        log: () => undefined,
+        image: `registry.example.com/acme@sha256:${"1".repeat(64)}`,
+      }),
+    ).rejects.toThrow(/compose_image_single/);
+    expect(docker.calls.filter((call) => call.includes("up"))).toEqual([]);
+  });
+
+  it("records every member's image per up, and rolls all of them back together to a record (R4-H2)", async () => {
+    const root = ready();
+    const folder = folderOf(root, "production");
+    const first = { catalogue: `sha256:${"f".repeat(64)}`, channels: `sha256:${"9".repeat(64)}` };
+    await composeUp(readComposeContext(root, "production"), {
+      run: healthy().run,
+      log: () => undefined,
+      now: () => new Date("2026-12-05T04:00:00.000Z"),
+    });
+    const second = {
+      catalogue: `registry.example.com/acme@sha256:${"3".repeat(64)}`,
+      channels: `registry.example.com/acme@sha256:${"4".repeat(64)}`,
+    };
+    await composeUp(readComposeContext(root, "production"), {
+      run: healthy().run,
+      log: () => undefined,
+      image: `catalogue=${second.catalogue},channels=${second.channels}`,
+      now: () => new Date("2026-12-05T05:00:00.000Z"),
+    });
+    const lines = () =>
+      readFileSync(join(folder, "deploys.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { at: string; image: string; images: unknown });
+    expect(lines().map((line) => line.images)).toEqual([first, second]);
+    expect(lines()[0]?.image).toBe(first.catalogue);
+    // previous: the record before the last, every member's image together
+    const docker = healthy();
+    await composeUp(readComposeContext(root, "production"), {
+      run: docker.run,
+      log: () => undefined,
+      rollback: "previous",
+      now: () => new Date("2026-12-05T06:00:00.000Z"),
+    });
+    const text = readFileSync(join(folder, "compose.yaml"), "utf8");
+    expect(text).toContain(`image: ${first.catalogue}`);
+    expect(text).toContain(`image: ${first.channels}`);
+    expect(text).not.toContain(second.channels);
+    expect(JSON.parse(readFileSync(join(folder, "pin.json"), "utf8")).images).toEqual(first);
+    expect(lines().at(-1)?.images).toEqual(first);
+    // an `at` time names one record; an unknown time, or both flags, is refused
+    await composeUp(readComposeContext(root, "production"), {
+      run: healthy().run,
+      log: () => undefined,
+      rollback: "2026-12-05T05:00:00.000Z",
+    });
+    expect(lines().at(-1)?.images).toEqual(second);
+    await expect(
+      composeUp(readComposeContext(root, "production"), {
+        run: healthy().run,
+        log: () => undefined,
+        rollback: "2026-01-01T00:00:00.000Z",
+      }),
+    ).rejects.toThrow(/no good up of production at 2026-01-01/);
+    await expect(
+      composeUp(readComposeContext(root, "production"), {
+        run: healthy().run,
+        log: () => undefined,
+        rollback: "previous",
+        image: first.catalogue,
+      }),
+    ).rejects.toThrow(/--image or --rollback, not both/);
+  });
+
+  it("refuses to roll an app of two members back to a record of one image", async () => {
+    const root = ready();
+    const folder = folderOf(root, "production");
+    writeFileSync(
+      join(folder, "deploys.jsonl"),
+      `${JSON.stringify({ at: "2026-12-01T00:00:00.000Z", image: `sha256:${"7".repeat(64)}` })}\n${JSON.stringify({ at: "2026-12-02T00:00:00.000Z", image: `sha256:${"8".repeat(64)}` })}\n`,
     );
+    await expect(
+      composeUp(readComposeContext(root, "production"), {
+        run: healthy().run,
+        log: () => undefined,
+        rollback: "previous",
+      }),
+    ).rejects.toThrow(/names one image, from before each member's image was recorded/);
   });
 });
 
@@ -284,6 +403,8 @@ describe("composeDown", () => {
     expect(all.calls.map((call) => call.slice(1).join(" "))).toEqual([
       expect.stringMatching(/ down --remove-orphans --volumes$/),
       "image rm stackra-compose-proof:0123456789ab",
+      "image rm stackra-compose-proof-production-catalogue:0123456789ab",
+      "image rm stackra-compose-proof-production-channels:0123456789ab",
       "image rm stackra-compose-proof-builder:1.58.10-linux_arm64",
     ]);
   });

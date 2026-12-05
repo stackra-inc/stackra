@@ -83,4 +83,24 @@ describe("runtimeConfigOf", () => {
     expect(Object.keys(config)).toEqual(["$schema", "metadata", "log_config", "graceful_shutdown"]);
     expect(config["metadata"]).toMatchObject({ env_name: "staging", env_type: "development" });
   });
+
+  it("finds an adopted engine service at its member's Compose service (R4-H1)", () => {
+    const config = runtimeConfigOf({
+      project: "compose-proof",
+      environment: "production",
+      baseUrl: "http://127.0.0.1:18080",
+      facts: {
+        ...COMPOSE_FACTS,
+        services: ["catalogue", "orders"],
+        members: [
+          { member: "catalogue", service: "catalogue" },
+          { member: "shop", service: "orders" },
+        ],
+      },
+    });
+    expect(config["service_discovery"]).toEqual({
+      catalogue: { base_url: "http://app-catalogue:8080" },
+      orders: { base_url: "http://app-shop:8080" },
+    });
+  });
 });
