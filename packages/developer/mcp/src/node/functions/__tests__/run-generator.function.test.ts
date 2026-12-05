@@ -230,7 +230,7 @@ describe("runGenerator: the files of each kind", () => {
     });
     expect(model.files[0]?.content).toContain("Model.global(");
     expect(model.notes).toEqual([
-      "services/desk/package.json does not declare @stackra/database, @stackra/model; add them to dependencies " +
+      "services/desk/package.json does not declare @stackra/database, @stackra/model, zod; add them to dependencies " +
         "(catalog:stackra in an app), then install.",
     ]);
     const query = await run("query", {
