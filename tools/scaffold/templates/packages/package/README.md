@@ -18,9 +18,9 @@
 when the package is created, or by hand with their first file. `exports` point at source through the
 `@stackra/source` condition; `tsdown` builds `dist/` for publishing (ADR 0025).
 
-**Entry barrels are generated, never authored** (ADR 0294 decision 15). Until `stackra gen` writes them (STA-339),
-each export names its entry's one public file directly, added with that file. A new package has no root module: a
-member with none is one module keyed by its folder (ADR 0305 rule 15).
+**Entry barrels are generated, never authored** (ADR 0294 decision 15): `stackra gen` writes them into
+`.stackra/entry/`. The build reads `exports` and `tsdown.config.ts`, which name each entry's public file, added with
+that file. A new package has no root module: a member with none is one module keyed by its folder (ADR 0305 rule 15).
 
 ## Structure
 
@@ -41,15 +41,15 @@ and the test config: `vitest.config.ts` at the root is gen's shim, ignored by gi
 
 ## Tasks
 
-| Task            | Command                                         |
-| --------------- | ----------------------------------------------- |
-| `build`         | `tsdown` (from the first entry on)              |
-| `typecheck`     | `tsc --noEmit`                                  |
-| `lint`          | `oxlint .`                                      |
-| `test`          | `vitest run`                                    |
-| `test:coverage` | `vitest run --coverage` (shared gate: 80/80/70) |
-| `format`        | `oxfmt --write .`                               |
-| `format:check`  | `oxfmt --check .`                               |
-| `clean`         | `rm -rf dist coverage .turbo`                   |
+| Task            | Command                                                 |
+| --------------- | ------------------------------------------------------- |
+| `build`         | `tsdown`; with no entry yet, one line says what to add  |
+| `typecheck`     | `tsc --noEmit`                                          |
+| `lint`          | `oxlint .`                                              |
+| `test`          | `vitest run`; passes with no tests until the first file |
+| `test:coverage` | `vitest run --coverage` (shared gate: 80/80/70)         |
+| `format`        | `oxfmt --write .`                                       |
+| `format:check`  | `oxfmt --check .`                                       |
+| `clean`         | `rm -rf dist coverage .turbo`                           |
 
 Run one with `pnpm turbo run <task> --filter=@stackra/{{NAME}}`.

@@ -213,10 +213,17 @@ test("a package is the v3 shape: entries by folder, no source, no barrels", () =
   assert.equal(pkg.sideEffects, false);
   for (const f of ["dist", "assets", "stackra.manifest.json"])
     assert.ok(pkg.files?.includes(f), `files lacks ${f}`);
-  // The merge form gen keeps: it spreads gen's config and lays the package's own entries (none yet) over it.
+  // The merge form gen keeps: it spreads gen's config and lays the package's own entries (none yet) over it; with no
+  // entry, build stops with one line instead of tsdown's error.
+  const tsdown = readFileSync(join(dest, "tsdown.config.ts"), "utf8");
   assert.match(
-    readFileSync(join(dest, "tsdown.config.ts"), "utf8"),
-    /new URL\("\.\/\.stackra\/tsdown\.config\.ts", import\.meta\.url\)[\s\S]*\.\.\.generated, \.\.\.library\(\{\}, \{ decorators: true \}\)/,
+    tsdown,
+    /new URL\("\.\/\.stackra\/tsdown\.config\.ts", import\.meta\.url\)[\s\S]*\.\.\.generated, \.\.\.library\(entries, \{ decorators: true \}\)/,
+  );
+  assert.match(tsdown, /const entries: Record<string, string> = \{\};/);
+  assert.match(
+    tsdown,
+    /@stackra\/billing-core has nothing to build yet: add your first file in src\//,
   );
   assert.equal(
     json<Config>(dest, "tsconfig.json").extends,
