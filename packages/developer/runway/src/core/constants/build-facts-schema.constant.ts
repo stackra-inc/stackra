@@ -47,4 +47,5 @@ export const BUILD_FACTS_SCHEMA = z.strictObject({
   migrate: z.array(z.string().min(1)).min(1).optional(),
   scheduler: z.literal("in-process").optional(),
   probes: NAME.optional(),
+  members: z.array(z.strictObject({ member: NAME, service: NAME })).optional(),
 });

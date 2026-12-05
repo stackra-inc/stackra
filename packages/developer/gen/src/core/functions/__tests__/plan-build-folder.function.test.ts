@@ -105,6 +105,10 @@ describe("planBuildFolder", () => {
       engine: "1.58.10",
       packageManager: "pnpm@12.16.1",
       services: ["catalogue", "channels"],
+      members: [
+        { member: "catalogue", service: "catalogue" },
+        { member: "channels", service: "channels" },
+      ],
       databases: [
         { name: "channels", service: "channels", migrations: "services/channels/migrations" },
       ],
@@ -255,6 +259,19 @@ describe("scanBuildFacts", () => {
         "1.58.10",
       ).facts.probes,
     ).toBe("digest");
+    // An adopted engine name: the member key stays the folder's (R4-H1).
+    expect(
+      scanBuildFacts(
+        [
+          {
+            path: "services/shop/encore.service.ts",
+            content: 'export default new Service("orders");',
+          },
+        ],
+        "app",
+        "1.58.10",
+      ).facts.members,
+    ).toEqual([{ member: "shop", service: "orders" }]);
     expect(errors.map((error) => [error.code, error.subject])).toEqual([
       ["build_route_taken", "GET /healthz"],
       ["build_route_taken", "PUT /app/holds/:digestId/release"],

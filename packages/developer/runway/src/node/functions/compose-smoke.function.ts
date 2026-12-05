@@ -10,8 +10,9 @@
  *             network), `/healthz` must answer 200 from inside the container within the time limit (questionnaire
  *             Z6: the production tree boots with no network). The in-process scheduler is not started.
  * Boundary: runs `docker` through the given runner; starts two containers named `stackra-<project>-<env>-smoke*` and
- *           removes both whatever happens. The image is `composeImageOf`'s: the one given, the pinned one, or the last
- *           build's. Throws `RunwayComposeFailedError` when
+ *           removes both whatever happens. The images are `composeImagesOf`'s: the ones given, the pinned ones, or the
+ *           last build's, one per member for an app of several, each run as its member (`STACKRA_HOSTED_SERVICES`,
+ *           `STACKRA_HOSTING=compose`, as the Compose file runs it). Throws `RunwayComposeFailedError` when
  *           a check fails, with the container's last log lines, and `RunwayUnresolvedError` when no image is built.
  * Runtime: node
  * Governing contract: the 2026-12-04 loop 1 plan, step 10; questionnaire sections Z (row 6) and X4 (check 10);
@@ -20,8 +21,8 @@
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
 import { RunwayComposeFailedError } from "#core/errors/runway-compose-failed.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
-import { composeImageOf } from "#node/functions/compose-image-of.function";
-import { composeServiceImagesOf } from "#node/functions/compose-service-images-of.function";
+import { composeMembersOf } from "#core/functions/compose-members-of.function";
+import { composeImagesOf } from "#node/functions/compose-images-of.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeContext } from "#node/types/compose-context.type";
 import type { ComposeSmokeResult } from "#node/types/compose-smoke-result.type";
@@ -81,10 +82,10 @@ export async function composeSmoke(
       }));
   const now = options.now ?? (() => Date.now());
   const limit = (options.timeoutSeconds ?? 60) * 1000;
-  const single = composeImageOf(context, options.image);
-  if (single === undefined)
+  const images = composeImagesOf(context, options.image);
+  if (images === undefined)
     throw new RunwayUnresolvedError(
-      "no app image yet: run `stackra runway compose build` first, or pass --image <repository>@sha256:<digest>",
+      "no app image yet: run `stackra runway compose build` first, or pass --image <repository>@sha256:<digest> (one per member: <member>=<image>,…)",
     );
   const variables = [
     ...(context.facts.databases.length > 0 ? [COMPOSE_DEPLOY.databaseSecrets.app] : []),
@@ -95,18 +96,27 @@ export async function composeSmoke(
     await run("docker", ["rm", "-f", container], {}).catch(() => "");
   };
 
-  /** Smokes one image: without its variables it must refuse to start; with placeholders, `path` must answer 200. */
+  /**
+   * Smokes one image as the Compose file runs it for `member` (its hosted list and the self-hosted marker, the member
+   * key): without its variables it must refuse to start; with placeholders, `path` must answer 200. A process whose
+   * hosted list cannot stand refuses to start, so it never answers (round 6).
+   */
   const smokeOne = async (
     id: string,
     path: string,
+    member: string | undefined,
   ): Promise<Omit<ComposeSmokeResult, "services">> => {
+    const hosting =
+      member === undefined
+        ? []
+        : ["-e", `STACKRA_HOSTED_SERVICES=${member}`, "-e", "STACKRA_HOSTING=compose"];
     // 1. Without its variables, the image must not start.
     let withoutVariables: ComposeSmokeResult["withoutVariables"] = "skipped";
     if (variables.length > 0) {
       const closed = `${name}-closed`;
       await remove(closed);
       try {
-        await run("docker", ["run", "-d", "--name", closed, ...HARDENED, id], {});
+        await run("docker", ["run", "-d", "--name", closed, ...HARDENED, ...hosting, id], {});
         const start = now();
         let state = "";
         while (now() - start < limit) {
@@ -150,6 +160,7 @@ export async function composeSmoke(
           "--name",
           name,
           ...HARDENED,
+          ...hosting,
           ...variables.flatMap((variable) => ["-e", `${variable}=${PLACEHOLDER}`]),
           id,
         ],
@@ -183,16 +194,21 @@ export async function composeSmoke(
     }
   };
 
-  // One image per member: each is smoked, the probe routes' owner on /healthz and every other member on the engine's
-  // own health route (STA-3273).
-  const members = composeServiceImagesOf(context, options.image);
-  if (members === undefined) return smokeOne(single, "/healthz");
+  // One image per member: each is smoked as its member, the probe routes' owner on /healthz and every other member on
+  // the engine's own health route (STA-3273). An app of one member runs its one image as that member.
+  const members = composeMembersOf(context.facts);
+  if (images.members === undefined)
+    return smokeOne(
+      images.image,
+      "/healthz",
+      members.length === 1 ? members[0]?.member : undefined,
+    );
   const services: Record<string, { image: string; path: string; answer: string }> = {};
   let owner: Omit<ComposeSmokeResult, "services"> | undefined;
-  for (const [member, id] of Object.entries(members)) {
+  for (const [member, id] of Object.entries(images.members)) {
     const path = context.facts.probes === member ? "/healthz" : COMPOSE_DEPLOY.engineHealthPath;
     log(`no-network smoke of ${member}`);
-    const result = await smokeOne(id, path);
+    const result = await smokeOne(id, path, member);
     services[member] = { image: id, path, answer: result.healthz };
     if (owner === undefined || context.facts.probes === member) owner = result;
   }
