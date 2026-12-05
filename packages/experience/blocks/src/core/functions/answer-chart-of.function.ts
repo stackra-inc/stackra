@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `chartDataOf(block)`, an `answer.chart` block as the chart parts take it: one row per category with a key
+ * Purpose: `answerChartOf(block)`, an `answer.chart` block as the chart parts take it: one row per category with a key
  *          per series (`s0`, `s1`…), the series list, the axis label with its unit, and for a scatter one point per
  *          value grouped by series.
  * Boundary: pure; the web and native `AnswerChart` both call it. A value that is not a number (an unresolved ref) is a
@@ -19,10 +19,10 @@ const pointOf = (value: unknown): number | null => (typeof value === "number" ? 
  * @param block - the block's checked props.
  * @returns rows, series, the axis label and the scatter points.
  * @example
- * chartDataOf({ kind: "bar", x: "Month", series: [{ label: "Sales", points: [1, 2] }] }).data;
+ * answerChartOf({ kind: "bar", x: "Month", series: [{ label: "Sales", points: [1, 2] }] }).data;
  * // [{ x: "1", s0: 1 }, { x: "2", s0: 2 }]
  */
-export function chartDataOf({ x, categories, series, unit }: AnswerBlockProps<"answer.chart">): {
+export function answerChartOf({ x, categories, series, unit }: AnswerBlockProps<"answer.chart">): {
   readonly data: readonly Record<string, string | number | null>[];
   readonly lines: readonly { readonly key: string; readonly label: string }[];
   readonly label: string;

@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `NativeAnswerChart`, the phone's `answer.chart`: a bar, line, area, pie, donut or scatter chart of the answer's series.
- * Boundary: a document block; the data comes from `chartDataOf`, shared with the web, so a gap stays a gap on both.
+ * Boundary: a document block; the data comes from `answerChartOf`, shared with the web, so a gap stays a gap on both.
  * Runtime: react-native
  * Governing contract: ADR 0538 (decisions 21, 22 and 32: catalogue v1 and `@stackra/blocks/native/assistant`); ADR 0110
  *                     (decision 3: no code over the wire); STA-3327.
@@ -16,13 +16,13 @@ import {
 } from "@stackra/ui/native";
 import type { ReactElement } from "react";
 
-import { chartDataOf } from "#core/functions/chart-data-of.function";
+import { answerChartOf } from "#core/functions/answer-chart-of.function";
 import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 
 /** A chart of the answer's series, on a phone. */
 export function NativeAnswerChart(props: AnswerBlockProps<"answer.chart">): ReactElement {
   const { kind, x, unit } = props;
-  const { data, lines, label, points } = chartDataOf(props);
+  const { data, lines, label, points } = answerChartOf(props);
   if (kind === "scatter")
     return (
       <ScatterChart

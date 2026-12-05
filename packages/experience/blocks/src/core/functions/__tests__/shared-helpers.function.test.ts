@@ -4,7 +4,7 @@
  *          assistant from the product's words or the catalogue's and keeps only this page's starters;
  *          `decisionFieldsOf` formats an amount exactly in the reader's layout and lists field changes; `askQuestionOf`
  *          and `askReplyOf` turn an ask into one question and back, dropping blanks into a skip; `toolCallOf` maps tool
- *          states and cuts long values; `actionPressOf` keeps the web's navigation and link rules; `chartDataOf` keeps
+ *          states and cuts long values; `actionPressOf` keeps the web's navigation and link rules; `answerChartOf` keeps
  *          gaps as gaps; `tableItemsOf` keys rows by place and aligns numbers to the end; `unifiedDiff` signs lines.
  * Boundary: unit tier, pure; the translator is a stand-in that echoes the key and its values.
  * Runtime: node (vitest)
@@ -18,7 +18,7 @@ import { actionPressOf } from "#core/functions/action-press-of.function";
 import { askQuestionOf } from "#core/functions/ask-question-of.function";
 import { askReplyOf } from "#core/functions/ask-reply-of.function";
 import { assistantIdentityOf } from "#core/functions/assistant-identity-of.function";
-import { chartDataOf } from "#core/functions/chart-data-of.function";
+import { answerChartOf } from "#core/functions/answer-chart-of.function";
 import { decisionFieldsOf } from "#core/functions/decision-fields-of.function";
 import { tableItemsOf } from "#core/functions/table-items-of.function";
 import { toolCallOf } from "#core/functions/tool-call-of.function";
@@ -159,9 +159,9 @@ describe("actionPressOf", () => {
   });
 });
 
-describe("chartDataOf, tableItemsOf and unifiedDiff", () => {
+describe("answerChartOf, tableItemsOf and unifiedDiff", () => {
   it("keeps a missing point as a gap and labels the axis with its unit", () => {
-    const chart = chartDataOf({
+    const chart = answerChartOf({
       kind: "bar",
       x: "Month",
       unit: "EUR",

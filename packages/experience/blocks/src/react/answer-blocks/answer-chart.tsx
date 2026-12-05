@@ -18,13 +18,13 @@ import {
 } from "@stackra/ui/react";
 import type { ReactElement } from "react";
 
-import { chartDataOf } from "#core/functions/chart-data-of.function";
+import { answerChartOf } from "#core/functions/answer-chart-of.function";
 import type { AnswerBlockProps } from "#core/types/answer-block-props.type";
 
 /** A chart of a few series. */
 export function AnswerChart(props: AnswerBlockProps<"answer.chart">): ReactElement {
   const { kind, x, unit } = props;
-  const { data, lines, label, points } = chartDataOf(props);
+  const { data, lines, label, points } = answerChartOf(props);
   let chart: ReactElement;
   if (kind === "scatter") {
     // A scatter plots each point at its place on the axis, one group per series.
