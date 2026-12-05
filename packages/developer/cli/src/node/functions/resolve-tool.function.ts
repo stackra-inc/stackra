@@ -36,6 +36,8 @@ import {
 } from "@stackra/gen";
 import { parse } from "yaml";
 
+// The dev facts path is shared with `factsDatabaseUrl`, so the two readers can never disagree on it.
+import { DEV_FACTS_FILE } from "#node/constants/dev-facts-file.constant";
 import { engineRun } from "#node/engine/functions/engine-run.function";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { runtimeBannerFilter } from "#node/functions/runtime-banner-filter.function";
@@ -52,12 +54,6 @@ const NATIVE_TARGETS = new Set(["ios", "android"]);
 
 /** The test tiers a member command runs; the other tiers of ADR 0182 run under their own tasks. */
 const TIERS = new Set(["unit", "int", "e2e"]);
-
-/**
- * Where `stackra dev` writes the resolved dev facts, under the workspace root. `@stackra/runway` keeps the same path
- * as its internal `DEV_FACTS_PATH`, which its entries do not export; the file itself is the contract (ADR 0296).
- */
-const DEV_FACTS_FILE = join(".stackra", "dev", "ports.json");
 
 /** What the CLI's messages call a service's dev process, so no vendor's name is printed (plan item A48). */
 const SERVICE_RUNTIME = "the service runtime";

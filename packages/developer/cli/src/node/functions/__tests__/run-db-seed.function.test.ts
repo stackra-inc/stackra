@@ -3,10 +3,13 @@
  * Purpose: unit tests of `runDbSeed`: an unknown profile is a usage error; on production `demo`, `test` and `--again`
  *          are refused without `allowProduction`, and an allowed production run prints who ran it; a member without a
  *          seed entry has no seeders; otherwise the member is built, then its seed entry runs with the profile, module,
- *          `--again` and the actor, and a failed build stops there.
- * Boundary: test only; the member is a temp folder and the processes are replaced, so nothing is built or seeded.
+ *          `--again` and the actor, and a failed build stops there. On dev (STA-3299) the shell's variable is named in
+ *          one line with its password hidden, and with no variable and no dev session running it answers 1 with one
+ *          line before the member is built.
+ * Boundary: test only; the member is a temp folder and the processes are replaced, so nothing is built or seeded. The
+ *           shell's database variables are stubbed, so the machine's own never leak in.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0190; STA-1709.
+ * Governing contract: ADR 0022 (test placement); ADR 0190; STA-1709; STA-3299.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +32,9 @@ beforeEach(() => {
   vi.mocked(runProcess).mockReset();
   vi.mocked(runProcess).mockResolvedValue(0);
   vi.stubEnv("STACKRA_ACTOR", "rana");
+  // A set variable always wins, so the dev cases never look for a running dev session unless a case unsets it.
+  vi.stubEnv("DATABASE_DIRECT_URL", undefined);
+  vi.stubEnv("DATABASE_URL", "postgres://app:shell-pw@127.0.0.1:5432/shop");
 });
 
 afterEach(() => {
@@ -103,6 +109,29 @@ describe(runDbSeed, () => {
       ],
     ]);
     expect(vi.mocked(runProcess).mock.calls[1]?.[0].env).toEqual({ STACKRA_ENVIRONMENT: "test" });
+  });
+
+  it("names the shell's variable on dev in one line, with its password hidden", async () => {
+    withSeedEntry();
+    const { io, output } = captureIo();
+    expect(await runDbSeed({ cwd, profile: "minimal", environment: "dev", io })).toBe(0);
+    expect(output()).toContain(
+      "db (dev): database from DATABASE_URL in the shell: postgres://app:***@127.0.0.1:5432/shop",
+    );
+    expect(output()).not.toContain("shell-pw");
+    // The variable is the shell's, so the seed entry reads it itself; nothing is added to its environment.
+    expect(vi.mocked(runProcess).mock.calls[1]?.[0].env).toEqual({ STACKRA_ENVIRONMENT: "dev" });
+  });
+
+  it("answers 1 with one line on dev when nothing is running, before the build", async () => {
+    withSeedEntry();
+    vi.stubEnv("DATABASE_URL", undefined);
+    const { io, output } = captureIo();
+    expect(await runDbSeed({ cwd, profile: "minimal", environment: "dev", io })).toBe(1);
+    expect(output()).toContain(
+      "db (dev): no dev database is running: start `stackra dev`, or set DATABASE_URL",
+    );
+    expect(runProcess).not.toHaveBeenCalled();
   });
 
   it("stops when the build fails", async () => {

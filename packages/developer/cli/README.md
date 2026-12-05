@@ -415,6 +415,29 @@ it with the token in its environment; the deploys runbook says how the owner min
 (nothing written) or `would grant` (`--dry-run`) and exits 0; no user with the email, an error status or an unreachable
 origin exits 1.
 
+## The dev database address
+
+`stackra db migrate`, `db rollback` and `db seed` (and `stackra seed-pack`, which seeds the same way) connect with the
+member's `DATABASE_DIRECT_URL`, else its `DATABASE_URL` (ADR 0473). On `dev` (the default when neither `--env` nor
+`STACKRA_ENVIRONMENT` names another) a command run by hand during `stackra dev` finds the dev database by itself
+(STA-3299), in this order, and prints exactly one line naming the source it used, the password replaced by `***`:
+
+1. A set `DATABASE_DIRECT_URL` or `DATABASE_URL` always wins:
+   `db (dev): database from DATABASE_URL in the shell: postgres://app:***@127.0.0.1:5432/shop`.
+2. The `postgres` entry of the dev facts file `stackra dev` wrote (`.stackra/dev/ports.json` at the workspace root),
+   when the facts carry one: `db (dev): database from the dev facts file (.stackra/dev/ports.json): …`. Today
+   `stackra dev` writes no address for the engine's own Postgres there, so this answers only for a dev Postgres the
+   runway runs itself.
+3. The running engine: the member's database name from its generated declaration, then the engine's
+   `db conn-uri <name> --admin`: `db (dev): database from the running engine: postgresql://shop:***@127.0.0.1:9500/shop?sslmode=disable`.
+   The engine is asked only when Stackra's delivered engine is the program holding the engine daemon's port, so the
+   command never starts, stops or restarts a daemon.
+
+With none of them the command fails with one line and touches no database:
+`db (dev): no dev database is running: start \`stackra dev\`, or set DATABASE_URL`. Every other environment works as
+before: its runway and config set the variables, and no line is printed. A found address reaches the runner as
+`DATABASE_URL` for that run only; it is never printed in full.
+
 ## db diff
 
 `stackra db diff [--json]` compares the member's models with the schema its migrations build, with no database and no
