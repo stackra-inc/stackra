@@ -81,7 +81,7 @@ describe("composeBuild", () => {
     const install = docker.calls[2]?.join(" ") ?? "";
     expect(install).toContain(`${join(root, ".stackra/build/app")}:/app`);
     expect(install).toContain(
-      "corepack pnpm@12.16.1 install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted",
+      "corepack pnpm@12.16.1 install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted --store-dir=/tmp/pnpm-store",
     );
     expect(install).toContain("DISABLE_ENCORE_TELEMETRY=1");
     expect(install).not.toContain("docker.sock");
