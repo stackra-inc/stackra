@@ -4856,6 +4856,15 @@ importers:
       '@playwright/test':
         specifier: catalog:e2e
         version: 1.64.1
+      '@stackra/database':
+        specifier: workspace:*
+        version: link:../../data/database
+      '@stackra/gen':
+        specifier: workspace:*
+        version: link:../gen
+      '@stackra/queue':
+        specifier: workspace:*
+        version: link:../../runtime/queue
       '@stackra/testing':
         specifier: workspace:*
         version: link:../testing
@@ -4868,6 +4877,9 @@ importers:
       '@stackra/vitest-config':
         specifier: workspace:*
         version: link:../../tooling/vitest
+      '@testcontainers/postgresql':
+        specifier: 'catalog:'
+        version: 12.2.0(supports-color@10.2.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.4
@@ -4880,6 +4892,9 @@ importers:
       oxlint:
         specifier: catalog:quality
         version: 1.86.0
+      testcontainers:
+        specifier: 'catalog:'
+        version: 12.2.1(supports-color@10.2.2)
       tsdown:
         specifier: catalog:build
         version: 0.23.1(oxc-resolver@11.24.2)(typescript@7.0.2)

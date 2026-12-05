@@ -28,6 +28,7 @@ import type {
 describe("@stackra/gen", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(gen).sort()).toEqual([
+      "BUILD_MIGRATOR_SOURCE",
       "CLIENTS_SPECIFIER",
       "DOCS_APP_SOURCE",
       "DOCS_CONFIG_FILE",
@@ -107,6 +108,7 @@ describe("@stackra/gen", () => {
       "emitUiFacade",
       "emitWebhooks",
       "emitWiring",
+      "encoreMigrationSql",
       "encoreNameOf",
       "encoreResourcesOf",
       "eventName",
