@@ -9,7 +9,8 @@
  * Boundary: the scope comes from `resolveRequestScope` of `@stackra/scope/node` over the container's bound
  *           `ScopeResolver` (the chain: the requested path checked against the caller's grants, the verified token's
  *           scope, the caller's one granted scope, the root when granted), run inside a session over the caller's
- *           grants. `requested` is untrusted, exactly like `X-Scope-Path`: the chain's header step accepts it only at
+ *           grants, whose answer must sit inside a grant and inside the scope the caller's credential names, both
+ *           checked in code. `requested` is untrusted, exactly like `X-Scope-Path`: the chain's header step accepts it only at
  *           or below a granted path. No answer is the chain's `scope_unresolved` refusal (403), never `undefined`, so a
  *           caller never acts with no scope by accident. `undefined` means only "nothing to resolve": an anonymous
  *           visitor (its tenant is the one the edge signed; it holds no grant), an API key (its scope id and scopes are
@@ -24,7 +25,7 @@ import type { Container } from "@stackra/container";
 import { ActorKind } from "@stackra/contracts";
 import type { Actor, ScopeRef } from "@stackra/contracts";
 import { Database } from "@stackra/database";
-import { GrantedScopes, ScopeResolver } from "@stackra/scope/contracts";
+import { GrantedScopes, ScopeResolver, ScopeTree } from "@stackra/scope/contracts";
 import { resolveRequestScope } from "@stackra/scope/node";
 
 /**
@@ -54,6 +55,8 @@ export async function resolveCallerScope(
       resolver: container.get(ScopeResolver),
       // the chain's header step needs the same port, so a bound chain always has it
       granted: container.get(GrantedScopes),
+      // the chain reads the same tree, so a bound chain always has it; it keeps the answer in the caller's own scope
+      tree: container.get(ScopeTree),
       ...(container.has(Database) ? { database: container.get(Database) } : {}),
     },
   );

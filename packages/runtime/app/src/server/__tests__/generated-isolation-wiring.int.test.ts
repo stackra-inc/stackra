@@ -8,21 +8,23 @@
  *          tenancy's `CallIsolationDriver`, the database's `DatabaseUnitOfWorkDriver` and IAM's
  *          `IamAccessControlDriver`; a create by an Acme user persists one row owned by Acme, Acme's list shows it,
  *          Globex's list does not, a user with no tenant is refused and nothing is written, and the service role
- *          outside any call's isolation sees no row and may write none. The served path (STA-3274): gen's wiring binds
- *          the scope chain and IAM's granted scopes, and `servedCallOptions`, as every generated endpoint runs it,
- *          gives a tenant user's call the scope its token names through the real row security, so its create and list
- *          pass with no scope set by hand, and a platform principal whose token names no scope acts in its one granted
- *          scope; Globex's user naming Acme in `X-Scope-Path` still lists only Globex's, and a caller with no grant
- *          (or a tenant user whose token names no tenant, so no grant of its tenant is read) is refused
- *          `scope_unresolved`.
+ *          outside any call's isolation sees no row and may write none. The served path (STA-3274, review L3), through
+ *          `serveGuardedCall` wired as the generated `answerCall` wires it, with real signed tokens: gen's wiring binds
+ *          the scope chain and IAM's granted scopes; a tenant user's create and list run in the scope its token names;
+ *          tenant B's caller naming tenant A (or a branch of it, or the root) in `X-Scope-Path` runs in tenant B and
+ *          lists exactly its own note; a tenant member whose platform-level grant covers another tenant is refused
+ *          403 `scope_unresolved` there; a forged claim, a forged signature and a token for another audience are 401;
+ *          an operator granted at the root among several grants resolves the root; a child header is accepted and a
+ *          sibling branch's dropped; a caller with no grant and a tenant user whose token names no tenant are 403; a
+ *          database that is down throws for the 500 answer.
  * Boundary: integration tier (`.int`): needs Docker for `usePostgres`. The fixture service is written under
  *           `.cache/generated-isolation-wiring/` (gitignored) as a workspace of its own, whose `node_modules` holds this
  *           package and its dependencies, and gen writes its `.stackra/` there. The compiled migrations run as the
  *           container's superuser; the app connects as `stackra_app`, a login role without `BYPASSRLS`, as a deployed
- *           service does. The scope tree and the principals' policy snapshots are seeded rows, the authentication is
- *           the verified actor the adapter would pass. The first cases set the call's scope to the node the caller's
- *           token names, to test what runs after it; the served cases resolve it as the adapter now does (STA-2958,
- *           STA-3274). The container's `Database` is the database the boot connected (STA-2868).
+ *           service does. The scope tree and the principals' policy snapshots are seeded rows. The first cases pass the
+ *           verified actor and set the call's scope by hand, to test what runs after it; the served cases send signed
+ *           tokens through the endpoint and resolve the scope as the adapter does (STA-2958, STA-3274), with only the
+ *           Encore request adaptation left out and the test issuer's key and audience in place of the service's. The container's `Database` is the database the boot connected (STA-2868).
  * Runtime: node (vitest)
  * Governing contract: ADR 0495 (call isolation); ADR 0263 (gen writes the wiring); ADR 0182 (integration tier);
  *                     ADR 0239 (decision 1); ADR 0022; ADR 0327 (amendment of 2026-12-05); STA-2807; STA-2810;
@@ -32,21 +34,29 @@ import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ActionPipeline } from "@stackra/actions";
+import { ActionPipeline, requestCallOptions } from "@stackra/actions";
 import { AccessControl, CallIsolation, UnitOfWork } from "@stackra/actions/contracts";
-import type { AnyClass, ModuleClass, Wiring } from "@stackra/container";
+import type { AnyClass, Container, ModuleClass, Wiring } from "@stackra/container";
 import { ActorKind, Realm } from "@stackra/contracts";
 import type { Actor, PublicId, ScopeRef } from "@stackra/contracts";
+import { Database } from "@stackra/database";
 import { usePostgres } from "@stackra/database/testing";
-import { isRefusal } from "@stackra/errors";
 import { generate } from "@stackra/gen/node";
-import { ScopeUnresolvedError } from "@stackra/scope";
 import { GrantedScopes, ScopeResolver } from "@stackra/scope/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
 
+import { BearerConfig } from "#config/bearer.config";
+import { JsonWebKeys } from "#contracts/ports/json-web-keys.port";
 import { ISOLATED_NOTES_SERVICE } from "#server/__tests__/fixtures/isolated-notes-service.fixture";
+import {
+  ISSUER_CONFIG,
+  IssuerKeys,
+  userToken,
+} from "#server/__tests__/fixtures/signed-tokens.fixture";
 import { createApp } from "#server/functions/create-app.function";
-import { servedCallOptions } from "#server/functions/served-call-options.function";
+import { serveGuardedCall } from "#server/functions/serve-guarded-call.function";
+import { CallAuthenticator } from "#server/services/call-authenticator.service";
+import type { ServedCallOptions } from "#server/types/served-call-options.type";
 import type { ServerApp } from "#server/types/server-app.type";
 
 /** This package's root, its node_modules and the fixture workspace. */
@@ -61,12 +71,27 @@ const APP_PASSWORD = "stackra-app-int-test";
 const ROOT: ScopeRef = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2r1", path: "platform" };
 const ACME: ScopeRef = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2a1", path: "platform.acme" };
 const GLOBEX: ScopeRef = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2b1", path: "platform.globex" };
+/** Two branches of Acme: a child scope and its sibling. */
+const ACME_RIYADH: ScopeRef = {
+  id: "scp_01j9z3k4m5n6p7q8r9s0t1v2a3",
+  path: "platform.acme.riyadh",
+};
+const ACME_JEDDAH: ScopeRef = {
+  id: "scp_01j9z3k4m5n6p7q8r9s0t1v2a4",
+  path: "platform.acme.jeddah",
+};
 
 const ACME_USER = "usr_01j9z3k4m5n6p7q8r9s0t1v2a2" as PublicId<"usr">;
 const GLOBEX_USER = "usr_01j9z3k4m5n6p7q8r9s0t1v2b2" as PublicId<"usr">;
 const PLATFORM_USER = "usr_01j9z3k4m5n6p7q8r9s0t1v2r2" as PublicId<"usr">;
 /** A signed-in user with no policy snapshot, so no grant anywhere. */
 const UNGRANTED_USER = "usr_01j9z3k4m5n6p7q8r9s0t1v2z2" as PublicId<"usr">;
+/** A platform operator granted at the root and in Acme, whose token names no scope. */
+const OPERATOR_USER = "usr_01j9z3k4m5n6p7q8r9s0t1v2r3" as PublicId<"usr">;
+/** Acme's member granted only at the Riyadh branch, whose token names Acme. */
+const BRANCH_USER = "usr_01j9z3k4m5n6p7q8r9s0t1v2a5" as PublicId<"usr">;
+/** Globex's member whose snapshot holds a platform-level grant (support staff who is also a member). */
+const SUPPORT_USER = "usr_01j9z3k4m5n6p7q8r9s0t1v2b5" as PublicId<"usr">;
 
 /** A verified user, as `CallAuthenticator` answers one. */
 const user = (id: PublicId<"usr">, home?: ScopeRef): Actor => ({
@@ -75,6 +100,10 @@ const user = (id: PublicId<"usr">, home?: ScopeRef): Actor => ({
   realm: Realm.Customer,
   ...(home === undefined ? {} : { scopeId: home.id as PublicId }),
 });
+
+/** A signed token of a user granted note rights, naming `scope` when given. */
+const tokenOf = (userId: PublicId<"usr">, scope?: ScopeRef, realm: Realm = Realm.Customer) =>
+  userToken({ userId, realm, ...(scope === undefined ? {} : { scope }) });
 
 /**
  * Writes the fixture workspace: its pnpm workspace, node_modules and the service's sources. No root runway: since
@@ -175,6 +204,8 @@ describe("the generated isolation and access wiring on Postgres", () => {
       [ROOT, "platform", "Platform"],
       [ACME, "tenant", "Acme"],
       [GLOBEX, "tenant", "Globex"],
+      [ACME_RIYADH, "branch", "Riyadh"],
+      [ACME_JEDDAH, "branch", "Jeddah"],
     ] as const)
       await em.execute(
         'insert into "scope"."scope_nodes" (id, level, scope_path, name) values (?, ?, ?::ltree, ?)',
@@ -182,10 +213,13 @@ describe("the generated isolation and access wiring on Postgres", () => {
       );
     // raw-sql: each principal's policy snapshot, as IAM's event writes it: the note role at their own node
     const roles = { note_writer: ["notes.note.create", "notes.note.read"] };
-    for (const [principal, partition, scope] of [
-      [ACME_USER, ACME.id, ACME],
-      [GLOBEX_USER, GLOBEX.id, GLOBEX],
-      [PLATFORM_USER, "-", ROOT],
+    for (const [principal, partition, scopes] of [
+      [ACME_USER, ACME.id, [ACME]],
+      [GLOBEX_USER, GLOBEX.id, [GLOBEX]],
+      [PLATFORM_USER, "-", [ROOT]],
+      [OPERATOR_USER, "-", [ROOT, ACME]],
+      [BRANCH_USER, ACME.id, [ACME_RIYADH]],
+      [SUPPORT_USER, GLOBEX.id, [ROOT]],
     ] as const)
       await em.execute(
         'insert into "iam"."policy_snapshots" (tenant_id, principal, version, snapshot) values (?, ?, 1, ?::jsonb)',
@@ -194,7 +228,7 @@ describe("the generated isolation and access wiring on Postgres", () => {
           principal,
           JSON.stringify({
             version: 1,
-            grants: [{ role: "note_writer", scope }],
+            grants: scopes.map((scope) => ({ role: "note_writer", scope })),
             roles,
             denies: [],
             visibility: [],
@@ -242,27 +276,70 @@ describe("the generated isolation and access wiring on Postgres", () => {
       new ActionPipeline(container).execute(type as never, input as never, { actor, scope }),
     );
 
+  /** What one call through the endpoint answered, and the served options the call ran with. */
+  interface Served {
+    readonly status: number;
+    readonly body: Record<string, unknown>;
+    readonly options: ServedCallOptions | undefined;
+  }
+
   /**
-   * Runs `type` with `input` as `actor` as the generated endpoint does (STA-3274): `servedCallOptions` resolves the
-   * call's scope from the verified actor, the `X-Scope-Path` header when `header` is given and the caller's grants,
-   * through the real scope tree's row security, and the pipeline runs with those options. Nothing is set by hand.
+   * Sends one POST through `serveGuardedCall` exactly as the generated `answerCall` wires it (STA-3274, review L3):
+   * the app's request guards, the real `CallAuthenticator` verifying `token` against the test issuer's published key,
+   * the call's container (whose scope step resolves the scope inside the caller's grants through the real Postgres
+   * tree and snapshots) and the action pipeline with `{ actor, ...requestCallOptions(request), ...options }`. Only the
+   * Encore `IncomingMessage` to `Request` adaptation is left out. `database` replaces the bound database, to take it
+   * down.
    */
-  const served = (
+  const endpoint = (
     type: AnyClass,
     input: unknown,
-    actor: Actor,
-    header?: string,
-  ): Promise<unknown> =>
-    app.handlers.run(async (container) => {
-      const request = new Request("http://encore/notes", {
-        method: "POST",
-        headers: header === undefined ? {} : { "X-Scope-Path": header },
+    token: string,
+    options: { readonly header?: string; readonly database?: Database } = {},
+  ): Promise<Served> =>
+    app.handlers.run(async (bound) => {
+      // the issuer this test signs with, where the service would read its own; a replaced database when asked
+      const container = {
+        has: (key: unknown) => bound.has(key as never),
+        get: (key: unknown) => {
+          if (key === BearerConfig) return ISSUER_CONFIG;
+          if (key === JsonWebKeys) return new IssuerKeys();
+          if (key === Database && options.database !== undefined) return options.database;
+          return bound.get(key as never);
+        },
+      } as unknown as Pick<Container, "get" | "has">;
+      let ran: ServedCallOptions | undefined;
+      const response = await serveGuardedCall({
+        request: new Request("http://encore/notes", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+            ...(options.header === undefined ? {} : { "x-scope-path": options.header }),
+          },
+          body: JSON.stringify(input),
+        }),
+        path: "/notes",
+        maxBodyBytes: 1_048_576,
+        anonymous: false,
+        action: type,
+        container,
+        guard: (guarded) => app.handlers.guard(guarded, bound),
+        authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),
+        execute: (body, actor, guarded, served) => {
+          ran = served;
+          return new ActionPipeline(container).execute(type as never, body as never, {
+            actor,
+            ...requestCallOptions(guarded),
+            ...served,
+          });
+        },
       });
-      const options = await servedCallOptions(container, actor, request, undefined);
-      return new ActionPipeline(container).execute(type as never, input as never, {
-        actor,
-        ...options,
-      });
+      return {
+        status: response.status,
+        body: (await response.json()) as Record<string, unknown>,
+        options: ran,
+      };
     });
 
   it("binds the isolation, the unit of work and the access control from gen's wiring", async () => {
@@ -341,54 +418,146 @@ describe("the generated isolation and access wiring on Postgres", () => {
     expect(bound).toEqual(["ChainScopeResolverDriver", "IamGrantedScopesDriver"]);
   });
 
-  it("serves a tenant user's create and list in the scope its token names, with no scope set by hand", async () => {
-    const created = (await served(
+  it("serves a signed tenant user's create and list in the scope its token names, through the endpoint", async () => {
+    const token = await tokenOf(ACME_USER, ACME);
+    const created = await endpoint(
       generated.CreateNoteAction,
-      { text: "Acme's served note" },
-      user(ACME_USER, ACME),
-    )) as { id: string };
-    const acme = (await served(generated.ListNotesQuery, { limit: 20 }, user(ACME_USER, ACME))) as {
-      items: { id: string }[];
-    };
-    expect(acme.items.map((note) => note.id)).toContain(created.id);
-    // a token that names no scope: a platform principal acts in its one granted scope (the root, whose snapshot is
-    // kept under no tenant), so its list is answered, with no tenant row in it
-    const platform = (await served(
-      generated.ListNotesQuery,
-      { limit: 20 },
-      user(PLATFORM_USER),
-    )) as {
-      items: unknown[];
-    };
-    expect(platform.items).toEqual([]);
-    // a tenant user's grants are kept under its tenant, so a token that names none finds no grant: refused, never
-    // run with no scope
-    const unclaimed = await served(generated.ListNotesQuery, { limit: 20 }, user(ACME_USER)).catch(
-      (error: unknown) => error,
+      { text: "Acme's endpoint note" },
+      token,
     );
-    expect(isRefusal(unclaimed, ScopeUnresolvedError)).toBe(true);
+    expect(created.status).toBe(200);
+    expect(created.options?.scope).toEqual(ACME);
+    const listed = await endpoint(generated.ListNotesQuery, { limit: 20 }, token);
+    expect(listed.status).toBe(200);
+    expect((listed.body["items"] as { id: string }[]).map((note) => note.id)).toContain(
+      created.body["id"],
+    );
   });
 
-  it("never serves tenant A's rows to tenant B, even when B names A in X-Scope-Path", async () => {
-    for (const header of [undefined, ACME.path, ROOT.path]) {
-      const globex = (await served(
-        generated.ListNotesQuery,
-        { limit: 20 },
-        user(GLOBEX_USER, GLOBEX),
-        header,
-      )) as { items: unknown[] };
-      expect(globex.items).toEqual([]);
+  it("runs tenant B's caller in tenant B with its own rows when it names tenant A, and never A's", async () => {
+    const globex = await tokenOf(GLOBEX_USER, GLOBEX);
+    const own = await endpoint(generated.CreateNoteAction, { text: "Globex's note" }, globex);
+    expect(own.status).toBe(200);
+    for (const header of [ACME.path, ACME_RIYADH.path, ROOT.path]) {
+      const listed = await endpoint(generated.ListNotesQuery, { limit: 20 }, globex, { header });
+      // the header names no grant of the caller, so it is dropped (never a probe): the call runs in Globex
+      expect(listed.status).toBe(200);
+      expect(listed.options?.scope).toEqual(GLOBEX);
+      expect((listed.body["items"] as { id: string }[]).map((note) => note.id)).toEqual([
+        own.body["id"],
+      ]);
     }
   });
 
-  it("refuses a caller with no grant scope_unresolved, before anything runs", async () => {
-    const refused = await served(
+  it("refuses with 403 a tenant member whose platform-level grant would reach another tenant", async () => {
+    const support = await tokenOf(SUPPORT_USER, GLOBEX);
+    for (const header of [ACME.path, ROOT.path]) {
+      const refused = await endpoint(generated.ListNotesQuery, { limit: 20 }, support, { header });
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({ code: "scope_unresolved", category: "forbidden" });
+      expect(refused.options).toBeUndefined();
+    }
+    const home = await endpoint(generated.ListNotesQuery, { limit: 20 }, support);
+    expect(home.status).toBe(200);
+    expect(home.options?.scope).toEqual(GLOBEX);
+  });
+
+  it("refuses tokens that do not verify: a forged claim, a forged signature, another audience", async () => {
+    const forgedClaim = await userToken({
+      userId: ACME_USER,
+      realm: Realm.Customer,
+      scope: GLOBEX,
+      memberships: [ACME],
+    });
+    const forgedSignature = await userToken({
+      userId: ACME_USER,
+      realm: Realm.Customer,
+      scope: ACME,
+      forged: true,
+    });
+    const otherAudience = await userToken({
+      userId: ACME_USER,
+      realm: Realm.Customer,
+      scope: ACME,
+      audience: "another-project",
+    });
+    for (const token of [forgedClaim, forgedSignature, otherAudience]) {
+      const refused = await endpoint(generated.ListNotesQuery, { limit: 20 }, token);
+      expect(refused.status).toBe(401);
+      expect(refused.body).toMatchObject({ code: "request_refused" });
+      expect(refused.options).toBeUndefined();
+    }
+  });
+
+  it("resolves the root for a caller granted at the root among several grants, with no header", async () => {
+    const operator = await tokenOf(OPERATOR_USER, undefined, Realm.Platform);
+    const listed = await endpoint(generated.ListNotesQuery, { limit: 20 }, operator);
+    expect(listed.status).toBe(200);
+    expect(listed.options?.scope).toEqual(ROOT);
+    // a platform principal with one grant and no header acts in that grant
+    const platform = await endpoint(
       generated.ListNotesQuery,
       { limit: 20 },
-      user(UNGRANTED_USER, ACME),
-      ACME.path,
-    ).catch((error: unknown) => error);
-    expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
+      await tokenOf(PLATFORM_USER, undefined, Realm.Platform),
+    );
+    expect(platform.options?.scope).toEqual(ROOT);
+  });
+
+  it("accepts a child scope in X-Scope-Path and drops a sibling branch the caller holds no grant in", async () => {
+    const child = await endpoint(
+      generated.ListNotesQuery,
+      { limit: 20 },
+      await tokenOf(ACME_USER, ACME),
+      {
+        header: ACME_RIYADH.path,
+      },
+    );
+    expect(child.status).toBe(200);
+    expect(child.options?.scope).toEqual(ACME_RIYADH);
+    const sibling = await endpoint(
+      generated.ListNotesQuery,
+      { limit: 20 },
+      await tokenOf(BRANCH_USER, ACME),
+      { header: ACME_JEDDAH.path },
+    );
+    expect(sibling.status).toBe(200);
+    expect(sibling.options?.scope).toEqual(ACME_RIYADH);
+  });
+
+  it("refuses with 403 a caller with no grant, and a tenant user whose token names no tenant", async () => {
+    for (const token of [await tokenOf(UNGRANTED_USER, ACME), await tokenOf(ACME_USER)]) {
+      const refused = await endpoint(generated.ListNotesQuery, { limit: 20 }, token, {
+        header: ACME.path,
+      });
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({ code: "scope_unresolved" });
+      expect(refused.options).toBeUndefined();
+    }
+  });
+
+  it("fails with an error for the 500 answer, never a scope, when the database is down", async () => {
+    const down = new (class extends Database {
+      em(): ReturnType<Database["em"]> {
+        throw new Error("connection refused");
+      }
+
+      transaction<T>(): Promise<T> {
+        return Promise.reject(new Error("connection refused"));
+      }
+
+      withScope<T>(): Promise<T> {
+        return Promise.reject(new Error("connection refused"));
+      }
+
+      async close(): Promise<void> {
+        await Promise.resolve();
+      }
+    })();
+    await expect(
+      endpoint(generated.ListNotesQuery, { limit: 20 }, await tokenOf(ACME_USER, ACME), {
+        database: down,
+      }),
+    ).rejects.toThrow(/connection refused/);
   });
 
   it("shows the service role no row outside a call's isolation, and refuses its unisolated write", async () => {

@@ -4,7 +4,10 @@
  *          grants, so a token's scope resolves inside a grant, a caller with one grant resolves to it, a caller with
  *          several needs a header inside them, and nothing outside the grants is ever answered: tenant B's user never
  *          reaches tenant A by header or by claim, a caller with no grant reaches nothing (not even the root), and an
- *          unresolved request is the `scope_unresolved` refusal. Without a database the chain runs as it is.
+ *          unresolved request is the `scope_unresolved` refusal. Every answer is checked in code: inside a grant (also
+ *          with no database and on a connection that bypasses row security, review M1) and inside the caller's
+ *          verified scope (a member with a platform-level grant stays in its tenant, review M2); a grant whose node
+ *          moved never opens a session on its stale path (review L1).
  * Boundary: test only; the steps are the real chain over a memory tree that applies the row security of
  *           `scope.scope_nodes` (a node is visible only at or below a path the open session grants), and a stand-in
  *           database that records each session's paths. The Postgres policy itself is tested in `./node`'s
@@ -74,6 +77,12 @@ const TWO_GRANTS = user("4");
 const NO_GRANT = user("5");
 /** A user whose verified scope is tenant A but who holds grants in tenant B only. */
 const CLAIM_OUTSIDE_GRANTS = user("6", ACME.id);
+/** Tenant A's member whose snapshot holds a platform-level grant (support staff who is also a member). */
+const SUPPORT = user("7", ACME.id);
+/** A user whose one grant names Acme's node at a path the tree has since moved it from. */
+const STALE = user("8");
+/** Tenant A's member whose token names Acme but who is granted only at Acme's Riyadh branch. */
+const BRANCH_MEMBER = user("9", ACME.id);
 
 /** The grants of each caller, by its id. */
 const GRANTS: ReadonlyMap<string, readonly ScopeRef[]> = new Map([
@@ -82,6 +91,9 @@ const GRANTS: ReadonlyMap<string, readonly ScopeRef[]> = new Map([
   [ONE_GRANT.id, [ACME]],
   [TWO_GRANTS.id, [ACME, GLOBEX]],
   [CLAIM_OUTSIDE_GRANTS.id, [GLOBEX]],
+  [SUPPORT.id, [ROOT]],
+  [STALE.id, [{ id: ACME.id, path: "platform.acme_old" }]],
+  [BRANCH_MEMBER.id, [ACME_RIYADH]],
 ]);
 
 class TableGrantsDriver extends Driver(GrantedScopes) {
@@ -144,7 +156,7 @@ const tree = new RowSecureTree().seed([ROOT, ACME, ACME_RIYADH, GLOBEX]);
 const granted = new TableGrantsDriver();
 const resolver = new ChainScopeResolverDriver(tree, granted, buildConfig(ScopeConfig));
 const database = new SessionDatabase();
-const ports = { resolver, granted, database };
+const ports = { resolver, granted, tree, database };
 
 /** The refusal `work` rejects with, or undefined when it resolves. */
 async function refusalOf(work: Promise<unknown>): Promise<unknown> {
@@ -165,7 +177,8 @@ describe(resolveRequestScope, () => {
       id: ACME.id,
       path: ACME.path,
     });
-    expect(sessions.opened).toEqual([[ACME.path]]);
+    // the grants session, then the rolled-back read of the caller's own node over the root label (rule 2)
+    expect(sessions.opened).toEqual([[ACME.path], [ROOT.path]]);
     // the scope path claim itself, when a transport has it, resolves the same
     await expect(resolveRequestScope({ actor: A_USER, claim: ACME.path }, ports)).resolves.toEqual({
       id: ACME.id,
@@ -211,11 +224,10 @@ describe(resolveRequestScope, () => {
       id: GLOBEX.id,
       path: GLOBEX.path,
     });
-    // a verified scope outside every grant is hidden by row security, so the caller lands in its own grant
-    await expect(resolveRequestScope({ actor: CLAIM_OUTSIDE_GRANTS }, ports)).resolves.toEqual({
-      id: GLOBEX.id,
-      path: GLOBEX.path,
-    });
+    // a verified scope outside every grant: the caller's grant in tenant B is outside its own verified scope, so the
+    // answer is refused rather than run in another tenant (review M2)
+    const outside = await refusalOf(resolveRequestScope({ actor: CLAIM_OUTSIDE_GRANTS }, ports));
+    expect(isRefusal(outside, ScopeUnresolvedError)).toBe(true);
     expect(sessions.opened.every((paths) => !paths.includes(ACME.path))).toBe(true);
   });
 
@@ -231,13 +243,79 @@ describe(resolveRequestScope, () => {
     expect(sessions.opened.every((paths) => paths.length === 0)).toBe(true);
   });
 
-  it("runs the chain as it is without a database", async () => {
+  it("checks every answer against the grants in code without a database, where no row security bounds it", async () => {
     const memory = new MemoryScopeTreeDriver().seed([ROOT, ACME, GLOBEX]);
     const plain = new ChainScopeResolverDriver(memory, granted, buildConfig(ScopeConfig));
-    await expect(
-      resolveRequestScope({ actor: B_USER }, { resolver: plain, granted }),
-    ).resolves.toEqual({ id: GLOBEX.id, path: GLOBEX.path });
+    const bare = { resolver: plain, granted, tree: memory };
+    await expect(resolveRequestScope({ actor: B_USER }, bare)).resolves.toEqual({
+      id: GLOBEX.id,
+      path: GLOBEX.path,
+    });
+    // the root is in the tree and nothing hides it, but no grant covers it: refused, never the root (review M1)
+    for (const request of [
+      { actor: NO_GRANT },
+      { actor: TWO_GRANTS },
+      { actor: CLAIM_OUTSIDE_GRANTS },
+      { actor: STALE },
+    ]) {
+      const refused = await refusalOf(resolveRequestScope(request, bare));
+      expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
+    }
     expect(sessions.opened).toEqual([]);
+  });
+
+  it("checks every answer in code on a connection that bypasses row security", async () => {
+    // a superuser-style session: the database opens the session, but the tree shows every node inside it
+    const visible = new MemoryScopeTreeDriver().seed([ROOT, ACME, GLOBEX]);
+    const bypassed = {
+      resolver: new ChainScopeResolverDriver(visible, granted, buildConfig(ScopeConfig)),
+      granted,
+      tree: visible,
+      database,
+    };
+    for (const request of [
+      { actor: NO_GRANT },
+      { actor: NO_GRANT, header: ROOT.path },
+      { actor: TWO_GRANTS },
+      { actor: CLAIM_OUTSIDE_GRANTS },
+    ]) {
+      const refused = await refusalOf(resolveRequestScope(request, bypassed));
+      expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
+    }
+    await expect(
+      resolveRequestScope({ actor: TWO_GRANTS, header: GLOBEX.path }, bypassed),
+    ).resolves.toEqual({ id: GLOBEX.id, path: GLOBEX.path });
+  });
+
+  it("keeps a member with a platform-level grant inside its own tenant (review M2)", async () => {
+    await expect(resolveRequestScope({ actor: SUPPORT }, ports)).resolves.toEqual({
+      id: ACME.id,
+      path: ACME.path,
+    });
+    await expect(
+      resolveRequestScope({ actor: SUPPORT, header: ACME_RIYADH.path }, ports),
+    ).resolves.toEqual({ id: ACME_RIYADH.id, path: ACME_RIYADH.path });
+    // its root grant covers Globex and the root, but its token names Acme: both refused, never run elsewhere
+    for (const header of [GLOBEX.path, ROOT.path]) {
+      const refused = await refusalOf(resolveRequestScope({ actor: SUPPORT, header }, ports));
+      expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
+    }
+  });
+
+  it("keeps a member granted at a branch of its tenant in that branch, though the session hides the tenant", async () => {
+    await expect(resolveRequestScope({ actor: BRANCH_MEMBER }, ports)).resolves.toEqual({
+      id: ACME_RIYADH.id,
+      path: ACME_RIYADH.path,
+    });
+    // a header above its grant is dropped, never accepted: it still acts in its branch
+    await expect(
+      resolveRequestScope({ actor: BRANCH_MEMBER, header: ACME.path }, ports),
+    ).resolves.toEqual({ id: ACME_RIYADH.id, path: ACME_RIYADH.path });
+  });
+
+  it("never opens a session on a grant's stale path after its node moved (review L1)", async () => {
+    const refused = await refusalOf(resolveRequestScope({ actor: STALE }, ports));
+    expect(isRefusal(refused, ScopeUnresolvedError)).toBe(true);
   });
 
   it("refuses when a host's resolver answers no scope", async () => {

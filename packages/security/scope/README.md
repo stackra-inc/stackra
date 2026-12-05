@@ -100,20 +100,23 @@ Every generated endpoint does this for a signed-in user, agent or service (`serv
 ```ts
 const scope = await resolveRequestScope(
   { actor, header: headers.get(SCOPE_PATH_HEADER) ?? undefined },
-  { resolver: container.get(ScopeResolver), granted: container.get(GrantedScopes), database },
+  { resolver: container.get(ScopeResolver), granted: container.get(GrantedScopes), tree, database },
 );
 await pipeline.execute(type, input, { actor, scope });
 ```
 
 `resolveRequestScope` reads the caller's grants and runs the chain inside `Database.withScope(grants)`, so row-level
-security shows each step only the nodes the caller is granted. The chain asks, in order:
+security shows each step only the nodes the caller is granted. It then checks the answer in code, so the rules hold
+without row security too: the answer must sit inside a grant, and inside the scope the caller's credential names when
+it names one. The chain asks, in order:
 
 1. `X-Scope-Path`: accepted only when it is a scope path at or below a path the caller holds a grant for
    (`GrantedScopes`), and dropped otherwise, never refused.
 2. The verified credential's scope: the token's scope path claim, `SCOPE_PATH_CLAIM` (`urn:stackra:scope_path`,
    which identity's `IDENTITY_CLAIMS.scopePath` re-uses) when the transport has it, else the scope id the verified
    actor carries (identity's `actorOf` sets a user's from that same claim).
-3. The grant step: the one scope the caller holds grants in, when it holds grants in exactly one. A caller with
+3. The grant step: the one scope the caller holds grants in, when it holds grants in exactly one and the tree still
+   holds that node at the grant's path. A caller with
    several grants and no claim must name one with `X-Scope-Path`.
 4. The root at `ScopeConfig.root`, which row-level security shows only to a caller granted the root.
 

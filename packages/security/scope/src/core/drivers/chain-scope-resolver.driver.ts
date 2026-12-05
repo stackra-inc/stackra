@@ -57,7 +57,7 @@ export class ChainScopeResolverDriver extends Driver(ScopeResolver) {
     super();
     this.header = new HeaderScopeResolverDriver(tree, granted);
     this.claim = new ClaimScopeResolverDriver(tree);
-    this.grant = new GrantScopeResolverDriver(granted);
+    this.grant = new GrantScopeResolverDriver(granted, tree);
     this.root = new RootScopeResolverDriver(tree, config);
   }
 

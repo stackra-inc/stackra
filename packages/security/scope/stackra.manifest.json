@@ -175,6 +175,12 @@
                 "name": "GrantedScopes",
                 "from": "@stackra/scope/contracts"
               }
+            },
+            {
+              "class": {
+                "name": "ScopeTree",
+                "from": "@stackra/scope/contracts"
+              }
             }
           ]
         },

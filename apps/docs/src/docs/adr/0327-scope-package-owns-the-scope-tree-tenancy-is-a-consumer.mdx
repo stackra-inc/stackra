@@ -113,15 +113,19 @@ gets. This amendment decides them.
    permission check, the audit) read that scope. This replaces "the chain runs in the tenancy step of the action
    pipeline": the client's scope input exists only at the transport, and `@stackra/actions` cannot depend on
    `@stackra/scope`.
-2. **The chain runs inside the caller's grants.** `resolveRequestScope` (`@stackra/scope/node`) reads the caller's
-   granted scopes (`GrantedScopes`, IAM's snapshot) and runs the chain inside `Database.withScope` over exactly those
-   scopes. Row-level security on `scope.scope_nodes` then shows every step only the nodes the caller is granted, so no
-   step can answer a scope outside the caller's grants, whatever the request carries. No grant is an empty session,
-   which shows nothing.
+2. **The chain runs inside the caller's grants, and its answer is checked in code.** `resolveRequestScope`
+   (`@stackra/scope/node`) reads the caller's granted scopes (`GrantedScopes`, IAM's snapshot) and runs the chain
+   inside `Database.withScope` over exactly those scopes, so row-level security on `scope.scope_nodes` shows every
+   step only the nodes the caller is granted. It does not rest on row security alone: before returning, it requires
+   the answer to equal a granted path or sit below one, and, when the caller's credential names a scope
+   (`actingScopeId`), to sit at or below that node. So no grant resolves nothing (not even the root) with no database
+   or on a connection that bypasses row security, and a tenant's member never acts in another tenant, even with a
+   platform-level grant in its snapshot or in a service without tenancy's isolation check. A platform caller (no scope
+   in its credential) is bounded by its grants alone.
 3. **The steps, in order:** the `X-Scope-Path` header, accepted only at or below a granted path; the verified
    credential's scope (the token's scope path claim when the transport has it, else the scope id the verified actor
    carries, which identity's `actorOf` takes from that same claim); **the grant step**, new: the one scope the caller
-   holds grants in, when it holds grants in exactly one; tenancy, where a host adds it; the root, which the session
+   holds grants in, when it holds grants in exactly one and the tree still holds that node at the grant's path; tenancy, where a host adds it; the root, which the session
    shows only to a caller granted it. A caller with grants in several scopes and no claim names one with
    `X-Scope-Path`; the chain never picks one for it.
 4. **No answer is a refusal.** An unresolved request is `scope_unresolved` (403, `forbidden`), the chain's own

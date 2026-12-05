@@ -20,7 +20,7 @@ import { ActorKind, Realm } from "@stackra/contracts";
 import type { Actor, ScopeRef } from "@stackra/contracts";
 import { Database } from "@stackra/database";
 import { ChainScopeResolverDriver, MemoryScopeTreeDriver, ScopeConfig } from "@stackra/scope";
-import { GrantedScopes, ScopeResolver } from "@stackra/scope/contracts";
+import { GrantedScopes, ScopeResolver, ScopeTree } from "@stackra/scope/contracts";
 import type { ScopeEntry } from "@stackra/scope/contracts";
 
 /** The root's path: not in this tree, as row security hides it from every caller not granted it. */
@@ -120,6 +120,7 @@ export function scopedContainer(
   const bindings = new Map<unknown, object>([
     [ScopeResolver, new ChainScopeResolverDriver(tree, granted, buildConfig(ScopeConfig))],
     [GrantedScopes, granted],
+    [ScopeTree, tree],
   ]);
   if (database !== undefined) bindings.set(Database, database);
   return containerOf(bindings);

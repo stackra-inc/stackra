@@ -40,7 +40,8 @@ const CALL_UNIT = /\/(?:actions|queries|listeners)\//;
  * table), plus three files that came to name the port with STA-2810 and are listed here so the check stays exact:
  * gen's two files name it only to bind its `postgres` driver in generated wiring and read no node; `seedDevOwner`
  * reads one node, the scope root by its path, in the dev-only boot step that seeds the dev user's owner grant. None
- * reads a tenant's nodes or skips the port. ADR 0239's table lists all three (rows reviewed 2026-12-04, STA-3274).
+ * reads a tenant's nodes or skips the port. ADR 0239's table lists all three (rows reviewed 2026-12-04, STA-3274), and
+ * `resolveCallerScope`, which hands the port to the scope package's `resolveRequestScope` (row added 2026-12-05).
  */
 const PORT_CONSUMERS = [
   "packages/developer/gen/src/core/constants/gen-reached-ports.constant.ts",
@@ -48,6 +49,7 @@ const PORT_CONSUMERS = [
   "packages/security/iam/src/core/drivers/iam-access-control.driver.ts",
   "packages/security/iam/src/core/functions/seed-dev-owner.function.ts",
   EXCEPTION,
+  "packages/runtime/app/src/server/functions/resolve-caller-scope.function.ts",
   "packages/security/tenancy/src/core/drivers/region-guard.driver.ts",
   "packages/security/tenancy/src/core/drivers/tenancy-cron-scopes.driver.ts",
   "packages/security/tenancy/src/core/drivers/tenant-placement-connection-resolver.driver.ts",
