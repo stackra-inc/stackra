@@ -12,6 +12,9 @@ services:
       POSTGRES_PASSWORD: ${STACKRA_DB_ADMIN_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
     healthcheck:
       test:
         - CMD
@@ -28,9 +31,11 @@ services:
   roles:
     image: postgres:17-alpine@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     command:
-      - sh
-      - -ec
-      - psql -v app_password="$$STACKRA_DB_APP_PASSWORD" -v migrator_password="$$STACKRA_DB_MIGRATOR_PASSWORD" -f /stackra/roles.sql
+      - psql
+      - -v
+      - ON_ERROR_STOP=1
+      - -f
+      - /stackra/roles.sql
     environment:
       PGHOST: postgres
       PGUSER: postgres
@@ -43,6 +48,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
   migrate:
     image: sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
     pull_policy: never
@@ -54,6 +62,7 @@ services:
       PGPORT: "5432"
       PGUSER: stackra_migrator
       PGPASSWORD: ${STACKRA_DB_MIGRATOR_PASSWORD}
+      STACKRA_DB_APP_ROLE: stackra_app
     depends_on:
       roles:
         condition: service_completed_successfully
@@ -64,6 +73,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 512
   nsqd:
     image: nsqio/nsq:v1.3.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     command:
@@ -72,6 +82,11 @@ services:
       - --broadcast-address=nsqd
     volumes:
       - nsq-data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
     healthcheck:
       test:
         - CMD
@@ -104,7 +119,7 @@ services:
         - CMD
         - node
         - -e
-        - fetch('http://127.0.0.1:8080/healthz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))
+        - fetch('http://127.0.0.1:8080/readyz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))
       interval: 10s
       timeout: 3s
       retries: 6
@@ -117,6 +132,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 512
 volumes:
   postgres-data: {}
   nsq-data: {}

@@ -3,7 +3,8 @@
  * Purpose: `readComposeContext(root, environment)`, the context every Compose command starts from (loop 1 step 10,
  *          STA-3273). It reads the runways (`readRunways`: the root resolved with Runway's defaults and the hosting
  *          preset), checks that the environment ships its services to `compose`, takes the environment's overrides
- *          (`infra.gateway.port`, `infra.postgres.image`, `infra.nsq.image`) over Runway's defaults, collects the
+ *          (`infra.gateway.port`, `infra.app.replicas`, `infra.postgres.image`, `infra.nsq.image`) over Runway's
+ *          defaults, gives the environment its own folder (`.stackra/deploy/compose/<env>/`), collects the
  *          secret names the `services/` members declare, and reads the build folder's facts
  *          (`.stackra/build/app/stackra-build.json`, written by gen's exporter) against `BUILD_FACTS_SCHEMA`.
  * Boundary: read-only; reads the runway files and the facts file, never a secret value, and reaches no network. It
@@ -30,6 +31,7 @@ type ComposeInfra = {
   readonly gateway?: { readonly port?: unknown };
   readonly postgres?: { readonly image?: unknown };
   readonly nsq?: { readonly image?: unknown };
+  readonly app?: { readonly replicas?: unknown };
 };
 
 /** `value` when it is a non-empty string, else `fallback`. */
@@ -65,6 +67,7 @@ export function readComposeContext(root: string, environment: string): ComposeCo
   const infra = block.infra ?? {};
   const port = infra.gateway?.port;
   const hostPort = typeof port === "number" ? port : COMPOSE_DEPLOY.hostPort;
+  const replicas = infra.app?.replicas;
   const memberSecrets = [
     ...new Set(
       runways.members
@@ -90,9 +93,11 @@ export function readComposeContext(root: string, environment: string): ComposeCo
     root,
     project: runways.root.project ?? "stackra",
     environment,
-    deployDir: join(root, COMPOSE_DEPLOY.folder),
+    // One folder per environment: its own Compose file, project, secrets file and image record (review H2).
+    deployDir: join(root, COMPOSE_DEPLOY.folder, environment),
     buildDir,
     hostPort,
+    replicas: typeof replicas === "number" ? replicas : COMPOSE_DEPLOY.replicas,
     baseUrl: `http://127.0.0.1:${hostPort}`,
     postgresImage: stringOr(infra.postgres?.image, COMPOSE_IMAGES.postgres),
     nsqImage: stringOr(infra.nsq?.image, COMPOSE_IMAGES.nsq),

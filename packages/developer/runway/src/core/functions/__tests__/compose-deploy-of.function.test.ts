@@ -36,6 +36,47 @@ const INPUT: ComposeDeployInput = {
 };
 
 describe("composeDeployOf", () => {
+  it("passes the role passwords to psql through its environment only, and leaves the app reading /readyz", () => {
+    const services = composeDeployOf(INPUT).document?.services ?? {};
+    expect(services["roles"]?.command).toEqual([
+      "psql",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-f",
+      "/stackra/roles.sql",
+    ]);
+    expect(JSON.stringify(services["roles"]?.command)).not.toContain("PASSWORD");
+    expect(services["migrate"]?.environment?.["STACKRA_DB_APP_ROLE"]).toBe("stackra_app");
+    expect(JSON.stringify(services["app"]?.healthcheck?.test)).toContain("/readyz");
+    expect(services["nsqd"]).toMatchObject({
+      cap_drop: ["ALL"],
+      security_opt: ["no-new-privileges:true"],
+    });
+  });
+
+  it("runs several replicas on a range of loopback ports", () => {
+    const app = composeDeployOf({ ...INPUT, replicas: 2 }).document?.services["app"];
+    expect(app?.ports).toEqual(["127.0.0.1:18080-18081:8080"]);
+    expect(app?.deploy).toEqual({ replicas: 2 });
+  });
+
+  it("refuses crons with no in-process scheduler, a reserved secret name and no replica", () => {
+    const { scheduler: _scheduler, ...withoutScheduler } = COMPOSE_FACTS;
+    const plan = composeDeployOf({
+      ...INPUT,
+      replicas: 0,
+      facts: withoutScheduler,
+      memberSecrets: ["STACKRA_AUTH_SIGNING_KEY", "STACKRA_DB_ADMIN_PASSWORD", "NODE_OPTIONS"],
+    });
+    expect(plan.document).toBeUndefined();
+    expect(plan.issues.map((issue) => issue.code)).toEqual([
+      "compose_secret_reserved",
+      "compose_secret_reserved",
+      "compose_scheduler_missing",
+      "compose_replicas_invalid",
+    ]);
+  });
+
   it("plans the golden Compose file, the roles SQL and the secret names for the proof app", () => {
     const plan = composeDeployOf(INPUT);
     expect(plan.issues).toEqual([]);

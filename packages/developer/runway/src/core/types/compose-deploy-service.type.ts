@@ -59,4 +59,8 @@ export type ComposeDeployService = {
   readonly cap_drop?: readonly string[];
   /** Security options (`no-new-privileges:true`). */
   readonly security_opt?: readonly string[];
+  /** The most processes the container may start. */
+  readonly pids_limit?: number;
+  /** How many containers of the service run, when more than one. */
+  readonly deploy?: { readonly replicas: number };
 };

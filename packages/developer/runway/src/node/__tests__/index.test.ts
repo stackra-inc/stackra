@@ -86,6 +86,7 @@ describe("@stackra/runway/node", () => {
       "committedBrandOutputs",
       "composeBuild",
       "composeDown",
+      "composeImageOf",
       "composeRender",
       "composeSmoke",
       "composeUp",

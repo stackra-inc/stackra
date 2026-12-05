@@ -22,7 +22,7 @@
  *          memory driver only, ADR 0525).
  *          The local edge for a built surface (`previewServe`, `LocalEdgeKvDriver`, `renderShellPage`, STA-1676).
  *          The Compose target's steps (`readComposeContext`, `composeBuild`, `composeRender`, `writeComposeSecrets`,
- *          `checkComposeSecrets`, `composeSmoke`, `composeUp`, `composeDown`, loop 1 step 10, STA-3273).
+ *          `checkComposeSecrets`, `composeImageOf`, `composeSmoke`, `composeUp`, `composeDown`, loop 1 step 10, STA-3273).
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -100,6 +100,7 @@ export { readRunways } from "#node/functions/read-runways.function";
 export { checkComposeSecrets } from "#node/functions/check-compose-secrets.function";
 export { composeBuild } from "#node/functions/compose-build.function";
 export { composeDown } from "#node/functions/compose-down.function";
+export { composeImageOf } from "#node/functions/compose-image-of.function";
 export { composeRender } from "#node/functions/compose-render.function";
 export { composeSmoke } from "#node/functions/compose-smoke.function";
 export { composeUp } from "#node/functions/compose-up.function";
