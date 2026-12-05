@@ -107,6 +107,7 @@ services:
       STACKRA_DB_APP_PASSWORD: ${STACKRA_DB_APP_PASSWORD}
       STACKRA_AUTH_SIGNING_KEY: ${STACKRA_AUTH_SIGNING_KEY}
       STACKRA_SCHEDULER: in-process
+      STACKRA_QUEUE_WORKER: in-process
     ports:
       - 127.0.0.1:18080:8080
     depends_on:

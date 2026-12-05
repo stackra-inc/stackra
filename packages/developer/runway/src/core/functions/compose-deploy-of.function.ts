@@ -15,7 +15,9 @@
  *             migrations finished and the queue is healthy, published on 127.0.0.1 only, as a non-root user with a
  *             read-only root file system, every capability dropped and no new privileges, healthy once `/readyz`
  *             answers; with crons it starts the in-process scheduler (`STACKRA_SCHEDULER=in-process`, A3), whose tick
- *             lock lets one replica through per minute.
+ *             lock lets one replica through per minute; with a database it starts the in-process queue worker
+ *             (`STACKRA_QUEUE_WORKER=in-process`, round 4), so the jobs stored in the Postgres queue run with no
+ *             worker deployment, each once (the store hands a job to one replica).
  *          Each service's `environment` lists only the secrets it needs, as `${NAME}` that `docker compose
  *          --env-file <secrets file>` fills, so the Compose file holds no value.
  * Boundary: pure. It refuses, returning no file: an image not pinned by digest (`compose_image_unpinned`; the app's
@@ -53,7 +55,7 @@ const MAX_PORT = 65_535;
 
 /** Names a member secret may not take: Runway's own database names and variables the runtime or Runway set. */
 const RESERVED_SECRET =
-  /^(?:STACKRA_DB_[A-Z_]+|STACKRA_SCHEDULER|NODE_[A-Z_]+|ENCORE_[A-Z_]+|PG[A-Z_]+|PATH|HOME)$/;
+  /^(?:STACKRA_DB_[A-Z_]+|STACKRA_SCHEDULER|STACKRA_QUEUE_WORKER|NODE_[A-Z_]+|ENCORE_[A-Z_]+|PG[A-Z_]+|PATH|HOME)$/;
 
 /** The most processes one container may start. */
 const PIDS_LIMIT = 512;
@@ -234,6 +236,8 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
   if (hasDatabase) appEnvironment[secrets.app] = fromSecrets(secrets.app);
   for (const name of sortedText(facts.secrets)) appEnvironment[name] = fromSecrets(name);
   if (facts.crons.length > 0) appEnvironment["STACKRA_SCHEDULER"] = "in-process";
+  // The jobs a call or a tick stores in the Postgres queue need a worker; a host has no worker deployment.
+  if (hasDatabase) appEnvironment["STACKRA_QUEUE_WORKER"] = "in-process";
   services["app"] = {
     image: input.image,
     pull_policy: LOCAL_ID.test(input.image) ? "never" : "missing",

@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitEncoreQueues`: a service with a job action gets one Pub/Sub topic and subscription per
  *          queue, named after the member, registered as `queue.<name>` and running each delivery through the queue
- *          worker, with the runway's largest visibility timeout as its ack deadline (STA-2050); no file for a package,
- *          an app or a service without jobs.
+ *          worker, with the runway's largest visibility timeout as its ack deadline (STA-2050), and starting the
+ *          in-process worker over the same queues; no file for a package, an app or a service without jobs.
  * Boundary: test only; runs on the IR fixtures and the manifests built from them.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0148 (decisions 3 and 6); ADR 0266 (decision 4.3); STA-2050.
@@ -41,6 +41,12 @@ describe("emitEncoreQueues", () => {
     // Encore cannot resolve a type through a package's dist: the topic's message type is the local declaration
     expect(content).toContain('import type { BrokerMessage } from "./broker-message";');
     expect(content).toContain('import type { QueuedJob } from "@stackra/queue/contracts";');
+    // The self-hosted worker over the same queues, a no-op unless STACKRA_QUEUE_WORKER=in-process
+    expect(content).toContain(
+      'import { registerBrokerTopics, startInProcessQueueWorker } from "@stackra/queue";',
+    );
+    expect(content).toContain('  queues: ["default"],');
+    expect(content).toContain("    await worker.work(queue, { signal });");
   });
 
   it("names a queue's topic and subscription as the manifest locks or adopts them (STA-2933)", () => {
