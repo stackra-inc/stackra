@@ -1,6 +1,6 @@
 ---
 title: "0179 — On-prem and air-gapped delivery"
-description: "Accepted, amended by 0289 · 2026-10-20"
+description: "Accepted, amended by 0289 and its own amendment of 2026-12-05 (Runway writes the Compose files) · 2026-10-20"
 ---
 
 <Note>
@@ -44,6 +44,35 @@ planned — the release job generates and tests the Helm and Compose artefacts, 
 ## Open questions
 
 1. D-14: the minimum on-prem footprint. Which of ZITADEL, Valkey, MinIO, ClamAV, Gotenberg, ffmpeg, Tesseract, vLLM, Chatwoot, Centrifugo, Convoy, Temporal and ClickHouse are required, and which are optional, with sizing.
+
+## Amendment 2026-12-05: Runway writes the Compose files, gen writes the build folder
+
+Loop 1 step 10 of the plan of 2026-12-04 (STA-3273) built the first self-hosted target: Compose on one host. Decision 1
+said gen generates the Compose files from `app-manifest.json`. ADR 0352 (decision 3) and ADR 0517 (decision 4) say
+Runway is the one deploy tool and Compose is one of its providers. The owner's ruling of 2026-12-04 says Runway
+provisions the self-hosted targets, Compose first. Those two readings are the open question of STA-2051. This step
+follows ADR 0352: Runway places the app and gen builds it.
+
+1. **Gen writes the build folder.** `.stackra/build/<group>/` is a clean export of a group's services. It holds the
+   runtime folder's engine app, a `package.json` that pins every production package exactly, the build facts
+   (`stackra-build.json`) and the migrator. Gen's exporter is `experimentalExportBuildFolder`. It names no host, port,
+   role or secret.
+2. **Runway writes the deploy files.** `stackra runway compose build|render|secrets|smoke|up|down` writes into
+   `.stackra/deploy/compose/` from the root runway, the member runways and the build facts. It writes:
+   - the runtime config;
+   - the Dockerfiles of the builder and of the app image;
+   - `compose.yaml`, with every image pinned;
+   - the roles SQL;
+   - the secrets file, with mode 0600 and the operator's values.
+
+   Nothing under `.stackra/deploy/` is committed.
+
+3. **What decision 1 keeps.** The smoke test on every release (amended by ADR 0289, decision 8) is Runway's
+   `compose smoke`: the image boots with no network, refuses to start without its variables, and answers `/healthz`.
+   Helm and Zarf still start with the first on-prem prospect. When they start, Runway writes them too, unless the owner
+   decides otherwise.
+4. **Still open for the owner (STA-2051).** This amendment records the reading this step was built on. It does not
+   close STA-2051. If the owner rules for gen, the planners move to gen, and the Compose file's shape stays the same.
 
 ## Alternatives
 

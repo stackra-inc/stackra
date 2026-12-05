@@ -268,6 +268,27 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/workers-export",
             "runway/api-gateway",
             "runway/workers-for-platforms",
+            "runway/compose",
+          ],
+        },
+      ],
+    },
+    {
+      tab: "Agents",
+      // oxlint-disable-next-line stackra/no-raw-key-literal -- reason: a Lucide icon name for the site navigation, not a Stackra icon key
+      icon: "cpu",
+      groups: [
+        {
+          group: "Setup",
+          pages: [
+            "agents/index",
+            "agents/roster",
+            "agents/hooks",
+            "agents/skills",
+            "agents/plugins",
+            "agents/spec-lifecycle",
+            "agents/concurrent-sessions",
+            "agents/rules-that-dont-rot",
           ],
         },
       ],

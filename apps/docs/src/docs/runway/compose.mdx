@@ -1,0 +1,120 @@
+---
+title: "runway compose"
+description: "Builds the app image and runs it on one Docker host: database roles, migrations, the event queue and the scheduler."
+---
+
+Builds the app image and runs it on one Docker host: the database roles, the migrations, the event queue and the app
+with its scheduler. Compose on one host is Stackra's first self-hosted target, and the `compose` hosting preset is the
+default for a created app.
+
+```bash
+stackra runway compose build   [--env <env>] [--json]
+stackra runway compose render  [--env <env>] [--image <reference>] [--json]
+stackra runway compose secrets [--env <env>] [--json]
+stackra runway compose smoke   [--env <env>] [--json]
+stackra runway compose up      [--env <env>] [--json]
+stackra runway compose down    [--env <env>] [--volumes] [--images]
+```
+
+`--env` defaults to `production`. The environment must send its services to `compose`: the `compose` hosting preset
+does that, and so does `destinations.services: compose`.
+
+## Before you start
+
+The image is built from the build folder, `.stackra/build/app/`. That folder is a clean export of the app's services:
+one runtime app, every production package pinned to an exact version, and no link into the workspace. It also holds
+`stackra-build.json`, which lists the services, databases, topics, crons and secret names, and the migrator. Gen
+writes the folder. For now the export is experimental (`experimentalExportBuildFolder` from `@stackra/gen/node`) and is
+not yet a CLI step.
+
+## What each command does
+
+- **`build`** builds the app image in four steps:
+  1. It writes the runtime config into `.stackra/deploy/compose/`. The config says where the database and the queue
+     are, and holds variable names only.
+  2. It builds a builder image. The builder installs the build folder's production packages, then builds the engine
+     image. The builder downloads the runtime engine the app pins and checks its SHA-256 first.
+  3. It builds the app image in several stages. The image runs as the unprivileged `node` user and has a health check
+     on `/healthz`.
+  4. It removes the intermediate image and records the app image's tag and id in `image.json`.
+
+  The engine runs only inside the builder container, never on the host.
+
+- **`render`** writes two files into `.stackra/deploy/compose/`:
+  - `compose.yaml`, with every image pinned. The app image is pinned by the id `build` recorded, or by the `--image`
+    reference you pass. Postgres and the queue are pinned by digest.
+  - `roles.sql`, which makes the database roles.
+
+  It then prints the secret names the secrets file must hold. Neither file holds a secret value: each one is a
+  `${NAME}` placeholder.
+
+- **`secrets`** writes `.stackra/deploy/compose/secrets.env` with mode 0600. It takes the values from the command's own
+  environment, one value for each name:
+  - Runway's three database passwords: `STACKRA_DB_ADMIN_PASSWORD`, `STACKRA_DB_APP_PASSWORD` and
+    `STACKRA_DB_MIGRATOR_PASSWORD`. Each needs at least 16 characters, from `A-Z`, `a-z`, `0-9` and `. _ ~ + = -`.
+  - Every name that a service member's `runway.yaml` lists under `secrets`.
+
+  It never generates, prints or commits a value. `.stackra/deploy/` holds a `.gitignore` that ignores everything in it.
+
+- **`smoke`** starts the image with no network, a read-only root file system, every capability dropped and no new
+  privileges. It makes two checks:
+  1. Started without its variables, the image must refuse to start.
+  2. Started with throwaway placeholder values, it must answer `/healthz` within 60 seconds.
+
+  The smoke never uses a real secret.
+
+- **`up`** checks that the secrets file exists, has mode 0600 and holds every name. It then renders again and runs the
+  smoke. Then it starts the project and waits until every service is healthy. The services start in this order:
+  1. `postgres`, with its data on a named volume and no published port;
+  2. `roles`, a one-off that makes the two least-privilege roles and the databases;
+  3. `nsqd`, the event queue;
+  4. `migrate`, a one-off of the app image that runs as the migration role, so the migrations finish before any
+     traffic;
+  5. `app`, published on `127.0.0.1` only, read-only and non-root, running the in-process scheduler when the app has
+     crons.
+- **`down`** stops and removes the project. `--volumes` also deletes the database and queue data. `--images` also
+  removes the app image and the builder image. It never prunes anything else.
+
+## Database roles
+
+| Role               | Can                                                                     | Cannot                                      |
+| ------------------ | ----------------------------------------------------------------------- | ------------------------------------------- |
+| `stackra_migrator` | Own each database and its `public` schema; create and change tables     | Create a database or role, replicate        |
+| `stackra_app`      | Connect; `SELECT`, `INSERT`, `UPDATE`, `DELETE` rows; use the sequences | Create or change a table, create a database |
+
+`PUBLIC` has no right on any database or its `public` schema. The roles file is safe to run again: a re-run keeps each
+role and database, and sets the passwords and grants again.
+
+## The scheduler
+
+A self-hosted image fires no crons by itself. The Compose file starts the app with `STACKRA_SCHEDULER=in-process`. The
+app's own timer then fires each cron once a minute, from one runner. Run one app replica, so that no cron fires twice.
+
+## Exit codes
+
+| Code | Means                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------------------- |
+| 0    | The step finished.                                                                                          |
+| 1    | A refusal (no build folder, an unpinned image, a missing secret), a failed smoke, or a service that failed. |
+| 2    | Usage error.                                                                                                |
+
+## Where it runs
+
+On the Docker host you deploy to, with Docker and Docker Compose installed. It needs no cloud account. This is not
+`runway deploy` or `runway promote`: neither one drives the Compose target yet.
+
+## Examples
+
+```bash
+stackra runway compose build
+stackra runway compose render
+STACKRA_DB_ADMIN_PASSWORD=… STACKRA_DB_APP_PASSWORD=… STACKRA_DB_MIGRATOR_PASSWORD=… \
+  STACKRA_AUTH_SIGNING_KEY=… stackra runway compose secrets
+stackra runway compose up
+stackra runway compose down --volumes --images
+```
+
+## See also
+
+[runway show](/runway/show), [0352](/adr/0352-runway-is-the-one-deployment-tool-pulumi-is-its-infrastructure-engine-gen-is-its-build-step),
+[0179](/adr/0179-on-prem-and-air-gapped-delivery) and [the runway runbook](/runbooks/runway).
