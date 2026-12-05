@@ -72,8 +72,15 @@ export async function composeDown(
   if (options.images === true && existsSync(record)) {
     const image = JSON.parse(readFileSync(record, "utf8")) as ComposeImage;
     const builder = `stackra-${context.project}-builder:${image.engine}-${image.target}`;
-    for (const reference of [image.reference, builder])
+    // One image per member when the build made one per member.
+    const references = [
+      ...new Set([
+        image.reference,
+        ...Object.values(image.services ?? {}).map((one) => one.reference),
+      ]),
+    ];
+    for (const reference of [...references, builder])
       await run("docker", ["image", "rm", reference], {}).catch(() => "");
-    log(`removed the images ${image.reference} and ${builder}`);
+    log(`removed the images ${references.join(", ")} and ${builder}`);
   }
 }

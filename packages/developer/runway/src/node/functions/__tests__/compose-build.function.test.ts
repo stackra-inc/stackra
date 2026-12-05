@@ -48,7 +48,7 @@ const arm64 = () =>
   ]);
 
 describe("composeBuild", () => {
-  it("builds the builder, the engine image and the app image, then records the app image", async () => {
+  it("builds the builder, one install, and an engine and app image per member, then records them", async () => {
     const root = composeRepository();
     const docker = arm64();
     const image = await composeBuild(readComposeContext(root, "production"), {
@@ -57,25 +57,34 @@ describe("composeBuild", () => {
       now: () => new Date("2026-12-05T04:00:00.000Z"),
     });
     expect(image).toMatchObject({ id: IMAGE_ID, engine: "1.58.10", target: "linux_arm64" });
-    expect(image.reference).toMatch(/^stackra-compose-proof-production:[\da-f]{12}$/);
-    const steps = docker.calls.map((call) => call.slice(1, 3).join(" "));
-    expect(steps).toEqual([
-      "info --format",
-      "build -q",
-      "run --rm",
+    // Two members: one image each, each hosting that member alone (STA-3273); the record names both.
+    expect(image.reference).toMatch(/^stackra-compose-proof-production-catalogue:[\da-f]{12}$/);
+    const tag = image.reference.split(":")[1] ?? "";
+    expect(Object.keys(image.services ?? {})).toEqual(["catalogue", "channels"]);
+    expect(image.services?.["channels"]?.reference).toBe(
+      `stackra-compose-proof-production-channels:${tag}`,
+    );
+    const perMember = (member: string) => [
       "rm -f",
       "run -d",
       "port stackra-compose-proof-production-registry",
       "run --rm",
       "pull -q",
-      "tag 127.0.0.1:55000/stackra-compose-proof-production-engine:" +
-        image.reference.split(":")[1],
+      `tag 127.0.0.1:55000/stackra-compose-proof-production-${member}-engine:${tag}`,
       "image rm",
       "rm -f",
       "image inspect",
       "build -q",
       "image inspect",
       "image rm",
+    ];
+    const steps = docker.calls.map((call) => call.slice(1, 3).join(" "));
+    expect(steps).toEqual([
+      "info --format",
+      "build -q",
+      "run --rm",
+      ...perMember("catalogue"),
+      ...perMember("channels"),
     ]);
     // The install: the frozen lockfile, as the invoking user, telemetry off, and never the Docker socket.
     const install = docker.calls[2]?.join(" ") ?? "";
@@ -98,7 +107,13 @@ describe("composeBuild", () => {
     expect(engine).toContain(
       "cp -a /src /work && cd /work && encore build docker --push --arch arm64 --base node:22-bookworm-slim@sha256:",
     );
-    expect(engine).toMatch(/ localhost:5000\/stackra-compose-proof-production-engine:[\da-f]{12}$/);
+    expect(engine).toContain("--services catalogue --gateways api-gateway");
+    expect(engine).toMatch(
+      / localhost:5000\/stackra-compose-proof-production-catalogue-engine:[\da-f]{12}$/,
+    );
+    expect(docker.calls[18]?.join(" ") ?? "").toContain(
+      "--services channels --gateways api-gateway",
+    );
     // The registry goes whatever happens, with its volume.
     expect(docker.calls.at(-5)).toEqual([
       "docker",
