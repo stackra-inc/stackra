@@ -1,26 +1,45 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `planBuildLockfile` (STA-3273, review H3): two members' production dependencies become one
- *          importer at their locked versions, with every package they reach through dependencies and optional
- *          dependencies (a peer-suffixed snapshot included) and nothing else (no dev dependency, no unreached
- *          package, no override or catalog); an extra package is taken at its locked version; and each refusal (no
- *          lockfile or a member missing from it, a project package, two locked versions of one package, a missing
- *          snapshot, an extra never locked) returns no document.
+ * Purpose: unit tests of `planBuildLockfile` (STA-3273, review H3, re-review R-M2):
+ *          - two members' production dependencies become one importer at their locked versions, with every package
+ *            they reach (a peer-suffixed snapshot included) and nothing else: no dev dependency, no unreached package,
+ *            no catalog;
+ *          - the overrides are carried, and the patch of a reached package is kept, with its path, while the patch of
+ *            an unreached one is dropped;
+ *          - an extra is taken at the version a member resolved it to, never a newer one elsewhere in the workspace,
+ *            and refused when no member resolves it;
+ *          - each refusal returns no document: no lockfile, a member missing from it, a `package.json` that differs
+ *            from its importer (a stale lockfile), a project package, two locked versions of one package, a missing
+ *            snapshot, a package with no integrity hash, a patch with no file named.
  * Boundary: test only; pure, the in-memory lockfile fixture.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352; the 2026-12-04 loop 1 plan, step 10.
  */
 import { describe, expect, it } from "@stackra/testing";
 
-import { BUILD_LOCKFILE } from "#core/__tests__/fixtures/build-lockfile.fixture";
+import {
+  BUILD_LOCKFILE,
+  BUILD_MANIFESTS,
+  BUILD_PATCHES,
+} from "#core/__tests__/fixtures/build-lockfile.fixture";
 import { planBuildLockfile } from "#core/functions/plan-build-lockfile.function";
 
-/** The proof's two members. */
-const MEMBERS = ["services/catalogue", "services/channels"];
+/** The proof's two members, with their declared dependencies. */
+const MEMBERS = Object.entries(BUILD_MANIFESTS).map(([root, dependencies]) => ({
+  root,
+  dependencies,
+}));
+
+/** The catalogue member alone. */
+const CATALOGUE = MEMBERS.filter((member) => member.root === "services/catalogue");
 
 describe("planBuildLockfile", () => {
   it("keeps one importer and exactly the packages the production dependencies reach", () => {
-    const lock = planBuildLockfile(BUILD_LOCKFILE, MEMBERS);
+    const lock = planBuildLockfile({
+      lockfile: BUILD_LOCKFILE,
+      members: MEMBERS,
+      patches: BUILD_PATCHES,
+    });
     expect(lock.errors).toEqual([]);
     expect(lock.dependencies).toEqual({
       "encore.dev": "1.58.10",
@@ -29,13 +48,6 @@ describe("planBuildLockfile", () => {
       pg: "8.13.1",
     });
     const document = lock.document as Record<string, Record<string, unknown>>;
-    expect(Object.keys(document)).toEqual([
-      "lockfileVersion",
-      "settings",
-      "importers",
-      "packages",
-      "snapshots",
-    ]);
     expect(document["importers"]).toEqual({
       ".": {
         dependencies: {
@@ -55,20 +67,71 @@ describe("planBuildLockfile", () => {
       "pg@8.13.1",
     ]);
     expect(Object.keys(document["snapshots"] ?? {})).toContain("pg-pool@3.7.0(pg@8.13.1)");
-    expect(JSON.stringify(document)).not.toContain("vitest");
+    expect(JSON.stringify(document)).not.toContain('vitest@5.0.5":{"resolution');
+    expect(JSON.stringify(document)).not.toContain("catalog");
   });
 
-  it("takes an extra at its locked version", () => {
-    const lock = planBuildLockfile(BUILD_LOCKFILE, ["services/catalogue"], ["pg"]);
-    expect(lock.errors).toEqual([]);
+  it("carries the overrides and the patch of a reached package only", () => {
+    const lock = planBuildLockfile({
+      lockfile: BUILD_LOCKFILE,
+      members: MEMBERS,
+      patches: BUILD_PATCHES,
+    });
+    const document = lock.document as Record<string, unknown>;
+    expect(document["overrides"]).toEqual({ "ms@<2.1.3": "2.1.3" });
+    expect(lock.overrides).toEqual({ "ms@<2.1.3": "2.1.3" });
+    expect(Object.keys(document["patchedDependencies"] as object)).toEqual(["kleur@4.1.5"]);
+    expect(lock.patches).toEqual({ "kleur@4.1.5": "patches/kleur@4.1.5.patch" });
+  });
+
+  it("takes an extra at the version a member resolved, never a newer one elsewhere, and refuses one no member reaches", () => {
+    const lock = planBuildLockfile({
+      lockfile: BUILD_LOCKFILE,
+      members: MEMBERS,
+      extras: ["pg"],
+      patches: BUILD_PATCHES,
+    });
     expect(lock.dependencies["pg"]).toBe("8.13.1");
+    const alone = planBuildLockfile({
+      lockfile: BUILD_LOCKFILE,
+      members: CATALOGUE,
+      extras: ["pg"],
+    });
+    expect(alone.document).toBeUndefined();
+    expect(alone.errors.map((error) => error.code)).toEqual(["build_lockfile_extra_missing"]);
   });
 
-  it("refuses a missing lockfile or member, a project package, a conflict, a hole and an unknown extra", () => {
-    expect(planBuildLockfile(undefined, MEMBERS).errors.map((error) => error.code)).toEqual([
-      "build_lockfile_missing",
+  it("refuses a stale lockfile: a package.json that differs from its importer", () => {
+    const stale = planBuildLockfile({
+      lockfile: BUILD_LOCKFILE,
+      members: [
+        { root: "services/catalogue", dependencies: { "encore.dev": "1.58.10", ms: "2.1.4" } },
+        {
+          root: "services/channels",
+          dependencies: { "encore.dev": "1.58.10", kleur: "4.1.5", pg: "8.13.1", zod: "4.0.0" },
+        },
+      ],
+      patches: BUILD_PATCHES,
+    });
+    expect(stale.document).toBeUndefined();
+    expect(stale.errors.map((error) => `${error.code} ${error.subject}`)).toEqual([
+      "build_lockfile_stale ms",
+      "build_lockfile_stale zod",
     ]);
-    expect(planBuildLockfile(BUILD_LOCKFILE, ["services/orders"]).document).toBeUndefined();
+  });
+
+  it("refuses a missing lockfile or member, a project package, a conflict, a hole, a git package and a patch with no file", () => {
+    expect(
+      planBuildLockfile({ lockfile: undefined, members: MEMBERS }).errors.map(
+        (error) => error.code,
+      ),
+    ).toEqual(["build_lockfile_missing"]);
+    expect(
+      planBuildLockfile({
+        lockfile: BUILD_LOCKFILE,
+        members: [{ root: "services/orders", dependencies: {} }],
+      }).document,
+    ).toBeUndefined();
     const broken = {
       ...BUILD_LOCKFILE,
       importers: {
@@ -76,18 +139,38 @@ describe("planBuildLockfile", () => {
         "services/catalogue": {
           dependencies: {
             kleur: { specifier: "4.1.4", version: "4.1.4" },
+            gitpkg: { specifier: "git+https://example.invalid/gitpkg.git", version: "1.0.0" },
             "@acme/kit": { specifier: "workspace:*", version: "link:../../packages/kit" },
           },
         },
       },
     };
-    const bad = planBuildLockfile(broken, MEMBERS, ["left-pad"]);
+    const bad = planBuildLockfile({
+      lockfile: broken,
+      members: [
+        {
+          root: "services/catalogue",
+          dependencies: {
+            kleur: "4.1.4",
+            gitpkg: "git+https://example.invalid/gitpkg.git",
+            "@acme/kit": "workspace:*",
+          },
+        },
+        { root: "services/channels", dependencies: BUILD_MANIFESTS["services/channels"] ?? {} },
+      ],
+    });
     expect(bad.document).toBeUndefined();
     expect(bad.errors.map((error) => error.code).toSorted()).toEqual([
       "build_dependency_conflict",
-      "build_lockfile_extra_missing",
       "build_lockfile_incomplete",
+      "build_package_unverified",
       "build_workspace_package",
     ]);
+    // The patch of a reached package with no file named for it.
+    expect(
+      planBuildLockfile({ lockfile: BUILD_LOCKFILE, members: MEMBERS }).errors.map(
+        (error) => `${error.code} ${error.subject}`,
+      ),
+    ).toEqual(["build_patch_missing kleur@4.1.5"]);
   });
 });

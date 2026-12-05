@@ -1,20 +1,32 @@
 /**
  * Stackra file contract:
- * Purpose: `planBuildLockfile(lockfile, memberRoots, extras)`, the build folder's lockfile (loop 1 step 10, STA-3273,
- *          review H3): a subset of the workspace's `pnpm-lock.yaml` (version 9) holding one importer, `.`, whose
+ * Purpose: `planBuildLockfile(input)`, the build folder's lockfile (loop 1 step 10, STA-3273, review H3 and re-review
+ *          R-M2): a subset of the workspace's `pnpm-lock.yaml` (version 9) holding one importer, `.`, whose
  *          dependencies are the members' production dependencies at the versions the workspace locked, plus every
  *          package those reach through `dependencies` and `optionalDependencies`, with each package's `resolution`
  *          (its integrity hash). The image's install runs `pnpm install --frozen-lockfile` against it, so every
  *          transitive package is the one the workspace resolved and checked, never a fresh resolution at build time.
- *          `extras` names packages the build folder needs beyond the members' own (the migrator's Postgres client):
- *          each must already be in the lockfile, and its highest locked version is used.
- * Boundary: pure; reads the parsed lockfile document. It refuses, returning no document: no lockfile version 9 with
- *           the members as importers (`build_lockfile_missing`), a member dependency on a project package (`link:`,
- *           `workspace:`), which a build folder does not carry yet (`build_workspace_package`), two members locked
- *           at two versions of one package (`build_dependency_conflict`), a locked package or snapshot the lockfile
- *           does not hold (`build_lockfile_incomplete`), and an extra the lockfile never resolved
- *           (`build_lockfile_extra_missing`). The `settings` block is kept; `overrides` and `catalogs` are dropped,
- *           since the subset already holds their resolution and its `package.json` names exact versions.
+ *          It also carries what the frozen install checks the lockfile against:
+ *          - the workspace's `overrides`, at the versions the lockfile resolved them to, into the subset and into the
+ *            build folder's `pnpm-workspace.yaml`;
+ *          - each `patchedDependencies` entry for a package in the subset, into the subset, with the patch's path for
+ *            the build folder's `pnpm-workspace.yaml` (the exporter copies the patch file).
+ *          `extras` names packages the build folder needs beyond the members' own direct dependencies (the migrator's
+ *          Postgres client): each is taken at the version a member resolved it to (a direct dependency, or the one
+ *          version in the members' own closure), never the highest version elsewhere in the workspace.
+ * Boundary: pure; reads the parsed lockfile document, the members' declared dependencies and the workspace's patch
+ *           paths. It refuses, returning no document:
+ *           - no lockfile version 9 with the members as importers (`build_lockfile_missing`);
+ *           - a member's `package.json` dependencies that differ from its importer entry, by name or by specifier
+ *             (`build_lockfile_stale`: the lockfile was not reinstalled after a change);
+ *           - a member dependency on a project package (`link:`, `workspace:`), which a build folder does not carry
+ *             yet (`build_workspace_package`), or a package with no integrity hash (a git or tarball dependency,
+ *             `build_package_unverified`);
+ *           - two members locked at two versions of one package (`build_dependency_conflict`);
+ *           - a locked package or snapshot the lockfile does not hold (`build_lockfile_incomplete`);
+ *           - an extra no member resolved, or resolved at two versions (`build_lockfile_extra_missing`);
+ *           - a patched package whose patch file the workspace does not name (`build_patch_missing`).
+ *           `catalogs` are dropped: the subset's `package.json` names exact versions.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (gen is Runway's build step); ADR 0091 (amendment of 2026-12-05, the build folder);
  *                     the 2026-12-04 loop 1 plan, step 10.
@@ -43,19 +55,9 @@ function packageKeyOf(snapshotKey: string): string {
   return open === -1 ? snapshotKey : snapshotKey.slice(0, open);
 }
 
-/** The numeric parts of a version, for ordering (`8.23.1` → [8, 23, 1]). */
-function partsOf(version: string): number[] {
-  return (/^(\d+)\.(\d+)\.(\d+)/.exec(version)?.slice(1) ?? ["0", "0", "0"]).map(Number);
-}
-
-/** Version order, lowest first, by the numeric `x.y.z` parts. */
-function byVersion(a: string, b: string): number {
-  const [x, y] = [partsOf(a), partsOf(b)];
-  for (const [index, part] of x.entries()) {
-    const other = y[index] ?? 0;
-    if (part !== other) return part - other;
-  }
-  return 0;
+/** The package name of a package key (`@scope/name@1.0.0` → `@scope/name`). */
+function nameOf(packageKey: string): string {
+  return packageKey.slice(0, packageKey.lastIndexOf("@"));
 }
 
 /** Text order, for stable output. */
@@ -72,28 +74,33 @@ function sorted(entries: Map<string, unknown>): Record<string, unknown> {
 /**
  * The build folder's lockfile for the given members.
  *
- * @param lockfile - the workspace lockfile's main document, parsed (the one whose `importers` name the members).
- * @param memberRoots - the members' folders, relative to the repository root (`services/catalogue`).
- * @param extras - packages the build folder needs beyond the members' own, by name (`["pg"]`).
+ * @param input - the workspace lockfile's main document (parsed), each member's folder and declared production
+ *                dependencies, the extra packages the build folder needs, and the workspace's patch paths by key.
  * @example
- * planBuildLockfile(parse(text), ["services/catalogue", "services/channels"], ["pg"]).dependencies;
- * // { "encore.dev": "1.58.10", kleur: "4.1.5", ms: "2.1.3", pg: "8.13.1" }
+ * planBuildLockfile({ lockfile, members: [{ root: "services/channels", dependencies: { pg: "8.13.1" } }],
+ *   extras: ["pg"] }).dependencies; // { pg: "8.13.1", … }
  */
-export function planBuildLockfile(
-  lockfile: unknown,
-  memberRoots: readonly string[],
-  extras: readonly string[] = [],
-): BuildLockfile {
+export function planBuildLockfile(input: {
+  readonly lockfile: unknown;
+  readonly members: readonly {
+    readonly root: string;
+    readonly dependencies: Readonly<Record<string, string>>;
+  }[];
+  readonly extras?: readonly string[];
+  readonly patches?: Readonly<Record<string, string>>;
+}): BuildLockfile {
   const errors: GenError[] = [];
-  const document = objectOf(lockfile);
+  const document = objectOf(input.lockfile);
   const importers = objectOf(document["importers"]);
-  if (document["lockfileVersion"] !== "9.0" || memberRoots.some((root) => !(root in importers)))
+  const roots = input.members.map((member) => member.root);
+  if (document["lockfileVersion"] !== "9.0" || roots.some((root) => !(root in importers)))
     return {
       dependencies: {},
+      patches: {},
       errors: [
         refusal(
           "build_lockfile_missing",
-          memberRoots.filter((root) => !(root in importers)).join(", ") || "lockfileVersion",
+          roots.filter((root) => !(root in importers)).join(", ") || "lockfileVersion",
           "The workspace has no pnpm-lock.yaml (lockfile version 9) with every member as an importer.",
           "Run pnpm install at the repository root, commit pnpm-lock.yaml, then export again.",
         ),
@@ -104,77 +111,141 @@ export function planBuildLockfile(
 
   // The direct dependencies: every member's production dependencies at their locked versions (the snapshot key part).
   const direct = new Map<string, { version: string; root: string }>();
-  for (const root of memberRoots)
-    for (const [name, raw] of Object.entries(objectOf(objectOf(importers[root])["dependencies"]))) {
+  for (const member of input.members) {
+    const locked = objectOf(objectOf(importers[member.root])["dependencies"]);
+    // Stale: the package.json and the importer must name the same packages with the same specifiers.
+    for (const name of new Set([...Object.keys(locked), ...Object.keys(member.dependencies)])) {
+      const declared = member.dependencies[name];
+      const specifier = (locked[name] as Entry | undefined)?.specifier;
+      if (declared !== specifier)
+        errors.push(
+          refusal(
+            "build_lockfile_stale",
+            name,
+            `${member.root}/package.json declares ${name}@${declared ?? "(nothing)"}, and the lockfile has ${String(specifier ?? "(nothing)")}.`,
+            "Run pnpm install at the repository root so the lockfile matches every package.json, then export again.",
+          ),
+        );
+    }
+    for (const [name, raw] of Object.entries(locked)) {
       const version = String((raw as Entry).version ?? "");
       if (version.startsWith("link:") || version.startsWith("workspace:")) {
         errors.push(
           refusal(
             "build_workspace_package",
             name,
-            `${root} depends on the project package ${name}, which a build folder does not carry yet.`,
+            `${member.root} depends on the project package ${name}, which a build folder does not carry yet.`,
             "Keep the code in the member for now; project packages in an image come with the next step.",
           ),
         );
         continue;
       }
       const seen = direct.get(name);
-      if (seen === undefined) direct.set(name, { version, root });
+      if (seen === undefined) direct.set(name, { version, root: member.root });
       else if (seen.version !== version)
         errors.push(
           refusal(
             "build_dependency_conflict",
             name,
-            `${seen.root} locks ${name}@${seen.version} and ${root} locks ${name}@${version}.`,
+            `${seen.root} locks ${name}@${seen.version} and ${member.root} locks ${name}@${version}.`,
             "Use one version of the package in every member of the group (a catalog entry), then install again.",
           ),
         );
     }
-  for (const name of extras) {
+  }
+
+  // The closure: each snapshot the given keys reach, and its package entry.
+  const keptSnapshots = new Map<string, unknown>();
+  const keptPackages = new Map<string, unknown>();
+  const walk = (start: readonly string[]): void => {
+    const pending = [...start];
+    while (pending.length > 0) {
+      const key = pending.pop() ?? "";
+      if (keptSnapshots.has(key)) continue;
+      const packageKey = packageKeyOf(key);
+      if (!(key in snapshots) || !(packageKey in packages)) {
+        errors.push(
+          refusal(
+            "build_lockfile_incomplete",
+            key,
+            `The workspace lockfile has no ${key in snapshots ? "package" : "snapshot"} entry for ${key}.`,
+            "Run pnpm install at the repository root so the lockfile is complete, then export again.",
+          ),
+        );
+        keptSnapshots.set(key, {});
+        continue;
+      }
+      const snapshot = objectOf(snapshots[key]);
+      keptSnapshots.set(key, snapshot);
+      keptPackages.set(packageKey, packages[packageKey]);
+      for (const field of ["dependencies", "optionalDependencies"])
+        for (const [name, version] of Object.entries(objectOf(snapshot[field])))
+          pending.push(`${name}@${String(version)}`);
+    }
+  };
+  walk([...direct.entries()].map(([name, { version }]) => `${name}@${version}`));
+
+  // Each extra at the version the members resolved it to: a direct dependency, or the one version in their closure.
+  for (const name of input.extras ?? []) {
     if (direct.has(name)) continue;
-    const versions = Object.keys(snapshots)
-      .filter((key) => key.startsWith(`${name}@`) && !key.includes("("))
-      .map((key) => key.slice(name.length + 1))
-      .toSorted(byVersion);
-    const highest = versions.at(-1);
-    if (highest === undefined)
+    const versions = [
+      ...new Set(
+        [...keptSnapshots.keys()]
+          .filter((key) => nameOf(packageKeyOf(key)) === name)
+          .map((key) => key.slice(name.length + 1)),
+      ),
+    ];
+    if (versions.length !== 1)
       errors.push(
         refusal(
           "build_lockfile_extra_missing",
           name,
-          `The build folder needs ${name}, which the workspace lockfile never resolved.`,
-          `Add ${name} to the member that owns the database, install, then export again.`,
+          versions.length === 0
+            ? `The build folder needs ${name}, which no member resolves.`
+            : `The build folder needs ${name}, which the members resolve at ${versions.join(" and ")}.`,
+          `Add ${name} at one exact version to the member that owns the database, install, then export again.`,
         ),
       );
-    else direct.set(name, { version: highest, root: "(build folder)" });
+    else direct.set(name, { version: versions[0] ?? "", root: "(build folder)" });
   }
 
-  // The closure: each snapshot the direct dependencies reach, and its package entry.
-  const keptSnapshots = new Map<string, unknown>();
-  const keptPackages = new Map<string, unknown>();
-  const pending = [...direct.entries()].map(([name, { version }]) => `${name}@${version}`);
-  while (pending.length > 0) {
-    const key = pending.pop() ?? "";
-    if (keptSnapshots.has(key)) continue;
-    const packageKey = packageKeyOf(key);
-    if (!(key in snapshots) || !(packageKey in packages)) {
+  // Every package needs an integrity hash: a git or tarball dependency has none, so the install could not check it.
+  for (const [key, entry] of keptPackages) {
+    const resolution = objectOf(objectOf(entry)["resolution"]);
+    if (typeof resolution["integrity"] !== "string")
       errors.push(
         refusal(
-          "build_lockfile_incomplete",
+          "build_package_unverified",
           key,
-          `The workspace lockfile has no ${key in snapshots ? "package" : "snapshot"} entry for ${key}.`,
-          "Run pnpm install at the repository root so the lockfile is complete, then export again.",
+          `${key} has no integrity hash in the lockfile (a git or tarball dependency), so its install cannot be checked.`,
+          "Depend on a registry release of the package instead.",
         ),
       );
-      keptSnapshots.set(key, {});
+  }
+
+  // The patches of packages in the subset, with the paths the workspace names for them.
+  const patched = objectOf(document["patchedDependencies"]);
+  const keptPatches = new Map<string, unknown>();
+  const patches: Record<string, string> = {};
+  for (const [key, value] of Object.entries(patched)) {
+    const applies = [...keptPackages.keys()].some(
+      (packageKey) => packageKey === key || nameOf(packageKey) === key,
+    );
+    if (!applies) continue;
+    const path = input.patches?.[key];
+    if (path === undefined) {
+      errors.push(
+        refusal(
+          "build_patch_missing",
+          key,
+          `The lockfile patches ${key}, but the workspace's pnpm-workspace.yaml names no patch file for it.`,
+          "Name the patch under patchedDependencies in pnpm-workspace.yaml, install, then export again.",
+        ),
+      );
       continue;
     }
-    const snapshot = objectOf(snapshots[key]);
-    keptSnapshots.set(key, snapshot);
-    keptPackages.set(packageKey, packages[packageKey]);
-    for (const field of ["dependencies", "optionalDependencies"])
-      for (const [name, version] of Object.entries(objectOf(snapshot[field])))
-        pending.push(`${name}@${String(version)}`);
+    keptPatches.set(key, value);
+    patches[key] = path;
   }
 
   const dependencies = Object.fromEntries(
@@ -185,11 +256,15 @@ export function planBuildLockfile(
       )
       .toSorted(([a], [b]) => byText(a, b)),
   );
-  if (errors.length > 0) return { dependencies, errors };
+  const overrides = objectOf(document["overrides"]);
+  if (errors.length > 0) return { dependencies, patches: {}, errors };
+  // Snapshots an extra reached were walked already: it came from the closure, or is a direct dependency.
   return {
     document: {
       lockfileVersion: "9.0",
       ...(document["settings"] === undefined ? {} : { settings: document["settings"] }),
+      ...(Object.keys(overrides).length === 0 ? {} : { overrides }),
+      ...(keptPatches.size === 0 ? {} : { patchedDependencies: sorted(keptPatches) }),
       importers: {
         ".": {
           dependencies: Object.fromEntries(
@@ -203,6 +278,10 @@ export function planBuildLockfile(
       snapshots: sorted(keptSnapshots),
     },
     dependencies,
+    ...(Object.keys(overrides).length === 0
+      ? {}
+      : { overrides: overrides as Readonly<Record<string, string>> }),
+    patches,
     errors,
   };
 }
