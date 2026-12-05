@@ -76,7 +76,25 @@ Each service member now runs in its own process: `compose build` builds one imag
 member boots: `@stackra/app` exports `isHostedService`, and `createApp` answers a placeholder for an unhosted member)
 and `STACKRA_QUEUE_NAMESPACE` (`@stackra/queue`'s Postgres driver keeps each member's queue names apart). The CronJob
 name helpers moved to `@stackra/support`, so `@stackra/scheduler` no longer brings gen into an image, and the build
-folder's lockfile leaves out unreached optional peers such as vitest.
+folder's lockfile leaves out unreached optional peers that are test or build tools (vitest, vite, type packages),
+keeps every other one (a lazily imported runtime driver), reports what it left out, and refuses when the runtime code
+imports one it would leave out.
+
+Members are named by member key everywhere Runway sets something per member; the engine service name (which a member
+may adopt) only selects its build and keys service discovery. The hosted list fails closed: gen writes the member keys
+each image bundles into its server entry (`createApp`'s `bundle`), each image bakes in its member, and `@stackra/app`'s
+`checkHostedServices` refuses to start on a name the image does not bundle, or on an unset list on a self-hosted image
+of several members. An app of several members always runs one image per member: `--image <member>=<image>,…`,
+`pin.json` and `deploys.jsonl` keep every member's image, and `up --rollback previous|<at>` brings all of them back
+together. The engine image is pulled by the digest its push left. `up` refuses Postgres below 16.
+
+The migration role no longer has `CREATEROLE` or `ADMIN` on the system-access role: the roles one-off makes that role
+(`NOLOGIN`, no password) and grants it with `SET` only, refuses any other holder, and gen's engine copy of each package
+migration needs nothing more. An integration test runs the roles file and the migrator on Postgres and checks every
+right. The migrator refuses an unrun file at or below the applied version and moves bare queued jobs into their
+member's namespace. `@stackra/queue` adds `queue.0004_add_namespaced_reservation`: a reservation or dead-letter claim
+with no queue named keeps to its namespace. `@stackra/scheduler`'s tick lock is per member
+(`STACKRA_SCHEDULER_NAMESPACE`). The in-process queue worker pauses when its work returns with no error.
 
 The export refuses two services that declare one route (members built together share a host app), finds a
 subscription's topic through its own file and import, and follows npm aliases. Gen no longer puts model factories in
