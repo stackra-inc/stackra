@@ -16,7 +16,10 @@
  *          The root gen is not run here: `stackra check`'s gen phase compares the files gen writes at the root (this
  *          workflow among them), and writing them first would hide a hand edit.
  *          Every line is fixed text or a value `CI_SECTION_SCHEMA` constrains (a branch name, phase names, a step name
- *          of plain words, a pinned action), so no runway text can inject YAML or a command.
+ *          of plain words, a pinned action), and the branch and step names are written quoted, so no runway text can
+ *          inject YAML or a command or turn into a number or boolean. No `run:` line holds a `${{ }}` expression.
+ *          `id-token: write`, when a setup step asks for it, is job-wide (GitHub has no per-step permissions): the
+ *          cloud role it reaches must be read-only and scoped to the repository.
  * Boundary: pure; renders text only. The text is what oxfmt prints for it, so the app's format phase passes on it.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (amendment 2026-12-05); ADR 0019; ADR 0027; ADR 0182 (test tiers); the CI/CD ownership
@@ -30,6 +33,12 @@ import type { CiRenderer } from "#core/types/ci-renderer.type";
 
 /** Where GitHub reads the workflow; the template's hand-written gate had the same path, so a ruleset keeps working. */
 const WORKFLOW_PATH = ".github/workflows/ci.yml";
+
+/**
+ * A value from runway.yaml as a YAML double-quoted scalar, so a branch such as `1.0` or `on` and a step name such as
+ * `true` stay strings. JSON's string syntax is YAML's double-quoted scalar for the characters the schema allows.
+ */
+const quoted = (value: string): string => JSON.stringify(value);
 
 /** The header: the generated marker on line 1, then the house file contract. */
 function header(plan: CiPlan): string[] {
@@ -59,11 +68,12 @@ function preamble(plan: CiPlan): string[] {
     "",
     "on:",
     "  push:",
-    `    branches: [${plan.branch}]`,
+    `    branches: [${quoted(plan.branch)}]`,
     "  pull_request:",
-    `    branches: [${plan.branch}]`,
-    "    # ready_for_review re-runs the gate when a draft is marked ready.",
-    "    types: [opened, synchronize, reopened, ready_for_review]",
+    `    branches: [${quoted(plan.branch)}]`,
+    "    # ready_for_review re-runs the gate when a draft is marked ready; edited re-runs the title lint",
+    "    # when the title (the squash-merge subject) changes.",
+    "    types: [opened, synchronize, reopened, ready_for_review, edited]",
     "  # The merge queue runs the gate on the group commit; the trigger is ready for a merge_queue rule.",
     "  merge_group:",
     "    types: [checks_requested]",
@@ -126,10 +136,13 @@ function steps(plan: CiPlan): string[] {
     "          # Pinned: unpinned, the action fetched a cached mise whose asset GitHub answered 504 for.",
     `          version: ${GITHUB_CI_PINS.miseVersion}`,
     `          install_args: ${GITHUB_CI_PINS.tools.join(" ")}`,
+    "          # No tool cache: the gate restores nothing a pull request could have seeded (zizmor's",
+    "          # cache-poisoning audit), at the cost of a fresh install each run.",
+    "          cache: false",
     "",
     ...plan.setup.flatMap((step) => [
       "      # From runway.yaml (ci.setup).",
-      `      - name: ${step.name}`,
+      `      - name: ${quoted(step.name)}`,
       `        uses: ${step.uses}`,
       "",
     ]),

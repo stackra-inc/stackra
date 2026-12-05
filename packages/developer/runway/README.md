@@ -223,7 +223,12 @@ so a ruleset's required check keeps its name) that checks out, installs mise's t
 member's gen task and runs `stackra check --format github --keep-going --with-tests` once (without the tests when the
 repository variable `CI_TESTS` is `off`). The pull request's base and head commits and its title reach the commit lint
 through `STACKRA_COMMITS_FROM`, `STACKRA_COMMITS_TO` and `STACKRA_PR_TITLE`. The pins (actions by commit SHA, mise's
-release, the runner image, the mise tools) are `GITHUB_CI_PINS`. Another CI service is a new `CiProvider` case and a
+release, the runner image, the mise tools, with Squawk at `SQUAWK_PIN`) are `GITHUB_CI_PINS`. The branch and step
+names are written quoted, no `run:` line holds a `${{ }}` expression, and an edited pull request title re-runs the
+gate. `holdsQualityGate(text)` tells whether a workflow defines the `Quality Gate` job: `stackra gen` fails a
+hand-written file at the generated path that still holds it (unless the app ejects) and writes nothing when another
+workflow holds it. A setup step's `idToken` makes `id-token: write` job-wide (GitHub has no per-step permission), so
+the cloud role it reaches must be read-only and scoped to the repository. Another CI service is a new `CiProvider` case and a
 new renderer; the plan, the writer and the drift checks are shared. Deploy and release workflows are not generated
 yet: an app keeps its own until the renderer covers them.
 

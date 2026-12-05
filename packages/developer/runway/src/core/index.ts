@@ -3,7 +3,7 @@
  * Purpose: Stand-in barrel: the `.` entry of @stackra/runway until `stackra gen` writes the entry barrels (STA-339):
  *          the runway readers the generated configs import (`baseUrlOf`, `devPorts`, `updateFeed`, folded in from the
  *          old `./ports` entry, owner Q4; `productOf`, ADR 0335), the version 3 runway check, the JSON Schema derivation, the placement
- *          check, the duplicate dev port check (`checkPorts`, STA-863), the dev compose plan (`devComposeOf`, `DEV_INFRA_KINDS`, STA-2664), the requirement driver check (`checkRequires`, STA-2049), the durable action store check (`checkActionStores`, STA-2798), the runtime-only config check (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`, STA-1796), the region check and reader (ADR 0354), the app's generated CI (`ciPlanOf`, `renderCiFiles`, `isGeneratedCiFile`, `CiProvider` and the `CiRenderer` port, STA-3278), the one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and the
+ *          check, the duplicate dev port check (`checkPorts`, STA-863), the dev compose plan (`devComposeOf`, `DEV_INFRA_KINDS`, STA-2664), the requirement driver check (`checkRequires`, STA-2049), the durable action store check (`checkActionStores`, STA-2798), the runtime-only config check (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, STA-2844), the surface host collision check (`checkHosts`, STA-1796), the region check and reader (ADR 0354), the app's generated CI (`ciPlanOf`, `renderCiFiles`, `isGeneratedCiFile`, `holdsQualityGate`, `SQUAWK_PIN`, `CiProvider` and the `CiRenderer` port, STA-3278), the one-owner-per-zone check (`checkZoneOwners`, ADR 0519), the deploy targets, the `RunwayProvider` port and the
  *          `deploy`, `promote` and `rollback` orchestration (ADR 0352 decision 3, ADR 0400), the per-environment
  *          deploy lock (`withDeployLock`, ADR 0435), the preview database plan (`previewDatabaseOf`, `previewSeedStep`,
  *          the `PreviewDatabaseBrancher` port, ADR 0238 decision 1), the mobile onboarding ports and the store id derivation
@@ -30,9 +30,11 @@ export { RunwayConfig$ } from "#core/constants/runway-config-schema.constant";
 export { DEV_INFRA_KINDS } from "#core/constants/dev-infra-kinds.constant";
 export { ENGINE_BLOCK_REMOVED } from "#core/constants/engine-block-removed.constant";
 export { holdsEngineBlock } from "#core/functions/holds-engine-block.function";
+export { holdsQualityGate } from "#core/functions/holds-quality-gate.function";
 export { PLANNED_DESTINATIONS } from "#core/constants/planned-destinations.constant";
 export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
 export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";
+export { SQUAWK_PIN } from "#core/constants/squawk-pin.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
 export { AppleCapability } from "#core/enums/apple-capability.enum";

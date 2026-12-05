@@ -17,11 +17,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["main"]
   pull_request:
-    branches: [main]
-    # ready_for_review re-runs the gate when a draft is marked ready.
-    types: [opened, synchronize, reopened, ready_for_review]
+    branches: ["main"]
+    # ready_for_review re-runs the gate when a draft is marked ready; edited re-runs the title lint
+    # when the title (the squash-merge subject) changes.
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   # The merge queue runs the gate on the group commit; the trigger is ready for a merge_queue rule.
   merge_group:
     types: [checks_requested]
@@ -63,7 +64,10 @@ jobs:
         with:
           # Pinned: unpinned, the action fetched a cached mise whose asset GitHub answered 504 for.
           version: 2026.11.4
-          install_args: node pnpm gitleaks aqua:google/osv-scanner github:sbdchd/squawk
+          install_args: node pnpm gitleaks aqua:google/osv-scanner github:sbdchd/squawk@2.71.0
+          # No tool cache: the gate restores nothing a pull request could have seeded (zizmor's
+          # cache-poisoning audit), at the cost of a fresh install each run.
+          cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
