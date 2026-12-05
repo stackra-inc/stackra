@@ -4,15 +4,17 @@
  *          STA-3273): the services (`new Service("…")` in `services/<service>/encore.service.ts`), each database
  *          (`new SQLDatabase("…", { migrations: "./…" })`, its folder resolved from the declaring file), each topic
  *          (`new Topic…("…")`) with the subscriptions to it (`new Subscription(<topic>, "…")`, the topic found by the
- *          exported name it is bound to), each cron (`new CronJob("…")`) and each secret the code reads
+ *          name it is bound to: in the subscription's own file first, then through that file's relative import of
+ *          the name, then the one file that binds it, so two services' `queueDefault` never cross), each cron (`new CronJob("…")`) and each secret the code reads
  *          (`secret("…")`), and whether every service with a cron starts the in-process scheduler in its own engine
  *          files (`startInProcessScheduler(` outside a comment line; re-review: one service's timer ticks only its own
  *          crons).
  *          Runway deploys from these facts without reading the code: a database it creates and
  *          migrates, a topic it routes, a secret it maps.
  * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
- *           subscription's topic must be an exported binding of one `new Topic`. It refuses, so the export writes
- *           nothing: a subscription whose topic it cannot find (`build_topic_unresolved`), and one name declared twice
+ *           subscription's topic must be a binding of one `new Topic` it can find as above. It refuses, so the export
+ *           writes nothing: a subscription whose topic it cannot find or that two files bind with no import to
+ *           choose between them (`build_topic_unresolved`), and one name declared twice
  *           (`build_name_taken`). Only the engine files under `services/` are scanned; the copied sources under `src/`
  *           hold no resource declaration in the shape gen writes. Codes and messages name no engine vendor (A48).
  * Runtime: isomorphic
@@ -40,6 +42,12 @@ const TOPIC = /(?:export\s+const\s+(\w+)\s*=\s*)?new\s+Topic\s*(?:<[^>]*>)?\(\s*
 
 /** `new Subscription(binding, "name"`. */
 const SUBSCRIPTION = /new\s+Subscription\(\s*(\w+)\s*,\s*["']([^"']+)["']/g;
+
+/** `import { a, b as c } from "./relative"`: the named imports of a relative module. */
+const RELATIVE_IMPORT = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["'](\.[^"']*)["']/g;
+
+/** The files a relative import may name, in the order the engine's bundler tries them. */
+const IMPORT_SUFFIXES = ["", ".ts", ".js", "/index.ts", "/index.js"] as const;
 
 /** `new CronJob("name"`. */
 const CRON = /new\s+CronJob\(\s*["']([^"']+)["']/g;
@@ -101,7 +109,10 @@ export function scanBuildFacts(
   const services = new Set<string>();
   const databases = new Map<string, BuildDatabase>();
   const topics = new Map<string, Set<string>>();
-  const bindings = new Map<string, string>();
+  // Each file's topic bindings (binding name to topic name), and each file's relative imports (local name to the
+  // imported file and the name it exports), so a subscription finds the topic its own code means.
+  const bindings = new Map<string, Map<string, string>>();
+  const imports = new Map<string, Map<string, { from: string; name: string }>>();
   const subscriptions: { binding: string; name: string; file: string }[] = [];
   const crons = new Map<string, BuildCron>();
   const secrets = new Set<string>();
@@ -147,7 +158,24 @@ export function scanBuildFacts(
     for (const [, binding, name] of text.matchAll(TOPIC)) {
       if (name === undefined || !claim("topic", name, file.path)) continue;
       topics.set(name, new Set());
-      if (binding !== undefined) bindings.set(binding, name);
+      if (binding !== undefined) {
+        const own = bindings.get(file.path) ?? new Map<string, string>();
+        own.set(binding, name);
+        bindings.set(file.path, own);
+      }
+    }
+    for (const [, names, from] of text.matchAll(RELATIVE_IMPORT)) {
+      if (names === undefined || from === undefined) continue;
+      const own = imports.get(file.path) ?? new Map<string, { from: string; name: string }>();
+      for (const part of names.split(",")) {
+        const [exported, local] = part
+          .replace(/^\s*type\s+/, "")
+          .split(/\s+as\s+/)
+          .map((value) => value.trim());
+        if (exported)
+          own.set(local ?? exported, { from: normalize(`${folder}/${from}`), name: exported });
+      }
+      imports.set(file.path, own);
     }
     for (const [, binding, name] of text.matchAll(SUBSCRIPTION))
       if (binding !== undefined && name !== undefined && claim("subscription", name, file.path))
@@ -163,16 +191,32 @@ export function scanBuildFacts(
     if (IN_PROCESS.test(code)) started.add(service);
   }
 
+  /** The topic `binding` names in `file`: its own declaration, its relative import's, or the one file's binding. */
+  const topicOf = (binding: string, file: string): string | undefined => {
+    const own = bindings.get(file)?.get(binding);
+    if (own !== undefined) return own;
+    const imported = imports.get(file)?.get(binding);
+    if (imported !== undefined)
+      for (const suffix of IMPORT_SUFFIXES) {
+        const topic = bindings.get(`${imported.from}${suffix}`)?.get(imported.name);
+        if (topic !== undefined) return topic;
+      }
+    const anywhere = [...bindings.values()].flatMap((names) => {
+      const topic = names.get(binding);
+      return topic === undefined ? [] : [topic];
+    });
+    return anywhere.length === 1 ? anywhere[0] : undefined;
+  };
   for (const { binding, name, file } of subscriptions) {
-    const topic = bindings.get(binding);
+    const topic = topicOf(binding, file);
     if (topic === undefined) {
       errors.push(
         refusal(
           "build_topic_unresolved",
           file,
           name,
-          `The subscription ${name} subscribes to ${binding}, which no exported topic declaration names.`,
-          "Subscribe to a topic bound as `export const <name> = new Topic(…)`, as gen writes it.",
+          `The subscription ${name} subscribes to ${binding}, which neither its file, its import nor one other file binds to a topic.`,
+          "Subscribe to a topic bound as `const <name> = new Topic(…)` in the same file, or import it by name, as gen writes it.",
         ),
       );
       continue;
