@@ -1,0 +1,45 @@
+/**
+ * Stackra file contract:
+ * Purpose: unit tests of `databaseRolesSqlOf` (STA-3273): one database gives the golden roles SQL byte for byte; the
+ *          two roles get no superuser, database, role or replication power; no password appears, only the psql
+ *          variables; every database is owned by the migration role with the app role's row grants; and the role
+ *          statements come once, before any database, however many databases there are.
+ * Boundary: test only; pure input.
+ * Runtime: node (vitest)
+ * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10 and item A3.
+ */
+import { describe, expect, it } from "@stackra/testing";
+
+import { goldenBody } from "#core/functions/__tests__/fixtures/compose-facts.fixture";
+import { databaseRolesSqlOf } from "#core/functions/database-roles-sql-of.function";
+
+describe("databaseRolesSqlOf", () => {
+  it("writes the golden roles SQL for one database", () => {
+    expect(databaseRolesSqlOf(["channels"])).toBe(goldenBody("compose-roles.fixture.sql"));
+  });
+
+  it("gives both roles no extra power and takes the passwords from psql variables only", () => {
+    const sql = databaseRolesSqlOf(["channels"]);
+    for (const role of ["stackra_app", "stackra_migrator"])
+      expect(sql).toContain(
+        `ALTER ROLE "${role}" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'`,
+      );
+    expect(sql).toContain(":'app_password'");
+    expect(sql).toContain(":'migrator_password'");
+    expect(sql).not.toMatch(/PASSWORD '/);
+  });
+
+  it("makes each database once, owned by the migration role, with the app role's row grants", () => {
+    const sql = databaseRolesSqlOf(["channels", "orders"]);
+    expect(sql.match(/CREATE ROLE/g)).toHaveLength(2);
+    expect(sql.indexOf('CREATE ROLE "stackra_app"')).toBeLessThan(sql.indexOf("CREATE DATABASE"));
+    for (const name of ["channels", "orders"]) {
+      expect(sql).toContain(`'CREATE DATABASE "${name}" OWNER "stackra_migrator"'`);
+      expect(sql).toContain(`\\connect "${name}"`);
+      expect(sql).toContain(`REVOKE ALL ON DATABASE "${name}" FROM PUBLIC;`);
+    }
+    expect(sql).toContain(
+      'ALTER DEFAULT PRIVILEGES FOR ROLE "stackra_migrator" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "stackra_app";',
+    );
+  });
+});
