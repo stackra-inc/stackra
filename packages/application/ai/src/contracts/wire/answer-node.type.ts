@@ -3,8 +3,8 @@
  * Purpose: `AnswerNode`, one node of an answer document on the wire: an optional `id`, the registered block's key
  *          (`answer.kpi`), its JSON `props` and `input`, and its `children`.
  * Boundary: a type only. It is the L2 `DocumentNode` shape of `@stackra/experience` (ADR 0110), written here so the
- *           contracts entry needs no dependency on `@stackra/experience`; the `./answer` entry's test checks the two
- *           stay assignable. Data that names a registered block, never markup or code (ADR 0110 decision 4).
+ *           contracts entry needs no dependency on `@stackra/experience` (which would close a package cycle through
+ *           `@stackra/rules`). Data that names a registered block, never markup or code (ADR 0110 decision 4).
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 22); ADR 0110 (decisions 1 and 4).
  */
