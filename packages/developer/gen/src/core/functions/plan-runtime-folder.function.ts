@@ -3,14 +3,15 @@
  * Purpose: `planRuntimeFolder`, the experimental planner of `.stackra/runtime/` (STA-3269, loop 1 step 7): one engine
  *          app for every service member of the repository. It writes the app file with an empty id, a package.json
  *          that pins the engine package to the exact engine version (so the engine never rewrites it or runs an
- *          install), a tsconfig with no `paths`, each service's generated engine files under `services/<service>/`
- *          and a copy of each member under `src/<member>/` (its `src/`, and its `.stackra/entry` and `.stackra/gen`
- *          renamed to `_stackra/`). In every copied code file, each `#` import (through the member's own package.json
- *          `imports`) and each relative import is rewritten to a relative path between the copies, inside its own
- *          line, and the file ends with a line-for-line source map to the real file. So no `paths` are needed, two
- *          members that both use `#modules/*` each reach their own files, every copy sits in a non-dot folder the
- *          engine discovers and watches, and a stack trace can be mapped back to the real file. Packages are not
- *          installed again: the plan lists one `node_modules/<name>` link per package the members resolve.
+ *          install), a tsconfig whose one `paths` entry is the engine's own `~encore/*`, each service's generated
+ *          engine files under `services/<service>/` and a copy of each member under `src/<member>/` (its `src/`, and
+ *          its `.stackra/entry` and `.stackra/gen` renamed to `_stackra/`). In every copied code file, each `#` import
+ *          (through the member's own package.json `imports`) and each relative import is rewritten to a relative path
+ *          between the copies, inside its own line, and the file ends with a line-for-line source map to the real
+ *          file. So no member alias needs a `paths` entry, two members that both use `#modules/*` each reach their
+ *          own files, every copy sits in a non-dot folder the engine discovers and watches, and a stack trace can be
+ *          mapped back to the real file. Packages are not installed again: the plan lists one `node_modules/<name>`
+ *          link per package the members resolve.
  * Boundary: pure; reads the `RuntimeMember` list the node reader made and returns a `RuntimeFolderPlan`. It refuses,
  *           writing nothing: an import it cannot resolve to a copied file (`runtime_import_unresolved`), two members
  *           with one folder name (`runtime_member_name_taken`), two members that write one service folder
@@ -208,6 +209,7 @@ function rewrite(
   file: string,
   text: string,
   errors: GenError[],
+  folder: string,
 ): string {
   const copy = copyPathOf(member, file);
   const lines = text.split("\n");
@@ -234,7 +236,7 @@ function rewrite(
     });
   });
   // The source map names the real file relative to the copy's folder, both seen from the repository root.
-  const source = relativePath(dirname(`${RUNTIME_FOLDER}/${copy}`), `${member.root}/${file}`);
+  const source = relativePath(dirname(`${folder}/${copy}`), `${member.root}/${file}`);
   const ends = text.endsWith("\n");
   const body = rewritten.join("\n");
   const count = ends ? lines.length - 1 : lines.length;
@@ -254,7 +256,13 @@ function packageJson(engineVersion: string): GeneratedFile {
   return { path: "package.json", content: `${JSON.stringify(json, null, 2)}\n` };
 }
 
-/** The runtime tsconfig: no `paths` (every copy imports by relative path), legacy decorators as gen's apps use. */
+/**
+ * The runtime tsconfig: legacy decorators as gen's apps use, and one `paths` entry, the engine's own generated folder
+ * (`~encore/*` to `./encore.gen/*`), which the engine's bundler resolves only through a tsconfig path and gen's typed
+ * bridge imports (`~encore/auth`; `check-encore-endpoints` asks a member for the same entry). No member alias is a
+ * path: every copy imports the others by relative path. Found missing by the Compose proof (STA-3273): a self-hosted
+ * image of a service that reads its auth data failed to start with `Cannot find package '~encore'`.
+ */
 function tsconfig(): GeneratedFile {
   const json = {
     compilerOptions: {
@@ -265,6 +273,7 @@ function tsconfig(): GeneratedFile {
       skipLibCheck: true,
       experimentalDecorators: true,
       useDefineForClassFields: false,
+      paths: { "~encore/*": ["./encore.gen/*"] },
     },
   };
   return { path: "tsconfig.json", content: `${JSON.stringify(json, null, 2)}\n` };
@@ -275,6 +284,8 @@ function tsconfig(): GeneratedFile {
  *
  * @param members - every service member the runtime app hosts, after `stackra gen` ran in each.
  * @param engineVersion - the exact engine version (`stackra.engine` of the root package.json, `1.58.10`).
+ * @param folder - where the plan is written, relative to the repository root, so each copy's source map names its real
+ *                 file from the right depth: `.stackra/runtime` (the default) or a build folder (`.stackra/build/app`).
  * @returns the files, links and source map entries to write, or the refusals that stop the write.
  * @example
  * planRuntimeFolder([catalogue, channels], "1.58.10").files.map((file) => file.path);
@@ -283,6 +294,7 @@ function tsconfig(): GeneratedFile {
 export function planRuntimeFolder(
   members: readonly RuntimeMember[],
   engineVersion: string,
+  folder: string = RUNTIME_FOLDER,
 ): RuntimeFolderPlan {
   const errors: GenError[] = [];
   if (!/^\d+\.\d+\.\d+$/.test(engineVersion))
@@ -369,7 +381,9 @@ export function planRuntimeFolder(
   for (const member of members)
     for (const [file, text] of member.files) {
       const path = copyPathOf(member, file);
-      const content = CODE_FILE.test(file) ? rewrite(members, member, file, text, errors) : text;
+      const content = CODE_FILE.test(file)
+        ? rewrite(members, member, file, text, errors, folder)
+        : text;
       files.push({ path, content });
       sources[path] = `${member.root}/${file}`;
     }
