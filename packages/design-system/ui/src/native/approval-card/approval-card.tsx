@@ -22,6 +22,7 @@ import { View } from "react-native";
 
 import { AI_KIT_KEYS } from "#core/constants/ai-kit-keys.constant";
 import { announce } from "#native/announce/announce.function";
+import { focusOn } from "#native/announce/focus-on.function";
 import { uniqueKeys } from "#core/functions/unique-keys.function";
 import type { ApprovalCardProps } from "#native/approval-card/approval-card.props";
 import { Button } from "#native/button/button";
@@ -114,10 +115,13 @@ export function ApprovalCard({
   // Announce an answered or expired state on both platforms through one channel (`announce`): a live region beside it
   // would make TalkBack read it twice. Only a change announces, never the first render.
   const announced = useRef(shown);
+  const statusRef = useRef<View>(null);
   useEffect(() => {
     if (announced.current === shown) return;
     announced.current = shown;
     if (statusWords) announce(statusWords);
+    // the pressed button is gone: the screen reader's focus moves to the status line, not to the top of the screen
+    if (shown !== "requested") focusOn(statusRef.current);
   }, [shown, statusWords]);
   const sendChange = () => {
     const trimmed = (note ?? "").trim().slice(0, NOTE_LIMIT);
@@ -224,7 +228,7 @@ export function ApprovalCard({
         </>
       ) : (
         // the status line; its change is announced once above, so it carries no live region of its own
-        <View testID="approval-card-status" className="gap-1">
+        <View ref={statusRef} testID="approval-card-status" accessible className="gap-1">
           <Text type="small">{t(STATUS_KEY[shown as keyof typeof STATUS_KEY])}</Text>
           {shown === "denied" && reason ? (
             <Text type="small" tone="muted">

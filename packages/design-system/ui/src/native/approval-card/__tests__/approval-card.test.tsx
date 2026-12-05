@@ -22,6 +22,7 @@ import { ApprovalCard } from "#native/approval-card/approval-card";
 const seen = vi.hoisted(() => ({
   props: {} as Record<string, Record<string, unknown>>,
   announced: [] as string[],
+  focused: [] as unknown[],
 }));
 
 /** A recording stand-in: keeps its last props under `name` and renders its children in `tag`. */
@@ -44,6 +45,9 @@ const stand = vi.hoisted(() => (name: string, tag = "div") => async () => {
 vi.mock("react-native", async () => ({ View: await stand("View")() }));
 vi.mock("#native/announce/announce.function", () => ({
   announce: (words: string) => seen.announced.push(words),
+}));
+vi.mock("#native/announce/focus-on.function", () => ({
+  focusOn: (target: unknown) => seen.focused.push(target),
 }));
 vi.mock("#native/text/text", async () => ({ Text: await stand("Text", "span")() }));
 vi.mock("#native/chip/chip", async () => ({ Chip: await stand("Chip", "span")() }));
@@ -107,6 +111,7 @@ describe("ApprovalCard (native)", () => {
   afterEach(() => {
     seen.props = {};
     seen.announced = [];
+    seen.focused = [];
     vi.useRealTimers();
   });
 
@@ -252,6 +257,15 @@ describe("ApprovalCard (native)", () => {
       />,
     );
     expect(seen.announced).toEqual(["Denied. Not today"]);
+  });
+
+  it("moves focus to the status line once the pressed button is gone, never on the first render", () => {
+    const { rerender } = requested();
+    expect(seen.focused).toEqual([]);
+    rerender(
+      <ApprovalCard fields={FIELDS} status="approved" onApprove={vi.fn()} onDeny={vi.fn()} />,
+    );
+    expect(seen.focused).toHaveLength(1);
   });
 
   it("disables every button while the answer is being sent", () => {

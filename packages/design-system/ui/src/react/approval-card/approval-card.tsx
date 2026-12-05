@@ -64,6 +64,7 @@ export function ApprovalCard({
   // Two equal preview lines must not share a React key.
   const lineKeys = uniqueKeys(lines);
   const changeRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
   // The time left before `expiresAt`, ticking while the approval waits (the shared countdown clock).
   const left = useClock({
     label: heading,
@@ -73,6 +74,21 @@ export function ApprovalCard({
   });
   const waiting = status === "requested" && (expiresAt === undefined || left > 0);
   const shown = status === "requested" && !waiting ? "expired" : status;
+  // Once the buttons are gone (answered or expired), focus that was inside the card moves to the status line, so a
+  // keyboard or screen-reader user is not dropped at the top of the page.
+  const wasWaiting = useRef(waiting);
+  useEffect(() => {
+    const before = wasWaiting.current;
+    wasWaiting.current = waiting;
+    if (!before || waiting) return;
+    const active = document.activeElement;
+    if (
+      active === null ||
+      active === document.body ||
+      statusRef.current?.parentElement?.contains(active)
+    )
+      statusRef.current?.focus();
+  }, [waiting]);
   // Change moves focus into the note field, so a keyboard or screen-reader user lands where they type.
   const isChanging = note !== null;
   useEffect(() => {
@@ -179,7 +195,13 @@ export function ApprovalCard({
           )}
         </>
       ) : (
-        <div role="status" className="grid gap-1 text-sm">
+        <div
+          ref={statusRef}
+          role="status"
+          tabIndex={-1}
+          data-slot="approval-card-status"
+          className="grid gap-1 text-sm outline-none"
+        >
           <span className="font-medium">{t(STATUS_KEY[shown as keyof typeof STATUS_KEY])}</span>
           {status === "denied" && reason ? (
             <span dir="auto" className="text-muted">

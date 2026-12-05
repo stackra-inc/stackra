@@ -223,4 +223,17 @@ describe("ApprovalCard (web)", () => {
     expect(warn.mock.calls.some((call) => String(call[0]).includes("same key"))).toBe(false);
     warn.mockRestore();
   });
+
+  it("moves focus to the status line once the pressed button is gone", () => {
+    const { rerender, container } = render(
+      <ApprovalCard fields={FIELDS} status="requested" onApprove={vi.fn()} onDeny={vi.fn()} />,
+    );
+    screen.getByRole("button", { name: "Approve" }).focus();
+    rerender(
+      <ApprovalCard fields={FIELDS} status="approved" onApprove={vi.fn()} onDeny={vi.fn()} />,
+    );
+    expect(document.activeElement).toBe(
+      container.querySelector('[data-slot="approval-card-status"]'),
+    );
+  });
 });
