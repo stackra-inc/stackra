@@ -3,7 +3,7 @@
  * Purpose: the native (phone) `ApprovalCard`: a tool call that waits for a person, with what will run, what it will do
  *          (the preview lines), its input, its risk, whether it can be undone and the minutes left, and Approve, Change
  *          (a note for the model) and Deny while requested; once answered or expired, one status line (and a denied
- *          call's reason) that is announced on a change, on iOS and Android alike. The same contract as the web card,
+ *          call's reason) that is announced once on a change, on iOS and Android alike. The same contract as the web card,
  *          laid out for a thumb: every button fills the row's width, so each is a large target. Its name is its
  *          heading, a header focus stop.
  * Boundary: it runs nothing: the host answers the run from `onApprove`, `onChange` or `onDeny` (ADR 0021, ADR 0538
@@ -18,9 +18,10 @@
  *                     STA-3326; WCAG 2.2 SC 1.3.1, 2.2.1, 2.5.8, 4.1.3.
  */
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { AccessibilityInfo, View } from "react-native";
+import { View } from "react-native";
 
 import { AI_KIT_KEYS } from "#core/constants/ai-kit-keys.constant";
+import { announce } from "#native/announce/announce.function";
 import { uniqueKeys } from "#core/functions/unique-keys.function";
 import type { ApprovalCardProps } from "#native/approval-card/approval-card.props";
 import { Button } from "#native/button/button";
@@ -110,13 +111,13 @@ export function ApprovalCard({
     shown === "requested"
       ? undefined
       : [t(STATUS_KEY[shown]), shown === "denied" ? reason : undefined].filter(Boolean).join(". ");
-  // Announce an answered or expired state on both platforms: `accessibilityLiveRegion` reaches TalkBack only, and a
-  // region mounted already filled may not be read at all. Only a change announces, never the first render.
+  // Announce an answered or expired state on both platforms through one channel (`announce`): a live region beside it
+  // would make TalkBack read it twice. Only a change announces, never the first render.
   const announced = useRef(shown);
   useEffect(() => {
     if (announced.current === shown) return;
     announced.current = shown;
-    if (statusWords) AccessibilityInfo.announceForAccessibility(statusWords);
+    if (statusWords) announce(statusWords);
   }, [shown, statusWords]);
   const sendChange = () => {
     const trimmed = (note ?? "").trim().slice(0, NOTE_LIMIT);
@@ -222,8 +223,8 @@ export function ApprovalCard({
           )}
         </>
       ) : (
-        // Android's polite live region beside the announcement above; no role (`summary` is iOS's launch summary)
-        <View accessibilityLiveRegion="polite" className="gap-1">
+        // the status line; its change is announced once above, so it carries no live region of its own
+        <View testID="approval-card-status" className="gap-1">
           <Text type="small">{t(STATUS_KEY[shown as keyof typeof STATUS_KEY])}</Text>
           {shown === "denied" && reason ? (
             <Text type="small" tone="muted">

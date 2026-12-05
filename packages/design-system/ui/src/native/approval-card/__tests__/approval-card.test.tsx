@@ -41,9 +41,9 @@ const stand = vi.hoisted(() => (name: string, tag = "div") => async () => {
   };
 });
 
-vi.mock("react-native", async () => ({
-  View: await stand("View")(),
-  AccessibilityInfo: { announceForAccessibility: (words: string) => seen.announced.push(words) },
+vi.mock("react-native", async () => ({ View: await stand("View")() }));
+vi.mock("#native/announce/announce.function", () => ({
+  announce: (words: string) => seen.announced.push(words),
 }));
 vi.mock("#native/text/text", async () => ({ Text: await stand("Text", "span")() }));
 vi.mock("#native/chip/chip", async () => ({ Chip: await stand("Chip", "span")() }));
@@ -125,6 +125,13 @@ describe("ApprovalCard (native)", () => {
     expect(onDeny).toHaveBeenCalledOnce();
   });
 
+  it("announces through one channel only, with no live region beside it (review L8)", () => {
+    const { container } = render(
+      <ApprovalCard fields={[]} status="approved" onApprove={vi.fn()} onDeny={vi.fn()} />,
+    );
+    expect(container.querySelector("[data-live]")).toBeNull();
+  });
+
   it("names itself with neutral words and a header by default", () => {
     const { container } = requested();
     const header = container.querySelector('[data-role="header"]');
@@ -196,7 +203,9 @@ describe("ApprovalCard (native)", () => {
       vi.advanceTimersByTime(151_000);
     });
     expect(screen.queryByRole("button")).toBeNull();
-    expect(container.querySelector('[data-live="polite"]')?.textContent).toContain("Expired");
+    expect(container.querySelector('[data-testid="approval-card-status"]')?.textContent).toContain(
+      "Expired",
+    );
     expect(seen.announced).toEqual(["Expired"]);
   });
 
@@ -223,7 +232,9 @@ describe("ApprovalCard (native)", () => {
         />,
       );
       expect(screen.queryByRole("button")).toBeNull();
-      expect(container.querySelector('[data-live="polite"]')?.textContent).toContain(word);
+      expect(
+        container.querySelector('[data-testid="approval-card-status"]')?.textContent,
+      ).toContain(word);
       expect(container.textContent?.includes("Not today")).toBe(status === "denied");
       expect(seen.announced).toEqual([]);
     },
