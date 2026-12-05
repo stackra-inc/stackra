@@ -245,8 +245,8 @@ Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision
 - planned — STA-3302 step 1.5: `validateDocument` over catalogue v1, including `kind_not_allowed` for a page block in
   an answer.
 - planned — STA-3302 step 1.6: property tests that `effectiveConfig` only narrows.
-- planned — STA-3302 phase 3: a unit test that no cloud adapter loads for a minor's session, and that every kit
-  `Speech` driver has `retainsAudio: false`.
+- STA-3328 and STA-3329: unit tests that no cloud adapter loads for a minor's session (or an unknown age treated as
+  one), that `SpeechService` refuses a minor's session, and that every kit `Speech` driver has `retainsAudio: false`.
 - The tier rule is checked today by `turbo boundaries` and `tools/scripts/validate-repository.mjs` (0003). The rule
   that the design system never imports `@stackra/blocks` is planned in 0504's Enforcement.
 
@@ -302,6 +302,59 @@ Recorded under the owner's order of 2026-12-04 ("apply all recommendations"), af
   peer of `@stackra/ai`, needed only by `./hooks`.
 - **Enforcement.** `turbo` rejects package cycles today; planned: a `validate-repository` check that `@stackra/ai`
   never depends on `@stackra/experience` or `@stackra/blocks`.
+
+## Amendment of 2026-12-05 (phase 3): phone, voice and attachments
+
+Recorded under the owner's order of 2026-12-04 ("apply all recommendations"), after phase 3 (STA-3326 to STA-3331) and
+its independent review. It settles what decisions 25 to 28 left open and corrects one reading of decision 27.
+
+- **The minors rule (decision 27).** One function, `treatedAsMinor` in `@stackra/contracts`, decides who is handled as
+  a minor: a person identity says is a minor, in every mode; everyone in the strict mode; and a person of unknown age
+  whenever `unknownAgeIsMinor` is set, in the off mode too. With the defaults an unknown age is a minor. The
+  assistant's dictation rules (`voiceRulesFor`), the speech service's facts (`speechFactsOf`) and the gateways share it.
+  An earlier phase 3 brief read "unknown age only in strict mode"; that reading is withdrawn.
+- **Decided on the server.** `publicConfigFor(config, person)` is what a client receives: a minor's has dictation on
+  the device only and no `cloud` in the order. The client only applies it (`pickDictation`). When such a person's
+  device has no on-device engine, `useDictation` returns `refusal: "device_only"` and the composer says why; the
+  microphone stays hidden and nothing falls back to the cloud.
+- **Enforced in the one metered path (decision 26).** `SpeechSession` requires `facts` (minor, region, zero retention),
+  built on the server from identity and the minors mode. `SpeechService` refuses a minor's session with
+  `CloudSpeechRefusedError` before resolving any provider, so nothing is sent or metered; zero retention keeps providers
+  with `retainsAudio` false, and a region keeps providers that declare it (`Speech.servedRegion`). No separate wrapper
+  sits beside the service.
+- **Device adapters (decision 25).** The web adapter runs Web Speech only with `processLocally`, only for the language
+  checked as installed, and refuses a browser that drops the property; it never uses the browser's own cloud
+  recognition. The catalogue has no speech module and ADR 0478 allows no hand-written native code, so the phone adapter
+  takes the app's recogniser by shape, requires the locale in its installed on-device locales, and starts only with
+  `requiresOnDeviceRecognition`. The app pins a module that enforces that flag on every OS version it supports. Neither
+  adapter opens the microphone for a signal already aborted.
+- **Cloud drivers (decisions 5 and 26).** `@stackra/ai-voice` ships ElevenLabs (Scribe and Flash, EU only: its
+  Integration's base URL, and so its egress allowlist, is the EU residency host; always zero-retention mode) and
+  Workers AI (Whisper; it promises no region, so an EU session never reaches it; it offers no Arabic voice, so `speak`
+  is refused). Calls go through the managed client, except Scribe's multipart upload, which posts only to the EU
+  origin. A clip is capped at two minutes (`VOICE_CLIP_LIMITS`). The adult default is chosen from the bake-off.
+- **Bake-off (decisions 5 and 27).** The kit ships the harness, ten synthetic clips (two each of Gulf, Egyptian,
+  Levantine, MSA and mixed speech) and a report with counts, rates and timings only. The run refuses a clip with no
+  provenance, a clip whose WAV header is in another format, and clips or a report inside a git repository.
+- **Attachments (decision 28).** Until `./server` lands, `FileStore`, `OfficeConverter` and `acceptAttachment` live in
+  `@stackra/ai/contracts` and `@stackra/ai`. Both halves check type, size, counts, a content sniff and an image's pixel
+  count from its header. `FileStore` binds a file to its person and scope, makes keys unguessable and well formed
+  (`isStoreKey`), and serves with safe headers (only four image types inline, the rest a `nosniff` download). Office
+  files are converted before anything is stored, within a time limit and a text cap, by a converter that must run
+  sandboxed. A `store:<key>` link opens only through the host's `openFile`, which mints the link through `FileStore.url`
+  for the signed-in person.
+- **The phone widget (decision 32).** `@stackra/blocks/native/assistant` shares the web widget's client, hooks and pure
+  helpers, and the same navigation and link rules for actions and files: app paths, and `https:` only on
+  `allowedOrigins`. `ToolCallCard`, `ScopeLine`, `PlanView` and `NoSourceMarker` have no native part yet; the phone
+  draws them as short lines in the same `ui` words. The native `ApprovalCard` takes the decision 44 contract and announces a
+  change once.
+- **Still open.** Read-aloud (`speechSynthesis`, `expo-speech`), the `apps/mobile` demos, the `@stackra/ai-voice` ADR of
+  decision 30, words for the attachment refusals, a server-side check that an ElevenLabs account is eligible for zero
+  retention, and text checks past the first 512 bytes.
+- **Enforcement.** Tests now cover: no cloud adapter for a minor or an unknown age (`voiceRulesFor`, `pickDictation`,
+  `useDictation`); a minor's session refused through `SpeechService` with ElevenLabs configured, and an adult's EU
+  zero-retention session served; `retainsAudio: false` for every kit driver; the adapters' locale and abort rules; the
+  attachment checks, owner binding, served headers, pixel cap and conversion limits.
 
 ## Supersedes and sources
 
