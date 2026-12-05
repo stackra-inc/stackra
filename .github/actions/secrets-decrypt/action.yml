@@ -29,7 +29,7 @@ inputs:
     default: ""
   identity-id:
     description: >-
-      The vault machine identity this job logs in as. Pass `${{ vars.INFISICAL_IDENTITY_ID }}`: the GitHub
+      The vault machine identity this job logs in as. Pass the `vars.INFISICAL_IDENTITY_ID` variable: the GitHub
       environment's variable when the job has an environment, else the repository's (or organisation's). A composite
       action cannot read the `vars` context itself. Falls back to the job's INFISICAL_IDENTITY_ID environment variable.
     required: false
@@ -37,14 +37,14 @@ inputs:
   pr-identity-id:
     description: >-
       The identity for a pull request's OIDC subject (`repo:<owner>/<repo>:pull_request`), which may read ci-build
-      only. Pass `${{ vars.INFISICAL_PR_IDENTITY_ID }}` in workflows that run on pull requests; ignored for any other
+      only. Pass the `vars.INFISICAL_PR_IDENTITY_ID` variable in workflows that run on pull requests; ignored for any other
       subject. Falls back to the job's INFISICAL_PR_IDENTITY_ID environment variable.
     required: false
     default: ""
   branch-identity-id:
     description: >-
       The identity for a branch other than main without an environment (`…:ref:refs/heads/<branch>`, a dispatch on a
-      branch), which may read ci-build only. Pass `${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}` in workflows that can be
+      branch), which may read ci-build only. Pass the `vars.INFISICAL_BRANCH_IDENTITY_ID` variable in workflows that can be
       dispatched on a branch; ignored for any other subject. Falls back to the job's INFISICAL_BRANCH_IDENTITY_ID.
     required: false
     default: ""

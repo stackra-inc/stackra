@@ -389,7 +389,8 @@ overrides:
   "axios@>=1.0.0 <1.20.0": "1.20.0"
   "body-parser@>=1.0.0 <1.20.9": "1.20.9"
   "body-parser@>=2.0.0 <2.4.0": "2.4.0"
-  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
+  # 7.1.1: GHSA-w3gc-668g-rf8f (high, Windows command injection), published 2026-12-05.
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
   "fast-uri@>=3.0.0 <3.1.9": "3.1.9"
   "fast-xml-parser@>=5.0.0 <5.12.1": "5.12.1"
   "fflate@>=0.7.0 <0.7.5": "0.7.5"
@@ -403,7 +404,8 @@ overrides:
   # plugins, archiver under testcontainers); they call minimatch(), minimatch.match() and Minimatch#match, which
   # minimatch 11 keeps. glob 7 and minimatch 3 and 5 sit outside both ranges and stay.
   "glob@>=10.0.0 <14.0.6": "14.0.6"
-  "minimatch@>=7.4.0 <11.0.8": "11.0.8"
+  # 11.0.10: GHSA-3924-r96c-gp9w (low), published 2026-12-05.
+  "minimatch@>=7.4.0 <11.0.10": "11.0.10"
   "js-yaml@>=4.0.0 <4.3.2": "4.3.2"
   # 0.x: the fix ships only in the next minor; the parents (rehype-katex, micromark math) render docs math only.
   "katex@<0.18.2": "0.18.2"

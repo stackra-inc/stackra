@@ -132,3 +132,13 @@ reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pac
 id = "GHSA-xm6h-2993-3ch9"
 ignoreUntil = 2027-01-04
 reason = "tar 7 (fixed only in tar 8): only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts; pacote and node-gyp need tar 7's stream API"
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f"
+ignoreUntil = 2027-01-04
+reason = "tar 7 (fixed only in tar 8), published 2026-12-05: only under @pulumi/pulumi's arborist (pacote, node-gyp), which reads node_modules and never extracts untrusted archives; pacote and node-gyp need tar 7's stream API. Uniwind Pro already gets tar 8 (pnpm override)."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-01-04
+reason = "glob 7.1.6 (fixed only in glob 14), medium: only under unzipper 0.10 -> fstream 1.0 -> rimraf 2.7, which deletes its own temporary paths with no user-supplied root, cwd or ignore pattern; glob 14 is not API-compatible with rimraf 2."
