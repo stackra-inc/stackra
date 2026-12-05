@@ -26,6 +26,7 @@ describe("SchedulerOptions", () => {
       catchUpWindow: "PT1H",
       misfire: "catch_up",
       workers: { mode: "tick", tickCron: "* * * * *", maxTriggers: 5 },
+      namespace: "",
     });
   });
 
