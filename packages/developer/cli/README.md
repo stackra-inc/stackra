@@ -431,10 +431,14 @@ whole user part (user and password) replaced by `***`:
    for the engine's own Postgres there, so this answers only for a dev Postgres the runway runs itself.
 3. The running engine: the member's database name from its generated declaration, then the engine's
    `db conn-uri <name> --admin`: `db (dev): database from the running engine: postgresql://***@127.0.0.1:9500/shop?sslmode=disable`.
-   The engine is asked only when Stackra's delivered engine is the program holding the engine daemon's port, and a
-   `stackra dev` session is running the app: the dev facts exist and the gateway port they name (4000 when they name
-   none) is held by that daemon or a process it started. The daemon outlives `stackra dev`, so a resident daemon alone
-   is not a session. The command therefore never starts, stops or restarts a daemon, and never makes the engine start
+   The engine is asked only when Stackra's delivered engine is the program holding the engine daemon's port, and this
+   member's own `stackra dev` is running its app. While it runs, `stackra dev` records itself in the member's
+   `.stackra/dev-session.json` (its pid, the member folder, its start time and the gateway port; no secret) and
+   removes the record when it ends. The command checks that the pid is alive, is a `stackra dev`, works in this
+   member folder, and that the recorded gateway port (never one of the daemon's own, 9400 to 9900) is held by that
+   daemon or a process it started. The daemon outlives `stackra dev` and serves every repository, so a resident
+   daemon, a stale record or another repository's app on the same port is not a session. `lsof` and `ps` are run from
+   their system paths, never through `PATH`. The command therefore never starts, stops or restarts a daemon, and never makes the engine start
    a database: with an app running, its database is already up.
 
 With none of them the command fails with one line and touches no database:

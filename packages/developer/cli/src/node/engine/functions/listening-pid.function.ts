@@ -3,7 +3,8 @@
  * Purpose: `listeningPid(port)`, the process id listening on a local TCP port, or undefined when nothing listens there
  *          or it cannot be told. The engine checks read it to tie a port to the engine daemon (`engineDaemonHolder`,
  *          `engineAppRunning`).
- * Boundary: runs `lsof` read-only (`statusOutput`: no shell, 5 s limit); starts and stops nothing.
+ * Boundary: runs `lsof` read-only from its absolute place (`statusOutput`: no `PATH`, no shell, 5 s limit); starts
+ *           and stops nothing.
  * Runtime: node
  * Governing contract: amendment 2026-12-04 loop 1, step 5; STA-3299 (review M1).
  */

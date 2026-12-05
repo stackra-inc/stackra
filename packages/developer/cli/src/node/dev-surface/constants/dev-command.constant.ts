@@ -9,13 +9,16 @@
  *          The member mode runs the quick doctor first (`devReady`) and stops early when the machine is not ready, then
  *          writes `.stackra/dev/ports.json` (`writeDevFacts`, lane from `STACKRA_LANE`) and starts the dev compose of
  *          the root runway's `environments.dev.infra` (`startDevInfra`: Valkey, SeaweedFS, Mailpit, ClamAV, …; `--infra
- *          <name>[,<name>]` adds `when: opt-in` blocks, `--no-infra` skips it) before the tool starts.
+ *          <name>[,<name>]` adds `when: opt-in` blocks, `--no-infra` skips it) before the tool starts. While the member
+ *          tool runs, the run records itself in the member's `.stackra/dev-session.json` (`writeDevSession`: its pid,
+ *          the member folder, the start time and the gateway port, no secret) and removes it when the tool ends, so
+ *          `stackra db` can confirm this member's live session (STA-3299).
  * Boundary: data plus dispatch; a surface flag without `--surface` is a usage error, never ignored, and so is an infra
  *           flag in the surface, mobile or product mode. A member run that turbo started from the root run
  *           (`TURBO_HASH` set) leaves the dev compose to that outer run, so the members never race to start it.
  * Runtime: node
  * Governing contract: ADR 0436 (decision 6); app-shells section 15 point 2; ADR 0282 (decision 3); ADR 0290
- *                     (decisions 4 and 5); STA-1952 spec FR-019; ADR 0199 (decision 3); STA-2664 (item 6).
+ *                     (decisions 4 and 5); STA-1952 spec FR-019; ADR 0199 (decision 3); STA-2664 (item 6); STA-3299.
  */
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -23,13 +26,16 @@ import { join } from "node:path";
 import { writeDevFacts } from "@stackra/runway/node";
 
 import { DEV_INFRA_FILES } from "#node/dev-infra/constants/dev-infra-files.constant";
+import { writeDevSession } from "#node/dev-session/functions/write-dev-session.function";
 import { startDevInfra } from "#node/dev-infra/functions/start-dev-infra.function";
 import { runDevMobile } from "#node/dev-mobile/functions/run-dev-mobile.function";
 import { runDevProduct } from "#node/dev-product/functions/run-dev-product.function";
 import { runDevSurface } from "#node/dev-surface/functions/run-dev-surface.function";
 import { startTunnel } from "#node/dev-tunnel/functions/start-tunnel.function";
 import { devReady } from "#node/doctor/functions/dev-ready.function";
+import { DEFAULT_GATEWAY_PORT } from "#node/engine/constants/default-gateway-port.constant";
 import { CliUsageError } from "#node/errors/cli-usage.error";
+import { devFactsOf } from "#node/functions/dev-facts-of.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { toolCommand } from "#node/functions/tool-command.function";
 import type { CliCommand } from "#node/types/cli-command.type";
@@ -93,7 +99,17 @@ async function runMode(context: CliContext): Promise<number> {
     const code = await devInfra(context, root, lane);
     if (code !== 0) return code;
   }
-  return MEMBER_DEV.run(context);
+  // This run records itself for the member, so `stackra db` can tell its live session from a stale one (STA-3299).
+  const gateway = devFactsOf(context.cwd)?.infra?.["gateway"]?.port;
+  const removeSession = writeDevSession(
+    context.cwd,
+    typeof gateway === "number" && Number.isInteger(gateway) ? gateway : DEFAULT_GATEWAY_PORT,
+  );
+  try {
+    return await MEMBER_DEV.run(context);
+  } finally {
+    removeSession();
+  }
 }
 
 /** The `stackra dev` command definition. */

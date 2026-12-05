@@ -4,8 +4,8 @@
  *          absolute path when the system says one, or undefined when nothing listens there or it cannot be told. Doctor
  *          compares it with the delivered engine (questionnaire W: an older engine silently uses a newer daemon, so
  *          the binary holding the port decides which engine builds).
- * Boundary: runs `lsof` and `ps` read-only, without a shell, each with a 5 s limit; starts and stops nothing. Missing
- *           tools read as "cannot be told".
+ * Boundary: runs `lsof` and `ps` read-only from their absolute system places (never through `PATH`), without a
+ *           shell, each with a 5 s limit; starts and stops nothing. Missing tools read as "cannot be told".
  * Runtime: node
  * Governing contract: amendment 2026-12-04 loop 1, step 5 (V6: doctor says which binary holds the daemon ports).
  */

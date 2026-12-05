@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `parentPid(pid)`, a process's parent id, or undefined when it cannot be told: `engineAppRunning` reads it to
  *          tell an app the engine daemon started from another program on the gateway port.
- * Boundary: runs `ps` read-only (`statusOutput`: no shell, 5 s limit); starts and stops nothing.
+ * Boundary: runs `ps` read-only from its absolute place (`statusOutput`: no `PATH`, no shell, 5 s limit); starts and
+ *           stops nothing.
  * Runtime: node
  * Governing contract: STA-3299 (review M1).
  */
