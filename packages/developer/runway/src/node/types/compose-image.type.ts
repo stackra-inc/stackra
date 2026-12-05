@@ -21,9 +21,9 @@ export type ComposeImage = {
   /** When it was built, as an ISO 8601 time. */
   readonly builtAt: string;
   /**
-   * One image per service member, each hosting that member alone (`encore build docker --services <member>`), so each
-   * runs in its own process with its own database connection, scheduler and queue worker (STA-3273). `reference` and
-   * `id` above are the first member's, which the migrate one-off runs.
+   * One image per service member, by member key, each hosting that member alone (the engine's build selects the
+   * member's engine service, which differs from the key when the member adopts an engine name), so each member runs in
+   * its own process (STA-3273, R4-H1). The record's own `reference` and `id` are the first member's.
    */
   readonly services?: Readonly<Record<string, { readonly reference: string; readonly id: string }>>;
 };

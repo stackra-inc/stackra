@@ -11,11 +11,13 @@
  *          3. `nsqd` (when the group has a topic): the pinned queue, its data on a named volume, never published.
  *          4. `migrate`, a one-off of the app's own image: runs the build's migrate command as the migration role
  *             once the roles exist, so the migrations finish before the app takes traffic (questionnaire X8).
- *          5. `app`, or with one image per member (`serviceImages`) one `app-<member>` service each, so each member
- *             runs in its own process with its own database connection, scheduler and queue worker (STA-3273): the
- *             app image (`infra.app.replicas` containers, one host port each; member N's ports follow member N-1's),
- *             each member's queue names prefixed with its key (`STACKRA_QUEUE_NAMESPACE`) and the process booting
- *             only that member (`STACKRA_HOSTED_SERVICES`: the engine bundles every member into each image), started after the
+ *          5. with one image per member (`serviceImages`, by member key) one `app-<member>` service each, so each member
+ *             runs in its own process with its own database connection, scheduler and queue worker (STA-3273); an app
+ *             of one member may run one image as `app`. Each: the member's image (`infra.app.replicas` containers,
+ *             one host port each; member N's ports follow member N-1's), its queue names and scheduler tick lock
+ *             prefixed with its member key (`STACKRA_QUEUE_NAMESPACE`, `STACKRA_SCHEDULER_NAMESPACE`) and the process
+ *             booting only that member (`STACKRA_HOSTED_SERVICES`, the member key, never an adopted engine name, with
+ *             `STACKRA_HOSTING=compose`, so a list the image cannot honour refuses to start), started after the
  *             migrations finished and the queue is healthy, published on 127.0.0.1 only, as a non-root user with a
  *             read-only root file system, every capability dropped and no new privileges, healthy once `/readyz`
  *             answers; with crons it starts the in-process scheduler (`STACKRA_SCHEDULER=in-process`, A3), whose tick
@@ -31,13 +33,15 @@
  *           (`compose_name_invalid`), a database with no migrate command (`compose_migrate_missing`), crons whose
  *           code never starts the in-process scheduler (`compose_scheduler_missing`, review H1), a member secret named
  *           like Runway's or the runtime's own variables (`compose_secret_reserved`), and a replica count below one
- *           (`compose_replicas_invalid`), and a member with no image when the build made one per member
- *           (`compose_image_missing`). Codes and messages name no engine vendor (plan A48).
+ *           (`compose_replicas_invalid`), one image for several members (`compose_image_single`, R4-H2), a member with
+ *           no image in a per-member map (`compose_image_missing`), and an image for a name that is no member
+ *           (`compose_image_unknown`). Codes and messages name no engine vendor (plan A48).
  * Runtime: isomorphic
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and items A2, A3 and A48; ADR 0352 (decision 3: Compose is a
  *                     provider); ADR 0173 (names only); ADR 0170 (images pinned by digest).
  */
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
+import { composeMembersOf } from "#core/functions/compose-members-of.function";
 import { composeSecretNamesOf } from "#core/functions/compose-secret-names-of.function";
 import { databaseRolesSqlOf } from "#core/functions/database-roles-sql-of.function";
 import type { ComposeDeployDocument } from "#core/types/compose-deploy-document.type";
@@ -60,7 +64,7 @@ const MAX_PORT = 65_535;
 
 /** Names a member secret may not take: Runway's own database names and variables the runtime or Runway set. */
 const RESERVED_SECRET =
-  /^(?:STACKRA_DB_[A-Z_]+|STACKRA_SCHEDULER|STACKRA_QUEUE_WORKER|STACKRA_QUEUE_NAMESPACE|STACKRA_HOSTED_SERVICES|NODE_[A-Z_]+|ENCORE_[A-Z_]+|PG[A-Z_]+|PATH|HOME)$/;
+  /^(?:STACKRA_DB_[A-Z_]+|STACKRA_SCHEDULER|STACKRA_SCHEDULER_NAMESPACE|STACKRA_QUEUE_WORKER|STACKRA_QUEUE_NAMESPACE|STACKRA_HOSTED_SERVICES|STACKRA_HOSTING|NODE_[A-Z_]+|ENCORE_[A-Z_]+|PG[A-Z_]+|PATH|HOME)$/;
 
 /** The most processes one container may start. */
 const PIDS_LIMIT = 512;
@@ -127,23 +131,37 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
         `infra.${what}.image ${image} is not pinned: add @sha256:<digest> so every host runs the same image`,
       );
   const replicas = input.replicas ?? COMPOSE_DEPLOY.replicas;
-  // One process per member when the build made one image per member; one process for all of them otherwise.
-  const members = input.serviceImages === undefined ? undefined : facts.services;
-  for (const member of members ?? [])
+  // One process per member, by member key (an adopted engine name is only what the build selects, R4-H1). Without an
+  // image per member, one image may run only an app of one member: several members in one process would share its
+  // process-wide database connection (R4-H2).
+  const members = composeMembersOf(facts);
+  const perMember = input.serviceImages !== undefined;
+  if (!perMember && members.length > 1)
+    refuse(
+      "compose_image_single",
+      `one image cannot run the members ${members.map(({ member }) => member).join(", ")}: each runs in its own process, so give one image per member (--image ${members.map(({ member }) => `${member}=<image>`).join(",")}), or run \`stackra runway compose build\``,
+    );
+  for (const { member } of perMember ? members : [])
     if (input.serviceImages?.[member] === undefined)
       refuse(
         "compose_image_missing",
-        `the build made one image per member, but none for ${member}: run \`stackra runway compose build\` again`,
+        `no image is given for the member ${member}: give one per member, or run \`stackra runway compose build\` again`,
       );
     else if (
       !PINNED.test(input.serviceImages[member]) &&
       !LOCAL_ID.test(input.serviceImages[member])
     )
       refuse("compose_image_unpinned", `the image of ${member} is not pinned: build it again`);
+  for (const member of Object.keys(input.serviceImages ?? {}))
+    if (!members.some((known) => known.member === member))
+      refuse(
+        "compose_image_unknown",
+        `an image is given for ${member}, which is no member of this build (${members.map((known) => known.member).join(", ")})`,
+      );
   if (
     !Number.isInteger(input.hostPort) ||
     input.hostPort < 1 ||
-    input.hostPort + Math.max(replicas, 1) * (members?.length ?? 1) - 1 > MAX_PORT
+    input.hostPort + Math.max(replicas, 1) * Math.max(members.length, 1) - 1 > MAX_PORT
   )
     refuse("compose_port_invalid", `infra.gateway.port: expected a port from 1 to ${MAX_PORT}`);
   const declared = new Set(input.memberSecrets);
@@ -250,7 +268,7 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
     appDepends["nsqd"] = { condition: "service_healthy" };
   }
 
-  /** One app service: `image` hosting `member` (or every member), its ports from `first`, checked on `health`. */
+  /** One app service: `image` hosting `member` (none for a build with no member), its ports from `first`, checked on `health`. */
   const appService = (
     image: string,
     member: string | undefined,
@@ -264,10 +282,18 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
     if (crons.length > 0) environment["STACKRA_SCHEDULER"] = "in-process";
     // The jobs a call or a tick stores in the Postgres queue need a worker; a host has no worker deployment.
     if (hasDatabase) environment["STACKRA_QUEUE_WORKER"] = "in-process";
-    // A second line of defence: members whose processes share a database never take each other's jobs.
-    if (member !== undefined && hasDatabase) environment["STACKRA_QUEUE_NAMESPACE"] = member;
-    // The engine bundles every member into each image: the process boots only the member it hosts.
-    if (member !== undefined) environment["STACKRA_HOSTED_SERVICES"] = member;
+    // A second line of defence: members whose processes share a database never take each other's jobs, nor block
+    // each other's scheduler tick.
+    if (member !== undefined && hasDatabase) {
+      environment["STACKRA_QUEUE_NAMESPACE"] = member;
+      environment["STACKRA_SCHEDULER_NAMESPACE"] = member;
+    }
+    // The engine bundles every member into each image: the process boots only the member it hosts, by member key, and
+    // refuses to start when the list cannot stand (a name it does not bundle; unset on a self-hosted image).
+    if (member !== undefined) {
+      environment["STACKRA_HOSTED_SERVICES"] = member;
+      environment["STACKRA_HOSTING"] = "compose";
+    }
     return {
       image,
       pull_policy: LOCAL_ID.test(image) ? "never" : "missing",
@@ -296,17 +322,24 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
       ...HARDENED,
     };
   };
-  if (members === undefined)
-    services["app"] = appService(input.image, undefined, input.hostPort, "/readyz");
-  else
-    for (const [index, member] of members.entries())
+  // The probe routes' owner is ready on /readyz; any other member on the engine's own health route. A process whose
+  // hosted list cannot stand never starts, so neither answers and the smoke and `up --wait` fail (round 6).
+  const healthOf = (member: string | undefined): string =>
+    member === undefined || facts.probes === member || (!perMember && facts.probes === undefined)
+      ? "/readyz"
+      : COMPOSE_DEPLOY.engineHealthPath;
+  if (perMember)
+    for (const [index, { member }] of members.entries())
       services[`app-${member}`] = appService(
         input.serviceImages?.[member] ?? input.image,
         member,
         input.hostPort + index * replicas,
-        // The probe routes' owner is ready on /readyz; any other member on the engine's own health route.
-        facts.probes === member ? "/readyz" : COMPOSE_DEPLOY.engineHealthPath,
+        healthOf(member),
       );
+  else {
+    const only = members[0]?.member;
+    services["app"] = appService(input.image, only, input.hostPort, healthOf(only));
+  }
 
   const document: ComposeDeployDocument = {
     name: `${input.project}-${input.environment}`,

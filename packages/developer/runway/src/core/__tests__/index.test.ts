@@ -105,6 +105,7 @@ describe("@stackra/runway", () => {
       "checkZoneOwners",
       "compareWithDefaults",
       "composeDeployOf",
+      "composeMembersOf",
       "composeSecretNamesOf",
       "createExtensionsScript",
       "databaseRolesSqlOf",

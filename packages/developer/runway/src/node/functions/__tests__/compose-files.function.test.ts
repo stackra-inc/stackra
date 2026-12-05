@@ -95,11 +95,28 @@ describe("composeRender", () => {
   it("pins a given image over the record, and refuses with no image at all", () => {
     const root = composeRepository();
     expect(() => composeRender(readComposeContext(root, "production"))).toThrow(/no app image yet/);
+    // One image cannot run the two members (R4-H2); one per member is pinned, by member key, in pin.json.
     const given = `registry.example.com/acme@sha256:${"1".repeat(64)}`;
-    composeRender(readComposeContext(root, "production"), given);
+    expect(() => composeRender(readComposeContext(root, "production"), given)).toThrow(
+      /compose_image_single/,
+    );
+    const other = `registry.example.com/acme@sha256:${"2".repeat(64)}`;
+    composeRender(readComposeContext(root, "production"), `catalogue=${given},channels=${other}`);
+    const text = readFileSync(
+      join(root, ".stackra/deploy/compose/production/compose.yaml"),
+      "utf8",
+    );
+    expect(text).toContain(`image: ${given}`);
+    expect(text).toContain(`image: ${other}`);
+    const pin = JSON.parse(
+      readFileSync(join(root, ".stackra/deploy/compose/production/pin.json"), "utf8"),
+    );
+    expect(pin.images).toEqual({ catalogue: given, channels: other });
+    // and a later render without --image keeps the pinned map
+    composeRender(readComposeContext(root, "production"));
     expect(
       readFileSync(join(root, ".stackra/deploy/compose/production/compose.yaml"), "utf8"),
-    ).toContain(`image: ${given}`);
+    ).toContain(`image: ${other}`);
   });
 });
 

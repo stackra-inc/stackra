@@ -4,7 +4,8 @@
  *          STA-3273): the engine's own view of where its resources are on the Compose network. Each database of the
  *          build facts is on the `postgres` service, reached as the app role with its password from the container
  *          variable `STACKRA_DB_APP_PASSWORD`; each topic and subscription is on the `nsqd` service under its own
- *          name; and each secret the code reads is the container variable of the same name. The engine reads this
+ *          name; each secret the code reads is the container variable of the same name; and with several members, each
+ *          engine service is found at its member's Compose service, `app-<member key>` (`composeMembersOf`). The engine reads this
  *          file inside the image; Runway's Compose file then fills the variables from the secrets file.
  * Boundary: pure; returns a JSON-ready object. It holds host names, role names and variable NAMES, never a value
  *           (each password and secret is a `{ "$env": "<NAME>" }` reference), so it is safe to keep beside the
@@ -16,6 +17,7 @@
  *                     the self-hosted build); ADR 0173 (names only).
  */
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
+import { composeMembersOf } from "#core/functions/compose-members-of.function";
 import type { ComposeBuildFacts } from "#core/types/compose-build-facts.type";
 
 /** The address of the engine's infra config schema, so an editor can check the file. */
@@ -36,6 +38,7 @@ export function runtimeConfigOf(input: {
   readonly facts: ComposeBuildFacts;
 }): Record<string, unknown> {
   const { facts } = input;
+  const members = composeMembersOf(facts);
   const password = { $env: COMPOSE_DEPLOY.databaseSecrets.app };
   return {
     $schema: SCHEMA,
@@ -47,13 +50,14 @@ export function runtimeConfigOf(input: {
       base_url: input.baseUrl,
     },
     log_config: "info",
-    // One process per member: each finds the others at their Compose service, `app-<member>` (STA-3273).
-    ...(facts.services.length > 1
+    // One process per member: each finds the others by engine service name at their Compose service, named by the
+    // member key, `app-<member>` (STA-3273; an adopted engine name differs from its member key).
+    ...(members.length > 1
       ? {
           service_discovery: Object.fromEntries(
-            facts.services.map((service) => [
+            members.map(({ member, service }) => [
               service,
-              { base_url: `http://app-${service}:${COMPOSE_DEPLOY.containerPort}` },
+              { base_url: `http://app-${member}:${COMPOSE_DEPLOY.containerPort}` },
             ]),
           ),
         }
