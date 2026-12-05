@@ -8835,15 +8835,15 @@ importers:
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
-      '@stackra/gen':
-        specifier: workspace:*
-        version: link:../../developer/gen
       '@stackra/locking':
         specifier: workspace:*
         version: link:../locking
       '@stackra/queue':
         specifier: workspace:*
         version: link:../queue
+      '@stackra/support':
+        specifier: workspace:*
+        version: link:../../foundation/support
       '@stackra/validation':
         specifier: workspace:*
         version: link:../../foundation/validation
