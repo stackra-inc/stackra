@@ -17,6 +17,7 @@ export { BAKEOFF_SAMPLES } from "#core/constants/bakeoff-samples.constant";
 export { VOICE_CLIP_LIMITS } from "#core/constants/voice-clip-limits.constant";
 export { VOICE_SPEECH_CONNECTIONS } from "#core/constants/voice-speech-connections.constant";
 export { clipBytesOf } from "#core/functions/clip-bytes-of.function";
+export { readWav } from "#core/functions/read-wav.function";
 export { foldTranscript } from "#core/functions/fold-transcript.function";
 export { renderBakeoffReport } from "#core/functions/render-bakeoff-report.function";
 export { runBakeoff } from "#core/functions/run-bakeoff.function";

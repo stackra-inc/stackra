@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `node scripts/bakeoff.ts --audio <dir> --drivers <module> --out <file> [--setup <text>]`: the owner's
  *          scripted run of the Arabic speech bake-off. It reads the fixed clips from an audio folder outside every
- *          repository, runs each `Speech` driver the given module exports (`export const drivers = { … }`), and writes
- *          the Markdown report.
+ *          repository (16 kHz mono 16-bit WAV, the header checked), runs each `Speech` driver the given module exports
+ *          (`export const drivers = { … }`), and writes the Markdown report.
  * Boundary: a manual tool, never run by tests or CI. It refuses an audio folder or a report path inside a git
  *           repository, so no clip and no report lands in one by mistake. It reads each clip once into memory, keeps
  *           no copy, logs no audio and no transcript, and prints only the report's path. The drivers module builds the
@@ -19,10 +19,16 @@ import { parseArgs } from "node:util";
 
 import type { Speech } from "@stackra/integrations/contracts";
 
+import { AudioEncoding } from "@stackra/integrations/contracts";
+
 import { BAKEOFF_SAMPLES } from "#core/constants/bakeoff-samples.constant";
+import { readWav } from "#core/functions/read-wav.function";
 import { renderBakeoffReport } from "#core/functions/render-bakeoff-report.function";
 import { runBakeoff } from "#core/functions/run-bakeoff.function";
 import { summarizeBakeoff } from "#core/functions/summarize-bakeoff.function";
+
+/** The clips' format: 16 kHz mono 16-bit PCM WAV. */
+const PCM_16K = { encoding: AudioEncoding.Linear16, sampleRate: 16_000, channels: 1 } as const;
 
 /** True when `path` sits inside a git repository (a `.git` in it or any folder above it). */
 function insideRepository(path: string): boolean {
@@ -67,8 +73,10 @@ const results = await runBakeoff({
   drivers: loaded.drivers,
   samples: BAKEOFF_SAMPLES,
   loadAudio: async function* (sample) {
-    yield new Uint8Array(await readFile(join(audio, sample.audio)));
+    // the WAV header is read and checked, so a clip in another format is refused, never scored as noise
+    yield readWav(new Uint8Array(await readFile(join(audio, sample.audio))), PCM_16K);
   },
+  format: PCM_16K,
   now: () => performance.now(),
 });
 const report = renderBakeoffReport(summarizeBakeoff(results), BAKEOFF_SAMPLES, {
