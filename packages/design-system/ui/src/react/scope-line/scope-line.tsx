@@ -12,6 +12,7 @@ import { cn } from "@heroui/react";
 import type { ReactElement } from "react";
 
 import { AI_KIT_KEYS } from "#core/constants/ai-kit-keys.constant";
+import { uniqueKeys } from "#core/functions/unique-keys.function";
 import { useUiText } from "#react/hooks/use-ui-text";
 import type { ScopeLineProps } from "#react/scope-line/scope-line.props";
 
@@ -47,8 +48,8 @@ export function ScopeLine({
             className="flex flex-wrap items-baseline gap-x-2"
           >
             <dt className="font-medium text-foreground">{group.words}</dt>
-            {group.items.map((item) => (
-              <dd key={item} dir="auto" className="m-0">
+            {group.items.map((item, at) => (
+              <dd key={uniqueKeys(group.items)[at]} dir="auto" className="m-0">
                 {item}
               </dd>
             ))}

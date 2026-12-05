@@ -3,6 +3,7 @@
  * Purpose: proves `AssistantWidget` puts the launcher on the page and opens the panel from it; shows the waiting
  *          decisions on the launcher once a run parks; draws no launcher for kind `none` and opens from `isOpen`; and
  *          reports each open and close to `onOpenChange`.
+ *          The launcher names the panel in `aria-controls` only while it is open (review L15).
  * Boundary: jsdom with real HeroUI, React Aria, `@stackra/i18n`, AI SDK `useChat` and the kit's mock transport; no
  *           network, no model.
  * Runtime: node (vitest, jsdom)
@@ -65,5 +66,21 @@ describe("AssistantWidget", () => {
     await renderIn("en", <AssistantWidget client={client} config={config} isOpen />);
     expect(screen.queryByRole("button", { name: "Open Sage", hidden: true })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Sage" })).toBeTruthy();
+  });
+
+  it("names the panel in aria-controls only while it is open", async () => {
+    const { client } = scriptedAssistant();
+    await renderIn("en", <AssistantWidget client={client} config={CONFIG} />);
+    const launcher = screen.getByRole("button", { name: "Open Sage" });
+    expect(launcher.hasAttribute("aria-controls")).toBe(false);
+    fireEvent.click(launcher);
+    const dialog = await screen.findByRole("dialog", { name: "Sage" });
+    const controls = screen
+      .getByRole("button", { name: "Open Sage", hidden: true })
+      .getAttribute("aria-controls");
+    expect(controls).toBeTruthy();
+    expect(
+      document.getElementById(controls ?? "")?.contains(dialog) || dialog.id === controls,
+    ).toBe(true);
   });
 });

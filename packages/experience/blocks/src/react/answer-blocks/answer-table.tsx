@@ -28,9 +28,11 @@ export function AnswerTable({
 }: AnswerBlockProps<"answer.table">): ReactElement {
   const t = useBlocksText();
   const { openRecord } = useContext(AssistantHostContext);
+  // Each row's cells live apart from its id, so a column keyed `id` (or two equal cells) never collides with the
+  // collection key; the row's place is its id.
   const items = rows.map((row, index) => ({
-    id: String(index),
-    ...Object.fromEntries(columns.map((column, at) => [column.key, refText(row[at])])),
+    id: `row-${index}`,
+    cells: Object.fromEntries(columns.map((column, at) => [column.key, refText(row[at])])),
   }));
   return (
     <div data-slot="answer-table" className="grid gap-2">
@@ -44,7 +46,7 @@ export function AnswerTable({
         }))}
         items={items}
         renderCell={(item, column) => (
-          <span dir="auto">{(item as Record<string, string>)[column.id]}</span>
+          <span dir="auto">{(item as (typeof items)[number]).cells[column.id]}</span>
         )}
       />
       {more === undefined || openRecord === undefined ? null : (

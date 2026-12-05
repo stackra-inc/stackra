@@ -32,7 +32,7 @@ export function AssistantWidgetBody({
           isOpen={isOpen}
           onPress={() => setOpen(!isOpen)}
           pending={launcher?.showPending === false ? 0 : decisions.length}
-          controls={panelId}
+          controls={isOpen ? panelId : undefined}
           kind={kind}
           position={launcher?.position}
           className={className}

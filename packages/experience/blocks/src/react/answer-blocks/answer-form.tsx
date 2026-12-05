@@ -11,7 +11,7 @@
  */
 import type { Json } from "@stackra/contracts";
 import { Button, PropertyList } from "@stackra/ui/react";
-import { useContext, type ReactElement } from "react";
+import { useContext, useId, type ReactElement } from "react";
 
 import { refText } from "#core/functions/ref-text.function";
 import type { AnswerBlockProps } from "#react/answer-blocks/answer-block-props.type";
@@ -25,12 +25,16 @@ export function AnswerForm({
   submitLabel,
 }: AnswerBlockProps<"answer.form">): ReactElement {
   const { runAction } = useContext(AssistantHostContext);
+  // The model's id never reaches the DOM as it is: a page-unique prefix keeps it from clobbering `window[id]` or
+  // repeating another element's id; the model's id stays readable in `data-form`.
+  const domId = useId();
   const entries = Object.entries(values);
   return (
     <form
       data-slot="answer-form"
       data-action={actionKey}
-      id={id}
+      id={`${domId}form`}
+      data-form={id}
       className="grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();

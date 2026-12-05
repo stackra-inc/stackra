@@ -5,6 +5,7 @@
  *          prompt, a record, a route, a page action, a form's action, an artifact, a widget, a guide) and draws no
  *          control for a verb the host lacks; draws an unresolved reference as an em dash; and shows "part of this
  *          answer couldn't be shown" for a node the renderer refuses or a catalogue it does not know.
+ *          The model's form id stays off the DOM, and table rows never collide with an `id` column (review L2, L5).
  * Boundary: jsdom with real HeroUI, React Aria, `@stackra/i18n` and `@stackra/experience`'s web renderer; the host's
  *           verbs are spies. No network, no model.
  * Runtime: node (vitest, jsdom)
@@ -340,5 +341,36 @@ describe("AnswerBlocks", () => {
       />,
     );
     expect(screen.getByRole("alert").textContent).toBe("Part of this answer couldn't be shown.");
+  });
+
+  it("keeps the model's form id off the DOM and table rows apart from an id column", async () => {
+    const { container } = await renderIn(
+      "en",
+      <AnswerBlocks
+        part={part(
+          {
+            block: "answer.form",
+            props: {
+              id: "root",
+              actionKey: "orders.order.refund@1",
+              values: { a: "1" },
+              submitLabel: "Go",
+            },
+          },
+          {
+            block: "answer.table",
+            props: {
+              columns: [{ key: "id", label: "Id", kind: "text" }],
+              rows: [["same"], ["same"]],
+            },
+          },
+        )}
+      />,
+    );
+    const form = container.querySelector("[data-slot=answer-form]");
+    expect(form?.getAttribute("data-form")).toBe("root");
+    expect(form?.id).not.toBe("root");
+    expect(document.getElementById("root")).toBeNull();
+    expect(screen.getAllByRole("row")).toHaveLength(3);
   });
 });

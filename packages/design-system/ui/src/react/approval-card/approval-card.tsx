@@ -16,6 +16,7 @@ import { cn } from "@heroui/react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 
 import { AI_KIT_KEYS } from "#core/constants/ai-kit-keys.constant";
+import { uniqueKeys } from "#core/functions/unique-keys.function";
 import type { ApprovalCardProps } from "#react/approval-card/approval-card.props";
 import { Button } from "#react/button/button";
 import { Chip } from "#react/chip/chip";
@@ -60,6 +61,8 @@ export function ApprovalCard({
   const t = useUiText();
   const heading = title ?? t(A.title);
   const [note, setNote] = useState<string | null>(null);
+  // Two equal preview lines must not share a React key.
+  const lineKeys = uniqueKeys(lines);
   const changeRef = useRef<HTMLDivElement>(null);
   // The time left before `expiresAt`, ticking while the approval waits (the shared countdown clock).
   const left = useClock({
@@ -104,8 +107,8 @@ export function ApprovalCard({
       </header>
       {lines.length === 0 ? null : (
         <ul className="m-0 grid list-disc gap-1 ps-5 text-sm" data-slot="approval-card-lines">
-          {lines.map((line) => (
-            <li key={line} dir="auto">
+          {lines.map((line, at) => (
+            <li key={lineKeys[at]} dir="auto">
               {line}
             </li>
           ))}
