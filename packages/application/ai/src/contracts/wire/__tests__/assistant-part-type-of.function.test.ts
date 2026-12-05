@@ -27,8 +27,12 @@ describe("assistantPartTypeOf", () => {
     expect(assistantPartTypeOf("message-metadata")).toBe("frame");
   });
 
+  it("reads the old Tamo parts as legacy, for one minor", () => {
+    expect(assistantPartTypeOf("data-tamo-table")).toBe("legacy");
+    expect(assistantPartTypeOf("data-tamo-nope")).toBeUndefined();
+  });
+
   it("refuses everything else", () => {
-    expect(assistantPartTypeOf("data-tamo-table")).toBeUndefined();
     expect(assistantPartTypeOf("data-orders")).toBeUndefined();
     expect(assistantPartTypeOf("reset-step")).toBeUndefined();
     expect(assistantPartTypeOf("toString")).toBeUndefined();

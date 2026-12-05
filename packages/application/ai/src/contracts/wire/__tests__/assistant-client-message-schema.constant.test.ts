@@ -41,6 +41,7 @@ const VALID: readonly AssistantClientMessage[] = [
     attachments: [{ id: "fil_1", name: "photo.png", mediaType: "image/png", bytes: 2048 }],
     mode: "ask",
   },
+  { type: "hello", threadId: null, ticket: "tkt_one_use" },
   { type: "decide", token: "apr_1", decision: "approve" },
   { type: "decide", token: "apr_1", decision: "change", note: "Make it Monday" },
   { type: "decide", token: "apr_1", decision: "reject", note: "Not now" },
@@ -88,6 +89,7 @@ const REFUSED: readonly (readonly [string, unknown])[] = [
   ],
   ["unknown mode", { type: "send", clientId: "c", text: "hi", attachments: [], mode: "chat" }],
   ["change without a note", { type: "decide", token: "apr_1", decision: "change" }],
+  ["a blank note", { type: "decide", token: "apr_1", decision: "change", note: "   " }],
   ["unknown decision", { type: "decide", token: "apr_1", decision: "approved" }],
   [
     "note over 2,000",

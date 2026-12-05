@@ -13,7 +13,7 @@ import { z } from "zod";
 import { WIRE_ID_SCHEMA } from "#contracts/wire/wire-id-schema.constant";
 
 /** One attachment reference. */
-export const ATTACHMENT_REF_SCHEMA = z.object({
+export const ATTACHMENT_REF_SCHEMA = z.strictObject({
   id: WIRE_ID_SCHEMA,
   name: z.string().min(1).max(255),
   mediaType: z.string().regex(/^[\w.+-]+\/[\w.+-]+$/),

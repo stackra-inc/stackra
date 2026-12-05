@@ -27,5 +27,5 @@ export interface AskReply {
   readonly text?: string | undefined;
 
   /** True when the person chose not to answer; the model sees the skip, never a guess. */
-  readonly skip?: boolean | undefined;
+  readonly skip?: true | undefined;
 }

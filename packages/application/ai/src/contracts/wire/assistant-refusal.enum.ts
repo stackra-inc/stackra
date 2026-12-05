@@ -4,7 +4,7 @@
  *          `refused` server message. A refusal that asking again cannot change also closes the socket with its own
  *          close code (`closeCode` in the case data, 4400 to 4499), and the client never reconnects after one.
  * Boundary: an enum (`Enum.of`) with case data, snake_case codes (ADR 0231). A code names the reason only, never the
- *           refused text or a record. Close codes follow HTTP status numbers plus 4000 where one fits, as Agentic's
+ *           refused text or a record; the `refused` message's `ref` names the message it answers. Close codes follow HTTP status numbers plus 4000 where one fits, as Agentic's
  *           session socket does, so a log reads them without a table.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 11, 12 and 13).
@@ -42,6 +42,8 @@ export const AssistantRefusal = Enum.of({
   DecisionUsed: "decision_used",
   /** The mode is not offered by the effective configuration. */
   ModeNotOffered: "mode_not_offered",
+  /** A write did not reach the server (an SSE POST failed); raised by the client's transport, not sent. */
+  WriteFailed: "write_failed",
 });
 
 /** One of the codes above. */

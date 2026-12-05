@@ -52,6 +52,7 @@ describe("@stackra/ai/contracts", () => {
       "ATTACHMENT_REF_SCHEMA",
       "AgentModels",
       "AgentQueue",
+      "AnswerValidator",
       "AskMode",
       "AssistantMode",
       "AssistantPartType",
@@ -80,6 +81,8 @@ describe("@stackra/ai/contracts", () => {
       "ToolCallOutcome",
       "ToolDispatcher",
       "assistantPartTypeOf",
+      "checkAnswer",
+      "readTamoPart",
     ]);
   });
 
@@ -99,7 +102,7 @@ describe("@stackra/ai/contracts", () => {
     expectTypeOf<AskReply["askId"]>().toEqualTypeOf<string>();
     expectTypeOf<AskReply["values"]>().toEqualTypeOf<readonly string[] | undefined>();
     expectTypeOf<AskReply["text"]>().toEqualTypeOf<string | undefined>();
-    expectTypeOf<AskReply["skip"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<AskReply["skip"]>().toEqualTypeOf<true | undefined>();
   });
 
   it("resolves the exchanged records", () => {

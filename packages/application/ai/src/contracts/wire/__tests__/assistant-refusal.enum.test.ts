@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of `AssistantRefusal`: the twelve codes in order, and the five that close the socket each carry
+ * Purpose: unit tests of `AssistantRefusal`: the thirteen codes in order, and the five that close the socket each carry
  *          a close code in the 4400 to 4499 refusal range, which the client never reconnects after.
  * Boundary: test only.
  * Runtime: node (vitest)
@@ -26,6 +26,7 @@ describe("AssistantRefusal", () => {
       "decision_expired",
       "decision_used",
       "mode_not_offered",
+      "write_failed",
     ]);
   });
 

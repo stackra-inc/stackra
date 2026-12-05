@@ -3,9 +3,11 @@
  * Purpose: `ASSISTANT_CHUNK_SCHEMA`, the zod schema of the UI message stream chunk a `chunk` server message carries:
  *          a chunk whose `type` the kit accepts (`assistantPartTypeOf` is not `undefined`), and, for the kit's four
  *          data parts, `data` that its own part schema accepts.
- * Boundary: a zod constant. Loose for every chunk but the data parts: the AI SDK owns the shape of its own chunks, and
- *           the kit pins only their type names (ADR 0538 decision 10); the data parts are the kit's, so they are
- *           checked in full. Any other `data-<name>` chunk is refused: product data travels inside `data-blocks`.
+ * Boundary: a zod constant. The AI SDK owns the shape of its own chunks, so the kit checks the fields a person sees or
+ *           a link opens: a `source-url` or `file` URL must be `https:` or a relative path (never `javascript:` or
+ *           `//host`), a text delta and an error text keep to their lengths. The kit's data parts are checked in full.
+ *           An old `data-tamo-<kind>` part is read for one minor as a JSON object (decision 22); any other `data-<name>`
+ *           chunk is refused: product data travels inside `data-blocks`.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 10, 11 and 22).
  */
@@ -13,6 +15,7 @@ import { z } from "zod";
 
 import { ASK_PART_SCHEMA } from "#contracts/wire/ask-part-schema.constant";
 import { assistantPartTypeOf } from "#contracts/wire/assistant-part-type-of.function";
+import { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
 import { BLOCKS_PART_SCHEMA } from "#contracts/wire/blocks-part-schema.constant";
 import { RUN_EVENT_PART_SCHEMA } from "#contracts/wire/run-event-part-schema.constant";
 import { SCOPE_PART_SCHEMA } from "#contracts/wire/scope-part-schema.constant";
@@ -25,15 +28,31 @@ const DATA_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   "data-run-event": RUN_EVENT_PART_SCHEMA,
 };
 
+/** A link a person may open: `https:`, or a path on the app's own origin (never `//host`). */
+const SAFE_URL = /^(?:https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/;
+
+/** Fields with a bound, by chunk type: the field and its check. */
+const FIELD_CHECKS: Readonly<Record<string, readonly (readonly [string, z.ZodType])[]>> = {
+  "source-url": [["url", z.string().regex(SAFE_URL)]],
+  file: [["url", z.string().regex(SAFE_URL)]],
+  "text-delta": [["delta", z.string().max(ASSISTANT_WIRE_LIMITS.deltaLength)]],
+  "reasoning-delta": [["delta", z.string().max(ASSISTANT_WIRE_LIMITS.deltaLength)]],
+  error: [["errorText", z.string().max(ASSISTANT_WIRE_LIMITS.errorTextLength)]],
+};
+
 /** One accepted UI message stream chunk. */
 export const ASSISTANT_CHUNK_SCHEMA = z
   .looseObject({ type: z.string().min(1).max(200) })
   .superRefine((chunk, context) => {
-    if (assistantPartTypeOf(chunk.type) === undefined) {
+    const family = assistantPartTypeOf(chunk.type);
+    if (family === undefined) {
       context.addIssue({ code: "custom", path: ["type"], message: "chunk type not accepted" });
       return;
     }
-    const schema = DATA_SCHEMAS[chunk.type];
+    for (const [field, check] of FIELD_CHECKS[chunk.type] ?? [])
+      if (!check.safeParse(chunk[field]).success)
+        context.addIssue({ code: "custom", path: [field], message: "field refused" });
+    const schema = family === "legacy" ? z.record(z.string(), z.json()) : DATA_SCHEMAS[chunk.type];
     if (schema === undefined) return;
     const parsed = schema.safeParse(chunk["data"]);
     if (!parsed.success)

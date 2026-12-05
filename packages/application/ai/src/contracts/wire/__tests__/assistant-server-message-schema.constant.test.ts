@@ -3,7 +3,8 @@
  * Purpose: fixture tests of `ASSISTANT_SERVER_MESSAGE_SCHEMA`: a sequenced `chunk` (text, tool, approval request and
  *          each of the four data parts) and `state` are accepted and round-trip through JSON unchanged, as are
  *          `refused` and `pong`, which carry no `seq`; a `seq` below 1 or missing, a `refused` with a `seq`, an unknown
- *          refusal code, a chunk type the kit does not accept (an old `data-tamo-*` part, a product's own data part)
+ *          refusal code, a chunk type the kit does not accept (a product's own data part), an unsafe link, an over-long
+ *          error text, a page block or failing catalogue props in an answer, an answer nested nine deep
  *          and a data part whose data fails its own schema are refused.
  * Boundary: test only; fixtures are plain objects, no transport.
  * Runtime: node (vitest)
@@ -25,6 +26,18 @@ const BLOCKS = {
   catalogue: "1.0",
   blocks: [{ id: "k1", block: "answer.kpi", props: { label: "Orders", value: 12 } }],
 };
+
+/** A `chunk` envelope around `chunk`. */
+function chunkOf(chunk: unknown): unknown {
+  return { type: "chunk", seq: 1, runId: "run_1", chunk };
+}
+
+/** An answer node nested `depth` deep (`answer.alert` boxes around one `answer.kpi`). */
+function nested(depth: number): unknown {
+  return depth === 1
+    ? { block: "answer.kpi", props: { label: "Orders", value: 1 } }
+    : { block: "answer.alert", props: { tone: "info", title: "x" }, children: [nested(depth - 1)] };
+}
 
 /** A valid instance of every server message. */
 const VALID: readonly unknown[] = [
@@ -81,7 +94,13 @@ const VALID: readonly unknown[] = [
     },
   },
   { type: "refused", code: "busy" },
+  { type: "refused", code: "decision_used", ref: "apr_1" },
+  { type: "ready", threadId: "thr_9" },
   { type: "pong" },
+  chunkOf({ type: "data-tamo-table", data: { columns: [], rows: [] } }),
+  chunkOf({ type: "source-url", sourceId: "s", url: "https://example.com/a" }),
+  chunkOf({ type: "file", url: "/files/f1", mediaType: "image/png" }),
+  chunkOf({ type: "data-blocks", data: { ...BLOCKS, blocks: [nested(8)] } }),
 ];
 
 /** Refused messages, each with why. */
@@ -99,9 +118,34 @@ const REFUSED: readonly (readonly [string, unknown])[] = [
     { type: "state", seq: 1, state: { runId: "run_1", status: "paused", decisions: [] } },
   ],
   [
-    "old Tamo part",
-    { type: "chunk", seq: 1, runId: "run_1", chunk: { type: "data-tamo-table", data: {} } },
+    "an old Tamo part that is not an object",
+    { type: "chunk", seq: 1, runId: "run_1", chunk: { type: "data-tamo-table", data: "rows" } },
   ],
+  [
+    "a javascript: source",
+    chunkOf({ type: "source-url", sourceId: "s", url: "javascript:alert(1)" }),
+  ],
+  [
+    "a protocol-relative file",
+    chunkOf({ type: "file", url: "//evil.test/a.png", mediaType: "image/png" }),
+  ],
+  ["an error text over 500", chunkOf({ type: "error", errorText: "x".repeat(501) })],
+  [
+    "a page block in an answer",
+    chunkOf({ type: "data-blocks", data: { ...BLOCKS, blocks: [{ block: "web.hero" }] } }),
+  ],
+  [
+    "catalogue props that fail",
+    chunkOf({
+      type: "data-blocks",
+      data: { ...BLOCKS, blocks: [{ block: "answer.kpi", props: { label: "x" } }] },
+    }),
+  ],
+  [
+    "an answer nested nine deep",
+    chunkOf({ type: "data-blocks", data: { ...BLOCKS, blocks: [nested(9)] } }),
+  ],
+  ["a ready with no thread", { type: "ready" }],
   [
     "product data part",
     { type: "chunk", seq: 1, runId: "run_1", chunk: { type: "data-orders", data: {} } },
@@ -190,6 +234,6 @@ describe("ASSISTANT_SERVER_MESSAGE_SCHEMA", () => {
     expectTypeOf<AssistantEnvelope["seq"]>().toEqualTypeOf<number>();
     expectTypeOf<
       Exclude<AssistantServerMessage["type"], AssistantEnvelope["type"]>
-    >().toEqualTypeOf<"refused" | "pong">();
+    >().toEqualTypeOf<"ready" | "refused" | "pong">();
   });
 });

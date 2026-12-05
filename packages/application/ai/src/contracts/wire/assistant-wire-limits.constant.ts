@@ -18,6 +18,15 @@ export const ASSISTANT_WIRE_LIMITS = Object.freeze({
   attachments: 10,
   /** The longest decision note (ADR 0538 decision 23). */
   noteLength: 2000,
+  /** The largest frame a client parses, in characters; a larger one is skipped unread. */
+  frameBytes: 1_000_000,
+  /** The deepest an answer document may nest, the top level being 1. */
+  nodeDepth: 8,
+  /** The longest text delta and the longest error text one chunk may carry. */
+  deltaLength: 20_000,
+  errorTextLength: 500,
+  /** The longest sign-in ticket a `hello` may carry. */
+  ticketLength: 2048,
   /** The longest id the wire carries (thread, run, client, ask, token, attachment). */
   idLength: 128,
   /** The most top-level blocks in one `data-blocks` part; `blocks.limits.perAnswer` narrows it (default 6). */

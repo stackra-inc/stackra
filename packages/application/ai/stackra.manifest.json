@@ -1183,7 +1183,8 @@
         "over_budget",
         "decision_expired",
         "decision_used",
-        "mode_not_offered"
+        "mode_not_offered",
+        "write_failed"
       ]
     },
     "ai.DecisionChoice": {

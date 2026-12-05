@@ -6,7 +6,8 @@
  * Boundary: a zod constant, a union discriminated by `type`. The client checks each message before it writes it and
  *           the server checks it again on arrival. Tenant, scope and person come from the session, never from a
  *           message (the approved kit plan, section 4.3, rule 1), so no message carries them. `change` must carry its
- *           note: the edit request the model sees.
+ *           note: the edit request the model sees, and a note is never blank. `hello` may carry a short-lived,
+ *           single-use sign-in `ticket`, so a token never sits in the socket URL (proxies log URLs).
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 11, 12, 17, 18 and 23).
  */
@@ -27,6 +28,7 @@ const HELLO = z.strictObject({
   threadId: WIRE_ID_SCHEMA.nullable(),
   after: z.number().int().min(0).exactOptional(),
   pageContext: PAGE_CONTEXT_V1_SCHEMA.exactOptional(),
+  ticket: z.string().min(1).max(ASSISTANT_WIRE_LIMITS.ticketLength).exactOptional(),
 });
 
 /** `send`: one turn; `clientId` lets the server drop a repeated send. */
@@ -44,7 +46,7 @@ const DECIDE = z
     type: z.literal("decide"),
     token: WIRE_ID_SCHEMA,
     decision: z.enum(Enum.values(DecisionChoice) as [DecisionChoice, ...DecisionChoice[]]),
-    note: z.string().min(1).max(ASSISTANT_WIRE_LIMITS.noteLength).exactOptional(),
+    note: z.string().max(ASSISTANT_WIRE_LIMITS.noteLength).regex(/\S/).exactOptional(),
   })
   .refine((decide) => decide.decision !== DecisionChoice.Change || decide.note !== undefined, {
     path: ["note"],

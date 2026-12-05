@@ -126,7 +126,7 @@ describe("createSocketTransport", () => {
       type: "chunk",
       seq: 2,
       runId: "run_1",
-      chunk: { type: "data-tamo-table", data: {} },
+      chunk: { type: "data-orders", data: {} },
     });
     expect(seqs(delivered)).toEqual([1]);
   });
