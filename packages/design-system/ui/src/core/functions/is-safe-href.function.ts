@@ -25,7 +25,16 @@ const isUnsafe = (character: string): boolean => {
 export function isSafeHref(href: string): boolean {
   if ([...href].some(isUnsafe)) return false;
   const normal = href.replaceAll("\\", "/");
-  if (normal.startsWith("/")) return !normal.startsWith("//");
+  if (normal.startsWith("/")) {
+    // An encoded slash or backslash (`/%2F/host`) is refused; decoded once, the path must still keep to the origin.
+    if (/%(?:2f|5c)/i.test(href)) return false;
+    try {
+      const decoded = decodeURIComponent(href).replaceAll("\\", "/");
+      return !normal.startsWith("//") && !decoded.startsWith("//") && ![...decoded].some(isUnsafe);
+    } catch {
+      return false;
+    }
+  }
   if (!normal.startsWith("https://") || href.includes("\\")) return false;
   try {
     return new URL(href).hostname !== "";

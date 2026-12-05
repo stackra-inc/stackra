@@ -168,6 +168,7 @@ const host = (): Required<AssistantHost> & { readonly prompt: (text: string) => 
   openWidget: vi.fn(),
   startGuide: vi.fn(),
   allowedOrigins: [],
+  pageActions: ["orders.export"],
   prompt: vi.fn(),
 });
 

@@ -64,6 +64,16 @@ const VALID: Readonly<Record<keyof typeof ANSWER_CATALOGUE, unknown>> = {
 /** Refused props, each with its key and why. */
 const REFUSED: readonly (readonly [keyof typeof ANSWER_CATALOGUE, string, unknown])[] = [
   ["answer.kpi", "an unknown key", { label: "x", value: 1, html: "<b>" }],
+  [
+    "answer.actions",
+    "an open_record id",
+    { items: [{ label: "Open", action: "open_record", target: "ord_9f2" }] },
+  ],
+  [
+    "answer.actions",
+    "a page_action URL",
+    { items: [{ label: "Go", action: "page_action", target: "https://x" }] },
+  ],
   ...[
     "javascript:alert(1)",
     "data:text/html,x",

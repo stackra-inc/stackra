@@ -19,6 +19,8 @@ describe("isSafeHref", () => {
     "data:text/html,x",
     "//evil.example",
     "/\\evil.example",
+    "/%2F/evil.example",
+    "/%5Cevil.example",
     "https://a b.com",
     "http://x.com",
   ])("refuses %s", (href) => {

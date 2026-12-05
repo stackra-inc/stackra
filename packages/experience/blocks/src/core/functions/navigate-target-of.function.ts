@@ -6,7 +6,8 @@
  *          off the list) opens nothing.
  * Boundary: pure. The target comes from a model and may be injected through a tool result, so the widget checks it
  *           again before the host sees it (the catalogue schema already refuses unsafe targets on the server). An
- *           external link always names its destination, so a label cannot hide where it leads.
+ *           external link always names its destination, so a label cannot hide where it leads. Each allowed origin
+ *           and the target's are compared after the same normalisation (lowercase, punycode host, no trailing slash).
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 21 and 22, amendment of 2026-12-05: `data:` and `javascript:` links stay
  *                     refused).
@@ -29,7 +30,15 @@ export function navigateTargetOf(
   if (isAppPath(target)) return { href: target };
   if (!isHttpsLink(target)) return undefined;
   const url = new URL(target);
-  return allowedOrigins.includes(url.origin)
-    ? { href: url.href, external: url.hostname }
-    : undefined;
+  // Both sides normalised the same way (the WHATWG origin: lowercase, punycode host, no path or trailing slash), so
+  // `https://Help.Example.com/` on the list matches `https://help.example.com/a`; an entry that does not parse is
+  // dropped, never matched loosely.
+  const allowed = allowedOrigins.flatMap((entry) => {
+    try {
+      return [new URL(entry).origin];
+    } catch {
+      return [];
+    }
+  });
+  return allowed.includes(url.origin) ? { href: url.href, external: url.hostname } : undefined;
 }

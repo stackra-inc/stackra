@@ -31,11 +31,23 @@ describe("navigateTargetOf", () => {
     "data:text/html,<script>alert(1)</script>",
     "//evil.example/login",
     "/\\evil.example/login",
+    "/%2F/evil.example/login",
+    "/%5Cevil.example/login",
     "https://evil.example/login",
     "https://help.example.com.evil.example/",
     "orders.index",
   ])("opens nothing for %s", (target) => {
     expect(navigateTargetOf(target, ALLOWED)).toBeUndefined();
+  });
+
+  it("matches the list after normalising both origins (case, trailing slash, punycode)", () => {
+    expect(
+      navigateTargetOf("https://HELP.example.com/a", ["https://Help.Example.com/"])?.external,
+    ).toBe("help.example.com");
+    expect(
+      navigateTargetOf("https://bücher.example/a", ["https://xn--bcher-kva.example"])?.external,
+    ).toBe("xn--bcher-kva.example");
+    expect(navigateTargetOf("https://help.example.com/a", ["help.example.com"])).toBeUndefined();
   });
 
   it("allows no external link without a list", () => {

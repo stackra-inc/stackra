@@ -5,6 +5,7 @@
  *          label that does not match its target cannot hide it); `javascript:`, `data:`, `//host`, `/\host` and an
  *          `https:` URL off the list draw no button; and the catalogue schema already drops such a block, which the
  *          renderer shows as "part not shown".
+ *          A record opens only by its handle, and a page action only when the page offers it (review L-R5).
  * Boundary: jsdom with real HeroUI, React Aria, `@stackra/i18n` and the web document renderer; the host is spies.
  * Runtime: node (vitest, jsdom)
  * Governing contract: ADR 0022; ADR 0538 (decisions 21 and 22, amendment of 2026-12-05).
@@ -97,5 +98,31 @@ describe("AnswerActions navigate", () => {
     );
     expect(screen.queryByRole("button", { name: "Open order" })).toBeNull();
     expect(document.querySelector("[data-slot=answer-not-shown]")).toBeTruthy();
+  });
+
+  it("opens a record only by its handle, and runs only a page action the page offers", async () => {
+    const openRecord = vi.fn();
+    const runPageAction = vi.fn();
+    await renderIn(
+      "en",
+      <AssistantHostContext.Provider
+        value={{ openRecord, runPageAction, pageActions: ["orders.export"] }}
+      >
+        <AnswerActions
+          items={[
+            { label: "Open by id", action: "open_record", target: "ord_9f2" },
+            { label: "Open by handle", action: "open_record", target: "r2" },
+            { label: "Unknown action", action: "page_action", target: "orders.delete_all" },
+            { label: "Export", action: "page_action", target: "orders.export" },
+          ]}
+        />
+      </AssistantHostContext.Provider>,
+    );
+    expect(screen.queryByRole("button", { name: "Open by id" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unknown action" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open by handle" }));
+    expect(openRecord).toHaveBeenCalledWith("r2");
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(runPageAction).toHaveBeenCalledWith("orders.export");
   });
 });

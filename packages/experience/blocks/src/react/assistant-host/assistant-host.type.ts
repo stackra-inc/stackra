@@ -21,10 +21,12 @@ export interface AssistantHost {
   readonly navigate?: ((href: string) => void) | undefined;
   /** The `https:` origins `navigate` may open (`https://help.example.com`); none allows no external link. */
   readonly allowedOrigins?: readonly string[] | undefined;
-  /** Opens the record a handle (`r1`) names. */
+  /** Opens the record a handle (`r1`) names; a target that is not a handle never reaches it. */
   readonly openRecord?: ((handle: string) => void) | undefined;
-  /** Runs an action the page offers, by its key. */
+  /** Runs an action the page offers, by its key; only a key in `pageActions` reaches it. */
   readonly runPageAction?: ((key: string) => void) | undefined;
+  /** The page action keys the page offers now; an `answer.actions` page action naming another key draws no button. */
+  readonly pageActions?: readonly string[] | undefined;
   /**
    * Runs an action with a form's values (`answer.form`), through the host's own client. The button's label is the
    * model's, so the host must apply the action's own approval floor (a write waits for a person, ADR 0021) and never

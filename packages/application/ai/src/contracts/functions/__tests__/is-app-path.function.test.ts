@@ -19,6 +19,12 @@ describe("isAppPath", () => {
   it.each([
     "//evil.example",
     "/\\evil.example",
+    "/%2F/evil.example",
+    "/%2f%2fevil.example",
+    "/%5Cevil.example",
+    "/%5c%5cevil.example",
+    "/%0A/evil.example",
+    "/%E0%A4%A",
     "\\\\evil.example",
     "/\t/evil.example",
     "javascript:alert(1)",

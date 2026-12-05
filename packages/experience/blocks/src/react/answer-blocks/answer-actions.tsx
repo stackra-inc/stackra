@@ -6,10 +6,12 @@
  *           reads no hook but the package's words and the host's verbs, and every value keeps its own direction
  *           (`dir="auto"`). A verb the host does not handle draws no button. A `navigate` target opens only when it is a
  *           path on the app's own origin or an `https:` URL on the host's `allowedOrigins` (`navigateTargetOf`), and an
- *           external one shows "opens <host>" beside the label; any other target draws no button.
+ *           external one shows "opens <host>" beside the label; any other target draws no button. `open_record` takes
+ *           only a record handle, and `page_action` only a key in the host's `pageActions`.
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 21, 22 and 32); ADR 0110 (decision 6).
  */
+import { ANSWER_HANDLE_SCHEMA } from "@stackra/ai/contracts";
 import { Button } from "@stackra/ui/react";
 import { useContext, type ReactElement } from "react";
 
@@ -44,6 +46,12 @@ export function AnswerActions({ items }: AnswerBlockProps<"answer.actions">): Re
             ? navigateTargetOf(item.target, host.allowedOrigins)
             : undefined;
         if (item.action === "navigate" && link === undefined) return null;
+        // A record is opened only by a handle (`r1`), never an id or a path; a page action only by a key the page
+        // offers now (`pageActions`).
+        if (item.action === "open_record" && !ANSWER_HANDLE_SCHEMA.safeParse(item.target).success)
+          return null;
+        if (item.action === "page_action" && !(host.pageActions ?? []).includes(item.target))
+          return null;
         return (
           <Button
             key={`${item.action}:${item.target}`}
