@@ -50,7 +50,8 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   and exits 0 (STA-340). Only the full pass reports warnings.
 - Every code is a key of `REFUSAL_CATALOGUE` (STA-3294): `GenError.code` is `RefusalCode`, and a helper that builds a
   finding types its `code` parameter `RefusalCode`, never `string`. A new code means a new entry (summary, cause, fix,
-  phase, severity; no `{`, `<` or the runtime vendor's name) and `stackra refusals` in the same change, which rewrites
+  phase, severity; no `{` or `<`, and the runtime vendor's name only inside a backticked key or command the user
+  types) and `stackra refusals` in the same change, which rewrites
   `refusals.json` and `apps/docs/src/docs/build/refusals.mdx`; a staged code is `staged` in the catalogue too.
 - Identity formulas live in one place each (ADR 0294 decision 20); other packages call them, never copy them.
 - The case helpers (`snakeCase`, `kebabCase`, `camelCase`, `pascalCase`) are `@stackra/support`'s (stackra-224); gen

@@ -560,11 +560,11 @@ A write bypasses the unit of work on a model with encrypted fields.
 
 ### `endpoint_actor_unresolved`
 
-The actor function named for typed endpoints is not exported by the service.
+The `encore.endpoints.actor` function is not exported by the service.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** The endpoints `actor` setting in `stackra.config.ts` points at an internal import path (starting with `#`), but no file of the service at that path exports a function with the given name.
-- **Fix:** Export a function with that name, taking the auth data and returning an actor, from the file the setting names, or correct `actor` in `stackra.config.ts`.
+- **Cause:** `encore.endpoints.actor` in `stackra.config.ts` points at an internal import path (starting with `#`), but no file of the service at that path exports a function with the given name.
+- **Fix:** Export a function with that name, taking the auth data and returning an actor, from the file `actor` names, or correct `encore.endpoints.actor` in `stackra.config.ts`.
 
 ### `endpoint_area_mismatch`
 
@@ -872,11 +872,11 @@ A sequence file sits outside its module's `database/sequences/` folder.
 
 ### `service_endpoints_invalid`
 
-The service endpoints section of the configuration is invalid.
+The `encore.endpoints` section of `stackra.config.ts` is invalid.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** The endpoints section in `stackra.config.ts` is set on a member that is not a service, has a mode that is not a valid endpoint mode, sets `actor` in raw mode, or has an `actor` without a valid `from` and `name` or with malformed `keyFields`.
-- **Fix:** Follow the fix in the message: remove the section from non-services, write a valid `mode` (typed, or raw as the default), and give `actor` as an exported function named by `from` and `name`.
+- **Cause:** `encore.endpoints` in `stackra.config.ts` is set on a member that is not a service, has a mode that is not a valid endpoint mode, sets `actor` in raw mode, or has an `actor` without a valid `from` and `name` or with malformed `keyFields`.
+- **Fix:** Follow the fix gen prints: remove `encore.endpoints` from a non-service, write a valid `mode` (typed, or raw as the default), and give `actor` as an exported function named by `from` and `name`.
 
 ### `sibling_not_exported`
 
@@ -1016,11 +1016,11 @@ A typed endpoint declares a streaming call.
 
 ### `typed_endpoint_tsconfig_path`
 
-A typed service lacks the path alias its generated code needs.
+A typed service's `tsconfig.json` lacks the path alias its generated code imports.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** The service is in typed endpoint mode, but `tsconfig.json` has no path alias for the generated app folder in `compilerOptions.paths`, which the generated `http.ts` import needs.
-- **Fix:** Add the alias that maps the generated app folder pattern to its generated directory in `compilerOptions.paths` of `tsconfig.json`; the prepare command keeps it.
+- **Cause:** The service is in typed endpoint mode and its generated `http.ts` imports `~encore/auth`, which the service runtime's bundler resolves only through a `compilerOptions.paths` entry that `tsconfig.json` does not have.
+- **Fix:** Add `"~encore/*": ["./encore.gen/*"]` to `compilerOptions.paths` of `tsconfig.json`; `stackra encore:prepare` keeps it there.
 
 ### `webhook_event_id_undeclared`
 
@@ -1616,11 +1616,11 @@ The probe owner named in the root runway is a member of more than one host app.
 
 ### `probe_service_unknown`
 
-The `probes.service` key in the root runway names no single host-app member.
+The `probes.service` key in the root runway names no host-app member.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** The root `runway.yaml` sets `probes.service` to a member key that no host-app member has (this code), or, as `probe_service_ambiguous`, to one that members of two host apps share. In both cases no service of the run gets the probe routes.
-- **Fix:** Set `probes.service` to a host-app member key that gen lists, rename one of two members that share a key, or delete the key so each host app's first member serves the probes.
+- **Cause:** The root `runway.yaml` sets `probes.service` to a member key that no member of a host app has, or the repository has no service in a host app at all, so the key has nothing to choose. A standalone service always serves its own probes.
+- **Fix:** Set `probes.service` to one of the host-app members gen lists, or delete it so each host app's first member serves `/healthz` and `/readyz`; with no host app, delete `probes.service`.
 
 ### `queue_unprovisioned`
 
@@ -1659,24 +1659,24 @@ Two packages of an app ship the same route, or a package ships one the app owns.
 Two service runtime resources get the same name.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** Two resources of one kind (on the same topic for subscriptions, on the same cluster for keyspaces) resolve to one name, either by default or through names adopted in `defineService`.
-- **Fix:** Adopt a distinct name for one of them in the service runtime section of `defineService`.
+- **Cause:** Two resources of one kind (on the same topic for subscriptions, on the same cluster for keyspaces) resolve to one name, by default or through the names adopted in `defineService({ encore })`.
+- **Fix:** Adopt a distinct name for one of them in `defineService({ encore })`.
 
 ### `runtime_name_invalid`
 
-A service runtime name or setting in defineService is not valid.
+A name or setting adopted in `defineService({ encore })` is not valid.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** The names adopted in `defineService` break a rule: the argument or the section is not static inline data, a map is not a map of subjects to names, a name or path root fails the runtime's pattern, or the cache cluster or a keyspace is declared wrongly (no eviction policy, a bad `declared` value, or a generated keyspace redeclared).
-- **Fix:** Write the adopted names inline as static data in the right shape, exactly as the existing app declares them, following the pattern and example in the message gen prints.
+- **Cause:** The `encore` section of `defineService` breaks a rule: it is not static inline data, a map is not a map of subjects to names, a name or `encore.paths.prefix` fails its pattern, or `encore.cluster` is declared wrongly (no eviction policy, a `declared` value other than `"elsewhere"`, or a keyspace gen declares for the `encore` cache driver redeclared).
+- **Fix:** Write the adopted names inline in `defineService({ encore: { ... } })`, in the shape the existing app declares them, following the pattern and example gen prints.
 
 ### `runtime_name_unknown`
 
-An adopted service runtime name matches nothing the service has.
+A name adopted in `defineService({ encore })` matches nothing the service has.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** The names adopted in `defineService` include a subject the service has no resource of, or a cache cluster for a service whose environments never select the runtime's own cache driver.
-- **Fix:** Key the adopted name by a subject the service has, or remove the row. For a cluster, select the runtime's own cache driver for an environment in `runway.yaml`, or remove the cluster.
+- **Cause:** An `encore.<map>` entry names a subject the service has no resource of, or `encore.cluster` names a cache cluster although runway never selects the `encore` cache driver for the service.
+- **Fix:** Key the adopted name by a subject the service has, or remove the row. For a cluster, set `config.cache.driver: encore` for an environment in `runway.yaml`, or remove `cluster`.
 
 ### `runtime_output_ignored`
 
@@ -1688,27 +1688,27 @@ Git ignores generated files that the hosted build needs.
 
 ### `runway_engine_block_removed`
 
-The root `runway.yaml` still carries the engine block that 0.34.0 removed.
+The root `runway.yaml` still carries the `providers.encore` block that 0.34.0 removed.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** The `providers` section of the root `runway.yaml` still has the engine app block. Stackra 0.34.0 removed it, because Stackra runs the engine itself and needs no app key.
-- **Fix:** Delete the block from `runway.yaml`.
+- **Cause:** The root `runway.yaml` still has a `providers.encore` block. Stackra 0.34.0 removed it, because Stackra runs the engine itself and needs no app key.
+- **Fix:** Delete the `providers.encore` block from `runway.yaml`.
 
 ### `service_app_nested`
 
-An authored app file sits inside a service that is already part of a host app.
+An authored `encore.app` sits inside a service that is already part of a host app.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** A service inside an existing host app has its own authored app file at the member root, so the service runtime would see two apps.
-- **Fix:** Move its settings into the host app's own app file and delete the one at the member root.
+- **Cause:** A service inside an existing host app has its own authored `encore.app` at the member root, so the service runtime would see two apps.
+- **Fix:** Move its settings into the host app's own `encore.app` and delete the one at the member root.
 
 ### `service_app_stray`
 
-An app file sits outside the service member.
+An `encore.app` sits outside the service member.
 
 - **Severity:** refusal: gen writes nothing until it is fixed.
-- **Cause:** An app file exists at the repository root, above the service member, although gen writes the one app file at the service member's root.
-- **Fix:** Delete the stray app file named in the message, because gen writes the service runtime's app file itself.
+- **Cause:** An `encore.app` exists at the repository root, above the service member, although gen writes the service runtime's only app file at the service member's root.
+- **Fix:** Delete the stray `encore.app` gen names; gen writes the service runtime's app file itself.
 
 ### `webhook_event_unpaired`
 
