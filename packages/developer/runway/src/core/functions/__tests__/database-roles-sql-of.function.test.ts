@@ -3,7 +3,8 @@
  * Purpose: unit tests of `databaseRolesSqlOf` (STA-3273): one database gives the golden roles SQL byte for byte; the
  *          two roles get no superuser, database, role or replication power; no password appears, only the psql
  *          variables; every database is owned by the migration role with the app role's row grants; and the role
- *          statements come once, before any database, however many databases there are.
+ *          statements come once, before any database, however many databases there are; the packages' system-access
+ *          role exists and the migration role may become it without inheriting it.
  * Boundary: test only; pure input.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); the 2026-12-04 loop 1 plan, step 10 and item A3.
@@ -32,9 +33,25 @@ describe("databaseRolesSqlOf", () => {
     expect(sql).not.toMatch(/PASSWORD '/);
   });
 
+  it("makes the packages' system-access role, which the migration role may become but does not inherit", () => {
+    const sql = databaseRolesSqlOf(["catalogue"]);
+    expect(sql).toContain(
+      `SELECT 'CREATE ROLE "stackra_system_access" NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_system_access')\\gexec`,
+    );
+    expect(sql).toContain(
+      'ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;',
+    );
+    expect(sql).toContain(
+      `'GRANT "stackra_system_access" TO "stackra_migrator" WITH INHERIT FALSE, SET TRUE'`,
+    );
+    // never to the app role
+    expect(sql).not.toContain('TO "stackra_app" WITH INHERIT');
+  });
+
   it("makes each database once, owned by the migration role, with the app role's row grants", () => {
     const sql = databaseRolesSqlOf(["channels", "orders"]);
-    expect(sql.match(/CREATE ROLE/g)).toHaveLength(2);
+    // the two login roles and the system-access role, once each, before any database
+    expect(sql.match(/CREATE ROLE/g)).toHaveLength(3);
     expect(sql.indexOf('CREATE ROLE "stackra_app"')).toBeLessThan(sql.indexOf("CREATE DATABASE"));
     for (const name of ["channels", "orders"]) {
       expect(sql).toContain(`'CREATE DATABASE "${name}" OWNER "stackra_migrator"'`);
