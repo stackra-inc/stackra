@@ -66,7 +66,10 @@ export function readComposeContext(root: string, environment: string): ComposeCo
 
   const infra = block.infra ?? {};
   const port = infra.gateway?.port;
-  const hostPort = typeof port === "number" ? port : COMPOSE_DEPLOY.hostPort;
+  const hostPort =
+    typeof port === "number"
+      ? port
+      : (COMPOSE_DEPLOY.hostPorts[environment] ?? COMPOSE_DEPLOY.hostPort + 300);
   const replicas = infra.app?.replicas;
   const memberSecrets = [
     ...new Set(

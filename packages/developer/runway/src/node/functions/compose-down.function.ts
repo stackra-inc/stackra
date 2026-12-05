@@ -11,7 +11,7 @@
  * Runtime: node
  * Governing contract: the 2026-12-04 loop 1 plan, step 10.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
@@ -61,6 +61,9 @@ export async function composeDown(
       ],
       { cwd: context.deployDir },
     );
+    // With the data gone, the record of which Postgres wrote it goes too, so the next up may start any major.
+    if (options.volumes === true)
+      rmSync(join(context.deployDir, COMPOSE_DEPLOY.stateFile), { force: true });
     log(
       `stopped ${context.project}-${context.environment}${options.volumes === true ? " and removed its volumes" : ""}`,
     );

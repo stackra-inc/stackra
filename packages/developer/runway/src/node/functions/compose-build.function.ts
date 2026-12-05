@@ -9,8 +9,10 @@
  *               host files stay the operator's): `pnpm install --prod --frozen-lockfile` against the folder's
  *               lockfile subset (every transitive package with its integrity hash, review H3), into a real, hoisted
  *               `node_modules`;
- *             - the engine's image build, with the socket and the build folder mounted read-only: it copies the
- *               folder inside the container and builds there, so it writes nothing on the host but the image;
+ *             - the engine's image build, with the build folder mounted read-only (it copies the folder inside the
+ *               container and builds there) and no Docker socket: it pushes the engine image to a throwaway registry
+ *               on the loopback interface (`registry:2.8.3`, pinned), which the host pulls from and then removes
+ *               (re-review R-M2: no container holds the socket);
  *             both with the engine's telemetry off (`DISABLE_ENCORE_TELEMETRY=1`, review M1);
  *          3. reads that image's variables, working folder and entrypoint, writes the app Dockerfile
  *             (`imageDockerfileOf`: multi-stage, non-root, health check on `/healthz`) and builds the app image;
@@ -21,7 +23,8 @@
  *          A new build removes the environment's `pin.json`, so `up` runs it.
  * Boundary: runs `docker` through the given runner and writes only under the environment's folder and the build
  *           folder's `node_modules`. The engine and its daemon run only inside the builder container, never on the
- *           host; the container that installs packages never sees the Docker socket. No secret is read or written: the runtime config holds names. It
+ *           host; no container sees the Docker socket. The registry container and its pulled tag are removed whatever
+ *           happens. No secret is read or written: the runtime config holds names. It
  *           throws `RunwayUnresolvedError` for an engine version or architecture Runway has no pinned release for.
  * Runtime: node
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and rulings 1 and 3 (the engine is hidden; `.stackra/` is
@@ -43,8 +46,8 @@ import type { CommandRunner } from "#node/types/command-runner.type";
 import type { ComposeContext } from "#node/types/compose-context.type";
 import type { ComposeImage } from "#node/types/compose-image.type";
 
-/** The host's Docker socket, mounted into the builder so the engine's build can write its image. */
-const DOCKER_SOCKET = "/var/run/docker.sock";
+/** The registry's port inside its own container, which the engine-build container shares. */
+const REGISTRY_PORT = 5000;
 
 /** What the build folder's own install adds; left out of the content hash. */
 const INSTALL_ENTRIES = new Set(["node_modules"]);
@@ -178,31 +181,57 @@ export async function composeBuild(
     ],
     {},
   );
-  log(`building the engine image ${engineImage} from a copy of the build folder`);
+  // The engine's image build pushes to a throwaway registry on the loopback interface; the host pulls from it. No
+  // container holds the Docker socket, so nothing the engine runs can reach the host's Docker (re-review R-M2).
+  log(
+    `building the engine image ${engineImage} from a copy of the build folder (no Docker socket)`,
+  );
+  const registry = `stackra-${project}-${context.environment}-registry`;
+  await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
   await run(
     "docker",
-    [
-      "run",
-      "--rm",
-      "-e",
-      NO_TELEMETRY,
-      "-v",
-      `${buildDir}:/src:ro`,
-      "-v",
-      `${configPath}:/config/${COMPOSE_DEPLOY.runtimeConfigFile}:ro`,
-      "-v",
-      `${DOCKER_SOCKET}:${DOCKER_SOCKET}`,
-      builder,
-      "sh",
-      "-ec",
-      [
-        "cp -a /src /work",
-        "cd /work",
-        `encore build docker --arch ${target.replace("linux_", "")} --base ${COMPOSE_IMAGES.node} --config /config/${COMPOSE_DEPLOY.runtimeConfigFile} ${engineImage}`,
-      ].join(" && "),
-    ],
+    ["run", "-d", "--name", registry, "-p", `127.0.0.1::${REGISTRY_PORT}`, COMPOSE_IMAGES.registry],
     {},
   );
+  const pushed = `localhost:${REGISTRY_PORT}/${engineImage}`;
+  let pulled = "";
+  try {
+    const published =
+      (await run("docker", ["port", registry, `${REGISTRY_PORT}/tcp`], {})).trim().split("\n")[0] ??
+      "";
+    await run(
+      "docker",
+      [
+        "run",
+        "--rm",
+        // The registry's network namespace: `localhost:5000` is the registry, and the build still reaches the internet.
+        "--network",
+        `container:${registry}`,
+        "-e",
+        NO_TELEMETRY,
+        "-v",
+        `${buildDir}:/src:ro`,
+        "-v",
+        `${configPath}:/config/${COMPOSE_DEPLOY.runtimeConfigFile}:ro`,
+        builder,
+        "sh",
+        "-ec",
+        [
+          "cp -a /src /work",
+          "cd /work",
+          `encore build docker --push --arch ${target.replace("linux_", "")} --base ${COMPOSE_IMAGES.node} --config /config/${COMPOSE_DEPLOY.runtimeConfigFile} ${pushed}`,
+        ].join(" && "),
+      ],
+      {},
+    );
+    // The host's Docker trusts a loopback registry over plain HTTP; the pulled image is tagged with the local name.
+    pulled = `${published}/${engineImage}`;
+    await run("docker", ["pull", "-q", pulled], {});
+    await run("docker", ["tag", pulled, engineImage], {});
+  } finally {
+    if (pulled !== "") await run("docker", ["image", "rm", pulled], {}).catch(() => "");
+    await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
+  }
 
   // 3. The app image, from the engine image's own settings.
   const engineConfig = JSON.parse(

@@ -34,6 +34,7 @@ const run = (commands: readonly CommandClass[], argv: readonly string[], cwd: st
 /** A Docker whose smoke passes and whose Compose is healthy. */
 const docker = fakeDocker([
   [/^inspect /, "exited 1"],
+  [/^-c docker logs .*-closed 2>&1$/, "environment variable not found"],
   [/^exec /, '200 {"status":"ok"}'],
   [/^compose .* ps /, "app Up 5 seconds (healthy)\n"],
 ]);
