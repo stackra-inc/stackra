@@ -5,7 +5,7 @@
  *          stores an accepted file under the scope and the person with an unguessable key and safe served headers
  *          (text as a `text/plain` download, `nosniff`, even when its bytes are HTML), turns an office file into text
  *          before storing anything, caps that text, and refuses a conversion that fails or runs past its time limit
- *          without storing anything; the memory `FileStore` answers a link only to the same person in the same scope.
+ *          (or an office file with no converter bound) without storing anything; the memory `FileStore` answers a link only to the same person in the same scope.
  * Boundary: unit tier; the memory store and the mock converter, no storage and no network.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decision 28: the `FileStore` port); STA-3331.
@@ -99,6 +99,16 @@ describe("acceptAttachment", () => {
       disposition: "attachment",
       noSniff: true,
     });
+  });
+
+  it("refuses an office file when no converter is bound, storing nothing", async () => {
+    const files = new MemoryFileStoreDriver();
+    const result = await acceptAttachment(
+      { name: "plan.docx", mediaType: WORD, bytes: DOCX },
+      { rules: RULES, files, ...WHO },
+    );
+    expect(result).toEqual({ ok: false, reason: "conversion_failed" });
+    expect(files.size).toBe(0);
   });
 
   it("turns an office file into capped text before storing it", async () => {

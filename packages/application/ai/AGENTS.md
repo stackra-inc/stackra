@@ -96,7 +96,9 @@ DOM) and `./hooks` (React, no DOM); never add a dependency on `@stackra/experien
   the `ThreadStore` before it is broadcast; no message text, ticket or secret is ever logged; a cookie connection must
   come from an allowed origin, any other signs in with the single-use ticket in its first `hello`. A client's public
   configuration comes only from `AssistantServer.publicConfig`, whose minor answer is the host's speech policy (the
-  `SpeechPolicySource` binding `SpeechService` reads); never send `config.public` itself.
+  `SpeechPolicySource` binding `SpeechService` reads); never send `config.public` itself. Attachments enter through
+  `AssistantServer.upload` (`acceptAttachment` for the verified person and scope); a `send` names only files the
+  `FileStore` holds for its sender, and the model gets `store:` links, never a public URL.
 - Thread stores (ADR 0538 decision 14): `./edge` keeps the envelope log in a Durable Object
   (`createDurableObjectThreadStore`, no Workers import); a Node host binds `MemoryThreadStoreDriver`, whose window lives
   in the process while the durable truth stays in the ADR 0100 tables (a resume past the window reloads `history`).

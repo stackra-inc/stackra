@@ -2,9 +2,10 @@
  * Stackra file contract:
  * Purpose: fixture tests of `ASSISTANT_CLIENT_MESSAGE_SCHEMA`: each of the six client messages is accepted in its
  *          valid form (a `hello` with a version 1 page context too) and survives a JSON round trip unchanged; a message with an unknown type or an extra key, a
- *          resume with a negative `after`, a `send` with empty or over-long text, too many attachments or an unknown
- *          mode, a `change` without its note, a note over 2,000 characters, and a `reply` with no form or two forms
- *          are refused.
+ *          resume with a negative `after`, a `send` with empty or over-long text, too many attachments, an attachment
+ *          id that is not a well-formed store key (a store key such as `att/<uuid>` passes) or an unknown mode, a
+ *          `change` without its note, a note over 2,000 characters, and a `reply` with no form or two forms are
+ *          refused.
  * Boundary: test only; fixtures are plain objects, no transport.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0538 (decisions 11, 12, 18 and 23, and the Enforcement of 1.3).
@@ -39,6 +40,20 @@ const VALID: readonly AssistantClientMessage[] = [
     clientId: "c_1",
     text: "How many orders today?",
     attachments: [{ id: "fil_1", name: "photo.png", mediaType: "image/png", bytes: 2048 }],
+    mode: "ask",
+  },
+  {
+    type: "send",
+    clientId: "c_2",
+    text: "Read this",
+    attachments: [
+      {
+        id: "att/0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0",
+        name: "plan.pdf",
+        mediaType: "application/pdf",
+        bytes: 4096,
+      },
+    ],
     mode: "ask",
   },
   { type: "hello", threadId: null, ticket: "tkt_one_use" },
@@ -89,6 +104,16 @@ const REFUSED: readonly (readonly [string, unknown])[] = [
     },
   ],
   ["unknown mode", { type: "send", clientId: "c", text: "hi", attachments: [], mode: "chat" }],
+  [
+    "an attachment id that walks out of the store",
+    {
+      type: "send",
+      clientId: "c",
+      text: "hi",
+      mode: "ask",
+      attachments: [{ id: "att/../secret", name: "a.txt", mediaType: "text/plain", bytes: 1 }],
+    },
+  ],
   ["change without a note", { type: "decide", token: "apr_1", decision: "change" }],
   ["a blank note", { type: "decide", token: "apr_1", decision: "change", note: "   " }],
   ["unknown decision", { type: "decide", token: "apr_1", decision: "approved" }],

@@ -446,6 +446,17 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
   `speechMinorOf`: the subject and rule of `speechFactsOf` (`actor.onBehalfOf ?? actor`, identity asked only about a
   user, `treatedAsMinor` over the policy's minors mode), and the configuration's own minors rule on top. With no policy
   every person is an unknown age. This settles the phase 3 amendment's open item on the server's binding.
+- **Attachments through the server (decision 28).** `createAssistantServer` takes the product's `files`
+  (`FileStore`) and `converter` (`OfficeConverter`). `AssistantServer.upload` runs `acceptAttachment` for the verified
+  caller: the effective attachment rules, the caller's scope (`platform` for a platform caller) and person, rate
+  limited like a write; with no store it answers `disabled`, and with no converter an office file is
+  `conversion_failed`. A `send` may name only files the store holds for its sender in its scope (`FileStore.url`
+  answers), within `maxFiles` and `maxImages`; anything else is `invalid_message` before any model call, a foreign key
+  answering like a missing one. Checked files reach the model as a line of names, types, sizes and `store:<key>`
+  links after the page line, which the history shown back drops (`withoutTurnLines`). An attachment's wire `id` is a
+  store key (`isStoreKey`, slashes included), no longer the plain wire id. Still open: the model sees references, not
+  contents; showing an image or an office file's text to the model needs a `FileStore` read or file parts in
+  `AgentRuntime.stream`.
 
 ## Supersedes and sources
 

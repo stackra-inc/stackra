@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `AssistantServerOptions`, what `createAssistantServer` takes: the effective configuration, the agent and the
  *          `AgentRuntime` that runs it, the existing stores (`ConversationStore`, `RunStore`) and the thread log, the
- *          clock, the rate-limit store, the sign-in ticket options, the allowed origins and the host's speech policy.
+ *          clock, the rate-limit store, the sign-in ticket options, the allowed origins, the host's speech policy, and
+ *          the attachment store and office converter.
  * Boundary: a type only. Every port is the host's binding; the server adds no turn loop and no store of its own
  *           (ADR 0538 decision 28). Rate limits reuse `@stackra/actions`' `RateLimitStore`, and the ticket's single-use
  *           claim reuses the shape of `@stackra/app`'s `EdgeNonceStore.claim`.
@@ -17,6 +18,8 @@ import type { AnswerValidator } from "#contracts/ports/answer-validator.port";
 import type { AuditSink } from "#contracts/ports/audit-sink.port";
 import type { HandoffTarget } from "#contracts/ports/handoff-target.port";
 import type { DecisionStore } from "#contracts/ports/decision-store.port";
+import type { FileStore } from "#contracts/ports/file-store.port";
+import type { OfficeConverter } from "#contracts/ports/office-converter.port";
 import type { ConversationStore } from "#contracts/ports/conversation-store.port";
 import type { RunStore } from "#contracts/ports/run-store.port";
 import type { ThreadStore } from "#contracts/ports/thread-store.port";
@@ -120,4 +123,14 @@ export interface AssistantServerOptions {
    * `privacy.minors` decides (with the defaults, dictation stays on the device).
    */
   readonly speechPolicy?: AssistantSpeechPolicy | undefined;
+
+  /**
+   * Where attachments are kept: the product's storage, binding each file to its person and scope. `upload` keeps files
+   * here through `acceptAttachment`, and a `send` may name only files this store holds for the sender; without it
+   * `upload` answers `disabled` and a `send` that names attachments is refused.
+   */
+  readonly files?: FileStore | undefined;
+
+  /** Turns office files into text (an out-of-process converter); without it an office upload is `conversion_failed`. */
+  readonly converter?: OfficeConverter | undefined;
 }

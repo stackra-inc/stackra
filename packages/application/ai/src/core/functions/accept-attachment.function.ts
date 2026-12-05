@@ -7,10 +7,12 @@
  * Boundary: the client is never trusted: every check runs on the bytes the server received. Nothing is stored until
  *           every check and the conversion have passed, so a refused file or a failed conversion leaves no orphan. A
  *           conversion that throws or runs past `timeoutMs` (default `ATTACHMENT_LIMITS.office.timeoutMs`) is refused
- *           as `conversion_failed`; its text is cut at `maxTextLength`. The time limit is a race on the event loop,
- *           so only an out-of-process converter may be bound (a converter that runs synchronously here would block the
- *           timer). Text and CSV are checked to their last byte (`isTextFile`). The served headers come from the checked media
- *           type (`servedHeadersOf`), never the client's name. The function logs nothing and keeps no bytes itself.
+ *           as `conversion_failed`, as is every office file when no converter is bound; its text is cut at
+ *           `maxTextLength`. The time limit is a race on the event loop, so only an out-of-process converter may be
+ *           bound (a converter that runs synchronously here would block the timer). Text and CSV are checked to their
+ *           last byte (`isTextFile`). The served headers come from the checked media type (`servedHeadersOf`), never
+ *           the client's name. The function logs nothing and keeps no bytes itself. `AssistantServer.upload` is its
+ *           caller on the server, for the verified person and scope.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decision 28: `FileStore`; amendment of 2026-12-05: `store:<key>` links; the plan's
  *                     step 3.6); STA-3331 (review M4 to M6).
@@ -65,8 +67,9 @@ async function officeText(
  * Checks, converts and stores one attachment.
  *
  * @param file - the received file: its name, declared media type and bytes.
- * @param ports - the product's rules, its `FileStore` and `OfficeConverter`, the scope and person it belongs to, the
- *   counts so far, and an optional conversion time limit.
+ * @param ports - the product's rules, its `FileStore` and `OfficeConverter` (an office file is refused as
+ *   `conversion_failed` without one), the scope and person it belongs to, the counts so far, and an optional
+ *   conversion time limit.
  * @returns the reference, key, link and text of an accepted file, or the refusal.
  * @example
  * await acceptAttachment({ name: "a.png", mediaType: "image/png", bytes }, { rules, files, converter, scope, owner });
@@ -76,7 +79,7 @@ export async function acceptAttachment(
   ports: {
     readonly rules: AssistantPublicConfig["attachments"];
     readonly files: FileStore;
-    readonly converter: OfficeConverter;
+    readonly converter?: OfficeConverter | undefined;
     readonly scope: string;
     readonly owner: string;
     readonly current?: { readonly files?: number; readonly images?: number };
@@ -112,6 +115,8 @@ export async function acceptAttachment(
   }
   let text: string | undefined;
   if (check.kind === "office") {
+    // With no converter bound an office file can never be read, so it is refused before anything is stored.
+    if (ports.converter === undefined) return { ok: false, reason: "conversion_failed" };
     text = await officeText(
       ports.converter,
       { mediaType: file.mediaType, bytes: file.bytes },

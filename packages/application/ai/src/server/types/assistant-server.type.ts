@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `AssistantServer`, what `createAssistantServer` returns: `accept` for a WebSocket, `sse` for the
  *          server-sent-events fallback (the stream `GET` and each write `POST`), `mintTicket` for the host's
- *          ticket endpoint, and `publicConfig` for the host's configuration endpoint.
+ *          ticket endpoint, `publicConfig` for the host's configuration endpoint, and `upload` for its upload endpoint.
  * Boundary: a type only. The host owns its HTTP routes and socket library and calls these; the server owns the
  *           envelope, the thread log and the runs.
  * Runtime: isomorphic
@@ -10,6 +10,7 @@
  */
 import type { AssistantPublicConfig } from "#contracts/config/assistant-public-config.type";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
+import type { AttachmentUpload } from "#server/types/attachment-upload.type";
 import type { AssistantConnection } from "#server/types/assistant-connection.type";
 import type { AssistantHandshake } from "#server/types/assistant-handshake.type";
 import type { AssistantSocket } from "#server/types/assistant-socket.type";
@@ -65,4 +66,18 @@ export interface AssistantServer {
    * authenticated endpoint, for the caller it verified.
    */
   readonly publicConfig: (caller: AssistantCaller) => Promise<AssistantPublicConfig>;
+
+  /**
+   * Checks, converts and keeps one attachment for `caller` (`acceptAttachment` over the bound `FileStore` and
+   * `OfficeConverter`, with the caller's effective attachment rules, scope and person), rate limited like a write. The
+   * host serves it from its own authenticated upload endpoint; the reference it answers is what the client names in
+   * `send.attachments`.
+   *
+   * @param current - the files and images the person's message already holds, for the count limits.
+   */
+  readonly upload: (
+    caller: AssistantCaller,
+    file: { readonly name: string; readonly mediaType: string; readonly bytes: Uint8Array },
+    current?: { readonly files?: number; readonly images?: number },
+  ) => Promise<AttachmentUpload>;
 }

@@ -15,7 +15,9 @@
  *          call a turn passes the topic checks (`planTurn`: a fixed answer, a refused topic, a hand-off to the
  *          `HandoffTarget`) and the page-context re-check (`resolvePageContext`). Decisions, writes after an approval
  *          and hand-offs go to the bound `AuditSink` as ids and counts. `publicConfig` answers a caller's public
- *          configuration with the dictation rules decided from the host's speech policy.
+ *          configuration with the dictation rules decided from the host's speech policy. `upload` checks and keeps an
+ *          attachment in the bound `FileStore` (`acceptAttachment`) for the caller's person and scope; a `send` may
+ *          name only files the store holds for its sender, and they reach the model as `store:` links.
  * Boundary: no second turn loop: the runtime streams, parks and stores (ADR 0538 decision 28). The entry is light: it
  *           imports no `database`, `model` or `ui`. A thread is a conversation: its id is the conversation id, its
  *           owner the conversation's principal. Nothing here logs message text, a ticket or a secret. Running runs,
@@ -32,17 +34,20 @@ import type { AssistantConfig } from "#contracts/config/assistant-config.type";
 import { RunStatus } from "#contracts/enums/run-status.enum";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantAuditEvent } from "#contracts/types/assistant-audit-event.type";
+import { acceptAttachment } from "#core/functions/accept-attachment.function";
 import { publicConfigFor } from "#core/functions/public-config-for.function";
 import { resolvePageContext } from "#core/functions/resolve-page-context.function";
 import type { AgentReply } from "#core/types/agent-reply.type";
 import { ASSISTANT_CLIENT_MESSAGE_SCHEMA } from "#contracts/wire/assistant-client-message-schema.constant";
 import type { AssistantClientMessage } from "#contracts/wire/assistant-client-message.type";
+import type { AttachmentRef } from "#contracts/wire/attachment-ref.type";
 import type { AssistantEnvelope } from "#contracts/wire/assistant-envelope.type";
 import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 import { ASSISTANT_WIRE_LIMITS } from "#contracts/wire/assistant-wire-limits.constant";
 import type { AssistantServerMessage } from "#contracts/wire/assistant-server-message.type";
 import { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
 import { askLimitStep } from "#server/functions/ask-limit-step.function";
+import { attachmentsLine } from "#server/functions/attachments-line.function";
 import { blocksStep } from "#server/functions/blocks-step.function";
 import { createRecordHandles } from "#server/functions/create-record-handles.function";
 import { createDecisionService } from "#server/functions/create-decision-service.function";
@@ -55,7 +60,7 @@ import { planTurn } from "#server/functions/plan-turn.function";
 import { scopeOf } from "#server/functions/scope-of.function";
 import { scopeStep } from "#server/functions/scope-step.function";
 import { speechMinorOf } from "#server/functions/speech-minor-of.function";
-import { withoutPageContext } from "#server/functions/without-page-context.function";
+import { withoutTurnLines } from "#server/functions/without-turn-lines.function";
 import { outputCheckStep } from "#server/functions/output-check-step.function";
 import { replyChunks } from "#server/functions/reply-chunks.function";
 import type { AssistantCaller } from "#server/types/assistant-caller.type";
@@ -194,6 +199,9 @@ function touch<V>(map: Map<string, V>, key: string, make: () => V, cap: number):
   while (map.size > cap) map.delete(map.keys().next().value as string);
   return value;
 }
+
+/** The `FileStore` scope of a caller's files: its scope node, or `platform` for a platform caller. */
+const fileScopeOf = (caller: AssistantCaller): string => caller.scope?.id ?? "platform";
 
 /** True when the thread's scope node is the caller's (both absent for a platform caller). */
 const sameScope = (threadScope: string | undefined, caller: AssistantCaller): boolean =>
@@ -407,7 +415,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
           confOf(caller).server.memory.threads.historyTurns,
           ASSISTANT_WIRE_LIMITS.historyTurns,
         ),
-        withoutPageContext,
+        withoutTurnLines,
       );
       write(session, { type: "history", threadId, upTo, turns });
       after = upTo;
@@ -601,6 +609,33 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     });
   };
 
+  /**
+   * True when every attachment a `send` names is a file the bound `FileStore` holds for the caller's person in the
+   * caller's scope (`url` answers only then), within the effective `maxFiles` and `maxImages`; none named is true. A
+   * foreign key and a missing one answer alike, so a `send` cannot probe for another person's files.
+   */
+  const ownsAttachments = async (
+    caller: AssistantCaller,
+    refs: readonly AttachmentRef[],
+  ): Promise<boolean> => {
+    if (refs.length === 0) return true;
+    const rules = confOf(caller).public.attachments;
+    const images = refs.filter((ref) => ref.mediaType.startsWith("image/")).length;
+    if (
+      options.files === undefined ||
+      !rules.enabled ||
+      refs.length > rules.maxFiles ||
+      images > rules.maxImages
+    )
+      return false;
+    const files = options.files;
+    const who = { scope: fileScopeOf(caller), owner: humanOf(caller.actor).id, ttlSeconds: 60 };
+    const links = await Promise.all(
+      refs.map((ref) => files.url(ref.id, who).catch(() => undefined)),
+    );
+    return links.every((link) => link !== undefined);
+  };
+
   const runTurn = async (
     session: Session | undefined,
     caller: AssistantCaller,
@@ -608,6 +643,7 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     text: string,
     ref: string,
     claimed?: ActiveRun,
+    attachments: readonly AttachmentRef[] = [],
   ): Promise<void> => {
     const run = claimed ?? begin(threadId);
     const conf = confOf(caller);
@@ -624,7 +660,8 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
         await answerWithout(threadId, caller, plan);
         return;
       }
-      const prompt = `${await pageLineOf(session, threadId, conf)}${text}`;
+      // The page line, then the checked attachments as `store:` links, then the person's words.
+      const prompt = `${await pageLineOf(session, threadId, conf)}${attachmentsLine(attachments)}${text}`;
       const loopAgent = {
         ...agent,
         maxSteps: Math.min(agent.maxSteps, conf.server.models.maxSteps),
@@ -781,9 +818,20 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       if (!confOf(caller).public.modes.includes(message.mode))
         return refuse(session, AssistantRefusal.ModeNotOffered, ref);
       if (active.has(threadId)) return refuse(session, AssistantRefusal.Busy, ref);
+      // Every attachment must be a file the store holds for this person in this scope, within the counts.
+      if (!(await ownsAttachments(caller, message.attachments)))
+        return refuse(session, AssistantRefusal.InvalidMessage, ref);
       if (repeated(threadId, message.clientId)) return;
       // The turn streams on; the connection reads its next frame (a `stop`) meanwhile.
-      void runTurn(session, caller, threadId, message.text, message.clientId);
+      void runTurn(
+        session,
+        caller,
+        threadId,
+        message.text,
+        message.clientId,
+        undefined,
+        message.attachments,
+      );
       return;
     }
     if (message.type === "reply") {
@@ -987,6 +1035,27 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     async mintTicket(caller, threadId) {
       if (tickets === undefined) throw new RangeError("createAssistantServer: no ticket key");
       return tickets.mint(caller, threadId);
+    },
+    async upload(caller, file, current) {
+      const conf = confOf(caller);
+      if (options.files === undefined || !conf.enabled) return { ok: false, reason: "disabled" };
+      // An upload is a write: it takes from the same buckets as a message.
+      if (!(await allowed(caller))) return { ok: false, reason: "rate_limited" };
+      const accepted = await acceptAttachment(file, {
+        rules: conf.public.attachments,
+        files: options.files,
+        converter: options.converter,
+        scope: fileScopeOf(caller),
+        owner: humanOf(caller.actor).id,
+        ...(current === undefined ? {} : { current }),
+      });
+      if (!accepted.ok) return accepted;
+      return {
+        ok: true,
+        ref: accepted.ref,
+        link: accepted.link,
+        ...(accepted.text === undefined ? {} : { text: accepted.text }),
+      };
     },
     async publicConfig(caller) {
       // The person's minor answer comes from the policy `SpeechService` enforces; the configuration's own minors rule

@@ -11,11 +11,13 @@
  * Governing contract: ADR 0294 (decision 15); the STA-347 stand-in barrel decision; ADR 0538 (decision 28).
  */
 export { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
+export { ATTACHMENTS_MARKER } from "#server/constants/attachments-marker.constant";
 export { PAGE_CONTEXT_MARKER } from "#server/constants/page-context-marker.constant";
 export { PUBLIC_ID_PATTERN } from "#server/constants/public-id-pattern.constant";
 export { AssistantDataRightsDriver } from "#server/drivers/assistant-data-rights.driver";
 export { OfferedToolDispatcherDriver } from "#server/drivers/offered-tool-dispatcher.driver";
 export { askLimitStep } from "#server/functions/ask-limit-step.function";
+export { attachmentsLine } from "#server/functions/attachments-line.function";
 export { createAssistantServer } from "#server/functions/create-assistant-server.function";
 export { bindingHash } from "#server/functions/binding-hash.function";
 export { blocksStep } from "#server/functions/blocks-step.function";
@@ -32,6 +34,7 @@ export { scopeOf } from "#server/functions/scope-of.function";
 export { scopeStep } from "#server/functions/scope-step.function";
 export { speechMinorOf } from "#server/functions/speech-minor-of.function";
 export { withoutPageContext } from "#server/functions/without-page-context.function";
+export { withoutTurnLines } from "#server/functions/without-turn-lines.function";
 export { outputCheckStep } from "#server/functions/output-check-step.function";
 export { replyChunks } from "#server/functions/reply-chunks.function";
 export type { AssistantCaller } from "#server/types/assistant-caller.type";
@@ -41,6 +44,7 @@ export type { AssistantServer } from "#server/types/assistant-server.type";
 export type { AssistantServerOptions } from "#server/types/assistant-server-options.type";
 export type { AssistantSocket } from "#server/types/assistant-socket.type";
 export type { AssistantSpeechPolicy } from "#server/types/assistant-speech-policy.type";
+export type { AttachmentUpload } from "#server/types/attachment-upload.type";
 export type { BlocksResolution } from "#server/types/blocks-resolution.type";
 export type { BlocksStepOptions } from "#server/types/blocks-step-options.type";
 export type { ChunkStep } from "#server/types/chunk-step.type";
