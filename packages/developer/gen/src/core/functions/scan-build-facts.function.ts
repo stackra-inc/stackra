@@ -10,7 +10,9 @@
  *          (`secret("…")`), and whether every service with a cron starts the in-process scheduler in its own engine
  *          files (`startInProcessScheduler(` outside a comment line; re-review: one service's timer ticks only its own
  *          crons), and which service serves the probe routes (`GET /readyz`), so a target that runs one process per
- *          member health-checks each one on the right route (STA-3273).
+ *          member health-checks each one on the right route (STA-3273), and whether every member's server entry (under
+ *          `src/<member>/_stackra/entry/`) hands `createApp` its bundle (`bundled`, round 7), which Runway needs to run
+ *          several members.
  *          Runway deploys from these facts without reading the code: a database it creates and
  *          migrates, a topic it routes, a secret it maps.
  * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
@@ -62,6 +64,12 @@ const CRON = /new\s+CronJob\(\s*["']([^"']+)["']/g;
 
 /** `startInProcessScheduler(`: the code starts the self-hosted cron timer (gen's `cron.ts`). */
 const IN_PROCESS = /\bstartInProcessScheduler\(/;
+
+/** A member's server entry in the build folder's copied sources: `src/<member>/_stackra/entry/server.ts`. */
+const SERVER_ENTRY = /^src\/[^/]+\/_stackra\/entry\/server\.[cm]?[jt]s$/;
+
+/** The member list a server entry hands `createApp`. */
+const BUNDLE = /\bbundle:\s*\[/;
 
 /** `secret("NAME")`. */
 const SECRET = /\bsecret\(\s*["']([^"']+)["']\s*\)/g;
@@ -154,6 +162,9 @@ export function scanBuildFacts(
     return false;
   };
 
+  // Whether each member's server entry passes its bundle (an older gen's does not).
+  const entries = files.filter((file) => SERVER_ENTRY.test(file.path));
+  const bundled = entries.length > 0 && entries.every((file) => BUNDLE.test(file.content));
   for (const file of files) {
     if (!file.path.startsWith(`${RUNTIME_SERVICES_DIR}/`) || !/\.[cm]?[jt]sx?$/.test(file.path))
       continue;
@@ -277,6 +288,7 @@ export function scanBuildFacts(
       crons: sortedNames(crons.values()),
       secrets: [...secrets].toSorted(byText),
       ...(probes === undefined ? {} : { probes }),
+      ...(bundled ? { bundled: true as const } : {}),
       // Every service with a cron must start the scheduler itself; another service's timer ticks only its own crons.
       ...(crons.size > 0 && [...crons.values()].every((cron) => started.has(cron.service))
         ? { scheduler: "in-process" as const }
