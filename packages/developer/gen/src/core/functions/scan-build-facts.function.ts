@@ -8,7 +8,8 @@
  *          the name, then the one file that binds it, so two services' `queueDefault` never cross), each cron (`new CronJob("…")`) and each secret the code reads
  *          (`secret("…")`), and whether every service with a cron starts the in-process scheduler in its own engine
  *          files (`startInProcessScheduler(` outside a comment line; re-review: one service's timer ticks only its own
- *          crons).
+ *          crons), and which service serves the probe routes (`GET /readyz`), so a target that runs one process per
+ *          member health-checks each one on the right route (STA-3273).
  *          Runway deploys from these facts without reading the code: a database it creates and
  *          migrates, a topic it routes, a secret it maps.
  * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
@@ -122,6 +123,8 @@ export function scanBuildFacts(
   const subscriptions: { binding: string; name: string; file: string }[] = [];
   // Each HTTP route (method and path, every parameter read as one) and the first service that declares it.
   const routes = new Map<string, string>();
+  // The service that declares `GET /readyz`: the probe routes' owner.
+  let probes: string | undefined;
   const crons = new Map<string, BuildCron>();
   const secrets = new Set<string>();
   // The services whose own engine files start the in-process scheduler, outside comment lines.
@@ -191,6 +194,7 @@ export function scanBuildFacts(
     for (const [, method, path] of text.matchAll(ROUTE)) {
       if (method === undefined || path === undefined) continue;
       const route = `${method} ${path.replaceAll(/:[^/]+/g, ":_")}`;
+      if (method === "GET" && path === "/readyz") probes ??= service;
       const first = routes.get(route);
       if (first === undefined) routes.set(route, service);
       else if (first !== service)
@@ -262,6 +266,7 @@ export function scanBuildFacts(
         .toSorted((a, b) => byText(a.name, b.name)),
       crons: sortedNames(crons.values()),
       secrets: [...secrets].toSorted(byText),
+      ...(probes === undefined ? {} : { probes }),
       // Every service with a cron must start the scheduler itself; another service's timer ticks only its own crons.
       ...(crons.size > 0 && [...crons.values()].every((cron) => started.has(cron.service))
         ? { scheduler: "in-process" as const }

@@ -38,4 +38,6 @@ export interface BuildFolderFacts {
   readonly migrate?: readonly string[];
   /** `in-process` when the engine files start the in-process scheduler (`startInProcessScheduler`); absent otherwise. */
   readonly scheduler?: "in-process";
+  /** The service that serves the probe routes (`GET /readyz`), when one does; a host app has one such member. */
+  readonly probes?: string;
 }
