@@ -16,6 +16,11 @@ const state = (runId: string): ThreadEntry => ({
   state: { runId, status: "running", decisions: [] },
 });
 
+/** A store that keeps two messages per thread. */
+class SmallThreadStore extends MemoryThreadStoreDriver {
+  protected override readonly window = 2;
+}
+
 describe(MemoryThreadStoreDriver, () => {
   it("numbers each thread's messages from 1 and replays after a seq", async () => {
     const store = new MemoryThreadStoreDriver();
@@ -29,12 +34,11 @@ describe(MemoryThreadStoreDriver, () => {
   });
 
   it("says a seq older than the window, or ahead of the head, is gone", async () => {
-    const store = new MemoryThreadStoreDriver(2);
+    const store = new SmallThreadStore();
     for (const run of ["r1", "r2", "r3"]) await store.append("cnv_a", state(run));
     expect(await store.after("cnv_a", 0)).toBeUndefined();
     expect((await store.after("cnv_a", 1))?.map((m) => m.seq)).toEqual([2, 3]);
     expect(await store.after("cnv_a", 9)).toBeUndefined();
-    expect(() => new MemoryThreadStoreDriver(0)).toThrow(RangeError);
   });
 
   it("forgets a thread", async () => {

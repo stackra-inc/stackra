@@ -35,7 +35,7 @@ export interface AssistantServerOptions {
   /** The agent the assistant runs. */
   readonly agent: AgentDefinition;
 
-  /** The runtime that runs it; build it over `OfferedToolDispatcher` so only allowed tools are offered. */
+  /** The runtime that runs it; build it over `OfferedToolDispatcherDriver` so only allowed tools are offered. */
   readonly runtime: AgentRuntime;
 
   /** Where conversations (threads) and their text live. */
