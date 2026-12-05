@@ -137,10 +137,14 @@ describe(PostgresQueueDriver, () => {
     const driver = new PostgresQueueDriver(reserved.database, config);
     await driver.reserve("delivery", NOON);
     await driver.reserve(undefined, NOON);
+    // a named queue in its namespace; with none named, any queue of the namespace (round 6)
     expect(reserved.statements.map((statement) => statement.params[0])).toEqual([
       "digest:delivery",
-      "digest:default",
+      "digest:",
     ]);
+    expect(reserved.statements[1]?.sql).toBe(
+      "select id, tenant_id from queue.reserve_job_in(?::varchar, ?::timestamptz)",
+    );
     const loaded = databaseWith([
       { ...ROW, queue: "digest:delivery", unique_key: "digest:messages.message.deliver@1:scp_1" },
     ]);
@@ -151,7 +155,11 @@ describe(PostgresQueueDriver, () => {
     await new PostgresQueueDriver(listed.database, config).deadLetters(undefined, 5);
     expect(listed.statements[0]?.sql).toContain("starts_with(queue, ?)");
     expect(listed.statements[0]?.params).toEqual(["digest:", 5]);
-    // without a namespace nothing changes
+    // without a namespace, a dead-letter list of no queue keeps to bare names
+    const bare = databaseWith([]);
+    await new PostgresQueueDriver(bare.database).deadLetters(undefined, 5);
+    expect(bare.statements[0]?.sql).toContain("strpos(queue, ':') = 0");
+    // and a push keeps the name as it is
     const plain = databaseWith([{ id: "job_a" }]);
     await new PostgresQueueDriver(plain.database).push(job);
     expect(plain.statements[0]?.params[1]).toBe("delivery");
@@ -231,7 +239,11 @@ describe(PostgresQueueDriver, () => {
       "select id, tenant_id from queue.reserve_job(?::varchar, ?::timestamptz)",
     );
     expect(named?.params).toEqual(["delivery", NOON]);
-    expect(any?.params).toEqual([null, NOON]);
+    // no queue named: only bare names, never a namespaced member's jobs (round 6)
+    expect(any?.sql).toBe(
+      "select id, tenant_id from queue.reserve_job_in(?::varchar, ?::timestamptz)",
+    );
+    expect(any?.params).toEqual(["", NOON]);
     expectBound(statements);
   });
 
@@ -278,9 +290,13 @@ describe(PostgresQueueDriver, () => {
     expect(statements[0]?.sql).toBe(
       "select id, tenant_id from queue.claim_dead_jobs(?::varchar, ?::varchar, ?::integer)",
     );
+    // no queue named: the dead letters of bare names only (round 6)
+    expect(statements[1]?.sql).toBe(
+      "select id, tenant_id from queue.claim_dead_jobs_in(?::varchar, ?::varchar, ?::integer)",
+    );
     expect(statements.map((statement) => statement.params)).toEqual([
       [null, "delivery", 10],
-      ["job_a", null, 1],
+      ["job_a", "", 1],
     ]);
     expectBound(statements);
   });
