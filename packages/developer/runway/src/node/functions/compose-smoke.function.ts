@@ -38,6 +38,9 @@ const HARDENED = [
   "no-new-privileges:true",
 ];
 
+/** What the runtime prints when a variable its config names is not set: the fail-closed refusal the smoke expects. */
+const MISSING_VARIABLE = /environment variable not found/;
+
 /** The placeholder every variable gets in the boot check: not a secret, and nothing can be reached with it. */
 const PLACEHOLDER = "smoke-placeholder-not-a-secret";
 
@@ -114,6 +117,13 @@ export async function composeSmoke(
         throw new RunwayComposeFailedError(
           "smoke",
           `the image ${id} started without its variables (${state || "no state"}); it must refuse to start`,
+        );
+      // It must stop for the missing variables, not for another reason (a missing module also exits 1).
+      const logs = await run("sh", ["-c", `docker logs ${closed} 2>&1`], {}).catch(() => "");
+      if (!MISSING_VARIABLE.test(logs))
+        throw new RunwayComposeFailedError(
+          "smoke",
+          `the image ${id} stopped without its variables, but not because they were missing (${state}):\n${logs.split("\n").slice(-10).join("\n")}`,
         );
       withoutVariables = "refused";
       log(`no-network smoke: without its variables the image refused to start (${state})`);
