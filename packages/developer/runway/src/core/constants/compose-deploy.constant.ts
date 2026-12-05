@@ -63,6 +63,12 @@ export const COMPOSE_DEPLOY = Object.freeze({
   appRole: "stackra_app",
   /** The database role the migrations run as: owns each database's tables. */
   migratorRole: "stackra_migrator",
+  /**
+   * The packages' system-access role (`SYSTEM_ACCESS_ROLE` of @stackra/database): `NOLOGIN`, `NOBYPASSRLS`, the owner
+   * of the system functions that claim due rows across tenants. The roles SQL makes it, since the migration role can
+   * make no role.
+   */
+  systemAccessRole: "stackra_system_access",
   /** The secret names Runway needs for the database, beside the ones the members declare. */
   databaseSecrets: Object.freeze({
     /** The Postgres superuser's password: only the `postgres` and `roles` services see it. */
