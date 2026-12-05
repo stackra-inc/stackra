@@ -282,10 +282,13 @@ describe("the Compose roles and the migrator on Postgres (R3b-M1)", () => {
       const none = await client.query(
         "select count(*)::int as n from queue.jobs where id = 'job_tenant_a'",
       );
-      await client.query("select set_config('app.tenant_id', 'ten_b', false)");
+      // another tenant, for one transaction only
+      await client.query("begin");
+      await client.query("select set_config('app.tenant_id', 'ten_b', true)");
       const other = await client.query(
         "select count(*)::int as n from queue.jobs where id = 'job_tenant_a'",
       );
+      await client.query("commit");
       const bypass = await client.query(
         "select rolbypassrls from pg_roles where rolname = current_user",
       );
