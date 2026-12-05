@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: `BUILD_FOLDER`, the names of the build folder (loop 1 step 10, STA-3273): `.stackra/build/<group>/` is the
  *          clean export one image is built from. It holds the same engine app the runtime folder holds
- *          (`planRuntimeFolder`), but no package links: a `package.json` that pins every production package exactly, so
- *          the image's own install makes real `node_modules` (the spike's finding: the dev folder links into the
- *          workspace store, which an image build would copy whole). Beside the app it holds the build facts
- *          (`stackra-build.json`) Runway reads and the migrator (`stackra-migrate.mjs`) Runway's one-off container runs.
+ *          (`planRuntimeFolder`), but no package links: a lockfile subset of the workspace's and a `package.json` of
+ *          the direct dependencies, so the image's frozen install makes real `node_modules` (the spike's finding: the
+ *          dev folder links into the workspace store, which an image build would copy whole). Beside the app it holds
+ *          the build facts (`stackra-build.json`) Runway reads and the migrator (`stackra-migrate.mjs`) Runway's
+ *          one-off container runs.
  * Boundary: constant strings only. Only the experimental exporter (`experimentalExportBuildFolder`) reads them, so no
  *           default gen run writes a build folder.
  * Runtime: isomorphic
@@ -21,6 +22,6 @@ export const BUILD_FOLDER = Object.freeze({
   facts: "stackra-build.json",
   /** The migrator inside one build folder: applies each database's migrations before the app starts. */
   migrator: "stackra-migrate.mjs",
-  /** The Postgres client the migrator uses, at an exact version, added to the packages when a database exists. */
-  migratorClient: Object.freeze({ name: "pg", version: "8.13.1" }),
+  /** The Postgres client the migrator uses, taken at its locked version when a database exists. */
+  migratorClient: Object.freeze({ name: "pg" }),
 });

@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `BuildFolderFacts`, the facts file of one build folder (`stackra-build.json`): what Runway needs to deploy the
  *          image built from it without reading its code. The group's services, each database with its migrations
- *          folder, each topic with its subscriptions, each cron, each secret name the code reads, and the command that
- *          runs the migrations.
+ *          folder, each topic with its subscriptions, each cron, each secret name the code reads, the command that
+ *          runs the migrations, the package manager of the frozen install, and whether the code starts the
+ *          in-process scheduler.
  * Boundary: type only; names and relative paths, never a value. Runway checks the file against its own schema
  *           (`BUILD_FACTS_SCHEMA` in `@stackra/runway`), so the two packages share the shape, not the code.
  * Runtime: isomorphic
@@ -21,6 +22,8 @@ export interface BuildFolderFacts {
   readonly group: string;
   /** The exact engine version the folder pins. */
   readonly engine: string;
+  /** The package manager the image's frozen install runs (`pnpm@12.16.1`, the root package.json's). */
+  readonly packageManager: string;
   /** Every service the image hosts, sorted. */
   readonly services: readonly string[];
   /** Every database, sorted by name. */
@@ -33,4 +36,6 @@ export interface BuildFolderFacts {
   readonly secrets: readonly string[];
   /** The command, run in the image's app folder, that applies the migrations; absent with no database. */
   readonly migrate?: readonly string[];
+  /** `in-process` when the engine files start the in-process scheduler (`startInProcessScheduler`); absent otherwise. */
+  readonly scheduler?: "in-process";
 }
