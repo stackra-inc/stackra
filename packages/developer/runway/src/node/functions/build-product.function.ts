@@ -27,6 +27,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
+import { brandSourcesFingerprint } from "@stackra/brand-kit";
+
 import { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant";
 import { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
@@ -345,6 +347,8 @@ export async function buildProduct(request: ProductBuildRequest): Promise<Produc
   const build: ProductBuild = {
     product: root.product?.key ?? root.project,
     sha,
+    // Which brand sources this build was made from, so a store submission can refuse one made from other sources.
+    brand: await brandSourcesFingerprint(repository),
     version,
     dryRun: request.dryRun === true,
     surfaces,

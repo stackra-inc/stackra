@@ -4,8 +4,9 @@
  *          folder every run writes under, the asset manifest's file name, and the `BrandOutput` codes each kind of run
  *          builds (a web surface, a mobile app, a scope's white-label app).
  * Boundary: data only; `runBrandStep` and `committedBrandOutputs` read it, a request overrides the command. Output codes
- *           are @stackra/brand-kit's `BrandOutput` values as strings (runway takes no dependency on the kit; it runs
- *           its binary), so the kit's own argument parser refuses an unknown code. `manifestFile` matches the kit's
+ *           are @stackra/brand-kit's `BrandOutput` values as strings (the brand step runs the kit's binary rather than
+ *           importing it; Runway imports the kit only for the release gate, `brandReleaseIssues`), so the kit's own
+ *           argument parser refuses an unknown code. `manifestFile` matches the kit's
  *           `BRAND_DEFAULTS.manifestFile`.
  * Runtime: node
  * Governing contract: ADR 0441 (as amended: D17, the brand kit runs in CI as a Runway step, outputs never committed);

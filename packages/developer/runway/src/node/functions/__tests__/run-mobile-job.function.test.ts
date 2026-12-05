@@ -7,13 +7,15 @@
  *          does not offer and a variant of an app without white-label are refused; with `line`, the job checks the
  *          template line out from a local source, commits the written config and builds that commit, all through a
  *          dry-run runner; and a production build of an app whose brand sources are still the Stackra placeholders is
- *          refused before any command runs (the app asset kit's gate), while a staging build of it goes ahead.
+ *          refused before any command runs (the app asset kit's gate), while a staging build of it goes ahead; and so is
+ *          one whose Expo config still names a Stackra icon, even when the mark in assets/brand/ is the app's own.
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement); ADR 0441 (as
  *                     amended: the app asset kit, decision D6).
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -24,6 +26,7 @@ import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { dryRunCommand } from "#node/functions/dry-run-command.function";
 import { runMobileJob } from "#node/functions/run-mobile-job.function";
 import { writeBrandSources } from "#node/functions/__tests__/fixtures/brand-sources.fixture";
+import { writeOwnBrand } from "#node/functions/__tests__/fixtures/own-brand.fixture";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { MobileJobRequest } from "#node/types/mobile-job-request.type";
 import type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
@@ -104,6 +107,8 @@ beforeEach(() => {
   templateDir = join(repository, ".stackra", "mobile");
   mkdirSync(templateDir, { recursive: true });
   writeRoot(APP);
+  // The app's own brand sources: a production build refuses a product without brand.yaml (the asset kit's gate).
+  writeOwnBrand(repository);
   writeFileSync(
     join(templateDir, "app.json"),
     JSON.stringify({
@@ -324,9 +329,24 @@ describe("runMobileJob", () => {
   it("refuses a production build while a required mobile slot is a Stackra placeholder", async () => {
     // The sources decide (the placeholders a created app ships), not a local manifest.
     writeBrandSources(repository, ["repository", "email"]);
-    expect(await issuePaths(runMobileJob(request()))).toContain("assets/brand/mark.svg + colors");
+    expect(await issuePaths(runMobileJob(request()))).toContain("assets/brand/mark.svg");
     expect(calls).toEqual([]);
     await runMobileJob(request({ environment: "staging" }));
     expect(calls.some((call) => call.startsWith("eas build"))).toBe(true);
+  });
+
+  it("refuses a production build whose Expo config still names a Stackra icon, even with an own mark", async () => {
+    copyFileSync(
+      createRequire(import.meta.url).resolve("@stackra/brand-kit/placeholders/mark.mono.png"),
+      join(templateDir, "icon.png"),
+    );
+    const appJson = JSON.parse(readFileSync(join(templateDir, "app.json"), "utf8"));
+    writeFileSync(
+      join(templateDir, "app.json"),
+      JSON.stringify({ expo: { ...appJson.expo, icon: "./icon.png" } }),
+    );
+    await expect(runMobileJob(request())).rejects.toThrow(RunwayInvalidError);
+    expect(calls.some((call) => call.startsWith("eas build"))).toBe(false);
+    await runMobileJob(request({ environment: "staging" }));
   });
 });

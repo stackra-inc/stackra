@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import { writeOwnBrand } from "#node/functions/__tests__/fixtures/own-brand.fixture";
 import { buildProduct } from "#node/functions/build-product.function";
 import { deployProduct } from "#node/functions/deploy-product.function";
 import { dryRunCommand } from "#node/functions/dry-run-command.function";
@@ -217,6 +218,7 @@ describe("buildProduct", () => {
   });
 
   it("builds a Stackra line's console from the installed line and gen's entry, with no packages", async () => {
+    writeOwnBrand(product);
     // A created app (ADR 0515): one surface on stackra/console@0, the line installed, gen's bundle entry written.
     put(
       join(product, "runway.yaml"),
@@ -249,6 +251,7 @@ describe("buildProduct", () => {
   });
 
   it("refuses a Stackra line's surface before gen has written its entry", async () => {
+    writeOwnBrand(product);
     put(
       join(product, "runway.yaml"),
       "version: 3\nproject: acme\nsurfaces:\n  console:\n    shell: stackra/console@0\nenvironments: {}\n",

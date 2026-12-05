@@ -3,13 +3,16 @@
  * Purpose: `writeLines(dir)` and `writeProduct(dir, runway, packages)`, the product build tests' fixtures: a local
  *          checkout of three generic lines (`os/console@3`, `os/landing@1`, `os/mobile@3` as `@example/os-*`, with a
  *          built shell's `dist/shell.json` and import map, and a mobile template's `app.json`, capability catalogue and
- *          product module), and a product repository (its root runway, landing seed and packages with their entries).
+ *          product module), and a product repository (its root runway, landing seed, packages with their entries, and
+ *          its own brand sources, which the app asset kit's production gate needs).
  * Boundary: test only; writes under the folder it is given.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0481.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+import { writeOwnBrand } from "#node/functions/__tests__/fixtures/own-brand.fixture";
 
 /** Writes `value` (JSON unless a string) at `file`, making its folder. */
 export function put(file: string, value: unknown): void {
@@ -88,6 +91,8 @@ export function writeProduct(
 ): void {
   put(join(dir, "runway.yaml"), runway);
   put(join(dir, "assets/landing/index.json"), { block: "example.hero", props: { title: "Hi" } });
+  // The app's own brand sources: a production build refuses a product without brand.yaml (the app asset kit's gate).
+  writeOwnBrand(dir);
   for (const [index, [name, entries]] of Object.entries(packages).entries()) {
     // Each surface key is an export: a portal (a console preset) loads `./portal`.
     const folder = join(dir, "packages", "application", `p${index}`);

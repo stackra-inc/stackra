@@ -222,6 +222,12 @@ export async function runMobileJob(request: MobileJobRequest): Promise<MobileJob
     join(templateDir, "app.json"),
     `${JSON.stringify({ ...appJson, expo: config }, null, 2)}\n`,
   );
+  // The build ships the images this Expo config names, not the kit's yet: a production build refuses a Stackra
+  // placeholder among them (ADR 0441 as amended, decision D6), before anything is installed or built.
+  if (request.environment === RunwayEnvironment.Production) {
+    const icons = await brandReleaseIssues(repository, ["mobile"], { expoDirs: [templateDir] });
+    if (icons.length > 0) throw new RunwayInvalidError("app.json", icons);
+  }
   writeFileSync(
     join(templateDir, "eas.json"),
     `${JSON.stringify(

@@ -4,14 +4,15 @@
  *          build goes through the `eas` driver's submit, and an Android build is held back while Play has no release
  *          (the first upload is by hand) while iOS still submits; and a build whose brand sources are still the Stackra
  *          placeholders is never submitted, whatever the environment (a staging build deployed to the stores is the
- *          case the app asset kit's gate must close).
+ *          case the app asset kit's gate must close), nor one whose brand.yaml was deleted; and a production submission
+ *          takes only a build made from this checkout's brand sources (`build.brand`).
  * Boundary: test only; a temporary product repository with a build manifest, a fake command runner and the memory
  *           Play driver, so nothing reaches EAS or a store.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0482 (decision 8); spec sta-1623; ADR 0441 (as amended: the app
  *                     asset kit, decision D6).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -21,6 +22,8 @@ import { PRODUCT_BUILD_SETTINGS } from "#node/constants/product-build-settings.c
 import { MemoryPlayConsoleDriver } from "#node/drivers/memory-play-console.driver";
 import { deployProduct } from "#node/functions/deploy-product.function";
 import { writeBrandSources } from "#node/functions/__tests__/fixtures/brand-sources.fixture";
+import { writeOwnBrand } from "#node/functions/__tests__/fixtures/own-brand.fixture";
+import { brandSourcesFingerprint } from "@stackra/brand-kit";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import type { CommandRunner } from "#node/types/command-runner.type";
 import type { MobileStoreAccount } from "#node/types/mobile-store-account.type";
@@ -61,6 +64,8 @@ beforeEach(() => {
       },
     }),
   );
+  // The app's own brand sources: every store submission runs the app asset kit's gate.
+  writeOwnBrand(repository);
   const manifest = join(repository, PRODUCT_BUILD_SETTINGS.manifest);
   mkdirSync(dirname(manifest), { recursive: true });
   writeFileSync(
@@ -154,5 +159,46 @@ describe("deployProduct mobile only", () => {
         }),
       ).rejects.toThrow(RunwayInvalidError);
     expect(calls.filter((call) => call.startsWith("eas submit"))).toEqual([]);
+  });
+
+  it("submits to production only a build made from this checkout's brand sources", async () => {
+    const play = new MemoryPlayConsoleDriver();
+    play.apps.set(PACKAGE, { hasRelease: true });
+    const deploy = () =>
+      deployProduct({
+        repository,
+        environment: "production",
+        assets: { bucket: "", origin: "" },
+        served: [],
+        stores: { staff: STORES },
+        mobileOnly: true,
+        approved: true,
+        play,
+        run,
+      });
+    // The fixture's build.json records no brand fingerprint: a build from before, or from other sources.
+    await expect(deploy()).rejects.toThrow(RunwayInvalidError);
+    const file = join(repository, PRODUCT_BUILD_SETTINGS.manifest);
+    const build = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(
+      file,
+      JSON.stringify({ ...build, brand: await brandSourcesFingerprint(repository) }),
+    );
+    expect((await deploy()).submitted).toEqual({ staff: ["build-ios", "build-android"] });
+  });
+
+  it("refuses a store submission when brand.yaml was deleted", async () => {
+    rmSync(join(repository, "assets/brand/brand.yaml"));
+    await expect(
+      deployProduct({
+        repository,
+        environment: "staging",
+        assets: { bucket: "", origin: "" },
+        served: [],
+        stores: { staff: STORES },
+        mobileOnly: true,
+        run,
+      }),
+    ).rejects.toThrow(/run stackra assets list/);
   });
 });

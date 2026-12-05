@@ -11,8 +11,10 @@
  *          Play has no release yet (the first upload is by hand).
  *          A dry run records every upload, KV write and submission instead of making it.
  *          Before anything leaves, the app asset kit's gate runs from the sources in `assets/brand/`
- *          (`brandReleaseIssues`): any store submission refuses a Stackra placeholder in a required mobile slot, and a
- *          production publish of web surfaces one in a required web slot (ADR 0441 as amended, decision D6).
+ *          (`brandReleaseIssues`): any store submission refuses a Stackra placeholder in a required mobile slot or in an
+ *          image the built app's Expo config names, a production submission refuses a build made from other brand
+ *          sources (`build.brand`), and a production publish of web surfaces refuses one in a required web slot (ADR
+ *          0441 as amended, decision D6). A missing `brand.yaml` is refused too, since the product ships those slots.
  * Boundary: reads `dist/product/build.json` (from `buildProduct`), so a deploy ships exactly what was built. Writes
  *           through the KV writer and runs `wrangler` and `eas` only. Importing the landing seeds into experience is
  *           not wired yet (no import endpoint): the documents are listed for that step. Store accounts are checked
@@ -24,6 +26,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+import { brandSourcesFingerprint } from "@stackra/brand-kit";
 import { buildConfig } from "@stackra/config";
 
 import { RunwayConfig } from "#config/runway.config";
@@ -90,9 +93,29 @@ export async function deployProduct(request: ProductDeployRequest): Promise<Prod
   // The app asset kit's gate (ADR 0441 as amended, decision D6), decided from the sources in assets/brand/: every store
   // submission is store-bound whatever the environment, so it checks the mobile slots; a production publish of web
   // surfaces checks the web slots. Both run before anything is uploaded or submitted.
+  // The mobile check also hashes the images each built app's Expo config names (what EAS really shipped), and a
+  // production submission refuses a build made from other brand sources than the checkout's.
+  const fingerprint = await brandSourcesFingerprint(repository);
   const brand = [
-    ...(apps.length > 0 ? await brandReleaseIssues(repository, ["mobile"]) : []),
-    ...(request.environment === RunwayEnvironment.Production && request.mobileOnly !== true
+    ...(apps.length > 0
+      ? await brandReleaseIssues(repository, ["mobile"], {
+          expoDirs: apps.map((app) => join(repository, build.mobile[app]?.dir ?? "")),
+        })
+      : []),
+    ...(apps.length > 0 &&
+    request.environment === RunwayEnvironment.Production &&
+    build.brand !== fingerprint
+      ? [
+          {
+            path: PRODUCT_BUILD_SETTINGS.manifest,
+            message:
+              "This build was made from other brand sources than this checkout's: run stackra build --product again before a production submission",
+          },
+        ]
+      : []),
+    ...(request.environment === RunwayEnvironment.Production &&
+    request.mobileOnly !== true &&
+    Object.keys(build.surfaces).length > 0
       ? await brandReleaseIssues(repository, ["web"])
       : []),
   ];

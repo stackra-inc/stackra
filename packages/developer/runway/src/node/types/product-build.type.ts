@@ -20,6 +20,9 @@ export type ProductBuild = {
   readonly product: string;
   /** The commit built. */
   readonly sha: string;
+  /** The fingerprint of the brand sources the build was made from (`brandSourcesFingerprint`, `none` without
+   *  `brand.yaml`); a production store submission refuses a build made from other sources. Absent before 0.34.0. */
+  readonly brand?: string;
   /** The bundle version: every surface bundle's folder. */
   readonly version: string;
   /** Whether the EAS builds were recorded, not started. */
