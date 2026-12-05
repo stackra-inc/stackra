@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `ASSISTANT_SERVER_LIMITS`, the assistant server's own hard bounds: the largest inbound frame it reads, how
- *          many `clientId`s per thread it remembers to drop a repeated send, and how often it writes an SSE comment to
- *          keep a stream open.
+ *          many `clientId`s per thread it remembers to drop a repeated send, how often it writes an SSE comment to
+ *          keep a stream open, and how many uploads a person may make a minute when no `RateLimitStore` is bound.
  * Boundary: data only. The per-person and per-scope rates, the step and ask limits and the approval lifetime are the
  *           effective configuration's (`limits.rate`, `models.maxSteps`, `tools.askUser`, `tools.approvals`), not
  *           these.
@@ -20,4 +20,6 @@ export const ASSISTANT_SERVER_LIMITS = Object.freeze({
   threads: 1000,
   /** How often an SSE stream gets a comment line, in milliseconds. */
   sseHeartbeatMs: 15_000,
+  /** How many uploads one person may make a minute in this process when no `RateLimitStore` is bound. */
+  uploadsPerMinute: 20,
 });

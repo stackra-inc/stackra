@@ -254,6 +254,8 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
   const asked = new Map<string, Set<string>>();
   const handles = new Map<string, RecordHandles>();
   const knownIds = new Map<string, Set<string>>();
+  /** Each person's recent upload times (epoch milliseconds), for the in-process limit when no store is bound. */
+  const uploads = new Map<string, number[]>();
   const streams = new Map<
     string,
     {
@@ -306,6 +308,20 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       );
       if (!taken.allowed) return false;
     }
+    return true;
+  };
+
+  /** True when the person has an upload left in this minute (`uploadsPerMinute`); counts this one when so. */
+  const uploadAllowed = (person: string): boolean => {
+    const now = clock.now().getTime();
+    const recent = touch(uploads, person, () => [] as number[], cap).filter(
+      (at) => now - at < 60_000,
+    );
+    if (recent.length >= ASSISTANT_SERVER_LIMITS.uploadsPerMinute) {
+      uploads.set(person, recent);
+      return false;
+    }
+    uploads.set(person, [...recent, now]);
     return true;
   };
 
@@ -1058,8 +1074,11 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
     async upload(caller, file, current) {
       const conf = confOf(caller);
       if (options.files === undefined || !conf.enabled) return { ok: false, reason: "disabled" };
-      // An upload is a write: it takes from the same buckets as a message.
+      // An upload is a write: it takes from the same buckets as a message. With no bucket store bound, a process-local
+      // window still caps each person's uploads, so files never pile up unbounded.
       if (!(await allowed(caller))) return { ok: false, reason: "rate_limited" };
+      if (options.rateLimits === undefined && !uploadAllowed(humanOf(caller.actor).id))
+        return { ok: false, reason: "rate_limited" };
       const accepted = await acceptAttachment(file, {
         rules: conf.public.attachments,
         files: options.files,

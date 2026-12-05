@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: tests of the assistant server's attachment path: `upload` checks and keeps a file in the bound `FileStore`
  *          for the caller's person and scope (`acceptAttachment`), refuses a disguised file, an office file with no
- *          converter, and everything when no store is bound; a `send` naming the uploaded file reaches the model as a
+ *          converter, and everything when no store is bound, and caps a person's uploads a minute when no rate-limit
+ *          store is bound; a `send` naming the uploaded file reaches the model as a
  *          `store:` link that the history shown back drops; a `send` naming another person's file, a made-up key, the
  *          person's file from another scope, more of their own files than `maxFiles` or images than `maxImages` is
  *          refused before any model call; files are counted and described as stored, not as labelled (a PNG labelled
@@ -17,6 +18,7 @@
 import { describe, expect, it } from "@stackra/testing";
 
 import { MemoryFileStoreDriver } from "#core/drivers/memory-file-store.driver";
+import { ASSISTANT_SERVER_LIMITS } from "#server/constants/assistant-server-limits.constant";
 import { attachmentsLine } from "#server/functions/attachments-line.function";
 import { neutralTurnText } from "#server/functions/neutral-turn-text.function";
 import { withoutTurnLines } from "#server/functions/without-turn-lines.function";
@@ -76,6 +78,23 @@ describe("AssistantServer.upload", () => {
     );
     expect(disguised).toEqual({ ok: false, reason: "content_mismatch" });
     expect(files.size).toBe(1);
+  });
+
+  it("caps each person's uploads a minute in process when no rate-limit store is bound", async () => {
+    const { server, clock } = await serverOf([], {
+      files: new MemoryFileStoreDriver(),
+      rateLimits: undefined,
+    });
+    const file = { name: "a.png", mediaType: "image/png", bytes: png() };
+    for (let index = 0; index < ASSISTANT_SERVER_LIMITS.uploadsPerMinute; index += 1)
+      expect((await server.upload({ actor: HUMAN }, file)).ok).toBe(true);
+    expect(await server.upload({ actor: HUMAN }, file)).toEqual({
+      ok: false,
+      reason: "rate_limited",
+    });
+    expect((await server.upload({ actor: OTHER }, file)).ok).toBe(true);
+    clock.at = new Date(clock.at.getTime() + 60_000);
+    expect((await server.upload({ actor: HUMAN }, file)).ok).toBe(true);
   });
 
   it("answers disabled with no store bound, and refuses an office file with no converter", async () => {

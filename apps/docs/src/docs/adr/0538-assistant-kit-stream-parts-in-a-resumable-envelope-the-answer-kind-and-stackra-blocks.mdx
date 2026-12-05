@@ -449,7 +449,7 @@ Recorded under the owner's order of 2026-12-04, when the server and gateways lin
 - **Attachments through the server (decision 28).** `createAssistantServer` takes the product's `files`
   (`FileStore`) and `converter` (`OfficeConverter`). `AssistantServer.upload` runs `acceptAttachment` for the verified
   caller: the effective attachment rules, the caller's scope (`platform` for a platform caller) and person, rate
-  limited like a write; with no store it answers `disabled`, and with no converter an office file is
+  limited like a write (with no `RateLimitStore` bound, a process-local cap of `uploadsPerMinute` per person); with no store it answers `disabled`, and with no converter an office file is
   `conversion_failed`. A `send` may name only files the store holds for its sender in its scope; the server reads
   each file's name, checked media type and size back from the store (`FileStore.describe`, never the client's
   reference), re-checks its kind against the effective rules, and counts `maxFiles` and `maxImages` from that; anything
