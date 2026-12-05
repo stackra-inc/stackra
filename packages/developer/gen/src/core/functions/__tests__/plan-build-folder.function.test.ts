@@ -9,7 +9,7 @@
  *          refusal (a bad group or package manager, no lockfile, the engine locked at another version, a
  *          subscription to an unknown topic, a name declared twice) stops the plan. The facts scan finds a
  *          subscription's topic in its own file first and through its relative import next, so two services' same-named
- *          queue bindings never cross.
+ *          queue bindings never cross, and two services declaring one route are refused.
  * Boundary: test only; pure, in-memory members.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (gen is Runway's build step); loop 1 plan, step 10.
@@ -201,6 +201,14 @@ function queues(service: string): { path: string; content: string } {
   };
 }
 
+/** A service's route file, as gen writes it: the probe and a package route with a parameter. */
+function api(service: string): { path: string; content: string } {
+  return {
+    path: `services/${service}/api.ts`,
+    content: `export const probe = api.raw(\n  { method: "GET", path: "/healthz", expose: true, auth: false },\n);\nexport const hold = api.raw(\n  { method: "PUT", path: "/app/holds/:${service}Id/release", expose: true },\n);\n`,
+  };
+}
+
 describe("scanBuildFacts", () => {
   it("keeps two services' same-named queue bindings apart and follows an imported topic", () => {
     const { facts, errors } = scanBuildFacts(
@@ -225,6 +233,14 @@ describe("scanBuildFacts", () => {
       { name: "billing-event-paid", subscriptions: ["digest-paid"] },
       { name: "billing-queue-default", subscriptions: ["billing-queue-default"] },
       { name: "digest-queue-default", subscriptions: ["digest-queue-default"] },
+    ]);
+  });
+
+  it("refuses two services that declare one route, as the engine would at start", () => {
+    const { errors } = scanBuildFacts([api("billing"), api("digest")], "app", "1.58.10");
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["build_route_taken", "GET /healthz"],
+      ["build_route_taken", "PUT /app/holds/:digestId/release"],
     ]);
   });
 });
