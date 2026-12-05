@@ -8,7 +8,7 @@
  * Governing contract: ADR 0538 (decision 28: `HandoffTarget`); ADR 0100 (decision 9).
  */
 
-/** One hand-off. */
+/** One hand-off of a thread to a human. */
 export interface HandoffRequest {
   /** The thread (conversation) handed over. */
   readonly threadId: string;
