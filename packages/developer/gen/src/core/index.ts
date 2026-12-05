@@ -21,6 +21,7 @@
  *                     stackra-389); ADR 0490 (`clientToolsOf`, `emitClientTools`, STA-1631).
  */
 export { DocsConfig } from "#core/bases/docs-config.base";
+export { BUILD_MIGRATOR_SOURCE } from "#core/constants/build-migrator-source.constant";
 export { CLIENTS_SPECIFIER } from "#core/constants/clients-specifier.constant";
 export { DOCS_APP_SOURCE } from "#core/constants/docs-app-source.constant";
 export { DOCS_CONFIG_FILE } from "#core/constants/docs-config-file.constant";
@@ -118,6 +119,7 @@ export { emitI18n } from "#core/functions/emit-i18n.function";
 export { emitQueues } from "#core/functions/emit-queues.function";
 export { emitMigrationSafety } from "#core/functions/emit-migration-safety.function";
 export { emitMigrations } from "#core/functions/emit-migrations.function";
+export { encoreMigrationSql } from "#core/functions/encore-migration-sql.function";
 export { checkMigrationLock } from "#core/functions/check-migration-lock.function";
 export { emitMemberModule } from "#core/functions/emit-member-module.function";
 export { emitPackageEntries } from "#core/functions/emit-package-entries.function";
