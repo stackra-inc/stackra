@@ -10,6 +10,8 @@
  *            and refused when no member resolves it;
  *          - a local tarball package is carried to `tarballs/`, every reference to it relocated, and its catalog
  *            reference read through its override when checking for staleness, as pnpm records it;
+ *          - an npm alias, direct or reached, is followed to its target's own entry, and a direct one is declared
+ *            with its `npm:` specifier;
  *          - each refusal returns no document: no lockfile, a member missing from it, a `package.json` that differs
  *            from its importer (a stale lockfile), a project package, two locked versions of one package, a missing
  *            snapshot, a package with no integrity hash, a patch with no file named.
@@ -156,6 +158,41 @@ describe("planBuildLockfile", () => {
       "@stackra/app": "file:tarballs/stackra-app-0.33.1.tgz",
       "@stackra/unused": "file:tarballs/stackra-unused-0.33.1.tgz",
     });
+  });
+
+  it("follows an npm alias, direct or reached, to its target's own entry", () => {
+    const lockfile = {
+      lockfileVersion: "9.0",
+      importers: {
+        "services/example": {
+          dependencies: {
+            ts6: { specifier: "npm:typescript@6.0.3", version: "typescript@6.0.3" },
+            tool: { specifier: "1.0.0", version: "1.0.0" },
+          },
+        },
+      },
+      packages: {
+        "typescript@6.0.3": { resolution: { integrity: "sha512-test-typescript" } },
+        "tool@1.0.0": { resolution: { integrity: "sha512-test-tool" } },
+      },
+      snapshots: {
+        "typescript@6.0.3": {},
+        "tool@1.0.0": { dependencies: { typescript6: "typescript@6.0.3" } },
+      },
+    };
+    const lock = planBuildLockfile({
+      lockfile,
+      members: [
+        {
+          root: "services/example",
+          dependencies: { ts6: "npm:typescript@6.0.3", tool: "1.0.0" },
+        },
+      ],
+    });
+    expect(lock.errors).toEqual([]);
+    expect(lock.dependencies).toEqual({ tool: "1.0.0", ts6: "npm:typescript@6.0.3" });
+    const document = lock.document as Record<string, Record<string, unknown>>;
+    expect(Object.keys(document["packages"] ?? {})).toEqual(["tool@1.0.0", "typescript@6.0.3"]);
   });
 
   it("refuses a stale lockfile: a package.json that differs from its importer", () => {
