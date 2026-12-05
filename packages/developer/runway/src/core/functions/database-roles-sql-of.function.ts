@@ -10,9 +10,10 @@
  *            privileges, and can change no table;
  *          - `PUBLIC` loses every right on each database and its `public` schema;
  *          - the packages' system-access role (`stackra_system_access`, `NOLOGIN`, `NOBYPASSRLS`) exists, and the
- *            migration role may act as it without inheriting it (Postgres 16 `WITH INHERIT FALSE, SET TRUE`; a plain
- *            grant on 15), because the package migrations make it the owner of their cross-tenant system functions
- *            (`ALTER FUNCTION ... OWNER TO`), which only a member may do (found by the real two-service app, STA-3273);
+ *            migration role may act as it and grant it without inheriting it (Postgres 16 `WITH ADMIN TRUE, INHERIT
+ *            FALSE, SET TRUE`; `WITH ADMIN OPTION` on 15), because the package migrations grant it to themselves for a
+ *            moment and make it the owner of their cross-tenant system functions (`ALTER FUNCTION ... OWNER TO`),
+ *            which only a member may do (found by the real two-service app, STA-3273);
  *          - on Postgres 16 and later the migration role also has `CREATEROLE`: those migrations run `CREATE ROLE` for
  *            the system-access role (their own guard catches the duplicate), and Postgres checks the right before the
  *            duplicate. From 16, `CREATEROLE` cannot make a superuser, a replication or an RLS-bypassing role, nor
@@ -89,10 +90,10 @@ export function databaseRolesSqlOf(databases: readonly string[]): string {
     "-- The app role: reads and writes rows; changes no table.",
     ...roleStatements(COMPOSE_DEPLOY.appRole, "app_password"),
     "-- The packages' system-access role: no login, no RLS bypass; owns the cross-tenant system functions the package",
-    "-- migrations make. The migration role may become it (to hand it those functions) but does not inherit it.",
+    "-- migrations make. The migration role may grant and become it (to hand it those functions), not inherit it.",
     `SELECT 'CREATE ROLE "${COMPOSE_DEPLOY.systemAccessRole}" NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${COMPOSE_DEPLOY.systemAccessRole}')\\gexec`,
     `ALTER ROLE "${COMPOSE_DEPLOY.systemAccessRole}" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;`,
-    `SELECT CASE WHEN current_setting('server_version_num')::int >= 160000 THEN 'GRANT "${COMPOSE_DEPLOY.systemAccessRole}" TO "${COMPOSE_DEPLOY.migratorRole}" WITH INHERIT FALSE, SET TRUE' ELSE 'GRANT "${COMPOSE_DEPLOY.systemAccessRole}" TO "${COMPOSE_DEPLOY.migratorRole}"' END\\gexec`,
+    `SELECT CASE WHEN current_setting('server_version_num')::int >= 160000 THEN 'GRANT "${COMPOSE_DEPLOY.systemAccessRole}" TO "${COMPOSE_DEPLOY.migratorRole}" WITH ADMIN TRUE, INHERIT FALSE, SET TRUE' ELSE 'GRANT "${COMPOSE_DEPLOY.systemAccessRole}" TO "${COMPOSE_DEPLOY.migratorRole}" WITH ADMIN OPTION' END\\gexec`,
     "-- The package migrations' own CREATE ROLE needs CREATEROLE even for an existing role; from Postgres 16 it cannot",
     "-- raise any role above the migration role's own rights.",
     `SELECT 'ALTER ROLE "${COMPOSE_DEPLOY.migratorRole}" WITH CREATEROLE' WHERE current_setting('server_version_num')::int >= 160000\\gexec`,

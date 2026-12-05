@@ -22,10 +22,10 @@ ALTER ROLE "stackra_migrator" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOR
 SELECT 'CREATE ROLE "stackra_app"' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_app')\gexec
 ALTER ROLE "stackra_app" WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
 -- The packages' system-access role: no login, no RLS bypass; owns the cross-tenant system functions the package
--- migrations make. The migration role may become it (to hand it those functions) but does not inherit it.
+-- migrations make. The migration role may grant and become it (to hand it those functions), not inherit it.
 SELECT 'CREATE ROLE "stackra_system_access" NOLOGIN NOBYPASSRLS' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'stackra_system_access')\gexec
 ALTER ROLE "stackra_system_access" WITH NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-SELECT CASE WHEN current_setting('server_version_num')::int >= 160000 THEN 'GRANT "stackra_system_access" TO "stackra_migrator" WITH INHERIT FALSE, SET TRUE' ELSE 'GRANT "stackra_system_access" TO "stackra_migrator"' END\gexec
+SELECT CASE WHEN current_setting('server_version_num')::int >= 160000 THEN 'GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN TRUE, INHERIT FALSE, SET TRUE' ELSE 'GRANT "stackra_system_access" TO "stackra_migrator" WITH ADMIN OPTION' END\gexec
 -- The package migrations' own CREATE ROLE needs CREATEROLE even for an existing role; from Postgres 16 it cannot
 -- raise any role above the migration role's own rights.
 SELECT 'ALTER ROLE "stackra_migrator" WITH CREATEROLE' WHERE current_setting('server_version_num')::int >= 160000\gexec
