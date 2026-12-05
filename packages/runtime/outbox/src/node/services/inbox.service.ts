@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `InboxService`, the consumer side of an integration event: it rebuilds the event from its envelope, claims
  *          the event id and, only on the first claim, hands the event to the in-process bus and drains it, all in one
- *          transaction in the event's scope, so a redelivered event runs its listeners once.
+ *          transaction in the event's scope, so a redelivered event runs its listeners once. In a process that hosts the
+ *          producer and a consumer, the consumer's mirror class (`EVENT_NAMES.mirrors`) is rebuilt and delivered as
+ *          well, so the consumer's listeners hear it (STA-3273).
  * Boundary: a platform service over the `InboxDriver` port, @stackra/events' `EventBus`, the `Database` and the
  *           `Clock`. Another version of a known event is read through @stackra/versioning (stackra-403): an older one is
  *           lifted by its `Change.up` (`upgrade`) to the class this process has; a newer one is left unclaimed, since
@@ -28,6 +30,7 @@ import type { AnyClass } from "@stackra/container";
 import { ActorKind, Logger } from "@stackra/contracts";
 import type { Actor, Clock } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
+import { EVENT_NAMES } from "@stackra/events";
 import type { Event, EventBus, Listener, ListenerContext } from "@stackra/events";
 import { upgrade } from "@stackra/versioning";
 
@@ -135,6 +138,16 @@ export class InboxService extends Service {
         wire.version === wire.current
           ? wire.type.create(envelope.data as never)
           : upgrade(wire.type, envelope.data, wire.version);
+    // One process hosting the producer and this consumer: the consumer's listeners are on its generated mirror class,
+    // which shares the wire name, so the mirror's event is delivered too (STA-3273). A current version only.
+    const mirrored =
+      wire !== undefined && wire.version === wire.current
+        ? (EVENT_NAMES.mirrors.get(envelope.type) ?? []).map((type) =>
+            (type as unknown as { create: (values: never) => Event }).create(
+              envelope.data as never,
+            ),
+          )
+        : [];
     const meta = { ...envelope.meta, id: envelope.id, occurredAt: new Date(envelope.occurredAt) };
     const receive = async () => {
       if (!(await this.driver.claim(envelope.id, this.clock.now()))) return false;
@@ -149,6 +162,7 @@ export class InboxService extends Service {
       for (const relay of this.relays) await relay.handle(envelope as never, context);
       if (event !== undefined) {
         this.bus.deliver(event, meta);
+        for (const mirror of mirrored) this.bus.deliver(mirror, meta);
         await this.bus.drain();
       }
       return true;
