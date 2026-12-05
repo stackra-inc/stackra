@@ -317,44 +317,54 @@ its independent review. It settles what decisions 25 to 28 left open and correct
   the device only and no `cloud` in the order. The client only applies it (`pickDictation`). When such a person's
   device has no on-device engine, `useDictation` returns `refusal: "device_only"` and the composer says why; the
   microphone stays hidden and nothing falls back to the cloud.
-- **Enforced in the one metered path (decision 26).** `SpeechSession` requires `facts` (minor, region, zero retention),
-  built on the server from identity and the minors mode. `SpeechService` refuses a minor's session with
-  `CloudSpeechRefusedError` before resolving any provider, so nothing is sent or metered; zero retention keeps providers
-  with `retainsAudio` false, and a region keeps providers that declare it (`Speech.servedRegion`). No separate wrapper
-  sits beside the service.
+- **Enforced in the one metered path (decision 26).** `SpeechService` builds each session's facts itself, from the
+  host's `SpeechPolicySource` port (identity's minor answer for the verified `VoiceUsage.actor`, the minors mode, the
+  residency region and the retention rule). Sessions carry no facts, and `SpeechFacts` is a branded type only the
+  service makes, so no host or client can state that a child is an adult. The service refuses a minor's session, and
+  a session with no residency region, with `CloudSpeechRefusedError` before resolving any provider (nothing is sent or
+  metered); zero retention keeps providers with `retainsAudio` false; the region keeps providers that declare it
+  (`Speech.servedRegion`); a declared format outside speech's is refused. Its connection is private, and every request
+  a driver gets carries a minted grant that the kit's drivers require (`assertSpeechGrant`), so a driver loaded from
+  the `ConnectionStore` refuses. Only tests and the bake-off script (a test-only path) mint a grant, from `./testing`.
 - **Device adapters (decision 25).** The web adapter runs Web Speech only with `processLocally`, only for the language
-  checked as installed, and refuses a browser that drops the property; it never uses the browser's own cloud
-  recognition. The catalogue has no speech module and ADR 0478 allows no hand-written native code, so the phone adapter
-  takes the app's recogniser by shape, requires the locale in its installed on-device locales, and starts only with
-  `requiresOnDeviceRecognition`. The app pins a module that enforces that flag on every OS version it supports. Neither
-  adapter opens the microphone for a signal already aborted.
+  checked as installed, and only where the recogniser's prototype defines `processLocally` (an assignment alone would
+  make an expando); it never uses the browser's own cloud recognition. The catalogue has no speech module and ADR 0478
+  allows no hand-written native code, so the phone adapter takes the app's recogniser by shape, requires the locale in
+  its installed on-device locales, and starts only with `requiresOnDeviceRecognition`. The app pins a module that
+  enforces that flag on every OS version it supports. Neither adapter opens the microphone for a signal already
+  aborted.
 - **Cloud drivers (decisions 5 and 26).** `@stackra/ai-voice` ships ElevenLabs (Scribe and Flash, EU only: its
   Integration's base URL, and so its egress allowlist, is the EU residency host; always zero-retention mode) and
-  Workers AI (Whisper; it promises no region, so an EU session never reaches it; it offers no Arabic voice, so `speak`
-  is refused). Calls go through the managed client, except Scribe's multipart upload, which posts only to the EU
-  origin. A clip is capped at two minutes (`VOICE_CLIP_LIMITS`). The adult default is chosen from the bake-off.
+  Workers AI (Whisper; it promises no region, so it serves no session until a region-bound offer is recorded; it offers
+  no Arabic voice, so `speak` is refused). Calls go through the managed client, except Scribe's multipart upload, which
+  posts only to the EU origin. A clip is capped at two minutes (`VOICE_CLIP_LIMITS`) in a format speech takes (at most
+  48 kHz stereo). The adult default is chosen from the bake-off.
 - **Bake-off (decisions 5 and 27).** The kit ships the harness, ten synthetic clips (two each of Gulf, Egyptian,
   Levantine, MSA and mixed speech) and a report with counts, rates and timings only. The run refuses a clip with no
   provenance, a clip whose WAV header is in another format, and clips or a report inside a git repository.
 - **Attachments (decision 28).** Until `./server` lands, `FileStore`, `OfficeConverter` and `acceptAttachment` live in
-  `@stackra/ai/contracts` and `@stackra/ai`. Both halves check type, size, counts, a content sniff and an image's pixel
-  count from its header. `FileStore` binds a file to its person and scope, makes keys unguessable and well formed
-  (`isStoreKey`), and serves with safe headers (only four image types inline, the rest a `nosniff` download). Office
-  files are converted before anything is stored, within a time limit and a text cap, by a converter that must run
-  sandboxed. A `store:<key>` link opens only through the host's `openFile`, which mints the link through `FileStore.url`
-  for the signed-in person.
+  `@stackra/ai/contracts` and `@stackra/ai`. Both halves check type, size, counts, a content sniff, text and CSV to
+  their last byte, and an image's pixel count from its header (a GIF grown by any larger frame). `FileStore` binds a
+  file to its person and scope, makes keys unguessable and well formed (`isStoreKey`), and serves with safe headers
+  (only four image types inline, the rest a `nosniff` download). Office files are converted before anything is stored, within
+  a time limit and a text cap, and only an out-of-process converter that can be killed hard may be bound. Exports and
+  previews write CSV through `csvSafeRows`. Every refusal has words in seven languages. A `store:<key>` link opens only
+  through the host's `openFile`, which mints the link through `FileStore.url` for the signed-in person.
 - **The phone widget (decision 32).** `@stackra/blocks/native/assistant` shares the web widget's client, hooks and pure
   helpers, and the same navigation and link rules for actions and files: app paths, and `https:` only on
   `allowedOrigins`. `ToolCallCard`, `ScopeLine`, `PlanView` and `NoSourceMarker` have no native part yet; the phone
-  draws them as short lines in the same `ui` words. The native `ApprovalCard` takes the decision 44 contract and announces a
-  change once.
+  draws them as short lines in the same `ui` words. The native `ApprovalCard` takes the decision 44 contract, announces
+  a change once, and moves focus to its status line once the pressed button is gone (web and phone).
 - **Still open.** Read-aloud (`speechSynthesis`, `expo-speech`), the `apps/mobile` demos, the `@stackra/ai-voice` ADR of
-  decision 30, words for the attachment refusals, a server-side check that an ElevenLabs account is eligible for zero
-  retention, and text checks past the first 512 bytes.
+  decision 30, a check that an ElevenLabs account is eligible for zero retention, the assistant server's binding of
+  `SpeechPolicySource` (when `./server` lands), and a validate rule against `SpeechFacts` or grant literals outside
+  tests.
 - **Enforcement.** Tests now cover: no cloud adapter for a minor or an unknown age (`voiceRulesFor`, `pickDictation`,
   `useDictation`); a minor's session refused through `SpeechService` with ElevenLabs configured, and an adult's EU
-  zero-retention session served; `retainsAudio: false` for every kit driver; the adapters' locale and abort rules; the
-  attachment checks, owner binding, served headers, pixel cap and conversion limits.
+  zero-retention session served; facts a caller writes into a session ignored (and refused by the type checker); a
+  driver called without the service's grant refused; no residency region refused; `retainsAudio: false` for every kit
+  driver; the adapters' locale, prototype and abort rules; the attachment checks, whole-file text, CSV guard, GIF
+  frames, owner binding, served headers, pixel cap and conversion limits.
 
 ## Supersedes and sources
 
