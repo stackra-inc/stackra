@@ -70,14 +70,6 @@ export interface AssistantServer {
   readonly publicConfig: (caller: AssistantCaller) => Promise<AssistantPublicConfig>;
 
   /**
-   * Checks, converts and keeps one attachment for `caller` (`acceptAttachment` over the bound `FileStore` and
-   * `OfficeConverter`, with the caller's effective attachment rules, scope and person), rate limited like a write. The
-   * host serves it from its own authenticated upload endpoint; the reference it answers is what the client names in
-   * `send.attachments`.
-   *
-   * @param current - the files and images the person's message already holds, for the count limits.
-   */
-  /**
    * A short-lived link to the file a `store:<key>` names, minted by the bound `FileStore` for `caller`'s person in
    * `caller`'s scope (the owner and scope `upload` and the send check use), or `undefined` for anyone else, an unknown
    * key or no store. The host's `openFile` and tools open `store:` links through it, never through the store directly.
@@ -90,6 +82,14 @@ export interface AssistantServer {
     ttlSeconds?: number,
   ) => Promise<string | undefined>;
 
+  /**
+   * Checks, converts and keeps one attachment for `caller` (`acceptAttachment` over the bound `FileStore` and
+   * `OfficeConverter`, with the caller's effective attachment rules, scope and person), rate limited like a write. The
+   * host serves it from its own authenticated upload endpoint; the reference it answers is what the client names in
+   * `send.attachments`.
+   *
+   * @param current - the files and images the person's message already holds, for the count limits.
+   */
   readonly upload: (
     caller: AssistantCaller,
     file: { readonly name: string; readonly mediaType: string; readonly bytes: Uint8Array },
