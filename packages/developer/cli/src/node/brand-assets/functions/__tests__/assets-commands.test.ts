@@ -3,9 +3,9 @@
  * Purpose: tests of the app asset kit's CLI surface on a temporary app holding the shipped placeholders:
  *          `stackra assets list` (rows with size, file, placeholder and what if missing; `--json` for agents; exit 1
  *          without `brand.yaml`), `assets sync` (writes the slots, then nothing), `assets check` (placeholders warn,
- *          `--production` fails them; drift fails), the `assets` check phase (skipped without `brand.yaml`), gen's
- *          asset step (writes, then `--check` passes and catches a stale README block), the doctor's Brand rows and
- *          group (warnings only), and that Runway's production gate reads the brand kit's paths.
+ *          `--production` fails the required mobile and web slots; drift fails), the `assets` check phase (skipped
+ *          without `brand.yaml`), gen's asset step (writes, then `--check` passes and catches a stale README block),
+ *          the doctor's Brand rows and group (warnings only), and that Runway's production gate decides from the sources, not the local manifest.
  * Boundary: test only; writes under the OS temporary folder and removes it. Real resvg renders.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0441 (as amended: the app asset kit, decisions D6 and D7).
@@ -16,8 +16,8 @@ import { join } from "node:path";
 import { runCommandForTest } from "@stackra/console/testing";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 
-import { ASSET_DEFAULTS, BRAND_DEFAULTS } from "@stackra/brand-kit";
-import { brandPlaceholderIssues } from "@stackra/runway/node";
+import { ASSET_DEFAULTS } from "@stackra/brand-kit";
+import { brandReleaseIssues } from "@stackra/runway/node";
 
 import { genBrandAssets } from "#node/brand-assets/functions/gen-brand-assets.function";
 import { appWithBrand } from "#node/brand-assets/functions/__tests__/app-with-brand.fixture";
@@ -80,9 +80,14 @@ describe("stackra assets", () => {
       0,
       true,
     ]);
-    expect(
-      (await runCommandForTest(COMMANDS, ["assets", "check", "--production"], { cwd })).exitCode,
-    ).toBe(1);
+    // The required mobile and web slots are checked whatever targets says, so the email-only app is refused.
+    const production = await runCommandForTest(COMMANDS, ["assets", "check", "--production"], {
+      cwd,
+    });
+    expect([
+      production.exitCode,
+      production.stdout.includes("App icon (iOS) is still the Stackra placeholder"),
+    ]).toEqual([1, true]);
     writeFileSync(join(cwd, ASSET_DEFAULTS.readme), "# edited\n");
     expect((await runCommandForTest(COMMANDS, ["assets", "check"], { cwd })).exitCode).toBe(1);
   });
@@ -128,18 +133,17 @@ describe("gen, check and doctor", () => {
     expect(await brandDoctorResults(cwd)).toEqual([]);
   });
 
-  it("hands Runway's production gate the manifest the kit writes", async () => {
+  it("gives Runway's production gate the sources, not the local manifest", async () => {
     const cwd = app(["email"]);
-    expect(brandPlaceholderIssues(cwd, "production")[0]?.message).toContain(
-      "run stackra assets sync",
-    );
     await runCommandForTest(COMMANDS, ["assets", "sync"], { cwd });
-    expect(join(ASSET_DEFAULTS.outDir, BRAND_DEFAULTS.manifestFile)).toBe(
-      ".stackra/brand/app/asset-manifest.json",
+    // A hand-emptied manifest changes nothing: the gate hashes the sources in assets/brand/.
+    writeFileSync(join(cwd, ASSET_DEFAULTS.outDir, "asset-manifest.json"), '{"files":[]}');
+    const mobile = await brandReleaseIssues(cwd, ["mobile"]);
+    expect(mobile.map((issue) => issue.message)).toContain(
+      "App icon (iOS) is still the Stackra placeholder (assets/brand/mark.svg + colors); replace the source in assets/brand/ before a production release",
     );
-    expect(brandPlaceholderIssues(cwd, "production")[0]?.message).toContain(
-      "A production release refuses the Stackra placeholders",
-    );
-    expect(brandPlaceholderIssues(cwd, "staging")).toEqual([]);
+    expect((await brandReleaseIssues(cwd, ["web"])).length).toBeGreaterThan(0);
+    rmSync(join(cwd, ASSET_DEFAULTS.brandFile));
+    expect(await brandReleaseIssues(cwd, ["mobile"])).toEqual([]);
   });
 });
