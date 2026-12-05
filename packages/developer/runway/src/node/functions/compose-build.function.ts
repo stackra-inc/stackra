@@ -18,6 +18,10 @@
  *             (`imageDockerfileOf`: multi-stage, non-root, health check on `/healthz`) and builds the app image;
  *          4. removes the engine image (the app image holds all it needs) and records the app image's tag and id in
  *             `image.json`, which the render pins.
+ *          A group of several service members gets steps 2 (the engine's build) to 4 once per member, the engine
+ *          hosting that member alone (`--services <member> --gateways api-gateway`), so each member runs in its own
+ *          process with its own database connection, scheduler and queue worker; `image.json` records each member's
+ *          image under `services` (STA-3273). One install serves every member.
  *          The tag is a content hash of the build folder (its lockfile included, its `node_modules` left out), the
  *          runtime config and the engine; the frozen install makes the same export install the same packages.
  *          A new build removes the environment's `pin.json`, so `up` runs it.
@@ -143,8 +147,6 @@ export async function composeBuild(
   hash.update(config).update(facts.engine).update(target);
   const tag = hash.digest("hex").slice(0, 12);
   const builder = `stackra-${project}-builder:${facts.engine}-${target}`;
-  const engineImage = `stackra-${project}-${context.environment}-engine:${tag}`;
-  const reference = `stackra-${project}-${context.environment}:${tag}`;
 
   // 2. The builder, then the install and the engine's image build inside it.
   log(`building the builder image ${builder}`);
@@ -184,101 +186,142 @@ export async function composeBuild(
     ],
     {},
   );
-  // The engine's image build pushes to a throwaway registry on the loopback interface; the host pulls from it. No
-  // container holds the Docker socket, so nothing the engine runs can reach the host's Docker (re-review R-M2).
-  log(
-    `building the engine image ${engineImage} from a copy of the build folder (no Docker socket)`,
-  );
-  const registry = `stackra-${project}-${context.environment}-registry`;
-  await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
-  await run(
-    "docker",
-    ["run", "-d", "--name", registry, "-p", `127.0.0.1::${REGISTRY_PORT}`, COMPOSE_IMAGES.registry],
-    {},
-  );
-  const pushed = `localhost:${REGISTRY_PORT}/${engineImage}`;
-  let pulled = "";
-  try {
-    const published =
-      (await run("docker", ["port", registry, `${REGISTRY_PORT}/tcp`], {})).trim().split("\n")[0] ??
-      "";
+  /**
+   * The engine image of `members` (every member when undefined), then the app image over it; the engine image is
+   * removed once the app image exists.
+   */
+  const buildImage = async (
+    members: readonly string[] | undefined,
+    suffix: string,
+  ): Promise<{ readonly reference: string; readonly id: string }> => {
+    const engineImage = `stackra-${project}-${context.environment}${suffix}-engine:${tag}`;
+    const reference = `stackra-${project}-${context.environment}${suffix}:${tag}`;
+    // The engine's image build pushes to a throwaway registry on the loopback interface; the host pulls from it. No
+    // container holds the Docker socket, so nothing the engine runs can reach the host's Docker (re-review R-M2).
+    log(
+      `building the engine image ${engineImage}${members === undefined ? "" : ` hosting ${members.join(", ")}`} from a copy of the build folder (no Docker socket)`,
+    );
+    const registry = `stackra-${project}-${context.environment}-registry`;
+    await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
     await run(
       "docker",
       [
         "run",
-        "--rm",
-        // The registry's network namespace: `localhost:5000` is the registry, and the build still reaches the internet.
-        "--network",
-        `container:${registry}`,
-        "-e",
-        NO_TELEMETRY,
-        "-v",
-        `${buildDir}:/src:ro`,
-        "-v",
-        `${configPath}:/config/${COMPOSE_DEPLOY.runtimeConfigFile}:ro`,
-        builder,
-        "sh",
-        "-ec",
-        [
-          "cp -a /src /work",
-          "cd /work",
-          `encore build docker --push --arch ${target.replace("linux_", "")} --base ${COMPOSE_IMAGES.node} --config /config/${COMPOSE_DEPLOY.runtimeConfigFile} ${pushed}`,
-        ].join(" && "),
+        "-d",
+        "--name",
+        registry,
+        "-p",
+        `127.0.0.1::${REGISTRY_PORT}`,
+        COMPOSE_IMAGES.registry,
       ],
       {},
     );
-    // The host's Docker trusts a loopback registry over plain HTTP; the pulled image is tagged with the local name.
-    pulled = `${published}/${engineImage}`;
-    await run("docker", ["pull", "-q", pulled], {});
-    await run("docker", ["tag", pulled, engineImage], {});
-  } finally {
-    if (pulled !== "") await run("docker", ["image", "rm", pulled], {}).catch(() => "");
-    await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
-  }
+    const pushed = `localhost:${REGISTRY_PORT}/${engineImage}`;
+    // One process per member: the engine bundles only the named service and serves it through its own gateway.
+    const selection =
+      members === undefined
+        ? ""
+        : ` --services ${members.join(",")} --gateways ${COMPOSE_DEPLOY.gateway}`;
+    let pulled = "";
+    try {
+      const published =
+        (await run("docker", ["port", registry, `${REGISTRY_PORT}/tcp`], {}))
+          .trim()
+          .split("\n")[0] ?? "";
+      await run(
+        "docker",
+        [
+          "run",
+          "--rm",
+          // The registry's network namespace: `localhost:5000` is the registry, and the build still reaches the internet.
+          "--network",
+          `container:${registry}`,
+          "-e",
+          NO_TELEMETRY,
+          "-v",
+          `${buildDir}:/src:ro`,
+          "-v",
+          `${configPath}:/config/${COMPOSE_DEPLOY.runtimeConfigFile}:ro`,
+          builder,
+          "sh",
+          "-ec",
+          [
+            "cp -a /src /work",
+            "cd /work",
+            `encore build docker --push --arch ${target.replace("linux_", "")} --base ${COMPOSE_IMAGES.node} --config /config/${COMPOSE_DEPLOY.runtimeConfigFile}${selection} ${pushed}`,
+          ].join(" && "),
+        ],
+        {},
+      );
+      // The host's Docker trusts a loopback registry over plain HTTP; the pulled image is tagged with the local name.
+      pulled = `${published}/${engineImage}`;
+      await run("docker", ["pull", "-q", pulled], {});
+      await run("docker", ["tag", pulled, engineImage], {});
+    } finally {
+      if (pulled !== "") await run("docker", ["image", "rm", pulled], {}).catch(() => "");
+      await run("docker", ["rm", "-f", "-v", registry], {}).catch(() => "");
+    }
 
-  // 3. The app image, from the engine image's own settings.
-  const engineConfig = JSON.parse(
-    await run("docker", ["image", "inspect", "--format", "{{json .Config}}", engineImage], {}),
-  ) as { Env?: string[]; WorkingDir?: string; Entrypoint?: string[] };
-  const env = Object.fromEntries(
-    (engineConfig.Env ?? [])
-      .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)] as const)
-      .filter(([name]) => ENGINE_VARIABLE.test(name)),
-  );
-  const workdir = engineConfig.WorkingDir ?? "/workspace";
-  writeFileSync(
-    join(dockerfiles, "image.Dockerfile"),
-    imageDockerfileOf({
-      engineImage,
-      nodeImage: COMPOSE_IMAGES.node,
-      env,
-      workdir,
-      entrypoint: engineConfig.Entrypoint ?? [],
-      folders: ["/encore", workdir],
-      port: COMPOSE_DEPLOY.containerPort,
-    }),
-  );
-  log(`building the app image ${reference} (multi-stage, non-root, health check on /healthz)`);
-  await run(
-    "docker",
-    ["build", "-q", "-t", reference, "-f", join(dockerfiles, "image.Dockerfile"), dockerfiles],
-    {},
-  );
-  const id = (
-    await run("docker", ["image", "inspect", "--format", "{{.Id}}", reference], {})
-  ).trim();
+    // The app image, from the engine image's own settings.
+    const engineConfig = JSON.parse(
+      await run("docker", ["image", "inspect", "--format", "{{json .Config}}", engineImage], {}),
+    ) as { Env?: string[]; WorkingDir?: string; Entrypoint?: string[] };
+    const env = Object.fromEntries(
+      (engineConfig.Env ?? [])
+        .map(
+          (line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)] as const,
+        )
+        .filter(([name]) => ENGINE_VARIABLE.test(name)),
+    );
+    const workdir = engineConfig.WorkingDir ?? "/workspace";
+    const probes =
+      members === undefined || facts.probes === undefined || members.includes(facts.probes);
+    writeFileSync(
+      join(dockerfiles, "image.Dockerfile"),
+      imageDockerfileOf({
+        engineImage,
+        nodeImage: COMPOSE_IMAGES.node,
+        env,
+        workdir,
+        entrypoint: engineConfig.Entrypoint ?? [],
+        folders: ["/encore", workdir],
+        port: COMPOSE_DEPLOY.containerPort,
+        // A member that serves no probe routes is checked on the engine's own health route.
+        healthPath: probes ? "/healthz" : COMPOSE_DEPLOY.engineHealthPath,
+      }),
+    );
+    log(`building the app image ${reference} (multi-stage, non-root, health check)`);
+    await run(
+      "docker",
+      ["build", "-q", "-t", reference, "-f", join(dockerfiles, "image.Dockerfile"), dockerfiles],
+      {},
+    );
+    const id = (
+      await run("docker", ["image", "inspect", "--format", "{{.Id}}", reference], {})
+    ).trim();
+    // The engine image is no longer needed; the record pins the app image.
+    await run("docker", ["image", "rm", engineImage], {});
+    log(`built ${reference} (${id})`);
+    return { reference, id };
+  };
 
-  // 4. The engine image is no longer needed; the record pins the app image.
-  await run("docker", ["image", "rm", engineImage], {});
+  // One image per member when the group has several, so each runs in its own process (STA-3273); one otherwise.
+  const perMember = facts.services.length > 1;
+  const services: Record<string, { readonly reference: string; readonly id: string }> = {};
+  if (perMember)
+    for (const member of facts.services)
+      services[member] = await buildImage([member], `-${member}`);
+  const first = perMember ? services[facts.services[0] ?? ""] : await buildImage(undefined, "");
+  if (first === undefined) throw new RunwayUnresolvedError("the build made no image");
   const image: ComposeImage = {
-    reference,
-    id,
+    reference: first.reference,
+    id: first.id,
     engine: facts.engine,
     target,
     builtAt: (options.now ?? (() => new Date()))().toISOString(),
+    ...(perMember ? { services } : {}),
   };
   writeFileSync(join(deployDir, COMPOSE_DEPLOY.imageFile), `${JSON.stringify(image, null, 2)}\n`);
   rmSync(join(deployDir, COMPOSE_DEPLOY.pinFile), { force: true });
-  log(`built ${reference} (${id})`);
   return image;
 }

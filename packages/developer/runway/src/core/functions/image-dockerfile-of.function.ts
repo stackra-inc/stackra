@@ -14,9 +14,9 @@
  *                     ADR 0517 (decision 4); the spike report (source maps stay on: `--enable-source-maps`).
  */
 
-/** The image's health check: `/healthz` on the listener, with Node's own `fetch` (the base has no curl). */
-function healthcheck(port: number): string {
-  const script = `fetch('http://127.0.0.1:${port}/healthz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))`;
+/** The image's health check: `path` (`/healthz` by default) on the listener, with Node's own `fetch` (no curl). */
+function healthcheck(port: number, path: string): string {
+  const script = `fetch('http://127.0.0.1:${port}${path}').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))`;
   return `HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 CMD ${JSON.stringify(["node", "-e", script])}`;
 }
 
@@ -39,6 +39,8 @@ export function imageDockerfileOf(input: {
   readonly entrypoint: readonly string[];
   readonly folders: readonly string[];
   readonly port: number;
+  /** The route the health check calls: `/healthz`, or the engine's own for a member that serves no probes. */
+  readonly healthPath?: string;
 }): string {
   const env = Object.entries(input.env).map(([name, value]) => `${name}=${JSON.stringify(value)}`);
   return `${[
@@ -61,7 +63,7 @@ export function imageDockerfileOf(input: {
     "# The base image's unprivileged user; nothing in the image is writable by it.",
     "USER node",
     `EXPOSE ${input.port}`,
-    healthcheck(input.port),
+    healthcheck(input.port, input.healthPath ?? "/healthz"),
     `ENTRYPOINT ${JSON.stringify(input.entrypoint)}`,
   ].join("\n")}\n`;
 }

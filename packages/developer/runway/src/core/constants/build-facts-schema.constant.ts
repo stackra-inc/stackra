@@ -46,4 +46,5 @@ export const BUILD_FACTS_SCHEMA = z.strictObject({
   secrets: z.array(z.string().regex(/^[A-Z][A-Z0-9_]*$/, "Expected a SCREAMING_SNAKE name")),
   migrate: z.array(z.string().min(1)).min(1).optional(),
   scheduler: z.literal("in-process").optional(),
+  probes: NAME.optional(),
 });

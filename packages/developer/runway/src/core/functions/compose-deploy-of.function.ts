@@ -11,7 +11,10 @@
  *          3. `nsqd` (when the group has a topic): the pinned queue, its data on a named volume, never published.
  *          4. `migrate`, a one-off of the app's own image: runs the build's migrate command as the migration role
  *             once the roles exist, so the migrations finish before the app takes traffic (questionnaire X8).
- *          5. `app`: the app image (`infra.app.replicas` containers, one host port each), started after the
+ *          5. `app`, or with one image per member (`serviceImages`) one `app-<member>` service each, so each member
+ *             runs in its own process with its own database connection, scheduler and queue worker (STA-3273): the
+ *             app image (`infra.app.replicas` containers, one host port each; member N's ports follow member N-1's),
+ *             each member's queue names prefixed with its key (`STACKRA_QUEUE_NAMESPACE`), started after the
  *             migrations finished and the queue is healthy, published on 127.0.0.1 only, as a non-root user with a
  *             read-only root file system, every capability dropped and no new privileges, healthy once `/readyz`
  *             answers; with crons it starts the in-process scheduler (`STACKRA_SCHEDULER=in-process`, A3), whose tick
@@ -27,7 +30,8 @@
  *           (`compose_name_invalid`), a database with no migrate command (`compose_migrate_missing`), crons whose
  *           code never starts the in-process scheduler (`compose_scheduler_missing`, review H1), a member secret named
  *           like Runway's or the runtime's own variables (`compose_secret_reserved`), and a replica count below one
- *           (`compose_replicas_invalid`). Codes and messages name no engine vendor (plan A48).
+ *           (`compose_replicas_invalid`), and a member with no image when the build made one per member
+ *           (`compose_image_missing`). Codes and messages name no engine vendor (plan A48).
  * Runtime: isomorphic
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and items A2, A3 and A48; ADR 0352 (decision 3: Compose is a
  *                     provider); ADR 0173 (names only); ADR 0170 (images pinned by digest).
@@ -122,10 +126,23 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
         `infra.${what}.image ${image} is not pinned: add @sha256:<digest> so every host runs the same image`,
       );
   const replicas = input.replicas ?? COMPOSE_DEPLOY.replicas;
+  // One process per member when the build made one image per member; one process for all of them otherwise.
+  const members = input.serviceImages === undefined ? undefined : facts.services;
+  for (const member of members ?? [])
+    if (input.serviceImages?.[member] === undefined)
+      refuse(
+        "compose_image_missing",
+        `the build made one image per member, but none for ${member}: run \`stackra runway compose build\` again`,
+      );
+    else if (
+      !PINNED.test(input.serviceImages[member]) &&
+      !LOCAL_ID.test(input.serviceImages[member])
+    )
+      refuse("compose_image_unpinned", `the image of ${member} is not pinned: build it again`);
   if (
     !Number.isInteger(input.hostPort) ||
     input.hostPort < 1 ||
-    input.hostPort + Math.max(replicas, 1) - 1 > MAX_PORT
+    input.hostPort + Math.max(replicas, 1) * (members?.length ?? 1) - 1 > MAX_PORT
   )
     refuse("compose_port_invalid", `infra.gateway.port: expected a port from 1 to ${MAX_PORT}`);
   const declared = new Set(input.memberSecrets);
@@ -232,39 +249,61 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
     appDepends["nsqd"] = { condition: "service_healthy" };
   }
 
-  const appEnvironment: Record<string, string> = {};
-  if (hasDatabase) appEnvironment[secrets.app] = fromSecrets(secrets.app);
-  for (const name of sortedText(facts.secrets)) appEnvironment[name] = fromSecrets(name);
-  if (facts.crons.length > 0) appEnvironment["STACKRA_SCHEDULER"] = "in-process";
-  // The jobs a call or a tick stores in the Postgres queue need a worker; a host has no worker deployment.
-  if (hasDatabase) appEnvironment["STACKRA_QUEUE_WORKER"] = "in-process";
-  services["app"] = {
-    image: input.image,
-    pull_policy: LOCAL_ID.test(input.image) ? "never" : "missing",
-    ...(Object.keys(appEnvironment).length === 0 ? {} : { environment: appEnvironment }),
-    // One host port per replica: Compose publishes the range across them (127.0.0.1 only).
-    ports: [
-      replicas === 1
-        ? `127.0.0.1:${input.hostPort}:${COMPOSE_DEPLOY.containerPort}`
-        : `127.0.0.1:${input.hostPort}-${input.hostPort + replicas - 1}:${COMPOSE_DEPLOY.containerPort}`,
-    ],
-    ...(replicas === 1 ? {} : { deploy: { replicas } }),
-    ...(Object.keys(appDepends).length === 0 ? {} : { depends_on: appDepends }),
-    healthcheck: {
-      test: [
-        "CMD",
-        "node",
-        "-e",
-        `fetch('http://127.0.0.1:${COMPOSE_DEPLOY.containerPort}/readyz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))`,
+  /** One app service: `image` hosting `member` (or every member), its ports from `first`, checked on `health`. */
+  const appService = (
+    image: string,
+    member: string | undefined,
+    first: number,
+    health: string,
+  ): ComposeDeployService => {
+    const environment: Record<string, string> = {};
+    if (hasDatabase) environment[secrets.app] = fromSecrets(secrets.app);
+    for (const name of sortedText(facts.secrets)) environment[name] = fromSecrets(name);
+    const crons = facts.crons.filter((cron) => member === undefined || cron.service === member);
+    if (crons.length > 0) environment["STACKRA_SCHEDULER"] = "in-process";
+    // The jobs a call or a tick stores in the Postgres queue need a worker; a host has no worker deployment.
+    if (hasDatabase) environment["STACKRA_QUEUE_WORKER"] = "in-process";
+    // A second line of defence: members whose processes share a database never take each other's jobs.
+    if (member !== undefined && hasDatabase) environment["STACKRA_QUEUE_NAMESPACE"] = member;
+    return {
+      image,
+      pull_policy: LOCAL_ID.test(image) ? "never" : "missing",
+      ...(Object.keys(environment).length === 0 ? {} : { environment }),
+      // One host port per replica: Compose publishes the range across them (127.0.0.1 only).
+      ports: [
+        replicas === 1
+          ? `127.0.0.1:${first}:${COMPOSE_DEPLOY.containerPort}`
+          : `127.0.0.1:${first}-${first + replicas - 1}:${COMPOSE_DEPLOY.containerPort}`,
       ],
-      interval: "10s",
-      timeout: "3s",
-      retries: 6,
-      start_period: "10s",
-    },
-    restart: "unless-stopped",
-    ...HARDENED,
+      ...(replicas === 1 ? {} : { deploy: { replicas } }),
+      ...(Object.keys(appDepends).length === 0 ? {} : { depends_on: appDepends }),
+      healthcheck: {
+        test: [
+          "CMD",
+          "node",
+          "-e",
+          `fetch('http://127.0.0.1:${COMPOSE_DEPLOY.containerPort}${health}').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))`,
+        ],
+        interval: "10s",
+        timeout: "3s",
+        retries: 6,
+        start_period: "10s",
+      },
+      restart: "unless-stopped",
+      ...HARDENED,
+    };
   };
+  if (members === undefined)
+    services["app"] = appService(input.image, undefined, input.hostPort, "/readyz");
+  else
+    for (const [index, member] of members.entries())
+      services[`app-${member}`] = appService(
+        input.serviceImages?.[member] ?? input.image,
+        member,
+        input.hostPort + index * replicas,
+        // The probe routes' owner is ready on /readyz; any other member on the engine's own health route.
+        facts.probes === member ? "/readyz" : COMPOSE_DEPLOY.engineHealthPath,
+      );
 
   const document: ComposeDeployDocument = {
     name: `${input.project}-${input.environment}`,

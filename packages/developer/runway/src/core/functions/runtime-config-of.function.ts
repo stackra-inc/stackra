@@ -47,6 +47,17 @@ export function runtimeConfigOf(input: {
       base_url: input.baseUrl,
     },
     log_config: "info",
+    // One process per member: each finds the others at their Compose service, `app-<member>` (STA-3273).
+    ...(facts.services.length > 1
+      ? {
+          service_discovery: Object.fromEntries(
+            facts.services.map((service) => [
+              service,
+              { base_url: `http://app-${service}:${COMPOSE_DEPLOY.containerPort}` },
+            ]),
+          ),
+        }
+      : {}),
     graceful_shutdown: { total: 30 },
     ...(facts.databases.length === 0
       ? {}

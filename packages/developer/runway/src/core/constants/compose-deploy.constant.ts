@@ -59,6 +59,10 @@ export const COMPOSE_DEPLOY = Object.freeze({
   >,
   /** How many app containers run when `infra.app.replicas` names none. */
   replicas: 1,
+  /** The engine's gateway each member's process serves its own routes through. */
+  gateway: "api-gateway",
+  /** The engine's own health route, which a member that serves no probe routes is checked on. */
+  engineHealthPath: "/__encore/healthz",
   /** The database role the services connect as: rows only, no schema change. */
   appRole: "stackra_app",
   /** The database role the migrations run as: owns each database's tables. */
