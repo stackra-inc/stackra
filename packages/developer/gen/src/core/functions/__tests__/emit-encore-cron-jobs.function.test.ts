@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitEncoreCronJobs`: a service with a cron action gets one CronJob firing its locked key on
  *          its schedule and the stored schedules' minute tick, each with an internal endpoint run through the server
- *          app's handlers outside its load-shedding bulkhead; no file for a package, an app or a service that schedules nothing.
+ *          app's handlers outside its load-shedding bulkhead; the self-hosted trigger (`startInProcessScheduler`
+ *          ticking `SchedulerService.tick()` through the handlers, STA-3273) after them; no file for a package, an app
+ *          or a service that schedules nothing.
  * Boundary: test only; runs on the IR fixtures and the manifests built from them.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0148 (decisions 4 and 6); ADR 0266 (decision 4.6).
@@ -50,6 +52,28 @@ describe("emitEncoreCronJobs", () => {
       "      await container.get(SchedulerService).tick(undefined, { crons: false });",
     );
     expect(content).toContain("api({ expose: false }");
+  });
+
+  it("ends with the in-process trigger, which ticks every cron and the stored schedules (STA-3273)", () => {
+    const content =
+      emitEncoreCronJobs(BILLING_IR, buildManifest(BILLING_IR).manifest)?.content ?? "";
+    expect(content).toContain(
+      'import { SchedulerService, startInProcessScheduler } from "@stackra/scheduler";',
+    );
+    expect(
+      content
+        .trimEnd()
+        .endsWith(
+          [
+            "startInProcessScheduler({",
+            "  tick: () =>",
+            "    app.handlers.run(async (container) => {",
+            "      await container.get(SchedulerService).tick();",
+            "    }),",
+            "});",
+          ].join("\n"),
+        ),
+    ).toBe(true);
   });
 
   it("names every CronJob after the member, so two members of one Encore app running one cron action differ (STA-2932)", () => {

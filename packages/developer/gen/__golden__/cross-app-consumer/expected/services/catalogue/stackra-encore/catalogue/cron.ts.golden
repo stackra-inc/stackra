@@ -8,7 +8,7 @@
  */
 import "./environment";
 import "./database";
-import { SchedulerService } from "@stackra/scheduler";
+import { SchedulerService, startInProcessScheduler } from "@stackra/scheduler";
 import { api } from "encore.dev/api";
 import { CronJob } from "encore.dev/cron";
 
@@ -29,4 +29,14 @@ export const schedulerSchedulesJob = new CronJob("catalogue-scheduler-schedules"
   title: "Stored per-scope schedules",
   schedule: "* * * * *",
   endpoint: schedulerSchedules,
+});
+
+// The self-hosted trigger: with STACKRA_SCHEDULER=in-process (Runway's Compose target) no CronJob above fires,
+// so the service's own timer ticks every cron action and the stored schedules once a minute. Every replica runs
+// it; SchedulerService.tick lets one runner through and records each fire, so a run is pushed once.
+startInProcessScheduler({
+  tick: () =>
+    app.handlers.run(async (container) => {
+      await container.get(SchedulerService).tick();
+    }),
 });
