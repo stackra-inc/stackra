@@ -12,7 +12,8 @@ Docker host. Each environment has its own folder, `.stackra/deploy/compose/<env>
 - `build` makes the image from the build folder, `.stackra/build/app/`:
   - It runs a frozen `pnpm install` of the locked production packages, in a run with no Docker socket and as the
     invoking user.
-  - It builds the engine image from a read-only copy. The engine is pinned by SHA-256, and its telemetry is off.
+  - It builds the engine image from a read-only copy and pushes it to a throwaway loopback registry, so no container
+    holds the Docker socket. The engine is pinned by SHA-256, and its telemetry is off.
   - It builds the app image in several stages. The image runs as a non-root user and has a health check on
     `/healthz`.
 - `render` writes `compose.yaml`, with every image pinned, and `roles.sql`. An `--image` given here or to `up` stays
@@ -39,13 +40,15 @@ The pure planners are exported from `@stackra/runway`: `composeDeployOf`, `datab
 
 `@stackra/scheduler` exports `startInProcessScheduler`, the cron timer of an always-on self-hosted target. It starts
 only under `STACKRA_SCHEDULER=in-process`. Each minute it ticks `SchedulerService`, whose lock and fire records let
-one replica through. Gen's `cron.ts` now starts it. On a gen-built app it is proven by unit tests only, not yet on
-Compose.
+one replica through. `TickOptions.crons` now also takes a list of keys, and gen's `cron.ts` starts the timer with the
+member's own keys, so two members in one image never push each other's crons. It is proven on Postgres by an
+integration test, not yet on Compose with a gen-built app.
 
 `@stackra/gen/node` exports the experimental `experimentalExportBuildFolder`, which writes the build folder:
 
 - the runtime folder's engine app, without links;
-- a lockfile subset of the workspace's, covering every transitive production package;
+- a lockfile subset of the workspace's, covering every transitive production package, checked against every member's
+  `package.json`, with the workspace's overrides and patches;
 - the build facts (`stackra-build.json`);
 - a migrator that keeps `stackra db migrate`'s `schema_migrations` bookkeeping.
 

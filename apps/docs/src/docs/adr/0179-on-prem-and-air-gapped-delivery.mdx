@@ -61,7 +61,8 @@ reading for the Compose files only; it decides nothing else.
 2. **Runway writes the Compose deploy files.** `stackra runway compose build|render|secrets|smoke|up|down` writes into
    `.stackra/deploy/compose/<env>/` from the root runway, the member runways and the build facts. It writes:
    - the runtime config;
-   - the Dockerfiles of the builder and of the app image;
+   - the Dockerfiles of the builder and of the app image. The engine's image build pushes to a throwaway loopback
+     registry, so no container holds the host's Docker socket;
    - `compose.yaml`, with every image pinned;
    - the roles SQL;
    - the secrets file, with mode 0600 and the operator's values;
