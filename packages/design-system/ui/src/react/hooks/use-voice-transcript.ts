@@ -56,6 +56,9 @@ export function useVoiceTranscript(
     return () => {
       session.current?.abort();
       session.current = undefined;
+      // The drawn state follows the closed session, so the button never says listening with the microphone shut.
+      setStatus("idle");
+      setHeard("");
     };
   }, [transcriber]);
   const stop = () => {

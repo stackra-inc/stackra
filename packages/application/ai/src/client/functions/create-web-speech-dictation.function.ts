@@ -4,9 +4,11 @@
  *          `processLocally`, so the words are recognised on the device and no audio leaves it; it yields the interim
  *          and final words until the signal aborts or the engine ends.
  * Boundary: on the device only. It resolves to `undefined` when the engine is missing, has no on-device check, or the
- *           language is not installed on the device: the browser's own cloud recognition sends audio to a provider the
- *           product never chose (ADR 0538 decision 26), so this adapter never falls back to it. No audio is kept or
- *           logged; only the words are yielded.
+ *           language is not installed on the device; a session in another language than the one checked, or a browser
+ *           that does not keep `processLocally` set, is refused before the microphone opens, and so is a signal
+ *           already aborted. The browser's own cloud recognition sends audio to a provider the product never chose
+ *           (ADR 0538 decision 26), so this adapter never falls back to it. No audio is kept or logged; only the words
+ *           are yielded.
  * Runtime: isomorphic
  * Governing contract: ADR 0538 (decisions 25 to 27); STA-3328.
  */
@@ -42,12 +44,27 @@ export async function createWebSpeechDictation(
     onDevice: true,
     start: ({ locale: lang, signal }) => {
       const stream = resultStream<{ text: string; final: boolean }>();
+      // A signal already aborted never opens the microphone.
+      if (signal.aborted) {
+        stream.end();
+        return stream.results;
+      }
+      // Only the language checked as installed on the device may run.
+      if (lang !== locale) {
+        stream.fail(new Error("locale_not_on_device"));
+        return stream.results;
+      }
       const Recognition = engine;
       const session = new Recognition();
       session.lang = lang;
       session.interimResults = true;
       session.continuous = true;
       session.processLocally = true;
+      // A browser that ignores the property would recognise in the cloud: refuse before starting.
+      if (session.processLocally !== true) {
+        stream.fail(new Error("on_device_not_honoured"));
+        return stream.results;
+      }
       session.addEventListener("result", ((event: ResultEvent) => {
         for (let at = event.resultIndex; at < event.results.length; at += 1) {
           const result = event.results[at];

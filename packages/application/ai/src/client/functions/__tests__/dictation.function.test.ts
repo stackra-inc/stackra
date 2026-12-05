@@ -85,15 +85,25 @@ describe("pickDictation", () => {
 });
 
 /** A fake Web Speech engine: records the options and replays the scripted results on `start`. */
-function fakeWebSpeech(installed: string, script: { transcript: string; isFinal: boolean }[]) {
+function fakeWebSpeech(
+  installed: string,
+  script: { transcript: string; isFinal: boolean }[],
+  honoursLocal = true,
+) {
   const made: Record<string, unknown>[] = [];
   const engine = function Recognition(this: Record<string, unknown>) {
     const listeners = new Map<string, (event: unknown) => void>();
+    let local = false;
+    Object.defineProperty(this, "processLocally", {
+      get: () => local,
+      set: (value: boolean) => {
+        if (honoursLocal) local = value;
+      },
+    });
     Object.assign(this, {
       lang: "",
       interimResults: false,
       continuous: false,
-      processLocally: false,
       addEventListener: (type: string, listener: (event: unknown) => void) =>
         listeners.set(type, listener),
       start: () => {
@@ -145,6 +155,32 @@ describe("createWebSpeechDictation", () => {
     expect(made).toEqual([{ lang: "ar-EG", processLocally: true, interim: true }]);
   });
 
+  it("refuses a session in another language than the one checked, or a browser that ignores processLocally", async () => {
+    const { Recognition, made } = fakeWebSpeech("ar-EG", []);
+    const dictation = await createWebSpeechDictation(Recognition, "ar-EG");
+    const signal = new AbortController().signal;
+    await expect(collect(dictation?.start({ locale: "en-US", signal }) ?? [])).rejects.toThrow(
+      "locale_not_on_device",
+    );
+    const ignoring = fakeWebSpeech("ar-EG", [], false);
+    const loose = await createWebSpeechDictation(ignoring.Recognition, "ar-EG");
+    await expect(collect(loose?.start({ locale: "ar-EG", signal }) ?? [])).rejects.toThrow(
+      "on_device_not_honoured",
+    );
+    expect([...made, ...ignoring.made]).toEqual([]);
+  });
+
+  it("never opens the microphone for a signal already aborted", async () => {
+    const { Recognition, made } = fakeWebSpeech("ar-EG", [{ transcript: "x", isFinal: true }]);
+    const dictation = await createWebSpeechDictation(Recognition, "ar-EG");
+    const abort = new AbortController();
+    abort.abort();
+    expect(
+      await collect(dictation?.start({ locale: "ar-EG", signal: abort.signal }) ?? []),
+    ).toEqual([]);
+    expect(made).toEqual([]);
+  });
+
   it("gives no adapter where the language is not on the device or the engine is missing", async () => {
     const { Recognition } = fakeWebSpeech("en-US", []);
     expect(await createWebSpeechDictation(Recognition, "ar-SA")).toBeUndefined();
@@ -153,13 +189,21 @@ describe("createWebSpeechDictation", () => {
 });
 
 /** A fake phone recogniser in the shape of the common Expo speech modules. */
-function fakeRecogniser(onDevice: boolean, script: { transcript: string; isFinal: boolean }[]) {
+function fakeRecogniser(
+  onDevice: boolean,
+  script: { transcript: string; isFinal: boolean }[],
+  installed: readonly string[] = ["en-GB"],
+) {
   const asked: Record<string, unknown>[] = [];
   const listeners = new Map<string, (event: unknown) => void>();
   return {
     asked,
     module: asModule({
       supportsOnDeviceRecognition: () => onDevice,
+      getSupportedLocales: async () => ({
+        locales: ["en-GB", "ar-EG"],
+        installedLocales: installed,
+      }),
       start: (options: Record<string, unknown>) => {
         asked.push(options);
         queueMicrotask(() => {
@@ -187,7 +231,7 @@ const asModule = (fake: object): DeviceSpeechModule => fake as DeviceSpeechModul
 describe("createDeviceSpeechDictation", () => {
   it("asks for on-device recognition only and yields the words", async () => {
     const { module, asked } = fakeRecogniser(true, [{ transcript: "hello", isFinal: true }]);
-    const dictation = createDeviceSpeechDictation(module);
+    const dictation = await createDeviceSpeechDictation(module, "en-GB");
     expect(dictation?.onDevice).toBe(true);
     const signal = new AbortController().signal;
     expect(await collect(dictation?.start({ locale: "en-GB", signal }) ?? [])).toEqual([
@@ -200,8 +244,27 @@ describe("createDeviceSpeechDictation", () => {
     });
   });
 
-  it("refuses a device that cannot recognise on the device", () => {
-    expect(createDeviceSpeechDictation(fakeRecogniser(false, []).module)).toBeUndefined();
-    expect(createDeviceSpeechDictation(undefined)).toBeUndefined();
+  it("refuses a device that cannot recognise on the device, or lacks the language installed (review M1)", async () => {
+    expect(
+      await createDeviceSpeechDictation(fakeRecogniser(false, []).module, "en-GB"),
+    ).toBeUndefined();
+    expect(
+      await createDeviceSpeechDictation(fakeRecogniser(true, [], ["en-GB"]).module, "ar-EG"),
+    ).toBeUndefined();
+    expect(await createDeviceSpeechDictation(undefined, "en-GB")).toBeUndefined();
+  });
+
+  it("refuses another language at start and never opens for an aborted signal", async () => {
+    const { module, asked } = fakeRecogniser(true, [{ transcript: "x", isFinal: true }]);
+    const dictation = await createDeviceSpeechDictation(module, "en-GB");
+    await expect(
+      collect(dictation?.start({ locale: "ar-EG", signal: new AbortController().signal }) ?? []),
+    ).rejects.toThrow("locale_not_on_device");
+    const abort = new AbortController();
+    abort.abort();
+    expect(
+      await collect(dictation?.start({ locale: "en-GB", signal: abort.signal }) ?? []),
+    ).toEqual([]);
+    expect(asked).toEqual([]);
   });
 });

@@ -74,4 +74,18 @@ describe("useVoiceTranscript", () => {
     await fake.end(error);
     expect(result.current.status).toBe(state);
   });
+
+  it("returns to idle when the transcriber changes mid-session (review L3)", async () => {
+    const first = fakeTranscriber();
+    const second = fakeTranscriber();
+    const { result, rerender } = renderHook(
+      ({ source }) => useVoiceTranscript(source, "en", vi.fn()),
+      { initialProps: { source: first.transcriber } },
+    );
+    await act(async () => result.current.setListening(true));
+    expect(result.current.status).toBe("listening");
+    await act(async () => rerender({ source: second.transcriber }));
+    expect(first.signals[0]?.aborted).toBe(true);
+    expect(result.current.status).toBe("idle");
+  });
 });
