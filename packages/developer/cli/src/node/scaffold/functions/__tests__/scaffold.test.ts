@@ -179,16 +179,12 @@ const assertV3Root = (files: readonly string[]): void => {
 };
 
 // @covers sta-347:FR-001 sta-347:FR-003 sta-347:P-001 sta-347:P-002
-test("a package is the v3 shape: entries by folder, exports naming files, no barrels", () => {
+test("a package is the v3 shape: entries by folder, no source, no barrels", () => {
   const { dest, files } = render("package", "billing-core", { category: "data" });
   assertV3Root(files);
   for (const f of [
-    "src/config/billing-core.config.ts",
-    "src/config/__tests__/billing-core.config.test.ts",
     "src/contracts/README.md",
     "src/core/README.md",
-    "src/node/billing-core.module.ts",
-    "src/node/__tests__/billing-core.module.test.ts",
     "src/testing/README.md",
     "assets/public/.gitkeep",
     "assets/lang/.gitkeep",
@@ -196,29 +192,16 @@ test("a package is the v3 shape: entries by folder, exports naming files, no bar
     assert.ok(files.includes(f), `${f} missing`);
   for (const absent of ["src/react", "src/native", "src/node/database", "config/", "resources/"])
     assert.ok(!files.some((f) => f.startsWith(absent)), `${absent} written without asking`);
+  // No source, as the CLI's own package template (lesson L156): a class in a kind file needs its kind base, and gen
+  // writes the test config as its shim.
+  for (const absent of ["src/config/", "src/node/", "vitest.config.ts"])
+    assert.ok(!files.some((f) => f.startsWith(absent)), `${absent} written`);
 
   const pkg = json(dest, "package.json");
-  // `.` exports the config class so a host can subclass it (ADR 0294 d19, the STA-347 decision).
-  assert.deepEqual(pkg.exports, {
-    ".": {
-      "@stackra/source": "./src/config/billing-core.config.ts",
-      types: "./dist/index.d.mts",
-      default: "./dist/index.mjs",
-    },
-    "./node": {
-      "@stackra/source": "./src/node/billing-core.module.ts",
-      types: "./dist/node.d.mts",
-      default: "./dist/node.mjs",
-    },
-    "./assets/*": "./assets/*",
-  });
-  for (const target of Object.values(pkg.exports as Record<string, unknown>).filter(
-    (t): t is Record<string, string> => typeof t === "object",
-  ))
-    assert.ok(
-      files.includes((target["@stackra/source"] ?? "").slice(2)),
-      "an export names a missing file",
-    );
+  // Each entry is exported with its first file; a new package exports only its static files.
+  assert.deepEqual(pkg.exports, { "./assets/*": "./assets/*" });
+  assert.equal(pkg.dependencies?.["@stackra/contracts"], "workspace:*");
+  assert.match(readFileSync(join(dest, "stackra.config.ts"), "utf8"), /definePackage\(\{\}\)/);
   assert.deepEqual(Object.keys(pkg.imports ?? {}), [
     "#contracts/*",
     "#config/*",
@@ -230,9 +213,10 @@ test("a package is the v3 shape: entries by folder, exports naming files, no bar
   assert.equal(pkg.sideEffects, false);
   for (const f of ["dist", "assets", "stackra.manifest.json"])
     assert.ok(pkg.files?.includes(f), `files lacks ${f}`);
+  // The merge form gen keeps: it spreads gen's config and lays the package's own entries (none yet) over it.
   assert.match(
     readFileSync(join(dest, "tsdown.config.ts"), "utf8"),
-    /\{ "index": "src\/config\/billing-core\.config\.ts", "node": "src\/node\/billing-core\.module\.ts" \}/,
+    /new URL\("\.\/\.stackra\/tsdown\.config\.ts", import\.meta\.url\)[\s\S]*\.\.\.generated, \.\.\.library\(\{\}, \{ decorators: true \}\)/,
   );
   assert.equal(
     json<Config>(dest, "tsconfig.json").extends,
@@ -256,7 +240,7 @@ test("--entries adds react and native folders and aliases; --data adds the modul
   ])
     assert.ok(files.includes(f), `${f} missing`);
   const pkg = json(dest, "package.json");
-  assert.deepEqual(Object.keys(pkg.exports as object), [".", "./node", "./assets/*"]);
+  assert.deepEqual(Object.keys(pkg.exports as object), ["./assets/*"]);
   assert.ok("#react/*" in (pkg.imports ?? {}) && "#native/*" in (pkg.imports ?? {}));
 });
 

@@ -9,9 +9,11 @@
  *          example module and `test:int`, `--over` never writes or diffs under `src/`, `--repo` into a folder with no
  *          workspace also writes the workspace root (and into an existing one writes none), the next line is
  *          `pnpm install && stackra gen && stackra test`, and the old `services/service` template and its kind are gone.
+ *          A templated package's next steps redraw the architecture map when the repository keeps one (lesson L156).
  * Boundary: test only; writes a throwaway workspace in the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0282 (consequences); ADR 0294 (rule R12); ADR 0349; STA-1210.
+ * Governing contract: ADR 0022 (test placement); ADR 0282 (consequences); ADR 0294 (rule R12); ADR 0349; STA-1210;
+ *                     lesson L156 (STA-3262).
  */
 import {
   existsSync,
@@ -312,5 +314,38 @@ describe("NEW_COMMAND", () => {
     const refused = scaffold({ "dry-run": true });
     expect(await refused.code).toBe(1);
     expect(refused.output()).toMatch(/^--description is required/);
+  });
+
+  it("names the architecture map in a templated package's next steps when the repository keeps one (L156)", async () => {
+    const core = join(import.meta.dirname, "../../../../../../..");
+    const make = async (name: string) => {
+      const { io, output } = captureIo();
+      const code = await NEW_COMMAND.run({
+        cwd: core,
+        io,
+        values: {
+          repo: root,
+          category: "data",
+          entries: "react",
+          description: "Loyalty points.",
+          summary: "Reach for it to reward repeat buyers.",
+        },
+        positionals: ["package", name],
+        rest: [],
+        cli: async () => 0,
+      });
+      return { code, text: output() };
+    };
+    const bare = await make("loyalty-kit");
+    expect(bare.code).toBe(0);
+    expect(bare.text).toContain(
+      "\nNext: pnpm install, then pnpm verify once the first file and its entry are in\n",
+    );
+    mkdirSync(join(root, "apps/docs/scripts/architecture-map"), { recursive: true });
+    writeFileSync(join(root, "apps/docs/scripts/architecture-map/architecture-map.yaml"), "{}\n");
+    const mapped = await make("gift-cards");
+    expect(mapped.text).toContain(
+      "\nNext: pnpm install, then stackra architecture-map, then pnpm verify once the first file and its entry are in\n",
+    );
   });
 });

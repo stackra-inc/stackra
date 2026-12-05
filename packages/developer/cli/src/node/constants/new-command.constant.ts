@@ -18,7 +18,7 @@
  *           `scaffold` (was `tools/scripts/scaffold.mjs`, `pnpm new`): `--description` and `--summary` required,
  *           `--keywords`, `--title`, `--port`, `--repo <path>` and `--dry-run`, then oxfmt formats the member. A
  *           package given `--entries` or `--data` (optional react/native entries, database folders) renders the same
- *           way.
+ *           way, and its next steps name `stackra architecture-map` when the repository keeps the map (lesson L156).
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3 and consequences: `new` moves in from `tools/scripts`); ADR 0294 (rule
  *                     R12); ADR 0295; ADR 0082 (API areas); config-model section 6 (seed packs); ADR 0349 (decision 2: product package
@@ -45,6 +45,8 @@ import { cliVersion } from "#node/functions/cli-version.function";
 import { serviceTemplate } from "#node/functions/service-template.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { workspaceTemplate } from "#node/functions/workspace-template.function";
+import { MAP_COMMAND } from "#node/architecture-map/constants/map-command.constant";
+import { MAP_SOURCE } from "#node/architecture-map/constants/map-source.constant";
 import { SCAFFOLD_KINDS } from "#node/scaffold/constants/scaffold-kinds.constant";
 import { scaffold } from "#node/scaffold/functions/scaffold.function";
 import type { CliCommand } from "#node/types/cli-command.type";
@@ -117,7 +119,16 @@ export const NEW_COMMAND: CliCommand = {
         });
         io.out(`${dryRun ? "Would create" : "Created"} ${made.rel}:\n`);
         for (const file of made.files) io.out(`  ${file}\n`);
-        if (!dryRun) io.out("\nNext: pnpm install, then pnpm verify\n");
+        // The architecture map lists every member, so a repository that keeps one redraws it for the new member; a
+        // new package builds once its first file and entry are in (lesson L156).
+        const target = repo === undefined ? workspaceRoot(cwd) : resolve(cwd, repo);
+        const map = existsSync(join(target, MAP_SOURCE));
+        if (!dryRun)
+          io.out(
+            `\nNext: pnpm install${map ? `, then ${MAP_COMMAND}` : ""}, then pnpm verify` +
+              (kind === "package" ? " once the first file and its entry are in" : "") +
+              "\n",
+          );
         return 0;
       } catch (error) {
         io.err(`${error instanceof Error ? error.message : String(error)}\n`);

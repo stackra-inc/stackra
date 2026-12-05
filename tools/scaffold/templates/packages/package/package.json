@@ -36,6 +36,9 @@
     "format:check": "oxfmt --check .",
     "clean": "rm -rf dist coverage .turbo"
   },
+  "dependencies": {
+    "@stackra/contracts": "workspace:*"
+  },
   "devDependencies": {
     "@stackra/tsdown-config": "workspace:*",
     "@stackra/typescript-config": "workspace:*",

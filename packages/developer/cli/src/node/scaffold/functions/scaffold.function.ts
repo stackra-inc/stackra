@@ -2,14 +2,18 @@
  * Stackra file contract:
  * Purpose: `scaffold(options)`, renders a member from `tools/scaffold/templates` into a monorepo (the one holding the
  *          templates, or another with `root`): replaces the tokens ({{NAME}} {{PASCAL}} {{TITLE}} {{DESCRIPTION}}
- *          {{PORT}} {{CATEGORY}} {{ENTRIES}}) in contents and path names, adds the chosen optional package entries and,
- *          with `data`, the module's database folders, writes a package's `exports` and `imports`, copies the target
+ *          {{PORT}} {{CATEGORY}}) in contents and path names, adds the chosen optional package entries and, with
+ *          `data`, the module's database folders, writes a package's `exports` and `imports`, copies the target
  *          repo's LICENSE, writes the npm metadata, keywords, `stackra` field and turbo tags `pnpm validate` requires
  *          (ADR 0453 decision 11, amendment of 2026-10-27), then formats the result with oxfmt. Members come out in the
  *          programming model v3 shape (ADR 0294 rule R12, ADR 0295) (moved from `tools/scripts/scaffold.mjs`).
- * Boundary: writes only the one new destination directory, then formats it; with `dryRun` writes nothing.
+ * Boundary: writes only the one new destination directory, then formats it; with `dryRun` writes nothing. A package
+ *           comes out with no source, as the CLI's own package template does: no config class, no root module and
+ *           no authored vitest config, and `exports` holds only `./assets/*`, so oxlint, gen, tsc and
+ *           `validate --repository` pass it with no edits (lesson L156).
  * Runtime: node
- * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11).
+ * Governing contract: ADR 0126 (member shapes and scaffold templates); ADR 0294; ADR 0453 (decision 11); ADR 0305
+ *                     (rule 15: the root module is optional); lesson L156 (STA-3262).
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -29,7 +33,6 @@ import {
   PACKAGE_FOLDERS,
   categoryOf,
   npmMetadataFor,
-  rootModuleOf,
   tierFor,
   turboTagsFor,
 } from "@stackra/repo-checks/node";
@@ -86,7 +89,7 @@ function memberMetadata({
 
 const NAME_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 // Spaces tolerated: oxfmt rewrites `{{TITLE}}` inside JSX text to `{{ TITLE }}`.
-const TOKEN_RE = /\{\{\s*(NAME|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY|ENTRIES)\s*\}\}/g;
+const TOKEN_RE = /\{\{\s*(NAME|PASCAL|TITLE|DESCRIPTION|PORT|CATEGORY)\s*\}\}/g;
 const pascal = (n: string): string =>
   n.replaceAll(/(^|-)([a-z0-9])/g, (_, __: string, c: string) => c.toUpperCase());
 const titleCase = (n: string): string =>
@@ -113,23 +116,6 @@ function freePort(root: string, [lo, hi]: readonly [number, number]): number {
   for (let p = lo; p <= hi; p++) if (!used.has(p)) return p;
   throw new Error(`no free port in ${lo}-${hi}`);
 }
-
-/** ADR 0025 export shape for one entry; core is `.` built as `index`. */
-const exportOf = (out: string, src: string): Record<string, string> => ({
-  "@stackra/source": `./${src}`,
-  types: `./dist/${out}.d.mts`,
-  default: `./dist/${out}.mjs`,
-});
-
-/**
- * The exports of a new package: `[subpath, build name, source]`. No barrel is authored (ADR 0294 decision 15), so each
- * export names its entry's one public file until gen writes the barrels (STA-339); entries with no file yet have none.
- * `.` names the config class, which a host subclasses (ADR 0294 decision 19); `core/` has no file yet.
- */
-const packageExports = (dir: string): [string, string, string][] => [
-  [".", "index", `src/config/${dir.split("/").at(-1)}.config.ts`],
-  ["./node", "node", rootModuleOf(dir) ?? ""],
-];
 
 /** A `#` alias target with the extension fallbacks `bundler` resolution needs (ADR 0233). */
 const aliasOf = (dir: string): string[] => [
@@ -205,7 +191,6 @@ export function scaffold({
   const dest = join(root, rel);
   if (existsSync(dest)) throw new Error(`${rel} already exists`);
 
-  const exported = kind === "package" ? packageExports(rel) : [];
   const tokens: Record<string, string> = {
     NAME: name,
     PASCAL: pascal(name),
@@ -213,9 +198,6 @@ export function scaffold({
     DESCRIPTION: description,
     PORT: String(port ?? (spec.ports ? freePort(root, spec.ports) : "")),
     CATEGORY: category ?? "",
-    ENTRIES: exported
-      .map(([, out, src]) => `${JSON.stringify(out)}: ${JSON.stringify(src)}`)
-      .join(", "),
   };
   const fill = (text: string, escape: boolean): string =>
     text.replace(TOKEN_RE, (_, k: string) =>
@@ -247,11 +229,10 @@ export function scaffold({
     const file = join(dest, "package.json");
     const pkg = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
     if (kind === "package") {
-      pkg["exports"] = {
-        ...Object.fromEntries(exported.map(([key, out, src]) => [key, exportOf(out, src)])),
-        // Static files at the package root (ADR 0177 and ADR 0234, amendments of 2026-10-21).
-        "./assets/*": "./assets/*",
-      };
+      // A new package has no source, so no entry yet: each is exported with its first file (ADR 0294 decision 15).
+      // Static files at the package root are exported from the start (ADR 0177 and ADR 0234, amendments of
+      // 2026-10-21).
+      pkg["exports"] = { "./assets/*": "./assets/*" };
       pkg["imports"] = packageImports(picked);
     }
     const { fields, tags } = memberMetadata({

@@ -8,11 +8,11 @@
 | You are writing…                                            | It goes in…                                                 |
 | ----------------------------------------------------------- | ----------------------------------------------------------- |
 | The member definition (static data)                         | `stackra.config.ts`                                         |
-| Deploy-time configuration                                   | `src/config/<name>.config.ts`, a class                      |
+| Deploy-time configuration                                   | `src/config/<name>.config.ts`, a class extending `Config`   |
 | A static file: image, font, language file, template, stub   | `assets/{public,lang,templates,stubs,data}/` (ADR 0234)     |
 | A port, a public enum or type other members need            | `src/contracts/{ports,enums,types}/`                        |
 | Isomorphic code: services, drivers, errors, schemas, blocks | `src/core/<group>/`                                         |
-| The module: actions, queries, models, listeners, …          | `src/node/<group>/`, beside `src/node/{{NAME}}.module.ts`   |
+| The module: actions, queries, models, listeners, …          | `src/node/<group>/` (no root module until one is needed)    |
 | Migrations, factories, seeders                              | `src/node/database/{migrations,factories,seeders}/`         |
 | Web or native renderers                                     | `src/react/<name>/`, `src/native/<name>/`                   |
 | Fakes and matchers for consumers' tests                     | `src/testing/{fakes,matchers}/`                             |
@@ -31,6 +31,8 @@ extending the kind's base class. The group table is the docs page `standards/str
   `src/<entry>/index.ts` as a stand-in whose header `Purpose:` starts with `Stand-in barrel:`; gen replaces every such
   file.
 - Never write `main.ts`, a `providers` list or `imports` on a non-root module.
+- Never author `vitest.config.ts`: gen writes it as a shim (ADR 0295 decision 5). `tsdown.config.ts` keeps the merge
+  form, spreading gen's `./.stackra/tsdown.config`, or gen refuses it.
 
 ## Rules that fail the build
 
