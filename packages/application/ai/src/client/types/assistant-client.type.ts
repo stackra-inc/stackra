@@ -14,6 +14,7 @@ import type { AskReply } from "#contracts/types/ask-reply.type";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
 import type { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 import type { DecisionAnswer } from "#contracts/wire/decision-answer.type";
+import type { HistoryTurn } from "#contracts/wire/history-turn.type";
 import type { UIMessageChunk } from "ai";
 
 /** The headless assistant. */
@@ -49,6 +50,12 @@ export interface AssistantClient {
   readonly onRefusal: (
     listener: (code: AssistantRefusal, ref: string | undefined) => void,
   ) => () => void;
+
+  /** Hears each skipped frame (a part of the answer that could not be shown); returns the unsubscribe. */
+  readonly onSkipped: (listener: (kind: "chunk" | "state" | "unknown") => void) => () => void;
+
+  /** Hears the thread's history when the server sends it (after a reload or a reset); returns the unsubscribe. */
+  readonly onHistory: (listener: (turns: readonly HistoryTurn[]) => void) => () => void;
 
   /** Hears each start-over of the thread (another thread opened, or `replay_gone`); returns the unsubscribe. */
   readonly onReset: (listener: () => void) => () => void;

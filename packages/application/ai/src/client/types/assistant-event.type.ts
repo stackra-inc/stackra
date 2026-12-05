@@ -24,4 +24,5 @@ export type AssistantEvent =
   | { readonly type: "refused"; readonly code: AssistantRefusal; readonly affectsTurn: boolean }
   | { readonly type: "thread"; readonly threadId: string }
   | { readonly type: "reset" }
+  | { readonly type: "skipped" }
   | { readonly type: "attempt"; readonly failures: number };

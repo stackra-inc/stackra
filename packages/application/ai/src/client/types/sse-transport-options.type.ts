@@ -20,8 +20,12 @@ export interface SseTransportOptions {
   /** The host's online report. */
   readonly connectivity?: Connectivity | undefined;
 
-  /** Mints a short-lived, single-use sign-in ticket, sent in the `hello` POST. */
+  /** Mints a sign-in ticket from the host's endpoint (60 seconds, single use, one person and thread), sent in the
+   *  stream request's `x-assistant-ticket` header, never the URL. */
   readonly ticket?: (() => string | Promise<string>) | undefined;
+
+  /** How long a mint may take, in milliseconds (10,000 by default). */
+  readonly ticketTimeout?: number | undefined;
 
   /** The last `seq` the caller already applied (a fallback taking over); the first `hello` resumes after it. */
   readonly after?: number | undefined;

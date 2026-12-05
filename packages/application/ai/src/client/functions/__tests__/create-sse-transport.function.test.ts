@@ -49,6 +49,9 @@ function fakeFetch(status = 200, failWrites = false) {
 const event = (seq: number): string =>
   `data: ${JSON.stringify({ type: "chunk", seq, runId: "run_1", chunk: { type: "text-delta", id: "t", delta: "x" } })}\n\n`;
 
+/** The server's first event. */
+const READY = `data: ${JSON.stringify({ type: "ready", threadId: "thr_1", streamId: "str_1" })}\n\n`;
+
 /** Lets pending promises settle. */
 const settle = async (): Promise<void> => {
   for (let index = 0; index < 10; index += 1) await vi.advanceTimersByTimeAsync(0);
@@ -72,12 +75,15 @@ describe("createSseTransport", () => {
     transport.connect({ threadId: "thr_1" });
     await settle();
     expect(streams[0]?.url).toBe("https://app.test/sse?threadId=thr_1&after=0");
-    expect(posts).toEqual([{ type: "hello", threadId: "thr_1" }]);
+    expect(posts).toEqual([]);
+    streams[0]?.push(READY);
+    await settle();
+    expect(posts).toEqual([{ type: "hello", threadId: "thr_1", history: true }]);
     expect(transport.status).toBe("open");
     streams[0]?.push(`: keep-alive\n\n${event(1)}${event(2).slice(0, 20)}`);
     streams[0]?.push(event(2).slice(20));
     await settle();
-    expect(delivered.map((message) => ("seq" in message ? message.seq : 0))).toEqual([1, 2]);
+    expect(delivered.flatMap((message) => ("seq" in message ? [message.seq] : []))).toEqual([1, 2]);
     expect(transport.send({ type: "stop" })).toBe(true);
     await settle();
     expect(posts.at(-1)).toEqual({ type: "stop" });
@@ -127,14 +133,48 @@ describe("createSseTransport", () => {
   });
 
   it("reports a write whose POST fails as a refusal naming the message (M5)", async () => {
-    const { fetch } = fakeFetch(200, true);
+    const { fetch, streams } = fakeFetch(200, true);
     const transport = createSseTransport({ url: "https://app.test/sse", fetch });
     const refusals: unknown[] = [];
     transport.subscribe((message) => message.type === "refused" && refusals.push(message));
     transport.connect({ threadId: "thr_1" });
     await settle();
+    streams[0]?.push(READY);
+    await settle();
     expect(transport.send({ type: "decide", token: "apr_1", decision: "approve" })).toBe(true);
     await settle();
     expect(refusals).toEqual([{ type: "refused", code: "write_failed", ref: "apr_1" }]);
+  });
+
+  it("sends the ticket in a header, names the stream on every POST, and skips an oversized event (R4, R1)", async () => {
+    const seen: RequestInit[] = [];
+    const { fetch, streams, posts } = fakeFetch();
+    const spy = (async (url: string, init?: RequestInit) => {
+      seen.push(init ?? {});
+      return fetch(url, init);
+    }) as typeof globalThis.fetch;
+    const transport = createSseTransport({
+      url: "https://app.test/sse",
+      fetch: spy,
+      ticket: () => "tkt_9",
+    });
+    const delivered: number[] = [];
+    transport.subscribe((message) => "seq" in message && delivered.push(message.seq));
+    transport.connect({ threadId: "thr_1" });
+    await settle();
+    expect(seen[0]?.headers).toMatchObject({ "x-assistant-ticket": "tkt_9" });
+    expect(streams[0]?.url).not.toContain("tkt_9");
+    streams[0]?.push(READY);
+    await settle();
+    expect(seen[1]?.headers).toMatchObject({ "x-assistant-stream": "str_1" });
+    streams[0]?.push(event(1));
+    streams[0]?.push(
+      `data: {"type":"chunk","seq":2,"runId":"run_1","chunk":{"type":"text-delta","id":"t","delta":"${"x".repeat(2_100_000)}`,
+    );
+    streams[0]?.push('"}}\n\n' + event(3));
+    await settle();
+    expect(delivered).toEqual([1, 3]);
+    expect(streams).toHaveLength(1);
+    expect(posts).toHaveLength(1);
   });
 });

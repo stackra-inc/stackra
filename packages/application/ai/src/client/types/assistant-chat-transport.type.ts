@@ -12,6 +12,9 @@ import type { ChatTransport, UIMessage } from "ai";
 
 /** The `useChat` transport over the kit client. */
 export interface AssistantChatTransport extends ChatTransport<UIMessage> {
+  /** Subscribes to the client (the provider calls it in an effect); returns the unsubscribe. */
+  readonly attach: () => () => void;
+
   /** Hears each run of orphan chunks as it starts; returns the unsubscribe. */
   readonly onOrphan: (listener: () => void) => () => void;
 }

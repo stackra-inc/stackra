@@ -41,7 +41,8 @@ export interface TransportCore {
   /** Starts the thread over: the gate back to 0 (no `after`), and a `reset` notice. */
   readonly reset: () => void;
 
-  /** Records a connection attempt: `opened` clears the run of failures, `failed` adds one; tells the listeners. */
+  /** Records a connection attempt: `failed` adds one to the run of failures (a failed open, a mint, a gap), which
+   *  only a sequenced frame that moves the thread on clears; tells the listeners. */
   readonly attempt: (outcome: "opened" | "failed") => void;
 
   /** Delivers a refusal raised on this side (a failed write) to the listeners, never through the gate. */
@@ -54,7 +55,13 @@ export interface TransportCore {
   readonly frame: (message: Exclude<AssistantClientMessage, { type: "hello" }>) => string;
 
   /** Parses, checks and orders one incoming frame, telling the listeners when it applies. */
-  readonly receive: (data: unknown) => "applied" | "dropped" | "gap" | "skipped";
+  readonly receive: (data: unknown) => "applied" | "control" | "dropped" | "gap" | "skipped";
+
+  /** Skips a frame too large to read whole, by what its first characters show (an SSE event over the cap). */
+  readonly skipUnreadable: (text: string) => "dropped" | "gap" | "skipped";
+
+  /** The SSE stream id the server's `ready` gave, sent with every write so the server can tie it to the stream. */
+  streamId: string | undefined;
 
   /** Reads a close code: true (and closed, with its refusal) when it is a refusal that must not be retried; 4410
    *  (`replay_gone`) resets the thread and returns false, so the carrier reconnects without `after`. */

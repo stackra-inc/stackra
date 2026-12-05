@@ -13,4 +13,8 @@ export type TransportNotice =
   | { readonly type: "attempt"; readonly outcome: "opened" | "failed"; readonly failures: number }
   | { readonly type: "thread"; readonly threadId: string }
   | { readonly type: "reset" }
-  | { readonly type: "skipped"; readonly seq: number };
+  | {
+      readonly type: "skipped";
+      readonly seq: number;
+      readonly kind: "chunk" | "state" | "unknown";
+    };

@@ -17,6 +17,7 @@ import { createAssistantClient } from "#client/functions/create-assistant-client
 import { createMockTransport } from "#client/functions/create-mock-transport.function";
 import { toChatTransport } from "#client/functions/to-chat-transport.function";
 import type { MockOutput } from "#client/types/mock-output.type";
+import type { AssistantRunState } from "#contracts/wire/assistant-run-state.type";
 
 /** The scripted answer to a send: a short text, then finish. */
 const ANSWER: readonly MockOutput[] = [
@@ -214,6 +215,45 @@ describe("createAssistantClient after review", () => {
   });
 });
 
+describe("createAssistantClient after the re-review", () => {
+  it("shows an error for a skipped state, never hiding it (R2)", async () => {
+    const { client } = await connected([
+      { state: { status: "nope", decisions: [] } as unknown as Omit<AssistantRunState, "runId"> },
+    ]);
+    const kinds: string[] = [];
+    client.onSkipped((kind) => kinds.push(kind));
+    client.send({ text: "Hello" });
+    await flow();
+    expect(kinds).toEqual(["state"]);
+    expect(client.getSnapshot().state).toBe("error");
+  });
+
+  it("releases a pressed decision when the server refuses it as busy (R4)", async () => {
+    const decision = {
+      kind: "approval",
+      token: "apr_1",
+      expiresAt: "2999-01-01T00:00:00Z",
+      undoable: false,
+    } as const;
+    const transport = createMockTransport({
+      respond: (message) =>
+        message.type === "send"
+          ? [{ state: { status: "waiting_approval", decisions: [decision] } }]
+          : message.type === "decide"
+            ? [{ refused: "busy" }]
+            : [],
+    });
+    const client = createAssistantClient({ transport });
+    client.open("thr_1");
+    await vi.advanceTimersByTimeAsync(1);
+    client.send({ text: "Refund", mode: "act" });
+    await flow();
+    expect(client.decide({ token: "apr_1", decision: "approve" })).toBe(true);
+    await flow();
+    expect(client.decide({ token: "apr_1", decision: "approve" })).toBe(true);
+  });
+});
+
 describe("toChatTransport", () => {
   it("streams one answer's chunks for useChat and ends on finish", async () => {
     const { client } = await connected();
@@ -258,5 +298,31 @@ describe("toChatTransport", () => {
     abort.abort();
     expect((await read(running)).map((chunk) => chunk.type)).toEqual(["start"]);
     expect(heard).toEqual(["send", "stop"]);
+  });
+
+  it("ends the open stream with part_not_shown when a chunk is skipped, and stops listening once detached (R2, L-c)", async () => {
+    const { client } = await connected([
+      { chunk: { type: "start" } },
+      { chunk: { type: "data-orders", data: {} } as unknown as UIMessageChunk },
+      { chunk: { type: "finish" } },
+    ]);
+    const bridge = toChatTransport(client);
+    const stream = await bridge.sendMessages({
+      trigger: "submit-message",
+      chatId: "thr_1",
+      messageId: undefined,
+      messages: [user("Orders?")],
+      abortSignal: undefined,
+    });
+    expect(await read(stream)).toEqual([
+      { type: "start" },
+      { type: "error", errorText: "part_not_shown" },
+    ]);
+    let orphans = 0;
+    bridge.onOrphan(() => (orphans += 1));
+    bridge.attach()();
+    client.send({ text: "Again" });
+    await flow();
+    expect(orphans).toBe(0);
   });
 });

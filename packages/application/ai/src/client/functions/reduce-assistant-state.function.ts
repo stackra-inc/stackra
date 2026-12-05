@@ -113,6 +113,11 @@ export function reduceAssistantState(
         snapshot.transport === TransportStatus.Open ? AssistantClientState.Idle : snapshot.state;
       return { ...snapshot, runId: undefined, decisions: [], refusal: undefined, state };
     }
+    case "skipped": {
+      return snapshot.state === AssistantClientState.Error
+        ? snapshot
+        : { ...snapshot, state: AssistantClientState.Error };
+    }
     case "attempt": {
       if (event.failures === 0)
         return snapshot.state === AssistantClientState.Error && snapshot.refusal === undefined

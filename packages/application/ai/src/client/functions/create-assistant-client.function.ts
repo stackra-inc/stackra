@@ -6,7 +6,9 @@
  *          listeners (the `useChat` bridge).
  * Boundary: no React, no DOM, no timer of its own. The server's `ready` names a new thread; opening another thread,
  *           or `replay_gone`, starts the thread over and tells `onReset` listeners (the hooks clear the messages). A
- *           decision token is pressed once: a second press sends nothing. Expired decisions are dropped. A refusal
+ *           decision token is pressed once: a second press sends nothing, until a `write_failed`, `rate_limited` or
+ *           `busy` refusal naming it shows the press never took effect. A skipped frame shows an error (never
+ *           silently); a `history` message reaches `onHistory`. Expired decisions are dropped. A refusal
  *           that names another message does not fail the current turn. After five failed connection attempts in a
  *           row the widget shows an error while the transport keeps retrying with its capped backoff. Ordering and de-duplication are the transport's (the `SeqGate`), so
  *           the client sees each message once. A write the transport refuses (not open) is never retried later.
@@ -23,8 +25,9 @@ import type { AssistantClientOptions } from "#client/types/assistant-client-opti
 import type { AssistantEvent } from "#client/types/assistant-event.type";
 import type { AssistantSnapshot } from "#client/types/assistant-snapshot.type";
 import type { PageContextV1 } from "#contracts/page-context/page-context-v1.type";
-import type { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
+import { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 import type { DecisionRequest } from "#contracts/wire/decision-request.type";
+import type { HistoryTurn } from "#contracts/wire/history-turn.type";
 import { AssistantMode } from "#contracts/wire/assistant-mode.enum";
 
 /** A fresh client message id: a random UUID where the platform has one, else time, counter and randomness. */
@@ -33,6 +36,13 @@ const newClientId = (count: number): string =>
     (globalThis as { crypto?: { randomUUID?: () => string } }).crypto?.randomUUID?.() ??
     `${Date.now().toString(36)}_${count}_${Math.random().toString(36).slice(2, 10)}`
   }`;
+
+/** Refusals after which a pressed decision may be pressed again: the press never took effect. */
+const RELEASES: ReadonlySet<string> = new Set([
+  AssistantRefusal.WriteFailed,
+  AssistantRefusal.RateLimited,
+  AssistantRefusal.Busy,
+]);
 
 /** The decisions still open at `now`. */
 const unexpired = (decisions: readonly DecisionRequest[], now: number): DecisionRequest[] =>
@@ -53,6 +63,8 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
   const chunkListeners = new Set<(chunk: UIMessageChunk, runId: string) => void>();
   const refusalListeners = new Set<(code: AssistantRefusal, ref: string | undefined) => void>();
   const resetListeners = new Set<() => void>();
+  const skippedListeners = new Set<(kind: "chunk" | "state" | "unknown") => void>();
+  const historyListeners = new Set<(turns: readonly HistoryTurn[]) => void>();
   const pressed = new Set<string>();
   let sent = 0;
   let lastClientId: string | undefined;
@@ -96,11 +108,17 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
     if (notice.type === "thread") apply({ type: "thread", threadId: notice.threadId });
     else if (notice.type === "reset") reset();
     else if (notice.type === "attempt") apply({ type: "attempt", failures: notice.failures });
+    else if (notice.type === "skipped") {
+      apply({ type: "skipped" });
+      for (const listener of skippedListeners) listener(notice.kind);
+    }
   });
   const offMessages = transport.subscribe((message) => {
     if (message.type === "chunk") {
       apply({ type: "chunk", runId: message.runId, chunkType: message.chunk.type });
       for (const listener of chunkListeners) listener(message.chunk, message.runId);
+    } else if (message.type === "history") {
+      for (const listener of historyListeners) listener(message.turns);
     } else if (message.type === "state")
       apply({
         type: "state",
@@ -108,6 +126,7 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
       });
     else if (message.type === "refused") {
       const affectsTurn = message.ref === undefined || message.ref === lastClientId;
+      if (message.ref !== undefined && RELEASES.has(message.code)) pressed.delete(message.ref);
       apply({ type: "refused", code: message.code, affectsTurn });
       for (const listener of refusalListeners) listener(message.code, message.ref);
     }
@@ -168,6 +187,14 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
       refusalListeners.add(listener);
       return () => refusalListeners.delete(listener);
     },
+    onSkipped(listener) {
+      skippedListeners.add(listener);
+      return () => skippedListeners.delete(listener);
+    },
+    onHistory(listener) {
+      historyListeners.add(listener);
+      return () => historyListeners.delete(listener);
+    },
     onReset(listener) {
       resetListeners.add(listener);
       return () => resetListeners.delete(listener);
@@ -181,6 +208,8 @@ export function createAssistantClient(options: AssistantClientOptions): Assistan
       chunkListeners.clear();
       refusalListeners.clear();
       resetListeners.clear();
+      skippedListeners.clear();
+      historyListeners.clear();
     },
   };
 }

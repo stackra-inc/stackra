@@ -32,21 +32,48 @@ const BY_CLOSE_CODE = new Map(
   }),
 );
 
-/** The head of a sequenced frame, read from its first characters when the frame is too large to parse. */
-const HEAD = /^\s*\{\s*"type"\s*:\s*"(chunk|state)"\s*,\s*"seq"\s*:\s*(\d{1,15})\b/;
+/** A sequenced frame's head, found anywhere in the first characters of a frame that could not be read whole. */
+const SEQ = /"seq"\s*:\s*(\d{1,15})/;
 
-/** The `seq` of a sequenced frame whose body was refused, or `undefined` when its head is not sound either. */
-function seqOfHead(json: unknown, data: string): number | undefined {
+/** Its type, when the same characters show one. */
+const TYPE = /"type"\s*:\s*"(chunk|state)"/;
+
+/** The deepest JSON nesting a frame may have before it is parsed by a schema (the answer limit is far lower). */
+const MAX_JSON_DEPTH = 64;
+
+/** True when `value` nests deeper than `max`, checked without recursion so a hostile frame cannot overflow the stack. */
+function isTooDeep(value: unknown, max: number): boolean {
+  const stack: [unknown, number][] = [[value, 1]];
+  while (stack.length > 0) {
+    const [node, depth] = stack.pop() as [unknown, number];
+    if (typeof node !== "object" || node === null) continue;
+    if (depth > max) return true;
+    for (const child of Object.values(node)) stack.push([child, depth + 1]);
+  }
+  return false;
+}
+
+/** The UTF-8 size of `text` in bytes, counted only when its length leaves the answer in doubt. */
+function bytesOf(text: string): number {
+  return text.length * 3 <= ASSISTANT_WIRE_LIMITS.frameBytes
+    ? text.length
+    : new TextEncoder().encode(text).length;
+}
+
+/** What a frame whose body was refused shows of itself: its `seq` and kind, `{}` when it shows none. */
+function headOf(
+  json: unknown,
+  text: string,
+): { readonly seq?: number; readonly kind?: "chunk" | "state" } {
   if (typeof json === "object" && json !== null) {
     const { type, seq } = json as { readonly type?: unknown; readonly seq?: unknown };
-    return (type === "chunk" || type === "state") &&
-      Number.isSafeInteger(seq) &&
-      (seq as number) >= 1
-      ? (seq as number)
-      : undefined;
+    if (!Number.isSafeInteger(seq) || (seq as number) < 1) return {};
+    return { seq: seq as number, ...(type === "chunk" || type === "state" ? { kind: type } : {}) };
   }
-  const match = HEAD.exec(data.slice(0, 200));
-  return match === null ? undefined : Number(match[2]);
+  const head = text.slice(0, 4096);
+  const seq = SEQ.exec(head);
+  const kind = TYPE.exec(head)?.[1] as "chunk" | "state" | undefined;
+  return seq === null ? {} : { seq: Number(seq[1]), ...(kind === undefined ? {} : { kind }) };
 }
 
 /**
@@ -73,15 +100,28 @@ export function createTransportCore(after = 0): TransportCore {
     for (const listener of messageListeners) listener(message);
   };
 
-  /** Moves the gate past a frame whose body was refused, when its head shows a sound `seq`. */
-  const skip = (json: unknown, data: string): "dropped" | "gap" | "skipped" => {
-    const seq = seqOfHead(json, data);
+  /**
+   * Moves the gate past a frame that could not be read or was refused: by the `seq` its head shows, or, for a frame
+   * that names a `seq` it cannot be read for, as the next one expected. A frame with no `seq` at all was not
+   * sequenced, so dropping it leaves no gap.
+   */
+  const skip = (json: unknown, text: string): "dropped" | "gap" | "skipped" => {
+    const head = headOf(json, text);
+    const seq = head.seq ?? (text.includes('"seq"') ? gate.last + 1 : undefined);
     if (seq === undefined) return "dropped";
     const verdict = gate.check({ type: "state", seq } as AssistantServerMessage);
     if (verdict === "duplicate") return "dropped";
     if (verdict === "gap") return "gap";
-    notify({ type: "skipped", seq });
+    progress();
+    notify({ type: "skipped", seq, kind: head.kind ?? "unknown" });
     return "skipped";
+  };
+
+  /** A sequenced frame moved the thread on: the run of failures ends. */
+  const progress = (): void => {
+    if (failures === 0) return;
+    failures = 0;
+    notify({ type: "attempt", outcome: "opened", failures });
   };
 
   const core: TransportCore = {
@@ -95,6 +135,7 @@ export function createTransportCore(after = 0): TransportCore {
       return refusal;
     },
     hello: { threadId: null },
+    streamId: undefined,
     setStatus(next) {
       if (next === status) return;
       status = next;
@@ -110,6 +151,7 @@ export function createTransportCore(after = 0): TransportCore {
         type: "hello",
         threadId,
         ...(gate.last > 0 ? { after: gate.last } : {}),
+        ...(threadId !== null && gate.last === 0 ? { history: true } : {}),
         ...(pageContext === undefined ? {} : { pageContext }),
         ...(ticket === undefined ? {} : { ticket }),
       });
@@ -120,8 +162,11 @@ export function createTransportCore(after = 0): TransportCore {
       notify({ type: "reset" });
     },
     attempt(outcome) {
-      failures = outcome === "opened" ? 0 : failures + 1;
+      if (outcome === "failed") failures += 1;
       notify({ type: "attempt", outcome, failures });
+    },
+    skipUnreadable(text) {
+      return skip(undefined, text);
     },
     refuseLocally(code, ref) {
       deliver({ type: "refused", code, ...(ref === undefined ? {} : { ref }) });
@@ -133,19 +178,32 @@ export function createTransportCore(after = 0): TransportCore {
     },
     receive(data) {
       if (typeof data !== "string") return "dropped";
-      if (data.length > ASSISTANT_WIRE_LIMITS.frameBytes) return skip(undefined, data);
+      if (bytesOf(data) > ASSISTANT_WIRE_LIMITS.frameBytes) return skip(undefined, data);
       let json: unknown;
       try {
         json = JSON.parse(data);
       } catch {
-        return "dropped";
+        return skip(undefined, data);
       }
+      if (isTooDeep(json, MAX_JSON_DEPTH)) return skip(json, data);
       const parsed = ASSISTANT_SERVER_MESSAGE_SCHEMA.safeParse(json);
       if (!parsed.success) return skip(json, data);
-      const message = parsed.data as AssistantServerMessage;
+      let message = parsed.data as AssistantServerMessage;
       const verdict = gate.check(message);
       if (verdict === "duplicate") return "dropped";
       if (verdict === "gap") return "gap";
+      if (message.type === "chunk" && message.chunk.type === "error")
+        message = {
+          ...message,
+          chunk: {
+            ...message.chunk,
+            errorText: message.chunk.errorText.slice(0, ASSISTANT_WIRE_LIMITS.errorTextShown),
+          },
+        };
+      if (message.type === "ready" && message.streamId !== undefined)
+        core.streamId = message.streamId;
+      if (message.type === "history" && message.upTo > gate.last)
+        gate = createSeqGate(message.upTo);
       if (message.type === "ready" && message.threadId !== core.hello.threadId) {
         if (core.hello.threadId !== null) core.reset();
         core.hello = { ...core.hello, threadId: message.threadId };
@@ -153,6 +211,8 @@ export function createTransportCore(after = 0): TransportCore {
       }
       if (message.type === "refused") announced = message.code;
       deliver(message);
+      if (message.type !== "chunk" && message.type !== "state") return "control";
+      progress();
       return "applied";
     },
     isRefusalClose(code) {

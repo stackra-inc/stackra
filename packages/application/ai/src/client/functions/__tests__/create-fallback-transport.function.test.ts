@@ -90,9 +90,9 @@ describe("createFallbackTransport", () => {
     FakeSocket.all.at(-1)?.emit("close", { code: 1006 });
     await vi.advanceTimersByTimeAsync(10);
     expect(sse.urls).toEqual(["https://a.test/sse?threadId=thr_1&after=0"]);
-    expect(transport.status).toBe("open");
     sse.pushes[0]?.(event(1) + event(2));
     await vi.advanceTimersByTimeAsync(10);
+    expect(transport.status).toBe("open");
     expect(delivered).toEqual([1, 2]);
   });
 

@@ -21,8 +21,15 @@ export interface SocketTransportOptions {
   /** Subprotocols for the handshake (`Sec-WebSocket-Protocol`), for a server that authenticates by one. */
   readonly protocols?: string | string[] | undefined;
 
-  /** Mints a short-lived, single-use sign-in ticket, sent in each `hello`; keeps a token out of the URL. */
+  /**
+   * Mints a sign-in ticket from the host's own endpoint, sent in each `hello`, so a token never sits in the URL. The
+   * server accepts it once, within 60 seconds, for one person and one thread. A mint that fails or outlasts
+   * `ticketTimeout` counts as a failed attempt; a 4401 close mints once more before it is final.
+   */
   readonly ticket?: (() => string | Promise<string>) | undefined;
+
+  /** How long a mint may take, in milliseconds (10,000 by default). */
+  readonly ticketTimeout?: number | undefined;
 
   /** The host's online report; without it the transport only learns of a drop from the socket. */
   readonly connectivity?: Connectivity | undefined;

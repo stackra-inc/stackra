@@ -6,8 +6,10 @@
  *          first). A dropped stream resumes after the last applied `seq` with backoff; an HTTP refusal (401, 403, 404,
  *          or 423) closes it for good (410 starts the thread over); a dropped stream or a `seq` gap resumes after the
  *          backoff; writes are refused unless the stream is open, and a POST that fails arrives as a local `refused`
- *          naming the message, so the widget never waits on a write that was lost. CRLF framing is read too, and the
- *          buffer is capped.
+ *          naming the message, so the widget never waits on a write that was lost. The stream request carries the
+ *          minted ticket in a header (never the URL); the `hello` POST follows the server's first event, and every
+ *          POST names the stream id `ready` gave. CRLF framing is read; an event over the cap is skipped by what its
+ *          head shows, and a gap counts as a failed attempt.
  * Boundary: the same `TransportCore` as the socket transport, so ordering, de-duplication and refusals are one rule.
  *           No React, no DOM: `fetch`, `TextDecoder` and the platform timers only. Heartbeats are the server's SSE
  *           comments, which the parser skips.
@@ -42,6 +44,14 @@ const refOf = (message: Exclude<AssistantClientMessage, { type: "hello" }>): str
       : message.type === "reply"
         ? message.askId
         : undefined;
+
+/** Reads one SSE event's data lines. */
+const dataOf = (event: string): string =>
+  event
+    .split("\n")
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trimStart())
+    .join("\n");
 
 const REFUSALS: Readonly<Record<number, number>> = {
   401: 4401,
@@ -85,16 +95,39 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
   const post = (frame: string): Promise<Response> =>
     request(options.url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        ...(core.streamId === undefined ? {} : { "x-assistant-stream": core.streamId }),
+      },
       body: frame,
       credentials: "include",
     });
+
+  /** Mints a ticket within the timeout; a mint that fails or outlasts it throws, and the attempt counts as failed. */
+  const mint = async (): Promise<string | undefined> => {
+    if (options.ticket === undefined) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        Promise.resolve(options.ticket()),
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("mint timeout")),
+            options.ticketTimeout ?? 10_000,
+          );
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   async function open(): Promise<void> {
     if (isClosed || !isOnline) return;
     detach();
     const controller = new AbortController();
     stream = controller;
+    core.streamId = undefined;
     const query = new URLSearchParams({
       threadId: core.hello.threadId ?? "",
       after: String(core.lastSeq),
@@ -102,8 +135,12 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
     let isGap = false;
     let hasOpened = false;
     try {
+      const ticket = await mint();
       const response = await request(`${options.url}?${query.toString()}`, {
-        headers: { accept: "text/event-stream" },
+        headers: {
+          accept: "text/event-stream",
+          ...(ticket === undefined ? {} : { "x-assistant-ticket": ticket }),
+        },
         credentials: "include",
         signal: controller.signal,
       });
@@ -113,39 +150,52 @@ export function createSseTransport(options: SseTransportOptions): AssistantTrans
         throw new Error(`stream ${response.status}`);
       }
       if (!response.ok || response.body === null) throw new Error(`stream ${response.status}`);
-      const hello = await post(core.helloFrame(await options.ticket?.()));
-      if (!hello.ok) throw new Error(`hello ${hello.status}`);
-      hasOpened = true;
-      core.attempt("opened");
-      core.setStatus(TransportStatus.Open);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
+      const cap = 2 * ASSISTANT_WIRE_LIMITS.frameBytes;
       let buffer = "";
+      let oversized: string | undefined;
       for (;;) {
         const { done, value } = await reader.read();
         if (done || stream !== controller) break;
         buffer = (buffer + decoder.decode(value, { stream: true })).replaceAll("\r\n", "\n");
-        if (buffer.length > 2 * ASSISTANT_WIRE_LIMITS.frameBytes) break;
+        if (oversized !== undefined) {
+          const end = buffer.indexOf("\n\n");
+          if (end < 0) {
+            buffer = "";
+            continue;
+          }
+          if (core.skipUnreadable(oversized) === "gap") isGap = true;
+          oversized = undefined;
+          buffer = buffer.slice(end + 2);
+        }
         const events = buffer.split("\n\n");
         buffer = events.pop() ?? "";
+        if (buffer.length > cap) {
+          oversized = dataOf(buffer.slice(0, 8192));
+          buffer = "";
+        }
         for (const event of events) {
-          const data = event
-            .split("\n")
-            .filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5).trimStart())
-            .join("\n");
+          const data = dataOf(event);
           const verdict = data === "" ? "dropped" : core.receive(data);
           if (verdict === "applied" || verdict === "skipped") attempt = 0;
           if (verdict === "gap") isGap = true;
+          if (!hasOpened && verdict !== "dropped") {
+            const hello = await post(core.helloFrame());
+            if (!hello.ok) throw new Error(`hello ${hello.status}`);
+            hasOpened = true;
+            core.attempt("opened");
+            core.setStatus(TransportStatus.Open);
+          }
         }
         if (isGap) break;
       }
     } catch {
-      // A network error or an abort; an abort by `detach` has already moved on.
+      // A network error, a failed mint or an abort; an abort by `detach` has already moved on.
     }
     if (stream !== controller || isClosed) return;
     stream = null;
-    if (!hasOpened) core.attempt("failed");
+    if (!hasOpened || isGap) core.attempt("failed");
     scheduleRetry();
   }
 

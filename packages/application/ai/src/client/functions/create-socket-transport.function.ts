@@ -24,8 +24,11 @@ import type { AssistantTransport } from "#client/types/assistant-transport.type"
 import type { SocketLike } from "#client/types/socket-like.type";
 import type { SocketTransportOptions } from "#client/types/socket-transport-options.type";
 
-/** The close code the transport uses when it drops a socket itself (silence or a gap), to resume at once. */
+/** The close code the transport uses when it drops a socket itself (silence, a gap, a failed mint). */
 const RESYNC = 4000;
+
+/** How long a ticket mint may take before the attempt counts as failed, in milliseconds. */
+const TICKET_TIMEOUT = 10_000;
 
 /**
  * A WebSocket transport.
@@ -47,6 +50,7 @@ export function createSocketTransport(options: SocketTransportOptions): Assistan
   const core = createTransportCore(options.after);
   let socket: SocketLike | null = null;
   let attempt = 0;
+  let hasRetriedTicket = false;
   let isClosed = false;
   let isOnline = true;
   let heardAt = 0;
@@ -114,22 +118,52 @@ export function createSocketTransport(options: SocketTransportOptions): Assistan
         }, heartbeat);
       };
       const minted = options.ticket?.();
-      if (minted === undefined) greet();
-      else void Promise.resolve(minted).then(greet, () => opened.close(RESYNC));
+      if (minted === undefined) {
+        greet();
+        return;
+      }
+      const failMint = (): void => {
+        if (socket !== opened) return;
+        core.attempt("failed");
+        resync();
+      };
+      const timer = setTimeout(failMint, options.ticketTimeout ?? TICKET_TIMEOUT);
+      void Promise.resolve(minted).then(
+        (ticket) => {
+          clearTimeout(timer);
+          greet(ticket);
+        },
+        () => {
+          clearTimeout(timer);
+          failMint();
+        },
+      );
     });
     opened.addEventListener("message", (event) => {
       if (socket !== opened) return;
       heardAt = Date.now();
       const verdict = core.receive(event.data);
-      if (verdict === "applied" || verdict === "skipped") attempt = 0;
-      else if (verdict === "gap") resync();
+      if (verdict === "applied" || verdict === "skipped") {
+        attempt = 0;
+        hasRetriedTicket = false;
+      } else if (verdict === "gap") {
+        core.attempt("failed");
+        resync();
+      }
     });
     opened.addEventListener("close", (event) => {
       if (socket !== opened) return;
       socket = null;
       stopTimers();
       if (!hasOpened) core.attempt("failed");
-      if (isClosed || core.isRefusalClose(event.code ?? 1006)) return;
+      if (isClosed) return;
+      if (event.code === 4401 && options.ticket !== undefined && !hasRetriedTicket) {
+        hasRetriedTicket = true;
+        core.attempt("failed");
+        scheduleRetry();
+        return;
+      }
+      if (core.isRefusalClose(event.code ?? 1006)) return;
       scheduleRetry();
     });
   }

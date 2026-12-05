@@ -18,6 +18,9 @@ export interface MockTransport extends AssistantTransport {
   /** Cuts the connection as a dropped socket would; it reconnects and resumes after the last applied `seq`. */
   readonly drop: () => void;
 
+  /** Closes with 4410 (`replay_gone`): the client starts the thread over and the mock sends its history. */
+  readonly replayGone: () => void;
+
   /** Sends a refusal; a refusal with a close code closes the connection for good. */
   readonly refuse: (code: AssistantRefusal) => void;
 }

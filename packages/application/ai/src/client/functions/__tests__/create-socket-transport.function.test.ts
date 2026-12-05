@@ -119,7 +119,7 @@ describe("createSocketTransport", () => {
     expect(transport.status).toBe("connecting");
     latest().open();
     expect(transport.status).toBe("open");
-    expect(latest().sent).toEqual([{ type: "hello", threadId: "thr_1" }]);
+    expect(latest().sent).toEqual([{ type: "hello", threadId: "thr_1", history: true }]);
     latest().push(chunk(1));
     latest().push("not json");
     latest().push({
@@ -202,7 +202,7 @@ describe("createSocketTransport", () => {
     expect(transport.send({ type: "decide", token: "apr_1", decision: "approve" })).toBe(false);
     vi.advanceTimersByTime(625);
     latest().open();
-    expect(latest().sent).toEqual([{ type: "hello", threadId: "thr_1" }]);
+    expect(latest().sent).toEqual([{ type: "hello", threadId: "thr_1", history: true }]);
     expect(transport.send({ type: "stop" })).toBe(true);
     expect(latest().sent.at(-1)).toEqual({ type: "stop" });
     expect(() => transport.send({ type: "decide", token: "apr_1", decision: "change" })).toThrow(
@@ -269,14 +269,14 @@ describe("createSocketTransport", () => {
     latest().push(chunk(2));
     transport.connect({ threadId: "thr_2" });
     latest().open();
-    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_2" });
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_2", history: true });
     latest().push(chunk(1));
     expect(seqs(delivered)).toEqual([1, 2, 1]);
     latest().drop(4410);
     expect(transport.status).toBe("reconnecting");
     vi.advanceTimersByTime(625);
     latest().open();
-    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_2" });
+    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_2", history: true });
   });
 
   it("skips one refused chunk without a resync, and an oversized frame too (H4)", () => {
@@ -335,6 +335,136 @@ describe("createSocketTransport authentication (M3)", () => {
     latest().open();
     await vi.advanceTimersByTimeAsync(0);
     expect(urls).toEqual([["wss://app.test/assistant", ["stackra.assistant.v1"]]]);
-    expect(latest().sent[0]).toEqual({ type: "hello", threadId: "thr_1", ticket: "tkt_1" });
+    expect(latest().sent[0]).toEqual({
+      type: "hello",
+      threadId: "thr_1",
+      history: true,
+      ticket: "tkt_1",
+    });
+  });
+});
+
+/** The failed-attempt counts the transport reported. */
+const failuresOf = (transport: ReturnType<typeof setup>["transport"]): number[] => {
+  const failures: number[] = [];
+  transport.onNotice(
+    (notice) =>
+      notice.type === "attempt" && notice.outcome === "failed" && failures.push(notice.failures),
+  );
+  return failures;
+};
+
+describe("createSocketTransport after the re-review", () => {
+  it("does not reset the backoff on ready alone (R1)", () => {
+    setup();
+    latest().drop(1006);
+    vi.advanceTimersByTime(625);
+    latest().open();
+    latest().push({ type: "ready", threadId: "thr_1" });
+    latest().drop(1006);
+    vi.advanceTimersByTime(1249);
+    expect(FakeSocket.all).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    expect(FakeSocket.all).toHaveLength(3);
+  });
+
+  it("counts every gap resync as a failure, with a growing backoff (R1)", () => {
+    const { transport } = setup();
+    const failures = failuresOf(transport);
+    latest().open();
+    latest().push(chunk(1));
+    const waits: number[] = [];
+    for (let round = 0; round < 5; round += 1) {
+      latest().push(chunk(3));
+      const before = FakeSocket.all.length;
+      let waited = 0;
+      while (FakeSocket.all.length === before) {
+        vi.advanceTimersByTime(100);
+        waited += 100;
+      }
+      waits.push(waited);
+      latest().open();
+    }
+    expect(failures).toEqual([1, 2, 3, 4, 5]);
+    expect(waits).toEqual([700, 1300, 2500, 5000, 10_000]);
+  });
+
+  it("skips a cut-off frame, a reordered oversized frame and a too-deep frame, without a gap (R1, L-a)", () => {
+    const { transport, delivered } = setup();
+    const skipped: number[] = [];
+    transport.onNotice((notice) => notice.type === "skipped" && skipped.push(notice.seq));
+    latest().open();
+    latest().push(chunk(1));
+    latest().push('{"type":"chunk","seq":2,"runId":"run_1","chunk":{"type":"text-del');
+    latest().push(
+      `{"runId":"run_1","seq":3,"type":"chunk","chunk":{"type":"text-delta","id":"t","delta":"${"x".repeat(1_000_001)}"}}`,
+    );
+    let deep: unknown = {};
+    for (let level = 0; level < 70; level += 1) deep = { next: deep };
+    latest().push({
+      type: "chunk",
+      seq: 4,
+      runId: "run_1",
+      chunk: { type: "text-delta", id: "t", delta: "x", deep },
+    });
+    latest().push(chunk(5));
+    expect(seqs(delivered)).toEqual([1, 5]);
+    expect(skipped).toEqual([2, 3, 4]);
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+
+  it("measures a frame in UTF-8 bytes (L-d)", () => {
+    const { transport } = setup();
+    const skipped: number[] = [];
+    transport.onNotice((notice) => notice.type === "skipped" && skipped.push(notice.seq));
+    latest().open();
+    latest().push({
+      type: "chunk",
+      seq: 1,
+      runId: "run_1",
+      chunk: { type: "text-delta", id: "t", delta: "ع".repeat(600_000) },
+    });
+    expect(skipped).toEqual([1]);
+  });
+
+  it("counts a failed or slow ticket mint as a failed attempt, and mints once more after 4401 (R4)", async () => {
+    let mints = 0;
+    const transport = createSocketTransport({
+      url: "wss://app.test/assistant",
+      WebSocket: FakeSocket,
+      random: () => 0,
+      ticketTimeout: 1000,
+      ticket: () => {
+        mints += 1;
+        return mints === 1
+          ? Promise.reject(new Error("down"))
+          : mints === 2
+            ? new Promise<string>(() => {
+                /* never settles */
+              })
+            : Promise.resolve(`tkt_${mints}`);
+      },
+    });
+    const failures = failuresOf(transport);
+    transport.connect({ threadId: "thr_1" });
+    latest().open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(failures.at(-1)).toBe(1);
+    await vi.advanceTimersByTimeAsync(500);
+    latest().open();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(failures.at(-1)).toBe(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    latest().open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(latest().sent[0]).toMatchObject({ type: "hello", ticket: "tkt_3" });
+    latest().drop(4401);
+    expect(transport.status).toBe("reconnecting");
+    await vi.advanceTimersByTimeAsync(5000);
+    latest().open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(latest().sent[0]).toMatchObject({ ticket: "tkt_4" });
+    latest().drop(4401);
+    expect(transport.status).toBe("closed");
   });
 });
