@@ -74,6 +74,7 @@ describe("@stackra/runway/node", () => {
       "SCREENSHOT_CAPTURE_DEFAULTS",
       "SentryApiProjectsDriver",
       "WranglerEdgeKvDriver",
+      "brandPlaceholderIssues",
       "buildProduct",
       "bundleSurfaces",
       "canaryVerdict",

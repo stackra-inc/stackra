@@ -6,10 +6,12 @@
  *          refused until 4.2.6 and 4.3 are recorded as passed; an unknown app, a missing store account, a mode the app
  *          does not offer and a variant of an app without white-label are refused; with `line`, the job checks the
  *          template line out from a local source, commits the written config and builds that commit, all through a
- *          dry-run runner.
+ *          dry-run runner; and a production build of an app whose asset manifest still lists Stackra placeholders is
+ *          refused before any command runs (the app asset kit's gate), while a staging build of it goes ahead.
  * Boundary: test only; runs in a temporary folder with a fake command runner, so nothing reaches git or EAS.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement).
+ * Governing contract: ADR 0022 (test placement); ADR 0439 (decisions 2, 3 and 8, and enforcement); ADR 0441 (as
+ *                     amended: the app asset kit, decision D6).
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -316,5 +318,19 @@ describe("runMobileJob", () => {
   it("refuses a job with neither a commit nor a line", async () => {
     const { sha: _, ...job } = request();
     expect(await issuePaths(runMobileJob(job))).toEqual(["sha"]);
+  });
+
+  it("refuses a production build while the app asset kit lists Stackra placeholders", async () => {
+    mkdirSync(join(repository, "assets/brand"), { recursive: true });
+    mkdirSync(join(repository, ".stackra/brand/app"), { recursive: true });
+    writeFileSync(join(repository, "assets/brand/brand.yaml"), "version: 1\n");
+    writeFileSync(
+      join(repository, ".stackra/brand/app/asset-manifest.json"),
+      JSON.stringify({ files: [{ path: "icons/ios/app-icon-1024.png", placeholder: true }] }),
+    );
+    expect(await issuePaths(runMobileJob(request()))).toEqual(["assets/brand/brand.yaml"]);
+    expect(calls).toEqual([]);
+    await runMobileJob(request({ environment: "staging" }));
+    expect(calls.some((call) => call.startsWith("eas build"))).toBe(true);
   });
 });
