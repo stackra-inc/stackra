@@ -17,6 +17,6 @@ export type DevPostgresAddressDeps = {
   readonly session?: (cwd: string) => DevSession | undefined;
   /** The member's own database name (`memberDatabaseName`). */
   readonly database?: (cwd: string) => string | undefined;
-  /** The engine's local id for the app at the member root (`engineLocalAppId`). */
+  /** The engine's local id for the app at the member root (`engineLocalAppId`); throws when its registry is unreadable. */
   readonly appId?: (cwd: string) => string | undefined;
 };

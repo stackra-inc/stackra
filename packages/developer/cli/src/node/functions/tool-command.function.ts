@@ -20,7 +20,10 @@
  *          `STACKRA_VERBOSE=1` to turbo, whose member runs read it. `dev --postgres <url>` (or
  *          `STACKRA_DEV_POSTGRES_URL`, STA-3294) hands a root run's URL to turbo as that variable, and gives a service's
  *          engine process the four external Postgres settings (`devPostgresEngineEnv`), last, so its daemon uses that
- *          server instead of a Docker container; `stackra dev` has refused a running daemon with other settings first.
+ *          server instead of a Docker container; a root `dev --no-infra` hands `STACKRA_DEV_NO_INFRA=1` to turbo too.
+ *          Immediately before a service's engine process starts (after gen and the engine delivery, which can take a
+ *          while), the running-daemon check runs again (`engineDaemonRefusal`, both modes), so a daemon that came up
+ *          since `stackra dev` first looked is refused rather than restarted (STA-3294 review H1).
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
@@ -36,9 +39,11 @@ import { watchDocsSite } from "@stackra/gen/node";
 
 import { devInfraEnv } from "#node/dev-infra/functions/dev-infra-env.function";
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
+import { DEV_NO_INFRA_VARIABLE } from "#node/dev-postgres/constants/dev-no-infra-variable.constant";
 import { DEV_POSTGRES_VARIABLE } from "#node/dev-postgres/constants/dev-postgres-variable.constant";
 import { devPostgresEngineEnv } from "#node/dev-postgres/functions/dev-postgres-engine-env.function";
 import { devPostgresOf } from "#node/dev-postgres/functions/dev-postgres-of.function";
+import { engineDaemonRefusal } from "#node/dev-postgres/functions/engine-daemon-refusal.function";
 import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
 import { ENGINE_ENV } from "#node/engine/constants/engine-env.constant";
 import { checkAppEnginePin } from "#node/engine/functions/check-app-engine-pin.function";
@@ -124,6 +129,9 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         const variables = {
           ...(values["verbose"] === true ? { [VERBOSE_VARIABLE]: "1" } : {}),
           ...(postgres === undefined ? {} : { [DEV_POSTGRES_VARIABLE]: postgres.url }),
+          ...(task === "dev" && values["no-infra"] === true
+            ? { [DEV_NO_INFRA_VARIABLE]: "1" }
+            : {}),
         };
         const env = Object.keys(variables).length === 0 ? undefined : variables;
         // A45: at the root the command is the task's `TASKS` entry (or the app's override of it), printed before it
@@ -204,6 +212,15 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
           member.layout === "service"
             ? { ...ENGINE_ENV, ...(postgres === undefined ? {} : devPostgresEngineEnv(postgres)) }
             : {};
+        // The last look before the engine client starts: a daemon that came up during gen or the engine delivery,
+        // with other settings, is refused here rather than restarted for every app on the machine (review H1).
+        if (member.layout === "service") {
+          const refusal = await engineDaemonRefusal(postgres);
+          if (refusal !== undefined) {
+            io.err(`${refusal}\n`);
+            return 1;
+          }
+        }
         return runProcess(
           { ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer, ...engine } },
           io,

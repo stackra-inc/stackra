@@ -132,31 +132,37 @@ for S3 and for the run's other AWS clients alike. On a host whose only credentia
 the step. The containers keep running after `stackra dev` stops; `docker compose -f .stackra/dev/compose.yaml down`
 stops them. A member run turbo starts from the root leaves the step to the root run.
 
-`stackra dev --postgres <url>` (member mode; or `STACKRA_DEV_POSTGRES_URL`, which a root run hands to every member
-through turbo) runs a service without Docker for its database (STA-3294): the engine daemon gets the four external
-Postgres settings (`ENCORE_SQLDB_HOST`, `_USER`, `_PASSWORD`, `_DATABASE`) and creates the app's database on that
-server as `<database>-<app id>-run`. One primary flag, named after the address it needs: "no Docker" would promise
-more than the mode gives. The URL is a `postgres:` or `postgresql:` URL with a host and a user, an optional password,
-port (5432) and database (`postgres`), and no parameters; every line that shows it hides its whole user part, and a
-text that is not a URL is not echoed. Before anything starts:
+`STACKRA_DEV_POSTGRES_URL=<url> stackra dev` (member mode; a root run hands the variable to every member through
+turbo) runs a service without Docker for its database (STA-3294): the engine daemon gets the four external Postgres
+settings (`ENCORE_SQLDB_HOST`, `_USER`, `_PASSWORD`, `_DATABASE`) and creates the app's database on that server as
+`<database>-<app id>-run`. `--postgres <url>` is the flag form; a password in it shows in the process list to every
+local user, so the run warns and the variable is the documented form. One mode, named after the address it needs:
+"no Docker" would promise more than it gives. The URL is a `postgres:` or `postgresql:` URL with a host and a user, an
+optional password, port (5432) and database (`postgres`), and no parameters. Every printed form is made before the
+URL is parsed, with the whole user part cut by pattern up to the last `@`, so a password the parser misreads
+(`?`, `/`, `#`, spaces) never prints; a text that is not a URL is not echoed. Before anything starts:
 
 - the quick doctor checks that the server accepts a TCP connection (`dev Postgres reachable`) and runs no
   `docker info`;
-- the run stops, naming the member, when a service member's dev config (`environments.dev.config`, each section
-  falling back to the root's `environments.dev.defaults.service.config`) selects a driver served by a dev infra
-  container (`valkey`, `s3`, `smtp`, `clamav`), and, unless `--no-infra`, when the dev compose would start any other
-  container;
-- the run stops with one line when an engine daemon already answers on this user's daemon socket
-  (`~/Library/Caches/encore/encored.sock` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux) without exactly these
-  four settings: the daemon reads them only at start, and the engine client would restart it for every app on the
-  machine. The line names the daemon's pid and says to stop the `stackra dev` sessions and that daemon, or to run
-  without `--postgres`. A daemon an earlier `--postgres` run started with the same URL goes on being used. Only these
-  four names are read from the daemon's environment (`ps -E` on macOS, `/proc` on Linux), and they are compared,
-  never printed.
+- the run stops, naming the member, when a service member's dev config (`environments.dev.config` over the root's
+  `environments.dev.defaults.service.config`, field by field within each section) selects a driver served by a dev
+  infra container (`valkey`, `s3`, `smtp`, `clamav`, including `actions.stores.<store>` values), and, unless
+  `--no-infra` (which a root run hands its members as `STACKRA_DEV_NO_INFRA=1`), when the dev compose would start any
+  other container; a member run turbo started leaves the containers to its root run;
+- the run stops with one line when the engine daemon on this user's socket (`~/Library/Caches/encore/encored.sock` on
+  macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux) does not hold exactly these four settings, naming its pid. The
+  holder is found through `/proc` on Linux (no `lsof` needed) or `lsof`; a socket with no holder yet, or one that
+  refuses, is probed a few times first, so a sibling member's daemon that is still starting is found, and a socket
+  that keeps refusing (a daemon may be restarting) refuses the run. The line never asks to stop the daemon, which
+  serves every app on the machine. A daemon an earlier run started with the same URL is used as it is, as long as the
+  engine version is the same too. Only these four names are read from the daemon's environment (`ps -ww -E` on
+  macOS, `/proc` on Linux), and they are compared, never printed.
 
-The session record (`.stackra/dev-session.json`) keeps `mode: "postgres"` and the server as
-`postgresql://<host>:<port>/<database>`, with no user or password. Driver containers and the integration test tier
-still need Docker.
+The same daemon check runs again immediately before the engine process starts, after gen and the engine delivery.
+Without the variable or flag, a service's `stackra dev` refuses a daemon that holds a `--postgres` server instead of
+restarting it on the Docker driver; an engine a peer runs directly is not covered. The session record
+(`.stackra/dev-session.json`) keeps `mode: "postgres"` and the server as `postgresql://<host>:<port>/<database>`, with
+no user or password. Driver containers and the integration test tier still need Docker.
 
 A service's `stackra dev` starts the service runtime on the gateway port of `.stackra/dev/ports.json` (so a lane above
 0 serves on its shifted port) and never opens a browser. Its own start banner and its dashboard address are taken out
@@ -458,7 +464,7 @@ whole user part (user and password) replaced by `***`:
 3. While this member's live `stackra dev` runs with `--postgres` (its session record says `mode: "postgres"`), the
    `--postgres` URL itself, read from `STACKRA_DEV_POSTGRES_URL` in the shell (the record keeps no password) and
    checked against the recorded server, with the database the engine made for the member, `<database>-<app id>-run`
-   (the app id from the engine's own app registry, read-only):
+   (the app id from the engine's own app registry, read-only; an unreadable registry is named as such):
    `db (dev): database from stackra dev --postgres: postgresql://***@127.0.0.1:5432/example-es33w-run`. Without the
    variable, with one naming another server, or before the engine made the database, the command stops with one line
    saying so, and the engine is not asked.

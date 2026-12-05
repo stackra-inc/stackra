@@ -15,12 +15,16 @@
  *          pinned engine first and runs it, and refuses an app pinned to another engine version before anything starts
  *          (V6, R16, loop 1 step 8). A service's dev run passes the runtime's output through its banner filter, and
  *          `--verbose` or `STACKRA_VERBOSE=1` starts it unfiltered; a root `dev --verbose` hands `STACKRA_VERBOSE=1`
- *          to turbo; the usage shows the flag without a value (A48).
- * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
- *           generated, downloaded or started.
+ *          to turbo; the usage shows the flag without a value (A48). With `--postgres` (STA-3294) a root `dev` hands the
+ *          URL and `--no-infra` to turbo in the environment only, never in its arguments (review M4); a service's `dev`
+ *          gives the engine the four external Postgres settings; and the running-daemon check runs again immediately
+ *          before the engine starts, after gen and the engine delivery, a refusal stopping the run before any spawn
+ *          (review H1).
+ * Boundary: test only; `runGen`, `runProcess`, `deliverEngine`, `engineRun` and `engineDaemonRefusal` are replaced
+ *           by fakes, so nothing is generated, downloaded or started and no daemon is probed.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795;
- *                     plan item A48 (2026-12-04 amendment, step C).
+ *                     plan item A48 (2026-12-04 amendment, step C); STA-3294 (question 10; review H1, M4).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,6 +34,7 @@ import { DEV_ISSUER } from "@stackra/app";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { engineDaemonRefusal } from "#node/dev-postgres/functions/engine-daemon-refusal.function";
 import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
 import { EngineVersionMismatchError } from "#node/engine/errors/engine-version-mismatch.error";
 import { CliUsageError } from "#node/errors/cli-usage.error";
@@ -47,6 +52,10 @@ const { ENGINE } = vi.hoisted(() => ({
   ENGINE: "/home/dev/.cache/stackra/engine/1.58.10/engine/bin/encore",
 }));
 vi.mock("#node/engine/functions/deliver-engine.function", () => ({ deliverEngine: vi.fn() }));
+// The running-daemon check: no daemon of the machine is probed; each test says what it answers.
+vi.mock("#node/dev-postgres/functions/engine-daemon-refusal.function", () => ({
+  engineDaemonRefusal: vi.fn(),
+}));
 vi.mock("#node/engine/functions/engine-run.function", () => ({
   engineRun: (args: readonly string[], cwd: string) => ({
     command: ENGINE,
@@ -58,6 +67,7 @@ vi.mock("#node/engine/functions/engine-run.function", () => ({
 
 const gen = vi.mocked(runGen);
 const spawn = vi.mocked(runProcess);
+const daemonCheck = vi.mocked(engineDaemonRefusal);
 
 let root: string;
 
@@ -65,6 +75,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "stackra-cli-"));
   gen.mockReset().mockResolvedValue(true);
   spawn.mockReset().mockResolvedValue(0);
+  daemonCheck.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -130,6 +141,83 @@ describe("toolCommand", () => {
       { command: "turbo", args: ["run", "dev"], cwd: root, env: { STACKRA_VERBOSE: "1" } },
       expect.anything(),
     );
+  });
+
+  it("hands --postgres and --no-infra to the member runs of a root dev in the environment only (M4)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    const url = "postgresql://postgres:pg-pw@127.0.0.1:55433/postgres";
+    await toolCommand("dev", "Serve").run(context({ postgres: url, "no-infra": true }));
+    expect(spawn).toHaveBeenLastCalledWith(
+      {
+        command: "turbo",
+        args: ["run", "dev"],
+        cwd: root,
+        env: { STACKRA_DEV_POSTGRES_URL: url, STACKRA_DEV_NO_INFRA: "1" },
+      },
+      expect.anything(),
+    );
+  });
+
+  it("checks the daemon again right before the engine starts, and a refusal stops the run (H1)", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    const service = join(root, "services", "notes");
+    mkdirSync(join(service, "stackra-encore"), { recursive: true });
+    writeFileSync(join(service, "stackra.config.ts"), "export default defineService({});\n");
+    vi.mocked(deliverEngine).mockReset().mockResolvedValue({
+      binary: ENGINE,
+      version: "1.58.10",
+      source: "cache",
+    });
+    const order: string[] = [];
+    gen.mockImplementation(async () => {
+      order.push("gen");
+      return true;
+    });
+    vi.mocked(deliverEngine).mockImplementation(async () => {
+      order.push("deliver");
+      return { binary: ENGINE, version: "1.58.10", source: "cache" };
+    });
+    daemonCheck.mockImplementation(async () => {
+      order.push("check");
+      return undefined;
+    });
+    spawn.mockImplementation(async () => {
+      order.push("spawn");
+      return 0;
+    });
+    const url = "postgresql://postgres:pg-pw@127.0.0.1:55433/postgres";
+    vi.stubEnv("STACKRA_DEV_POSTGRES_URL", url);
+    try {
+      expect(await toolCommand("dev", "Serve").run({ ...context(), cwd: service })).toBe(0);
+      expect(order).toEqual(["gen", "deliver", "check", "spawn"]);
+      expect(daemonCheck).toHaveBeenLastCalledWith(expect.objectContaining({ url }));
+      // The engine process gets the four external Postgres settings.
+      expect(spawn.mock.calls[0]?.[0].env).toMatchObject({
+        ENCORE_SQLDB_HOST: "127.0.0.1:55433",
+        ENCORE_SQLDB_USER: "postgres",
+        ENCORE_SQLDB_PASSWORD: "pg-pw",
+        ENCORE_SQLDB_DATABASE: "postgres",
+      });
+
+      // A daemon that came up meanwhile: the run stops with its line and starts nothing.
+      spawn.mockClear();
+      daemonCheck.mockResolvedValue(
+        "stackra dev --postgres: an engine daemon (pid 7) is already running …",
+      );
+      const { io, output } = captureIo();
+      expect(await toolCommand("dev", "Serve").run({ ...context(), io, cwd: service })).toBe(1);
+      expect(spawn).not.toHaveBeenCalled();
+      expect(output()).toContain("an engine daemon (pid 7)");
+
+      // The default mode checks too, with no Postgres.
+      vi.stubEnv("STACKRA_DEV_POSTGRES_URL", undefined);
+      daemonCheck.mockResolvedValue(undefined);
+      await toolCommand("dev", "Serve").run({ ...context(), cwd: service });
+      expect(daemonCheck).toHaveBeenLastCalledWith(undefined);
+    } finally {
+      vi.unstubAllEnvs();
+      gen.mockReset().mockResolvedValue(true);
+    }
   });
 
   it("generates, then starts the member's tool", async () => {

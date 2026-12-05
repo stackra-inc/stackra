@@ -4,12 +4,15 @@
  *          `STACKRA_DEV_POSTGRES_URL`) gives and answers its parts (`DevPostgres`). It takes exactly what the engine's
  *          external Postgres driver takes: a `postgres:` or `postgresql:` URL with a host, a user, an optional password,
  *          an optional port (5432) and an optional database (`postgres`), and nothing else.
- * Boundary: pure; throws `CliUsageError` for an address it refuses, and every message shows the address through
- *           `redactDatabaseUrl`, so no refusal prints the password; text that does not parse as a URL is not shown at
- *           all, since no part of it can be told to be safe. Query parameters are refused, not dropped: the
+ * Boundary: pure; throws `CliUsageError` for an address it refuses. The printable form is made before the URL is
+ *           parsed (`redactDatabaseUrl` cuts the whole user part by pattern, up to the last `@`), and every refusal
+ *           shows only that form, so a password the parser misreads (holding `?`, `/`, `#` or a space, review M2)
+ *           never prints; text that does not parse as a URL is not shown at all. Each refusal says to percent-encode
+ *           those characters in the password. Query parameters are refused, not dropped: the
  *           engine's driver has no place for them (`sslmode`, `options`), so keeping them would silently change nothing.
  * Runtime: node
- * Governing contract: STA-3294 (question 10: the four daemon settings the spike found); STA-3299 (redaction).
+ * Governing contract: STA-3294 (question 10: the four daemon settings the spike found; review M2); STA-3299
+ *                     (redaction).
  */
 import type { DevPostgres } from "#node/dev-postgres/types/dev-postgres.type";
 import { CliUsageError } from "#node/errors/cli-usage.error";
@@ -25,7 +28,8 @@ const DEFAULT_PORT = 5432;
 const DEFAULT_DATABASE = "postgres";
 
 /** The shape every refusal shows, so the fix is in the same line. */
-const SHAPE = "postgresql://<user>:<password>@<host>:<port>/<database>";
+const SHAPE =
+  "postgresql://<user>:<password>@<host>:<port>/<database>, with @ : / ? # and spaces in the password percent-encoded";
 
 /**
  * A URL part, percent-decoded, or the part as written when it does not decode.
@@ -53,8 +57,10 @@ function decoded(part: string): string {
  * // "postgresql://127.0.0.1:55432/postgres"
  */
 export function parseDevPostgresUrl(text: string, source = "--postgres"): DevPostgres {
+  // The only form any message shows, made before the parser can misread where the user part ends (review M2).
+  const shown = redactDatabaseUrl(text);
   const refuse = (why: string): never => {
-    throw new CliUsageError(`${source}: ${why}: ${redactDatabaseUrl(text)} (expected ${SHAPE})`);
+    throw new CliUsageError(`${source}: ${why}: ${shown} (expected ${SHAPE})`);
   };
   let parsed: URL;
   try {

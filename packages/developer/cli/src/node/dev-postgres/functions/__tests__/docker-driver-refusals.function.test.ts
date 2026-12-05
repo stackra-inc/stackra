@@ -5,11 +5,13 @@
  *          is refused by name, `--no-infra` included; a root default selection counts for every service member that
  *          does not override it; a member's own memory driver overrides it; a container no member selects is refused
  *          unless `--no-infra`; an opt-in block counts only when `--infra` asks for it; nothing at all is refused for a
- *          workspace whose dev infra runs no container.
+ *          workspace whose dev infra runs no container. A section the member only partly sets still inherits the
+ *          root's driver, and `actions.stores.<store>: valkey` counts (review L2); a member run turbo started leaves
+ *          the containers to its root run but still refuses its own selection (review M4).
  * Boundary: test only; a temporary pnpm workspace with a root runway and one or two service members, removed after
  *           each test; nothing runs.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-3294 (question 10).
+ * Governing contract: ADR 0022 (test placement); STA-3294 (question 10; review L2, M4).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -128,6 +130,34 @@ describe(dockerDriverRefusals, () => {
     ]);
     expect(dockerDriverRefusals(root, root, { ...PLAIN, optIn: ["otel-lgtm"] })).toHaveLength(2);
     expect(dockerDriverRefusals(root, root, { ...PLAIN, noInfra: true })).toEqual([]);
+  });
+
+  it("inherits the root's driver field by field, and reads actions.stores values (L2)", () => {
+    rootRunway([VALKEY], ["cache: { driver: valkey }"]);
+    service("shop", ["cache: { ttl: 60 }"]);
+    service("billing", [
+      "cache: { driver: memory }",
+      "actions: { stores: { idempotency: valkey } }",
+    ]);
+    const lines = dockerDriverRefusals(root, root, { ...PLAIN, noInfra: true });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("@acme/billing selects config.actions.stores.idempotency: valkey");
+    expect(lines[1]).toContain("@acme/shop selects config.cache.driver: valkey");
+  });
+
+  it("leaves the containers to the root run in a member run turbo started, not the member's selection (M4)", () => {
+    rootRunway([VALKEY]);
+    service("shop");
+    service("billing", ["cache: { driver: valkey }"]);
+    const member = join(root, "services", "shop");
+    expect(dockerDriverRefusals(root, member, { ...PLAIN, turboMember: true })).toEqual([]);
+    expect(dockerDriverRefusals(root, member, PLAIN)).toHaveLength(1);
+    expect(
+      dockerDriverRefusals(root, join(root, "services", "billing"), {
+        ...PLAIN,
+        turboMember: true,
+      }),
+    ).toEqual([expect.stringContaining("@acme/billing selects config.cache.driver: valkey")]);
   });
 
   it("refuses nothing when the dev infra runs no container", () => {

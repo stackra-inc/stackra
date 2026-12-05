@@ -4,15 +4,17 @@
  *          `devPostgresDatabaseUrl` answers nothing without a live `--postgres` session of this member (a Docker-mode
  *          session included), builds the address from the `--postgres` URL in `STACKRA_DEV_POSTGRES_URL` with the
  *          database the engine made (`<database>-<local app id>-run`), and refuses, without the password, a missing
- *          variable, a variable naming another server, and a database the engine has not made yet;
+ *          variable, a variable naming another server, an unreadable engine registry (named as such, review L4) and
+ *          a database the engine has not made yet;
  *          `devDatabaseAddress` puts it after the shell's variables and the facts file and before the engine, with
- *          one redacted line; `engineLocalAppId` reads the app's id from an engine registry.
+ *          one redacted line; `engineLocalAppId` reads the app's id from an engine registry and throws, naming the
+ *          file, for one it cannot read.
  * Boundary: test only; the session, database name and app id are fakes, except the registry case, which writes a
  *           small SQLite file in a temporary folder and removes it after.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3294 (question 10); STA-3299.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -79,6 +81,15 @@ describe(devPostgresDatabaseUrl, () => {
     expect(other && "refusal" in other ? other.refusal : "").toContain(
       "names postgresql://127.0.0.1:5432/postgres, but this member's stackra dev uses postgresql://127.0.0.1:55433/postgres",
     );
+    const unreadable = devPostgresDatabaseUrl("/m", {
+      ...made(),
+      appId: () => {
+        throw new Error("cannot read the engine's app registry /h/encore.db: database is locked");
+      },
+    });
+    expect(unreadable).toEqual({
+      refusal: "db (dev): cannot read the engine's app registry /h/encore.db: database is locked",
+    });
     const early = devPostgresDatabaseUrl("/m", { ...made(), appId: () => undefined });
     expect(early && "refusal" in early ? early.refusal : "").toContain(
       "has not made this member's database",
@@ -143,6 +154,16 @@ describe(engineLocalAppId, () => {
       expect(engineLocalAppId("/repo/services/example", env, "linux")).toBe("es33w");
       expect(engineLocalAppId("/repo/services/other", env, "linux")).toBeUndefined();
       expect(engineLocalAppId("/repo/services/example", { HOME: folder }, "linux")).toBeUndefined();
+      // A registry that is there but is not one: the error says which file could not be read.
+      const broken = mkdtempSync(join(tmpdir(), "stackra-engine-registry-broken-"));
+      try {
+        writeFileSync(join(broken, "encore.db"), "not a database");
+        expect(() =>
+          engineLocalAppId("/repo/services/example", { ENCORE_CONFIG_DIR: broken }, "linux"),
+        ).toThrow(`cannot read the engine's app registry ${join(broken, "encore.db")}`);
+      } finally {
+        rmSync(broken, { recursive: true, force: true });
+      }
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

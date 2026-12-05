@@ -4,16 +4,19 @@
  *          member still needs Docker: (1) each service member at or under `cwd` whose dev config selects a driver
  *          served by a dev compose container (`CONTAINER_DRIVER_KINDS`: `valkey`, `s3`, `smtp`, `clamav`) while the root
  *          runway's `environments.dev.infra` runs that kind, naming the member, the config path and the container;
- *          (2) unless `--no-infra`, each other container the dev compose would start (`planDevInfra`: every block not
+ *          (2) unless `--no-infra`, or in a member run turbo started from a root run (which already decided it,
+ *          review M4), each other container the dev compose would start (`planDevInfra`: every block not
  *          `when: opt-in`, and the opt-ins `--infra` asks for). `[]` when nothing needs Docker.
  * Boundary: reads `runway.yaml` files and member manifests; writes nothing. A member's dev config is its runway's
- *           `environments.dev.config`, each section falling back to the root's `environments.dev.defaults.service.config`
- *           (as `checkRequires` reads the cache driver); every `driver` or `scanner` value inside is read. An
+ *           `environments.dev.config` over the root's `environments.dev.defaults.service.config`, field by field
+ *           within each section as gen merges them, so `cache: { ttl: 60 }` still inherits the root's
+ *           `cache.driver` (review L2); every `driver` or `scanner` value, and every value under a `stores` map
+ *           (`actions.stores.idempotency: valkey`), is read. An
  *           unreadable runway counts as empty; a dev compose that breaks its schema is left to `startDevInfra`, which
  *           refuses it with its own lines.
  * Runtime: node
  * Governing contract: STA-3294 (question 10, item 2 of the spike's plan; risk R5: driver containers still need
- *                     Docker); ADR 0199 (decision 3); ADR 0296 (decision 5).
+ *                     Docker; review M4, L2); ADR 0199 (decision 3); ADR 0296 (decision 5).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -26,6 +29,9 @@ import { readManifestMembers } from "#node/functions/read-workspace-members.func
 
 /** The config keys whose value names a driver. */
 const DRIVER_KEYS = new Set(["driver", "scanner"]);
+
+/** The config keys whose map holds one driver per entry (`actions.stores.<store>: valkey`). */
+const DRIVER_MAPS = new Set(["stores"]);
 
 /** A plain object, or an empty one: runways are read loosely here, since `stackra validate` checks them. */
 const mapping = (value: unknown): Readonly<Record<string, unknown>> =>
@@ -58,8 +64,41 @@ function driverSelections(value: unknown, path: string): [string, string][] {
   return Object.entries(mapping(value)).flatMap(([key, item]): [string, string][] => {
     const at = `${path}.${key}`;
     if (DRIVER_KEYS.has(key) && typeof item === "string") return [[at, item]];
+    if (DRIVER_MAPS.has(key))
+      return Object.entries(mapping(item)).flatMap(([store, driver]): [string, string][] =>
+        typeof driver === "string"
+          ? [[`${at}.${store}`, driver]]
+          : driverSelections(driver, `${at}.${store}`),
+      );
     return driverSelections(item, at);
   });
+}
+
+/**
+ * The member's dev config: the root's service defaults with the member's own over them, field by field within each
+ * section (as gen merges a member runway's `config` over the defaults).
+ *
+ * @param defaults - the root's `environments.dev.defaults.service.config`.
+ * @param own - the member's `environments.dev.config`.
+ * @returns the merged config.
+ */
+function mergedConfig(
+  defaults: Readonly<Record<string, unknown>>,
+  own: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...defaults };
+  for (const [section, value] of Object.entries(own)) {
+    const base = defaults[section];
+    const both =
+      typeof base === "object" &&
+      base !== null &&
+      !Array.isArray(base) &&
+      typeof value === "object" &&
+      value !== null &&
+      !Array.isArray(value);
+    merged[section] = both ? { ...mapping(base), ...mapping(value) } : value;
+  }
+  return merged;
 }
 
 /**
@@ -67,7 +106,8 @@ function driverSelections(value: unknown, path: string): [string, string][] {
  *
  * @param root - the workspace root.
  * @param cwd - where `stackra dev` runs; only the members at or under it count.
- * @param options - the dev lane, the `--infra` opt-ins, and whether `--no-infra` skips the dev compose.
+ * @param options - the dev lane, the `--infra` opt-ins, whether `--no-infra` skips the dev compose, and whether this
+ *                  is a member run turbo started from a root run (`TURBO_HASH`), whose root already checked (2).
  * @returns one refusal line each, or `[]`.
  * @example
  * dockerDriverRefusals("/repo", "/repo", { lane: 0, optIn: [], noInfra: false });
@@ -76,7 +116,12 @@ function driverSelections(value: unknown, path: string): [string, string][] {
 export function dockerDriverRefusals(
   root: string,
   cwd: string,
-  options: { readonly lane: number; readonly optIn: readonly string[]; readonly noInfra: boolean },
+  options: {
+    readonly lane: number;
+    readonly optIn: readonly string[];
+    readonly noInfra: boolean;
+    readonly turboMember?: boolean;
+  },
 ): string[] {
   const plan = planDevInfra(root, options.lane, options.optIn);
   // A plan the runway refuses is `startDevInfra`'s to report, with its own codes.
@@ -100,8 +145,8 @@ export function dockerDriverRefusals(
         mapping(mapping(readYaml(join(root, member.dir, "runway.yaml")))["environments"])["dev"],
       )["config"],
     );
-    // Each section the member does not set comes from the root's service defaults.
-    const config = { ...defaults, ...own };
+    // The root's service defaults under the member's own, field by field within each section.
+    const config = mergedConfig(defaults, own);
     for (const [path, driver] of driverSelections(config, "config")) {
       const kind = CONTAINER_DRIVER_KINDS[driver];
       const block = kind === undefined ? undefined : kinds.get(kind);
@@ -112,7 +157,8 @@ export function dockerDriverRefusals(
       );
     }
   }
-  if (options.noInfra) return lines;
+  // The containers themselves are the root run's to start or refuse; a turbo member run never starts them.
+  if (options.noInfra || options.turboMember === true) return lines;
   for (const service of plan.services) {
     const starts = !service.optIn || options.optIn.includes(service.name);
     if (!starts || named.has(service.name)) continue;

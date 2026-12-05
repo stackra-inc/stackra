@@ -7,11 +7,14 @@
  *          engine's external Postgres driver names an app's database after it (`<database>-<local id>-run`), so a
  *          `--postgres` dev session's `stackra db` can reach that database on the given server (STA-3294).
  * Boundary: opens the registry read-only through `node:sqlite` and runs one `SELECT`; writes nothing and starts
- *           nothing. Undefined when the registry or the app's row is missing (the engine has not run the app on this
- *           machine), or it cannot be read. The table is the engine's own, undocumented (risk R1), like the external
- *           driver itself.
+ *           nothing (the registry is in WAL mode, so a reader never blocks the daemon's writes). Undefined when the
+ *           registry or the app's row is missing (the engine has not run the app on this machine). A registry that is
+ *           there but cannot be read (locked, another schema) throws an error that says so and names the file, so
+ *           the caller does not mistake it for "not made yet" (review L4). The table is the engine's own,
+ *           undocumented (risk R1), like the external driver itself. The config folder is read from this process's
+ *           environment, which is the daemon's when both run from the same shell.
  * Runtime: node
- * Governing contract: STA-3294 (question 10: `stackra db` resolves the address from the `--postgres` URL).
+ * Governing contract: STA-3294 (question 10: `stackra db` resolves the address from the `--postgres` URL; review L4).
  */
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
@@ -54,6 +57,7 @@ function configFolder(
  * @param env - the environment the engine runs with (`process.env` by default).
  * @param platform - the operating system (`process.platform` by default).
  * @returns the id, or undefined when the engine has none for that folder.
+ * @throws Error naming the registry file when it is there but cannot be read.
  * @example
  * engineLocalAppId("/repo/services/shop"); // "es33w"
  */
@@ -80,9 +84,12 @@ export function engineLocalAppId(
       if (typeof id === "string" && /^[\da-z]+$/.test(id)) return id;
     }
     return undefined;
-  } catch {
-    // Locked, another schema, or not a registry: the id cannot be told.
-    return undefined;
+  } catch (error) {
+    // Locked, another schema, or not a registry: say what failed, not "not made yet".
+    const why = error instanceof Error ? error.message : String(error);
+    throw new Error(`cannot read the engine's app registry ${join(folder, REGISTRY)}: ${why}`, {
+      cause: error,
+    });
   } finally {
     registry?.close();
   }

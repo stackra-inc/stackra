@@ -5,10 +5,11 @@
  *          engine's external driver cannot take (not a URL, another scheme, no host, no user, parameters, a nested
  *          path), each refusal showing the address with its password redacted; `devPostgresOf` takes the flag before
  *          `STACKRA_DEV_POSTGRES_URL`, refuses a flag without a URL, and answers nothing in the default mode;
- *          `devPostgresEngineEnv` gives the four engine daemon settings.
+ *          `devPostgresEngineEnv` gives the four engine daemon settings. Passwords the URL parser misreads (digits then
+ *          `?`, `/` or `#`, or a space) never print in a refusal (review M2).
  * Boundary: test only; pure functions, no process or network.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-3294 (question 10); STA-3299 (redaction).
+ * Governing contract: ADR 0022 (test placement); STA-3294 (question 10; review M2); STA-3299 (redaction).
  */
 import { describe, expect, it } from "@stackra/testing";
 
@@ -72,6 +73,27 @@ describe(parseDevPostgresUrl, () => {
       expect(message).toContain(why);
       expect(message).toContain("expected postgresql://<user>:<password>@<host>:<port>/<database>");
       expect(message).not.toContain(SECRET);
+    }
+  });
+
+  it("never prints a password the URL parser misreads: ? / # and spaces (M2)", () => {
+    // A password with a space parses (the parser encodes it), so only its refusals for another reason are checked.
+    expect(
+      parseDevPostgresUrl("postgresql://postgres:two words@127.0.0.1:5432/postgres").password,
+    ).toBe("two words");
+    for (const [password, schemes] of [
+      ["2024?Spring", ["postgresql", "mysql"]],
+      ["1234/abc", ["postgresql", "mysql"]],
+      ["99#xq", ["postgresql", "mysql"]],
+      ["two words", ["mysql"]],
+    ] as const) {
+      for (const scheme of schemes) {
+        const message = messageOf(() =>
+          parseDevPostgresUrl(`${scheme}://postgres:${password}@127.0.0.1:5432/postgres`),
+        );
+        expect(message).toContain("percent-encoded");
+        for (const part of password.split(/[?/#\s]/)) expect(message).not.toContain(part);
+      }
     }
   });
 

@@ -44,6 +44,13 @@ describe(redactDatabaseUrl, () => {
     }
   });
 
+  it("hides a password the URL parser misreads as a port, path, query or fragment (STA-3294 review M2)", () => {
+    for (const secret of ["2024?Spring", "1234/abcz", "99#xqzw"]) {
+      const shown = redactDatabaseUrl(`postgresql://postgres:${secret}@127.0.0.1/postgres`);
+      expect(shown).toBe("postgresql://***@127.0.0.1/postgres");
+    }
+  });
+
   it("hides a quoted libpq password with spaces whole", () => {
     expect(redactDatabaseUrl("host=h password='pa ss word' dbname=shop")).toBe(
       "host=h password=*** dbname=shop",

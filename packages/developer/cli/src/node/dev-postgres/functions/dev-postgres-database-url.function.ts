@@ -7,7 +7,7 @@
  *          engine made for this member on that server, `<database>-<local app id>-run` (`memberDatabaseName`,
  *          `engineLocalAppId`; seen as `example-es33w-run` on 2026-12-05). Undefined when no such session runs, so the
  *          caller goes on to its other sources; a refusal line when the variable is missing, names another server,
- *          or the engine has not made the database yet.
+ *          the engine's app registry cannot be read (saying so), or the engine has not made the database yet.
  * Boundary: reads the environment, the session record, generated files and the engine's registry; connects to
  *           nothing. The URL goes to the runner's environment only; every refusal names the server without its user
  *           part and the address through `redactDatabaseUrl`, so no line prints the password.
@@ -62,7 +62,13 @@ export function devPostgresDatabaseUrl(
       refusal: `${PREFIX} ${DEV_POSTGRES_VARIABLE} names ${postgres.server}, but this member's stackra dev uses ${server}; ${fix}`,
     };
   const name = (deps.database ?? memberDatabaseName)(cwd);
-  const appId = (deps.appId ?? engineLocalAppId)(cwd);
+  let appId: string | undefined;
+  try {
+    appId = (deps.appId ?? engineLocalAppId)(cwd);
+  } catch (error) {
+    // A registry that is there but unreadable is its own failure, not a database still to be made (review L4).
+    return { refusal: `${PREFIX} ${error instanceof Error ? error.message : String(error)}` };
+  }
   if (name === undefined || appId === undefined)
     return {
       refusal: `${PREFIX} the engine has not made this member's database on ${server} yet; wait until \`stackra dev\` says the API is running`,

@@ -74,35 +74,49 @@ the starter). A token for another user (`--user`) or for a tenant (`--scope`) ge
 
 ### Run without Docker
 
-By default a service's `stackra dev` runs its Postgres in a Docker container. `stackra dev --postgres <url>` hands
-the service runtime a Postgres server you already run instead (a mise, Homebrew or apt install), so a machine with no
-Docker engine can still serve a minimal app. The flag is named after what it needs, a server address, and not
-"no Docker", because some parts of dev still need Docker (below).
+By default a service's `stackra dev` runs its Postgres in a Docker container. Given a Postgres server you already run
+(a mise, Homebrew or apt install), `stackra dev` hands that server to the service runtime instead, so a machine with no
+Docker engine can still serve a minimal app. Give the address in `STACKRA_DEV_POSTGRES_URL`, on the command itself:
 
 ```bash
-stackra dev --postgres "postgresql://postgres:<password>@127.0.0.1:5432/postgres"
-# or, for every run in this shell (a root run hands it to each member):
-export STACKRA_DEV_POSTGRES_URL="postgresql://postgres:<password>@127.0.0.1:5432/postgres"
+STACKRA_DEV_POSTGRES_URL="postgresql://postgres:<password>@127.0.0.1:5432/postgres" stackra dev
 ```
+
+A root run hands the variable to each member. `stackra dev --postgres <url>` works too, but a password in the flag
+shows in the process list to every user of the machine (`stackra dev` warns), and it stays in your shell history;
+the variable is readable only by your own processes. Set the variable per command rather than `export`ing it: an app
+whose `turbo.jsonc` hashes `STACKRA_*` for `build` or `test:e2e` would otherwise put it into those tasks' cache keys
+(add `"!STACKRA_DEV_POSTGRES_URL"` to their `env` if you export it). The mode is named after what it needs, a server
+address, and not "no Docker", because some parts of dev still need Docker (below).
 
 - **The server.** The login must be allowed to create databases and roles: the runtime creates the app's database,
   named `<database>-<app id>-run` (for example `example-es33w-run`), and its own `encore-*` roles there. Install the
   extensions your migrations create (the starter needs `ltree`; mise's conda Postgres has no pgvector). The URL takes
-  a host, a user, a password, a port and one database name, and no parameters.
-- **What changes.** The quick doctor checks that the server answers instead of checking Docker. The address prints
-  with its user part hidden (`postgresql://***@127.0.0.1:5432/postgres`); the password is never printed and never
+  a host, a user, a password, a port and one database name, and no parameters; percent-encode `@ : / ? #` and spaces
+  in the password.
+- **What changes.** The quick doctor checks that the server answers instead of checking Docker. Every line that
+  shows the address hides its whole user part (`postgresql://***@127.0.0.1:5432/postgres`), and the address is never
   written to a file. `.stackra/dev-session.json` records `mode: "postgres"` and the server without its user part.
 - **One engine daemon per machine.** The runtime's daemon reads the server address only when it starts, and a run
-  with other settings would restart it for every app on the machine. So when a daemon is already running without
-  this server, `stackra dev --postgres` stops before it starts anything and says so in one line: stop the running
-  `stackra dev` sessions and that daemon, or run without `--postgres`. A daemon an earlier `--postgres` run started
-  with the same URL is used as it is.
+  with other settings restarts it for every app on the machine. So `stackra dev` looks before it starts anything, and
+  again just before it starts the runtime:
+  - with the server given, it stops when a daemon runs without exactly this server, or when the daemon's socket is
+    there but answers nothing (a daemon may be restarting); a daemon an earlier run started with the same server, on
+    the same engine version, is used as it is;
+  - without it, it stops when the running daemon holds a server another session gave it, instead of restarting it
+    on Docker.
+
+  The daemon serves every app on the machine, so the line never asks you to stop it: run the other way, or use the
+  server mode where the runtime has its own HOME and no other daemon (a sandbox, another user). A peer that starts the
+  runtime itself, without `stackra dev`, is not covered by this check.
+
 - **What still needs Docker.** A member that selects a driver whose dev backing is a container (`valkey`, `s3`,
-  `smtp`, `clamav`, served by the root runway's dev infra) is refused by name; a dev infra container no member selects
-  is refused unless you add `--no-infra`. The integration test tier still uses Testcontainers.
+  `smtp`, `clamav`, served by the root runway's dev infra; a section the member only partly sets still inherits the
+  root's driver) is refused by name; a dev infra container no member selects is refused unless you add `--no-infra`,
+  which a root run hands to its members. The integration test tier still uses Testcontainers.
 - **`stackra db` during such a session.** `stackra db migrate`, `rollback` and `seed` connect to the app's database on
-  your server. They read the URL from `STACKRA_DEV_POSTGRES_URL` in the shell where you run them; without it they
-  stop with one line saying to set it.
+  your server. They read the URL from `STACKRA_DEV_POSTGRES_URL` where you run them; without it they stop with one
+  line saying to set it.
 
 The runtime's switch to an external server is not part of its documented interface, so try this mode again after an
 engine upgrade (STA-3294).
