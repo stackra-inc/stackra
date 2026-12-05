@@ -385,6 +385,38 @@
             }
           },
           {
+            "name": "binding",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "json"
+            }
+          },
+          {
+            "name": "threadId",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "string"
+            }
+          },
+          {
+            "name": "expiresAt",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
+            "name": "claimedAt",
+            "optional": false,
+            "nullable": true,
+            "type": {
+              "kind": "date"
+            }
+          },
+          {
             "name": "id",
             "optional": false,
             "nullable": false,
@@ -951,11 +983,27 @@
     {
       "port": "DecisionStore",
       "key": "ai.DecisionStore",
-      "candidates": ["memory"],
+      "candidates": ["memory", "postgres"],
       "classes": {
         "memory": {
           "class": "MemoryDecisionStoreDriver",
           "from": "@stackra/ai"
+        },
+        "postgres": {
+          "class": "PostgresDecisionStoreDriver",
+          "from": "@stackra/ai/node",
+          "deps": [
+            {
+              "class": {
+                "name": "RunApproval",
+                "from": "@stackra/ai/node"
+              },
+              "of": {
+                "name": "repositoryOf",
+                "from": "@stackra/database"
+              }
+            }
+          ]
         }
       }
     },
@@ -1670,6 +1718,10 @@
         "toolCallId",
         "tool",
         "status",
+        "binding",
+        "threadId",
+        "expiresAt",
+        "claimedAt",
         "id",
         "tenantId",
         "createdAt",
@@ -1690,6 +1742,25 @@
         },
         "status": {
           "$ref": "#/schemas/ai.RunApprovalStatus"
+        },
+        "binding": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "threadId": {
+          "type": ["string", "null"]
+        },
+        "expiresAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "claimedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
         },
         "id": {
           "type": "string",

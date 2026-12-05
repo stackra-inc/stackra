@@ -19,6 +19,7 @@ import { AppendOnlyAiTablesMigration } from "#node/database/migrations/0003-appe
 import { AddClientToolParkMigration } from "#node/database/migrations/0004-add-client-tool-park.migration";
 import { RunStepsAppendOnlyMigration } from "#node/database/migrations/0005-run-steps-append-only.migration";
 import { RenameRunPoliciesMigration } from "#node/database/migrations/0006-rename-run-policies.migration";
+import { AddDecisionBindingsMigration } from "#node/database/migrations/0007-add-decision-bindings.migration";
 
 /** The ai migrations in their order. */
 const MIGRATIONS: readonly MigrationClass[] = [
@@ -28,6 +29,7 @@ const MIGRATIONS: readonly MigrationClass[] = [
   AddClientToolParkMigration,
   RunStepsAppendOnlyMigration,
   RenameRunPoliciesMigration,
+  AddDecisionBindingsMigration,
 ];
 
 const postgres = usePostgres({

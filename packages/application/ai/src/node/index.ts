@@ -11,6 +11,7 @@
  *                     ADR 0399 (storage home); STA-781; ADR 0476 (`ScopeKeyCast` retired).
  */
 export { PostgresConversationStoreDriver } from "#node/drivers/postgres-conversation-store.driver";
+export { PostgresDecisionStoreDriver } from "#node/drivers/postgres-decision-store.driver";
 export { PostgresRunStoreDriver } from "#node/drivers/postgres-run-store.driver";
 export { A2aTask } from "#node/models/a2a-task.model";
 export { Conversation } from "#node/models/conversation.model";

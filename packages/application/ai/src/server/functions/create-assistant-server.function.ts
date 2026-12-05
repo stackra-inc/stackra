@@ -248,18 +248,18 @@ export function createAssistantServer(options: AssistantServerOptions): Assistan
       readonly byTicket: boolean;
     }
   >();
-  const decisionService = createDecisionService({
-    runs: options.runs,
-    conversations,
-    clock,
-    config: config.server,
-    policy: options.decisions,
-    store: options.decisionStore,
-  });
   const cap = ASSISTANT_SERVER_LIMITS.threads;
   /** The caller's effective configuration (`configFor`), else the server's. */
   const confOf = (caller: AssistantCaller | undefined): AssistantConfig =>
     caller === undefined ? config : (options.configFor?.(caller) ?? config);
+  const decisionService = createDecisionService({
+    runs: options.runs,
+    conversations,
+    clock,
+    configOf: (caller) => confOf(caller).server,
+    policy: options.decisions,
+    store: options.decisionStore,
+  });
 
   /** Writes one audit entry when the configuration audits its kind; a failed write never fails the turn. */
   const audited = async (event: Omit<AssistantAuditEvent, "at">): Promise<void> => {

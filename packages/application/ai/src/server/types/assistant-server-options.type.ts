@@ -31,8 +31,8 @@ import type { TicketOptions } from "#server/types/ticket-options.type";
 
 /** How to build the assistant server. */
 export interface AssistantServerOptions {
-  /** The product's configuration, and the fallback when `configFor` is absent; its audit and decision settings apply
-   *  to every caller. */
+  /** The product's configuration, and the fallback when `configFor` is absent; its audit settings apply to every
+   *  caller. */
   readonly config: AssistantConfig;
 
   /** The agent the assistant runs. */

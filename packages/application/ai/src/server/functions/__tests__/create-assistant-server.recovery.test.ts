@@ -95,12 +95,20 @@ describe("createAssistantServer recovery", () => {
   });
 
   it("refuses an outside press while the thread is busy", async () => {
-    const first = await parked();
-    const slow = createAssistantServer({ ...first.options });
-    const { send: write } = cookieSocket(slow);
-    await write({ type: "hello", threadId: first.threadId });
-    expect(await slow.decide(approve())).toBeUndefined();
-    expect(await slow.decide(approve())).toBe("busy");
+    // The resumed run's model step waits on a gate, so the second press always lands while the thread is busy.
+    const held: { open?: (answer: unknown) => void } = {};
+    const gate = new Promise<unknown>((resolve) => {
+      held.open = resolve;
+    });
+    const built = await serverOf([streamedCall("call_1")], {}, [gate]);
+    const { socket, send: write } = cookieSocket(built.server);
+    await write(hello);
+    await write(send("c1"));
+    await socket.waitFor((frame) => frame.type === "state");
+    expect(await built.server.decide(approve())).toBeUndefined();
+    expect(await built.server.decide(approve())).toBe("busy");
+    held.open?.(generatedText("Sent."));
+    await socket.waitFor((frame) => frame.type === "state" && frame.state.status === "completed");
   });
 });
 
