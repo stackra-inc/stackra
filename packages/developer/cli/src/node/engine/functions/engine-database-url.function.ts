@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `engineDatabaseUrl(cwd, deps?)`, the local address of a service's own database as the running engine gives
  *          it: the database name is read from the `database.ts` gen wrote under the member's generated service folder
- *          (`new SQLDatabase("<name>"`), then the engine's `db conn-uri <name> --admin` answers the address (admin,
+ *          (`memberDatabaseName`), then the engine's `db conn-uri <name> --admin` answers the address (admin,
  *          because the migration runner changes the schema). Undefined when the member has no generated database, the
  *          engine is not delivered, no engine daemon is running, the daemon is another engine's, no `stackra dev`
  *          session is running its app (`engineAppRunning`), or the engine gives no address.
@@ -17,14 +17,12 @@
  *                     off); amendment 2026-12-04 loop 1, step 5 (the binary holding the daemon decides); review M1.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
-
-import { ENCORE_SERVICES_DIR } from "@stackra/gen";
+import { realpathSync } from "node:fs";
 
 import { engineAppRunning } from "#node/engine/functions/engine-app-running.function";
 import { engineDaemonHolder } from "#node/engine/functions/engine-daemon-holder.function";
 import { engineRun } from "#node/engine/functions/engine-run.function";
+import { memberDatabaseName } from "#node/engine/functions/member-database-name.function";
 import type { EngineAnswer } from "#node/engine/types/engine-answer.type";
 import type { EngineDatabaseDeps } from "#node/engine/types/engine-database-deps.type";
 import type { ToolRun } from "#node/types/tool-run.type";
@@ -32,32 +30,8 @@ import type { ToolRun } from "#node/types/tool-run.type";
 /** How long the engine may take to answer the address before it is stopped. */
 const ANSWER_MS = 15_000;
 
-/** The database declaration gen writes: `new SQLDatabase("<name>", {`, the name as a JSON string. */
-const DECLARATION = /new SQLDatabase\(("(?:[^"\\]|\\.)*")/;
-
 /** A Postgres connection string, which is all the engine's answer may be. */
 const POSTGRES_URL = /^postgres(?:ql)?:\/\/\S+$/;
-
-/**
- * The name of the member's own database, from the generated declaration.
- *
- * @param cwd - the member root, which holds the generated service folder.
- * @returns the database name, or undefined when gen wrote no database (or has not run).
- */
-function databaseNameOf(cwd: string): string | undefined {
-  const services = join(cwd, ENCORE_SERVICES_DIR);
-  if (!existsSync(services)) return undefined;
-  // One member is one service, so the first folder (in name order) with a declaration is the member's database.
-  for (const folder of readdirSync(services).toSorted()) {
-    const file = join(services, folder, "database.ts");
-    if (!existsSync(file)) continue;
-    const literal = DECLARATION.exec(readFileSync(file, "utf8"))?.[1];
-    if (literal === undefined) continue;
-    const name = JSON.parse(literal) as unknown;
-    if (typeof name === "string" && name !== "") return name;
-  }
-  return undefined;
-}
 
 /**
  * Whether two paths name the same file once links are resolved (a Homebrew link and its target count once).
@@ -104,7 +78,7 @@ function runEngine(tool: ToolRun): EngineAnswer {
  */
 export function engineDatabaseUrl(cwd: string, deps: EngineDatabaseDeps = {}): string | undefined {
   // The cheap checks first: no generated database means no engine is consulted at all.
-  const name = databaseNameOf(cwd);
+  const name = memberDatabaseName(cwd);
   if (name === undefined) return undefined;
   let tool: ToolRun;
   try {

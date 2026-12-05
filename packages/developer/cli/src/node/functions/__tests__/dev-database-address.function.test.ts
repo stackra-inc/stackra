@@ -5,7 +5,8 @@
  *          file's address is used next, then the running engine's (engine only); with nothing running there is one
  *          line saying to start `stackra dev` or set the variable; every line names its source and never holds the
  *          password; and another environment than `dev` is left as it was, with no line.
- * Boundary: test only; the facts and engine sources are fakes, so no file, engine or daemon of the machine is read.
+ * Boundary: test only; the facts, `--postgres` and engine sources are fakes, so no file, engine or daemon of the
+ *           machine is read (the `--postgres` source's own cases are in `dev-postgres-database-url.function.test.ts`).
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); STA-3299.
  */
@@ -22,7 +23,12 @@ const FACTS_URL = "postgres://127.0.0.1:5432/shop";
 
 /** Sources that find nothing, with spies so a test can see which were asked. */
 function nothing() {
-  return { env: {}, facts: vi.fn(() => undefined), engine: vi.fn(() => undefined) };
+  return {
+    env: {},
+    facts: vi.fn(() => undefined),
+    postgres: vi.fn(() => undefined),
+    engine: vi.fn(() => undefined),
+  };
 }
 
 describe(devDatabaseAddress, () => {

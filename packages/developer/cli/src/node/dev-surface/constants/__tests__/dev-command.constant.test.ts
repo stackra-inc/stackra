@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `DEV_COMMAND`: it is the registered `dev`, surface flags need `--surface`, the infra flags
- *          are the member mode's only, and a surface run stops with a usage error before gen when the surface is bad.
+ *          are the member mode's only, and a surface run stops with a usage error before gen when the surface is bad;
+ *          `--postgres <url>` is documented, refused outside the member mode, and a bad address stops the run with a
+ *          usage error that never prints the password (STA-3294).
  * Boundary: test only; runs `runCli` against a temporary product root; no tool process starts.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0436 (decision 6); STA-2664 (item 6).
+ * Governing contract: ADR 0022 (test placement); ADR 0436 (decision 6); STA-2664 (item 6); STA-3294 (question 10).
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -80,6 +82,29 @@ describe("DEV_COMMAND", () => {
       expect(await runCli(args, io, { cwd: root })).toBe(2);
       expect(output()).toContain(message);
     }
+  });
+
+  it("documents --postgres, refuses it outside the member mode, and refuses a bad address unprinted", async () => {
+    expect(DEV_COMMAND.usage).toContain("[--postgres <url>]");
+    const surface = captureIo();
+    expect(
+      await runCli(
+        ["dev", "--surface", "console", "--postgres", "postgresql://p:pg-pw@127.0.0.1/postgres"],
+        surface.io,
+        { cwd: root },
+      ),
+    ).toBe(2);
+    expect(surface.output()).toContain(
+      "--postgres runs in the member mode only, not with --surface",
+    );
+    const bad = captureIo();
+    expect(
+      await runCli(["dev", "--postgres", "mysql://root:pg-pw@127.0.0.1/app"], bad.io, {
+        cwd: root,
+      }),
+    ).toBe(2);
+    expect(bad.output()).toContain("--postgres: not a Postgres URL: mysql://***@127.0.0.1/app");
+    expect(bad.output()).not.toContain("pg-pw");
   });
 
   it("refuses a bad or unknown surface, and a surface with no API, before running gen", async () => {

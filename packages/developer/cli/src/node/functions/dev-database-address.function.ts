@@ -5,17 +5,22 @@
  *          Outside `dev` nothing changes: the runner reads the shell's `DATABASE_DIRECT_URL`, else `DATABASE_URL`, as
  *          before, and no line is printed. On `dev` the first of these wins: a set `DATABASE_DIRECT_URL` or
  *          `DATABASE_URL` (a set variable always wins), the loopback `postgres` entry of the dev facts file
- *          `stackra dev` wrote (`factsDatabaseUrl`), the running engine's address of the member's database
- *          (`engineDatabaseUrl`). It answers exactly one line naming the source it used, the address shown with its
- *          whole user part redacted, or, when none answers, one line saying to start `stackra dev` or set the variable.
+ *          `stackra dev` wrote (`factsDatabaseUrl`), then, while this member's `stackra dev` runs in the `--postgres`
+ *          mode, the member's database on that server from the `--postgres` URL (`devPostgresDatabaseUrl`, which
+ *          answers a refusal line when the URL is not in the shell), else the running engine's address of the member's
+ *          database (`engineDatabaseUrl`). It answers exactly one line naming the source it used, the address shown
+ *          with its whole user part redacted, or, when none answers, one line saying to start `stackra dev` or set the
+ *          variable.
  * Boundary: reads; starts nothing (the engine is asked only when its own daemon runs a `stackra dev` app). A found
  *           address goes to the runner as `DATABASE_URL` through `env`, never through output: every printed address
  *           passes `redactDatabaseUrl`. `DATABASE_URL` rather than `DATABASE_DIRECT_URL`: a local address has no pooling
  *           proxy in front, which is the case `DATABASE_URL` stands for (ADR 0473 decision 3).
  * Runtime: node
  * Governing contract: STA-3299 (accepted by the owner on 2026-12-04; review H1, M1, L1, L2); ADR 0473 (decision 3:
- *                     the direct URL); ADR 0296 (decision 1: the dev facts).
+ *                     the direct URL); ADR 0296 (decision 1: the dev facts); STA-3294 (question 10: the `--postgres`
+ *                     mode).
  */
+import { devPostgresDatabaseUrl } from "#node/dev-postgres/functions/dev-postgres-database-url.function";
 import { engineDatabaseUrl } from "#node/engine/functions/engine-database-url.function";
 import { factsDatabaseUrl } from "#node/functions/facts-database-url.function";
 import { redactDatabaseUrl } from "#node/functions/redact-database-url.function";
@@ -65,6 +70,16 @@ export function devDatabaseAddress(
       line: `${PREFIX} database from the dev facts file (.stackra/dev/ports.json): ${redactDatabaseUrl(fromFacts)}`,
       env: { DATABASE_URL: fromFacts },
     };
+  // A `--postgres` dev session: the database is on the server its URL names, not behind the engine's proxy.
+  const fromPostgres = (sources.postgres ?? devPostgresDatabaseUrl)(cwd, { env });
+  if (fromPostgres !== undefined)
+    return "refusal" in fromPostgres
+      ? { found: false, line: fromPostgres.refusal }
+      : {
+          found: true,
+          line: `${PREFIX} database from stackra dev --postgres: ${redactDatabaseUrl(fromPostgres.url)}`,
+          env: { DATABASE_URL: fromPostgres.url },
+        };
   const fromEngine = (sources.engine ?? engineDatabaseUrl)(cwd);
   if (fromEngine !== undefined)
     return {

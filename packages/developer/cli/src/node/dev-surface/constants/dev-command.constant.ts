@@ -12,13 +12,19 @@
  *          <name>[,<name>]` adds `when: opt-in` blocks, `--no-infra` skips it) before the tool starts. While the member
  *          tool runs, the run records itself in the member's `.stackra/dev-session.json` (`writeDevSession`: its pid,
  *          the member folder, the start time and the gateway port, no secret) and removes it when the tool ends, so
- *          `stackra db` can confirm this member's live session (STA-3299).
+ *          `stackra db` can confirm this member's live session (STA-3299). The member mode's `--postgres <url>` (or
+ *          `STACKRA_DEV_POSTGRES_URL`) hands the engine an existing Postgres instead of its Docker container
+ *          (STA-3294): the doctor checks that server instead of Docker, the run stops when a member still needs a
+ *          Docker container or an engine daemon already runs with other database settings (it would be restarted
+ *          for every app on the machine), prints the server with its user part redacted, records the mode in the
+ *          session record, and the member runs give the engine its four external Postgres settings.
  * Boundary: data plus dispatch; a surface flag without `--surface` is a usage error, never ignored, and so is an infra
  *           flag in the surface, mobile or product mode. A member run that turbo started from the root run
  *           (`TURBO_HASH` set) leaves the dev compose to that outer run, so the members never race to start it.
  * Runtime: node
  * Governing contract: ADR 0436 (decision 6); app-shells section 15 point 2; ADR 0282 (decision 3); ADR 0290
- *                     (decisions 4 and 5); STA-1952 spec FR-019; ADR 0199 (decision 3); STA-2664 (item 6); STA-3299.
+ *                     (decisions 4 and 5); STA-1952 spec FR-019; ADR 0199 (decision 3); STA-2664 (item 6); STA-3299;
+ *                     STA-3294 (question 10: dev without Docker).
  */
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +35,8 @@ import { DEV_INFRA_FILES } from "#node/dev-infra/constants/dev-infra-files.const
 import { writeDevSession } from "#node/dev-session/functions/write-dev-session.function";
 import { startDevInfra } from "#node/dev-infra/functions/start-dev-infra.function";
 import { runDevMobile } from "#node/dev-mobile/functions/run-dev-mobile.function";
+import { devPostgresOf } from "#node/dev-postgres/functions/dev-postgres-of.function";
+import { devPostgresRefusals } from "#node/dev-postgres/functions/dev-postgres-refusals.function";
 import { runDevProduct } from "#node/dev-product/functions/run-dev-product.function";
 import { runDevSurface } from "#node/dev-surface/functions/run-dev-surface.function";
 import { startTunnel } from "#node/dev-tunnel/functions/start-tunnel.function";
@@ -36,6 +44,7 @@ import { devReady } from "#node/doctor/functions/dev-ready.function";
 import { DEFAULT_GATEWAY_PORT } from "#node/engine/constants/default-gateway-port.constant";
 import { CliUsageError } from "#node/errors/cli-usage.error";
 import { devFactsOf } from "#node/functions/dev-facts-of.function";
+import { redactDatabaseUrl } from "#node/functions/redact-database-url.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import { toolCommand } from "#node/functions/tool-command.function";
 import type { CliCommand } from "#node/types/cli-command.type";
@@ -51,7 +60,23 @@ const MEMBER_DEV = toolCommand(
 const SURFACE_FLAGS = ["os", "shell", "shell-origin", "api", "device"] as const;
 
 /** The flags only the member mode takes. */
-const INFRA_FLAGS = ["infra", "no-infra"] as const;
+const INFRA_FLAGS = ["infra", "no-infra", "postgres"] as const;
+
+/**
+ * The `when: opt-in` blocks `--infra <name>[,<name>]` asks for.
+ *
+ * @param context - the run's parsed command line.
+ * @returns the block names, trimmed, without empty ones.
+ */
+function optInOf(context: CliContext): string[] {
+  const raw = context.values["infra"];
+  return typeof raw === "string"
+    ? raw
+        .split(",")
+        .map((name) => name.trim())
+        .filter((name) => name !== "")
+    : [];
+}
 
 /**
  * Starts the dev compose for a member or root run, unless `--no-infra` or a turbo-started member run.
@@ -66,15 +91,7 @@ async function devInfra(context: CliContext, root: string, lane: number): Promis
   }
   // A member run turbo started from the root run: that outer run started the containers already.
   if (process.env["TURBO_HASH"] !== undefined) return 0;
-  const raw = context.values["infra"];
-  const optIn =
-    typeof raw === "string"
-      ? raw
-          .split(",")
-          .map((name) => name.trim())
-          .filter((name) => name !== "")
-      : [];
-  return startDevInfra(root, { lane, optIn }, context.io);
+  return startDevInfra(root, { lane, optIn: optInOf(context) }, context.io);
 }
 
 /** Runs the mode the flags pick. */
@@ -89,11 +106,26 @@ async function runMode(context: CliContext): Promise<number> {
   const stray = SURFACE_FLAGS.find((flag) => context.values[flag] !== undefined);
   if (stray !== undefined)
     throw new CliUsageError(`--${stray} needs --surface <surface>, --mobile <app> or --product`);
+  // `--postgres <url>` (or the variable a root run hands its member runs): the engine uses that server, not Docker.
+  const postgres = devPostgresOf(context.values);
   // STACKRA_LANE picks the lane: the pre-flight probes that lane's ports, and the facts give them to the member tool.
   const lane = Number(process.env["STACKRA_LANE"] ?? 0);
-  if (!(await devReady(context.cwd, context.io, lane))) return 1;
+  if (!(await devReady(context.cwd, context.io, lane, postgres))) return 1;
   // The member tool reads the facts (`devServer`, `devPorts`), so they exist before it starts.
   const root = workspaceRoot(context.cwd);
+  if (postgres !== undefined) {
+    // Stop before anything starts when a member still needs Docker, or the run would restart a running daemon.
+    const refusals = await devPostgresRefusals(root, context.cwd, postgres, {
+      lane,
+      optIn: optInOf(context),
+      noInfra: context.values["no-infra"] === true,
+    });
+    for (const line of refusals) context.io.err(`${line}\n`);
+    if (refusals.length > 0) return 1;
+    context.io.out(
+      `stackra dev: the engine uses the Postgres at ${redactDatabaseUrl(postgres.url)}, without Docker\n`,
+    );
+  }
   if (existsSync(join(root, "runway.yaml"))) {
     writeDevFacts(root, lane);
     const code = await devInfra(context, root, lane);
@@ -104,6 +136,8 @@ async function runMode(context: CliContext): Promise<number> {
   const removeSession = writeDevSession(
     context.cwd,
     typeof gateway === "number" && Number.isInteger(gateway) ? gateway : DEFAULT_GATEWAY_PORT,
+    process.pid,
+    postgres?.server,
   );
   try {
     return await MEMBER_DEV.run(context);
@@ -117,7 +151,7 @@ export const DEV_COMMAND: CliCommand = {
   ...MEMBER_DEV,
   summary:
     "Generate, then serve the member (--target picks an app target; --surface runs a product surface in its shell)",
-  usage: `${MEMBER_DEV.usage} [--infra <name>[,<name>]] [--no-infra]\n       stackra dev --surface <surface> [--os <checkout>] [--shell <version>] [--shell-origin <url>] [--api <url>]\n       stackra dev --mobile <app> --os <checkout> [--device <udid>]\n       stackra dev --product --os <checkout> [--device <udid>]\n       any of these with --tunnel: this machine's Cloudflare Tunnel runs beside it (CLOUDFLARE_TUNNEL_TOKEN in the environment, set for this run only)`,
+  usage: `${MEMBER_DEV.usage} [--infra <name>[,<name>]] [--no-infra] [--postgres <url>]\n       stackra dev --surface <surface> [--os <checkout>] [--shell <version>] [--shell-origin <url>] [--api <url>]\n       stackra dev --mobile <app> --os <checkout> [--device <udid>]\n       stackra dev --product --os <checkout> [--device <udid>]\n       any of these with --tunnel: this machine's Cloudflare Tunnel runs beside it (CLOUDFLARE_TUNNEL_TOKEN in the environment, set for this run only)`,
   options: {
     ...MEMBER_DEV.options,
     surface: { type: "string" },
@@ -131,6 +165,7 @@ export const DEV_COMMAND: CliCommand = {
     tunnel: { type: "boolean" },
     infra: { type: "string" },
     "no-infra": { type: "boolean" },
+    postgres: { type: "string" },
   },
   async run(context) {
     const tunnel =

@@ -72,6 +72,41 @@ The seeded dev user also holds a role. A service that runs `@stackra/iam` gives 
 `stackra dev` boots it, so a default `stackra dev token` reaches every action (`POST /app/notes`, `GET /app/notes` in
 the starter). A token for another user (`--user`) or for a tenant (`--scope`) gets no role, so you can still see a 403.
 
+### Run without Docker
+
+By default a service's `stackra dev` runs its Postgres in a Docker container. `stackra dev --postgres <url>` hands
+the service runtime a Postgres server you already run instead (a mise, Homebrew or apt install), so a machine with no
+Docker engine can still serve a minimal app. The flag is named after what it needs, a server address, and not
+"no Docker", because some parts of dev still need Docker (below).
+
+```bash
+stackra dev --postgres "postgresql://postgres:<password>@127.0.0.1:5432/postgres"
+# or, for every run in this shell (a root run hands it to each member):
+export STACKRA_DEV_POSTGRES_URL="postgresql://postgres:<password>@127.0.0.1:5432/postgres"
+```
+
+- **The server.** The login must be allowed to create databases and roles: the runtime creates the app's database,
+  named `<database>-<app id>-run` (for example `example-es33w-run`), and its own `encore-*` roles there. Install the
+  extensions your migrations create (the starter needs `ltree`; mise's conda Postgres has no pgvector). The URL takes
+  a host, a user, a password, a port and one database name, and no parameters.
+- **What changes.** The quick doctor checks that the server answers instead of checking Docker. The address prints
+  with its user part hidden (`postgresql://***@127.0.0.1:5432/postgres`); the password is never printed and never
+  written to a file. `.stackra/dev-session.json` records `mode: "postgres"` and the server without its user part.
+- **One engine daemon per machine.** The runtime's daemon reads the server address only when it starts, and a run
+  with other settings would restart it for every app on the machine. So when a daemon is already running without
+  this server, `stackra dev --postgres` stops before it starts anything and says so in one line: stop the running
+  `stackra dev` sessions and that daemon, or run without `--postgres`. A daemon an earlier `--postgres` run started
+  with the same URL is used as it is.
+- **What still needs Docker.** A member that selects a driver whose dev backing is a container (`valkey`, `s3`,
+  `smtp`, `clamav`, served by the root runway's dev infra) is refused by name; a dev infra container no member selects
+  is refused unless you add `--no-infra`. The integration test tier still uses Testcontainers.
+- **`stackra db` during such a session.** `stackra db migrate`, `rollback` and `seed` connect to the app's database on
+  your server. They read the URL from `STACKRA_DEV_POSTGRES_URL` in the shell where you run them; without it they
+  stop with one line saying to set it.
+
+The runtime's switch to an external server is not part of its documented interface, so try this mode again after an
+engine upgrade (STA-3294).
+
 ### Encore
 
 Services are plain TypeScript workspace members under `services/<name>` with no Encore files. Encore is the generated runtime target: `stackra gen` will emit the Encore app into the gitignored `.stackra/encore/` ([0091](/adr/0091-generated-encore-app-in-stackra-folder), [0124](/adr/0124-encore-is-the-generated-runtime-target)). The generator is not built yet, so there is no Encore app to run today.

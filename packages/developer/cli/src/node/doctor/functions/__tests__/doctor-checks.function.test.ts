@@ -5,13 +5,16 @@
  *          repositories, scripts, secret paths or VPN product; a services workspace no longer needs the engine on
  *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8); the quick checks probe
  *          the lane's own ports (the gateway and the members' dev ports moved by lane × portStep), so lane 1 passes
- *          while lane 0 holds its ports.
+ *          while lane 0 holds its ports; with `postgres` (`stackra dev --postgres`, STA-3294) a services workspace
+ *          gets "dev Postgres reachable" instead of the Docker row, failing with the server named without its user
+ *          part when nothing answers there.
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
  *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only); the
  *           lane case holds two high local ports itself for the test's length and frees them after.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48; STA-3294
+ *                     (question 10).
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
@@ -20,6 +23,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 
+import { parseDevPostgresUrl } from "#node/dev-postgres/functions/parse-dev-postgres-url.function";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
 import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
 import type { HostProbe } from "#node/doctor/types/host-probe.type";
@@ -109,6 +113,46 @@ describe("doctorChecks", () => {
       else process.env["STACKRA_ENGINE_CACHE"] = saved;
       rmSync(cache, { recursive: true, force: true });
     }
+  });
+
+  it("skips the Docker row for --postgres and checks that server instead (STA-3294)", async () => {
+    const workspace: DoctorWorkspace = {
+      manifests: [{ stackra: { tier: "service" } }],
+      scripts: {},
+      devPorts: [],
+      runway: { environments: { dev: { infra: { gateway: { port: 47_150 } } } } },
+    };
+    const postgres = parseDevPostgresUrl("postgresql://postgres:pg-pw@127.0.0.1:55433/postgres");
+    const asked: string[] = [];
+    const reach = (up: boolean) => async (host: string, port: number) => {
+      asked.push(`${host}:${port}`);
+      return up;
+    };
+    const up = await doctorChecks(
+      root,
+      workspace,
+      { quick: true, postgres },
+      { reach: reach(true) },
+    );
+    const names = up.map((result) => result.name);
+    expect(names).not.toContain("Docker engine running");
+    expect(up.find((result) => result.name === "dev Postgres reachable")?.status).toBe("ok");
+    expect(asked).toEqual(["127.0.0.1:55433"]);
+    const down = await doctorChecks(
+      root,
+      workspace,
+      { quick: true, postgres },
+      { reach: reach(false) },
+    );
+    const row = down.find((result) => result.name === "dev Postgres reachable");
+    expect(row).toMatchObject({
+      status: "fail",
+      detail: "nothing answers at postgresql://127.0.0.1:55433/postgres",
+    });
+    expect(JSON.stringify(down)).not.toContain("pg-pw");
+    // Without --postgres the same workspace still checks Docker (here: no docker CLI on the empty PATH).
+    const docker = await doctorChecks(root, workspace, { quick: true });
+    expect(docker.map((result) => result.name)).toContain("Docker engine running");
   });
 
   it("probes the lane's own ports, so lane 1 starts while lane 0 runs (A48)", async () => {

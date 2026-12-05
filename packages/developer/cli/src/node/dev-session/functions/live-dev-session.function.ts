@@ -69,7 +69,8 @@ function real(folder: string): string {
  * Whether `record` is a well-formed session record.
  *
  * @param record - the parsed file.
- * @returns true for a version 1 record with every field.
+ * @returns true for a version 1 record with every field, whose mode, when it has one, is `docker`, or `postgres` with
+ *          its server (a record from before the mode existed has none).
  */
 function isSession(record: unknown): record is DevSession {
   const value = record as Partial<DevSession> | null;
@@ -81,7 +82,10 @@ function isSession(record: unknown): record is DevSession {
     (value.pid ?? 0) > 0 &&
     typeof value.cwd === "string" &&
     typeof value.startedAt === "string" &&
-    Number.isInteger(value.gatewayPort)
+    Number.isInteger(value.gatewayPort) &&
+    (value.mode === undefined ||
+      value.mode === "docker" ||
+      (value.mode === "postgres" && typeof value.postgres === "string"))
   );
 }
 

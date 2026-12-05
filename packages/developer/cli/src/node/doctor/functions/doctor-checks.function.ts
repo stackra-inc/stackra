@@ -12,7 +12,9 @@
  *          names the service runtime's vendor (plan item A48). A root runway that still carries the `providers.encore`
  *          block 0.34.0 removed adds the failing row `root runway current` with gen's own refusal
  *          (Runway's `ENGINE_BLOCK_REMOVED`, the text gen repeats), quick included, so `stackra dev` stops before it starts (V13); no row is
- *          added without the block, and no value of the block is read.
+ *          added without the block, and no value of the block is read. With `postgres` (`stackra dev --postgres`, which
+ *          hands the engine an existing server, STA-3294) a services workspace gets "dev Postgres reachable" (a TCP
+ *          connection to that server) instead of "Docker engine running", and `docker info` is not run.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `xcode-select
  *           -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes hosts (`deps.probe`, `probeHosts` by
  *           default) and tries to bind ports; installs and changes nothing. Secrets: forbidden: output is parsed,
@@ -20,7 +22,8 @@
  *           shown.
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
- *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04).
+ *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04);
+ *                     STA-3294 (question 10: the Docker row skipped for `--postgres`).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
@@ -37,6 +40,8 @@ import { dockerState } from "#node/doctor/functions/docker-state.function";
 import { doctorNeeds } from "#node/doctor/functions/doctor-needs.function";
 import { googleCredentialsPath } from "#node/doctor/functions/google-credentials-path.function";
 import { networkCheck } from "#node/doctor/functions/network-check.function";
+import { postgresReachable } from "#node/dev-postgres/functions/postgres-reachable.function";
+import type { DevPostgres } from "#node/dev-postgres/types/dev-postgres.type";
 import { publishedDependency } from "#node/doctor/functions/published-dependency.function";
 import { missingMiseTools } from "#node/doctor/functions/missing-mise-tools.function";
 import { probeHosts } from "#node/doctor/functions/probe-hosts.function";
@@ -97,16 +102,26 @@ function portFree(port: number): Promise<boolean> {
  * @param workspace - the workspace as `readDoctorWorkspace` describes it.
  * @param options - `quick` keeps the checks `stackra dev` runs before it starts; `fresh` skips what needs the
  *                  workspace on disk (the install, agents:check); `lane` (0 by default) is the dev lane whose ports
- *                  are probed.
- * @param deps - `probe` replaces the network probe (`probeHosts`), in tests.
+ *                  are probed; `postgres` (`stackra dev --postgres`) replaces the Docker row with a reachability row
+ *                  for that server.
+ * @param deps - `probe` replaces the network probe (`probeHosts`) and `reach` the dev Postgres connection
+ *               (`postgresReachable`), in tests.
  * @example
  * const results = await doctorChecks(root, readDoctorWorkspace(root));
  */
 export async function doctorChecks(
   root: string,
   workspace: DoctorWorkspace,
-  options: { readonly quick?: boolean; readonly fresh?: boolean; readonly lane?: number } = {},
-  deps: { readonly probe?: (hosts: readonly string[]) => Promise<HostProbe[]> } = {},
+  options: {
+    readonly quick?: boolean;
+    readonly fresh?: boolean;
+    readonly lane?: number;
+    readonly postgres?: DevPostgres;
+  } = {},
+  deps: {
+    readonly probe?: (hosts: readonly string[]) => Promise<HostProbe[]>;
+    readonly reach?: (host: string, port: number) => Promise<boolean>;
+  } = {},
 ): Promise<DoctorResult[]> {
   const needs = doctorNeeds(workspace);
   const quick = options.quick === true;
@@ -148,7 +163,18 @@ export async function doctorChecks(
       detail: ENGINE_BLOCK_REMOVED.message,
     });
 
-  if (needs.has("services")) {
+  // `stackra dev --postgres`: the engine uses that server, so the run needs it reachable, not a Docker engine. The row
+  // names the server without its user part, so no password prints.
+  const postgres = options.postgres;
+  if (needs.has("services") && postgres !== undefined) {
+    const reached = await (deps.reach ?? postgresReachable)(postgres.host, postgres.port);
+    add({
+      name: "dev Postgres reachable",
+      status: reached ? "ok" : "fail",
+      detail: reached ? undefined : `nothing answers at ${postgres.server}`,
+      fix: "start that Postgres server, or run `stackra dev` without --postgres to use Docker",
+    });
+  } else if (needs.has("services")) {
     const r = sh("docker", ["info", "--format", "json"]);
     const state = dockerState(r.error === undefined ? r.status : null, r.stdout ?? "");
     add({

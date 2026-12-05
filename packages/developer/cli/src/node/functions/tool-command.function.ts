@@ -17,13 +17,16 @@
  *          refuses an app pinned to another engine version and delivers the pinned engine (`deliverEngine`, loop 1
  *          step 8). `dev --verbose` (or `STACKRA_VERBOSE=1` in the environment) shows the tool's raw output: the output
  *          filter `resolveTool` names (the service runtime's banner, plan item A48) is dropped, and a root run hands
- *          `STACKRA_VERBOSE=1` to turbo, whose member runs read it.
+ *          `STACKRA_VERBOSE=1` to turbo, whose member runs read it. `dev --postgres <url>` (or
+ *          `STACKRA_DEV_POSTGRES_URL`, STA-3294) hands a root run's URL to turbo as that variable, and gives a service's
+ *          engine process the four external Postgres settings (`devPostgresEngineEnv`), last, so its daemon uses that
+ *          server instead of a Docker container; `stackra dev` has refused a running daemon with other settings first.
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
  * Governing contract: ADR 0295 (decision 5: tools read the configs gen writes); the task vocabulary rule (root
  *                     commands run `turbo run <task>`); ADR 0182 (test tiers); amendment 2026-12-04 item A45; plan item
- *                     A48 (2026-12-04 amendment, step C: a way to see the raw output).
+ *                     A48 (2026-12-04 amendment, step C: a way to see the raw output); STA-3294 (question 10).
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -33,6 +36,9 @@ import { watchDocsSite } from "@stackra/gen/node";
 
 import { devInfraEnv } from "#node/dev-infra/functions/dev-infra-env.function";
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
+import { DEV_POSTGRES_VARIABLE } from "#node/dev-postgres/constants/dev-postgres-variable.constant";
+import { devPostgresEngineEnv } from "#node/dev-postgres/functions/dev-postgres-engine-env.function";
+import { devPostgresOf } from "#node/dev-postgres/functions/dev-postgres-of.function";
 import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
 import { ENGINE_ENV } from "#node/engine/constants/engine-env.constant";
 import { checkAppEnginePin } from "#node/engine/functions/check-app-engine-pin.function";
@@ -103,6 +109,8 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       // The flag in this run, or the variable a root run (or the developer) set for every member run.
       const verbose =
         values["verbose"] === true || ["1", "true"].includes(process.env[VERBOSE_VARIABLE] ?? "");
+      // `dev --postgres <url>`, or the variable a root run handed this member run (STA-3294).
+      const postgres = task === "dev" ? devPostgresOf(values) : undefined;
 
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
@@ -111,8 +119,13 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
           throw new CliUsageError(`unknown tier: ${tier} (expected unit or e2e)`);
         }
         const turboTask = tier === "e2e" ? "test:e2e" : task;
-        // turbo starts the members with `stackra <task>` and no flags, so the variable carries --verbose to them.
-        const env = values["verbose"] === true ? { [VERBOSE_VARIABLE]: "1" } : undefined;
+        // turbo starts the members with `stackra <task>` and no flags, so variables carry --verbose and --postgres to
+        // them (the starter's `dev` task passes `STACKRA_*` through). The URL travels in the environment only.
+        const variables = {
+          ...(values["verbose"] === true ? { [VERBOSE_VARIABLE]: "1" } : {}),
+          ...(postgres === undefined ? {} : { [DEV_POSTGRES_VARIABLE]: postgres.url }),
+        };
+        const env = Object.keys(variables).length === 0 ? undefined : variables;
         // A45: at the root the command is the task's `TASKS` entry (or the app's override of it), printed before it
         // runs, with the words after `--` passed on; `start` has no entry and keeps its plain fan-out.
         if (resolveTask(turboTask, cwd) !== undefined)
@@ -185,8 +198,12 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         const secrets = devSecretEnv(cwd);
         const infra = devInfraEnv(cwd, { ...process.env, ...tool.env, ...secrets });
         const issuer = await devIssuerEnv(cwd, member.layout, { ...process.env, ...tool.env });
-        // The engine's own variables (telemetry off) go last, so no dev value can switch them back.
-        const engine = member.layout === "service" ? ENGINE_ENV : {};
+        // The engine's own variables (telemetry off and, with --postgres, its external Postgres) go last, so no dev
+        // value can switch them back.
+        const engine =
+          member.layout === "service"
+            ? { ...ENGINE_ENV, ...(postgres === undefined ? {} : devPostgresEngineEnv(postgres)) }
+            : {};
         return runProcess(
           { ...tool, env: { ...tool.env, ...infra, ...secrets, ...issuer, ...engine } },
           io,

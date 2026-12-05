@@ -4,11 +4,13 @@
  *          the start time and the gateway port, and its remover deletes only its own record; `liveDevSession` answers
  *          the record only for an alive `stackra dev` process whose working folder and record are this member's, and
  *          nothing for no record, a broken one, a dead process (a stale record), a reused pid running another
- *          program, a `stackra dev` of another folder, or a record copied from another repository.
+ *          program, a `stackra dev` of another folder, or a record copied from another repository; the record keeps
+ *          the database mode (`docker` by default, `postgres` with the server and no password, STA-3294), and a
+ *          record with an unknown mode, or a `postgres` mode without its server, is no session.
  * Boundary: test only; the member is a temp folder and the process questions are fakes, except one case that checks
  *           this test process as the live one.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-3299 (re-review N1).
+ * Governing contract: ADR 0022 (test placement); STA-3299 (re-review N1); STA-3294 (question 10).
  */
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -54,6 +56,31 @@ describe("dev session record", () => {
     });
     writeDevSession(member, 4010, 4242)();
     expect(() => readFileSync(join(member, DEV_SESSION_FILE))).toThrow();
+  });
+
+  it("records the database mode: docker by default, postgres with its server and no password", () => {
+    writeDevSession(member, 4000, 4242);
+    expect(liveDevSession(member, live(member))?.mode).toBe("docker");
+    writeDevSession(member, 4000, 4242, "postgresql://127.0.0.1:55433/postgres");
+    const text = readFileSync(join(member, DEV_SESSION_FILE), "utf8");
+    expect(JSON.parse(text)).toMatchObject({
+      mode: "postgres",
+      postgres: "postgresql://127.0.0.1:55433/postgres",
+    });
+    expect(text).not.toMatch(/@|password/);
+    expect(liveDevSession(member, live(member))?.postgres).toBe(
+      "postgresql://127.0.0.1:55433/postgres",
+    );
+  });
+
+  it("answers nothing for an unknown mode or a postgres mode without its server", () => {
+    const base = { version: 1, pid: 4242, cwd: member, startedAt: "2026-12-05", gatewayPort: 4000 };
+    for (const record of [
+      { ...base, mode: "kubernetes" },
+      { ...base, mode: "postgres" },
+    ])
+      expect(liveDevSession(member, { ...live(member), read: () => record })).toBeUndefined();
+    expect(liveDevSession(member, { ...live(member), read: () => base })?.pid).toBe(4242);
   });
 
   it("answers a live stackra dev of this member", () => {
