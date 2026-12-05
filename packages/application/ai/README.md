@@ -319,8 +319,9 @@ records none: it has no outbox.
 ## Assistant kit (ADR 0538)
 
 The headless half of the one assistant every product shares. The drawn widget is `@stackra/blocks` (phase 2). Catalogue
-v1's `Block` classes (ADR 0538 decision 21's `./answer` entry) are not here yet: `@stackra/ai` cannot depend on
-`@stackra/experience`, which reaches back to it through `@stackra/rules`, so their home waits for an ADR amendment.
+v1's `Block` classes are not here: `@stackra/ai` cannot depend on `@stackra/experience`, which reaches back to it
+through `@stackra/rules`, so they live in `@stackra/blocks/answer` (ADR 0538, amendment of 2026-12-05). The server
+checks answers through the `AnswerValidator` port, and refuses them all when none is bound.
 
 | Entry | What it holds |
 | --- | --- |
@@ -331,7 +332,8 @@ v1's `Block` classes (ADR 0538 decision 21's `./answer` entry) are not here yet:
 Every `chunk` and `state` message carries a `seq` that rises across the whole thread. A client resumes with
 `hello { threadId, after }`; the transport applies a message only when its `seq` is one above the last, so a replay
 never shows a duplicate. A write is refused while the connection is not open; nothing is queued. A refusal close code
-(1008, or 4400 to 4499) is never retried.
+(1008, or 4400 to 4499) is never retried, except 4410, which starts the thread over. The server's `ready` names a new
+thread; a refused chunk is skipped; the socket signs in with a single-use `ticket` in `hello`, never a token in the URL.
 
 ```ts
 import { createAssistantClient, createMockTransport } from "@stackra/ai/client";

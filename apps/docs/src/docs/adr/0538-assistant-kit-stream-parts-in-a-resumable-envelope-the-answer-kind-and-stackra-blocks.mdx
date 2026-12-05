@@ -93,7 +93,7 @@ Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision
 
 14. **Entries of `@stackra/ai`.** `./client` (no React, no DOM) and `./hooks` (React, no DOM) replace the `./react`
     and `./native` entries named in 0490 decision 12. `AiProvider` and `useAgent` become `AssistantProvider` and
-    `useAssistant`; `usePageContext` stays. `./react` keeps `ChatSurface` as a deprecated re-export for one minor.
+    `useAssistant`; `usePageContext` stays. _(Amended 2026-12-05: no `./answer` entry; see the amendment below.)_ `./react` keeps `ChatSurface` as a deprecated re-export for one minor.
     There is no `./native` entry: the hooks serve web and native alike. Later entries are `./answer` (decision 21),
     `./server` (decision 28) and `./edge` (the Durable Object thread store).
 15. **One owner per piece of state.** `useChat` owns the messages. The kit client owns widget state and decisions.
@@ -129,7 +129,8 @@ Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision
     (`src/contracts/answer/*.schema.ts`). Its `Block` class sits in the new `@stackra/ai/answer` entry, joined to the
     schema by `registerSchemas`, as `PageContext` already is. Non-Stackra hosts get the schemas without gen.
     `answerBlocks(allowed?)` returns the allow-list map that the server passes to `validateDocument`. The catalogue
-    has 20 blocks (plan section 8.2, without `mcp_app`).
+    has 20 blocks (plan section 8.2, without `mcp_app`). _(Amended 2026-12-05: 19 blocks, and the `Block` classes
+    live in `@stackra/blocks/answer`; see the amendment below.)_
 22. **One `data-blocks` part per answer:** `{ v: 1, catalogue: "1.0", blocks: DocumentNode[] }`, validated on the
     server with `validateDocument` and kind `answer`, values resolved, no code (0110). Block keys are `answer.<name>`
     with no version; the catalogue version in the part carries 0110 decision 1's major for the whole document, because
@@ -162,7 +163,7 @@ Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision
 
 28. **`@stackra/ai/server` builds on `AgentRuntime`,** not a second turn loop. It reuses `ConversationStore` and
     `RunStore` and adds only `AuditSink`, `DataRightsHook`, `HandoffTarget` and `FileStore`. The entry is light: no
-    `database`, `model` or `ui` import.
+    `database`, `model` or `ui` import. _(Amended 2026-12-05: it checks answers through the `AnswerValidator` port.)_
 29. **Each model gateway is a `ModelProviderDriver`,** not a new `ModelGateway` port; `routeModel` and `resolveModel`
     already choose by data class and region.
 30. **No provider driver in `@stackra/ai`**
@@ -182,7 +183,9 @@ Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision
     their module's `./react`, as 0504 decision 1 says. 0504 decisions 2 to 7 apply to `@stackra/blocks` unchanged:
     files, one-way dependency on `@stackra/ui`, configuration by props and showcase entries in `showcase/`. The
     experience row of [0127](/adr/0127-package-categories-including-infrastructure) decision 1 gains `blocks`.
-33. **Tier check.** The placement holds.
+    _(Amended 2026-12-05: it also gains a React-free `./answer` entry.)_
+33. **Tier check.** The placement holds. _(Amended 2026-12-05: the check missed a transitive cycle; see the
+    amendment below.)_
     - [0003](/adr/0003-tier-dependency-direction) puts every `packages/<category>/<name>` in `tier:lib`, and a
       library may depend on another library. `@stackra/blocks` depends on `@stackra/ai`, `@stackra/experience` and
       `@stackra/ui`, all `tier:lib`. Nothing it imports is an app, a service or `encore.dev`.
@@ -227,8 +230,8 @@ Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision
 - Products get one assistant on web and phone by importing `@stackra/blocks` and `@stackra/ai`, configured by data.
 - A dropped socket resumes from the last `seq` without duplicates. The server must store envelope messages per thread
   until the thread is closed or erased.
-- `@stackra/experience` takes a minor for `ExperienceKind.Answer` and `BlockCategory.Assistant`. `@stackra/ai` gains
-  a dependency on `@stackra/experience` for its `./answer` entry.
+- `@stackra/experience` takes a minor for `ExperienceKind.Answer` and `BlockCategory.Assistant`. _(Amended
+  2026-12-05: `@stackra/ai` never depends on `@stackra/experience`; the answer blocks live in `@stackra/blocks`.)_
 - Callers of `TamoAnswerPart`, `onAnswer` and the `data-tamo-*` parts must move within one minor.
 - Two new packages need their own ADRs when built: `@stackra/ai-gateways` and `@stackra/ai-voice`.
 - Phase 1 waits for 0.34.0 to land on main. The plan's sizes are estimates.
@@ -246,6 +249,44 @@ Stackra's own [0083](/adr/0083-npm-scopes-and-cli-names) is a different decision
   `Speech` driver has `retainsAudio: false`.
 - The tier rule is checked today by `turbo boundaries` and `tools/scripts/validate-repository.mjs` (0003). The rule
   that the design system never imports `@stackra/blocks` is planned in 0504's Enforcement.
+
+## Amendment of 2026-12-05: the package cycle, the answer blocks' home and the review fixes
+
+Recorded under the owner's order of 2026-12-04 ("apply all recommendations"), after the independent review of phase 1
+(STA-3302). It changes decisions 14, 21, 28, 32 and 33 and the Consequences, and adds wire details decision 11 lacked.
+
+- **The cycle.** Decision 33 checked only the direct edge. `turbo` and `stackra validate --repository` found a
+  package cycle once `@stackra/ai` depended on `@stackra/experience`: `@stackra/ai` → `@stackra/experience` →
+  `@stackra/clients` → `@stackra/iam` → `@stackra/rules` → `@stackra/ai` (`rules` imports `ActionPermission`,
+  `ActionPermissionRow` and `ApprovalFloor` types from `@stackra/ai`; `Block` itself imports from `@stackra/clients`).
+  `@stackra/ai` therefore never depends on `@stackra/experience` or `@stackra/blocks`, from any entry.
+- **Decision 14.** `@stackra/ai` has no `./answer` entry. Its kit entries are `./contracts`, `./client`, `./hooks` and,
+  later, `./server` and `./edge`.
+- **Decision 21.** Each block's props schema stays a zod constant in `@stackra/ai/contracts` (`ANSWER_CATALOGUE`). The
+  `Block` classes of kind `answer` and `answerBlocks(allowed?)` move to a React-free `@stackra/blocks/answer` entry,
+  joined to the schemas by `registerSchemas`. The catalogue has 19 blocks (plan section 8.2 without `answer.mcp_app`),
+  not 20.
+- **Decision 28.** `@stackra/ai/server` checks each `data-blocks` part through the `AnswerValidator` port of
+  `@stackra/ai/contracts` (`checkAnswer`); with no binding it refuses every part (fail closed).
+  `@stackra/blocks/answer` exports the binding, a wrapper of `validateDocument` with kind `answer`, and the app's
+  composition root binds it. The server also checks the socket's `Origin` and who presses a `named_approval` decision,
+  not only the token's hash.
+- **Decision 32.** `@stackra/blocks` gains the `./answer` entry beside `./assistant` and `./native/assistant`.
+- **Decision 33.** The tier check now covers transitive edges: `@stackra/blocks` depends on `@stackra/ai`,
+  `@stackra/experience` and `@stackra/ui`, and nothing depends on `@stackra/blocks`. A longer-term fix (moving the
+  three permission types, or `QueryRef`, to a lower contracts home) needs its own ADR.
+- **Decision 11, details.** The server sends `ready { threadId }` first after each `hello`, so a new thread resumes by
+  id. `refused` carries `ref`, the `clientId`, token or ask id it answers. `hello` may carry a short-lived, single-use
+  `ticket`, so no token sits in the socket URL. Close code 4410 (`replay_gone`) starts the thread over instead of
+  closing. A chunk the client refuses is skipped (the `seq` gate moves past it) rather than resynced.
+- **Names.** House rules give `useDictation` (not `useVoiceInput`, an `@stackra/ui` export), `checkSend` (no `*Guard`
+  names) and the `scope` layer of `effectiveConfig` (the word `tenant` stays in `@stackra/tenancy`). Only the
+  organisation and scope layers may write content (guidance, fixed answers, starters, the name); the person's layer
+  only narrows.
+- **Consequences.** Remove "`@stackra/ai` gains a dependency on `@stackra/experience`". `@ai-sdk/react` is an optional
+  peer of `@stackra/ai`, needed only by `./hooks`.
+- **Enforcement.** `turbo` rejects package cycles today; planned: a `validate-repository` check that `@stackra/ai`
+  never depends on `@stackra/experience` or `@stackra/blocks`.
 
 ## Supersedes and sources
 
