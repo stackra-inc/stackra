@@ -33,7 +33,8 @@
  *           (`compose_name_invalid`), a database with no migrate command (`compose_migrate_missing`), crons whose
  *           code never starts the in-process scheduler (`compose_scheduler_missing`, review H1), a member secret named
  *           like Runway's or the runtime's own variables (`compose_secret_reserved`), and a replica count below one
- *           (`compose_replicas_invalid`), one image for several members (`compose_image_single`, R4-H2), a member with
+ *           (`compose_replicas_invalid`), one image for several members (`compose_image_single`, R4-H2), several members
+ *           whose server entries an older gen wrote with no member list (`compose_bundle_missing`, round 7), a member with
  *           no image in a per-member map (`compose_image_missing`), and an image for a name that is no member
  *           (`compose_image_unknown`). Codes and messages name no engine vendor (plan A48).
  * Runtime: isomorphic
@@ -140,6 +141,13 @@ export function composeDeployOf(input: ComposeDeployInput): ComposeDeployPlan {
     refuse(
       "compose_image_single",
       `one image cannot run the members ${members.map(({ member }) => member).join(", ")}: each runs in its own process, so give one image per member (--image ${members.map(({ member }) => `${member}=<image>`).join(",")}), or run \`stackra runway compose build\``,
+    );
+  // Several members need each process to check its hosted list against the image's members: an entry an older gen
+  // wrote passes none, so a typo there would boot nothing (round 7).
+  if (members.length > 1 && facts.bundled !== true)
+    refuse(
+      "compose_bundle_missing",
+      "the members' server entries pass no member list to createApp (an older gen wrote them), so a wrong hosted list would boot nothing: generate the services again, then export the build folder",
     );
   for (const { member } of perMember ? members : [])
     if (input.serviceImages?.[member] === undefined)

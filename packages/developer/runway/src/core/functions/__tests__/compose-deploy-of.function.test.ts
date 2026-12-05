@@ -155,6 +155,15 @@ describe("composeDeployOf", () => {
     expect(unknown.issues.map((issue) => issue.code)).toEqual(["compose_image_unknown"]);
   });
 
+  it("refuses several members whose server entries an older gen wrote with no member list (round 7)", () => {
+    const { bundled: _bundled, ...older } = COMPOSE_FACTS;
+    const plan = composeDeployOf({ ...INPUT, facts: older });
+    expect(plan.issues.map((issue) => issue.code)).toEqual(["compose_bundle_missing"]);
+    // one member needs none
+    const { bundled: _one, ...single } = ONE.facts;
+    expect(composeDeployOf({ ...ONE, facts: single }).issues).toEqual([]);
+  });
+
   it("runs an app of one member from one image as app, still as that member", () => {
     const plan = composeDeployOf(ONE);
     expect(plan.issues).toEqual([]);
@@ -225,7 +234,6 @@ describe("composeDeployOf", () => {
     expect(plan.secretNames).toEqual([
       "STACKRA_DB_ADMIN_PASSWORD",
       "STACKRA_DB_APP_PASSWORD",
-      "STACKRA_DB_MIGRATOR_PASSWORD",
       "STACKRA_AUTH_SIGNING_KEY",
     ]);
   });
