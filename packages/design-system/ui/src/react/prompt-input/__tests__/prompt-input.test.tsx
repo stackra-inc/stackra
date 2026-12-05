@@ -4,6 +4,7 @@
  *          refuses to send empty text or while a reply runs, turns its button into Stop while streaming, and hands
  *          dropped files on.
  *          Its run state in `data-status` (STA-3317).
+ *          Its buttons' words and variant (STA-3212).
  * Boundary: jsdom with the real HeroUI button.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -68,5 +69,16 @@ describe("PromptInput (web)", () => {
     expect(container.querySelector("[data-slot=prompt-input]")?.getAttribute("data-status")).toBe(
       "streaming",
     );
+  });
+
+  it("names its send and stop buttons with the caller's words (STA-3212)", () => {
+    const { rerender } = render(
+      <PromptInput onSubmit={vi.fn()} sendLabel="أرسل" sendVariant="core" />,
+    );
+    expect(screen.getByRole("button", { name: "أرسل" })).toBeTruthy();
+    rerender(
+      <PromptInput onSubmit={vi.fn()} onStop={vi.fn()} status="streaming" stopLabel="أوقف" />,
+    );
+    expect(screen.getByRole("button", { name: "أوقف" })).toBeTruthy();
   });
 });

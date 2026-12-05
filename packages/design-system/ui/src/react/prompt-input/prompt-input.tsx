@@ -8,6 +8,7 @@
  *           when the text is also read-only. The box is a named textbox and the button is named for what a press
  *           does. The shell shows focus as a ring around the whole composer. Logical spacing, so it mirrors in Arabic.
  *           `data-status` carries the run state for themes, tests and agents (STA-3297).
+ *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 2.1.1, 2.4.7 and 4.1.2;
  *          STA-1371 (component gaps, owner approval 2026-10-31).
@@ -35,6 +36,9 @@ export function PromptInput({
   status = "ready",
   placeholder,
   label,
+  sendLabel,
+  stopLabel,
+  sendVariant = "primary",
   isDisabled = false,
   attachments,
   startActions,
@@ -111,8 +115,8 @@ export function PromptInput({
             {status === "streaming" ? (
               <IconButton
                 icon="square"
-                label={t(K.stop)}
-                variant="primary"
+                label={stopLabel ?? t(K.stop)}
+                variant={sendVariant}
                 size="sm"
                 className="rounded-[var(--radius-pill)]"
                 {...(onStop ? { onPress: onStop } : {})}
@@ -120,8 +124,8 @@ export function PromptInput({
             ) : (
               <IconButton
                 icon="arrow-up"
-                label={t(K.send)}
-                variant="primary"
+                label={sendLabel ?? t(K.send)}
+                variant={sendVariant}
                 size="sm"
                 className="rounded-[var(--radius-pill)]"
                 isLoading={status === "submitted"}

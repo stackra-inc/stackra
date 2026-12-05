@@ -11,6 +11,7 @@
  */
 import type { ReactNode } from "react";
 
+import type { ButtonVariant } from "#contracts/enums/button-variant.enum";
 import type { PromptInputStatus } from "#contracts/enums/prompt-input-status.enum";
 
 /** Props shared by the web and native `PromptInput`. */
@@ -41,4 +42,10 @@ export interface PromptInputContractProps {
   readonly endActions?: ReactNode;
   /** A muted line under the composer, such as "Answers can be wrong; check important facts." */
   readonly footer?: ReactNode;
+  /** The Send button's accessible name. Defaults to the catalogue's "Send message" in the reader's language. */
+  readonly sendLabel?: string | undefined;
+  /** The Stop button's accessible name. Defaults to the catalogue's "Stop generating" in the reader's language. */
+  readonly stopLabel?: string | undefined;
+  /** The Send and Stop buttons' variant, for example `core` where sending is the page's main action. Defaults to `primary`. */
+  readonly sendVariant?: ButtonVariant | undefined;
 }

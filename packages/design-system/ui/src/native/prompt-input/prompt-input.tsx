@@ -6,6 +6,7 @@
  * Boundary: on a phone Return adds a line and the button sends; the text is read-only while a reply runs. The box is
  *           React Native's TextInput named by the label; the button is named for what a press does. Flex rows follow
  *           the layout direction, so it mirrors in Arabic.
+ *           `sendLabel`, `stopLabel` and `sendVariant` name and shape its buttons (STA-3212).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 4.1.2; STA-1371 (component gaps,
  *          owner approval 2026-10-31).
@@ -34,6 +35,9 @@ export function PromptInput({
   status = "ready",
   placeholder,
   label,
+  sendLabel,
+  stopLabel,
+  sendVariant = "primary",
   isDisabled = false,
   attachments,
   startActions,
@@ -79,16 +83,16 @@ export function PromptInput({
             {status === "streaming" ? (
               <IconButton
                 icon="square"
-                label={t(K.stop)}
-                variant="primary"
+                label={stopLabel ?? t(K.stop)}
+                variant={sendVariant}
                 size="sm"
                 {...(onStop ? { onPress: onStop } : {})}
               />
             ) : (
               <IconButton
                 icon="arrow-up"
-                label={t(K.send)}
-                variant="primary"
+                label={sendLabel ?? t(K.send)}
+                variant={sendVariant}
                 size="sm"
                 isLoading={status === "submitted"}
                 isDisabled={!canSend}
