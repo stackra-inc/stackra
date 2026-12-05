@@ -1905,7 +1905,7 @@
   "free/voice-input": {
     "native": true,
     "partsCount": 1,
-    "propsCount": 11,
+    "propsCount": 12,
     "react": true
   },
   "free/waffle-chart": {

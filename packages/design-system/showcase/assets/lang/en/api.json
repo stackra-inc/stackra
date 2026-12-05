@@ -4699,7 +4699,7 @@
         "endActions": "The toolbar's end group, before the send button, such as a `VoiceInput`.",
         "footer": "A muted line under the composer, such as \"Answers can be wrong; check important facts.\"",
         "isDisabled": "True to refuse typing and sending.",
-        "isStopWordVisible": "True to show the catalogue's short \"Stop\" word beside the Stop button's square while a reply streams, in the\nreader's language, so the button does not rest on an icon alone. Its accessible name stays `stopLabel` (or\n\"Stop generating\"), which holds the word. Defaults to false: the square alone.",
+        "isStopWordVisible": "True to show the catalogue's short \"Stop\" word beside the Stop button's square while a reply streams, in the\nreader's language, so the button does not rest on an icon alone. Its accessible name stays `stopLabel` (or\n\"Stop generating\"), which holds the word; a `stopLabel` that does not hold it is shown instead of the word, so\nthe visible text is always part of the name (WCAG 2.5.3). Defaults to false: the square alone.",
         "label": "The box's accessible name. Defaults to the catalogue's \"Message input\".",
         "onFilesDrop": "Called with the files dropped on the composer; set it to accept drops (the border turns dashed while dragging).",
         "onStop": "Called by the button while `streaming`, to stop the reply.",
@@ -7420,11 +7420,12 @@
         "isListening": "Whether it is listening, for a controlled VoiceInput; pair it with `onListeningChange`. While it is set, the\ndrawn state comes from this prop alone (listening, or idle) and the recorder is never started: a press, or Escape\non web, only asks through `onListeningChange`, and `onRecord` and `onStateChange` stay quiet. So a page, a review\nor a test draws the listening state without a microphone, and an app with its own speech service drives it.",
         "isStatusVisible": "False to hide the status line beside the button (it is still announced). Defaults to true.",
         "label": "The button's name while idle. Defaults to the catalogue's \"Start recording\".",
-        "onListeningChange": "Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press\nasking; uncontrolled, it reports each time the recorder starts or stops listening.",
+        "onListeningChange": "Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press\nasking; uncontrolled, it reports `true` when a press asks for the microphone and `false` when listening ends:\nstopped, cancelled, refused, failed or unmounted.",
         "onRecord": "Called with each finished recording. While a returned promise runs the input shows \"Processing\", for example\nwhile the app transcribes; a rejection shows the error state.",
         "onStateChange": "Called each time the state changes.",
         "recorder": "The recorder. Defaults to the MediaRecorder driver on web and the mock driver on native.",
-        "size": "The button's size. Defaults to `md`."
+        "size": "The button's size. Defaults to `md`.",
+        "status": "The whole drawn state, for a controlled VoiceInput that must show more than listening: `requesting`, `denied`,\n`error` or `processing` from the app's own speech service, or for a review. It wins over `isListening`, and like\nit never starts the recorder: a press asks through `onListeningChange` (and does nothing while `processing`)."
       }
     },
     "waffle_chart": {

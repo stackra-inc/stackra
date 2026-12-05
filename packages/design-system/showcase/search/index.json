@@ -20559,7 +20559,8 @@
       "onRecord",
       "onStateChange",
       "recorder",
-      "size"
+      "size",
+      "status"
     ],
     "tier": "free",
     "title": "Voice input"
@@ -20583,7 +20584,8 @@
       "onRecord",
       "onStateChange",
       "recorder",
-      "size"
+      "size",
+      "status"
     ],
     "tier": "free",
     "title": "الإدخال الصوتي"

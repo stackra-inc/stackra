@@ -1,6 +1,6 @@
 {
   "generatedFrom": {
-    "hash": "e565bc271ec460d4",
+    "hash": "2fdc99e20599ac44",
     "propsFiles": ["ui/src/react/voice-input/voice-input.props.ts"]
   },
   "importLine": "import { VoiceInput } from \"@stackra/ui/react\";",
@@ -23,7 +23,7 @@
           "type": "(state: \"denied\" | \"error\" | \"idle\" | \"requesting\" | \"listening\" | \"processing\") => void"
         },
         {
-          "description": "Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press\nasking; uncontrolled, it reports each time the recorder starts or stops listening.",
+          "description": "Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press\nasking; uncontrolled, it reports `true` when a press asks for the microphone and `false` when listening ends:\nstopped, cancelled, refused, failed or unmounted.",
           "name": "onListeningChange",
           "required": false,
           "source": "stackra",
@@ -74,6 +74,13 @@
           "required": false,
           "source": "stackra",
           "type": "boolean"
+        },
+        {
+          "description": "The whole drawn state, for a controlled VoiceInput that must show more than listening: `requesting`, `denied`,\n`error` or `processing` from the app's own speech service, or for a review. It wins over `isListening`, and like\nit never starts the recorder: a press asks through `onListeningChange` (and does nothing while `processing`).",
+          "name": "status",
+          "required": false,
+          "source": "stackra",
+          "type": "\"denied\" | \"error\" | \"idle\" | \"requesting\" | \"listening\" | \"processing\""
         },
         {
           "description": "The words heard so far, such as a live transcript, shown beside the status while listening. Drawn outside the\nannounced status, so a screen reader is not read each new word, and in the reading direction of its own text.",
