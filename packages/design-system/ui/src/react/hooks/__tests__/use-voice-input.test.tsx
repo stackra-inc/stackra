@@ -6,7 +6,9 @@
  *          or `cancel` while asking drops the request and a late grant is cancelled; presses while processing are
  *          ignored; the recorder is cancelled on unmount; each state is reported once. Controlled (`isListening`
  *          given), the state follows the prop, presses and `cancel` only ask through `onListeningChange`, and the
- *          recorder is never started; uncontrolled, `onListeningChange` hears each start and stop of listening.
+ *          recorder is never started; `status` draws any state and wins. Uncontrolled, `onListeningChange` hears the
+ *          press ask and listening end (cancel, unmount); a switch to controlled while working closes the microphone,
+ *          and a late grant calls the latest callbacks.
  * Boundary: the hook through `renderHook` in jsdom, over a recorder stand-in whose start and stop the test settles.
  * Runtime: browser
  * Governing contract: ADR 0022 (test placement); STA-1371; STA-3211.
@@ -173,17 +175,98 @@ describe("useVoiceInput (web)", () => {
     expect(onStateChange).not.toHaveBeenCalled();
   });
 
-  it("tells onListeningChange each start and stop when uncontrolled (STA-3211)", async () => {
+  it("tells onListeningChange when a press asks and when listening ends, uncontrolled (STA-3211)", async () => {
     const mic = manualRecorder();
     const onListeningChange = vi.fn();
-    const { result } = renderHook(() =>
+    const { result, unmount } = renderHook(() =>
       useVoiceInput(mic.recorder, undefined, undefined, { onListeningChange }),
     );
+    // The press asks for the microphone: a parent mirroring it shows listening during the permission prompt.
     act(() => result.current.press());
-    expect(onListeningChange).not.toHaveBeenCalled();
+    expect(onListeningChange.mock.calls).toEqual([[true]]);
     await mic.grant();
     expect(onListeningChange.mock.calls).toEqual([[true]]);
     act(() => result.current.cancel());
     expect(onListeningChange.mock.calls).toEqual([[true], [false]]);
+    // A cancel while still asking ends it too.
+    act(() => result.current.press());
+    act(() => result.current.cancel());
+    expect(onListeningChange.mock.calls).toEqual([[true], [false], [true], [false]]);
+    // Unmounted while listening, the app hears it end.
+    act(() => result.current.press());
+    await mic.grant();
+    unmount();
+    expect(onListeningChange).toHaveBeenLastCalledWith(false);
+    expect(onListeningChange).toHaveBeenCalledTimes(6);
+  });
+
+  it("closes the microphone when taken under control while listening or asking (STA-3211)", async () => {
+    const mic = manualRecorder();
+    const onListeningChange = vi.fn();
+    const onStateChange = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ isListening }: { isListening?: boolean }) =>
+        useVoiceInput(mic.recorder, undefined, onStateChange, { isListening, onListeningChange }),
+      { initialProps: {} as { isListening?: boolean } },
+    );
+    act(() => result.current.press());
+    await mic.grant();
+    expect(result.current.state).toBe("listening");
+    rerender({ isListening: false });
+    expect(mic.recorder.cancel).toHaveBeenCalledTimes(1);
+    expect(result.current.state).toBe("idle");
+    // Back to uncontrolled, it is idle, not still listening.
+    rerender({});
+    expect(result.current.state).toBe("idle");
+    // Taken under control while asking: the late grant is closed at once and tells the app nothing.
+    act(() => result.current.press());
+    rerender({ isListening: false });
+    expect(mic.recorder.cancel).toHaveBeenCalledTimes(2);
+    onStateChange.mockClear();
+    onListeningChange.mockClear();
+    await mic.grant();
+    expect(mic.recorder.cancel).toHaveBeenCalledTimes(3);
+    expect(onStateChange).not.toHaveBeenCalled();
+    expect(onListeningChange).not.toHaveBeenCalled();
+  });
+
+  it("calls the latest callbacks when a grant settles after a re-render (STA-3211)", async () => {
+    const mic = manualRecorder();
+    const first = vi.fn();
+    const second = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ onStateChange }: { onStateChange: (state: string) => void }) =>
+        useVoiceInput(mic.recorder, undefined, onStateChange),
+      { initialProps: { onStateChange: first } },
+    );
+    act(() => result.current.press());
+    rerender({ onStateChange: second });
+    await mic.grant();
+    expect(first.mock.calls).toEqual([["requesting"]]);
+    expect(second.mock.calls).toEqual([["listening"]]);
+  });
+
+  it("draws any state from status, which wins over isListening, and only asks (STA-3211)", () => {
+    const mic = manualRecorder();
+    const onListeningChange = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ status }: { status: "denied" | "processing" | "requesting" }) =>
+        useVoiceInput(mic.recorder, undefined, undefined, {
+          status,
+          isListening: true,
+          onListeningChange,
+        }),
+      { initialProps: { status: "denied" as "denied" | "processing" | "requesting" } },
+    );
+    expect(result.current.state).toBe("denied");
+    act(() => result.current.press());
+    expect(onListeningChange).toHaveBeenLastCalledWith(true);
+    rerender({ status: "processing" });
+    act(() => result.current.press());
+    expect(onListeningChange).toHaveBeenCalledTimes(1);
+    rerender({ status: "requesting" });
+    act(() => result.current.cancel());
+    expect(onListeningChange).toHaveBeenLastCalledWith(false);
+    expect(mic.recorder.start).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,7 @@
  *          do with a recording, the button's name and look, and the listening state as a controlled prop with the
  *          words heard so far.
  * Boundary: types only. Listening is controlled the way the kit's open state is (`isOpen` and `onOpenChange`):
- *           `isListening` with `onListeningChange`. There is no `defaultListening`, since an uncontrolled VoiceInput
+ *           `isListening` with `onListeningChange`, or `status` for any state, such as denied. There is no `defaultListening`, since an uncontrolled VoiceInput
  *           listens only after a press asks for the microphone.
  * Runtime: isomorphic
  * Governing contract: ADR 0302 (decision 3: one API on web and native); STA-1371 (wave D, owner approval 2026-10-30);
@@ -42,8 +42,15 @@ export interface VoiceInputContractProps {
    */
   readonly isListening?: boolean | undefined;
   /**
+   * The whole drawn state, for a controlled VoiceInput that must show more than listening: `requesting`, `denied`,
+   * `error` or `processing` from the app's own speech service, or for a review. It wins over `isListening`, and like
+   * it never starts the recorder: a press asks through `onListeningChange` (and does nothing while `processing`).
+   */
+  readonly status?: VoiceInputState | undefined;
+  /**
    * Called with `true` when listening should start and `false` when it should stop. Controlled, it is the press
-   * asking; uncontrolled, it reports each time the recorder starts or stops listening.
+   * asking; uncontrolled, it reports `true` when a press asks for the microphone and `false` when listening ends:
+   * stopped, cancelled, refused, failed or unmounted.
    */
   readonly onListeningChange?: ((isListening: boolean) => void) | undefined;
   /**

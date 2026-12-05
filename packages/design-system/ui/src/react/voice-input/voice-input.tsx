@@ -4,7 +4,8 @@
  *          driver unless one is passed), five level bars while listening, and a status line: idle, waiting for the
  *          microphone, listening, processing, denied or failed. Press to start and to stop; Escape cancels. With
  *          `isListening` it is controlled: the listening state is drawn from the prop and a press asks the app through
- *          `onListeningChange`; `heard` shows the words heard so far while listening.
+ *          `onListeningChange` (`status` draws any state, such as denied); `heard` shows the words heard so far while
+ *          listening.
  * Boundary: the behaviour is `useVoiceInput`; this draws it. The button is a toggle (`aria-pressed` while listening)
  *           named for what a press does; the status line is a polite status region, so each state is announced. The
  *           bars are decorative (`aria-hidden`); under reduced motion they give way to the level as a still number.
@@ -50,6 +51,7 @@ export function VoiceInput({
   isDisabled = false,
   size = "md",
   isListening: listening,
+  status: controlledStatus,
   onListeningChange,
   heard,
   className,
@@ -60,7 +62,7 @@ export function VoiceInput({
     driver,
     onRecord,
     onStateChange,
-    { isListening: listening, onListeningChange },
+    { isListening: listening, status: controlledStatus, onListeningChange },
   );
   const isReduced = useReducedMotion() ?? false;
   const isListening = state === "listening";

@@ -5,6 +5,7 @@
  *          runs, cancels on Escape, and says when the microphone is refused. Controlled by `isListening`, it draws
  *          the listening state and the words heard from its props alone, never touching the recorder, and a press
  *          asks the app through `onListeningChange`; uncontrolled, it reports each start and stop the same way.
+ *          `status` draws any state, such as denied, the same way.
  * Boundary: jsdom with real HeroUI; the recorder is the mock driver.
  * Runtime: browser
  * Governing contract: ADR 0022 (test placement); WCAG 2.2 SC 4.1.2, 4.1.3; STA-1371 (wave D); STA-3211.
@@ -138,5 +139,18 @@ describe("VoiceInput (web)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop recording" }));
     await settle();
     expect(onListeningChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("draws the denied state from status without a microphone (STA-3211)", () => {
+    const recorder = createMockVoiceRecorder();
+    const start = vi.spyOn(recorder, "start");
+    const onListeningChange = vi.fn();
+    render(
+      <VoiceInput recorder={recorder} status="denied" onListeningChange={onListeningChange} />,
+    );
+    expect(screen.getByRole("status").textContent).toContain("Microphone access is blocked");
+    fireEvent.click(screen.getByRole("button", { name: "Start recording" }));
+    expect(onListeningChange).toHaveBeenCalledWith(true);
+    expect(start).not.toHaveBeenCalled();
   });
 });

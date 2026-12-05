@@ -4,7 +4,8 @@
  *          unless one is passed: no native audio driver is chosen yet), five level bars while listening, and a status
  *          line: idle, waiting for the microphone, listening, processing, denied or failed. Press to start and to stop.
  *          With `isListening` it is controlled: the listening state is drawn from the prop and a press asks the app
- *          through `onListeningChange`; `heard` shows the words heard so far while listening.
+ *          through `onListeningChange` (`status` draws any state, such as denied); `heard` shows the words heard so far
+ *          while listening.
  * Boundary: the behaviour is `useVoiceInput`; this draws it. The button reports `checked` while listening and is named
  *           for what a press does; each state change is announced (`announceForAccessibility`, and a polite live
  *           region on Android). The bars are hidden from assistive technology and change height without animating;
@@ -53,6 +54,7 @@ export function VoiceInput({
   isDisabled = false,
   size = "md",
   isListening: listening,
+  status: controlledStatus,
   onListeningChange,
   heard,
   className,
@@ -61,6 +63,7 @@ export function VoiceInput({
   const driver = useMemo(() => recorder ?? createMockVoiceRecorder(), [recorder]);
   const { state, level, isCancelled, press } = useVoiceInput(driver, onRecord, onStateChange, {
     isListening: listening,
+    status: controlledStatus,
     onListeningChange,
   });
   const isReduced = useReducedMotion();
