@@ -21,7 +21,7 @@ import type { AssistantServer } from "#server/types/assistant-server.type";
 import type { AssistantHandshake } from "#server/types/assistant-handshake.type";
 import { kit } from "#server/functions/__tests__/assistant-server.fixture";
 
-const { HUMAN, ORIGIN, serverOf, streamedText } = kit;
+const { HUMAN, ORIGIN, generatedText, serverOf, streamedCall, streamedText } = kit;
 
 type Listener = (event: { readonly data?: unknown; readonly code?: number }) => void;
 
@@ -168,6 +168,35 @@ describe("assistant client to server, in process", () => {
     );
     client.send({ text: "Hi" });
     await until(() => textOf(chunks) === "Ticketed");
+    client.close();
+  });
+
+  it("shows the parked decision, and an approval from the client resumes the run once", async () => {
+    const { server } = await serverOf([streamedCall("call_1")], {}, [
+      generatedText("Letter sent."),
+    ]);
+    const pipe = pipeTo(server, { caller: { actor: HUMAN }, origin: ORIGIN });
+    const client = createAssistantClient({
+      transport: createSocketTransport({
+        url: "wss://app.example.com/assistant",
+        WebSocket: pipe.WebSocket,
+      }),
+    });
+    const chunks = collect(client);
+    const refusals: string[] = [];
+    client.onRefusal((code) => refusals.push(code));
+    client.open(null);
+    await until(
+      () => client.getSnapshot().state === "idle" && client.getSnapshot().threadId !== null,
+    );
+    client.send({ text: "Send the letter" });
+    await until(() => client.getSnapshot().decisions.length === 1);
+    expect(client.getSnapshot().state).toBe("waiting_decision");
+    expect(client.decide({ token: "apr_1", decision: "approve" })).toBe(true);
+    expect(client.decide({ token: "apr_1", decision: "approve" })).toBe(false);
+    await until(() => textOf(chunks) === "Letter sent." && client.getSnapshot().state === "idle");
+    expect(client.getSnapshot().decisions).toEqual([]);
+    expect(refusals).toEqual([]);
     client.close();
   });
 

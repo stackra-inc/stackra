@@ -12,11 +12,20 @@ import type { AssistantCaller } from "#server/types/assistant-caller.type";
 import type { AssistantConnection } from "#server/types/assistant-connection.type";
 import type { AssistantHandshake } from "#server/types/assistant-handshake.type";
 import type { AssistantSocket } from "#server/types/assistant-socket.type";
+import type { DecisionPress } from "#server/types/decision-press.type";
+import type { AssistantRefusal } from "#contracts/wire/assistant-refusal.enum";
 
 /** The assistant server. */
 export interface AssistantServer {
   /** Accepts one socket; the host feeds the returned connection each inbound frame. */
   readonly accept: (socket: AssistantSocket, handshake: AssistantHandshake) => AssistantConnection;
+
+  /**
+   * Presses a decision from another surface (an MCP elicitation, a channel button, a push action, a named approver's
+   * own app): `undefined` when it was accepted and its run resumes, the refusal code otherwise. A socket's `decide`
+   * comes here with the source `in_app`.
+   */
+  readonly decide: (press: DecisionPress) => Promise<AssistantRefusal | undefined>;
 
   /**
    * Serves the SSE fallback: a `GET` (with `threadId` and `after` in the query, the ticket in `x-assistant-ticket`)

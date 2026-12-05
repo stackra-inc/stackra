@@ -18,6 +18,7 @@ import type { RunStore } from "#contracts/ports/run-store.port";
 import type { ThreadStore } from "#contracts/ports/thread-store.port";
 import type { AgentRuntime } from "#core/services/agent-runtime.service";
 import type { AgentDefinition } from "#core/types/agent-definition.type";
+import type { DecisionPolicy } from "#server/types/decision-policy.type";
 import type { TicketOptions } from "#server/types/ticket-options.type";
 
 /** How to build the assistant server. */
@@ -51,6 +52,9 @@ export interface AssistantServerOptions {
 
   /** The origins a cookie-authenticated connection may come from (`https://app.example.com`). */
   readonly origins?: readonly string[] | undefined;
+
+  /** The host's answers about parked tool calls: named approvers, previews, undoability. */
+  readonly decisions?: DecisionPolicy | undefined;
 
   /** How often an SSE stream gets a keep-alive comment, in milliseconds; 0 turns it off. */
   readonly sseHeartbeatMs?: number | undefined;
