@@ -6,6 +6,7 @@
  * Boundary: string children are drawn in the kit's Text and read after the author's name ("You, …"), so a screen
  *           reader tells the turns apart; the actions stay reachable one by one. Flex rows follow the layout direction, so the bubble moves to
  *           the left in Arabic. Colours, radius and type are tokens.
+ *           While loading it shows `loadingContent` when given, else the shimmer with `loadingLabel` (STA-2998).
  * Runtime: react-native
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.3.1; STA-1371 (component gaps,
  *          owner approval 2026-10-31).
@@ -41,12 +42,17 @@ export function ChatMessage({
   attachments,
   actions,
   isLoading = false,
+  loadingContent,
+  loadingLabel,
   authorLabel,
   className,
 }: ChatMessageProps): ReactElement {
   const t = useUiText();
   const author = authorLabel ?? t(from === "user" ? K.user : K.assistant);
-  const body = isLoading ? <Shimmer /> : textOf(children ?? text, author);
+  // While loading: the caller's content (steps so far), else the shimmer with its word (STA-2998).
+  const body = isLoading
+    ? (loadingContent ?? <Shimmer>{loadingLabel}</Shimmer>)
+    : textOf(children ?? text, author);
   if (from === "user") {
     return (
       <View className={`items-end gap-2 ${className ?? ""}`}>

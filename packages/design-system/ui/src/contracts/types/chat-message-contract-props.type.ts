@@ -28,6 +28,13 @@ export interface ChatMessageContractProps {
   readonly actions?: ReactNode;
   /** True while the assistant has not written yet: a "Thinking…" shimmer stands in for the text. */
   readonly isLoading?: boolean | undefined;
+  /**
+   * What shows while loading instead of the shimmer, for example a streaming `Reasoning` with the steps so far
+   * (STA-2998). Left out, the shimmer shows.
+   */
+  readonly loadingContent?: ReactNode;
+  /** The shimmer's word while loading. Defaults to the catalogue's "Thinking…". */
+  readonly loadingLabel?: string | undefined;
   /** The author's name read before the message. Defaults to the catalogue's "You" or "Assistant". */
   readonly authorLabel?: string | undefined;
 }

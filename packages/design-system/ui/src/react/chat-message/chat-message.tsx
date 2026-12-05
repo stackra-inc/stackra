@@ -8,6 +8,7 @@
  *           Arabic. Colours, radius and type are tokens.
  *           Plain `text` (a JSON-first data prop) draws in its own direction when there are no children; `data-loading`
  *           marks a turn still being written (STA-3297).
+ *           While loading it shows `loadingContent` when given, else the shimmer with `loadingLabel` (STA-2998).
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0060 (right-to-left); WCAG 2.2 SC 1.3.1; STA-1371 (component gaps,
  *          owner approval 2026-10-31).
@@ -32,6 +33,8 @@ export function ChatMessage({
   attachments,
   actions,
   isLoading = false,
+  loadingContent,
+  loadingLabel,
   authorLabel,
   className,
 }: ChatMessageProps): ReactElement {
@@ -40,7 +43,8 @@ export function ChatMessage({
     <span className="sr-only">{authorLabel ?? t(from === "user" ? K.user : K.assistant)}</span>
   );
   const content = children ?? (text === undefined ? null : <span dir="auto">{text}</span>);
-  const body = isLoading ? <Shimmer /> : content;
+  // While loading: the caller's content (steps so far), else the shimmer with its word (STA-2998).
+  const body = isLoading ? (loadingContent ?? <Shimmer>{loadingLabel}</Shimmer>) : content;
   if (from === "user") {
     return (
       <div

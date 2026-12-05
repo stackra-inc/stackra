@@ -3,6 +3,7 @@
  * Purpose: proves the web ChatMessage reads its author first, puts the person's turn in a bubble, and shows the
  *          "Thinking…" shimmer while the assistant has not written.
  *          The `text` data prop and `data-loading` (STA-3317): plain text as data draws in its own direction.
+ *          Loading content and the loading word (STA-2998).
  * Boundary: jsdom.
  * Runtime: browser
  * Governing contract: ADR 0302 (decision 3); ADR 0022 (test placement); STA-1371.
@@ -55,5 +56,17 @@ describe("ChatMessage (web)", () => {
     expect(container.querySelector("[data-slot=chat-message]")?.hasAttribute("data-loading")).toBe(
       true,
     );
+  });
+
+  it("shows the caller's loading content, or the shimmer with the caller's word (STA-2998)", () => {
+    const { rerender } = render(
+      <ChatMessage from="assistant" isLoading loadingContent={<p>Reading the orders</p>}>
+        hidden
+      </ChatMessage>,
+    );
+    expect(screen.getByText("Reading the orders")).toBeTruthy();
+    expect(screen.queryByText("hidden")).toBeNull();
+    rerender(<ChatMessage from="assistant" isLoading loadingLabel="Checking stock…" />);
+    expect(screen.getByText("Checking stock…")).toBeTruthy();
   });
 });
