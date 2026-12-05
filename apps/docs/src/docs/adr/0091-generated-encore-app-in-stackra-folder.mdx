@@ -228,11 +228,12 @@ recommendations (2026-12-04) and the review of 2026-12-05.
    host-app member (a standalone service's included: `probe_service_unknown`) and a key members of two host apps
    share (`probe_service_ambiguous`), on every service's run, writing nothing.
 4. **A taken probe path is refused.** A route already on `/healthz` or `/readyz` in the owner's app (the owner's
-   actions, queries and controllers, adopted routes included; in a host app, the other members' endpoints and the
-   hand-written services' routes) is `probe_path_taken` at `stackra gen`, not a duplicate path at build time.
+   actions, queries and controllers, adopted routes included; in a host app, the other members' endpoints and
+   controllers and the hand-written services' own source) is `probe_path_taken` at `stackra gen`, not a duplicate
+   path at build time. A path held in a constant is out of gen's textual scan and meets the runtime's own refusal.
 5. **Readiness is bare, cached and single-flight.** Both routes are public, so `/readyz` answers only
    `{"status":"ready"}` (200) or `{"status":"not_ready"}` (503); the down checks' names go to the error reporter
-   (`NotReadyError`), never to the body (ADR 0184). The checks run single-flight and a round is reused for
+   (`NotReadyError`, once each time the set of down checks changes), never to the body (ADR 0184). The checks run single-flight and a round is reused for
    `READINESS_CACHE_MS`, so a caller looping the route cannot multiply load on the dependencies. Runway's verify reads
    the status code only.
 6. **The paths stay the runtime's and runway's.** `/readyz` is the exact path runway's verify polls; gen keeps the two
