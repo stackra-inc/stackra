@@ -5,7 +5,7 @@
  *          fails unless `--keep-going`; a finding that repeats an earlier phase's on the same file
  *          (`SAME_MEANING_RULES`) is reported once; then the findings (text lines grouped by phase, a JSON array, or
  *          GitHub annotations) and, except for JSON, the summary table. Resolves 1 when any phase failed, 0 otherwise.
- *          In CI (`isCi`: `CI` or the variable of any common CI service, or `STACKRA_CI`) the gate fails closed: a
+ *          In CI (`isCi`: `CI` or the variable of any common CI service, or `STACKRA_CI`; or `--ci`) the gate fails closed: a
  *          phase whose tool is not installed (`notInstalled` on its outcome, never its wording) has checked nothing,
  *          so it is a failed phase with one `not-run` finding that names the tool, unless `--allow-skip` names the
  *          phase; then its row says "skipped by --allow-skip", it carries one `allowed-skip` warning finding (so
@@ -56,7 +56,8 @@ export async function runCheck(
     fix: options.fix,
     files,
     base: options.base,
-    ci: isCi(),
+    // `--ci` asks for CI's behaviour on any machine (STA-3278 review, M4).
+    ci: isCi() || options.ci,
     io: context.io,
   };
   const rows: { phase: string; status: string; findings: number; fixable: number; ms: number }[] =

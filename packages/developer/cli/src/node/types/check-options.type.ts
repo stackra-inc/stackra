@@ -27,7 +27,7 @@ export type CheckOptions = {
   /** How findings print: one text line each, a JSON array, or GitHub annotations. */
   readonly format: "text" | "json" | "github";
 
-  /** True runs the opt-in `test` phase. */
+  /** True runs the opt-in test tiers (`test`, `test-int`). */
   readonly withTests: boolean;
 
   /**
@@ -35,4 +35,10 @@ export type CheckOptions = {
    * is missing fails the run. Empty when the flag is absent.
    */
   readonly allowSkip: readonly string[];
+
+  /**
+   * `--ci`: run as CI does on any machine: a missing tool fails its phase, and the CI-only phases (the dependency
+   * scan) run. CI itself is detected from its variables; this flag asks for the same on a laptop.
+   */
+  readonly ci: boolean;
 };

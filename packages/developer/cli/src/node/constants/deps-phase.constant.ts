@@ -5,12 +5,14 @@
  *          group of a locked package, with its ids, aliases and severity. OSV-Scanner reads `osv-scanner.toml` beside
  *          the lockfile itself, so an ignore the repository recorded (with its reason) holds here too. It replaces
  *          the "Dependency scan (OSV-Scanner)" job an app's hand-written CI ran.
- * Boundary: starts osv-scanner through `runCaptured` and reads its JSON report; needs the network (the OSV database).
+ * Boundary: starts osv-scanner through `runCaptured` and reads its JSON report; needs the network (the OSV database),
+ *           so it runs in CI only (`run.ci`: a CI variable, `STACKRA_CI` or `--ci`) and a plain `stackra check` on a
+ *           developer machine skips it with that reason, as a fresh app may have neither the scanner nor a network.
  *           Skipped without a lockfile, or when the scanner finds no package in it (its exit 128); skipped when
  *           osv-scanner is not installed (fails closed in CI: mise.toml pins it).
  * Runtime: node
  * Governing contract: ADR 0174 (OSV-Scanner on the lockfile); ADR 0019 (supply-chain hardening); the CI/CD ownership
- *                     design of 2026-12-04 (STA-3278).
+ *                     design of 2026-12-04 (STA-3278); its review (M4: no network on a plain local run).
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -49,8 +51,10 @@ export const DEPS_PHASE: CheckPhase = {
   name: "deps",
   tool: "osv-scanner",
   adr: "0174",
-  async run({ root }) {
+  async run({ root, ci }) {
     if (!existsSync(join(root, LOCKFILE))) return { findings: [], skipped: `no ${LOCKFILE}` };
+    // The scan asks the OSV database over the network: CI's job, or a terminal that asks for it with --ci.
+    if (!ci) return { findings: [], skipped: "runs in CI (needs the network; --ci runs it here)" };
     const output = await runCaptured(
       "osv-scanner",
       ["scan", "source", `--lockfile=${LOCKFILE}`, "--format", "json"],

@@ -17,9 +17,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { SQUAWK_PIN } from "@stackra/runway";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BUILD_PHASE } from "#node/constants/build-phase.constant";
+import { CHECK_PHASE_NAMES } from "#node/constants/check-phase-names.constant";
 import { CHECK_PHASES } from "#node/constants/check-phases.constant";
 import { COMMITS_PHASE } from "#node/constants/commits-phase.constant";
 import { DEPS_PHASE } from "#node/constants/deps-phase.constant";
@@ -37,13 +39,29 @@ import type { CheckRun } from "#node/types/check-run.type";
 import type { ToolOutput } from "#node/types/tool-output.type";
 
 const tool = vi.hoisted(() => ({
-  calls: [] as { command: string; args: readonly string[] }[],
+  calls: [] as {
+    command: string;
+    args: readonly string[];
+    env?: Readonly<Record<string, string>>;
+  }[],
   outputs: [] as (ToolOutput | undefined)[],
+  // The text of each file commitlint was handed with `--edit`, read while it exists (the phase removes it after).
+  edited: [] as string[],
 }));
 
 vi.mock("#node/functions/run-captured.function", () => ({
-  runCaptured: async (command: string, args: readonly string[]) => {
-    tool.calls.push({ command, args });
+  runCaptured: async (
+    command: string,
+    args: readonly string[],
+    _cwd: string,
+    _timeoutMs?: number,
+    env?: Readonly<Record<string, string>>,
+  ) => {
+    tool.calls.push({ command, args, ...(env === undefined ? {} : { env }) });
+    if (args[0] === "--edit" && args[1] !== undefined) {
+      const { readFileSync } = await import("node:fs");
+      tool.edited.push(readFileSync(args[1], "utf8"));
+    }
     return tool.outputs.shift();
   },
 }));
@@ -67,6 +85,7 @@ function runIn(
 beforeEach(() => {
   tool.calls = [];
   tool.outputs = [];
+  tool.edited = [];
 });
 
 afterEach(() => {
@@ -114,6 +133,10 @@ function tiered(turbo: string, serviceScripts: string): string {
 }
 
 describe("check phases", () => {
+  it("are named in CHECK_PHASE_NAMES, the list the CI writer checks allowSkip against", () => {
+    expect(CHECK_PHASE_NAMES).toEqual(CHECK_PHASES.map((phase) => phase.name));
+  });
+
   it("run in the order of the quality-gate proposal", () => {
     expect(CHECK_PHASES.map((phase) => phase.name)).toEqual([
       "config",
@@ -148,7 +171,10 @@ describe("check phases", () => {
       BUILD_PHASE,
     ]) {
       tool.outputs = [undefined];
-      expect(await phase.run(runIn())).toEqual({
+      // test-int runs only where turbo has the task (STA-3278 review, L6).
+      expect(
+        await phase.run(runIn(repo({ "turbo.jsonc": '{ "tasks": { "test:int": {} } }' }))),
+      ).toEqual({
         findings: [],
         skipped: "not installed",
         notInstalled: true,
@@ -344,13 +370,24 @@ describe("check phases", () => {
     expect((await BUILD_PHASE.run(runIn())).findings.map((f) => f.message)).toEqual([
       "@acme/shop#build failed; run `turbo run @acme/shop#build` for the output",
     ]);
-    expect((await TEST_INT_PHASE.run(runIn())).findings.map((f) => f.message)).toEqual([
+    const withTask = repo({
+      "turbo.jsonc": '{ "tasks": { "test:int": { "dependsOn": ["gen"] } } }',
+    });
+    expect((await TEST_INT_PHASE.run(runIn(withTask))).findings.map((f) => f.message)).toEqual([
       "@acme/shop#test:int failed; run `turbo run @acme/shop#test:int` for the output",
     ]);
     expect(tool.calls.map((call) => call.args.slice(0, 2))).toEqual([
       ["run", "build"],
       ["run", "test:int"],
     ]);
+  });
+
+  it("test-int passes with its reason where turbo has no test:int task", async () => {
+    expect(await TEST_INT_PHASE.run(runIn(repo({ "turbo.jsonc": '{ "tasks": {} }' })))).toEqual({
+      findings: [],
+      skipped: "no test:int task in the turbo config, so no integration tier to run",
+    });
+    expect(tool.calls).toEqual([]);
   });
 
   describe("commits", () => {
@@ -387,6 +424,18 @@ describe("check phases", () => {
       ]);
       expect(tool.calls[0]?.args[0]).toBe("--edit");
       expect(tool.calls[1]?.args).toEqual(["--from", "base1", "--to", "head1"]);
+    });
+
+    it("hands a title with shell characters to commitlint in a file, never in its arguments", async () => {
+      const title = "feat: $(touch /tmp/pwned) `id` \"quoted\" 'single' ; rm -rf ~ && echo $HOME";
+      prEnv({ STACKRA_COMMITS_FROM: "base1", STACKRA_PR_TITLE: title });
+      tool.outputs = [
+        { code: 0, stdout: "", stderr: "" },
+        { code: 0, stdout: "", stderr: "" },
+      ];
+      expect(await COMMITS_PHASE.run(runIn(undefined, { ci: true }))).toEqual({ findings: [] });
+      expect(tool.edited).toEqual([`${title}\n`]);
+      for (const call of tool.calls) expect(call.args.join(" ")).not.toContain("pwned");
     });
 
     it("skips a push in CI and a bot branch, and lints origin/main..HEAD in a terminal", async () => {
@@ -499,7 +548,7 @@ describe("check phases", () => {
         ],
       };
       tool.outputs = [{ code: 1, stdout: JSON.stringify(report), stderr: "" }];
-      const { findings } = await DEPS_PHASE.run(runIn(root));
+      const { findings } = await DEPS_PHASE.run(runIn(root, { ci: true }));
       expect(findings).toEqual([
         expect.objectContaining({
           rule: "GHSA-29mw-wpgm-hmr9",
@@ -520,15 +569,22 @@ describe("check phases", () => {
 
     it("skips without a lockfile or packages, and fails a scan that could not report", async () => {
       expect((await DEPS_PHASE.run(runIn())).skipped).toBe("no pnpm-lock.yaml");
+      // A plain terminal run needs no network: the scan is CI's, or `--ci`'s (STA-3278 review, M4).
+      expect((await DEPS_PHASE.run(runIn(repo({ "pnpm-lock.yaml": "" })))).skipped).toBe(
+        "runs in CI (needs the network; --ci runs it here)",
+      );
+      expect(tool.calls).toEqual([]);
       const root = repo({ "pnpm-lock.yaml": "" });
       tool.outputs = [{ code: 128, stdout: "", stderr: "No package sources found" }];
-      expect((await DEPS_PHASE.run(runIn(root))).skipped).toBe(
+      expect((await DEPS_PHASE.run(runIn(root, { ci: true }))).skipped).toBe(
         "no package in pnpm-lock.yaml to scan",
       );
       tool.outputs = [{ code: 127, stdout: "", stderr: "network unreachable\n" }];
-      expect((await DEPS_PHASE.run(runIn(root))).findings.map((f) => f.rule)).toEqual(["exit"]);
+      expect((await DEPS_PHASE.run(runIn(root, { ci: true }))).findings.map((f) => f.rule)).toEqual(
+        ["exit"],
+      );
       tool.outputs = [{ code: 0, stdout: '{"results":[]}', stderr: "" }];
-      expect(await DEPS_PHASE.run(runIn(root))).toEqual({ findings: [] });
+      expect(await DEPS_PHASE.run(runIn(root, { ci: true }))).toEqual({ findings: [] });
     });
   });
 
@@ -569,8 +625,21 @@ describe("check phases", () => {
           adr: "0159",
         }),
       ]);
+      // Squawk runs at the pin through mise, which may not download it (STA-3278 review, M2).
+      for (const call of tool.calls) {
+        expect([call.command, ...call.args.slice(0, 4)]).toEqual([
+          "mise",
+          "exec",
+          SQUAWK_PIN,
+          "--",
+          "squawk",
+        ]);
+        expect(call.env).toEqual({ MISE_AUTO_INSTALL: "0", MISE_EXEC_AUTO_INSTALL: "0" });
+      }
       const groups = tool.calls.map((call) =>
-        call.args.filter((arg) => !arg.startsWith("--pg") && !["--reporter", "json"].includes(arg)),
+        call.args
+          .slice(4)
+          .filter((arg) => !arg.startsWith("--pg") && !["--reporter", "json"].includes(arg)),
       );
       const shared = [
         "--exclude=prefer-robust-stmts",
@@ -604,8 +673,21 @@ describe("check phases", () => {
       expect((await MIGRATIONS_PHASE.run(runIn(root))).findings.map((f) => f.rule)).toEqual([
         "exit",
       ]);
-      tool.outputs = [undefined];
-      expect((await MIGRATIONS_PHASE.run(runIn(root))).notInstalled).toBe(true);
+      // mise is there but lacks the pinned release, and no squawk is on PATH: not installed, with the install command.
+      tool.outputs = [
+        {
+          code: 1,
+          stdout: "",
+          stderr: `mise WARN  ${SQUAWK_PIN} is not installed and auto-install is disabled, so mise looks for squawk on PATH instead.`,
+        },
+        undefined,
+      ];
+      expect(await MIGRATIONS_PHASE.run(runIn(root))).toEqual({
+        findings: [],
+        skipped: `not installed (mise install ${SQUAWK_PIN})`,
+        notInstalled: true,
+      });
+      expect(tool.calls.at(-1)?.command).toBe("squawk");
     });
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `runCaptured(command, args, cwd, timeoutMs)`, runs one tool for a check phase with its output captured (stdout and stderr
+ * Purpose: `runCaptured(command, args, cwd, timeoutMs, env)`, runs one tool for a check phase with its output captured (stdout and stderr
  *          apart), or resolves `undefined` when the tool is not installed, so the phase reports "skipped (not
  *          installed)" instead of failing.
  * Boundary: starts one process through `runProcess` (no shell; the member's own `node_modules/.bin` first).
@@ -17,6 +17,7 @@ import type { ToolOutput } from "#node/types/tool-output.type";
  * @param args - its arguments.
  * @param cwd - the absolute directory it runs in.
  * @param timeoutMs - how long it may run before it is stopped and answers 124; no limit when omitted.
+ * @param env - extra environment variables for this one run (mise's switches, for instance).
  * @example
  * const result = await runCaptured("oxlint", ["-f", "json", "."], root);
  */
@@ -25,11 +26,18 @@ export async function runCaptured(
   args: readonly string[],
   cwd: string,
   timeoutMs?: number,
+  env?: Readonly<Record<string, string>>,
 ): Promise<ToolOutput | undefined> {
   let stdout = "";
   let stderr = "";
   const code = await runProcess(
-    timeoutMs === undefined ? { command, args, cwd } : { command, args, cwd, timeoutMs },
+    {
+      command,
+      args,
+      cwd,
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
+      ...(env === undefined ? {} : { env }),
+    },
     {
       out: (text) => {
         stdout += text;

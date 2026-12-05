@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `parseCheckOptions(values, defaults)`, the `CheckOptions` of one `stackra check` run from its parsed flags and
  *          an alias's defaults: `--only`/`--skip` checked against the phase names, `--format` against text, json and
- *          github (`--json` is `--format json`), `--allow-skip` against the phase names, and the test tiers (`test`,
+ *          github (`--json` is `--format json`), `--allow-skip` against the phase names, `--ci` (CI's behaviour on any machine), and the test tiers (`test`,
  *          `test-int`: `OPT_IN_PHASES`) kept only when `--with-tests` or `--only` asks for them. The retired `spec` phase is still accepted by name in 0.34.0 and
  *          selects nothing, so an old `--only …,spec` keeps working for one release.
  * Boundary: pure; a bad flag value throws `CliUsageError` (exit 2).
@@ -82,5 +82,6 @@ export function parseCheckOptions(
     format,
     withTests,
     allowSkip,
+    ci: values["ci"] === true,
   };
 }

@@ -276,9 +276,9 @@ CI (STA-3278): `commits` (commitlint over the pull request title and its commits
 `STACKRA_COMMITS_TO` and `STACKRA_PR_TITLE` in CI, `origin/main..HEAD` or `<--base>..HEAD` in a terminal; skipped on a
 push and on `renovate/` and `changeset-release/` branches), `tiers` (a member with integration tests declares
 `test:int`, and turbo has the task), `deps` (OSV-Scanner over `pnpm-lock.yaml`, with `osv-scanner.toml`), `build`
-(`turbo run build`), `migrations` (Squawk over the compiled `.stackra/migrations/*.up.sql`, the house exclusions,
-framework migrations apart) and, opt-in with `--with-tests`, `test` (`turbo run test`) and `test-int`
-(`turbo run test:int`, Testcontainers). `secrets` scans HEAD's history (`<base>..HEAD` with `--base`). The `config`
+(`turbo run build`), `migrations` (Squawk 2.71.0, through `mise exec` at `SQUAWK_PIN`, over the compiled
+`.stackra/migrations/*.up.sql`, the house exclusions, framework migrations apart) and, opt-in with `--with-tests`, `test` (`turbo run test`) and `test-int`
+(`turbo run test:int`, Testcontainers; skipped where turbo has no `test:int` task). `secrets` scans HEAD's history (`<base>..HEAD` with `--base`). The `config`
 phase also fails when the app's generated CI workflow differs from what `stackra gen` renders (below). The `config`,
 `structure`, `docs` and `catalogues` checks come from `@stackra/repo-checks`. The `spec` phase is retired with the spec gate (2026-12-04); its name is still accepted by `--only` and `--skip` in 0.34.0 and selects nothing. The run stops after the first phase that fails, unless `--keep-going` (every phase runs, so a baseline is one call).
 A finding two tools report for the same file under the same meaning (gen `two_declarations_in_file` and lint
@@ -295,7 +295,8 @@ everywhere.
 Flags: `--fix` (oxfmt writes, oxlint autofixes, `stackra gen` writes, then each checks again), `--affected` (only the
 files changed since `--base`, default `origin/main`, plus staged, unstaged and untracked ones), `--only <phase,…>`,
 `--skip <phase,…>`, `--with-tests`, `--keep-going`, `--allow-skip <phase,…>` (CI only: a phase whose tool is
-missing may be skipped), `--format text|json|github` and `--base <ref>`.
+missing may be skipped), `--ci` (behave as CI on any machine: missing tools fail, and `deps`, which needs the network
+and is skipped on a plain local run, runs), `--format text|json|github` and `--base <ref>`.
 `--list` prints the steps instead of running them, from the same `CHECK_PHASES` and the same flags, one row per step
 with the command that runs it alone. The row keeps the flags that change what its step checks (`--fix`, `--affected`,
 `--base <ref>`, and `--allow-skip <phase>` when the flag names that step), so a row run as written does what the
@@ -315,8 +316,11 @@ by commit SHA; new pins arrive with a CLI upgrade and `stackra gen`, so Renovate
 
 - `stackra gen --check`, `stackra validate` (the `config` phase) and `stackra validate --repository` fail on a
   generated file that differs: a hand edit, or a runway or CLI change without gen. `stackra gen` overwrites it.
-- A file at that path without the generated first line is hand-written: gen never writes over it, and the checks only
-  warn. Delete it and run `stackra gen` to adopt the generated gate.
+- A file at that path without the generated first line is hand-written: gen never writes over it. If it still defines
+  the `Quality Gate` job, `gen --check` and `validate` fail (removing the marker must not take the gate out of the
+  check); otherwise they warn. Delete it and run `stackra gen` to adopt the generated gate.
+- When the file is missing but another workflow in `.github/workflows` defines the `Quality Gate` job, gen writes
+  nothing and prints one line: set `ci.eject: true`, or move the gate out and run `stackra gen`.
 - `ci.eject: true` in the root runway makes the file the app's own: nothing is written or compared. Keep
   `stackra check` as its entry.
 - `ci.branch` (default `main`), `ci.allowSkip` (phases CI may skip, `--allow-skip`) and `ci.setup` (local or

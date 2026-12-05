@@ -30,11 +30,13 @@ const OPTIONS: NonNullable<CliCommand["options"]> = {
   json: { type: "boolean" },
   // In CI a phase whose tool is missing fails; this names the phases that may be skipped instead.
   "allow-skip": { type: "string" },
+  // Behave as in CI on a laptop: missing tools fail, and the CI-only phases (the dependency scan) run.
+  ci: { type: "boolean" },
 };
 
 /** The flag synopsis shared by the check commands. */
 const FLAGS =
-  "[--fix] [--affected] [--only <phase,…>] [--skip <phase,…>] [--format text|json|github] [--json] [--base <ref>] [--with-tests] [--keep-going] [--allow-skip <phase,…>] [--list]";
+  "[--fix] [--affected] [--only <phase,…>] [--skip <phase,…>] [--format text|json|github] [--json] [--base <ref>] [--with-tests] [--keep-going] [--allow-skip <phase,…>] [--ci] [--list]";
 
 /**
  * A check command.
