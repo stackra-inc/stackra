@@ -11,7 +11,7 @@ import type { HistoryTurn } from "#contracts/wire/history-turn.type";
 
 /** A person's assistant data. */
 export interface AssistantSubjectExport {
-  /** The person. */
+  /** The person the export is for. */
   readonly principalId: string;
 
   /** Each thread, oldest first. */

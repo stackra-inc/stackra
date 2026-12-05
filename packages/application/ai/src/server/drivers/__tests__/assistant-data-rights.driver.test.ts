@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: unit tests of the data rights and the audit trail (STA-3322): `AssistantDataRights.export` gives a person's
+ * Purpose: unit tests of the data rights and the audit trail (STA-3322): `AssistantDataRightsDriver.export` gives a person's
  *          threads with every turn and nobody else's; `erase` removes their conversations, the runs that acted for them
  *          (including a run in someone else's conversation) and each envelope log, idempotently; both are audited as
  *          ids and counts; the server audits each decision press, the write after an approval and each hand-off, only
@@ -16,7 +16,7 @@ import { RunStatus } from "#contracts/enums/run-status.enum";
 import { AuditSink } from "#contracts/ports/audit-sink.port";
 import { HandoffTarget } from "#contracts/ports/handoff-target.port";
 import type { AssistantAuditEvent } from "#contracts/types/assistant-audit-event.type";
-import { AssistantDataRights } from "#server/drivers/assistant-data-rights.driver";
+import { AssistantDataRightsDriver } from "#server/drivers/assistant-data-rights.driver";
 import { kit } from "#server/functions/__tests__/assistant-server.fixture";
 
 const {
@@ -49,11 +49,11 @@ class NoHumans extends Driver(HandoffTarget) {
 
 const isState = (frame: { type: string }) => frame.type === "state";
 
-describe(AssistantDataRights, () => {
+describe(AssistantDataRightsDriver, () => {
   it("exports a person's threads with every turn, and erases them with their runs and logs", async () => {
     const parts = runtimeOf([], [generatedText("Answer one"), generatedText("Answer two")]);
     const audit = new Audit();
-    const rights = new AssistantDataRights(
+    const rights = new AssistantDataRightsDriver(
       parts.conversations,
       parts.runs,
       parts.threads,

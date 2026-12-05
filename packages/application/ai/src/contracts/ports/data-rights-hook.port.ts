@@ -4,7 +4,7 @@
  *          reaches the assistant's data: `export` a person's threads and turns, `erase` them with their runs and
  *          envelope logs.
  * Boundary: an abstract class that is its own token, keyed `ai.DataRightsHook`. One of the four ports ADR 0538
- *           decision 28 adds; `@stackra/ai/server`'s `AssistantDataRights` implements it over `ConversationStore`,
+ *           decision 28 adds; `@stackra/ai/server`'s `AssistantDataRightsDriver` implements it over `ConversationStore`,
  *           `RunStore` and `ThreadStore`, and the host's privacy flow calls it. A legal hold keeps what it covers
  *           (the stores' own `forget` rule).
  * Runtime: isomorphic
