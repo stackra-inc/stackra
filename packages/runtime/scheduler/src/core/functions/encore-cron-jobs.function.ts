@@ -13,7 +13,7 @@
  */
 import type { ActionOptions } from "@stackra/actions";
 import { kindOf } from "@stackra/container";
-import { cronJobId, memberCronJobId, schedulesCronJobId } from "@stackra/gen";
+import { cronJobId, memberCronJobId, schedulesCronJobId } from "@stackra/support";
 
 import { SCHEDULED_JOBS } from "#core/constants/scheduled-jobs.constant";
 import type { CronJobDeclaration } from "#core/types/cron-job-declaration.type";
