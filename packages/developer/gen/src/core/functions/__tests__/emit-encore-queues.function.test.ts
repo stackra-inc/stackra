@@ -38,6 +38,8 @@ describe("emitEncoreQueues", () => {
       '  { name: "queue.default", topic: queueDefault.ref<Publisher<BrokerMessage>>() },',
     );
     expect(content).not.toMatch(/topic: \w+ \}/);
+    // only a process that hosts the member registers its queue topics (STA-3273)
+    expect(content).toContain("if (app.hosted !== false)\n  registerBrokerTopics([");
     // Encore cannot resolve a type through a package's dist: the topic's message type is the local declaration
     expect(content).toContain('import type { BrokerMessage } from "./broker-message";');
     expect(content).toContain('import type { QueuedJob } from "@stackra/queue/contracts";');

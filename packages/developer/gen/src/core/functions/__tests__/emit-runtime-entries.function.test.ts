@@ -6,7 +6,7 @@
  *          web-and-native app on `nativeWiring`; a package and a worker get none; a service with seeders and a boot
  *          gets `seed` (STA-1709), which registers factory pairs and runs hosted package seeders
  *          first, in module order (STA-2061); the server and seed entries hand `bootApp` runway's config values when gen
- *          writes them (STA-2798).
+ *          writes them (STA-2798); the server entry hands `createApp` the member keys its image bundles (STA-3273).
  * Boundary: test only; runs on the IR fixtures.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decisions 7 to 9); ADR 0296 (decision 1); STA-2798.
@@ -108,6 +108,15 @@ describe("emitRuntimeEntries", () => {
       "export const app = await createApp(CommerceModule, { wiring, boot, runway: runwayConfig });",
     );
     expect(emitRuntimeEntries(COMMERCE_IR)[0]?.content).not.toContain("runway");
+  });
+
+  it("hands createApp the members its image bundles, so a wrong hosted list refuses to start (STA-3273)", () => {
+    const content = emitRuntimeEntries({ ...COMMERCE_IR, bundle: ["commerce", "shop"] })[0]
+      ?.content;
+    expect(content).toContain(
+      'export const app = await createApp(CommerceModule, { wiring, bundle: ["commerce","shop"] });',
+    );
+    expect(emitRuntimeEntries({ ...COMMERCE_IR, bundle: [] })[0]?.content).not.toContain("bundle");
   });
 
   it("writes one entry per client runtime of an app's targets", () => {
