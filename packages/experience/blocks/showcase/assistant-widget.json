@@ -11,7 +11,11 @@
     "AssistantPanel",
     "AssistantThread",
     "AssistantComposer",
-    "AssistantStatus"
+    "AssistantStatus",
+    "AssistantDecisions",
+    "DecisionCard",
+    "ConversationsPane",
+    "AnswerBlocks"
   ],
   "hero": {},
   "examples": [
@@ -19,6 +23,11 @@
       "id": "basics",
       "card": true,
       "minHeight": 560
+    },
+    {
+      "id": "decisions",
+      "card": true,
+      "minHeight": 420
     }
   ],
   "related": ["free/chat-surface", "free/prompt-input", "free/message-scroller"],

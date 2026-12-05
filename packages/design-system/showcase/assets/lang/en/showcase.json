@@ -5963,6 +5963,9 @@
       "assistant_widget": {
         "basics": {
           "title": "Basics"
+        },
+        "decisions": {
+          "title": "Decisions"
         }
       },
       "tool_call_card": {

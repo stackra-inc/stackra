@@ -2,20 +2,23 @@
  * Stackra file contract:
  * Purpose: `AssistantThread`, the conversation: each message as a `ChatMessage` (the person's at the reading end, the
  *          assistant's beside its mark, named by the product's name), its parts in order, a "Thinking…" stand-in while
- *          the answer has not started, and the failed answer in words; with no message yet, the greeting and the page's
- *          starter questions, which send when chosen.
+ *          the answer has not started, the failed answer in words, and the decisions waiting for the person; with no
+ *          message yet, the greeting and the page's starter questions, which send when chosen.
  * Boundary: a block under `AssistantProvider`; `useChat` owns the messages (ADR 0538 decision 15), and the thread only
  *           draws them. `MessageScroller` keeps the newest answer in view and counts what arrives while the person
  *           reads back. A stream error the client raised for a skipped frame (`part_not_shown`) says so, never
- *           silently (ADR 0538, amendment of 2026-12-05).
+ *           silently (ADR 0538, amendment of 2026-12-05). It gives the blocks below it the host's verbs plus `prompt`
+ *           (a follow-up sent as the person's message) and `reply` (the answer to an ask).
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 15, 31 and 32, amendment of 2026-12-05); WCAG 2.2 SC 1.3.1, 4.1.3.
  */
 import { useAssistant } from "@stackra/ai/hooks";
 import { ChatMessage, MessageScroller, PromptSuggestions, TamoMark } from "@stackra/ui/react";
-import type { ReactElement } from "react";
+import { useContext, type ReactElement } from "react";
 
 import { BLOCKS_KEYS } from "#core/constants/blocks-keys.constant";
+import { AssistantDecisions } from "#react/assistant-decisions/assistant-decisions";
+import { AssistantHostContext } from "#react/assistant-host/assistant-host-context";
 import { AssistantParts } from "#react/assistant-thread/assistant-parts";
 import type { AssistantThreadProps } from "#react/assistant-thread/assistant-thread.props";
 import { useAssistantIdentity } from "#react/hooks/use-assistant-identity";
@@ -28,8 +31,10 @@ const NOT_SHOWN = "part_not_shown";
 
 /** The assistant's conversation. */
 export function AssistantThread({ className }: AssistantThreadProps): ReactElement {
-  const { messages, status, error, send } = useAssistant();
+  const { messages, status, error, send, reply } = useAssistant();
   const { name, greeting, starters, t } = useAssistantIdentity();
+  const host = useContext(AssistantHostContext);
+  const verbs = { ...host, prompt: (text: string) => void send({ text }), reply };
   const root = ["grid min-h-0 content-start gap-3", className].filter(Boolean).join(" ");
   const failure =
     error === undefined ? null : (
@@ -59,33 +64,36 @@ export function AssistantThread({ className }: AssistantThreadProps): ReactEleme
   const isWaiting = status === "submitted" && last?.role === "user";
   const avatar = <TamoMark size="md" />;
   return (
-    <div data-slot="assistant-thread" className={root}>
-      <MessageScroller label={name}>
-        {messages.map((message) => {
-          const isAssistant = message.role !== "user";
-          return (
+    <AssistantHostContext.Provider value={verbs}>
+      <div data-slot="assistant-thread" className={root}>
+        <MessageScroller label={name}>
+          {messages.map((message) => {
+            const isAssistant = message.role !== "user";
+            return (
+              <ChatMessage
+                key={message.id}
+                from={isAssistant ? "assistant" : "user"}
+                authorLabel={isAssistant ? name : t(K.you)}
+                avatar={isAssistant ? avatar : undefined}
+                isLoading={isAssistant && message.parts.length === 0}
+              >
+                <AssistantParts parts={message.parts} />
+              </ChatMessage>
+            );
+          })}
+          {isWaiting ? (
             <ChatMessage
-              key={message.id}
-              from={isAssistant ? "assistant" : "user"}
-              authorLabel={isAssistant ? name : t(K.you)}
-              avatar={isAssistant ? avatar : undefined}
-              isLoading={isAssistant && message.parts.length === 0}
-            >
-              <AssistantParts parts={message.parts} />
-            </ChatMessage>
-          );
-        })}
-        {isWaiting ? (
-          <ChatMessage
-            key="waiting"
-            from="assistant"
-            authorLabel={name}
-            avatar={avatar}
-            isLoading
-          />
-        ) : null}
-      </MessageScroller>
-      {failure}
-    </div>
+              key="waiting"
+              from="assistant"
+              authorLabel={name}
+              avatar={avatar}
+              isLoading
+            />
+          ) : null}
+        </MessageScroller>
+        <AssistantDecisions />
+        {failure}
+      </div>
+    </AssistantHostContext.Provider>
   );
 }

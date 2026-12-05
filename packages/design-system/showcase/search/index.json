@@ -19507,7 +19507,7 @@
   {
     "category": "ai",
     "description": "The web assistant: a launcher, a side panel, the conversation, the composer and its state line.",
-    "headings": ["Basics"],
+    "headings": ["Basics", "Decisions"],
     "key": "free/assistant-widget",
     "keywords": ["ai", "assistant", "chat", "widget", "copilot", "kit", "blocks"],
     "lang": "en",
@@ -19519,7 +19519,7 @@
   {
     "category": "ai",
     "description": "المساعد على الويب: زر فتح ولوحة جانبية والمحادثة وحقل الكتابة وسطر الحالة.",
-    "headings": ["الأساسيات"],
+    "headings": ["الأساسيات", "القرارات"],
     "key": "free/assistant-widget",
     "keywords": ["ذكاء اصطناعي", "مساعد", "محادثة", "أداة", "كتل"],
     "lang": "ar",

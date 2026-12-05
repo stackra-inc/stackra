@@ -5963,6 +5963,9 @@
       "assistant_widget": {
         "basics": {
           "title": "الأساسيات"
+        },
+        "decisions": {
+          "title": "القرارات"
         }
       },
       "tool_call_card": {

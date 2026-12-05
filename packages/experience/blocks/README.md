@@ -21,6 +21,10 @@ Nothing depends on `@stackra/blocks`: `@stackra/ai` never imports it, and the de
 | `./assistant` | `AssistantWidget`                                                              | the whole web assistant: provider, launcher and side panel             |
 | `./assistant` | `AssistantLauncher`, `AssistantPanel`                                          | the button that opens it and the side panel                            |
 | `./assistant` | `AssistantThread`, `AssistantComposer`, `AssistantStatus`                      | the conversation, the composer and the state line, for your own layout |
+| `./assistant` | `AssistantDecisions`, `DecisionCard`                                           | the decisions waiting for the person: approve, change or reject        |
+| `./assistant` | `AnswerBlocks`, `registerAnswerBlocks`, `ANSWER_BLOCK_COMPONENTS`              | an answer's catalogue v1 blocks, drawn through `DocumentRenderer`      |
+| `./assistant` | `AssistantAsk`, `ConversationsPane`                                            | a question back to the person; the past conversations                  |
+| `./assistant` | `AssistantHost`, `AssistantHostContext`                                        | what the page does for the blocks (open a record, run an action, …)    |
 | `./assistant` | `useAssistantIdentity`                                                         | the product's name, greeting, disclosure and starters in the locale    |
 
 ## Putting the assistant on a page
@@ -34,6 +38,10 @@ client.open(null);
 
 <AssistantWidget client={client} config={publicConfig} pageContext={pageContext} />;
 ```
+
+`AnswerBlocks` needs the app's container to bind the web document `Renderer` (the generated wiring does). Pass
+`host={{ openRecord, navigate, runPageAction, runAction, openArtifact, openWidget, startGuide }}` to give the answer
+blocks their controls; a verb the host leaves out draws no control.
 
 The product's words (its assistant's name, greeting, starters and disclosure) come from its public configuration
 (`AssistantPublicConfig`); the widget's own words come from `assets/lang/<locale>/blocks.json` in seven languages.

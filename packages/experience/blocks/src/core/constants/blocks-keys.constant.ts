@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `BLOCKS_KEYS`, the typed keys of this package's own words in `assets/lang/<locale>/blocks.json`
- *          (`blocks::assistant.*`): the assistant widget's names, states, refusals and empty state.
+ *          (`blocks::assistant.*`, `blocks::answer.*`): the assistant widget's names, states, refusals, decisions and
+ *          conversations, and the answer blocks' own words.
  * Boundary: keys only; the words live in the seven catalogues (ADR 0403). The product's own words (the assistant's
  *           name, greeting, starters and disclosure) come from its configuration, never from here (ADR 0538 decision
  *           31). A stand-in for the `#stackra/i18n` keys gen writes (STA-339).
@@ -51,6 +52,41 @@ export const BLOCKS_KEYS = keys({
       "refused_mode_not_offered",
       "refused_write_failed",
       "file",
+      "decision_approval",
+      "decision_ask",
+      "decision_plan",
+      "decision_budget",
+      "decision_named_approval",
+      "amount",
+      "conversations",
+      "new_conversation",
+      "yes",
+      "no",
+      "diff_change",
+    ],
+    answer: [
+      "change_up",
+      "change_down",
+      "change_flat",
+      "as_of",
+      "key_figures",
+      "table",
+      "show_all",
+      "records",
+      "open",
+      "timeline",
+      "follow_ups",
+      "draft_message",
+      "draft_email",
+      "draft_post",
+      "draft_note",
+      "to",
+      "subject",
+      "copy",
+      "changes",
+      "open_widget",
+      "guide_start",
+      "chart",
     ],
   },
 });

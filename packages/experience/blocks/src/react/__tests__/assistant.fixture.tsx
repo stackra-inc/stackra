@@ -4,7 +4,8 @@
  *          scripted answer (text, sources, reasoning and, when asked, a parked decision), a public configuration with a
  *          product name, greeting and starters in English and Arabic, and `renderIn(locale, node)`, which mounts a block
  *          under the real `@stackra/i18n` provider (with this package's and `@stackra/ui`'s catalogues for the locale)
- *          and React Aria's locale, so a test reads the Arabic words and the right-to-left direction a reader gets.
+ *          and React Aria's locale (and a container that binds the web document `Renderer`), so a test reads the Arabic
+ *          words and the right-to-left direction a reader gets.
  * Boundary: test support only (ADR 0022 allows a fixture beside the tests); no network, no model: the mock transport
  *           answers in process (ADR 0538 decision 39).
  * Runtime: node (vitest, jsdom)
@@ -18,6 +19,8 @@ import { buildConfig } from "@stackra/config";
 import { Container } from "@stackra/container";
 import type { Token } from "@stackra/container";
 import { ContainerProvider } from "@stackra/container/react";
+import { Renderer } from "@stackra/experience/contracts";
+import { ReactRendererDriver } from "@stackra/experience/react";
 import { I18nConfig } from "@stackra/i18n";
 import type { Locale } from "@stackra/i18n";
 import { I18nProvider } from "@stackra/i18n/react";
@@ -136,7 +139,12 @@ function scriptedAssistant(answer: readonly MockOutput[] = ANSWER): {
 async function renderIn(locale: "en" | "ar", node: ReactNode): Promise<ReturnType<typeof render>> {
   const container = await Container.create(
     [{ member: "blocks", config: [{ key: "i18n", provide: I18nConfig, override: I18nConfig }] }],
-    { overrides: new Map<Token, object>([[I18nConfig, buildConfig(I18nConfig)]]) },
+    {
+      overrides: new Map<Token, object>([
+        [I18nConfig, buildConfig(I18nConfig)],
+        [Renderer, new ReactRendererDriver()],
+      ]),
+    },
   );
   return render(
     <ContainerProvider container={container}>

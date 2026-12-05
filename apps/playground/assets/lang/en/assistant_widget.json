@@ -8,5 +8,12 @@
     "reasoning": "Read today's orders and their shipping dates",
     "answer": "Two orders are late: 1042 ships tomorrow and 1043 waits for stock.",
     "source": "Orders board"
+  },
+  "decisions": {
+    "refund": "Refund order 1042",
+    "refund_line": "Return the money to the customer's card",
+    "late": "Late orders this week",
+    "refund_thread": "Refund for order 1042",
+    "stock": "Stock for the spring sale"
   }
 }

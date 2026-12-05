@@ -5,15 +5,21 @@
  * Boundary: composition only. The host builds the headless client (`createAssistantClient` over a socket, SSE or mock
  *           transport) and passes it in; the widget opens nothing on the network itself. The open state may be
  *           controlled (`isOpen` with `onOpenChange`) or not (`defaultOpen`). The parts are exported too, for a host
- *           that lays them out itself under its own `AssistantProvider`.
+ *           that lays them out itself under its own `AssistantProvider`. The host's verbs reach the answer blocks
+ *           through `AssistantHostContext`.
  * Runtime: browser
  * Governing contract: ADR 0538 (decisions 14, 15, 31 and 32); ADR 0504 (decisions 2 to 7).
  */
 import { AssistantProvider } from "@stackra/ai/hooks";
 import { useState, type ReactElement } from "react";
 
+import { AssistantHostContext } from "#react/assistant-host/assistant-host-context";
 import { AssistantWidgetBody } from "#react/assistant-widget/assistant-widget-body";
+import type { AssistantHost } from "#react/assistant-host/assistant-host.type";
 import type { AssistantWidgetProps } from "#react/assistant-widget/assistant-widget.props";
+
+/** A host that handles no verb: the blocks draw no host control. */
+const NO_HOST: AssistantHost = Object.freeze({});
 
 /**
  * The web assistant.
@@ -26,6 +32,7 @@ export function AssistantWidget({
   defaultOpen = false,
   onOpenChange,
   maxLength,
+  host,
   className,
   ...provider
 }: AssistantWidgetProps): ReactElement {
@@ -37,12 +44,14 @@ export function AssistantWidget({
   };
   return (
     <AssistantProvider {...provider}>
-      <AssistantWidgetBody
-        isOpen={isOpen}
-        setOpen={setOpen}
-        maxLength={maxLength}
-        className={className}
-      />
+      <AssistantHostContext.Provider value={host ?? NO_HOST}>
+        <AssistantWidgetBody
+          isOpen={isOpen}
+          setOpen={setOpen}
+          maxLength={maxLength}
+          className={className}
+        />
+      </AssistantHostContext.Provider>
     </AssistantProvider>
   );
 }
