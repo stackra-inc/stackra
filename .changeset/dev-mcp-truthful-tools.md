@@ -14,7 +14,7 @@ failures, TypeScript and oxlint diagnostics by file and line, gen refusals with 
 phase) and take a `member` to run in. Every tool is listed with its MCP hints (`readOnlyHint`, `destructiveHint`,
 `idempotentHint`); a tool that writes is refused with `deployed_target` unless `STACKRA_ENVIRONMENT` says `dev` or
 `test` (an unset value is not local) and the call names no other environment, and `stackra mcp` and `stackra dev`
-set `STACKRA_ENVIRONMENT=dev` themselves when it is unset; the proxied Encore tools follow `nextCursor` across every
-page. `app_info` reports an unset environment as `name: null, deployed: true`.
+set `STACKRA_ENVIRONMENT=dev` themselves when it is unset; the proxied engine tools (`runtime_<name>`) follow `nextCursor`
+across every page. `app_info` reports an unset environment as `name: null, deployed: true`.
 `@stackra/console`'s `tool` option takes `destructive` and `idempotent`, and `ConsoleTool` carries both. `StackraRunner`
 and the CLI's `context.cli` take an optional `{ cwd }`. `@stackra/mcp` exports the `DevToolHost` port.
