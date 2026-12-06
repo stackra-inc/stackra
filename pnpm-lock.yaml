@@ -826,6 +826,15 @@ importers:
       '@axe-core/playwright':
         specifier: catalog:e2e
         version: 4.14.0(playwright-core@1.64.1)
+      '@electric-sql/pglite':
+        specifier: 'catalog:'
+        version: 0.5.15
+      '@electric-sql/pglite-pgvector':
+        specifier: 'catalog:'
+        version: 0.0.16(@electric-sql/pglite@0.5.15)
+      '@mikro-orm/pglite':
+        specifier: 'catalog:'
+        version: 7.2.5(@mikro-orm/core@7.2.5)
       '@playwright/test':
         specifier: catalog:e2e
         version: 1.64.1
@@ -835,15 +844,51 @@ importers:
       '@stackra/cli':
         specifier: workspace:*
         version: link:../../packages/developer/cli
+      '@stackra/config':
+        specifier: workspace:*
+        version: link:../../packages/foundation/config
+      '@stackra/container':
+        specifier: workspace:*
+        version: link:../../packages/foundation/container
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../packages/foundation/contracts
+      '@stackra/database':
+        specifier: workspace:*
+        version: link:../../packages/data/database
+      '@stackra/errors':
+        specifier: workspace:*
+        version: link:../../packages/foundation/errors
+      '@stackra/events':
+        specifier: workspace:*
+        version: link:../../packages/foundation/events
+      '@stackra/filesystem':
+        specifier: workspace:*
+        version: link:../../packages/data/filesystem
+      '@stackra/media':
+        specifier: workspace:*
+        version: link:../../packages/data/media
+      '@stackra/model':
+        specifier: workspace:*
+        version: link:../../packages/data/model
+      '@stackra/search':
+        specifier: workspace:*
+        version: link:../../packages/data/search
+      '@stackra/settings':
+        specifier: workspace:*
+        version: link:../../packages/state/settings
+      '@stackra/tenancy':
+        specifier: workspace:*
+        version: link:../../packages/security/tenancy
       '@stackra/testing':
         specifier: workspace:*
         version: link:../../packages/developer/testing
       '@stackra/typescript-config':
         specifier: workspace:*
         version: link:../../packages/tooling/typescript
+      '@stackra/validation':
+        specifier: workspace:*
+        version: link:../../packages/foundation/validation
       '@stackra/vitest-config':
         specifier: workspace:*
         version: link:../../packages/tooling/vitest
