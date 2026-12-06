@@ -12,7 +12,9 @@
  *            Runway's values of the running environment), connected by the boot hook as gen's `boot.worker` does, and
  *            every invocation runs inside `hyperdriveInvocation`. Tenant rows are written and read inside
  *            `Database.withScope`, so row-level security (`app.scope_id`) decides what a tenant sees; one route reads
- *            with no scope at all, which must see nothing (fail closed).
+ *            with no scope at all, which must see nothing (fail closed). Notes go through MikroORM itself (an
+ *            `E2eNote` persisted, flushed, found and hydrated), on the pre-compiled entity functions the test generated
+ *            for `E2E_ENTITIES` (`stackra-e2e-orm-functions`), because workerd refuses `new Function`.
  *          - Cloudflare Queues: a route publishes through `CloudflareQueuesBrokerPublisherDriver`; the queue handler
  *            stores each delivered message in its tenant's scope and acknowledges it.
  *          - Cron Triggers: the `scheduled` handler is `dispatchScheduled` over a plan whose named task records the
@@ -37,6 +39,7 @@ import {
 import type { WorkerRoute } from "@stackra/app/worker";
 import {
   CacheConfig,
+  CacheKey,
   LocalCacheLockDriver,
   NoneCacheMetricsDriver,
   SharedCacheNamespaceDriver,
@@ -58,6 +61,9 @@ import { BrokerConfig } from "@stackra/queue";
 import { CloudflareQueuesBrokerPublisherDriver } from "@stackra/queue/worker";
 import type { CronTriggerPlan } from "@stackra/scheduler/worker";
 import { dispatchScheduled } from "@stackra/scheduler/worker";
+import compiledFunctions from "stackra-e2e-orm-functions";
+
+import { E2E_ENTITIES, E2eNote } from "./e2e-entities.fixture";
 
 /** The topic the events route publishes to, and the producer binding configuration maps it to. */
 const TOPIC = "e2e.events";
@@ -82,6 +88,9 @@ class E2eScopeGuard extends RequestGuard {
       throw UnauthenticatedError.create();
   }
 }
+
+/** What the cache route's entries are named after: a cache key is made only by `CacheKey.of(Owner, ...parts)`. */
+class E2eGreeting {}
 
 /** The root module of the fixture service. */
 class E2eModule extends Module({}) {}
@@ -144,13 +153,16 @@ const ROUTES: WorkerRoute[] = [
     execute: async (container, input, _actor, request) => {
       const database = container.get(Database);
       const body = String((input as { readonly body?: unknown }).body ?? "");
-      await database.withScope(scopeOf(scopeKeyOf(request)), () =>
-        sql(database, "insert into e2e.notes (scope_id, body) values (?, ?)", [
-          scopeOf(scopeKeyOf(request)).id,
-          body,
-        ]),
-      );
-      return { stored: true };
+      const scope = scopeOf(scopeKeyOf(request));
+      // through the ORM: the entity is built, snapshotted and inserted by MikroORM's compiled functions
+      const id = await database.withScope(scope, async () => {
+        const em = database.em();
+        const note = em.create(E2eNote, { scopeId: scope.id, body });
+        em.persist(note);
+        await em.flush();
+        return note.id;
+      });
+      return { stored: typeof id === "number" };
     },
   },
   {
@@ -159,10 +171,11 @@ const ROUTES: WorkerRoute[] = [
     anonymous: true,
     execute: async (container, _input, _actor, request) => {
       const database = container.get(Database);
-      const rows = await database.withScope(scopeOf(scopeKeyOf(request)), () =>
-        sql<{ body: string }>(database, "select body from e2e.notes order by id"),
+      // through the ORM: each row is hydrated into an `E2eNote` by MikroORM's compiled hydrator
+      const notes = await database.withScope(scopeOf(scopeKeyOf(request)), () =>
+        database.em().find(E2eNote, {}, { orderBy: { id: "asc" } }),
       );
-      return { notes: rows.map((row) => row.body) };
+      return { notes: notes.map((note) => note.body) };
     },
   },
   {
@@ -245,7 +258,8 @@ const ROUTES: WorkerRoute[] = [
     path: "/cache",
     anonymous: true,
     execute: async (_container, input) => {
-      const key = `e2e:${String((input as { readonly key?: unknown }).key ?? "")}`;
+      const name = String((input as { readonly key?: unknown }).key ?? "");
+      const key = CacheKey.of(E2eGreeting, name);
       const { cache } = edgeDrivers();
       await cache.put(key, { kept: true }, Duration.seconds(60));
       const stored = await cache.get<{ kept: boolean }>(key);
@@ -291,12 +305,17 @@ const wiring: Wiring = {
   ],
 };
 
-/** Connects the isolate's Hyperdrive database from the bound `DatabaseConfig`, as gen's `boot.worker` does. */
+/**
+ * Connects the isolate's Hyperdrive database from the bound `DatabaseConfig`, as gen's `boot.worker` does, with the
+ * fixture's entities and the entity functions the test compiled for exactly those (no code generated in workerd).
+ */
 async function boot(container: Container): Promise<void> {
   const config = container.get(DatabaseConfig);
   await HyperdriveDatabaseDriver.connect({
     binding: config.hyperdrive.binding,
     timeouts: config.timeouts,
+    entities: E2E_ENTITIES,
+    compiledFunctions,
   });
 }
 
