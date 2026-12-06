@@ -122,7 +122,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
