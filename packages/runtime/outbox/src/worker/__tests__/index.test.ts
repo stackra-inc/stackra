@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `./worker` entry: exactly the integration event batch consumer and the
- *          one-pass outbox relay, the symbols gen's Workers entry imports from `@stackra/outbox/worker`.
+ *          bounded outbox relay, the symbols gen's Workers entry imports from `@stackra/outbox/worker`.
  * Boundary: test only; imports the stand-in barrel through its `#worker` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15);

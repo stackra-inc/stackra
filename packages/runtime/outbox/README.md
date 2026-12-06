@@ -235,10 +235,10 @@ listener.
 through `@stackra/queue`'s `cloudflare_queues` publisher (the topic is the event's wire name, so its producer binding is
 `QUEUE_` plus the wire name in SCREAMING_SNAKE unless `queue.broker.cloudflareQueues.bindings` names another).
 
-| Export              | What it does                                                                                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `consumeEventBatch` | The `queue()` consumer of an event queue: hands each envelope to `InboxService.receive` (which dedupes by the event id, so a redelivery runs its listeners once) and acks it. |
-| `relayOutbox`       | One relay pass (`OutboxRelayService.relay()`) from the minute Cron Trigger, in place of the engine's endless `relay.work()` loop; answers how many rows it handled.          |
+| Export              | What it does                                                                                                                                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consumeEventBatch` | The `queue()` consumer of an event queue: hands each envelope to `InboxService.receive` (which dedupes by the event id, so a redelivery runs its listeners once) and acks it.                                              |
+| `relayOutbox`       | Relay passes (`OutboxRelayService.relay()`) from the minute Cron Trigger until one handles nothing (at most 5, none after 20 s), in place of the engine's endless `relay.work()` loop; answers how many rows they handled. |
 
 A failed receipt is logged (`outbox.receipt_failed`) and retried after the job backoff, then dead-lettered by the
 queue's `max_retries` and dead letter queue (Runway settings); a body that is not an envelope is logged

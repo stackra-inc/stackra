@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./worker` entry of @stackra/outbox (ADR 0542): the integration event batch consumer,
- *          the one-pass outbox relay a Cron Trigger runs and the structural batch type, until `stackra gen` writes the
+ *          the bounded outbox relay a Cron Trigger runs and the structural batch type, until `stackra gen` writes the
  *          entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `.` and `./contracts` through their aliases, and the
  *           inbox and relay services of `./node`, which import nothing workerd cannot load (audited for ADR 0542); none
