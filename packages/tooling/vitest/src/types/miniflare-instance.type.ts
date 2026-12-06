@@ -24,8 +24,8 @@ export interface MiniflareInstance {
     readonly arrayBuffer: () => Promise<ArrayBuffer>;
   }>;
 
-  /** The Worker's fetcher, whose `scheduled` and `queue` run those handlers. */
-  readonly getWorker: () => Promise<{
+  /** The named Worker's fetcher (Miniflare 5 names every Worker), whose `scheduled` and `queue` run those handlers. */
+  readonly getWorker: (workerName?: string) => Promise<{
     readonly scheduled: (options: {
       cron: string;
       scheduledTime: Date;
