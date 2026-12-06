@@ -57,6 +57,15 @@ describe("phase runners", () => {
     ]);
   });
 
+  it("configFindings holds a breaking @stackra release to its upgrade note (release-notes, STA-2835)", () => {
+    const context = repo({
+      ".gitignore": ".stackra/\n",
+      "packages/data/demo/CHANGELOG.md":
+        "# @stackra/demo\n\n## 0.30.0\n\n### Minor Changes\n\n- d5a7d0a: **Breaking route change.** Routes move.\n",
+    });
+    expect(configFindings(context).map((f) => f.rule)).toEqual(["release-notes"]);
+  });
+
   it("configFindings reads a scaffold template as it renders: `port: {{PORT}}` is no flow map there", () => {
     const yaml = "environments:\n  dev:\n    port: {{PORT}}\n";
     const context = repo({
@@ -107,6 +116,27 @@ describe("phase runners", () => {
     expect(rules).toContain("member packages/data/demo");
     expect(rules).toContain("member-files packages/data/demo");
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("structureFindings checks a member's threat model and, in the Stackra repository, the platform page", async () => {
+    const member = {
+      "packages/data/demo/package.json": '{ "name": "@stackra/demo" }',
+      "packages/data/demo/docs/threat-model.md": "# Threat model\n\n## Assets\n",
+    };
+    const product = repo({ "package.json": '{ "name": "product" }', ...member });
+    const findings = await structureFindings(product, { ci: false, warn: vi.fn() });
+    const threat = findings.filter((f) => f.rule === "threat-model");
+    expect(threat.map((f) => f.dir)).toContain("packages/data/demo");
+    expect(threat.map((f) => f.text)).toContain(
+      'packages/data/demo/docs/threat-model.md: no "ASVS level: L1|L2|L3" line (ADR 0207, amendment of 2026-11-26)',
+    );
+    expect(findings.some((f) => f.rule === "threat-model-index")).toBe(false);
+
+    const stackra = repo({ "package.json": '{ "name": "stackra" }', ...member });
+    const own = await structureFindings(stackra, { ci: false, warn: vi.fn() });
+    expect(own.filter((f) => f.rule === "threat-model-index").map((f) => f.text)).toEqual([
+      "apps/docs/src/docs/customers/threat-model.mdx: missing; the platform threat model links every member's model (constitution SEC10)",
+    ]);
   });
 
   it("readRepoContext lists tracked and untracked files that are not ignored", () => {

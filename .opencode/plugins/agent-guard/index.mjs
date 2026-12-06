@@ -10,7 +10,7 @@
  *           126); runs `node .agents/hooks/guard.mjs --unattended` with the call on stdin and reads nothing else.
  *           Read, glob and grep calls are left to the permissions in opencode.jsonc and to core's own plugin in
  *           ../guard/ (the _rules.mjs tiers, the secret-file and inbox reads, the executor layer), which still runs
- *           beside this one. In core this file replaces the Flow guard plugin (fflow-guard.mjs) and is the template's
+ *           beside this one. In core this file replaces the retired Flow guard plugin and is the template's
  *           .opencode/plugins/guard/index.mjs unchanged, except its folder and id, which must not clash with ../guard.
  * Runtime: OpenCode v2 plugin (default export `{ id, setup }`, https://opencode.ai/v2/docs/build/plugins); node
  * Governing contract: Stackra ADR 0293 (the agent permission tiers); ADR 0066 (unattended OpenCode runs).

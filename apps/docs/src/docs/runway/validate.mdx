@@ -25,6 +25,10 @@ values into the service's `#stackra/runway-config`, and the generated Encore app
 through the one environment reader. `config.actions.stores.environment` is not a value runway can set: it comes from
 `STACKRA_ENVIRONMENT` in the runtime only, and setting it is a finding.
 
+A product's staging and production each name the `region` they run in: an AWS or Google Cloud region id
+(`us-east-1`, `ap-south-1`, `europe-west1`), a key of the root `regions`, or a preset (`me`, `eu`, `ksa`). A name that is
+none of these is a finding, and so is a Google Cloud environment with no project (`providers.gcp.projects`).
+
 ## What it prints
 
 One line per finding, `<file>: <path>: <message>`. A deprecated field that is still set (for example a Mintlify block,

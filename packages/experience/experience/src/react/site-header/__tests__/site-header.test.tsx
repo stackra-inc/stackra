@@ -35,7 +35,7 @@ const HEADER = (
     navLabel="Site"
     docsSearch={{ label: "Search docs", href: "/docs/search" }}
     askAi={{ label: "Ask AI", href: "/docs/ask" }}
-    githubHref="https://github.com/figentra/stackra"
+    githubHref="https://github.com/stackra-inc/stackra"
     localeSwitcher={<button type="button">العربية</button>}
     themeToggle={<button type="button">Theme</button>}
   />
@@ -66,7 +66,7 @@ describe("SiteHeader", () => {
     );
     expect(screen.getByRole("link", { name: "Ask AI" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe(
-      "https://github.com/figentra/stackra",
+      "https://github.com/stackra-inc/stackra",
     );
   });
 

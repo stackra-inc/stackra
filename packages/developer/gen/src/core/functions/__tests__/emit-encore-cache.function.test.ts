@@ -89,20 +89,20 @@ describe("emitEncoreCache", () => {
     const content =
       cacheOf(
         billing("encore", {
-          cluster: { name: "academorix", declared: "elsewhere" },
+          cluster: { name: "acme", declared: "elsewhere" },
           keyspaces: {
             signup: {
               name: "billing/signup/:bucket/:key/:window",
-              cluster: "academorix-strict",
+              cluster: "acme-strict",
               declared: "elsewhere",
             },
           },
         }),
       ) ?? "";
     expect(content).toContain('provideEncoreCache("billing", {');
-    expect(content).toContain('export const cacheCluster = CacheCluster.named("academorix");');
+    expect(content).toContain('export const cacheCluster = CacheCluster.named("acme");');
     expect(content).not.toContain("billing/signup");
-    expect(content).not.toContain("academorix-strict");
+    expect(content).not.toContain("acme-strict");
     expect(content.match(/Keyspace</g)).toHaveLength(2);
   });
 
@@ -110,11 +110,11 @@ describe("emitEncoreCache", () => {
     const content =
       cacheOf(
         billing("encore", {
-          cluster: { name: "academorix", evictionPolicy: "allkeys-lru" },
+          cluster: { name: "acme", evictionPolicy: "allkeys-lru" },
           keyspaces: { "cache.entries": "billing/entries/:key", "cache.sets": "billing/sets/:key" },
         }),
       ) ?? "";
-    expect(content).toContain('new CacheCluster("academorix", { evictionPolicy: "allkeys-lru" })');
+    expect(content).toContain('new CacheCluster("acme", { evictionPolicy: "allkeys-lru" })');
     expect(content).toContain('{ keyPattern: "billing/entries/:key" }');
     expect(content).toContain('{ keyPattern: "billing/sets/:key" }');
   });
@@ -122,18 +122,18 @@ describe("emitEncoreCache", () => {
   it("declares an adopted noeviction cluster as noeviction, never as a cache", () => {
     const content =
       cacheOf(
-        billing("encore", { cluster: { name: "academorix-strict", evictionPolicy: "noeviction" } }),
+        billing("encore", { cluster: { name: "acme-strict", evictionPolicy: "noeviction" } }),
       ) ?? "";
     expect(content).toContain(
-      'export const cacheCluster = new CacheCluster("academorix-strict", { evictionPolicy: "noeviction" });',
+      'export const cacheCluster = new CacheCluster("acme-strict", { evictionPolicy: "noeviction" });',
     );
     expect(content).not.toContain("allkeys-lru");
   });
 
   it("references a cluster the app declares elsewhere with CacheCluster.named, never re-declaring it", () => {
     const content =
-      cacheOf(billing("encore", { cluster: { name: "academorix", declared: "elsewhere" } })) ?? "";
-    expect(content).toContain('export const cacheCluster = CacheCluster.named("academorix");');
+      cacheOf(billing("encore", { cluster: { name: "acme", declared: "elsewhere" } })) ?? "";
+    expect(content).toContain('export const cacheCluster = CacheCluster.named("acme");');
     expect(content).not.toContain("new CacheCluster(");
     expect(content).not.toContain("evictionPolicy");
   });

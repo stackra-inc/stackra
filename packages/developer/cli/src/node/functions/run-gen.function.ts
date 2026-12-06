@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `runGen(root, options, io)`, one gen run over one member as the CLI prints it: every refusal in gen's
  *          two-line form and each warning (`warning: `, never a failure), then the files written, or with `check` the files that are stale; `pass: "manifests"` runs
- *          gen's manifest pass alone. It resolves true when the member is clean: no refusal, and with `check` nothing
+ *          gen's manifest pass alone; `adoptExistingMigrations` is `stackra gen --adopt-existing-migrations`, passed to
+ *          gen as it is (STA-2877). It resolves true when the member is clean: no refusal, and with `check` nothing
  *          stale. The service runtime's generated files (their paths carry the runtime vendor's name) are written as
  *          one count line, `wrote <member>: <n> service runtime file(s)`, never path by path (plan item A48).
  * Boundary: gen writes only under the member root and, on a refusal, nothing but the client files and manifest it
@@ -11,7 +12,7 @@
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10, 22 and 26: the committed manifest, `stackra gen --check`, refusals
  *                     print their fix); ADR 0295 (decision 5); ADR 0101 (Enforcement: gen warns); plan item A48
- *                     (2026-12-04 amendment, step B: gen's `wrote` lines).
+ *                     (2026-12-04 amendment, step B: gen's `wrote` lines); STA-2877 (the one-time migration adoption).
  */
 import { relative } from "node:path";
 
@@ -47,7 +48,8 @@ function printWritten(where: string, changed: readonly string[], io: CliIo): voi
  * @param root - the member root.
  * @param options - `check` compares instead of writing; `backend` picks the TypeScript host; `base` is the folder
  *                  printed paths are relative to (default: the working directory); `pass: "manifests"` writes the
- *                  manifest alone.
+ *                  manifest alone; `adoptExistingMigrations` locks a 0.33 service's applied migrations once
+ *                  (gen ignores it for a service that has a migration lock).
  * @param io - where the outcome is printed.
  * @throws Error when gen cannot read the member's package.json, tsconfig or a dependency manifest.
  * @example
@@ -60,6 +62,7 @@ export async function runGen(
     readonly backend?: "tsgo" | "ts6";
     readonly base?: string;
     readonly pass?: "manifests";
+    readonly adoptExistingMigrations?: boolean;
   },
   io: CliIo,
 ): Promise<boolean> {
@@ -72,6 +75,7 @@ export async function runGen(
     ...(options.check === undefined ? {} : { check: options.check }),
     ...(options.backend === undefined ? {} : { backend: options.backend }),
     ...(options.pass === undefined ? {} : { pass: options.pass }),
+    ...(options.adoptExistingMigrations === true ? { adoptExistingMigrations: true } : {}),
     loader: loadWithVite,
   });
   for (const error of errors) io.err(`${where}/${formatGenError(error)}\n`);

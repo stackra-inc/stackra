@@ -7,7 +7,7 @@ Purpose: the agent rules of @stackra/gen: where code goes, entries and barrels, 
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0294; ADR 0295; ADR 0305; ADR 0260 (generated clients and typed events); ADR 0263; ADR 0162 and ADR 0222
-                    (the translated and upload shape kinds); ADR 0338 (a replica query's `ReplicaPage` output); STA-1290 (the shipped shape kind); STA-1293 (i18n, clients for apps, undeclared packages); STA-1296 (client modules and permission sets, config overrides, the root Vitest shim); STA-1298 (package lang namespaces in `I18n`, `i18n_key_missing`, `i18n_namespace_clash`); STA-1309 (catalogue loaders); STA-1306 (the quality-gate refusals); STA-1316 (the docs site); STA-1363 (consumed services' lang, remote shapes, `Settings.pick`); stackra-209 (`#stackra/settings`, `settings_key_unresolved`); STA-1322 (the Encore app file); STA-1251 (`searchable_semantic_ai_never`); data-layer gap se10 (`searchable_columns_drift`, stackra-273); ADR 0438 (shell slots and fills, stackra-03); ADR 0436 (surface targets, `modulepreloadOf`, stackra-04); ADR 0336 (model additions, stackra-64); ADR 0452 (the system graph, stackra-59); STA-1365 (gen agrees with the base-matches-suffix lint, `I18nKey`, members off the container); ADR 0159 (the migration target, stackra-248); ADR 0465 d5 (the encryption wiring and checks, stackra-262); ADR 0238 (the Encore database and the boot's url, replicas and timeouts, stackra-250); STA-2933 (locked and adopted Encore names); STA-2935 (the Encore cache, secrets and buckets).
+                    (the translated and upload shape kinds); ADR 0338 (a replica query's `ReplicaPage` output); STA-1290 (the shipped shape kind); STA-1293 (i18n, clients for apps, undeclared packages); STA-1296 (client modules and permission sets, config overrides, the root Vitest shim); STA-1298 (package lang namespaces in `I18n`, `i18n_key_missing`, `i18n_namespace_clash`); STA-1309 (catalogue loaders); STA-1306 (the quality-gate refusals); STA-1316 (the docs site); STA-1363 (consumed services' lang, remote shapes, `Settings.pick`); stackra-209 (`#stackra/settings`, `settings_key_unresolved`); STA-1322 (the Encore app file); STA-1251 (`searchable_semantic_ai_never`); data-layer gap se10 (`searchable_columns_drift`, stackra-273); ADR 0438 (shell slots and fills, stackra-03); ADR 0436 (surface targets, `modulepreloadOf`, stackra-04); ADR 0336 (model additions, stackra-64); ADR 0452 (the system graph, stackra-59); STA-1365 (gen agrees with the base-matches-suffix lint, `I18nKey`, members off the container); ADR 0159 (the migration target, stackra-248); ADR 0465 d5 (the encryption wiring and checks, stackra-262); ADR 0238 (the Encore database and the boot's url, replicas and timeouts, stackra-250); STA-2933 (locked and adopted Encore names); STA-2935 (the Encore cache, secrets and buckets); ADR 0131 decision 4 (deprecations, STA-2836).
 -->
 
 The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the programming model v3.1 shape (ADR 0294,
@@ -34,6 +34,14 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   (`openHost`): TypeScript 7 first, `typescript6` as the fallback (ADR 0294 d26). Never ts-morph.
 
 ## This package
+
+- Deprecations (ADR 0131 decision 4, STA-2836): the source reader reads `@Deprecated` on a class (`DeclaredClass.deprecated`)
+  and a field (`FieldIR.deprecated`), and `createTrait`'s `deprecated` option (`MemberIR.deprecatedTraits`), refusing bad
+  terms with `deprecationProblem`'s codes or `deprecation_not_constant`. `deprecationsOf` writes the manifest's
+  `deprecations` section (absent when empty, so other manifests never change); the action and event entries carry
+  `deprecated`, a field's schema `deprecated: true`, `openApiOf` the operation's `deprecated`, `emitClients` a
+  `@deprecated` line. `checkDeprecations` only warns (`deprecated_use`, `deprecation_past_sunset`); a consumer finds a
+  dependency's or service's deprecations in that manifest, never its source.
 
 - Client tools (ADR 0490): `clientToolsOf` is the one place a client tool is derived; never hand-write a row. The row type
   is structural (`ClientToolIR`), because gen imports no AI package; `emitClientTools` types the file from
@@ -169,7 +177,8 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   bindings. A runway `events` block (`readRunwayEvents`, through `yamlValue`, since gen does not depend on
   `@stackra/runway`) makes a producer: the manifest `relay` section (never an origin), `#stackra/events-relay` and the
   cross-app relay loop. A member with neither keeps byte-identical output. `client_event_unsubscribed` is a warning
-  (`GenerateResult.warnings`), never a refusal.
+  (`GenerateResult.warnings`), and a refusal only under `STACKRA_GEN_STRICT=1` (`checkSubscriptions(ir, strict)`),
+  where the run writes nothing.
 - Change consumers (data-layer gap cdc2): a service's `@ConsumesChanges(Model)` or `([A, B])` facet carries the
   models as class values; `emitRegistrations` writes one `registerChangeConsumers` row per model and service. Never
   emit a pair for a facet whose argument is not a class value.
@@ -211,9 +220,10 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   `SERVER_CONTRIBUTIONS` (package, class, constructor tokens, config rows), gated on the declared package; add a new
   one there, never a branch in `emitWiring`. Their config rows come after the packages' own rows, so a manifest's
   row or a host override wins. `emitEncoreHttp` writes the CORS adapter (`answerHttp`) and `answerCall`, the bridge every raw action, query and controller endpoint of `emitEncoreApi` goes through (`serveGuardedCall`: capped body, guards over the exact bytes, `CallAuthenticator`; no typed `api()`, no `auth.ts`, STA-2577); headers come only from
-  `corsHeaders` over the bound `CorsConfig` and `apiCacheControl` (ADR 0325 rule 22); with `@stackra/errors` declared
-  it also answers a `RateLimitedError` as 429 with `rateLimitHeaders` (the one source of the rate-limit headers;
-  STA-1477).
+  `corsHeaders` over the bound `CorsConfig` and `apiCacheControl` (ADR 0325 rule 22). Every error `answerHttp` is
+  handed, and a refused run, goes to `answerFailure` of `@stackra/app/server` with `app.reporter` and the request's
+  `correlationIdOf` (STA-2048): never write an error status, an envelope or a `throw error` into the adapter, and never
+  let an error reach Encore's own 500.
 - Resource trees: the browser route table registers `ui.resources` from the declared manifests and lists the
   derived label keys (`resourceLabelKeys`, the panel's `resourceLabel` rule). Keep the two leaf rules equal.
 - The shape vocabulary is `TypeDesc` (`src/core/types/type-desc.type.ts`). A new platform field type is one
@@ -339,12 +349,24 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
   the ADR-named tables of `MODEL_SCOPE_EXEMPTIONS`; `model_tenancy_migration_missing` (staged) over
   `MemberIR.migrationTables` (`readMigrationTables`) for an owned model whose table never gets `t.belongsToTenant()`. `emitIsolationTest` writes
   `.stackra/tests/tenant-isolation.int.test.ts`; the integration task must include `.stackra/tests/**` to run it.
-- `checkEncryptedFields` (core, full pass only, stackra-262): `encrypted_field_unknown`, `encrypted_field_unclassified`,
-  `credential_field_not_encrypted` (a `credential` field outside `HasEncryptedFields`, ADR 0494)
+- `checkEncryptedFields` (core, full pass only, stackra-262): `encrypted_field_unknown`, `encrypted_field_unclassified`
+  (no `@Classified`; `@Classify` alone does not count: `redact`, the panel export and `changeCaptureOf` read only
+  `@Classified`), `credential_field_not_encrypted` (a `credential` field outside
+  `HasEncryptedFields`, ADR 0494), `classified_field_not_encrypted` and `classified_field_not_subject_sealed` (a field
+  whose data class's `encrypt` is `sealed` or `subject_sealed` and the trait does not give it, ADR 0540)
   (the reader puts the `@Classified` code on `FieldIR.classified`) and `encrypted_native_write` over
   `MemberIR.nativeWrites` (`readNativeWrites`, a same-line text scan). `emitBoot` adds the `EncryptedFieldsSubscriber`
-  over the bound `FieldCipher` when any model, own or a declared package's, has `HasEncryptedFields`. The
-  `PersonalData` erasure methods are not compared: gen does not read them (stackra-314).
+  over the bound `FieldCipher` when any model, own or a declared package's, has `HasEncryptedFields`.
+- One classification source (ADR 0540): a field's class is `fieldDataClassOf` (its `@Classify` facet's constant
+  effects, its `@Classified` code's row of @stackra/contracts' `DATA_CLASSIFICATION_EFFECTS`, the stricter of both per
+  effect). Never restate that table in gen. `checkDataClasses` (core, full pass only): `data_class_effects_missing`,
+  `data_class_looser_than_classified`, `classified_model_without_retention`. `checkPersonalData` (core, full pass only)
+  reads `PersonalData` classes (kind `personal_data`, `<model>.personal-data.ts`) of own models:
+  `personal_data_field_unknown`, `personal_data_credential_field`, `personal_data_looser_than_class`,
+  `personal_data_shred_unsealed`, `personal_data_anonymise_not_nullable`, `personal_data_no_fields` (no field listed
+  or derived); a declaration without `fields` is checked on the fields its model's classes derive. A package's model
+  is left to its own gen. A built-in class of `@stackra/model` is recognised by package (the declaration the checker
+  resolves to, never the import text) and read from `BUILT_IN_DATA_CLASSES`; never restate its effects in gen.
 - `checkSemanticSearch` (core, full pass only, STA-1251): `searchable_semantic_ai_never`, a `semantic: true`
   `@Searchable` text path that ends at a field whose `@Classify` facet's `options.dataClass.ai` is `never`. The reader
   fills `options.dataClass` from the `DataClass({...})` from `@stackra/*` the class's chain extends (`dataClassOf`).
@@ -379,6 +401,9 @@ The gen refusals of the 2026-10-27 coverage audit, section 4. Each carries its f
 - `runwayQueues` (STA-1727): a service's full run refuses `queue_unprovisioned` for each job queue (`default` aside)
   that an environment of the member's `runway.yaml` leaves out of `queues`; the file is read with `yamlKeyTree`, a
   block-YAML key reader, for the same reason as `encoreApp`.
+- `service_side_effects_dropped` (STA-2794; its code and text name no vendor, plan item A48): a run that writes files under `stackra-encore/<member>/` refuses a
+  package.json `"sideEffects": false`, which lets Encore's bundler drop their side-effect `import "./database"` (the
+  service then boots with "no database url was provided"). A service never declares it.
 - `compileMigrations` (stackra-248, ADR 0159): a service's full run imports each migration file (Node 24 strips the
   types) and compiles it with the member's own `@stackra/database` `compileMigration`, so the classes and the compiler
   share one kind registry. Own migrations are `src/modules/<key>/database/migrations/`; a declared package's are its

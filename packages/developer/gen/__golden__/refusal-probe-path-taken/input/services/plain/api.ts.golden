@@ -1,0 +1,6 @@
+import { api } from "encore.dev/api";
+
+export const ping = api({ method: "GET", path: "/plain/ping", expose: true }, async (): Promise<{ ok: boolean }> => ({ ok: true }));
+
+// A hand-written readiness route in the host app: the shop serves the app's probes, so gen refuses it (STA-3274).
+export const ready = api({ method: "GET", path: "/readyz", expose: true }, async (): Promise<{ ok: boolean }> => ({ ok: true }));

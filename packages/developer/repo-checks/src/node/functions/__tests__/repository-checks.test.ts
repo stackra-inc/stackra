@@ -189,7 +189,7 @@ test("a deployed integration under packages/integrations is an app, by the owner
   assert.equal(tierFor("packages/integrations/shopify/src"), "tier:lib");
   const integration = {
     dir: "packages/integrations/shopify",
-    pkg: { name: "@academorix/shopify", dependencies: { a: "catalog:" } },
+    pkg: { name: "@acme/shopify", dependencies: { a: "catalog:" } },
     turbo: { extends: ["//"], tags: ["tier:app"] },
     tsconfig: { extends: "@stackra/typescript-config/app" },
     stackra: false,
@@ -199,7 +199,7 @@ test("a deployed integration under packages/integrations is an app, by the owner
   assert.deepEqual(
     checkMemberFiles({
       dir: integration.dir,
-      pkg: { name: "@academorix/shopify", description: "Shopify app." },
+      pkg: { name: "@acme/shopify", description: "Shopify app." },
       files,
       agents: "# Shopify\n\n## PII\n\nNone.\n",
       stackra: false,
@@ -212,7 +212,7 @@ test("a service inside a product folder keeps its product's name and its own key
   assert.deepEqual(
     checkMember({
       dir: "services/academy/people",
-      pkg: { name: "@academorix/people", dependencies: { a: "catalog:" } },
+      pkg: { name: "@acme/people", dependencies: { a: "catalog:" } },
       turbo: { extends: ["//"], tags: ["tier:service"] },
       tsconfig: { extends: "@stackra/typescript-config/service" },
       stackra: false,
@@ -233,7 +233,7 @@ const filesOk = {
     sideEffects: false,
     repository: {
       type: "git",
-      url: "git+https://github.com/figentra/stackra.git",
+      url: "git+https://github.com/stackra-inc/stackra.git",
       directory: "packages/data/search",
     },
     publishConfig: { access: "public", provenance: true },
@@ -280,6 +280,20 @@ test("a member's publishConfig names no registry: the release workflow's input s
   };
   assert.deepEqual(checkMemberFiles({ ...filesOk, pkg: pinned }), [
     'package.json publishConfig must be { "access": "public", "provenance": true } with no registry (ADR 0453)',
+  ]);
+});
+
+test("a library's repository.url is stackra-inc/stackra, the repository npm provenance is signed from", () => {
+  const moved = {
+    ...filesOk.pkg,
+    repository: {
+      type: "git",
+      url: "git+https://github.com/figentra/stackra.git",
+      directory: filesOk.dir,
+    },
+  };
+  assert.deepEqual(checkMemberFiles({ ...filesOk, pkg: moved }), [
+    'package.json repository must be { type: "git", url: "git+https://github.com/stackra-inc/stackra.git", directory } (ADR 0177)',
   ]);
 });
 
@@ -860,6 +874,25 @@ test("checkYamlFlowMaps: names file and line of a flow mapping; allows block map
 test("checkJsonConfigs: a service's assets/defaults JSON stays JSON (imported as a JSON module)", () => {
   assert.deepEqual(checkJsonConfigs(["services/notifications/assets/defaults/rule-sets.json"]), []);
   assert.equal(checkJsonConfigs(["services/notifications/config.json"]).length, 1);
+});
+
+test("checkJsonConfigs: the benchmark harness's framework, agent-script and settings JSON stay JSON (read with JSON.parse)", () => {
+  assert.deepEqual(
+    checkJsonConfigs([
+      "benchmarks/baselines/nestjs/framework.json",
+      "benchmarks/baselines/reference/framework.json",
+      "benchmarks/baselines/nestjs/solutions/01-add-a-field/agent-script.json",
+      "benchmarks/baselines/reference/solutions/05-business-rule-across-layers/agent-script.json",
+      "benchmarks/tasks/02-authenticated-endpoint/settings.json",
+    ]),
+    [],
+  );
+  // The entry is those three names only: any other JSON in the harness is still a finding.
+  assert.equal(checkJsonConfigs(["benchmarks/runner/limits.json"]).length, 1);
+  assert.equal(
+    checkJsonConfigs(["benchmarks/tasks/02-authenticated-endpoint/other.json"]).length,
+    1,
+  );
 });
 
 test("checkYamlFlowMaps: reads every document of a multi-document file (a Maestro flow)", () => {

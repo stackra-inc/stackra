@@ -51,14 +51,14 @@ function toolsFor({ locale, messages, i18n, asset }: MailRenderOptions): MailToo
     },
     asset,
     // The one raw-HTML sink a mail body reaches: what it writes is rebuilt by sanitizeHtml from an allowlist. A host
-    // policy is intersected with the rich-text default, so it narrows what tenant HTML keeps and can never widen it.
+    // policy is intersected with the rich-text default, so it narrows what tenant HTML keeps and can never widen it;
+    // with no host policy the argument is `undefined`, so sanitizeHtml applies its own default, the rich-text policy.
+    // The sink receives the sanitizeHtml call itself, never a branch around it, so `stackra.unsanitised-html-sink`
+    // sees the sanitising at the sink.
     richText: (html, policy) => (
       <div
         dangerouslySetInnerHTML={{
-          __html:
-            policy === undefined
-              ? sanitizeHtml(html)
-              : sanitizeHtml(html, narrowHtmlPolicy(policy)),
+          __html: sanitizeHtml(html, policy === undefined ? undefined : narrowHtmlPolicy(policy)),
         }}
       />
     ),

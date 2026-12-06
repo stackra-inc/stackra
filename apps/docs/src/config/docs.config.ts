@@ -8,7 +8,8 @@
  *           and `{ folder }` lists every page of one folder (`adr` keeps every ADR at `/adr/<file>`).
  * Runtime: node
  * Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0295 (decisions 3 and 4); stackra-177 (STA-1317); STA-1575
- *                     (the customer tab and the /licensing redirect); ADR 0514; STA-2026.
+ *                     (the customer tab and the /licensing redirect); ADR 0514; STA-2026; STA-2853 (the troubleshooting
+ *                     and error-code pages).
  */
 import { DocsConfig } from "@stackra/gen";
 
@@ -102,13 +103,19 @@ export class StackraDocsConfig extends DocsConfig {
           group: "Use Stackra",
           pages: [
             "customers/install",
+            "customers/troubleshooting",
+            "customers/error-codes",
             "customers/support",
+            "customers/deprecation",
             "customers/security",
+            "customers/threat-model",
             "customers/residency",
             "customers/changelog",
             "customers/packages",
           ],
         },
+        // `index` first, then one upgrade note per breaking release line (ADR 0013 decision 5, STA-2835).
+        { group: "Upgrade", pages: [{ folder: "customers/upgrading" }] },
       ],
     },
     {
@@ -181,6 +188,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runbooks/deploys",
             "runbooks/monitoring",
             "runbooks/restore-drill",
+            "runbooks/security-testing",
             "runbooks/test-infrastructure",
             "runbooks/runway",
             "runbooks/upgrade",

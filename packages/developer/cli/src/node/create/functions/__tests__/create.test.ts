@@ -5,12 +5,14 @@
  *          rename list and the catalog pin apply, the starter's own files never reach the app, a malformed manifest or
  *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the
  *          spelling list learns the app's words; the package answers land in package.json in the formatter's order with
- *          the matching licence file, and every repository form is read or refused; the gen tree groups by member and kind; a starter's files describe the
- *          doctor workspace of the app they make.
+ *          the matching licence file, and every repository form is read or refused; a service's tsconfig gets the
+ *          Encore paths of its imports; the gen tree groups by member and kind; a starter's files describe the
+ *          doctor workspace of the app they make; each Stackra scope gets its `.npmrc` registry line, and a starter
+ *          `.npmrc` that maps one to a public registry is refused (ADR 0453).
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0515; STA-1952 spec FR-006, FR-007, FR-010 and FR-015; STA-2859;
- *                     STA-2877 plan items A14, A16 and A22.
+ *                     STA-2877 plan items A14, A16 and A22; ADR 0453 (decisions 4 and 10; STA-2900).
  */
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
@@ -209,6 +211,34 @@ test("the spelling list knows the app's name, key and a scope that is no diction
   assert.equal(starterFiles(starter(), options).has("cspell.config.yaml"), false);
 });
 
+test("a service's tsconfig gets the paths Encore reads from its imports; other members keep theirs (STA-2794)", () => {
+  const preset = '// header\n{ "extends": "@stackra/typescript-config/service" }\n';
+  const files = starterFiles(
+    starter({
+      "services/example/package.json": JSON.stringify({
+        name: "@figentra/acme-service-example",
+        stackra: { tier: "service", runtimes: ["node"] },
+        imports: {
+          "#modules/*": ["./src/modules/*", "./src/modules/*.ts", "./src/modules/*/index.ts"],
+          "#assets/*": "./assets/*",
+        },
+      }),
+      "services/example/tsconfig.json": preset,
+      "apps/console/tsconfig.json": preset,
+    }),
+    options,
+  );
+  const tsconfig = read(files, "services/example/tsconfig.json");
+  assert.match(tsconfig, /^\/\/ header\n/);
+  assert.deepEqual(JSON.parse(tsconfig.replace(/^\/\/.*\n/, "")), {
+    extends: "@stackra/typescript-config/service",
+    compilerOptions: {
+      paths: { "#modules/*": ["./src/modules/*"], "#assets/*": ["./assets/*"] },
+    },
+  });
+  assert.equal(read(files, "apps/console/tsconfig.json"), preset);
+});
+
 test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () => {
   const files = starterFiles(
     starter({ ".npmrc": "@figentra:registry=https://npm.stackra.figentra.com/" }),
@@ -223,26 +253,56 @@ test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () =>
   );
   assert.equal(
     read(files, ".npmrc"),
-    "@figentra:registry=https://npm.stackra.figentra.com/\n@stackra:registry=https://npm.stackra.figentra.com/\n",
+    "@figentra:registry=https://npm.stackra.figentra.com/\n@stackra:registry=https://npm.stackra.figentra.com/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
+  );
+});
+
+test("a starter .npmrc keeps its own Stackra registry line and gets the missing scope (ADR 0453)", () => {
+  const files = starterFiles(
+    starter({ ".npmrc": "@stackra:registry=http://localhost:8787/\n" }),
+    options,
+  );
+  assert.equal(
+    read(files, ".npmrc"),
+    "@stackra:registry=http://localhost:8787/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
+  );
+});
+
+test("a starter .npmrc that maps a Stackra scope to a public registry is refused (ADR 0453)", () => {
+  assert.throws(
+    () =>
+      starterFiles(
+        starter({ ".npmrc": "@stackra:registry=https://registry.npmjs.org/\n" }),
+        options,
+      ),
+    /maps @stackra to https:\/\/registry\.npmjs\.org\/, a public registry/,
+  );
+  assert.throws(
+    () =>
+      starterFiles(
+        starter({ ".npmrc": "  @stackra-pro:registry = https://npm.pkg.github.com/\n" }),
+        options,
+      ),
+    /maps @stackra-pro to https:\/\/npm\.pkg\.github\.com\/, a public registry/,
   );
 });
 
 test("a profile's exclude globs keep matching files out, dot paths included; an overlay still wins", () => {
   const manifest = MANIFEST.replace(
     'include: ["**"]\n',
-    'include: ["**"]\n    exclude: [".github/workflows/fflow-*.yml", "apps/docs/**", "runway.yaml"]\n',
+    'include: ["**"]\n    exclude: [".github/workflows/internal-*.yml", "apps/docs/**", "runway.yaml"]\n',
   ).replace(
     "    overlay:\n",
-    '    exclude: [".github/workflows/fflow-*.yml", "runway.yaml"]\n    overlay:\n',
+    '    exclude: [".github/workflows/internal-*.yml", "runway.yaml"]\n    overlay:\n',
   );
   const files = starter({
     "stackra.starter.yaml": manifest,
-    ".github/workflows/fflow-approve.yml": "on: workflow_dispatch\n",
-    ".github/workflows/fflow-baseline.yml": "on: push\n",
+    ".github/workflows/internal-approve.yml": "on: workflow_dispatch\n",
+    ".github/workflows/internal-baseline.yml": "on: push\n",
   });
   const full = starterFiles(files, { ...options, profile: "full" });
-  assert.equal(full.has(".github/workflows/fflow-approve.yml"), false);
-  assert.equal(full.has(".github/workflows/fflow-baseline.yml"), false);
+  assert.equal(full.has(".github/workflows/internal-approve.yml"), false);
+  assert.equal(full.has(".github/workflows/internal-baseline.yml"), false);
   assert.equal(full.has(".github/workflows/ci.yml"), true);
   assert.equal(full.has("apps/docs/package.json"), false);
   assert.equal(full.has("runway.yaml"), false);
@@ -250,13 +310,13 @@ test("a profile's exclude globs keep matching files out, dot paths included; an 
   // The minimal profile excludes runway.yaml too, yet its overlay writes the profile's own.
   const minimal = starterFiles(files, options);
   assert.match(read(minimal, "runway.yaml"), /key: demoapp/);
-  assert.equal(minimal.has(".github/workflows/fflow-approve.yml"), false);
+  assert.equal(minimal.has(".github/workflows/internal-approve.yml"), false);
   // Without exclude, the same globs take every workflow, as before.
-  const plain = starterFiles(starter({ ".github/workflows/fflow-approve.yml": "on: push\n" }), {
+  const plain = starterFiles(starter({ ".github/workflows/internal-approve.yml": "on: push\n" }), {
     ...options,
     profile: "full",
   });
-  assert.equal(plain.has(".github/workflows/fflow-approve.yml"), true);
+  assert.equal(plain.has(".github/workflows/internal-approve.yml"), true);
 });
 
 test("a malformed manifest, an unknown profile and a missing overlay are refused", () => {

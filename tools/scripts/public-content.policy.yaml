@@ -1,0 +1,93 @@
+# The public-content policy of this repository, read by guard-public-content.mjs (STA-2911): what the guard does not
+# read. An invalid entry stops the guard (exit 2), so a typo never turns it off. Keep it short.
+#
+# No denied term and no hash of one goes here: a hash of a short name is recovered by hashing guesses, so it would
+# publish the name. The denied terms are in a private policy outside this repository (`deny` entries, from
+# `node tools/scripts/guard-public-content.mjs --hash <term>`), which the guard reads from `--private-policy <file>` or
+# the file PUBLIC_CONTENT_PRIVATE_POLICY_FILE names; the public policy refuses a `deny` key.
+#
+# allow: what the guard does not read, each with why and the issue that removes it:
+# - path: a repository path (`dir/**` or exact): the whole file, unread.
+# - path + lineSha256: one line of that exact file, by the SHA-256 of its text (`--hash-line <path>:<n>` prints
+#   it); the guard reports the entry once the line is gone.
+# - package: a tarball's package name (`--pack`).
+#
+# Historic ADRs (2026-12-06 scrub, A7): the internal names were rewritten out of packages/ and the docs wherever that
+# keeps the facts true. What stays is listed here explicitly: an ADR whose subject is the retired Figentra Flow by its
+# whole path, and an incidental line of any other ADR by its own hash, so a new mention elsewhere in that file is still
+# a finding. The owner decides which ADRs stay public (launch checklist B18); an ADR taken private takes its entry.
+allow:
+  - package: "@stackra/cli"
+    reason: "The CLI's tarball bundles dist code no --pack scan has read since its sources were scrubbed (2026-12-06); the entry goes once the ci-box pack scan of 0.34.0 is clean."
+    issue: "STA-2876"
+  - path: "workers/registry/migrations/**"
+    reason: "Applied D1 migrations are never edited once applied (their file contract); the registry worker is not published."
+    issue: "STA-2876"
+  # Historic ADRs whose subject is the retired Figentra Flow.
+  - path: "apps/docs/src/docs/adr/0500-four-clis-stackra-runway-vellum-and-figentra.mdx"
+    reason: "ADR 0500 names Flow's CLI as one of the four CLIs it decided; the record keeps its name."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0503-figentra-flow-runs-the-development-workflow.mdx"
+    reason: "ADR 0503 is the decision that Figentra Flow ran the workflow, with its gate's status names."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0510-flow-replaces-spec-kit.mdx"
+    reason: "ADR 0510 is Flow's preset and command design; its commands and config file are its subject."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0528-neutral-and-stackra-templates.mdx"
+    reason: "ADR 0528 named the templates after Flow's presets and the config file that chose them."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0529-naming-product-keys-and-one-figentra-cli.mdx"
+    reason: "ADR 0529's naming rules include Flow's CLI name as their one exception."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0536-stackra-agents-owns-the-spec-gate-and-agent-sync.mdx"
+    reason: "ADR 0536 moved the spec gate and agent sync out of Flow's CLI; the commands it moved are its subject."
+    issue: "STA-2876"
+  # One line each: functional uses of the retired Flow's file name, and incidental lines of historic ADRs.
+  - path: "packages/developer/repo-checks/src/node/constants/layout-templates.constant.ts"
+    lineSha256: "a2278eb28b37c663364bc620f86301e481fadda335af3667148743b791671c70"
+    reason: "The retired Flow's root config file stays an allowed root entry for 0.34.0 only, so a repository can delete it on its own schedule; the entry goes after 0.34.0."
+    issue: "STA-2876"
+  - path: "packages/developer/repo-checks/src/node/functions/__tests__/layout-findings.function.test.ts"
+    lineSha256: "e165d4bab04c9e1dd6d7c18e7629ba106cc0eb4600a99881e8bff822b7abcd02"
+    reason: "The test proves the layout check never reads the retired Flow's root config file, so it names that file; it goes with the layout entry after 0.34.0."
+    issue: "STA-2876"
+  - path: "packages/developer/repo-checks/src/node/functions/__tests__/layout-findings.function.test.ts"
+    lineSha256: "980587f752fe77c61d88d83db266d23cf348d251338b1abafa07950d2a779535"
+    reason: "The test proves the layout check never reads the retired Flow's root config file, so it names that file; it goes with the layout entry after 0.34.0."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0506-console-command-kind.mdx"
+    lineSha256: "a3d60f09908659e97d256c5020762b58c54b3e6f465acd5c38c605c31721a971"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0506-console-command-kind.mdx"
+    lineSha256: "1468ec192e25af4aca48ef0e19f734e3701766bdee2e557d195a8384327de038"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0506-console-command-kind.mdx"
+    lineSha256: "1b3181774879cef081faebfb7a83e2c832a11bcca80214bc7a3d1d6ccd7b0283"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0522-testbed-own-repo.mdx"
+    lineSha256: "049a731e6f22cc1e3110be44a127481145c288091aae88b1aa98cdc62211b4e7"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0523-humans-approve-policy-not-instances.mdx"
+    lineSha256: "06375217b0f55349e8f46e79233f7c5d714399dfd5f99521702ec9ed80e209c0"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0526-repository-layout.mdx"
+    lineSha256: "17e801b1bf254a4593a2bc472f3c17052a29adb62861e96689ccc2e843e9bebc"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0534-github-repository-metadata.mdx"
+    lineSha256: "d32fcb2af7dc03ba07c7d39d365b8a2fef28dfed5ef9aedd449158ab1f7da73e"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/0534-github-repository-metadata.mdx"
+    lineSha256: "7cd9c4674c1bea22c50f8b14b3a446593a0a14c0c5b0b857d451abf99cf4c23e"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"
+  - path: "apps/docs/src/docs/adr/index.mdx"
+    lineSha256: "4d673612d2332cfc24cf38af09557e4d760de7906961c513caddfaac24cc81d3"
+    reason: "Historic ADR text: the line records what was decided when Figentra Flow and its CLI ran the workflow (retired 2026-12-04); rewording it would falsify the record."
+    issue: "STA-2876"

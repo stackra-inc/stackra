@@ -5,10 +5,12 @@
  *          pass before the full pass, `--manifests` alone, and the rounds (the refused members and the client
  *          consumers, until a round writes nothing) that print only the last round's refusals; every member's
  *          warnings, a passing member's too, and the `N warning(s) in M member(s)` line; a root runway with the
- *          removed engine block refused once before any member runs (V13).
+ *          removed engine block refused once before any member runs (V13); `--adopt-existing-migrations` passed to
+ *          both passes and refused beside `--check` or `--manifests`, and its `migration_banned_adopted` warning kept
+ *          when a later round reruns the member with the lock it wrote (STA-2877).
  * Boundary: test only; `runGen` is replaced by a fake, so no TypeScript host opens.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22).
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); STA-2877.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,9 +57,52 @@ const member = (path: string, config: boolean) => {
 };
 
 describe("GEN_COMMAND", () => {
-  it("is `stackra gen` with --check, --backend and --manifests", () => {
+  it("is `stackra gen` with --check, --backend, --manifests and --adopt-existing-migrations", () => {
     expect(GEN_COMMAND.name).toBe("gen");
-    expect(Object.keys(GEN_COMMAND.options ?? {})).toEqual(["check", "backend", "manifests"]);
+    expect(Object.keys(GEN_COMMAND.options ?? {})).toEqual([
+      "check",
+      "backend",
+      "manifests",
+      "adopt-existing-migrations",
+    ]);
+  });
+
+  /** A 0.33 app's one-time upgrade step: gen gets the option and decides per service by its lock (STA-2877). */
+  it("passes --adopt-existing-migrations to gen, and refuses it beside --check or --manifests", async () => {
+    expect(await GEN_COMMAND.run(context({ "adopt-existing-migrations": true }))).toBe(0);
+    expect(gen.mock.calls.map(([path, options]) => [path, options])).toEqual([
+      [root, { check: false, base: root, adoptExistingMigrations: true, pass: "manifests" }],
+      [root, { check: false, base: root, adoptExistingMigrations: true }],
+    ]);
+    for (const other of [{ check: true }, { manifests: true }])
+      await expect(
+        GEN_COMMAND.run(context({ "adopt-existing-migrations": true, ...other })),
+      ).rejects.toThrow(CliUsageError);
+  });
+
+  /** The round that adopts writes the lock; the next round of a client consumer runs with it and warns nothing. */
+  it("keeps an adoption warning when a later round reruns the member with the lock it wrote", async () => {
+    writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - services/*\n");
+    member("services/sales", true);
+    mkdirSync(join(root, "services/sales/.stackra/gen/clients"), { recursive: true });
+    const warning =
+      "warning: services/sales/src/modules/sales/database/migrations/0001-backfill.migration.ts warning migration_banned_adopted sales.0001_backfill: …\n";
+    let runs = 0;
+    gen.mockImplementation(async (_path, options, io) => {
+      if (options.pass === "manifests") return true;
+      runs += 1;
+      if (runs === 1) {
+        io.out("wrote services/sales/stackra.manifest.json\n");
+        io.err(warning);
+      }
+      return true;
+    });
+    const { io, output } = captureIo();
+    expect(await GEN_COMMAND.run(context({ "adopt-existing-migrations": true }, io))).toBe(0);
+    expect(runs).toBe(2);
+    expect(output()).toBe(
+      `wrote services/sales/stackra.manifest.json\n${warning}gen: 1 warning(s) in 1 member(s)\n`,
+    );
   });
 
   it("generates the member in the working directory: its manifest, then everything", async () => {

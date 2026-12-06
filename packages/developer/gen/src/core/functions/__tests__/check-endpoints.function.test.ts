@@ -207,7 +207,7 @@ describe("checkEndpoints: routes", () => {
       check([
         {
           ...frameAncestors,
-          endpoint: route("POST", "/.well-known/stackra/frame-ancestors", false),
+          endpoint: route("DELETE", "/.well-known/stackra/frame-ancestors", false),
         },
       ]),
     ).toEqual([["endpoint_method_mismatch", frameAncestors.class]]);
@@ -216,7 +216,7 @@ describe("checkEndpoints: routes", () => {
   // @covers sta-340:FR-006
   it("refuses a method that contradicts the kind or the transition", () => {
     const query = entry("order.search", "query", {
-      endpoint: route("POST", "/app/orders/search", false),
+      endpoint: route("PUT", "/app/orders/search", false),
     });
     const action = entry("order.archive", "action", {
       endpoint: route("GET", "/app/orders/archive", false),
@@ -247,6 +247,17 @@ describe("checkEndpoints: routes", () => {
         },
       }),
     ).toEqual([]);
+  });
+
+  // @covers sta-2942:FR-001
+  it("takes a query read with POST, whose input travels as a body (STA-2942)", () => {
+    const preview = entry("booking.preview", "query", {
+      endpoint: route("POST", "/app/bookings/preview", false),
+    });
+    expect(check([preview])).toEqual([]);
+    expect(
+      check([{ ...preview, endpoint: route("PATCH", "/app/bookings/preview", false) }]),
+    ).toEqual([["endpoint_method_mismatch", preview.class]]);
   });
 
   it("skips a call without a route", () => {

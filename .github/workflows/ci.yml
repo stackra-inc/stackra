@@ -2,11 +2,15 @@
 # Purpose: the Quality Gate, the one required check on every pull request to main, every merge-queue
 #          group commit (merge_group, ADR 0166 CI3) and every push to main (workflow lint, OSV dependency scan,
 #          install, Linear key check, format, lint, typecheck, build, service gen (`stackra gen`, so each service's
-#          .stackra/migrations exists), committed manifests match gen (STA-2036), migration lint (Squawk), validate, env names (`runway env check`), boundaries, knip, secrets scan, agent sync),
+#          .stackra/migrations exists), committed manifests match gen (STA-2036), HTTP contracts (`stackra contract`,
+#          oasdiff, STA-2837), migration lint (Squawk), validate, env names (`runway env check`), boundaries, knip, secrets scan, agent sync),
 #          plus `Dependency Review` on pull requests. No tests: unit, integration (`test:int`) and e2e run on the box
-#          (owner decision 2026-11-03, STA-2064; AGENTS.md, "Tests run on the box"). On a pull request typecheck and
-#          build run for the members the change affects (turbo `--affected` against the base commit).
-#          Branch protection requires the `Quality Gate` job by name; never rename it. `deploy-staging` is a placeholder that deploys nothing.
+#          (owner decision 2026-11-03, STA-2064; AGENTS.md, "Tests run on the box"). On a pull request or a merge-queue
+#          group, typecheck and build run for the members the change affects (turbo `--affected` against the base
+#          commit the `Change range` step picks: the PR merge's first parent, or the group's `base_sha`).
+#          Branch protection and the merge queue require the `Quality Gate` job by name; never rename it. A newer push
+#          to the same pull request cancels its older run; schedule, merge-queue and dispatch runs are never cancelled
+#          (STA-3376). `deploy-staging` is a placeholder that deploys nothing.
 #          A nightly scheduled run on main checks the whole tree and, once it passes, beats the `ci-nightly` Better
 #          Stack heartbeat (root runway.yaml observability.heartbeats.workflows, STA-2955), so a main that went red,
 #          or a CI that stopped running, opens an incident after the period and grace (24 h + 3 h).
@@ -26,6 +30,10 @@ on:
     branches: [main]
     # ready_for_review re-runs the gate when a draft PR is marked ready.
     types: [opened, synchronize, reopened, ready_for_review]
+  # STA-3376: the merge queue's group commit, so the required Quality Gate reports on it. The workflow-triggers repo
+  # check reads merge_group as a pull request: no paid job, no deploy identity in a test job.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
   # The nightly run on main behind the `ci-nightly` heartbeat (STA-2955); a schedule always runs the default branch.
   schedule:
@@ -35,6 +43,17 @@ on:
 # sops decrypt of ci/build/turbo (ADR 0525), and the Mobile apps job one for its licence token from ci/build (ADR 0310).
 permissions:
   contents: read
+
+# STA-3376: one run per pull request. A newer push cancels the older run (112 queued runs piled up on 2026-12-06).
+# The group is the PR number, the merge-queue branch (gh-readonly-queue/main/pr-<n>-<sha>, one per group) or the ref.
+# Every other event adds its run id, so its group is its own: a run that is not a pull request's never waits behind,
+# or is cancelled as the pending entry by, a later run (GitHub keeps one pending run per group and cancels the older
+# one whatever cancel-in-progress says). Schedule, merge-queue and dispatch runs are therefore never cancelled.
+concurrency:
+  group: >-
+    ci-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}${{
+    github.event_name != 'pull_request' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ADR 0174: known vulnerabilities in the lockfile, as their own job. A finding fails this job and never skips the
@@ -72,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for the ci/build/turbo scope only
+      id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for ci/build/turbo (and one ci/build name)
     steps:
       # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
       - name: Checkout
@@ -80,7 +99,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+          submodules: false # core has no submodules; stackra validate refuses an undeclared one (STA-2918)
 
       # ADR 0027 D2: toolchains come from mise.toml (node, pnpm, gitleaks, shfmt and the supply-chain checks), not
       # setup actions.
@@ -91,6 +110,7 @@ jobs:
           version: 2026.11.4
           install_args: >-
             node pnpm gitleaks shfmt aqua:rhysd/actionlint aqua:zizmorcore/zizmor aqua:google/osv-scanner
+            github:oasdiff/oasdiff
 
       # ADR 0019, ADR 0168 (Enforcement), STA-311: every workflow parses and type-checks (actionlint, with shellcheck
       # on each `run:`), and passes zizmor's security audits, including the hash pin of every `uses:`
@@ -106,7 +126,9 @@ jobs:
       # TURBO_REMOTE_CACHE_SIGNATURE_KEY from ci/build/turbo (ADR 0525, amendment 2026-12-05): this job signs in to the
       # vault as itself over GitHub OIDC and reads only that folder. Skipped on fork pull requests
       # (no OIDC token there): turbo then has no TURBO_TOKEN and uses its local cache only, so no `--cache` flag is
-      # needed to keep a fork from writing to the remote cache.
+      # needed to keep a fork from writing to the remote cache. A merge-queue run has no pull_request payload, so the
+      # step runs; its OIDC subject is the queue branch (`ref:refs/heads/gh-readonly-queue/…`), which the branch
+      # identity's `refs/heads/*` glob covers (ci-build only).
       - name: Turborepo remote cache (sops)
         if: ${{ !github.event.pull_request.head.repo.fork }}
         uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
@@ -116,13 +138,55 @@ jobs:
           pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
           scope: ci/build/turbo
 
+      # STA-2911: the public-content guard's denied terms (hashed `deny` entries) are a private policy, never a public
+      # file. Exports only PUBLIC_CONTENT_PRIVATE_POLICY from the vault scope ci/build (ADR 0525, amendment 2026-12-05)
+      # and writes it where `pnpm validate` reads it (PUBLIC_CONTENT_PRIVATE_POLICY_FILE). Off until the owner adds that
+      # name and sets the repository variable PUBLIC_CONTENT_PRIVATE_POLICY to `sops` (the switch keeps its first
+      # value); until then the guard checks home folders and says the denied terms were not checked. Skipped on fork
+      # pull requests (no OIDC token there).
+      - name: Public-content private policy (sops)
+        if: ${{ vars.PUBLIC_CONTENT_PRIVATE_POLICY == 'sops' && !github.event.pull_request.head.repo.fork }}
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
+          scope: ci/build
+          names: PUBLIC_CONTENT_PRIVATE_POLICY
+
+      - name: Public-content private policy file
+        if: ${{ vars.PUBLIC_CONTENT_PRIVATE_POLICY == 'sops' && !github.event.pull_request.head.repo.fork }}
+        run: |
+          umask 077
+          printf '%s\n' "$PUBLIC_CONTENT_PRIVATE_POLICY" > "$RUNNER_TEMP/public-content.private.yaml"
+          echo "PUBLIC_CONTENT_PRIVATE_POLICY_FILE=$RUNNER_TEMP/public-content.private.yaml" >> "$GITHUB_ENV"
+
       # Every member but the two that alias `uniwind` to Uniwind Pro, whose postinstall downloads the licensed build
       # against a monthly CI quota; the Mobile apps job below covers those two. Lint, typecheck and build drop them too.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter='!@figentra/mobile' --filter='!@figentra/playground'
 
+      # STA-3376: the commit the affected steps diff against, the one place the event decides it. A pull request
+      # checks out its merge into main, so HEAD~1 is main and the diff is the PR's own. A merge-queue group may stack
+      # several PRs' commits on main, so its base is the group's base_sha (fetch-depth 0 above holds it). Empty on a
+      # schedule or dispatch: every member is checked.
+      - name: Change range
+        id: range
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request) base=HEAD~1 ;;
+            merge_group) base="$MERGE_GROUP_BASE_SHA" ;;
+            *) base="" ;;
+          esac
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "Affected base: ${base:-(none, the whole tree)}"
+
       # ADR 0065: the PR names its Linear issue, and every feat/fix/refactor/perf commit carries `Refs: STA-n`.
-      # Offline checks only; nothing here calls Linear.
+      # Offline checks only; nothing here calls Linear. Pull requests only: it reads the PR's title, branch and labels,
+      # and the same commits already passed it on the PR before they joined a merge-queue group.
       - name: Linear key check
         if: github.event_name == 'pull_request'
         env:
@@ -146,24 +210,26 @@ jobs:
 
       # dependencies-successful runs every task whose dependencies passed instead of stopping at the first failure, so
       # one run shows every failing member; turbo still exits 1 when any task fails (STA-1937, as os#105).
-      # STA-2064: on a pull request only the members the change affects, against the base commit (fetch-depth 0 above).
+      # STA-2064: on a pull request or merge-queue group only the members the change affects, against the `Change
+      # range` base (fetch-depth 0 above).
       # Two at a time: turbo's default of ten typecheck processes ran the hosted runner out of memory whenever a change
       # affected most members (a gen change), and the runner then lost contact mid-step.
       - name: Typecheck
         env:
-          AFFECTED: ${{ github.event_name == 'pull_request' && '1' || '' }}
-          TURBO_SCM_BASE: HEAD~1 # a PR checks out its merge into main, so HEAD~1 is main and the diff is the PR's own
-        run: pnpm exec turbo run typecheck ${AFFECTED:+--affected} --filter='!@figentra/mobile' --filter='!@figentra/playground' --continue=dependencies-successful --concurrency=2
+          BASE: ${{ steps.range.outputs.base }}
+        run: |
+          if [ -n "$BASE" ]; then export TURBO_SCM_BASE="$BASE"; fi
+          pnpm exec turbo run typecheck ${BASE:+--affected} --filter='!@figentra/mobile' --filter='!@figentra/playground' --continue=dependencies-successful --concurrency=2
 
-      # On a pull request: the affected members (`...[base]`, what `--affected` selects) plus the CLI, whose dist
-      # `pnpm validate` runs. Two `--filter`s are a union; `--affected` with a `--filter` would intersect them.
+      # On a pull request or merge-queue group: the affected members (`...[base]`, what `--affected` selects) plus the
+      # CLI, whose dist `pnpm validate` runs. Two `--filter`s are a union; `--affected` with a `--filter` would
+      # intersect them.
       - name: Build
         env:
-          AFFECTED: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          BASE: ${{ steps.range.outputs.base }}
         run: |
-          # A PR checks out its merge into main, so HEAD~1 is main and the diff is the PR's own.
-          if [ -n "$AFFECTED" ]; then
-            pnpm exec turbo run build --filter='...[HEAD~1]' --filter='@stackra/cli...' --filter='!@figentra/mobile' --filter='!@figentra/playground'
+          if [ -n "$BASE" ]; then
+            pnpm exec turbo run build --filter="...[$BASE]" --filter='@stackra/cli...' --filter='!@figentra/mobile' --filter='!@figentra/playground'
           else
             pnpm exec turbo run build --filter='!@figentra/mobile' --filter='!@figentra/playground'
           fi
@@ -183,6 +249,13 @@ jobs:
             echo "::error title=Stale manifests::run pnpm gen and commit the stackra.manifest.json and entities.gen.ts files above"
             exit 1
           fi
+
+      # ADR 0182 d4 (STA-2837): the contract tier's oasdiff check. Each member's HTTP contract (the OpenAPI projection of
+      # its stackra.manifest.json, checked fresh by the step above) against the same member on the base branch: a PR
+      # checks out its merge into main, so HEAD~1 is main. A breaking change fails unless an unexpired entry of
+      # tools/contract/accepted-breaks.yaml names it. The CLI dist comes from the Build step.
+      - name: HTTP contracts (oasdiff)
+        run: node packages/developer/cli/dist/stackra.mjs contract --base HEAD~1
 
       # ADR 0159 d3 (stackra-251): Squawk lints the SQL gen compiled into each service's .stackra/migrations. A file
       # opening with `-- stackra:transactional=false` runs outside a transaction (concurrent indexes); every other file
@@ -241,9 +314,12 @@ jobs:
   # gate scans the whole lockfile; this job reads only the pull request's dependency diff.
   # The two Uniwind Pro members, apart from the required gate, so a used-up licence quota never blocks a merge. It runs
   # only when a change can reach them, and its tarball cache means one licensed download per cache entry.
+  # Skipped on a merge-queue group (STA-3376): not a required check, so the queue never waits for it, and the PR's own
+  # run already checked the mobile apps; a second run per PR would only spend runner time and licence quota.
   mobile:
     name: Mobile apps (Uniwind Pro)
     runs-on: ubuntu-latest
+    if: github.event_name != 'merge_group'
     permissions:
       contents: read
       id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for the ci/build scope only

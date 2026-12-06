@@ -67,6 +67,14 @@
       "type": "string",
       "enum": ["rates", "labels", "pickups", "tracking", "pickup_points", "returns"]
     },
+    "shipping.CustomsIdKind": {
+      "type": "string",
+      "enum": ["eori", "ioss", "ein", "vat"]
+    },
+    "shipping.Incoterm": {
+      "type": "string",
+      "enum": ["dap", "ddp"]
+    },
     "shipping.LabelFormat": {
       "type": "string",
       "enum": ["pdf", "zpl"]

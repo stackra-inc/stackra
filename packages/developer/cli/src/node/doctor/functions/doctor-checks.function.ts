@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `doctorChecks(root, workspace, options?, deps?)`, the `stackra doctor` checklist of the workspace at `root`,
  *          in order: the base checks (mise tools, pnpm install, disk, network, GitHub), then one group per need
- *          `doctorNeeds` finds (Docker, the service runtime and its ports; the `@stackra` and `@figentra` registry reads;
+ *          `doctorNeeds` finds (Docker, the service runtime and its ports; the `@stackra` and `@figentra` registry reads
+ *          and the effective `.npmrc` mapping of each Stackra scope the workspace installs, `scopeRegistryCheck`;
  *          Pulumi; Xcode and a simulator; the agent tooling, sops, its Google login and the secrets checkout included),
  *          then the members' dev ports. `quick` keeps only what `stackra dev` needs before it starts: mise tools,
  *          Docker and the ports. `fresh` is a workspace not written yet (`stackra create` checks a starter): no install
@@ -12,19 +13,23 @@
  *          names the service runtime's vendor (plan item A48). A root runway that still carries the `providers.encore`
  *          block 0.34.0 removed adds the failing row `root runway current` with gen's own refusal
  *          (Runway's `ENGINE_BLOCK_REMOVED`, the text gen repeats), quick included, so `stackra dev` stops before it starts (V13); no row is
- *          added without the block, and no value of the block is read.
- * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `xcode-select
- *           -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes hosts (`deps.probe`, `probeHosts` by
- *           default) and tries to bind ports; installs and changes nothing. Secrets: forbidden: output is parsed,
- *           never printed; the registry check reads only the exit status of a version lookup, so no token is read or
- *           shown.
+ *          added without the block, and no value of the block is read. A root runway with Worker members adds the
+ *          row `Worker smoke checks` (`workerSmokeCheck`, the 0.34.0 upgrade hint), outside quick, warning only.
+ * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `pnpm config get`
+ *           of the registry keys only, `xcode-select -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes
+ *           hosts (`deps.probe`, `probeHosts` by default) and tries to bind ports on the wildcard and loopback
+ *           addresses (`portFree`, so a listener bound only to 127.0.0.1 or ::1 counts as busy); installs and changes
+ *           nothing. Secrets: forbidden: output is parsed, never printed; the registry check reads only the exit status
+ *           of a version lookup and the scope check reads only `registry` and `<scope>:registry` (URLs, never an auth
+ *           key), so no token is read or shown.
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
- *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04).
+ *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04);
+ *                     ADR 0453 (decisions 4 and 10: a Stackra scope never resolves from npmjs; STA-2900); STA-2794 (a
+ *                     loopback-only listener is busy).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
-import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -37,11 +42,16 @@ import { dockerState } from "#node/doctor/functions/docker-state.function";
 import { doctorNeeds } from "#node/doctor/functions/doctor-needs.function";
 import { googleCredentialsPath } from "#node/doctor/functions/google-credentials-path.function";
 import { networkCheck } from "#node/doctor/functions/network-check.function";
+import { portFree } from "#node/doctor/functions/port-free.function";
 import { publishedDependency } from "#node/doctor/functions/published-dependency.function";
 import { missingMiseTools } from "#node/doctor/functions/missing-mise-tools.function";
+import { npmConfigValue } from "#node/doctor/functions/npm-config-value.function";
 import { probeHosts } from "#node/doctor/functions/probe-hosts.function";
+import { scopeRegistryCheck } from "#node/doctor/functions/scope-registry-check.function";
+import { stackraScopesUsed } from "#node/doctor/functions/stackra-scopes-used.function";
 import { engineDoctorResults } from "#node/engine/functions/engine-doctor-results.function";
 import { simulatorAvailable } from "#node/doctor/functions/simulator-available.function";
+import { workerSmokeCheck } from "#node/doctor/functions/worker-smoke-check.function";
 import type { DoctorNeed } from "#node/doctor/types/doctor-need.type";
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
 import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
@@ -80,15 +90,6 @@ const MIN_FREE_BYTES = 5 * 1024 ** 3;
 const sh = (cmd: string, args: string[], cwd?: string): SpawnSyncReturns<string> =>
   spawnSync(cmd, args, { encoding: "utf8", timeout: 30_000, ...(cwd ? { cwd } : {}) });
 const has = (cmd: string): boolean => commandOnPath(cmd);
-
-/** Whether nothing listens on `port` on this machine. */
-function portFree(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const server = createServer();
-    server.once("error", () => resolve(false));
-    server.listen(port, () => server.close(() => resolve(true)));
-  });
-}
 
 /**
  * The checklist of a workspace.
@@ -187,6 +188,11 @@ export async function doctorChecks(
 
   if (quick) return out;
 
+  // An upgrade hint for 0.34.0: a Worker member with no smoke check is refused at deploy, so say so here first. It
+  // warns only, after the quick checks, so `stackra dev` never stops on a deploy concern.
+  const workerSmoke = workerSmokeCheck(workspace.runway);
+  if (workerSmoke !== undefined) add(workerSmoke);
+
   if (options.fresh !== true)
     add({
       name: "pnpm install done",
@@ -227,6 +233,31 @@ export async function doctorChecks(
       detail: origin,
       fix: "@stackra reads need no token: check the network row above, and that .npmrc maps `@stackra:registry` to the Stackra registry",
     });
+
+  // The scope mapping the install itself uses (the check above names the registry, so it passes without one). An
+  // unmapped Stackra scope installs from the default registry, npmjs, where anyone can publish under that name (ADR
+  // 0453). A fresh workspace has no .npmrc yet: `stackra create` checks the app's own config before it installs.
+  if (options.fresh !== true) {
+    const config = (key: string): { ok: boolean; value: string | undefined } => {
+      const r = sh("pnpm", ["config", "get", key, "--json"], root);
+      return { ok: r.error === undefined && r.status === 0, value: npmConfigValue(r.stdout ?? "") };
+    };
+    const scopes = stackraScopesUsed(workspace.manifests);
+    // The default registry is read once, and only when a scope needs it.
+    const fallback = scopes.length > 0 ? config("registry") : undefined;
+    for (const scope of scopes) {
+      const scoped = config(`${scope}:registry`);
+      add(
+        scopeRegistryCheck(
+          scope,
+          scoped.ok && fallback?.ok === true
+            ? { scoped: scoped.value, registry: fallback.value }
+            : undefined,
+          origin,
+        ),
+      );
+    }
+  }
 
   if (!has("gh"))
     add({

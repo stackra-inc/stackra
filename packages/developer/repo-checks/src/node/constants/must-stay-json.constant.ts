@@ -71,6 +71,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     /^packages\/[\w-]+\/[\w-]+\/showcase\/[\w-]+\.json$/,
     "a module UI kit's showcase entry; the showcase gen-barrel (load-kit-entries) JSON.parses it (ADR 0504)",
   ],
+  [
+    /^benchmarks\/(?:baselines\/[\w-]+\/(?:framework|solutions\/[\w-]+\/agent-script)|tasks\/[\w-]+\/settings)\.json$/,
+    "the benchmark runner (benchmarks/runner, plain Node with no dependency, STA-2709) reads these with JSON.parse: Node has no YAML parser, and JSON.parse rejects the comments a .jsonc name promises",
+  ],
   [/^\.github\/branch-protection\.json$/, "GitHub REST API payload"],
   [/^\.github\/rulesets\/[\w-]+\.json$/, "GitHub REST ruleset payload (PUT …/rulesets/<id>)"],
   [
@@ -120,7 +124,7 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
     /^workers\/[\w-]+\/edge\.json$/,
     "the edge worker's scripts JSON.parse its edge.json (STA-1794)",
   ],
-  // deprecated: Flow is retired (2026-12-04) and nothing reads `.flow/` or flow.config.json any more; both stay
+  // deprecated: Flow is retired (2026-12-04) and nothing reads `.flow/` or Flow's root config file any more; both stay
   // allowed for one release (0.34.0) so a repository can delete them on its own schedule. Drop both after 0.34.0.
   [
     /^\.flow\//,

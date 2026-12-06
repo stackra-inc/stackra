@@ -9,7 +9,7 @@
  *           is the same in process and over the network. A test replaces it with fakeClient().
  * Runtime: isomorphic
  */
-import { moduleRef, permissionsRef, remoteAction, remoteEvent, remoteShape, ServiceClient } from "@stackra/clients";
+import { moduleRef, permissionsRef, remoteAction, remoteEvent, remoteQuery, remoteShape, ServiceClient } from "@stackra/clients";
 import { Enum, HttpMethod } from "@stackra/contracts";
 import { publicId } from "@stackra/validation";
 import { z } from "zod";
@@ -23,6 +23,9 @@ export const ChannelsStatus = Enum.of({
 export type ChannelsStatus = Enum.Value<typeof ChannelsStatus>;
 const ChannelsStatus$ = z.enum(["draft","live"]);
 
+const PreviewChannelsInput$ = z.object({ "ids": z.array(publicId("itm")) });
+export class PreviewChannelsInput extends remoteShape("channels.PreviewChannelsInput", PreviewChannelsInput$) {}
+
 const PublishChannelsInput$ = z.object({ "id": publicId("itm") });
 export class PublishChannelsInput extends remoteShape("channels.PublishChannelsInput", PublishChannelsInput$) {}
 
@@ -34,11 +37,13 @@ export class ChannelsPublished extends remoteEvent("channels.channel.published.v
 export class ChannelsModule extends moduleRef("channels", "channels") {}
 export class ChannelsPermissions extends permissionsRef("channels.channels", ["read","publish"]) {}
 
+export const PreviewChannelsQuery = remoteQuery("channels.channels.preview@1", { input: PreviewChannelsInput, output: PublishChannelsOutput, endpoint: { method: HttpMethod.Post, path: "/app/channels/preview" } });
 export const PublishChannelsAction = remoteAction("channels.channels.publish@1", { input: PublishChannelsInput, output: PublishChannelsOutput, endpoint: { method: HttpMethod.Post, path: "/app/channelses/publish" } });
 
 /** The channels service, injected. */
 export class ChannelsClient extends ServiceClient {
   readonly channels = {
+    preview: this.member(PreviewChannelsQuery),
     publish: this.member(PublishChannelsAction),
   };
 }

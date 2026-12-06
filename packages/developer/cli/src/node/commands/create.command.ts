@@ -4,7 +4,10 @@
  *          `npx @stackra/cli create` works only once the `@stackra` scope is mapped to the Stackra registry). It shows
  *          the banner, refuses a folder that is not empty, asks the name, npm scope, edition and package manager,
  *          fetches the starter (`@stackra/starter` from the Stackra registry at the CLI's version, or `--starter
- *          <dir|tgz>`), then asks the description, licence, author and repository with the starter's own values as
+ *          <dir|tgz>`), asks where staging and production run when the starter has a root runway (`--region`: any
+ *          AWS or Google Cloud region id, a key of the starter's `regions`, or a preset me, eu or ksa; the default
+ *          is the starter's) and places the root runway there (`placeRegion`, for every answer, the starter's own
+ *          too: staging and production must name their `region` for `runway validate`), then asks the description, licence, author and repository with the starter's own values as
  *          defaults and writes them into the root `package.json` (with `homepage` and `bugs` derived from a GitHub
  *          repository, and the scope as `stackra.scope`, which `stackra new` names new members under), the licence
  *          file and the root `NOTICE` (each question also a flag; `--yes` takes every default; without a terminal
@@ -12,12 +15,14 @@
  *          profile's files under the chosen names and renders the launch files (`.claude/launch.json`, the `dev: …`
  *          tasks of `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would (plan item A24). It
  *          starts the git repository BEFORE the install, so the install's hook step finds `.git` and the app has its
- *          git hooks on day one (when the install left none, it runs the app's own `lefthook install`), installs,
- *          runs `stackra gen` and shows what it wrote as a tree, formats everything with the app's own `format`
- *          script (a renamed name must not break a table's alignment, so the app passes its own `format:check`),
- *          type-checks and tests, each step a task, and makes the first commit, which the app's git hooks check like
- *          any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra` that is not on
- *          PATH), say that commits run the hooks, and name no engine.
+ *          git hooks on day one (when the install left none, it runs the app's own `lefthook install`), refuses to
+ *          install while the app's effective package-manager config leaves a Stackra scope (`@stackra`,
+ *          `@stackra-pro`) unmapped or mapped to a public registry (`scopeRegistryCheck`, printing the exact `.npmrc`
+ *          line to add), installs, runs `stackra gen` and shows what it wrote as a tree, formats everything with the
+ *          app's own `format` script (a renamed name must not break a table's alignment, so the app passes its own
+ *          `format:check`), type-checks and tests, each step a task, and makes the first commit, which the app's git
+ *          hooks check like any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra`
+ *          that is not on PATH), say that commits run the hooks, and name no engine.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
@@ -28,26 +33,35 @@
  *                     A13 (`create` formats what it writes, lesson L21); A22 and loop-1 step 9 (the licence,
  *                     description, author and repository questions, lesson L30); A15 (the scope recorded as
  *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61); A24
- *                     (the launch files rendered for the app's own runway, lesson L25).
+ *                     (the launch files rendered for the app's own runway, lesson L25); ADR 0453 (decisions 4
+ *                     and 10: a Stackra scope never resolves from npmjs; STA-2900); ADR 0524 (amendment
+ *                     2026-11-27, STA-2896: the app's own region).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { tarballSpecs } from "@stackra/console/node";
+import { resolveRegion } from "@stackra/runway";
 import { Str } from "@stackra/validation";
 
+import { ITEM_SCOPES } from "#node/constants/item-scopes.constant";
 import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
+import { placeRegion } from "#node/create/functions/place-region.function";
 import { readStarter } from "#node/create/functions/read-starter.function";
 import { repositoryFields } from "#node/create/functions/repository-fields.function";
 import { rootScripts } from "#node/create/functions/root-scripts.function";
 import { starterFiles } from "#node/create/functions/starter-files.function";
+import { starterRegion } from "#node/create/functions/starter-region.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
 import { starterWorkspace } from "#node/create/functions/starter-workspace.function";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
+import { npmConfigValue } from "#node/doctor/functions/npm-config-value.function";
 import { renderDoctor } from "#node/doctor/functions/render-doctor.function";
+import { scopeRegistryCheck } from "#node/doctor/functions/scope-registry-check.function";
+import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
 import { cliVersion } from "#node/functions/cli-version.function";
 import { httpCatalogueClient } from "#node/functions/http-catalogue-client.function";
 import { writeLaunchFiles } from "#node/launch-config/functions/write-launch-files.function";
@@ -82,6 +96,10 @@ const LEFTHOOK_CONFIGS = [
   "lefthook.json",
   "lefthook.toml",
 ];
+
+/** The forms a region takes, for the question and the refusal. */
+const REGION_FORMS =
+  "an AWS or Google Cloud region id (us-east-1, ap-south-1, europe-west1), or a preset (me, eu, ksa)";
 
 /** Creates a new Stackra app. */
 export class CreateCommand extends Command({
@@ -144,6 +162,14 @@ export class CreateCommand extends Command({
   @Option({ description: "The package manager; pnpm (the workspace uses pnpm catalogs)" })
   @Str({ pattern: /^pnpm$/ })
   pm?: string;
+
+  /** Where staging and production run. */
+  @Option({
+    description:
+      "Where staging and production run: an AWS or Google Cloud region id (us-east-1, europe-west1) or a preset (me, eu, ksa); default: the starter's",
+  })
+  @Str({ pattern: /^[a-z][a-z0-9-]*[a-z0-9]$/ })
+  region?: string;
 
   /** The starter profile. */
   @Option({
@@ -267,6 +293,35 @@ export class CreateCommand extends Command({
         ? {}
         : { tarballs: tarballSpecs(resolve(cwd, this.tarballs)) }),
     });
+    // A starter with no root runway has nothing to place, so the region is only asked when there is one; a
+    // `--region` is still checked.
+    const placed = starterRegion(written);
+    // The question's default, `--yes` and a run without a terminal all take the same region.
+    const regionDefault = placed.name ?? "us-east-1";
+    const region = written.has("runway.yaml")
+      ? await ask(this.region, regionDefault, () =>
+          io.prompt.text({
+            message: `Where do staging and production run? ${REGION_FORMS}`,
+            default: regionDefault,
+            validate: (value) =>
+              resolveRegion(placed, value) === undefined ? `Name ${REGION_FORMS}` : undefined,
+            option: "region",
+          }),
+        )
+      : this.region;
+    // Placed even when the answer is the starter's own region: a starter may list it only in `regions`, and
+    // `checkEnvironmentRegion` refuses a staging or production that names no `region` (STA-2896 review).
+    if (region !== undefined) {
+      const resolved = resolveRegion(placed, region);
+      if (resolved === undefined)
+        throw new Error(`--region ${region} is not a region Runway knows: name ${REGION_FORMS}`);
+      const runway = written.get("runway.yaml");
+      if (runway !== undefined)
+        written.set(
+          "runway.yaml",
+          new TextEncoder().encode(placeRegion(new TextDecoder().decode(runway), resolved)),
+        );
+    }
 
     // The package questions come after the fetch, so each default is what the starter's profile already says: an
     // answer of Enter (or `--yes`, or no terminal) keeps the file as the starter shipped it.
@@ -387,6 +442,8 @@ export class CreateCommand extends Command({
     let formatted = !scripts.has("format");
     let generated: string[] = [];
     if (this.install) {
+      // Before anything resolves: an unmapped Stackra scope would install from where anyone can publish (ADR 0453).
+      await this.refuseUnmappedScopes(io, directory, pm);
       await io.output.task(`Installing with ${pm}`, () => step(pm, ["install"]));
       if (gitStarted && lefthook) {
         hooks = gitHooksInstalled(directory);
@@ -490,6 +547,7 @@ export class CreateCommand extends Command({
       scope,
       license,
       edition,
+      ...(region === undefined ? {} : { region }),
       profile: this.profile,
       files: files.size,
       generated,
@@ -497,6 +555,54 @@ export class CreateCommand extends Command({
       committed,
       hooks,
     };
+  }
+
+  /**
+   * Refuses the install while the app's effective config (its `.npmrc`, `~/.npmrc`, the `registries` of its
+   * `pnpm-workspace.yaml`, as the package manager reads them) leaves a Stackra scope unmapped or mapped to a public
+   * registry: `@stackra/*` would then install from where anyone can publish under that name (dependency confusion,
+   * ADR 0453). A scope mapped to another host, or a config the package manager could not answer for, is a warning.
+   *
+   * @param io - the command's console: the process port runs `<pm> config get`, the output shows flagged rows.
+   * @param directory - the new app's folder, where the config is read as the install will read it.
+   * @param pm - the package manager the install runs.
+   * @throws Error when a Stackra scope is unmapped or mapped to a public registry.
+   */
+  private async refuseUnmappedScopes(io: CommandIo, directory: string, pm: string): Promise<void> {
+    const origin = registryOrigin(directory, undefined);
+    // One `config get` per key, as the install will read it; undefined when the package manager could not answer.
+    const get = async (key: string): Promise<{ value: string | undefined } | undefined> => {
+      const { code, output } = await io.process.run(pm, ["config", "get", key, "--json"], {
+        cwd: directory,
+        check: false,
+      });
+      return code === 0 ? { value: npmConfigValue(output) } : undefined;
+    };
+    const rows = await io.output.task(
+      "Checking the Stackra scopes map to the Stackra registry",
+      async () => {
+        const registry = await get("registry");
+        const checked: DoctorResult[] = [];
+        for (const scope of ITEM_SCOPES) {
+          const scoped = await get(`${scope}:registry`);
+          checked.push(
+            scopeRegistryCheck(
+              scope,
+              registry && scoped ? { scoped: scoped.value, registry: registry.value } : undefined,
+              origin,
+            ),
+          );
+        }
+        return checked;
+      },
+    );
+    const flagged = rows.filter((row) => row.status !== "ok");
+    if (flagged.length === 0) return;
+    for (const line of renderDoctor(flagged).split("\n")) io.output.line(line);
+    if (flagged.some((row) => row.status === "fail"))
+      throw new Error(
+        "refusing to install: a Stackra scope is not mapped to the Stackra registry, so it would resolve from where anyone can publish under its name (ADR 0453); fix the .npmrc line shown above, then run pnpm install",
+      );
   }
 
   /** The root `package.json` of the files `starterFiles` returned, or an empty object without one. */

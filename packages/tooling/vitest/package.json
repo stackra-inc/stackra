@@ -13,15 +13,15 @@
     "unit-tests",
     "vitest"
   ],
-  "homepage": "https://github.com/figentra/stackra/tree/main/packages/tooling/vitest#readme",
+  "homepage": "https://github.com/stackra-inc/stackra/tree/main/packages/tooling/vitest#readme",
   "bugs": {
-    "url": "https://github.com/figentra/stackra/issues"
+    "url": "https://github.com/stackra-inc/stackra/issues"
   },
   "license": "MIT",
   "author": "Figentra (https://figentra.com)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/figentra/stackra.git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
     "directory": "packages/tooling/vitest"
   },
   "files": [
@@ -62,6 +62,11 @@
       "@stackra/source": "./src/int.ts",
       "types": "./dist/int.d.ts",
       "default": "./dist/int.js"
+    },
+    "./contract": {
+      "@stackra/source": "./src/contract.ts",
+      "types": "./dist/contract.d.ts",
+      "default": "./dist/contract.js"
     },
     "./generated": {
       "@stackra/source": "./src/generated.ts",

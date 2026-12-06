@@ -1,0 +1,153 @@
+# Stackra file contract:
+# Purpose: the design-system accessibility check (launch E3, STA-3392): the playground's end-to-end and accessibility
+#          suite (`apps/playground/e2e`, ADR 0302 decision 5), which opens every @stackra/ui route in light and dark,
+#          left to right (en) and right to left (ar), and fails on any axe violation or check left incomplete (WCAG 2.0
+#          to 2.2 A and AA and best practices), plus each component suite's own axe and RTL checks. Runs
+#          `turbo run test:e2e --filter=@figentra/playground` (builds and gens what the playground needs) on pull
+#          requests that can change a rendered component, nightly on main and by hand.
+#          ADVISORY: not a required check and never in the merge queue. A red run blocks nothing; it is a finding to fix.
+#          The CI runbook's "Accessibility check" section is the path to required.
+# Boundary: a free standard Linux runner only (`workflow-triggers`: no paid runner on a pull request). Writes nothing but
+#           its artifact. Skipped on a fork pull request (no OIDC token, so no licence token). The Uniwind Pro download
+#           cache is only restored here, never saved: ci.yml's Mobile apps job is its one writer. On a pull request a
+#           cache miss skips the suite with a notice instead of spending the licence's monthly download quota; a
+#           nightly or manual run downloads.
+# Secrets: UNIWIND_AUTH_TOKEN from the sops scope ci/build (the playground aliases `uniwind` to Uniwind Pro, whose
+#          postinstall reads it; ADR 0310 decision 11) and the turbo values from ci/build/turbo (STA-1393), both
+#          decrypted by the job as itself over GitHub OIDC (ADR 0525). No repository secret, no deploy scope.
+# Owner: release-operations
+name: Accessibility (playground)
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    # The playground, the design-system packages, the packages whose components it renders (navigation and i18n on
+    # every route; experience, ai, identity, payments, pricing and shortcuts in their demos), the catalogs and this file.
+    paths:
+      - "apps/playground/**"
+      - "packages/design-system/**"
+      - "packages/experience/navigation/**"
+      - "packages/experience/experience/**"
+      - "packages/experience/shortcuts/**"
+      - "packages/foundation/i18n/**"
+      - "packages/application/ai/**"
+      - "packages/security/identity/**"
+      - "packages/commerce/payments/**"
+      - "packages/commerce/pricing/**"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/a11y-playground.yml"
+  schedule:
+    - cron: "53 3 * * *"
+  workflow_dispatch:
+
+# ADR 0019 D2: least privilege; the job adds only the OIDC token its two sops reads need.
+permissions:
+  contents: read
+
+# One run per pull request: a newer push cancels the older run. Schedule and dispatch runs get their own group.
+concurrency:
+  group: >-
+    a11y-playground-${{ github.event.pull_request.number || github.ref }}${{
+    github.event_name != 'pull_request' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  playground:
+    name: Accessibility (playground)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork }}
+    permissions:
+      contents: read
+      id-token: write # ADR 0525: GitHub OIDC token, exchanged with the vault for ci/build (one name) and ci/build/turbo
+    steps:
+      # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+
+      # ADR 0027 D2: toolchains come from mise.toml, not setup actions.
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          # Pinned: the action otherwise fetches its cached mise, whose release asset GitHub answered 504 for.
+          version: 2026.11.4
+          install_args: node pnpm
+
+      # Uniwind Pro's CI licence has a monthly download quota: its postinstall reuses a tarball from UNIWIND_CACHE_DIR
+      # after checking it against the checksum Uniwind publishes, so a restored entry can never be a changed build.
+      # Same path and key as ci.yml's Mobile apps job, whose nightly run on main saves the entry a pull request reads.
+      - name: Uniwind Pro cache directory
+        run: echo "UNIWIND_CACHE_DIR=$HOME/.uniwind/cache/pro" >> "$GITHUB_ENV"
+
+      - name: Uniwind Pro download cache (restore)
+        id: uniwind-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.uniwind/cache/pro
+          key: uniwind-pro-1-${{ runner.os }}-${{ hashFiles('pnpm-workspace.yaml') }}
+
+      # Only an exact hit holds the locked version; anything else would download. A pull request never spends quota.
+      - name: Licence quota guard
+        id: guard
+        env:
+          HIT: ${{ steps.uniwind-cache.outputs.cache-hit }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$HIT" = "true" ] || [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Accessibility (playground)::no Uniwind Pro cache entry for this lockfile yet; skipped so this pull request spends no licence download (the nightly run checks it)"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Exports only UNIWIND_AUTH_TOKEN from ci/build into later steps (the names filter keeps every other value out).
+      - name: Uniwind Pro token (sops)
+        if: steps.guard.outputs.run == 'true'
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
+          scope: ci/build
+          names: UNIWIND_AUTH_TOKEN
+
+      # STA-1393: Turborepo remote cache, so the playground's workspace dependencies are rarely rebuilt.
+      - name: Turborepo remote cache (sops)
+        if: steps.guard.outputs.run == 'true'
+        uses: ./.github/actions/secrets-decrypt # zizmor: ignore[self-repository]
+        with:
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          branch-identity-id: ${{ vars.INFISICAL_BRANCH_IDENTITY_ID }}
+          pr-identity-id: ${{ vars.INFISICAL_PR_IDENTITY_ID }}
+          scope: ci/build/turbo
+
+      # Everything, as testbed-fallback.yml's e2e preset: `//#gen:workspace`, which test:e2e depends on, walks every
+      # member. One lifecycle script at a time, so the second uniwind-pro peer variant reads the first one's download.
+      - name: Install dependencies
+        if: steps.guard.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile --child-concurrency=1
+
+      # Chromium and the system libraries it needs, at the version @playwright/test (catalog:e2e) expects.
+      - name: Browser (Playwright Chromium)
+        if: steps.guard.outputs.run == 'true'
+        run: pnpm --filter @figentra/playground exec playwright install --with-deps chromium
+
+      # test:e2e depends on ^build, gen and //#gen:workspace (turbo.jsonc); the suite's web server builds the
+      # playground and serves it with `vite preview` (apps/playground/playwright.config.ts).
+      - name: Playground e2e and axe suite
+        if: steps.guard.outputs.run == 'true'
+        run: pnpm exec turbo run test:e2e --filter=@figentra/playground
+
+      # The traces Playwright keeps for a failing test (`trace: "retain-on-failure"`).
+      - name: Upload the traces
+        if: ${{ !cancelled() && steps.guard.outputs.run == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: a11y-playground
+          path: apps/playground/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

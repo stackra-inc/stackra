@@ -11,15 +11,15 @@
     "stackra",
     "system-map"
   ],
-  "homepage": "https://github.com/figentra/stackra/tree/main/apps/docs#readme",
+  "homepage": "https://github.com/stackra-inc/stackra/tree/main/apps/docs#readme",
   "bugs": {
-    "url": "https://github.com/figentra/stackra/issues"
+    "url": "https://github.com/stackra-inc/stackra/issues"
   },
   "license": "UNLICENSED",
   "author": "Figentra (https://figentra.com)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/figentra/stackra.git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
     "directory": "apps/docs"
   },
   "type": "module",
@@ -33,7 +33,8 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test": "vitest run",
-    "clean": "rm -rf .stackra .turbo .wrangler"
+    "test:e2e": "playwright test",
+    "clean": "rm -rf .stackra .turbo .wrangler test-results playwright-report"
   },
   "dependencies": {
     "@stackra/gen": "workspace:*",
@@ -45,12 +46,12 @@
     "react-router": "catalog:frontend"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:e2e",
     "@electric-sql/pglite": "catalog:",
     "@electric-sql/pglite-pgvector": "catalog:",
-    "@faker-js/faker": "catalog:",
     "@mikro-orm/pglite": "catalog:",
+    "@playwright/test": "catalog:e2e",
     "@react-router/dev": "catalog:frontend",
-    "@stackra/actions": "workspace:*",
     "@stackra/cli": "workspace:*",
     "@stackra/config": "workspace:*",
     "@stackra/container": "workspace:*",
@@ -72,6 +73,7 @@
     "@types/node": "catalog:",
     "oxfmt": "catalog:quality",
     "tailwindcss": "catalog:frontend",
+    "typescript6": "catalog:tooling",
     "vite": "catalog:frontend",
     "vitest": "catalog:quality",
     "wrangler": "catalog:deploy"

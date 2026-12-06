@@ -38,7 +38,9 @@
  *          A driver over another package's base takes its port from that package's entry, never the base's `#` path.
  *          A typed defaulted constructor parameter is a token (the default serves hand construction only), and an
  *          inferred one is `token_not_a_class` (STA-1536). A `.d.mts` base typed `import("@stackra/config").ConfigClass`
- *          keeps its kind (STA-1738).
+ *          keeps its kind (STA-1738). `@Deprecated` on a class and a field and a trait's `deprecated` option read as
+ *          their terms (never a facet), and a sunset inside the window, a malformed one and a non-constant one are
+ *          `deprecation_window_short`, `deprecation_invalid` and `deprecation_not_constant` (STA-2836).
  * Boundary: test only; writes the fixture under `.cache/` and opens TypeScript on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 26, 2026-10-23 item 13, decision 28); ADR 0305
@@ -48,6 +50,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { BUILT_IN_DATA_CLASSES } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 
 import { createSourceReader } from "#node/functions/create-source-reader.function";
@@ -1807,6 +1810,140 @@ describe("createSourceReader on data classes", async () => {
   });
 });
 
+/**
+ * A model whose fields carry @stackra/model's built-in classes (one through an alias) and a same-named class of another
+ * package, which is a product class gen cannot read (ADR 0540 decision 7: built-in classes are recognised by package).
+ */
+const BUILT_IN_CLASS_SOURCES: Readonly<Record<string, string>> = {
+  ...DATA_CLASS_SOURCES,
+  "node_modules/@stackra/model/index.d.ts": [
+    DATA_CLASS_SOURCES["node_modules/@stackra/model/index.d.ts"] ?? "",
+    "declare const CredentialDataClass_base: abstract new () => object;",
+    "export declare class CredentialDataClass extends CredentialDataClass_base {}",
+    "declare const PrivilegedDataClass_base: abstract new () => object;",
+    "export declare class PrivilegedDataClass extends PrivilegedDataClass_base {}",
+    "",
+  ].join("\n"),
+  "node_modules/@acme/lookalike/package.json": JSON.stringify({
+    name: "@acme/lookalike",
+    types: "./index.d.ts",
+  }),
+  "node_modules/@acme/lookalike/index.d.ts": [
+    "declare const CredentialDataClass_base: abstract new () => object;",
+    "export declare class CredentialDataClass extends CredentialDataClass_base {}",
+    "",
+  ].join("\n"),
+  "src/node/models/connection.model.ts": [
+    'import { Classify, CredentialDataClass as Secret, HasPublicId, Model, PrivilegedDataClass } from "@stackra/model";',
+    'import { CredentialDataClass as Lookalike } from "@acme/lookalike";',
+    "",
+    'export class Connection extends Model.with(HasPublicId("con")) {',
+    "  @Classify(Secret)",
+    "  accessToken!: string;",
+    "",
+    "  @Classify(PrivilegedDataClass)",
+    "  advice!: string;",
+    "",
+    "  @Classify(Lookalike)",
+    "  note!: string;",
+    "}",
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on built-in data classes", async () => {
+  const root = writeFixtureMember("built-in-data-classes", BUILT_IN_CLASS_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const classes = reader.sources.flatMap((file) => reader.classes(file));
+  host.close();
+  const facetOf = (member: string) =>
+    classes
+      .find((declared) => declared.name === "Connection")
+      ?.facets.find((candidate) => candidate.name === "Classify" && candidate.member === member);
+
+  it("takes a @stackra/model built-in class's effects from the contracts table, through an alias", () => {
+    expect(facetOf("accessToken")?.options).toMatchObject({
+      dataClass: BUILT_IN_DATA_CLASSES.CredentialDataClass,
+    });
+    expect(facetOf("advice")?.options).toMatchObject({
+      dataClass: BUILT_IN_DATA_CLASSES.PrivilegedDataClass,
+    });
+  });
+
+  it("never takes a built-in's effects for a same-named class of another package", () => {
+    expect(facetOf("note")).toBeDefined();
+    expect(facetOf("note")?.options).not.toHaveProperty("dataClass");
+  });
+});
+
+/** A model and its `PersonalData` declarations, one listing its fields and one leaving them to the classes (ADR 0540). */
+const PERSONAL_DATA_SOURCES: Readonly<Record<string, string>> = {
+  ...MODEL_STAND_IN,
+  "node_modules/@stackra/privacy/package.json": JSON.stringify({
+    name: "@stackra/privacy",
+    types: "./index.d.ts",
+  }),
+  "node_modules/@stackra/privacy/index.d.ts": [
+    'export declare const ErasureMethod: { readonly Shred: "shred"; readonly Delete: "delete"; readonly Anonymise: "anonymise" };',
+    "export type ErasureMethod = (typeof ErasureMethod)[keyof typeof ErasureMethod];",
+    'export interface PersonalData { readonly "~kind": "personal_data" }',
+    "export declare const PersonalData: (options: { readonly model: () => unknown; readonly subject: string; readonly fields?: Readonly<Record<string, ErasureMethod>> }) => new () => PersonalData;",
+    "",
+  ].join("\n"),
+  "src/modules/crm/models/customer.model.ts": [
+    'import { HasPublicId, Model } from "@stackra/model";',
+    "",
+    'export class Customer extends Model.with(HasPublicId("cus")) {',
+    "  userId!: string;",
+    "  email!: string | null;",
+    "}",
+    "",
+  ].join("\n"),
+  "src/modules/crm/privacy/customer.personal-data.ts": [
+    'import { ErasureMethod, PersonalData } from "@stackra/privacy";',
+    'import { Customer } from "#modules/crm/models/customer.model";',
+    "",
+    "export class CustomerPersonalData extends PersonalData({",
+    "  model: () => Customer,",
+    '  subject: "userId",',
+    "  fields: { email: ErasureMethod.Anonymise },",
+    "}) {}",
+    "",
+  ].join("\n"),
+  "src/modules/crm/privacy/lead.personal-data.ts": [
+    'import { PersonalData } from "@stackra/privacy";',
+    'import { Customer } from "#modules/crm/models/customer.model";',
+    "",
+    'export class LeadPersonalData extends PersonalData({ model: () => Customer, subject: "userId" }) {}',
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on personal-data declarations", async () => {
+  const root = writeFixtureMember("personal-data", PERSONAL_DATA_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const classes = reader.sources.flatMap((file) => reader.classes(file));
+  host.close();
+
+  it("reads a PersonalData class as the personal_data kind, with its model, subject and constant fields", () => {
+    const declared = classes.find((candidate) => candidate.name === "CustomerPersonalData");
+    expect(declared?.kind).toBe("personal_data");
+    expect(declared?.options).toMatchObject({
+      model: { $class: "Customer" },
+      subject: "userId",
+      fields: { email: "anonymise" },
+    });
+  });
+
+  it("reads a declaration without fields with none, so the checks derive them", () => {
+    const declared = classes.find((candidate) => candidate.name === "LeadPersonalData");
+    expect(declared?.kind).toBe("personal_data");
+    expect(declared?.options).not.toHaveProperty("fields");
+  });
+});
+
 /** A shell slot, a fill of it and a fill gen cannot read (ADR 0438), over a stand-in @stackra/panel. */
 const SLOT_SOURCES: Readonly<Record<string, string>> = {
   "node_modules/@stackra/panel/package.json": JSON.stringify({
@@ -2419,5 +2556,149 @@ describe("createSourceReader on a .d.mts base typed by an import type (STA-1738)
 
   it('reads the kind from `import("@stackra/config").ConfigClass`', () => {
     expect(classes.find((declared) => declared.name === "TillConfig")?.kind).toBe("config");
+  });
+});
+
+/** `@Deprecated` on a schema and its field, and traits deprecated through `createTrait`'s option (STA-2836). */
+const DEPRECATION_SOURCES: Readonly<Record<string, string>> = {
+  ...MODEL_STAND_IN,
+  "node_modules/@stackra/model/index.d.ts": [
+    MODEL_STAND_IN["node_modules/@stackra/model/index.d.ts"] ?? "",
+    "export declare function createTrait(name: string, apply: (base: unknown) => unknown, options?: Readonly<Record<string, unknown>>): Trait<object>;",
+    "",
+  ].join("\n"),
+  "src/core/schemas/order-view.schema.ts": [
+    'import { Deprecated, Schema } from "@stackra/validation";',
+    "",
+    '@Deprecated({ since: "0.34.0", sunset: "0.35.0", replacement: "OrderSummary" })',
+    "export class OrderView extends Schema {",
+    '  @Deprecated({ since: "2026-11-26", sunset: "2027-05-26", replacement: "total" })',
+    "  amount = 0;",
+    "",
+    "  total = 0;",
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/schemas/short-window.schema.ts": [
+    'import { Deprecated, Schema } from "@stackra/validation";',
+    "",
+    "export class ShortWindow extends Schema {",
+    '  @Deprecated({ since: "0.34.0", sunset: "0.34.1" })',
+    "  amount = 0;",
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/schemas/bad-form.schema.ts": [
+    'import { Deprecated, Schema } from "@stackra/validation";',
+    "",
+    '@Deprecated({ since: "soon", sunset: "0.35.0" })',
+    "export class BadForm extends Schema {",
+    "  amount = 0;",
+    "}",
+    "",
+  ].join("\n"),
+  "src/core/schemas/computed.schema.ts": [
+    'import { Deprecated, Schema } from "@stackra/validation";',
+    "",
+    'const SINCE: string = String("0.34.0");',
+    "",
+    "export class Computed extends Schema {",
+    '  @Deprecated({ since: SINCE, sunset: "0.35.0" })',
+    "  amount = 0;",
+    "}",
+    "",
+  ].join("\n"),
+  "src/node/traits/discontinued.trait.ts": [
+    'import { createTrait } from "@stackra/model";',
+    "",
+    'export const Discontinued = createTrait("discontinued", (base) => base, {',
+    '  deprecated: { since: "0.34.0", sunset: "0.35.0", replacement: "Archivable" },',
+    "});",
+    "",
+  ].join("\n"),
+  "src/node/traits/shiny.trait.ts": [
+    'import { createTrait } from "@stackra/model";',
+    "",
+    'export const Shiny = createTrait("shiny", (base) => base, { colour: "gold" });',
+    "",
+  ].join("\n"),
+  "src/node/traits/hasty.trait.ts": [
+    'import { createTrait } from "@stackra/model";',
+    "",
+    'export const Hasty = createTrait("hasty", (base) => base, { deprecated: { since: "1.0.0", sunset: "1.1.0" } });',
+    "",
+  ].join("\n"),
+};
+
+describe("createSourceReader on deprecations (STA-2836)", async () => {
+  const root = writeFixtureMember("deprecations", DEPRECATION_SOURCES);
+  const host = await openHost(join(root, "tsconfig.json"));
+  const reader = createSourceReader(host, readMemberFacts(root));
+  const classes = reader.sources.flatMap((file) => reader.classes(file));
+  const shapes = reader.sources.flatMap((file) => reader.shapes(file));
+  const traits = reader.sources.flatMap((file) => reader.deprecatedTraits(file));
+  host.close();
+  const field = (shape: string, name: string) =>
+    shapes.find((candidate) => candidate.name === shape)?.fields.find((each) => each.name === name);
+
+  it("reads @Deprecated on a class and on a field, and leaves an unmarked field alone", () => {
+    expect(classes.find((declared) => declared.name === "OrderView")?.deprecated).toEqual({
+      since: "0.34.0",
+      sunset: "0.35.0",
+      replacement: "OrderSummary",
+    });
+    expect(field("OrderView", "amount")?.deprecated).toEqual({
+      since: "2026-11-26",
+      sunset: "2027-05-26",
+      replacement: "total",
+    });
+    expect(field("OrderView", "total")).not.toHaveProperty("deprecated");
+  });
+
+  it("never lists @Deprecated as a facet", () => {
+    expect(classes.flatMap((declared) => declared.facets).map((facet) => facet.name)).not.toContain(
+      "Deprecated",
+    );
+  });
+
+  it("reads a trait's deprecated option, and skips a trait without one", () => {
+    expect(traits).toEqual([
+      {
+        name: "Discontinued",
+        code: "discontinued",
+        module: "deprecations",
+        file: "src/node/traits/discontinued.trait.ts",
+        importPath: "#node/traits/discontinued.trait",
+        line: 3,
+        column: 14,
+        deprecated: { since: "0.34.0", sunset: "0.35.0", replacement: "Archivable" },
+      },
+    ]);
+  });
+
+  it("refuses a sunset inside the window, a malformed deprecation and one that is not constant, with a fix", () => {
+    const found = reader.errors
+      .filter((error) => error.code.startsWith("deprecation_"))
+      .map((error) => [error.code, error.subject, error.fix]);
+    expect(found).toEqual(
+      expect.arrayContaining([
+        ["deprecation_window_short", "ShortWindow.amount", "move the sunset to 0.35.0 or later"],
+        ["deprecation_window_short", "Hasty", "move the sunset to 2.0.0 or later"],
+        [
+          "deprecation_invalid",
+          "BadForm",
+          'write `{ since: "<the release that deprecates it>", sunset: "<the release that removes it>", replacement: "<what to use>" }`, both release versions or both dates',
+        ],
+        [
+          "deprecation_not_constant",
+          "Computed.amount",
+          'write literals: `@Deprecated({ since: "0.34.0", sunset: "0.35.0", replacement: "<what to use>" })`',
+        ],
+      ]),
+    );
+    expect(field("ShortWindow", "amount")).not.toHaveProperty("deprecated");
+    expect(classes.find((declared) => declared.name === "BadForm")).not.toHaveProperty(
+      "deprecated",
+    );
   });
 });

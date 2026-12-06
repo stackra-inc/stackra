@@ -62,7 +62,7 @@ describe(readCallOptions, () => {
         ...base,
         endpoint: { method: HttpMethod.Delete, path: "/orders" },
       }),
-    ).toThrow(/read with GET/);
+    ).toThrow(/read with GET, or POST for a body read/);
     expect(() =>
       readCallOptions("Action", { ...base, endpoint: { method: HttpMethod.Get, path: "/orders" } }),
     ).toThrow(/never GET/);
@@ -73,6 +73,23 @@ describe(readCallOptions, () => {
       }),
     ).toThrow(RangeError);
     expect(readCallOptions("Query", { ...base, endpoint: false }).version).toBe(1);
+  });
+
+  it("takes a query read with POST, whose input travels as a body (STA-2942)", () => {
+    const preview = { method: HttpMethod.Post, path: "/app/bookings/preview" };
+    expect(readCallOptions("Query", { ...base, endpoint: preview }).area).toBe(ApiArea.App);
+    expect(() =>
+      readCallOptions("Query", {
+        ...base,
+        endpoint: { method: HttpMethod.Put, path: "/app/bookings/preview" },
+      }),
+    ).toThrow(/read with GET, or POST for a body read, not PUT/);
+    expect(() =>
+      readCallOptions("Query", {
+        ...base,
+        endpoint: { method: HttpMethod.Patch, path: "/app/bookings/preview" },
+      }),
+    ).toThrow(TypeError);
   });
 
   it("refuses a non-interceptor and tool: true without an agent", () => {

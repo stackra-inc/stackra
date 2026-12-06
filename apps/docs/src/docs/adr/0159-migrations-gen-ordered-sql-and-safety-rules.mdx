@@ -1,10 +1,31 @@
 ---
 title: "0159 — Migrations: gen-ordered SQL, migrations shipped in packages, and safety rules"
-description: "Accepted, amended by 0294, 0305, 0334 · 2026-10-20 · amended 2026-10-24 (STA-408), 2026-11-10 (STA-2678), 2026-11-26 (STA-2160), 2026-11-30 (STA-2936)"
+description: "Accepted, amended by 0294, 0305, 0334 · 2026-10-20 · amended 2026-10-24 (STA-408), 2026-11-10 (STA-2678), 2026-11-26 (STA-2160), 2026-11-30 (STA-2936), 2026-12-06 (STA-2877)"
 ---
 
 <Note>
-  Amended 2026-11-30 (STA-2936), asked by the Academorix CTO for Window C: an app that already runs on Encore
+  Amended 2026-12-06 (STA-2877): a 0.33 app keeps the migrations its databases already applied when it moves to
+  0.34, the release that writes the 2026-11-26 lock and refuses decision 3's banned statements.
+
+- **Adopted once.** 0.33 wrote no lock, so an app's first 0.34 run would refuse an applied migration that holds a
+  banned statement or breaks an authoring rule added since. `stackra gen --adopt-existing-migrations`, run once
+  while a service's `stackra.manifest.json` has no `migrations` section, takes the service's own migrations as
+  applied: they compile `frozen`, their statements are released, and the lock names all of them. An entry that
+  holds a banned statement, or meets a newer authoring rule only frozen, carries `"grandfathered": true`, an
+  audit mark that changes nothing else, and the run warns about it (`migration_banned_adopted`,
+  `migration_rule_frozen`). The option is refused beside `--check` and `--manifests`.
+- **Then frozen like the rest.** Once a lock exists the option changes nothing: a migration added later meets
+  every rule, and an edited grandfathered one is `migration_locked_changed`. A declared package's migrations are
+  never adopted; core lists its own released ones in `RELEASED_BANNED_MIGRATIONS`.
+- **Committed only.** Gen cannot see a database. A migration a 0.33 database applied shipped in a commit, so in a
+  git checkout an own migration that git holds as new, or as edited since `HEAD`, refuses the adoption
+  (`migration_adopt_uncommitted`). A committed migration that no environment applied is still adopted, so the
+  lock is committed only when a database did apply it, in a reviewed diff.
+
+</Note>
+
+<Note>
+  Amended 2026-11-30 (STA-2936), asked by a Figentra product's CTO for Window C: an app that already runs on Encore
   keeps the migration history its databases recorded.
 
 - **An adopted history.** A service module may hold the files an existing runner already applied, unchanged, in

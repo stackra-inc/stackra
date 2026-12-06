@@ -28,7 +28,7 @@ import type { ToolRun } from "#node/types/tool-run.type";
  * @throws EngineUnavailableError when the pinned engine is not delivered yet.
  * @example
  * engineRun(["run"], "/repo/services/orders");
- * // { command: "/Users/ana/.cache/stackra/engine/1.58.10/engine/bin/encore", args: ["run"], cwd, env: {…} }
+ * // { command: "/Users/me/.cache/stackra/engine/1.58.10/engine/bin/encore", args: ["run"], cwd, env: {…} }
  */
 export function engineRun(
   args: readonly string[],

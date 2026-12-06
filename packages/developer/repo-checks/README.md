@@ -20,10 +20,10 @@ TypeScript 6 compiler API the doc standard parses with).
 
 | Phase (`stackra check`) | Runner              | Checks                                                                                                             |
 | ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `config`                | `configFindings`    | JSON vs JSONC vs YAML (`MUST_STAY_JSON`, `MUST_STAY_JSONC`; a starter overlay source under `starter/<profile>/` is held to its target's rule), YAML flow maps, `.stackra/*` ignored |
-| `structure`             | `structureFindings` | test placement, workflow triggers, runway schemas and files, imports, raw SQL reasons, Expo form factor, members' manifests and files, public id prefix uniqueness across apps and services |
+| `config`                | `configFindings`    | JSON vs JSONC vs YAML (`MUST_STAY_JSON`, `MUST_STAY_JSONC`; a starter overlay source under `starter/<profile>/` is held to its target's rule), YAML flow maps, `.stackra/*` ignored, an upgrade note per breaking `@stackra/*` release (`release-notes`, below) |
+| `structure`             | `structureFindings` | test placement, workflow triggers, runway schemas and files, imports, raw SQL reasons, Expo form factor, members' manifests and files, public id prefix uniqueness across apps and services, threat models (constitution SEC10) |
 | `docs`                  | `docsFindings`      | contract headers, TSDoc on exports and members, no types in doc tags (ADR 0007)                                    |
-| `layout` (`--repository`) | `layoutFindings`  | the root against the template `.agents/agents.yaml` names, else the stackra template (`LAYOUT_TEMPLATES`, `DEFAULT_LAYOUT_TEMPLATE`): the template's required entries (`LAYOUT_REQUIRED`: `README.md` and `AGENTS.md`, plus `.agents` and `docs` for the neutral template) and those package.json `stackra.layout.required` adds, no root `src/` or script folder, `apps/` and extras only when declared in package.json `stackra.layout.allow`, `tools/` with a README, no `figentra-flow` path and none with a name the repository lists in package.json `stackra.layout.banned` (ADR 0526, 0528, 0529) |
+| `layout` (`--repository`) | `layoutFindings`  | the root against the template `.agents/agents.yaml` names, else the stackra template (`LAYOUT_TEMPLATES`, `DEFAULT_LAYOUT_TEMPLATE`): the template's required entries (`LAYOUT_REQUIRED`: `README.md` and `AGENTS.md`, plus `.agents` and `docs` for the neutral template) and those package.json `stackra.layout.required` adds, no root `src/` or script folder, `apps/` and extras only when declared in package.json `stackra.layout.allow`, `tools/` with a README, no `figentra-flow` path and none with a name the repository lists in package.json `stackra.layout.banned`; and no `.gitmodules` submodule unless package.json `stackra.layout.submodules` names its path with the reason anyone can clone it, over an https or relative URL (`checkSubmodules`, `git clone --recursive` fetches every submodule) (ADR 0526, 0528, 0529) |
 | `catalogues`            | `catalogueFindings` | lang catalogues complete per locale, ICU placeholders match `en` (ADR 0403)                                        |
 
 Each runner takes a `RepoContext` (`readRepoContext(root)`: the root and its git file list, or, when git cannot list it, the files `walkRepoFiles`
@@ -36,7 +36,7 @@ The single checks stay exported (`checkMember`, `checkMemberFiles`, `checkMember
 `stackra` field and its turbo tags of ADR 0453 decision 11, run in the Stackra repository only, with the built
 `STACKRA_MANIFEST_SCHEMA` of `@stackra/skills`), `checkExports`, `checkService`,
 `checkTestPlacement`, `checkWorkflowTriggers`, `checkJsonConfigs`, `checkRunwaySchemas`, `checkRunwayFiles`, `checkYamlFlowMaps`,
-`checkImports`, `checkRawSql`, `checkIosFormFactor`, `checkWindowSizing`, `checkDocFile`, `checkCatalogues`, `checkGitignore`, `checkRepositoryLayout`, `checkIgnoredGoldens` (a file under `__golden__` that git ignores), `checkAdrNumbers`), and so
+`checkImports`, `checkRawSql`, `checkIosFormFactor`, `checkWindowSizing`, `checkDocFile`, `checkCatalogues`, `checkGitignore`, `checkRepositoryLayout`, `checkSubmodules` (with `submodulesOf`, the `.gitmodules` reader), `checkIgnoredGoldens` (a file under `__golden__` that git ignores), `checkAdrNumbers`, `checkReleaseNotes`), and so
 do the structure tables (`CATEGORIES`, `ENTRIES`, `MODULE_GROUPS`, `APP_GROUPS`, `PACKAGE_FOLDERS`, `MEMBER_ROOT`,
 `KIND_FOLDERS`, `BANNED_FOLDERS`, `TEST_TIERS`, …) and their lookups.
 
@@ -44,7 +44,7 @@ A product repository may group its members as the owner ruled on 2026-11-30 (STA
 folder (`services/<product>/<name>`, keyed by its own folder in the root runway's placement, `serviceKeysOf`) and a
 deployed platform integration under `packages/integrations/<platform>`, which `tierFor` makes `tier:app` and whose
 `runway.yaml` is read as an app's. `runwayKindOf` accepts those two nested forms only at a member's root. A product's
-own package names (`@academorix/*`) are never held to the Stackra names (`checkMember` with `stackra: false`).
+own package names (`@acme/*`) are never held to the Stackra names (`checkMember` with `stackra: false`).
 
 `checkMember` refuses any `@stackra-pro/*` dependency in every member, apps included (`PRO_SCOPE`): the Pro packages
 live in figentra/stackra-pro (ADR 0461). It refuses HeroUI Pro (`PRO_DEPENDENCIES`) in every member too, apps
@@ -54,6 +54,24 @@ included: Stackra ships free HeroUI and its own components only (ADR 0469).
 an `.execute(...)` with a literal statement, or a `raw(...)` imported from the ORM or `@stackra/database`, carries a
 `// raw-sql: <why>` comment on its line, inside its statement, or in the comment lines directly above the statement.
 `RAW_SQL_BASELINE` lists the calls that had no reason when the check landed, per file; it only goes down.
+
+`checkThreatModel` (rule `threat-model`, constitution SEC10, STA-316) checks a member's `docs/threat-model.md`: an
+`ASVS level: L1|L2|L3` line (ADR 0207, amendment of 2026-11-26) and a `Reviewed: YYYY-MM-DD` line, then `## Assets`
+(asset, where it lives, class), `## Trust boundaries` (a numbered list) and `## Threats and controls` (threat, control
+today, open work), in that order, each with an entry; a class is `internal`, `confidential`, `pii` or `secret`, and a
+threat whose control today is "None" names its issue. It runs wherever the file exists. In the Stackra repository
+`needsThreatModel` requires one of every member under `THREAT_MODEL.prefixes` (`packages/security/`) and of each of
+`THREAT_MODEL.members`, and `checkThreatModelIndex` (rule `threat-model-index`) requires the platform page
+`THREAT_MODEL.page` to link each by its repository path.
+
+`releaseNoteFindings` (rule `release-notes`, ADR 0013 decision 5, STA-2835) holds every breaking `@stackra/*` release
+from `RELEASE_NOTES_FLOOR` (0.30.0) on to a written upgrade note. `breakingReleases` reads the `@stackra/*`
+`CHANGELOG.md` entries and the pending `.changeset/*.md` that carry a break mark (`RELEASE_BREAK_PATTERN`: "breaking"
+but not "non-breaking", `Upgrade:`, `Bump step`, `After upgrading`, `Before taking this version`, `on its bump`); a
+pending one names the version the largest pending bump releases. `checkReleaseNotes` wants the release line's page
+(`releaseNotePath`: `apps/docs/src/docs/customers/upgrading/0-<minor>.mdx`, or `<major>.mdx` from 1.0.0) with the
+`RELEASE_NOTE_SECTIONS` as `##` headings, and a breaking patch named by its version. A product repository has no
+`@stackra/*` changelog, so the rule reports nothing there.
 
 `checkIsolationTier` (rule `isolation-tier`, ADR 0239 decision 1) fails a test that imports `assertRowSecurity` or
 `tenantIsolationOptions` from `@stackra/database/testing` or `@stackra/tenancy/testing` unless it is a `.int.test.ts`.

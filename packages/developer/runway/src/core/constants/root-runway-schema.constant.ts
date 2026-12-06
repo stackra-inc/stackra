@@ -4,7 +4,8 @@
  *          container `workloads` it provisions (ADR 0493), the project, the product (an edition's base), the web
  *          surfaces and mobile apps the product ships into the OS shells (`surfaces`, `mobile`), the providers
  *          and accounts (AWS and GCP among them, and the npm registry packages publish to), the regions (each with its cloud and cloud region), each environment (destinations, shared resources, defaults, topology), the deploy targets,
- *          the edge, the secret defaults with the CI and gateway secret names, the release policy and observability.
+ *          the edge, the secret defaults with the CI and gateway secret names, the release policy, observability and
+ *          `probes` (the host-app member that serves that app's health probes, `GET /healthz` and `GET /readyz`).
  * Boundary: internal; `parseRunway("root", …)` and `runwayJsonSchema("root")` read it, and it accepts what the
  *           canonical `tools/schemas/runway-root.schema.json` accepts. Strict at the top and in `secrets`, so a
  *           misspelt section fails; the targets Runway knows (`TARGETS_SCHEMA`, STA-1975), the edge, release,
@@ -22,11 +23,16 @@
  *           built-in defaults, before this schema checks the file (`resolveRootRunway`), so it is only typed here.
  *           The engine block under `providers` is removed in 0.34.0 (owner: "hard remove now"): not typed here, and
  *           `parseRunway` refuses a root that holds it with one specific issue (`ENGINE_BLOCK_REMOVED`).
+ *           `probes.service` is a member key in snake case (as gen's `folderKey` writes it), closed and optional: it
+ *           names the member of a host app that serves that app's health probes. `stackra gen` reads it (with its
+ *           own YAML read, since gen does not depend on runway) and refuses a key that is no single host-app member
+ *           (`probe_service_unknown`, `probe_service_ambiguous`); whether the member exists is gen's to check.
  * Runtime: isomorphic
  * Governing contract: ADR 0296; ADR 0493 (resources, workloads, limits, uses); (decision 2 and its 2026-10-24 note), ADR 0168 (decisions 1 to 3 and 6), ADR 0171
  *                     (`ref:` values), ADR 0173 (secret names only), ADR 0237 (gateway secret names), ADR 0335 (decision 2: product), ADR 0354
  *                     (decisions 4 and 5: the cloud dimension and GCP), ADR 0401 (GCP projects as `{ id, number }`), ADR 0441 (decision 3: `surfaces` and `mobile`),
- *                     ADR 0453 (decision 6: `providers.npm.registry`, the Stackra registry the release workflow publishes to).
+ *                     ADR 0453 (decision 6: `providers.npm.registry`, the Stackra registry the release workflow publishes to);
+ *                     ADR 0091 (amendment of 2026-12-05: `probes.service`, STA-3274).
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
@@ -205,6 +211,20 @@ export const ROOT_RUNWAY_SCHEMA = z
       .optional(),
     release: RELEASE_SECTION_SCHEMA.optional(),
     observability: OBSERVABILITY_SECTION_SCHEMA.optional(),
+    // The member of a host app that serves that app's `GET /healthz` and `GET /readyz` (a host app's members share one
+    // path space; a standalone service always serves its own). A member key as gen derives it (`folderKey`: snake
+    // case), so validate and gen agree. Read by `stackra gen` (`probeOwnership`), STA-3274.
+    probes: z
+      .strictObject({
+        service: z
+          .string()
+          .regex(
+            /^[a-z][a-z0-9_]*$/,
+            "Expected a member key in snake case, such as payments_ledger",
+          )
+          .optional(),
+      })
+      .optional(),
   })
   .superRefine((root, context) => {
     // A record lives in the declared zone its name ends with, so figentra/infra knows where to write it.

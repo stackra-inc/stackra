@@ -11,10 +11,10 @@
 <p align="center"><strong>The TypeScript framework and toolchain behind Figentra (services, packages, gen, CLI, docs).</strong></p>
 
 <p align="center">
-  <a href="https://github.com/figentra/stackra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/figentra/stackra/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
-  <a href="https://github.com/figentra/stackra/releases/latest"><img alt="Release" src="https://img.shields.io/badge/release-latest-blue" /></a>
-  <a href="https://github.com/figentra/stackra/blob/main/LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-green" /></a>
-  <a href="https://github.com/figentra/stackra#status"><img alt="Status: In progress" src="https://img.shields.io/badge/status-In%20progress-orange" /></a>
+  <a href="https://github.com/stackra-inc/stackra/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/stackra-inc/stackra/actions/workflows/ci.yml/badge.svg?branch=main" /></a>
+  <a href="https://github.com/stackra-inc/stackra/releases/latest"><img alt="Release" src="https://img.shields.io/badge/release-latest-blue" /></a>
+  <a href="https://github.com/stackra-inc/stackra/blob/main/LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-green" /></a>
+  <a href="https://github.com/stackra-inc/stackra#status"><img alt="Status: In progress" src="https://img.shields.io/badge/status-In%20progress-orange" /></a>
   <a href="https://docs.stackra.figentra.com"><img alt="Docs" src="https://img.shields.io/badge/docs-read-0a7bd6" /></a>
 </p>
 
@@ -125,7 +125,7 @@ Merging the version pull request that Changesets opens cuts the release.
 
 The notes are in [Releases][releases] and in each package's `CHANGELOG.md`.
 
-[releases]: https://github.com/figentra/stackra/releases
+[releases]: https://github.com/stackra-inc/stackra/releases
 
 ## Security
 
@@ -133,7 +133,7 @@ Report a vulnerability privately, as the [security policy][security] describes.
 
 Never report one in a public issue or pull request.
 
-[security]: https://github.com/figentra/stackra/security/policy
+[security]: https://github.com/stackra-inc/stackra/security/policy
 
 ## Licence
 

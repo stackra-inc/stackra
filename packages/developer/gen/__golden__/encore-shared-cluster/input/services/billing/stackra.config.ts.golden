@@ -4,6 +4,6 @@ import { defineService } from "@stackra/contracts";
 // it instead of declaring it again (STA-2935).
 export default defineService({
   encore: {
-    cluster: { name: "academorix", declared: "elsewhere" },
+    cluster: { name: "acme", declared: "elsewhere" },
   },
 });

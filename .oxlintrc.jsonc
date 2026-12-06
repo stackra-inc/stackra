@@ -35,6 +35,9 @@
     "tools/scaffold/templates/**",
     // lint fixtures are banned imports on purpose; their test lints them with the preset directly
     "**/__tests__/fixtures/**",
+    // Semgrep rule fixtures hold the insecure code their rules must find (eval, Math.random tokens); `semgrep --test`
+    // reads them, nothing imports them (tools/security/README.md)
+    "tools/security/semgrep/__tests__/__fixtures__/**",
     // installed skills are upstream content
     ".agents/skills/**",
     // fenced upstream Encore skills, read only by compiler-engineer (ADR 0258)
@@ -42,7 +45,11 @@
     ".claude/skills/**",
     // a copy of .agents/hooks linked by `stackra agents sync`; the source is linted (rule-gap N-1)
     ".claude/hooks/**",
-    // private owner-only notes submodule (STA-178); never part of this repo's checks
+    // a local notes checkout left where the old submodule was (git-ignored since STA-2918); never checked
     ".notes/**",
+    // benchmark baselines hold other frameworks' own idiomatic starting apps (NestJS decorators and the like) and the
+    // scripted solutions written over them; Stackra's kind, decorator and file rules do not apply to that code
+    "benchmarks/baselines/*/starting-app/**",
+    "benchmarks/baselines/*/solutions/**",
   ],
 }

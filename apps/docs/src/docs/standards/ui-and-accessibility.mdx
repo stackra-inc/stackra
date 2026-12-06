@@ -47,15 +47,16 @@ Accessibility is checked with evidence, not by score. Automated tools (axe, Ligh
 2. Inspect the accessibility tree for names, roles, states, landmarks and heading structure; walk the flow with the keyboard and, where possible, a screen reader.
 3. Fix the source, then re-run the same audit and the same manual pass.
 
-The docs app wires this as its `a11y` task on the built pages ([App standards](/standards/apps)); each web app does the same when its first screen lands. Layout, direction and theme correctness is proved by the [end-to-end matrix](/standards/testing#end-to-end-matrix), not by unit tests.
+The automated half runs in CI. The playground suite checks every `@stackra/ui` route, and the docs app's `test:e2e` suite checks its built pages ([Accessibility check](/runbooks/ci#accessibility-check)). Each web app adds the same suite when its first screen lands. Layout, direction and theme correctness is proved by the [end-to-end matrix](/standards/testing#end-to-end-matrix), not by unit tests.
 
 ## What enforces this
 
-| Rule                                                              | Check                                                                      | Status |
-| ----------------------------------------------------------------- | -------------------------------------------------------------------------- | ------ |
-| `jsx-a11y` lint rules on web packages                             | oxlint `react` preset                                                      | Yes    |
-| Docs pages pass an accessibility audit                            | `a11y` task in `apps/docs`                                                 | Yes    |
-| Hard-coded colour or spacing literal in a screen                  | review; a token-literal lint rule is planned                               | No     |
-| Contrast pairs generated from tokens and held to AA               | planned: contrast check generated from the token set                       | No     |
-| Keyboard, screen-reader and reduced-motion walkthrough per screen | planned: part of each web app's e2e and `a11y` tasks once it ships screens | No     |
-| Physical-direction classes and unmirrored icons                   | planned: see [Internationalisation and RTL](/standards/i18n-rtl)           | No     |
+| Rule                                                              | Check                                                                      | Status   |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------- | -------- |
+| `jsx-a11y` lint rules on web packages                             | oxlint `react` preset                                                      | Yes      |
+| Docs pages pass an accessibility audit                            | `test:e2e` in `apps/docs` (axe, serious and critical), `a11y-docs.yml`     | Advisory |
+| `@stackra/ui` components pass axe in light, dark, LTR and RTL     | playground `test:e2e` (axe, every finding), `a11y-playground.yml`          | Advisory |
+| Hard-coded colour or spacing literal in a screen                  | review; a token-literal lint rule is planned                               | No       |
+| Contrast pairs generated from tokens and held to AA               | planned: contrast check generated from the token set                       | No       |
+| Keyboard, screen-reader and reduced-motion walkthrough per screen | planned: part of each web app's e2e and `a11y` tasks once it ships screens | No       |
+| Physical-direction classes and unmirrored icons                   | planned: see [Internationalisation and RTL](/standards/i18n-rtl)           | No       |

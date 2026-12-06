@@ -7,7 +7,7 @@ Stackra file contract:
 Purpose: the agent notes of @figentra/docs: the docs layout, its checks, the system map and the personal data it holds.
 Boundary: this member only; the project rules are in the root AGENTS.md.
 Runtime: none
-Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0452; root AGENTS.md; stackra-177; STA-1373; STA-1575.
+Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0452; root AGENTS.md; stackra-177; STA-1373; STA-1575; STA-2847; STA-3392.
 -->
 
 Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, React Router prerenders it, and the
@@ -23,9 +23,13 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   proof, ADR 0536); everything else is the static site. Its tests sit in `worker/__tests__/`.
 - `src/docs/customers/` is the buyer-facing tab: plain, accurate, no invented promise. A term the owner has not
   decided (support levels, EOL dates, how to buy) stays a marked placeholder (`Owner to supply (STA-n)`).
-  `customers/packages.mdx` is a snapshot of every package's `package.json` (`stackra.summary`, `exports`): update its
-  row when a package is added, renamed or gains an entry. `/licensing` redirects to `customers/install` (the registry
-  points `npm login` there).
+  `customers/packages.mdx` is generated from every published package's `package.json` (`stackra.summary`,
+  `exports`, `bin`) by `scripts/package-index/write-package-index.ts`: never edit it; after adding, renaming or
+  changing a package run `node apps/docs/scripts/package-index/write-package-index.ts` and commit the page (the docs
+  test fails while it is stale). The customer pages and `runbooks/release.mdx` never name the current version, a
+  dated status or the old `github.com/figentra/stackra` path; they say how to read the version from the registry
+  (`scripts/customer-pages/check-release-facts.ts`, run by the docs test, names a line that does). `/licensing`
+  redirects to `customers/install` (the registry points `npm login` there).
 - Never write the site, `llms.txt` or the API reference: gen writes them into `.stackra/site/`, which is never edited
   or committed. Moved paths go in `redirects` of `src/config/docs.config.ts`.
 - A new page is an `.mdx` under `src/docs/` plus an entry in a group of `src/config/docs.config.ts`; a new ADR needs no
@@ -55,6 +59,16 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
 - Read the graph only through `@stackra/gen`'s exported types (`SystemGraph`, `GraphNode`, `GraphFlow`, `GraphEdge`).
 - Tests sit in `scripts/system-map/__tests__/`. The console renderer is later work (OS console).
 
+## Customer package index and release facts (`scripts/package-index/`, `scripts/customer-pages/`)
+
+- `render-package-index.ts` (pure) renders the page; `write-package-index.ts` (node) collects the published packages
+  (`"private": false`), writes `src/docs/customers/packages.mdx` and, with `--check`, exits 1 when it is stale. Tables
+  are padded as oxfmt pads them, so the written page passes `format:check` unchanged.
+- `stale-release-claims.ts` (pure) and `check-release-facts.ts` (node) refuse stale release phrases on the customer
+  pages and the release runbook. One declaration per file (ADR 0305): the records, paths and constants have their
+  own files. Tests sit in each folder's `__tests__/`; `turbo.jsonc` adds the packages' `package.json` files to the
+  `test` inputs.
+
 ## Architecture map (`scripts/architecture-map/`)
 
 - `stackra architecture-map` (a command of @stackra/cli) generates `architecture-map.yaml` (an archify architecture candidate) from the members'
@@ -65,6 +79,25 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   (`src/node/architecture-map/functions/__tests__/architecture-map.test.ts`, vitest, run by its `test` task).
 - The map draws; it never decides. A rule goes in validate, oxlint, turbo boundaries or gen, not in the generator.
 
+## Error-code reference (`scripts/error-codes/`)
+
+- `src/docs/customers/error-codes.mdx` lists every code gen, `stackra check` and Runway can print, one table row each
+  (code in backticks, cause, fix) under its tool's `## ` section (Gen, Check, Runway).
+  `scripts/error-codes/__tests__/error-codes.test.ts` reads the codes from the tools' source (`emitted-codes.ts`, the
+  TypeScript 6 compiler API) and fails when a code has no row, a row names a code no tool prints, a row lacks a cause
+  or a fix, or `customers/troubleshooting.mdx` names a code the reference does not list.
+- A new gen refusal, repository check rule, check phase rule, runway issue code or runway error class adds its row in
+  the same change. A code the extractor cannot follow to a literal fails the test: write it as a literal, or, for a
+  rule passed through from another tool, add it to `PASSED_THROUGH_RULES` and explain it on the page.
+
+## Accessibility suite (`e2e/`, `scripts/serve-site/`)
+
+- `e2e/__tests__/a11y.e2e.test.ts` runs axe (`@stackra/testing/e2e`) over a sample of English and Arabic pages in light
+  and dark, and checks `lang` and `dir` on `<html>` (STA-3392). Add a page kind to its `PAGES` list when you add one.
+- It reads the built site through `scripts/serve-site/serve-site.ts`, which answers paths as the Worker's assets layer
+  does (`resolve-site-path.ts`, tested in `scripts/serve-site/__tests__/`). `turbo run test:e2e --filter=@figentra/docs`
+  builds first; `a11y-docs.yml` runs it in CI (advisory, [CI runbook](src/docs/runbooks/ci.mdx)).
+
 ## Rules that fail the build
 
 - gen's refusals (`docs_source_misplaced`, `docs_page_unlisted`, `docs_page_missing`, `docs_asset_unreferenced`, …);
@@ -74,7 +107,7 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
 
 ## Tasks
 
-`pnpm dev`, `build`, `lint`, `format`, `test` (the `scripts/` tests: the system map and the task guides), `clean`.
+`pnpm dev`, `build`, `lint`, `format`, `test` (the `scripts/` tests: the system map and the task guides), `test:e2e` (the accessibility suite, after `build`), `clean`.
 
 ## PII
 

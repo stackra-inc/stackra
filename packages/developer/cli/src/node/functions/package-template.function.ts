@@ -55,11 +55,8 @@ export function packageTemplate(options: TemplateOptions): readonly TemplateFile
     license: framework ? "MIT" : "UNLICENSED",
     ...(framework && { author: metadata.author }),
     ...(framework && {
-      repository: {
-        type: "git",
-        url: "git+https://github.com/figentra/stackra.git",
-        directory: `packages/${category}/${name}`,
-      },
+      // ADR 0453 decision 11: the repository comes from `MEMBER_METADATA`, never a literal, so it cannot drift.
+      repository: metadata.repository,
     }),
     files: [
       "dist",

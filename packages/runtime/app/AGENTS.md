@@ -56,7 +56,10 @@ note).
   the drain and before `container.close()`; the bus, inbox and relay stop there. It passes the boot only that signal:
   the boot connects with its service's Encore database url (STA-1401), and the migrate and seed CLIs use
   `directDatabaseUrl()` of `@stackra/database/node` (ADR 0473), so nothing here reads `DATABASE_URL`.
-- Report each unexpected error once through the `ErrorReporter`; never report a refusal.
+- Report each unexpected error once through the `ErrorReporter`; never report a refusal. A server call's error answer
+  is `answerRefusal` / `answerFailure` only (ADR 0140, STA-2048): status from `Enum.meta(ErrorKind, kind).httpStatus`,
+  the envelope with the request's `correlationIdOf`, and the same id on the report; never a hand-written status or an
+  error message in a body.
 - The server drain is bounded by `HttpConfig.drainTimeoutSeconds` (ADR 0143 decision 3): at the deadline `drain()`
   reports one `DrainTimeoutError` (a count, never a call's data) and resolves, so `close()` still runs the shutdown
   hooks. Never wait on calls in flight without that deadline.
@@ -90,7 +93,9 @@ note).
 - The route session is loaded per request container on the Worker and never kept on a singleton: one visitor's session
   must never reach another request. `session` and `identity` are the only `RouteServices` members this package adds.
 - No parameter properties and no `#private` fields: apps typecheck this source under `erasableSyntaxOnly`.
-- `/readyz` runs the given `health` plus `container.getAll(HealthIndicator)`, resolved once after boot (`create-app.function.ts`); `answerProbe` owns the timeout and the body (a status per name, never a detail).
+- `/readyz` runs the given `health` plus `container.getAll(HealthIndicator)`, resolved once after boot (`create-app.function.ts`), through `readinessOf` (single-flight, cached for `READINESS_CACHE_MS`, each check capped at `HEALTH_TIMEOUT_MS`). The public body is a bare `ready` or `not_ready`: never put a dependency name or detail in it; the down names go to the `ErrorReporter` as `NotReadyError`, only when the down set changes (never once per round). The HTTP routes are gen's: the
+  probe owner's `api.ts` calls `app.probe("GET", path)` for `/healthz` and `/readyz` (STA-3274); keep both paths and
+  the status codes stable, since runway's verify polls `/readyz` and reads only the status.
 - Trace continuation is `createApp`'s: `run` wraps each call in `Tracer.continueTrace` when a tracer is bound, and
   `guard` fills the carrier only after every guard passed. Never read `traceparent` anywhere else in this package.
 

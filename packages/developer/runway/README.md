@@ -33,9 +33,9 @@ tool configs call so no port, origin or feed URL is typed outside a `runway.yaml
 | `.`         | `plannedExtensions(services, environment, members?)`, `createExtensionsScript(extensions)` | the approved Postgres extensions a server's services name, and the idempotent psql script the infra runs with the admin login before migrations, in `template1` and every database (ADR 0160 note of 2026-11-26) |
 | `.`         | `poolMaxOf(root, service, member, environment)`                                                                                                             | one instance's share of the service's `poolBudget`, handed over as `DATABASE_POOL_MAX` (ADR 0473)                                                                      |
 | `.`         | `previewDatabaseOf(root, branch)`, `previewSeedStep(database, product)`, `PreviewDatabaseBrancher`, `PreviewDatabaseSource`                                 | how a pull request's preview gets its database (seed pack or Neon branch), its seed command, and the branching port                                                    |
-| `.`         | `checkRegions(root)`, `regionsOf(root, environment)`                                                                                                        | region failures for `stackra validate`; an environment's resolved regions                                                                                              |
+| `.`         | `checkRegions(root)`, `regionsOf(root, environment)`, `resolveRegion(root, name)`, `REGION_PRESETS`                                                         | region failures for `stackra validate`; an environment's resolved regions; what one `region` name stands for (a `regions` key, a preset, or an AWS or GCP region id) |
 | `.`         | `environmentSizesOf(root, env)`, `TIER_SIZES`, `EnvironmentTier`, `CacheMode`, `EnvironmentSizes` | the sizes an environment runs at: its `tier` (production defaults to `launch`, the rest to `staging`; the finance tiers of 2026-11-06) with its own `shared.database`, `shared.cache` and `shared.network` keys over it. Encore Cloud applies them from its dashboard, so they are the desired values a drift report compares |
-| `.`         | `checkEnvironmentRegion(root)`, `deprecatedFields(root)`, `unusedCloudOptIns(root)`, `RegionKey` | a product's staging or production with no `region` (`me`, `eu`, `ksa`; ADR 0524), a ksa environment without `providers.gcp.project: true`, or a t4g or m6g cache class in `me` (me-central-1 lacks them); deprecated fields still set (`providers.aws.region`, `providers.aws.accounts`, an environment's `cloud`, the Mintlify blocks and destination) and an AWS account opt-in (`providers.aws.account: true`) no me or eu environment uses, which `validate` warns about |
+| `.`         | `checkEnvironmentRegion(root)`, `deprecatedFields(root)`, `unusedCloudOptIns(root)`, `RegionKey` | a product's staging or production with no `region`, a `region` that resolves to nothing, a Google Cloud environment with no project (`providers.gcp.projects`, or `providers.gcp.project: true`), or a t4g or m6g cache class in me-central-1 (it lacks them); deprecated fields still set (`providers.aws.region`, `providers.aws.accounts`, an environment's `cloud`, the Mintlify blocks and destination) and an AWS account opt-in (`providers.aws.account: true`) no AWS environment uses, which `validate` warns about; `RegionKey` is the named presets |
 | `.`         | `checkPorts(root, members)`, `PortIssue`                                                                                                                    | every duplicate effective dev port across the repository lanes, both owners                                                                                            |
 | `.`         | `RunwayCloud`                                                                                                                                               | `aws`, `gcp`: the cloud a region names                                                                                                                                 |
 | `.`         | `runwayJsonSchema(kind)`                                                                                                                                    | the zod schemas as JSON Schema, tested against the shipped canonical files                                                                                             |
@@ -549,7 +549,7 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 | `runway promote <sha> [--dry-run]`           | Dispatches every production caller that takes a `sha`, for a commit of origin/main; the record is `rollback to <sha>`                       | 0                        |
 | `runway rollback <sha> [--dry-run]`          | The same for an earlier commit; refuses the head of origin/main (ADR 0352)                                                                   | 0; 2 on the head         |
 | `runway status [env]`                        | What each GitHub environment runs, from GitHub's deployment records: commit, time, state                                                     | 0                        |
-| `runway validate`                            | Every runway file against its schema, the root's placement, its destinations and target blocks against the drivers (O8), a product's staging and production `region` and a ksa environment's GCP project (ADR 0524), service `requires`, a `config` block that sets a runtime-only field such as the running environment (STA-2844); deprecated fields and an unused AWS account opt-in warn | 0; 1 with each finding   |
+| `runway validate`                            | Every runway file against its schema, the root's placement, its destinations and target blocks against the drivers (O8), a product's staging and production `region` (any AWS or Google Cloud region id, a `regions` key or a preset), a region that resolves to nothing and a Google Cloud environment's project (ADR 0524, amended 2026-11-27), service `requires`, a `config` block that sets a runtime-only field such as the running environment (STA-2844); deprecated fields and an unused AWS account opt-in warn | 0; 1 with each finding   |
 | `runway show [--resolved] [--member <m>] [--diff]` | A runway file with each value's source; `--resolved` applies the defaults and the hosting preset, `--diff` compares the root with the defaults. Read-only, names only | 0; 1 on a refused file |
 | `runway drift [env]`                         | Each Cloudflare Worker's live settings against what runway.yaml renders (read-only, `CLOUDFLARE_API_TOKEN_READ`)                            | 0; 1 when a Worker drifted |
 | `runway secrets sync <env> [--dry-run]` (alias `runway env sync`) | The member secrets of `env`, and the names each member's manifest declares (STA-2104), from the job's environment (the sops scope `products/<project>/<env>` that `.github/actions/secrets-decrypt` decrypted, ADR 0525) into the runtimes; a real sync runs only in a CI job its GitHub OIDC token proves. `--from-env` is accepted and ignored (deprecated) | 0                        |
@@ -615,6 +615,25 @@ refused before anything ships. `verify` proves the version its record names; a v
 none, so for it (a rollback to an older record) the answers must be 2xx and Cloudflare's own deployment
 (`wrangler deployments status`) must show it at 100%. `WORKER_VERSION`, `WorkerVersionProof` and
 `servedVersionProblem` (`.`) are the names and the check, for another smoke to apply the same proof.
+
+A Worker deploy is never silent (STA-2860). The provider prints one line per phase to its `log` (standard error by
+default), each starting `runway: <member>:`: the build, each D1 migration, the upload, the version id, the 0% stage, each
+smoke attempt with its answer, each rollout step with its percentage, each hold with its length and end time, the
+rollback after a failed step and its result, and the lines of `verify` and `rollback`. Each command's own output
+(wrangler's, turbo's) streams to the same log line by line while it runs, prefixed `  | `. Every line, and the message of
+a failed command, has each secret value masked as `***`: the member's declared secrets, its smoke bearers and
+`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_API_TOKEN_READ`. `runProgram` streams only when given `onLine`
+(`CommandRunner`'s optional option), and hands the line over raw: the caller masks it.
+
+```text
+runway: registry: upload a version (wrangler versions upload)
+  | Uploaded stackra-registry (4.12 sec)
+runway: registry: version 0d9c…e1 uploaded
+runway: registry: stage 0d9c…e1 at 0% beside 7a41…02 at 100% for its smoke
+runway: registry: smoke https://npm.stackra.figentra.com/-/ping attempt 1/60: ok
+runway: registry: rollout step 1/3: 0d9c…e1 at 10%, 7a41…02 at 90%
+runway: registry: hold 10% for 5 min (until 2026-11-26T12:05:00.000Z)
+```
 
 ```yaml
 targets:

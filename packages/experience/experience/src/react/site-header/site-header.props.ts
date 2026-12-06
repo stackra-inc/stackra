@@ -14,7 +14,7 @@ import type { ReactNode } from "react";
  *
  * @example
  * <SiteHeader brand={<Wordmark />} links={links} docsSearch={{ label: "Search docs", href: "/docs" }}
- *   githubHref="https://github.com/figentra/stackra" />
+ *   githubHref="https://github.com/stackra-inc/stackra" />
  */
 export interface SiteHeaderProps {
   /** The wordmark or logo, a link home; the app's own element. */

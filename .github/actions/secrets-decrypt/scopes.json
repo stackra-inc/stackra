@@ -60,7 +60,7 @@
   },
   "products": {
     "$comment": "products/<product>/<env>[/<folder>]: dev and staging live in <product>, production in <product>-prod.",
-    "allowed": ["figentra", "agentic", "stackra"],
+    "allowed": ["figentra", "tanel", "stackra"],
     "environments": {
       "dev": { "suffix": "", "environment": "dev" },
       "staging": { "suffix": "", "environment": "staging" },

@@ -37,7 +37,7 @@ peers, each loaded only by the entry that needs it.
 | `verifyBearerToken`, `jwksKeySource`         | `.`         | Web Crypto JWT check (RS256, ES256) and an issuer's cached keys; Worker and API share |
 | `Contexts`                                   | `./react`   | the client contexts in graph order, with the locale and catalogues                    |
 | `registerContext`                            | `./react`   | a client package names the component of its context key                               |
-| `createApp`, `ServerApp`                     | `./server`  | `key`, `ready()`, `probe()`, `drain()`, `close()`, `handlers`; `/healthz`, `/readyz`  |
+| `createApp`, `ServerApp`                     | `./server`  | `key`, `ready()`, `probe()`, `drain()`, `close()`, `handlers`, `reporter`; `/healthz`, `/readyz` |
 | `providePlatformEnvironment`                 | `./server`  | the generated Encore `environment.ts` hands it Encore's report; it settles `STACKRA_ENVIRONMENT` through the one reader (STA-2844) |
 | `runningEnvironment`                         | `./server`  | the one reader's answer, with what the platform reported; a generated boot asks it before it seeds under `stackra dev` (V7) |
 | `Controller`                                 | `./server`  | `extends Controller({ path })`: a raw endpoint with `handle(request)`                 |
@@ -50,6 +50,7 @@ peers, each loaded only by the entry that needs it.
 | `nodeBodyStream`                             | `./server`  | a Node or Encore raw request's body as a web stream, with backpressure; `Readable.toWeb` crashes on Encore's `RawRequest` (STA-2794) |
 | `AppDrainingError`                           | `./server`  | the 503 refusal a draining server answers                                             |
 | `DrainTimeoutError`                          | `./server`  | reported (never thrown) when the drain deadline passes with calls still in flight     |
+| `answerRefusal`, `answerFailure`, `correlationIdOf` | `./server` | the error answers of every generated adapter (ADR 0140): a refusal's kind status and envelope; anything else reported once to `ErrorReporter` and answered 500 `internal`; one `correlationId` per request, on the envelope and the report |
 | `EdgeHeaderGuard`                            | `./server`  | the first server check: signed, fresh, unreplayed edge headers (ADR 0437)             |
 | `EdgeSignatureInvalidError`                  | `./server`  | the 401 refusal for a missing, wrong, stale or replayed edge signature                |
 | `MemoryEdgeSigningKeysDriver`                | `./server`  | the `memory` `EdgeSigningKeys` driver (tests, local runs)                             |
@@ -124,6 +125,18 @@ name fails boot), to each configuration by its key. A runway value for a runtime
 `STACKRA_ENVIRONMENT`, such as `actions.stores.environment`) fails boot, so runway can choose the action stores but
 never the environment that judges them (STA-2798).
 
+## Error answers (ADR 0140, STA-2048)
+
+Every generated HTTP adapter answers what a call throws instead of letting it reach Encore. A refusal answers its
+kind's status from `Enum.meta(ErrorKind, kind).httpStatus`, the one table (validation 400, unauthenticated 401,
+entitlement_required 402, forbidden 403, not_found 404, conflict 409, precondition_failed 412, rate_limited 429 with
+`Retry-After` and `RateLimit-*`, unavailable 503, internal 500), with its envelope. Anything else is reported once to
+`ServerApp.reporter` (the bound `ErrorReporter`, Sentry in production) and answered
+`500 { code: "internal", category: "internal", retryable: false, correlationId }`, never the message. Both carry the
+request's one `correlationId` (`correlationIdOf`: the edge's request id, else the `traceparent` trace id, else Encore's
+trace id, else a fresh `req_` id), and the report carries the same id (Sentry tag `correlation_id`), so a client's
+error names its report.
+
 ## Wiring sections
 
 `Wiring` is open for sections their package owns. This package reads two:
@@ -163,11 +176,25 @@ SIGINT close and exit 0, or report and exit 1 when shutdown fails.
 
 `GET /readyz` runs every `HealthIndicator` the container binds (the health drivers of `@stackra/database`,
 `cache`, `queue`, `realtime`, `filesystem` and `search`, and the infra packages' drivers) plus the `health` given to
-`createApp`, each capped at three seconds. It answers 200 when none is `down` and 503 otherwise, with each indicator's
-status by name, so the body says which dependency failed (`{ "database": "down", "cache": "up" }`); an indicator's
-detail is never in the body. A dependency marked `health.critical: false` in its package config reports `degraded`,
-which stays ready. A deploy check that reads `/readyz` (runway's `verify`) therefore fails a deploy whose critical
-dependency does not answer; pointing `verify` at it is runway's side, not this package's.
+`createApp`, each capped at three seconds. It answers 200 `{ "status": "ready" }` when none is `down`, and 503
+`{ "status": "not_ready" }` otherwise or once a drain starts. A dependency marked `health.critical: false` in its
+package config reports `degraded`, which stays ready.
+
+The route is public, so the body names no dependency. The checks run single-flight (requests that arrive during a
+round share it) and a finished round answers for `READINESS_CACHE_MS` (2 seconds), so a caller looping the route costs
+at most one round per window. When the set of down checks changes (ready to not ready, or another set) a `NotReadyError`
+goes to the `ErrorReporter`, naming the down indicators (never their detail); an unchanged failure is reported once: read the logs, not the body, to see which dependency failed. A deploy check
+that reads `/readyz` (runway's `verify`, which reads only the status code) fails a deploy whose critical dependency does
+not answer.
+
+`GET /healthz` is liveness: 200 `{ "status": "up" }` from boot until a drain starts, then 503
+`{ "status": "draining" }`.
+
+This package answers both routes (`ServerApp.probe`, `answerProbe`) but serves no HTTP itself. `@stackra/gen` writes
+the endpoints as raw, public routes that write `probe`'s status and JSON body with `Cache-Control: no-store`, outside
+`handlers.run` and the request guards, so a draining app still answers. Every standalone service serves its own; in a
+host app (several members in one existing app) the first member does, or the one the root runway's `probes.service`
+names (gen's README, "The probe routes"; ADR 0091, amendment of 2026-12-05).
 
 ### Request guards
 

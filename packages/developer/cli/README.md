@@ -25,7 +25,9 @@ and `yaml`.
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `stackra new <kind> <name>`                               | a v3 `package` (`--category`), `service` (`--area`) or `seed-pack`; `--scope`, `--over`                                                   |
 | `stackra new <tooling\|app:*> <name>`                     | a template kind from `tools/scaffold/templates` (`--description`, `--summary`, `--dry-run`)                                               |
+| `stackra new <module\|model\|migration\|action\|query> <name>` | a piece of a feature inside a service (`--module`, `--model`, `--fields`, `--prefix`, `--global`, `--table`, `--member`, `--dry-run`)     |
 | `stackra gen [--check] [--manifests]`                     | gen-core on the member or every workspace member: manifests first, then the rest; a warning prints and exits 0, a refusal exits 1         |
+| `stackra gen --adopt-existing-migrations`                 | once, when upgrading a 0.33 app: each service with no migration lock locks its own applied migrations (`grandfathered` when banned)       |
 | `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
 | `stackra dev --mobile <app> --os <c>`                     | a product mobile app from its template line, Release build on the iOS simulator (`--device`)                                              |
@@ -39,11 +41,11 @@ and `yaml`.
 | `stackra promote --to <e> [--from <e>] [--sha <sha>]`     | ship what `--from` (default staging) runs to `--to` through runway's providers; `--approved` behind an approval                           |
 | `stackra start`                                           | gen, then `vite preview` of an app's web build                                                                                            |
 | `stackra typecheck`                                       | gen, then `tsc --noEmit`                                                                                                                  |
-| `stackra test [--tier unit\|int\|e2e]`                    | gen, then vitest (unit, or integration through `.stackra/vitest.int.config.ts`), Playwright (web and desktop e2e) or Maestro (native e2e) |
+| `stackra test [--tier unit\|int\|contract\|e2e]`          | gen, then vitest (unit, or integration and contract through `.stackra/vitest.int.config.ts` and `.stackra/vitest.contract.config.ts`), Playwright (web and desktop e2e) or Maestro (native e2e) |
 | `stackra lint`                                            | `oxlint .`                                                                                                                                |
 | `stackra check [flags]`                                   | the quality gate: every check phase in order at the workspace root (see below)                                                            |
 | `stackra validate`                                        | `check --only config,structure,docs,catalogues`                                                                                      |
-| `stackra validate --repository`                           | the repository-shape gate of `pnpm validate`: repo checks, cycles, native deps, ratchets, map, Python, session settings                   |
+| `stackra validate --repository`                           | the repository-shape gate of `pnpm validate`: repo checks, cycles, native deps, ratchets, map, Python, session settings, test rules       |
 | `stackra verify`                                          | `check --with-tests`                                                                                                                      |
 | `stackra code:check` / `code:fix`                         | `check --only format,lint` (`code:fix` adds `--fix`)                                                                                      |
 | `stackra seed-pack <product>`                             | check `seed-pack:<product>` (`--check`) or seed one `--profile` without touching tenants                                                  |
@@ -55,7 +57,7 @@ and `yaml`.
 | `stackra ls [section]`                                    | the identities a committed `stackra.manifest.json` locks (actions, events, permissions…)                                                  |
 | `stackra mcp`                                             | the local developer MCP over stdio; its tools run these commands in-process                                                               |
 | `stackra mcp sync`                                        | render `.mcp.json` from `.mcp.yaml` (the template's `prepare`)                                                                            |
-| `stackra mcp exec --`                                     | start an MCP server with its secrets, decrypted by `sops exec-env` from the local secrets checkout, expanded by its own shell              |
+| `stackra mcp exec --env NAME --`                          | start an MCP server with the named secrets in its environment, decrypted by `sops exec-env`; never on its argv (STA-1617)                 |
 | `stackra agents sync`                                     | write the project's generated agent files (`.mcp.json`)                                                                                   |
 | `stackra agents check`                                    | fail when `.mcp.json` drifted from `.mcp.yaml`                                                                                            |
 | `stackra add <kind> <name>[@version]`                     | install a registry skill, agent, MCP server, plugin or package (see below)                                                                |
@@ -63,13 +65,14 @@ and `yaml`.
 | `stackra testbed <verb>`                                  | the shared test boxes: `run`, `status`, `unlock`, `ip`, `ssh`, `sync`, `scale`, `image` (below)                                           |
 | `stackra consumer-gate --core --checkout --product --out` | run a consumer product's services against a core tree: link or pack core, gen, typecheck, test; summaries under `--out` (below)           |
 | `stackra engine fetch`                                    | download and verify the pinned engine into the user cache, for offline work (below)                                                      |
-| `stackra doctor`                                          | fresh-machine checklist: toolchain, install, CLIs, agent sync, sops with its Google login; finds tools without `which` (Windows too)                                                 |
+| `stackra doctor`                                          | fresh-machine checklist: toolchain, install, CLIs, agent sync, sops and its Google login, Stackra scopes mapped; no `which` (Windows)     |
 | `stackra eas-preflight check\|record`                     | before a local EAS build: clean tree, deployed sha, free disk; `record` logs the build id                                                 |
 | `stackra structure [--write-docs]`                        | print or write the generated repository structure standards page                                                                          |
 | `stackra architecture-map [--check]`                      | write the docs architecture map (archify), or fail when it drifted                                                                        |
 | `stackra doc-standard`                                    | contract headers and TSDoc of every source file (ADR 0007)                                                                                |
 | `stackra catalogue-completeness`                          | every lang catalogue has English's keys and placeholders (ADR 0403)                                                                       |
 | `stackra cycles`                                          | fail on any workspace package cycle, printing its path                                                                                    |
+| `stackra contract [--base <ref>] [--oasdiff <path>]`      | fail on a breaking change to any member's HTTP contract since the merge base with `--base` (`origin/main`): `oasdiff breaking` on each manifest's OpenAPI projection |
 | `stackra app-native-deps`                                 | fail when an Expo app lacks a native library its dependency closure needs                                                                 |
 | `stackra duplicate-exports`                               | fail when one exported name is declared in two packages                                                                                   |
 | `stackra any-ratchet`                                     | fail when a package has more `no-explicit-any` disables than its baseline                                                                 |
@@ -88,18 +91,24 @@ moved aside). `leak` fails when an installed `@stackra/*` file resolves into the
 under the `@stackra/source` condition names a `./src/` file the tarball lacks; it is never allow-listed. It writes
 `summary-<product>@<pin>.json` and `.md` (with an environment record: core commit, product ref, mode, node, pnpm,
 both lockfile hashes, gen version, overlay hashes and a `reproduce` command) and a log per step. It reads the
-repository's `tools/consumer-gate/matrix.yaml` (products, a `ref` or a `pins` commit per service, services, overlays;
-a `kind: scaffold` entry is a reference app made from core's scaffold, not yet supported: exit 2) and `allow.yaml`
+repository's `tools/consumer-gate/matrix.yaml` (products, a `ref` or a `pins` commit per service and the `pinned` date,
+services, overlays; the summary flags a pin older than 14 days or undated as stale) and `allow.yaml`
 (excused failures: a `class` of `product`, `flaky`, `environment` or `known-core`, an STA issue and an expiry of at
 most 30 days each; a `security`, `tenant-isolation`, `data-integrity` or `leak` class, or none, is refused with exit
 2). `--matrix` and `--allow` override the paths. Services pinned to different commits are gated one pin at a time with
 `--services`. `--steps`, `--dry-run` and `--today` narrow or fake a run. Exit 0 green, 1 red, 2 setup or usage error.
-It never fetches: the caller clones the product at its pin.
+It never fetches: the caller clones the product at its pin; `--product <name> --pin` prints `<repo> <ref>` for that
+and runs nothing. A `kind: scaffold` entry (pack mode only) is an app made the way a user makes one: `--checkout` is the
+starter template at its pin, the core tree's own built CLI runs `stackra create <work> --starter <checkout> --tarballs
+<out>/tarballs` (files only), then `stackra new service <service> --area app --data`, and the matrix `fixture` folder
+is copied into that service; `scaffold/create` and `scaffold/service` are steps of the summary (a failed one skips the
+rest and is never allow-listed), and the repo-own steps run in the app itself. `.github/workflows/consumer-gate.yml`
+runs the scaffold on the version packages pull request, on a `consumer-gate` label, on pushes to main and by dispatch.
 
 `stackra testbed` (ADR 0484) replaces the Mac script `ci-box`; it starts `aws`, `ssh`, `rsync` and `gh` without a shell
-and never prints or passes a secret value. Defaults: AWS profile `academorix`, regions eu-west-1, eu-west-2 and
-eu-central-1 in that order (`STACKRA_TESTBED_REGIONS` or `--regions` to change), key
-`~/.ssh/academorix-ci.pem`, user `ubuntu`; override with `STACKRA_TESTBED_AWS_PROFILE`, `STACKRA_TESTBED_REGION`,
+and never prints or passes a secret value. Defaults: AWS profile `figentra`, regions eu-west-1, eu-west-2,
+eu-central-1 and us-east-1 in that order (`STACKRA_TESTBED_REGIONS` or `--regions` to change), key
+`~/.ssh/stackra-testbed.pem`, user `ubuntu`; override with `STACKRA_TESTBED_AWS_PROFILE`, `STACKRA_TESTBED_REGION`,
 `STACKRA_TESTBED_SSH_KEY` or `--profile`, `--region`, `--key`.
 
 - `run "<session> <what>" <dir> "<cmd>"` claims a free slot (heavy for `encore test`, `playwright`, `e2e`, `act `,
@@ -117,7 +126,18 @@ eu-central-1 in that order (`STACKRA_TESTBED_REGIONS` or `--regions` to change),
   from SSM `/imagebuilder/stackra-testbed/ami`.
 
 At the workspace root (a folder with `pnpm-workspace.yaml`), `dev`, `build`, `start`, `typecheck`, `test` and `lint`
-run `turbo run <task>` (`test:e2e` for `--tier e2e`); each member's script calls `stackra <task>` again.
+run `turbo run <task>` (`test:e2e` for `--tier e2e`, `test:contract` for `--tier contract`); each member's script calls
+`stackra <task>` again.
+
+`stackra contract` is the `oasdiff` check of the contract tier (ADR 0182 decision 4, STA-2837). For every workspace
+member that had a `stackra.manifest.json` at the merge base of `HEAD` and `--base` (`origin/main` by default; CI passes
+`HEAD~1`), it projects the manifest to OpenAPI (`openApiOf` of gen) at that commit and in the working tree, brings each
+mounted package's shapes in from that package's manifest on the same side, and runs `oasdiff breaking` (on PATH, pinned
+in `mise.toml` as `github:oasdiff/oasdiff`; `--oasdiff` names another binary). Each error-level break is a failed row
+named by the member folder (`POST /invoices: API path removed without deprecation [api-path-removed-without-deprecation]`);
+warnings never fail. A member removed since the base reads as every operation removed; a new one has no baseline. A
+break made on purpose is excused by an entry of `tools/contract/accepted-breaks.yaml` (`member`, `operation`, `id`,
+`issue`, `reason`, `added`, `expires` at most 30 days later); an expired entry excuses nothing.
 
 In a member or at the root, `stackra dev` first starts the dev compose of the root runway's `environments.dev.infra`
 (Valkey, SeaweedFS, Mailpit, ClamAV, otel-lgtm; Encore keeps its own Postgres): it writes `.stackra/dev/compose.yaml`
@@ -337,13 +357,46 @@ existing `runway.yaml` (ports and sizes are authored), and writes nothing under 
 `--data`'s example module are written on create only), so `src/modules/` and an authored root module are never touched.
 
 A service is complete on creation: `stackra new service demo --area app --summary "Demo."`, then `pnpm install`, then
-`stackra gen` and `stackra test` in the member, with no hand edit and no tool config written. It gets the root module
-`src/<name>.module.ts` and one `createTestingModule` test. `--data` adds the database test peers, `@stackra/testing`, an
+`stackra gen` and `stackra test` in the member, with no hand edit and no tool config written. It authors no root module
+(gen writes `#stackra/module`; an empty `src/<name>.module.ts` is refused as `empty_module`) and gets one
+`createTestingModule` test of the generated one. It pins `encore.dev` to the workspace's reference version (root
+`package.json` `stackra.engine`, else the deprecated `stackra.encore`, else the default catalog, else the CLI's own) and
+never declares `"sideEffects": false`,
+which lets Encore's bundler drop the generated Encore files' `import "./database"` (gen refuses it). `--data` adds the database test peers, `@stackra/testing`, an
 example module (`src/modules/notes/`: model, migration, a PGlite unit test, one `.int.test.ts`) and
 `"test:int": "stackra test --tier int"`; gen writes `.stackra/vitest.int.config.ts` for a member with an int test.
 `--repo <path>` names the workspace for every kind; a service written into a folder with no `pnpm-workspace.yaml` also
 writes a minimal workspace root (`package.json`, `pnpm-workspace.yaml` with the catalogs it names and `stackra` pinned to
 this CLI's version, and an `.npmrc` for the Stackra registry, no token). An existing root is never overwritten.
+
+## Feature pieces
+
+Inside a service, `stackra new` adds the pieces of a feature the way gen expects them, so the next `stackra gen` passes
+strict (STA-2855; ADR 0294, 0305, 0159):
+
+| Kind                                         | Writes                                                                                                                                                                                                                                 |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `module <key> [--model <name>]`              | `src/modules/<key>/` with its first model (the singular of the key, or `--model`), as `model` writes it.                                                                                                                              |
+| `model <name> --module <key> [--fields ...]` | the model (`HasPublicId` with a free prefix, `Timestamps`, the fields), its create migration (next number, nullability and a comment per column) with a PGlite test, its `CrudService`, its view schema and its Permissions (`read` at L0). |
+| `migration <add-...> --module <key> --fields`| the next migration, adding the fields as nullable columns (the expand step), its PGlite test, and the same fields on the model. A NOT NULL column, a drop or a rename is written by hand.                                           |
+| `action <verb>-<model> --module <key>`       | the action (`<model>.<verb>`, users and agents, `Idempotency.Optional`), its input and output schemas and a unit test; its permission is added to the model's Permissions at L2. `create`, `update` and `delete` are complete.        |
+| `query <verb>-<model> --module <key>`        | the query, its schemas and a unit test: `get` reads one row by public id, `list` and any other verb read one cursor page newest first.                                                                                                 |
+
+`--fields` is `name:type[?]`, comma-separated, with `string`, `text`, `int`, `bool`, `timestamp` and `uuid`; `?` makes
+the column nullable. In a service that runs `@stackra/tenancy` a new model is tenant-owned (`BelongsToTenant`,
+`t.belongsToTenant()`), or `Model.global` with `--global`. The prefix is kept clear of the shared registry and the
+service's own models (`--prefix` to pick one). Each kind declares the packages its files and gen's wiring import, with
+the spec the service already uses for `@stackra/*`, formats what it wrote with the workspace's oxfmt, and refuses before
+writing anything when a file it would create exists. The service is the nearest folder with a `stackra.config.ts` that
+calls `defineService`, or `--member <path>`.
+
+```bash
+stackra new module orders --fields title:string,notes:text?
+stackra new action create-order --module orders
+stackra new query list-orders --module orders
+stackra new migration add-due-at-to-orders --module orders --fields dueAt:timestamp?
+pnpm install && stackra gen && stackra test
+```
 
 ## Settings packs
 

@@ -18,19 +18,19 @@ import { CliUsageError } from "#node/errors/cli-usage.error";
 import { runMobileOnboard } from "#node/product/functions/run-mobile-onboard.function";
 
 const RUNWAY = `version: 3
-project: academorix
+project: acme
 product:
-  key: academorix
+  key: acme
 environments: {}
 mobile:
-  academorix:
+  acme:
     template: os/mobile@3
     identity:
-      name: { en: Academorix }
-      ios: { bundleId: app.academorix.mobile, team: figentra }
-      android: { package: app.academorix.mobile }
+      name: { en: Acme }
+      ios: { bundleId: app.acme.mobile, team: figentra }
+      android: { package: app.acme.mobile }
     capabilities: [push]
-    eas: { project: ref:expo.projectId, channel: production, owner: academorix }
+    eas: { project: ref:expo.projectId, channel: production, owner: acme }
 `;
 
 let folder = "";
@@ -58,16 +58,16 @@ describe("stackra mobile onboard", () => {
   it("plans the only app offline with the owner's steps and writes nothing", async () => {
     const result = await run({});
 
-    expect(result.app).toBe("academorix");
+    expect(result.app).toBe("acme");
     expect(result.ids).toMatchObject({
-      bundleId: "app.academorix.mobile",
-      packageName: "app.academorix.mobile",
+      bundleId: "app.acme.mobile",
+      packageName: "app.acme.mobile",
     });
     const state = Object.fromEntries(result.steps.map((step) => [step.key, step.state]));
     expect(state["identity"]).toBe("done");
     expect(state["eas-project"]).toBe("planned");
     expect(result.steps.find((step) => step.key === "eas-project")?.detail).toContain(
-      "would create academorix/academorix-academorix",
+      "would create acme/acme-acme",
     );
     expect(result.steps.some((step) => step.state === "manual")).toBe(true);
     expect(result.steps.flatMap((step) => step.manual ?? []).join("\n")).toContain(

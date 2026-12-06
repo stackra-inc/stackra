@@ -6,7 +6,8 @@
  *          container before the rejection, the generated boot gets the ready container and a
  *          signal that only `close` aborts (no url: the boot uses its Encore database's), SIGTERM closes and exits 0 (1 after reporting a failed
  *          shutdown), `guard` runs the contributed `RequestGuard`s by order and stops at the first refusal, and
- *          `/readyz` runs the given indicators and every bound `HealthIndicator`, failing with the down one named; with
+ *          `/readyz` runs the given indicators and every bound `HealthIndicator`, answering a bare `ready` or `not_ready` and
+ *          reporting the down one by name (`NotReadyError`, STA-3274); with
  *          a bound `Tracer`, each call runs in `continueTrace` with a carrier `guard` fills (once the guards pass) from
  *          the request's `traceparent` and edge request id; the drain stops waiting at its deadline
  *          (`HttpConfig.drainTimeoutSeconds`, 20 s by default or a host's override), reports one `DrainTimeoutError`
@@ -15,7 +16,8 @@
  *          answers anything but `dev` (a `test` run, a named deployment, a production platform that set no variable),
  *          before the generated boot runs and with the container shut down, even under a host override of
  *          `BearerConfig` that carries a free-string `environment = "dev"`; and they boot under `dev` (STA-2795,
- *          STA-2844).
+ *          STA-2844). The app carries the bound `ErrorReporter`, else the console reporter, for the adapters'
+ *          `answerFailure`.
  * Boundary: test only; boots real containers; `process.exit` is mocked and signals are emitted as events; the
  *           deadline tests fake only `setTimeout` and `clearTimeout`.
  * Runtime: node (vitest)
@@ -28,7 +30,7 @@ import type { Container, Wiring } from "@stackra/container";
 import { HealthIndicator, HealthStatus, Tracer } from "@stackra/contracts";
 import type { HealthReport, TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
 import { ConfigInvalidError } from "@stackra/config";
-import { isRefusal } from "@stackra/errors";
+import { isRefusal, MemoryErrorReporterDriver } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -36,10 +38,12 @@ import { vi } from "vitest";
 import { BearerConfig } from "#config/bearer.config";
 import { HttpConfig } from "#config/http.config";
 import { EdgeHeader } from "#contracts/enums/edge-header.enum";
+import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
 import { RequestGuard } from "#server/bases/request-guard.base";
 import { PLATFORM_ENVIRONMENT_HOST } from "#server/constants/platform-environment-host.constant";
 import { AppDrainingError } from "#server/errors/app-draining.error";
 import { DrainTimeoutError } from "#server/errors/drain-timeout.error";
+import { NotReadyError } from "#server/errors/not-ready.error";
 import { createApp } from "#server/functions/create-app.function";
 
 /** Records its shutdown. */
@@ -87,6 +91,25 @@ describe("createApp (server)", () => {
     await app.close();
   });
 
+  it("carries the bound ErrorReporter for the adapters, else the console reporter", async () => {
+    const fallback = await createApp(OrdersModule, { wiring });
+    expect(fallback.reporter).toBeInstanceOf(ConsoleErrorReporterDriver);
+    await fallback.close();
+    const bound = await createApp(OrdersModule, {
+      wiring: {
+        ...wiring,
+        drivers: [
+          {
+            port: ErrorReporter,
+            candidates: { memory: () => Promise.resolve(MemoryErrorReporterDriver) },
+          },
+        ],
+      },
+    });
+    expect(bound.reporter).toBeInstanceOf(MemoryErrorReporterDriver);
+    await bound.close();
+  });
+
   it("answers the health routes through probe, with the given indicators", async () => {
     class UpIndicator extends HealthIndicator {
       readonly name = "postgres";
@@ -97,14 +120,14 @@ describe("createApp (server)", () => {
     }
     const app = await createApp(OrdersModule, { wiring, health: [new UpIndicator()] });
     expect(await app.probe("GET", "/healthz")).toEqual({ status: 200, body: { status: "up" } });
-    expect(await app.probe("GET", "/readyz")).toEqual({ status: 200, body: { postgres: "up" } });
+    expect(await app.probe("GET", "/readyz")).toEqual({ status: 200, body: { status: "ready" } });
     await app.drain();
     expect((await app.probe("GET", "/healthz"))?.status).toBe(503);
     expect((await app.probe("GET", "/readyz"))?.status).toBe(503);
     await app.close();
   });
 
-  it("runs every bound HealthIndicator in /readyz and names the one that is down", async () => {
+  it("runs every bound HealthIndicator in /readyz and reports the down one by name, never in the body", async () => {
     class DatabaseIndicator extends HealthIndicator {
       readonly name = "database";
 
@@ -123,11 +146,29 @@ describe("createApp (server)", () => {
       ...wiring,
       bindings: [...(wiring.bindings ?? []), { module: "orders", provide: DatabaseIndicator }],
     };
-    const app = await createApp(OrdersModule, { wiring: bound, health: [new CacheIndicator()] });
+    const reported: unknown[] = [];
+    /** Keeps what the app reports: the down names reach the reporter, not the public body. */
+    class RecordingReporterDriver extends Driver(ErrorReporter) {
+      report(error: unknown): void {
+        reported.push(error);
+      }
+    }
+    const recorded: Wiring = {
+      ...bound,
+      drivers: [
+        {
+          port: ErrorReporter,
+          candidates: { memory: () => Promise.resolve(RecordingReporterDriver) },
+        },
+      ],
+    };
+    const app = await createApp(OrdersModule, { wiring: recorded, health: [new CacheIndicator()] });
     expect(await app.probe("GET", "/readyz")).toEqual({
       status: 503,
-      body: { cache: "up", database: "down" },
+      body: { status: "not_ready" },
     });
+    expect(reported).toEqual([expect.any(NotReadyError)]);
+    expect((reported[0] as NotReadyError).down).toEqual(["database"]);
     await app.close();
   });
 
@@ -304,11 +345,11 @@ describe("createApp (server)", () => {
 
   describe("drain deadline", () => {
     /** Keeps what the app reports. */
-    class MemoryErrorReporterDriver extends Driver(ErrorReporter) {
+    class RecordingErrorReporterDriver extends Driver(ErrorReporter) {
       static readonly errors: unknown[] = [];
 
       report(error: unknown): void {
-        MemoryErrorReporterDriver.errors.push(error);
+        RecordingErrorReporterDriver.errors.push(error);
       }
     }
 
@@ -322,14 +363,14 @@ describe("createApp (server)", () => {
       drivers: [
         {
           port: ErrorReporter,
-          candidates: { memory: () => Promise.resolve(MemoryErrorReporterDriver) },
+          candidates: { memory: () => Promise.resolve(RecordingErrorReporterDriver) },
         },
       ],
     };
 
     afterEach(() => {
       vi.useRealTimers();
-      MemoryErrorReporterDriver.errors.length = 0;
+      RecordingErrorReporterDriver.errors.length = 0;
     });
 
     it("stops waiting at 20 s by default, reports the calls still running and resolves", async () => {
@@ -341,12 +382,12 @@ describe("createApp (server)", () => {
       const draining = app.drain().then(() => (drained = true));
       await vi.advanceTimersByTimeAsync(19_999);
       expect(drained).toBe(false);
-      expect(MemoryErrorReporterDriver.errors).toEqual([]);
+      expect(RecordingErrorReporterDriver.errors).toEqual([]);
       await vi.advanceTimersByTimeAsync(1);
       await draining;
       expect(drained).toBe(true);
-      expect(MemoryErrorReporterDriver.errors).toHaveLength(1);
-      const [error] = MemoryErrorReporterDriver.errors;
+      expect(RecordingErrorReporterDriver.errors).toHaveLength(1);
+      const [error] = RecordingErrorReporterDriver.errors;
       expect(error).toBeInstanceOf(DrainTimeoutError);
       expect(error).toMatchObject({ pending: 2, timeoutSeconds: 20 });
       await app.close();
@@ -368,7 +409,7 @@ describe("createApp (server)", () => {
       expect(drained).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
       await draining;
-      expect(MemoryErrorReporterDriver.errors).toEqual([
+      expect(RecordingErrorReporterDriver.errors).toEqual([
         expect.objectContaining({ pending: 1, timeoutSeconds: 2 }),
       ]);
       await app.close();
@@ -383,7 +424,7 @@ describe("createApp (server)", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
       expect(LedgerService.closed).toBe(1);
-      expect(MemoryErrorReporterDriver.errors).toEqual([expect.any(DrainTimeoutError)]);
+      expect(RecordingErrorReporterDriver.errors).toEqual([expect.any(DrainTimeoutError)]);
     });
 
     it("reports nothing and leaves no timer when the calls settle in time", async () => {
@@ -403,7 +444,7 @@ describe("createApp (server)", () => {
       await slow;
       await draining;
       expect(vi.getTimerCount()).toBe(0);
-      expect(MemoryErrorReporterDriver.errors).toEqual([]);
+      expect(RecordingErrorReporterDriver.errors).toEqual([]);
       await app.close();
     });
   });

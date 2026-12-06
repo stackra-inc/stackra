@@ -9,5 +9,15 @@
     // `stackra lint` runs the built CLI (packages/developer/cli/dist), so unlike the root lint this one waits for it;
     // it also builds the docs site into .stackra/site, so it runs after `build` and the two never write it at once.
     "lint": { "dependsOn": ["@stackra/cli#build", "build"] },
+    // The package-index drift test reads every packages/<category>/<name>/package.json (STA-2847), so a changed
+    // package.json must miss the cache and re-run it.
+    "test": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/*/package.json"] },
+    // The accessibility suite (playwright.config.ts, STA-3392) reads the prerendered site, so it waits for this member's
+    // `build`, which builds its workspace dependencies first (@stackra/testing's `./e2e` entry among them). This replaces
+    // the root's gen dependencies: the build runs gen itself. Never cached, as the root task says.
+    "test:e2e": { "dependsOn": ["build"] },
+    // The site `stackra build` prerenders, so a cache hit of `build` restores it for test:e2e (the root's dist/ and
+    // build/ outputs name nothing here: the site is under .stackra/site/build).
+    "build": { "outputs": [".stackra/site/build/**"] },
   },
 }

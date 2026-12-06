@@ -77,7 +77,6 @@ Where things live (path: what it holds, tier tag):
 - `workers/<name>`: `@figentra/worker-<name>` — Cloudflare Worker members (`static`: `stackra-static`, static.stackra.figentra.com), `wrangler.jsonc`, ADR 0284 (`tier:app`)
 - `tools/scripts`: repo helpers (Linear, bots, runway); the checks and `pnpm new` are `stackra` commands, templates in `tools/scaffold`
 - `.agents/hooks`, `.claude/settings.json`, `opencode.jsonc`: agent hooks and config
-- `.notes`: private owner-only submodule (`git submodule update --init .notes`); CI and agents never need it; never reference its contents from public docs
 
 Rules every member follows (`pnpm validate` enforces them):
 
@@ -124,7 +123,7 @@ workstation.
 ## GitHub identity: agents are stackra-bot
 
 Owner decision 2026-11-04 (STA-2105): agents act on GitHub only as the `stackra-bot` App. Raw `gh` and a plain
-`git push` run as the owner's login `figentra-usr`, so they mean the owner; an agent never runs them, in any
+`git push` run as the owner's own login, so they mean the owner; an agent never runs them, in any
 repository or directory.
 
 - In this repository: `pnpm bot:gh -- …`, `pnpm bot:git -- push origin HEAD`, `pnpm pr:merge <n>`.

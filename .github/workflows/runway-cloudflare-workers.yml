@@ -109,7 +109,7 @@ jobs:
           ref: ${{ inputs.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+          submodules: false # core has no submodules; stackra validate refuses an undeclared one (STA-2918)
 
       # Every deploy is of a commit on main (ADR 0170 decision 6): a tag or an explicit SHA can name any commit, so
       # the check runs before anything is built or any credential is read. The SHA is the release's identity. The
@@ -138,7 +138,7 @@ jobs:
       # A product's install reads @figentra/* from the Stackra registry, which answers 401 without a read token.
       - name: Registry token (sops)
         if: inputs.product
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/build/registry
@@ -166,7 +166,7 @@ jobs:
       # TURBO_REMOTE_CACHE_SIGNATURE_KEY from the sops scope ci/build/turbo (ADR 0525). The turbo-cache member's
       # TURBO_CACHE_TOKEN secret and smoke bearer read this TURBO_TOKEN.
       - name: Turborepo remote cache (sops)
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/build/turbo
@@ -187,7 +187,7 @@ jobs:
 
       # Only CLOUDFLARE_API_TOKEN from the scope, so no other value of it enters the job.
       - name: Cloudflare token (sops)
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ${{ inputs.scope }}
@@ -195,7 +195,7 @@ jobs:
 
       - name: Member secret (sops)
         if: inputs.secret-scope != ''
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ${{ inputs.secret-scope }}
@@ -204,7 +204,7 @@ jobs:
       # The names stay literal so `runway env check` sees them (STA-2133).
       - name: Bot App (sops)
         if: inputs.bot-app
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ${{ inputs.scope }}/release

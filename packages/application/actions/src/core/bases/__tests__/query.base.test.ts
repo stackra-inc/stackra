@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: unit and type tests of `Query`: the called form records the `query` kind with `tool` on by default, keeps
- *          constructor dependencies, takes a cache profile and a `GET` override, and refuses a non-GET endpoint, a bad
+ *          constructor dependencies, takes a cache profile and a `GET` or body-read `POST` override (STA-2942), and refuses an
+ *          endpoint on another method, a bad
  *          cache duration, a `per` outside `CacheScope` or a non-class in `invalidateOn`; records a replica and refuses a malformed one; records `reads` and refuses a value
- *          other than primary or replica; records `analytics` (true or an AnalyticsEvent) and refuses another class; a bare
+ *          other than primary or replica; records `maxLag` as a canonical duration and refuses another value; records `analytics` (true or an AnalyticsEvent) and refuses another class; a bare
  *          `extends Query` fails to compile.
  * Boundary: test only; the options are the template's KPI and storefront queries.
  * Runtime: node (vitest)
@@ -83,10 +84,19 @@ describe("Query", () => {
     expect(await query.handle({ productId: "prd_1" })).toEqual({ title: "Kettle" });
   });
 
-  it("refuses a non-GET endpoint, a bad cache and an explicit tool without an agent", () => {
+  it("refuses an endpoint on neither GET nor POST, a bad cache and an explicit tool without an agent", () => {
     expect(() =>
-      Query({ ...base, endpoint: { method: HttpMethod.Post, path: "/orders" } }),
-    ).toThrow(/read with GET/);
+      Query({ ...base, endpoint: { method: HttpMethod.Delete, path: "/orders" } }),
+    ).toThrow(/read with GET, or POST for a body read/);
+    // A body read (a preview or a quote, STA-2942) keeps its POST route and stays a query.
+    const preview = Query({
+      ...base,
+      endpoint: { method: HttpMethod.Post, path: "/orders/preview" },
+    });
+    expect(kindOf(preview)).toMatchObject({ kind: "query" });
+    expect(kindOf(preview)?.options).toMatchObject({
+      endpoint: { method: "POST", path: "/orders/preview" },
+    });
     expect(() => Query({ ...base, cache: { ttl: "a while" } })).toThrow(RangeError);
     expect(() =>
       Query({
@@ -115,6 +125,18 @@ describe("Query", () => {
     expect(() => replicated({ ...replica, window: "a month" })).toThrow(RangeError);
     expect(() => replicated({ ...replica, limit: 0 })).toThrow(RangeError);
     expect(() => replicated({ ...replica, scope: "legal_entity_id" })).toThrow(TypeError);
+  });
+
+  it("records maxLag as a canonical duration and refuses one that is not a duration (STA-1464)", () => {
+    expect(kindOf(Query({ ...base, reads: "replica", maxLag: "2s" }))?.options).toMatchObject({
+      reads: "replica",
+      maxLag: "PT2S",
+    });
+    expect(kindOf(Query({ ...base, maxLag: "PT0.5S" }))?.options).toMatchObject({
+      maxLag: "PT0.5S",
+    });
+    expect(kindOf(Query(base))?.options).not.toHaveProperty("maxLag");
+    expect(() => Query({ ...base, reads: "replica", maxLag: "soon" })).toThrow(/maxLag/);
   });
 
   it("records reads and refuses another value (STA-1504)", () => {

@@ -84,6 +84,27 @@ Nothing in `pnpm verify` reads a vault, a `.env` or a token. If a step seems to 
   </Step>
 </Steps>
 
+## Accessibility check
+
+Two workflows run the axe suites (launch E3, STA-3392). Both run on free GitHub-hosted Linux runners (the `workflow-triggers` rule), on pull requests that touch what they render, nightly on `main` and by hand from Actions.
+
+| Check                        | Workflow              | Runs                                                                                                                                                                                                                         | Fails on                                                                                                              |
+| ---------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `Accessibility (playground)` | `a11y-playground.yml` | `turbo run test:e2e --filter=@figentra/playground`: every `@stackra/ui` route in light, dark, `en` and `ar`, plus each component suite ([ADR-0302](/adr/0302-stackra-design-system-tokens-ui-and-the-playground) decision 5) | any axe violation or incomplete check (WCAG 2.0 to 2.2, A and AA, best practices), or a failed behaviour or RTL check |
+| `Accessibility (docs)`       | `a11y-docs.yml`       | `turbo run test:e2e --filter=@figentra/docs`: builds the site, then a sample of English and Arabic pages in light and dark                                                                                                   | a serious or critical axe violation, a console error, or an Arabic page without `dir="rtl"`                           |
+
+Run them locally the same way: `pnpm exec turbo run test:e2e --filter=@figentra/docs` (or `--filter=@figentra/playground`, which needs the Uniwind Pro licence token). A docs run attaches its minor and moderate findings to `playwright-report/results.json`; that file is the baseline to burn down. A serious or critical finding whose fix is too big for the pull request that found it goes into `BASELINE` in `apps/docs/e2e/__tests__/a11y.e2e.test.ts`, with its rule, page, reason and issue; it is attached to the report as `axe-baseline.json` instead of failing, and an entry that no longer occurs fails its page until it is removed. Contrast and naming findings are fixed in the shared site shell (`packages/developer/gen/src/core/templates/docs-site/`), never baselined.
+
+**Advisory today.** Neither check is in `.github/rulesets/main.json`, and neither runs in the merge queue. A red run blocks nothing; it is a finding with an owner. The playground check spends no Uniwind Pro download on a pull request: on a cache miss it skips with a notice, and the nightly run covers it.
+
+**Path to required.** Each check becomes required on its own, docs first:
+
+1. **Green streak.** Ten nightly runs in a row on `main` pass, with no test skipped or marked `fixme` to get there.
+2. **Clean baseline (docs).** `BASELINE` in the docs suite is empty, and the minor and moderate findings in the docs report are fixed. The suite then fails on every impact: replace `toHaveNoViolations` with an empty-violations assertion, as the playground suite already does.
+3. **Always report.** A required check that a paths filter skips never reports, and the pull request waits forever. In the same pull request that makes it required, drop the `paths` filter and add `merge_group`, or move the job into `ci.yml` beside the `Quality Gate`.
+4. **Licence (playground only).** Require the playground check only once a Uniwind Pro cache miss costs no quota (the `figentra/ci-cache` seed that ci.yml's Mobile apps job uses). Until then a used-up quota would block merges.
+5. **Owner applies it.** The owner adds the check name to `required_status_checks` in `.github/rulesets/main.json` and applies the ruleset. An agent never changes the ruleset.
+
 ## A check that cannot run is a failure
 
 A step that is skipped because its tool is missing, its secret is absent or its input is empty must **fail** in CI, never pass. A local run may report a skip, with the reason; the CI run may not. Do not resolve a red gate by weakening it. Fix the thing the failure names, or change the gate through its own record (an ADR or the standard that created it), never in the same commit as the code that was failing it.
@@ -121,13 +142,15 @@ Use this only when the host cannot run workflows at all (billing lock, outage, s
 
 ## Enforcement status
 
-| Rule                                   | Check                                                                      | State                                                |
-| -------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pnpm verify` is the single gate       | `ci.yml` `Quality Gate`                                                    | Live                                                 |
-| Merge queue gates every merge          | `ci.yml` `merge_group`; `merge_queue` rule in `.github/rulesets/main.json` | Applied by the owner after STA-233 and STA-302 merge |
-| Hooks are advisory                     | `lefthook.yml` (check-only, no auto-fix)                                   | Live                                                 |
-| Conventional commits                   | commitlint in `commit-msg`; CI range check                                 | Live                                                 |
-| Secrets scan                           | gitleaks in `pre-commit`, `pnpm secrets:scan`                              | Live                                                 |
-| Actions pinned by SHA, least privilege | Done by hand in every workflow; workflow lint (zizmor) and a pin test      | Pins live, lint not built                            |
+| Rule                                       | Check                                                                      | State                                                               |
+| ------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `pnpm verify` is the single gate           | `ci.yml` `Quality Gate`                                                    | Live                                                                |
+| Merge queue gates every merge              | `ci.yml` `merge_group`; `merge_queue` rule in `.github/rulesets/main.json` | Applied by the owner after STA-233 and STA-302 merge                |
+| Hooks are advisory                         | `lefthook.yml` (check-only, no auto-fix)                                   | Live                                                                |
+| Conventional commits                       | commitlint in `commit-msg`; CI range check                                 | Live                                                                |
+| Secrets scan                               | gitleaks in `pre-commit`, `pnpm secrets:scan`                              | Live                                                                |
+| Actions pinned by SHA, least privilege     | Done by hand in every workflow; workflow lint (zizmor) and a pin test      | Pins live, lint not built                                           |
+| Code and running-app security scans        | CodeQL default setup; `security-scan.yml` (Semgrep, nightly ZAP)           | Live, not required ([Security testing](/runbooks/security-testing)) |
+| Accessibility (axe) on the UI kit and docs | `a11y-playground.yml`, `a11y-docs.yml`                                     | Advisory, first run pending ([check](#accessibility-check))         |
 
 See also [Definition of done](/guides/definition-of-done), [Release](/runbooks/release) and [Testing](/standards/testing).

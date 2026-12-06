@@ -288,6 +288,8 @@ secrets:
     - CLOUDFLARE_API_TOKEN
     - CLOUDFLARE_API_TOKEN_READ
     - UNIWIND_AUTH_TOKEN
+    # The public-content guard's private deny list (ci-build, STA-2911): hashed terms, never in a public file.
+    - PUBLIC_CONTENT_PRIVATE_POLICY
     # From ci-build `/ci/turbo` (STA-1393, ADR 0512): ci.yml and release.yml export them for turbo;
     # deploy-turbo-cache.yml sets TURBO_TOKEN as the Worker's TURBO_CACHE_TOKEN.
     - TURBO_API

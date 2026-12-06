@@ -38,7 +38,7 @@
 - 7d0e16f: The layout rule reads the `@stackra/flow-preset` preset as the stackra template, so a repository that names the package
   (T142) keeps its root entries. The format rule keeps the preset package's `surfaces/opencode.jsonc` and
   `surfaces/settings.json`, which Flow reads by exact name.
-- 6186329: `stackra validate --repository` reads a preset folder in flow.config.json (`"preset": "./…"`) by the `preset.id` its
+- 6186329: `stackra validate --repository` reads a preset folder in Flow's configuration file (`"preset": "./…"`) by the `preset.id` its
   `preset.yml` declares, so a repository that names its preset by folder gets that template's layout check. A folder
   whose id is no template, or that has no `preset.yml`, is still refused as having no template.
 - 52d2593: `REVIEWED_ANONYMOUS_SURFACES` records Figentra Notify's marketing opt-out link (`preferences.opt_out.apply@1`) as
@@ -50,7 +50,7 @@
 
 ### Patch Changes
 
-- ba6eed7: `catalogEncoreVersion` now also reads pnpm's `catalogs.default` form of the default catalog, which is where fflow keeps its pin. Before this, `stackra encore:prepare` and the service check found no `encore.dev` version in such a repository. The top-level `catalog:` form still wins when a file has both.
+- ba6eed7: `catalogEncoreVersion` now also reads pnpm's `catalogs.default` form of the default catalog, which is where Flow keeps its pin. Before this, `stackra encore:prepare` and the service check found no `encore.dev` version in such a repository. The top-level `catalog:` form still wins when a file has both.
 
 ## 0.31.0
 
@@ -200,7 +200,7 @@ No changes in this release.
 
 ### Patch Changes
 
-- 31378e6: The layout check allows the agent surfaces `fflow sync` renders for every preset (`.mcp.yaml`,
+- 31378e6: The layout check allows the agent surfaces Flow's `sync` renders for every preset (`.mcp.yaml`,
   `opencode.jsonc`, `.opencode/`) in the neutral template too, so a neutral repository and a Stackra
   product on Flow 0.6.4 pass.
 
@@ -344,8 +344,8 @@ No changes in this release.
 
 ### Patch Changes
 
-- 0263e54: `MUST_STAY_JSON` accepts the root `flow.config.json`, the name Figentra Flow reads its configuration by since 0.2.2
-  (`fflow`), as well as the old `figentra-flow.config.json` (STA-1942).
+- 0263e54: `MUST_STAY_JSON` accepts the root configuration file Figentra Flow reads by its new name since 0.2.2,
+  as well as the old `figentra-flow.config.json` (STA-1942).
 
 ## 0.4.0
 

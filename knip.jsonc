@@ -349,9 +349,11 @@
       "ignoreDependencies": ["encore.dev"],
     },
     "apps/docs": {
-      // Pages are MDX; gen reads stackra.config.ts and src/config/docs.config.ts; scripts/ holds the system-map writer.
-      "entry": ["stackra.config.ts", "src/config/docs.config.ts", "scripts/**/*.ts"],
-      "project": ["src/**/*.ts", "scripts/**/*.ts"],
+      // Pages are MDX; gen reads stackra.config.ts and src/config/docs.config.ts; scripts/ holds the system-map writer
+      // and the local site server. e2e/ holds the accessibility suite, which knip's Playwright plugin also finds from
+      // playwright.config.ts (STA-3392).
+      "entry": ["stackra.config.ts", "src/config/docs.config.ts", "scripts/**/*.ts", "e2e/**/*.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "e2e/**/*.ts"],
       // The Fumadocs site gen writes into .stackra/site imports these, and `stackra build` runs react-router and
       // wrangler from them (cli resolve-tool); no authored file names them (ADR 0514, STA-2026).
       "ignoreDependencies": [
@@ -364,6 +366,15 @@
         "@tailwindcss/vite",
         "tailwindcss",
         "wrangler",
+        // The optional peer @stackra/testing's `./e2e` entry imports for `axe()`; the accessibility suite never names
+        // it, but without it `axe()` cannot load (STA-3392).
+        "@axe-core/playwright",
+        // The task guides' tests run on PGlite through `@stackra/database/testing` (`connectGuideDatabase`), which loads
+        // these three by name with `requireTestPeer("…")`, a string knip does not trace. An app declares them itself
+        // (the helper falls back to the app's own node_modules), so the guides' member does too (STA-2843).
+        "@electric-sql/pglite",
+        "@electric-sql/pglite-pgvector",
+        "@mikro-orm/pglite",
       ],
     },
   },
