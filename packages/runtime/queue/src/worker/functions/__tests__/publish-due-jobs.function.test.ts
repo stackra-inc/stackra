@@ -73,7 +73,8 @@ async function setup(count: number, values: Record<string, unknown> = {}) {
   const table = jobsTable();
   const broker = new RecordingBroker(table.log);
   const clock = new ManualClock();
-  const config = buildConfig(QueueConfig, { values });
+  // Runway values are partial (`sweepLimit` alone), read by the schema, so they are not typed as the field is.
+  const config = buildConfig(QueueConfig, { values: values as never });
   const driver = new CloudflareQueuesQueueDriver(broker, table.database, clock, config);
   for (let index = 0; index < count; index += 1)
     await driver.push({

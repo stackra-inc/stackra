@@ -44,7 +44,9 @@ function setup(names: readonly string[], values: Record<string, unknown> = {}) {
   worker.sent.splice(0);
   for (const key of Object.keys(worker.bindings)) Reflect.deleteProperty(worker.bindings, key);
   for (const name of names) worker.bindings[name] = worker.producer(name);
-  return new CloudflareQueuesBrokerPublisherDriver(buildConfig(BrokerConfig, { values }));
+  return new CloudflareQueuesBrokerPublisherDriver(
+    buildConfig(BrokerConfig, { values: values as never }),
+  );
 }
 
 describe(CloudflareQueuesBrokerPublisherDriver, () => {

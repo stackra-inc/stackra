@@ -150,7 +150,8 @@ describe.skipIf(HOST === undefined)("cloudflare_queues rows on Postgres", () => 
       broker,
       postgres.database,
       clock,
-      buildConfig(QueueConfig, { values: { cloudflareQueues: { commitGrace: "30s" } } }),
+      // A runway value is text ("30s"), read into a Duration by the schema, so it is not typed as the field is.
+      buildConfig(QueueConfig, { values: { cloudflareQueues: { commitGrace: "30s" } } as never }),
     );
   }, 120_000);
 

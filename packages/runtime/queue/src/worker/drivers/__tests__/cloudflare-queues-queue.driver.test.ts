@@ -70,7 +70,8 @@ function setup(values: Record<string, unknown> = {}) {
     broker,
     table.database,
     clock,
-    buildConfig(QueueConfig, { values }),
+    // Runway values are partial text (`"20s"`), read by the schema, so they are not typed as the fields are.
+    buildConfig(QueueConfig, { values: values as never }),
   );
   return { ...table, broker, clock, driver };
 }
