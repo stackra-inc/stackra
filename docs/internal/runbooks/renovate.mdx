@@ -7,7 +7,7 @@ icon: "refresh-cw"
 <Note>
   Status: target. There is no `renovate.json` in the repo and the Renovate app is not installed.
   Versions today are bumped by hand in `pnpm-workspace.yaml` catalogs. The policy itself is in
-  [Dependencies](/standards/dependencies).
+  [Dependencies](https://docs.stackra.figentra.com/standards/dependencies).
 </Note>
 
 ## What the config decides
@@ -37,15 +37,15 @@ No token, `hostRules` entry or registry credential belongs in the config. Privat
     `pnpm dlx --package renovate@<pinned version> renovate-config-validator --strict renovate.json`. Pin the version in a catalog.
   </Step>
   <Step title="Require the verify check on its pull requests">
-    Renovate pull requests run [CI](/runbooks/ci) like any other. `pnpm validate` rejects a literal version in a member, so a bad update to a member fails loudly.
+    Renovate pull requests run [CI](ci.mdx) like any other. `pnpm validate` rejects a literal version in a member, so a bad update to a member fails loudly.
   </Step>
 </Steps>
 
 ## Reviewing a Renovate pull request
 
 1. Read the changelog link in the body, not only the version number.
-2. Check the licence did not change against the allow-list in [Dependencies](/standards/dependencies).
-3. For toolchain bumps (Node, pnpm, Expo SDK, TypeScript) follow [Upgrade](/runbooks/upgrade) instead of merging blind.
+2. Check the licence did not change against the allow-list in [Dependencies](https://docs.stackra.figentra.com/standards/dependencies).
+3. For toolchain bumps (Node, pnpm, Expo SDK, TypeScript) follow [Upgrade](upgrade.mdx) instead of merging blind.
 4. Merge only on a green `verify`. A security pull request is merged first, then investigated if it fails; the advisory is the cost of waiting.
 
 ## Checks that back this page
@@ -56,4 +56,4 @@ No token, `hostRules` entry or registry credential belongs in the config. Privat
 | Config valid              | `renovate-config-validator` | Not built |
 | Actions pinned by SHA     | Workflow lint in CI         | Not built |
 
-See also [Dependencies](/standards/dependencies) and [CI](/runbooks/ci).
+See also [Dependencies](https://docs.stackra.figentra.com/standards/dependencies) and [CI](ci.mdx).

@@ -6,7 +6,7 @@ icon: "bot"
 
 {/* The slug rules-that-dont-rot drops the apostrophe. cspell:ignore dont */}
 
-AI agents write, review and plan a large share of the work here. This section is the operating manual for that. The laws behind it live in [Delegation](/constitution/delegation) and [Secrets](/constitution/secrets). Nothing here is optional background reading: the hooks and rules described in these pages run in every session.
+AI agents write, review and plan a large share of the work here. This section is the operating manual for that. The laws behind it live in [Delegation](https://docs.stackra.figentra.com/constitution/delegation) and [Secrets](https://docs.stackra.figentra.com/constitution/secrets). Nothing here is optional background reading: the hooks and rules described in these pages run in every session.
 
 ## The working model
 
@@ -21,7 +21,8 @@ The main session coordinates. Subagents do the work.
   <Step title="Subagents execute, each with an explicit tier">
     Every task goes to a subagent, and the delegation names the model tier. An executor gets a brief
     that carries the goal, the files in scope, what has been ruled out and what done means. It does
-    not get the conversation. The brief template is in [Delegation](/constitution/delegation).
+    not get the conversation. The brief template is in
+    [Delegation](https://docs.stackra.figentra.com/constitution/delegation).
   </Step>
   <Step title="Gates decide, not the agent that did the work">
     An agent's report is evidence, not a verdict. Before acting on a report, check its claims in the
@@ -31,7 +32,8 @@ The main session coordinates. Subagents do the work.
   <Step title="The lead lands it">
     Executors never write to git. The lead (Claude) commits, pushes and merges through the merge
     gate (`pnpm pr:merge`); the owner merges the release pull request and approves every production
-    promotion and deploy ([0119](/adr/0119-merge-policy-and-release-authority)).
+    promotion and deploy
+    ([0119](https://docs.stackra.figentra.com/adr/0119-merge-policy-and-release-authority)).
   </Step>
 </Steps>
 
@@ -39,7 +41,7 @@ The main session coordinates. Subagents do the work.
   This is a standing preference of the maintainer, not a suggestion: all work is delegated to
   subagents with an explicit model tier, and the main session is kept for coordination. A long
   single conversation that does the work itself is the failure mode. See [Concurrent
-  sessions](/agents/concurrent-sessions) for how to keep sessions small.
+  sessions](concurrent-sessions.mdx) for how to keep sessions small.
 </Note>
 
 ### Caps and shape of a delegation
@@ -48,7 +50,7 @@ The main session coordinates. Subagents do the work.
 - One agent per package at a time. Two parallel agents never edit the same directory.
 - Parallel fan-out is capped at five concurrent executors. The lead enforces this for build waves; no script does yet.
 - Run independent agents in a single message so they start together. Do not delegate a check you can run in one command yourself.
-- Executors do not use `git stash`, `git add -A`, force-push or `--no-verify`. See [Concurrent sessions](/agents/concurrent-sessions).
+- Executors do not use `git stash`, `git add -A`, force-push or `--no-verify`. See [Concurrent sessions](concurrent-sessions.mdx).
 
 ## Who blocks and who reports
 
@@ -63,19 +65,19 @@ Gate order for a non-trivial change, from the plan to the merge:
 | 5. Accessibility           | `accessibility-reviewer`, axe in the end-to-end tier                                      | axe fails critical and serious findings; the reviewer advises                                     |
 | 6. Release                 | `release-operations`                                                                      | Yes. A human approves every release and deploy                                                    |
 
-The full roster, with tiers and models, is on [Roster](/agents/roster). The lead enforces this order and writes no code ([ADR 0258](/adr/0258-agent-roster-v2-and-skill-fencing)).
+The full roster, with tiers and models, is on [Roster](roster.mdx). The lead enforces this order and writes no code ([ADR 0258](https://docs.stackra.figentra.com/adr/0258-agent-roster-v2-and-skill-fencing)).
 
 ### How a change merges
 
 Required approvals are 0 and the Quality Gate is the only required check (owner decision A1, ADR 0119). An agent merges only with `pnpm pr:merge <n>`, which, as the `stackra-bot` GitHub App and never with `--admin`, enqueues the PR in the base branch's merge queue (GraphQL `enqueuePullRequest` pinned to the head, ADR 0166 CI3) or, where no queue exists, squash-merges it (`--delete-branch`, `--match-head-commit`) when all of these hold:
 
 - the newest Quality Gate run on the head SHA is green, and the PR is open and not a draft;
-- the AI review passed ([ADR 0230](/adr/0230-reviewer-identity-separate-from-builder)): a listed reviewer App (checked by its app identity, not a login) posted an unedited `AI-REVIEW: PASS <full head sha> base=<base ref> patch=<patch id>`, it is not the PR or head-commit author, and no counted `AI-REVIEW: FAIL <head sha>` exists; or the owner submitted an APPROVED review on the head SHA ending in `owner-approval`. A verdict for an earlier head counts while its `git patch-id --verbatim` against the base equals the head's ([ADR 0285](/adr/0285-review-verdict-binds-to-the-patch-id)), so a clean rebase or update-branch keeps it; any diff change needs a new review. The `stackra-reviewer` App is retired ([ADR 0523](/adr/0523-humans-approve-policy-not-instances) decision 6), so until Figentra Flow posts `AI-REVIEW:` from CI this means the owner's approval;
+- the AI review passed ([ADR 0230](https://docs.stackra.figentra.com/adr/0230-reviewer-identity-separate-from-builder)): a listed reviewer App (checked by its app identity, not a login) posted an unedited `AI-REVIEW: PASS <full head sha> base=<base ref> patch=<patch id>`, it is not the PR or head-commit author, and no counted `AI-REVIEW: FAIL <head sha>` exists; or the owner submitted an APPROVED review on the head SHA ending in `owner-approval`. A verdict for an earlier head counts while its `git patch-id --verbatim` against the base equals the head's ([ADR 0285](https://docs.stackra.figentra.com/adr/0285-review-verdict-binds-to-the-patch-id)), so a clean rebase or update-branch keeps it; any diff change needs a new review. The `stackra-reviewer` App is retired ([ADR 0523](https://docs.stackra.figentra.com/adr/0523-humans-approve-policy-not-instances) decision 6), so until Figentra Flow posts `AI-REVIEW:` from CI this means the owner's approval;
 - a PR labelled `design` or `risk:R3` also has the owner's approval on the head SHA, or the `owner-approved` label added by the owner (the latest label event for it, read from GitHub; a label a bot added never counts).
 
-The bot helpers run under `tools/scripts/secrets-exec.mjs` (the sops `agents` scope) and never print the token. `pnpm bot:token` writes it to stdout and is for the owner's own terminal; the agent guard denies it. `pnpm bot:gh -- <args>` runs `gh` as the bot; `pnpm bot:git -- <args>` runs `git` with the bot as author and committer (`stackra-bot[bot]`, `344982495+stackra-bot[bot]@users.noreply.github.com`) and pushes over https through `gh auth git-credential`, with nothing written to `.git/config`. Agents never use the owner's GitHub login: the bash guard denies plain `gh` and network `git` (STA-208); the commands that replace them are in [GitHub identities](/runbooks/github-identities).
+The bot helpers run under `tools/scripts/secrets-exec.mjs` (the sops `agents` scope) and never print the token. `pnpm bot:token` writes it to stdout and is for the owner's own terminal; the agent guard denies it. `pnpm bot:gh -- <args>` runs `gh` as the bot; `pnpm bot:git -- <args>` runs `git` with the bot as author and committer (`stackra-bot[bot]`, `344982495+stackra-bot[bot]@users.noreply.github.com`) and pushes over https through `gh auth git-credential`, with nothing written to `.git/config`. Agents never use the owner's GitHub login: the bash guard denies plain `gh` and network `git` (STA-208); the commands that replace them are in [GitHub identities](../runbooks/github-identities.mdx).
 
-A rule with no failing check is a comment. Where an agent's charter and the actual check disagree, the charter is the bug. See [Rules that don't rot](/agents/rules-that-dont-rot).
+A rule with no failing check is a comment. Where an agent's charter and the actual check disagree, the charter is the bug. See [Rules that don't rot](rules-that-dont-rot.mdx).
 
 ## One source, projected to each tool
 
@@ -91,7 +93,7 @@ Every AI artifact is authored once, in `.agents/`:
 └── models.yaml   tier to model mapping
 ```
 
-The assistant folders, `.claude/` and `.opencode/`, are projections of this tree. Edit `.agents/`, never the projection. The mechanism is one canonical `.agents/` source projected to tool folders; the adoption plan describes how it is wired and checked. The decision is recorded in [ADR 0016](/adr/0016-agents-source-of-truth).
+The assistant folders, `.claude/` and `.opencode/`, are projections of this tree. Edit `.agents/`, never the projection. The mechanism is one canonical `.agents/` source projected to tool folders; the adoption plan describes how it is wired and checked. The decision is recorded in [ADR 0016](https://docs.stackra.figentra.com/adr/0016-agents-source-of-truth).
 
 ### Rule frontmatter
 
@@ -116,24 +118,24 @@ Precedence when more than one is set: `manual` beats `always` beats `applies_to`
 ## What is in this section
 
 <CardGroup cols={2}>
-  <Card title="Roster" icon="users" href="/agents/roster">
+  <Card title="Roster" icon="users" href="roster.mdx">
     Every agent, its tier and model, whether it blocks, and what it owns.
   </Card>
-  <Card title="Hooks" icon="webhook" href="/agents/hooks">
+  <Card title="Hooks" icon="webhook" href="hooks.mdx">
     What each hook denies or reminds, and how they are wired.
   </Card>
-  <Card title="Skills" icon="wand-sparkles" href="/agents/skills">
+  <Card title="Skills" icon="wand-sparkles" href="skills.mdx">
     Plugin and vendored skills, how to install them, and what is deliberately absent.
   </Card>
-  <Card title="Questionnaire and plan" icon="list-checks" href="/agents/spec-lifecycle">
+  <Card title="Questionnaire and plan" icon="list-checks" href="spec-lifecycle.mdx">
     requirements, design, tasks, and where a finding goes.
   </Card>
-  <Card title="Concurrent sessions" icon="git-fork" href="/agents/concurrent-sessions">
+  <Card title="Concurrent sessions" icon="git-fork" href="concurrent-sessions.mdx">
     Sharing one clone safely, worktrees, and phased work.
   </Card>
-  <Card title="Rules that don't rot" icon="shield-check" href="/agents/rules-that-dont-rot">
+  <Card title="Rules that don't rot" icon="shield-check" href="rules-that-dont-rot.mdx">
     Every rule names its check.
   </Card>
 </CardGroup>
 
-Related: [Workflow](/guides/workflow), [Definition of done](/guides/definition-of-done), [Not built yet](/adr/0011-rejected-and-deferred-technologies).
+Related: [Workflow](https://docs.stackra.figentra.com/guides/workflow), [Definition of done](https://docs.stackra.figentra.com/guides/definition-of-done), [Not built yet](https://docs.stackra.figentra.com/adr/0011-rejected-and-deferred-technologies).

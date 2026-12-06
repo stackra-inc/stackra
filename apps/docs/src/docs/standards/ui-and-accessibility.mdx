@@ -47,7 +47,7 @@ Accessibility is checked with evidence, not by score. Automated tools (axe, Ligh
 2. Inspect the accessibility tree for names, roles, states, landmarks and heading structure; walk the flow with the keyboard and, where possible, a screen reader.
 3. Fix the source, then re-run the same audit and the same manual pass.
 
-The automated half runs in CI. The playground suite checks every `@stackra/ui` route, and the docs app's `test:e2e` suite checks its built pages ([Accessibility check](/runbooks/ci#accessibility-check)). Each web app adds the same suite when its first screen lands. Layout, direction and theme correctness is proved by the [end-to-end matrix](/standards/testing#end-to-end-matrix), not by unit tests.
+The automated half runs in CI. The playground suite checks every `@stackra/ui` route, and the docs app's `test:e2e` suite checks its built pages ([Accessibility check](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/ci.mdx#accessibility-check)). Each web app adds the same suite when its first screen lands. Layout, direction and theme correctness is proved by the [end-to-end matrix](/standards/testing#end-to-end-matrix), not by unit tests.
 
 ## What enforces this
 

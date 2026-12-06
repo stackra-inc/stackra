@@ -3,7 +3,7 @@
  * Purpose: tests of `staleReleaseClaims`: it refuses a claim that a version is unreleased or is the first (also when
  *          the claim wraps onto the next line), a dated status stamp, an "as of" date and a link to the old figentra
  *          GitHub path, accepts a page that says how to read the current version, and the committed customer pages
- *          and release runbook pass it.
+ *          pass it (the release runbook left the site for docs/internal).
  * Boundary: test only; the last case reads the real pages.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0013; STA-2847.
@@ -64,16 +64,18 @@ describe("staleReleaseClaims", () => {
   });
 });
 
-describe("the committed customer pages and release runbook", () => {
-  it("covers every customer page and the release runbook", () => {
+describe("the committed customer pages", () => {
+  it("covers every customer page, the create path and the disclosure policy included", () => {
     expect(releaseFactPages()).toEqual(
       expect.arrayContaining([
         "customers/changelog.mdx",
+        "customers/create.mdx",
+        "customers/disclosure.mdx",
         "customers/install.mdx",
         "customers/packages.mdx",
-        "runbooks/release.mdx",
       ]),
     );
+    expect(releaseFactPages().every((page) => page.startsWith("customers/"))).toBe(true);
   });
 
   it("state no stale release fact", () => {
