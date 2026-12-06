@@ -26,6 +26,12 @@ export type ConsumerGateProduct = {
   /** A scaffold's starter profile (`stackra create --profile`); `minimal` when absent. */
   readonly profile?: string;
 
+  /**
+   * Where a scaffold's deployed services run (`stackra create --target`): `compose` (absent, the default) or `workers`
+   * (Cloudflare Workers, ADR 0542), whose `test:worker` step then proves the app on workerd.
+   */
+  readonly target?: "compose" | "workers";
+
   /** The service a scaffold adds with `stackra new service <name> --data`, the fixture copied into it. */
   readonly service?: string;
 

@@ -1,14 +1,15 @@
 /**
  * Stackra file contract:
  * Purpose: `planConsumerGateSteps({ root, services, steps })`, the ordered step plan read from the scratch copy
- *          (service package names, `test:int` and `validate` scripts): install, build-deps, gen per service,
- *          typecheck, lint, build, test, test:int per service, then the repo-own format, spell and validate (plus `leak`
+ *          (service package names, `test:int`, `test:worker` and `validate` scripts): install, build-deps, gen per
+ *          service, typecheck, lint, build, test, test:int per service, test:worker per service (the app on workerd,
+ *          ADR 0542), then the repo-own format, spell and validate (plus `leak`
  *          after install in pack mode). A step the product has no script for is planned with a
  *          skip reason; a missing `package.json` (a scaffold that was not created, or a dry run of one) reads as one
  *          with no name and no scripts.
  * Boundary: reads `package.json` files under `root`; starts nothing.
  * Runtime: node
- * Governing contract: ADR 0500 (decision 3); STA-1813; STA-2705.
+ * Governing contract: ADR 0500 (decision 3); STA-1813; STA-2705; ADR 0542 (decision 11).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,6 +90,16 @@ export function planConsumerGateSteps(input: {
       ["pnpm", "run", "test:int"],
       `services/${service}`,
       has ? undefined : "no test:int script",
+    );
+  }
+  // The `worker` tier: a service sent to Workers proved on workerd; one without the script is skipped, not failed.
+  for (const service of services) {
+    const has = Boolean(read(`services/${service}`).scripts?.["test:worker"]);
+    add(
+      `test:worker/${service}`,
+      ["pnpm", "run", "test:worker"],
+      `services/${service}`,
+      has ? undefined : "no test:worker script",
     );
   }
   const rootScripts = read(".").scripts ?? {};

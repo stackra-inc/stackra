@@ -1,6 +1,7 @@
 # Stackra file contract:
 # Purpose: the testbed's fallback (ADR 0484 decision 11): when no testbed box is healthy, `stackra testbed run
-#          --preset <name> --ref <ref>` dispatches this workflow to run one named preset (verify, e2e, integration) on
+#          --preset <name> --ref <ref>` dispatches this workflow to run one named preset (verify, e2e, integration,
+#          workers: the `worker` test tier on workerd through Miniflare, ADR 0542) on
 #          a GitHub-hosted runner for a pushed ref. Inputs are a preset name and a ref, never a command. Advisory only,
 #          never a required check (ADR 0166 CI2).
 # Secrets: the ci/build/turbo values, as the Quality Gate reads them (STA-1393), and UNIWIND_AUTH_TOKEN from ci/build
@@ -15,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       preset:
-        description: The preset to run (verify, e2e or integration)
+        description: The preset to run (verify, e2e, integration or workers)
         type: choice
-        options: [verify, e2e, integration]
+        options: [verify, e2e, integration, workers]
         required: true
 
 # One run per preset and ref; a newer dispatch waits instead of cancelling.
@@ -115,6 +116,12 @@ jobs:
       - name: Integration tests
         if: inputs.preset == 'integration'
         run: pnpm test:int
+
+      # The worker tier (ADR 0542): each member's `.worker.test.ts` on workerd through Miniflare. Without a Postgres
+      # service here, the tests that need one skip with their reason; the worker-e2e workflow runs the full stack.
+      - name: Worker tests
+        if: inputs.preset == 'workers'
+        run: pnpm test:worker
 
       - name: Playground e2e
         if: inputs.preset == 'e2e'

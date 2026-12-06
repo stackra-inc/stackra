@@ -9,7 +9,11 @@
  *          and vitest, tsc
  *          and oxlint everywhere (`--tier int` runs the `.stackra/vitest.int.config.ts` gen writes for a member with an
  *          `.int.test.ts`, `--tier contract` the `.stackra/vitest.contract.config.ts` it writes for one with a
- *          `.contract.test.ts`). Each tool reads the config gen wrote into `.stackra/` when there is one, otherwise the
+ *          `.contract.test.ts`, `--tier worker` the `.stackra/vitest.worker.config.ts` it writes for one with a
+ *          `.worker.test.ts`, run on workerd through Miniflare, ADR 0542). A service an environment sends to
+ *          Cloudflare Workers builds with `wrangler deploy --dry-run` on the id-free config
+ *          `stackra runway workers:export` writes (`.stackra/worker/wrangler.jsonc`). Each tool reads the config gen
+ *          wrote into `.stackra/` when there is one, otherwise the
  *          member-root config it finds itself. A service's dev run never opens the runtime's dashboard in a browser
  *          (`--browser=never`), serves on the gateway port of the dev facts `stackra dev` wrote (`--port`, so a lane
  *          above 0 gets its shifted port), is called `the service runtime` in the CLI's messages and has the runtime's
@@ -24,7 +28,7 @@
  * Governing contract: ADR 0295 (decisions 2 and 5: targets pick the outputs; tool configs live in `.stackra/`); ADR
  *                     0091 and 0124 (Encore is generated into `stackra-encore`); ADR 0182 (test tiers); ADR 0284
  *                     (workers on Wrangler); ADR 0296 (decision 1: the dev facts); plan item A48 (2026-12-04
- *                     amendment, steps A to C).
+ *                     amendment, steps A to C); ADR 0542 (decisions 1 and 11: the Workers build and the `worker` tier).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -52,7 +56,13 @@ const WEB_TARGETS = new Set(["web", "pwa"]);
 const NATIVE_TARGETS = new Set(["ios", "android"]);
 
 /** The test tiers a member command runs; the load tier of ADR 0182 runs under its own task. */
-const TIERS = new Set(["unit", "int", "contract", "e2e"]);
+const TIERS = new Set(["unit", "int", "contract", "worker", "e2e"]);
+
+/** The id-free Workers build config `stackra runway workers:export` writes for a service (`WORKER_SERVICE_FILES.build`). */
+const WORKER_BUILD_CONFIG = ".stackra/worker/wrangler.jsonc";
+
+/** The Workers entry gen writes for a service an environment sends to Workers (gen's `WORKER_FILES.entry`). */
+const WORKER_ENTRY = ".stackra/entry/worker.ts";
 
 /**
  * Where `stackra dev` writes the resolved dev facts, under the workspace root. `@stackra/runway` keeps the same path
@@ -172,11 +182,13 @@ export function resolveTool(
     case "test": {
       const tier = options.tier ?? "unit";
       if (!TIERS.has(tier))
-        throw new CliUsageError(`unknown tier: ${tier} (expected unit, int, contract or e2e)`);
+        throw new CliUsageError(
+          `unknown tier: ${tier} (expected unit, int, contract, worker or e2e)`,
+        );
       if (tier === "unit") return at("vitest", ["run", ...config("vitest.config.ts")]);
-      if (tier === "int" || tier === "contract") {
+      if (tier === "int" || tier === "contract" || tier === "worker") {
         // Gen writes this config for a package or service that has an `.<tier>.test.ts`; nobody authors one.
-        const what = tier === "int" ? "integration" : "contract";
+        const what = { int: "integration", contract: "contract", worker: "workerd" }[tier];
         if (layout !== "package" && layout !== "service")
           return refuse(`${what} tests run in a package or a service`);
         const file = `vitest.${tier}.config.ts`;
@@ -236,6 +248,21 @@ export function resolveTool(
       // From the member root, with no --config: tsdown would take `.stackra/` as its cwd, where the generated
       // `.stackra/entry/*` paths do not resolve. The root config is gen's shim or an authored one importing it.
       if (layout === "package") return at("tsdown", []);
+      if (layout === "service" && existsSync(join(root, WORKER_BUILD_CONFIG))) {
+        // A service sent to Cloudflare Workers: the bundle wrangler would upload, from the id-free build config.
+        return at("wrangler", [
+          "deploy",
+          "--dry-run",
+          "--outdir",
+          "dist/worker",
+          "--config",
+          WORKER_BUILD_CONFIG,
+        ]);
+      }
+      if (layout === "service" && existsSync(join(root, WORKER_ENTRY)))
+        return refuse(
+          "gen wrote the Workers entry but no build config: run `stackra runway workers:export --env <environment>` first",
+        );
       if (layout === "worker") {
         return at("wrangler", [
           "deploy",
