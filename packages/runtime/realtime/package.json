@@ -66,6 +66,11 @@
       "./src/testing/*.ts",
       "./src/testing/*/index.ts"
     ],
+    "#worker/*": [
+      "./src/worker/*",
+      "./src/worker/*.ts",
+      "./src/worker/*/index.ts"
+    ],
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -98,6 +103,11 @@
       "@stackra/source": "./src/testing/index.ts",
       "types": "./dist/testing.d.mts",
       "default": "./dist/testing.mjs"
+    },
+    "./worker": {
+      "@stackra/source": "./src/worker/index.ts",
+      "types": "./dist/worker.d.mts",
+      "default": "./dist/worker.mjs"
     }
   },
   "publishConfig": {
@@ -162,7 +172,8 @@
     "category": "runtime",
     "runtimes": [
       "isomorphic",
-      "node"
+      "node",
+      "worker"
     ],
     "summary": "Reach for it when sessions must see a change live: services broadcast data-free refresh events by permission and audience and clients refetch; it also hosts collaboration rooms and the cross-instance fanout."
   }
