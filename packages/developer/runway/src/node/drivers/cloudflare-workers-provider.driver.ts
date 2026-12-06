@@ -19,23 +19,38 @@
  *          back before the job's timeout can kill it mid-split. Every phase prints one line to `log` (build, migrations,
  *          upload, the version id, each smoke attempt, each rollout step with its percentage and hold, any rollback), and
  *          each command's output streams there line by line while it runs, every secret value masked (STA-2860).
+ *          A member with a `service` block is a generated Stackra service (ADR 0542): its dependencies are built, gen
+ *          exports its Workers build (`exportWorker`, injected by the CLI, else the facts an earlier
+ *          `stackra runway workers:export` wrote), its Postgres migrations run over the direct database URL before the
+ *          upload, its whole wrangler config is rendered from gen's facts, its `service` settings and runway.yaml's
+ *          layers into `.stackra/worker/wrangler.deploy.json` (removed after the upload), its secrets are gen's
+ *          `@Secret` names (less those moved to the Secrets Store), its wrangler commands name the Worker
+ *          (`--name`, `{member}-{environment}` by default) since it keeps no `wrangler.jsonc`, its smoke defaults to
+ *          the service probes (`/healthz`, `/readyz`) on its Custom Domains, and its Cron Triggers and queue consumers
+ *          follow the version to 100% (`wrangler triggers deploy`). For every member with Durable Object migrations,
+ *          the live migration tag (and, for a service, the live classes) is read first with a read-only API call, so a
+ *          deploy whose classes are all live keeps the staged rollout and only a new class deploys at 100% (a
+ *          hand-written member whose live tag cannot be read keeps its old 100% path). The service's queue names carry
+ *          the environment (`queueNamePrefixOf`), so staging and production never share a queue or its consumer.
  * Boundary: runs `pnpm` (turbo and each member's own wrangler) through the given `CommandRunner`; wrangler logs in
  *           with the job's `CLOUDFLARE_API_TOKEN` (decrypted from sops in CI) or the owner's session. Ids, vars and
  *           secrets are read by name from `env`; a secret value goes to wrangler only in a 0600 file in a fresh temporary
  *           folder, removed right after the upload (wrangler can't open /dev/stdin when it is a socket, as on Linux
  *           runners), never as an argument or a log line. When `runways` is set, the member's declared secrets are read
  *           from `env`, where the secrets-decrypt action put its sops scope (`readMemberSecrets`, in a proved CI job),
- *           before anything ships (ADR 0525). Agents and tests
+ *           before anything ships (ADR 0525); a generated service's `@Secret` that neither its runway declares nor
+ *           the job's environment holds is refused there too, never dropped from the secrets file. Agents and tests
  *           never apply against a real account (ADR 0352 decision 6).
  * Runtime: node
  * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0284 (Workers members); ADR 0173 (no secret is an
  *                     argument); ADR 0294 R3 and ADR 0305 rule 3 (the `Driver(Port)` base); STA-1921; ADR 0519; STA-1989, STA-1990;
- *                     ADR 0536 (gate 2, the version proof); STA-2786; STA-2860 (the streamed, masked deploy log).
+ *                     ADR 0536 (gate 2, the version proof); STA-2786; STA-2860 (the streamed, masked deploy log);
+ *                     ADR 0542 (decisions 2, 3 and 4: generated service members, migrations before the upload).
  */
 import { existsSync, readFileSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import { Driver } from "@stackra/container";
 import { HealthStatus } from "@stackra/contracts";
@@ -43,21 +58,33 @@ import type { HealthReport } from "@stackra/contracts";
 import type { z } from "zod";
 
 import { CLOUDFLARE_WORKERS_SETTINGS_SCHEMA } from "#core/constants/cloudflare-workers-settings-schema.constant";
+import { DIRECT_DATABASE_URL_VARIABLE } from "#core/constants/direct-database-url-variable.constant";
+import { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
+import { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";
+import { WORKER_SERVICE_PROBES } from "#core/constants/worker-service-probes.constant";
 import { WORKER_VERSION } from "#core/constants/worker-version.constant";
 import { WorkerVersionProof } from "#core/enums/worker-version-proof.enum";
 import { RunwayDeployFailedError } from "#core/errors/runway-deploy-failed.error";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { diffWorkerSettings } from "#core/functions/diff-worker-settings.function";
+import { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
 import { maskSecrets } from "#core/functions/mask-secrets.function";
+import { renderWorkerBindings } from "#core/functions/render-worker-bindings.function";
+import { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
 import { renderWranglerConfig } from "#core/functions/render-wrangler-config.function";
 import { servedVersionProblem } from "#core/functions/served-version-problem.function";
+import { workerNameOf } from "#core/functions/worker-name-of.function";
+import { workerServiceSteps } from "#core/functions/worker-service-steps.function";
 import { workerSettingsOf } from "#core/functions/worker-settings-of.function";
 import { RunwayProvider } from "#core/ports/runway-provider.port";
 import type { DeployRecord } from "#core/types/deploy-record.type";
 import type { DeployStep } from "#core/types/deploy-step.type";
 import type { DeployTarget } from "#core/types/deploy-target.type";
+import type { LiveDurableObjects } from "#core/types/live-durable-objects.type";
+import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 import type { WorkerDrift } from "#core/types/worker-drift.type";
+import type { WorkerExporter } from "#core/types/worker-exporter.type";
 import { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 import { runProgram } from "#node/functions/run-program.function";
 import type { CommandRunner } from "#node/types/command-runner.type";
@@ -66,6 +93,23 @@ import type { SmokeAnswer } from "#node/types/smoke-answer.type";
 
 /** One parsed member of `targets.cloudflare-workers.members`. */
 type Member = z.output<typeof CLOUDFLARE_WORKERS_SETTINGS_SCHEMA>["members"][string];
+
+/** One smoke check of a member: its own, or a generated service's probe on a Custom Domain. */
+type Smoke = Member["smoke"][number];
+
+/**
+ * Where a member's wrangler commands run and how they name the Worker: a hand-written member runs in its folder,
+ * where its `wrangler.jsonc` names it; a generated service keeps no `wrangler.jsonc`, so every command names the Worker
+ * (`select`, `--name <worker>`) and the upload reads the rendered deploy config (`config`).
+ */
+type Place = {
+  /** The member folder, where its package.json (and wrangler dev dependency) is. */
+  readonly cwd: string;
+  /** The arguments that name the Worker for commands that read no config. */
+  readonly select: readonly string[];
+  /** The rendered deploy config, relative to `cwd`, for the commands that read one; unset for a hand-written member. */
+  readonly config?: string;
+};
 
 /** The member's own wrangler, from its `catalog:deploy` dev dependency. */
 const WRANGLER = ["exec", "wrangler"] as const;
@@ -142,10 +186,26 @@ const JSONC_TOKEN = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
  * (developers.cloudflare.com/workers/versions-and-deployments/gradual-deployments/with-durable-objects/). So such a
  * member goes out at 100% that way (ADR 0519 decision 3).
  */
-function migrates(config: { migrations?: unknown }): boolean {
-  // shortcut: any `migrations` array takes this path, applied or not; diff the tags against the live ones to split again.
-  return config.migrations !== undefined;
+function migrates(config: { migrations?: unknown }, live?: LiveDurableObjects | null): boolean {
+  if (config.migrations === undefined) return false;
+  // Unread (no read token) or never deployed: any `migrations` array takes the 100% path, the safe side.
+  if (live === undefined || live === null) return true;
+  const tags = Array.isArray(config.migrations)
+    ? (config.migrations as { tag?: unknown }[]).map((migration) => migration.tag)
+    : [];
+  // Every migration applied (the live tag is the last one): the version uploads and rolls out in steps.
+  return tags.length === 0 || live.tag !== tags.at(-1);
 }
+
+/** Whether `value` is a plain object. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A Cloudflare account id. */
+const ACCOUNT = /^[0-9a-f]{32}$/;
+
+/** The page size of the Durable Object namespaces listing (Cloudflare's maximum). */
+const NAMESPACES_PAGE = 1000;
 
 /** Where the settings live in runway.yaml. */
 const SETTINGS_PATH = "targets.cloudflare-workers";
@@ -234,8 +294,17 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   /** The member keys to ship; empty ships every member of the target's kind. */
   only: readonly string[] = [];
 
+  /**
+   * gen's Workers exporter for a generated service member (ADR 0542), injected by the CLI because Runway never imports
+   * gen. Unset, `apply` reads the facts an earlier `stackra runway workers:export` step wrote under the member.
+   */
+  exportWorker?: WorkerExporter;
+
   /** The secret values of the deploy under way (each member's secrets and smoke bearers), masked in every line. */
   private readonly secretValues = new Set<string>();
+
+  /** The facts of each generated service member read or exported in this run, by member key. */
+  private readonly facts = new Map<string, WorkerBuildFacts>();
 
   /**
    * Epoch ms by which a promotion must have ended, from `RUNWAY_DEPLOY_DEADLINE` (epoch seconds, set by the deploy job
@@ -247,9 +316,14 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     return Number.isInteger(seconds) && seconds > 0 ? seconds * 1000 : undefined;
   }
 
-  /** Per member: build, migrate, upload a version (with its secrets), deploy it (the id swap and its restore are file edits, not commands). */
+  /**
+   * Per member: build, migrate, upload a version (with its secrets), deploy it (the id swap and its restore are file
+   * edits, not commands). A generated service member builds its dependencies, exports its Workers build, applies its
+   * Postgres migrations, uploads with its rendered config and moves its triggers with the version.
+   */
   override plan(target: DeployTarget, sha: string): readonly DeployStep[] {
     return this.membersOf(target).flatMap(([key, member]) => {
+      if (member.service !== undefined) return this.planService(target, key, member, sha);
       const cwd = join(this.root, member.path);
       const config = join(cwd, "wrangler.jsonc");
       // Without the file (a plan away from the checkout) the member plans the versioned path.
@@ -269,7 +343,10 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         })),
         {
           command: "pnpm",
-          args: this.uploadArgs(member, sha, (name) => `$${name}`, migrating),
+          args: this.uploadArgs(member, sha, (name) => `$${name}`, {
+            migrating,
+            secrets: Object.keys(member.secrets).length > 0,
+          }),
           cwd,
         },
         // The version joins the deployment at 0% for its smoke, then takes the traffic (in steps in production).
@@ -293,7 +370,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     });
   }
 
-  /** Runs the plan from the checked-out commit, which must be `sha`; every id and secret must be set first. */
+  /**
+   * Runs the plan from the checked-out commit, which must be `sha`; every id and secret must be set first. Every
+   * generated service member is exported and checked before anything ships, so a missing value fails with nothing
+   * changed.
+   */
   override async apply(target: DeployTarget, sha: string): Promise<DeployRecord> {
     const head = (await this.run("git", ["rev-parse", "HEAD"], {})).trim();
     if (head !== sha)
@@ -301,11 +382,19 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         `Workers are built from the checked-out tree: check out ${sha} (now ${head})`,
       );
     const members = this.membersOf(target);
-    for (const [key, member] of members) this.checkValues(key, member);
+    // gen's facts of every generated service first: its ids, secrets and smoke are checked against them.
+    this.facts.clear();
+    for (const [key, member] of members)
+      if (member.service !== undefined) {
+        this.say(key, "export the Workers build (gen)");
+        this.facts.set(key, await this.exportFacts(target, key, member));
+      }
+    for (const [key, member] of members) this.checkValues(target, key, member);
     // Read every Worker's values before anything ships: a missing secret fails with nothing changed.
     const secrets = new Map<string, ReadonlyMap<string, string>>();
     for (const [key, member] of members) {
-      if (this.runways === undefined || Object.keys(member.secrets).length === 0) continue;
+      if (this.runways === undefined || Object.keys(this.secretsOf(key, member)).length === 0)
+        continue;
       const read = await readMemberSecrets({
         environment: target.environment,
         member: basename(member.path),
@@ -315,25 +404,104 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       });
       secrets.set(key, read);
     }
+    // A generated service reads every `@Secret` gen found: one its member runway does not declare would be dropped from
+    // the secrets file (JSON leaves an unset value out) and the Worker would boot without it. Refused before anything
+    // ships, naming the secrets, never a value.
+    const unset: { path: string; message: string }[] = [];
+    for (const [key, member] of members) {
+      if (member.service === undefined || this.runways === undefined) continue;
+      const missing = Object.entries(this.secretsOf(key, member))
+        .filter(([name, from]) => (secrets.get(key)?.get(name) ?? this.env[from] ?? "") === "")
+        .map(([name]) => name);
+      if (missing.length > 0)
+        unset.push({
+          path: `${SETTINGS_PATH}.members.${key}.service`,
+          message: `the service reads ${missing.join(", ")}, which neither its runway's secrets nor the deploy job's environment hold: declare them in ${member.path}/runway.yaml`,
+        });
+    }
+    if (unset.length > 0) throw new RunwayInvalidError("deploy environment", unset);
     // Every value that could reach a line printed below is masked there.
     this.secretValues.clear();
     for (const [key, member] of members) {
-      for (const [name, from] of Object.entries(member.secrets))
+      for (const [name, from] of Object.entries(this.secretsOf(key, member)))
         this.secretValues.add(secrets.get(key)?.get(name) ?? this.env[from] ?? "");
-      for (const smoke of member.smoke)
+      for (const smoke of this.smokesOf(target, key, member))
         if (smoke.bearer !== undefined) this.secretValues.add(this.env[smoke.bearer] ?? "");
+      // The direct database URL carries the migrator's password.
+      if (member.service !== undefined)
+        this.secretValues.add(this.env[member.service.migrationsUrl] ?? "");
     }
 
     const versions: string[] = [];
     for (const [key, member] of members) {
-      const cwd = join(this.root, member.path);
-      this.say(key, `build (turbo run build --filter=./${member.path})`);
-      await this.exec("pnpm", this.buildArgs(member), this.root);
-      const config = join(cwd, "wrangler.jsonc");
-      const original = await readFile(config, "utf8");
-      const swapped = this.render(target, key, this.withIds(key, member, original));
+      const place = this.place(target, key, member);
+      const { cwd } = place;
+      const facts = this.facts.get(key);
+      const service = member.service;
+      let configPath: string;
+      let original: string | undefined;
+      let rendered: string;
+      let pending: readonly string[] = [];
+      if (service === undefined || facts === undefined) {
+        this.say(key, `build (turbo run build --filter=./${member.path})`);
+        await this.exec("pnpm", this.buildArgs(member), this.root);
+        configPath = join(cwd, "wrangler.jsonc");
+        original = await readFile(configPath, "utf8");
+        rendered = this.render(target, key, this.withIds(key, member, original));
+      } else {
+        this.say(key, `build the dependencies (turbo run build --filter=./${member.path}^...)`);
+        await this.exec(
+          "pnpm",
+          ["turbo", "run", "build", `--filter=./${member.path}^...`],
+          this.root,
+        );
+        const worker = workerNameOf(service.name, key, target.environment);
+        const live =
+          facts.durableObjects.length === 0 ? undefined : await this.liveDurableObjects(worker);
+        if (live === null)
+          throw new RunwayUnresolvedError(
+            `${key} binds Durable Objects: set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN_READ (or CLOUDFLARE_API_TOKEN) so Runway reads the live classes before ordering their migrations`,
+          );
+        pending = durableObjectMigrationsOf(
+          facts.durableObjects.map((row) => row.className),
+          live,
+          key,
+        ).pending;
+        configPath = join(cwd, WORKER_SERVICE_FILES.deploy);
+        rendered = JSON.stringify(
+          renderWorkerServiceConfig(
+            facts,
+            service,
+            workerSettingsOf(
+              CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
+              key,
+              target.environment,
+            ),
+            this.env,
+            {
+              name: worker,
+              member: key,
+              environment: target.environment,
+              // wrangler resolves `main` from the config's folder.
+              main: relative(dirname(configPath), join(cwd, facts.main)),
+              live,
+            },
+          ),
+          null,
+          2,
+        );
+        this.say(
+          key,
+          `render ${WORKER_SERVICE_FILES.deploy} for ${worker}${pending.length === 0 ? "" : ` (new Durable Object classes: ${pending.join(", ")})`}`,
+        );
+        // Migrations last before the upload: a config that does not render has changed nothing.
+        if (facts.database !== undefined) await this.migrate(target, key, member, service);
+      }
       try {
-        if (swapped !== original) await writeFile(config, swapped);
+        if (original === undefined) {
+          await mkdir(dirname(configPath), { recursive: true });
+          await writeFile(configPath, rendered);
+        } else if (rendered !== original) await writeFile(configPath, rendered);
         for (const database of member.d1) {
           this.say(key, `apply the D1 migrations of ${database}`);
           await this.exec(
@@ -342,12 +510,29 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
             cwd,
           );
         }
-        // `render` already stripped the JSONC comments and trailing commas: `swapped` is strict JSON.
-        const deployed = JSON.parse(swapped) as { name?: string; migrations?: unknown };
-        const migrating = migrates(deployed);
+        // `render` already stripped the JSONC comments and trailing commas: `rendered` is strict JSON.
+        const deployed = JSON.parse(rendered) as { name?: string; migrations?: unknown };
+        const migrating =
+          service === undefined
+            ? migrates(
+                deployed,
+                deployed.migrations === undefined
+                  ? undefined
+                  : // A hand-written member deployed at 100% before the live tag was read: a failed read (a
+                    // token without the scope, the API down) keeps that safe path instead of failing the deploy.
+                    await this.liveDurableObjects(deployed.name ?? "").catch((error: unknown) => {
+                      this.say(
+                        key,
+                        `could not read the live migration tag (${errorText(error)}): deploy at 100%`,
+                      );
+                      return null;
+                    }),
+              )
+            : pending.length > 0;
+        const named = this.secretsOf(key, member);
         // The secrets ride the version in a private temporary file: never an argument, removed right after.
         const folder =
-          Object.keys(member.secrets).length === 0
+          Object.keys(named).length === 0
             ? undefined
             : await mkdtemp(join(tmpdir(), "runway-secrets-"));
         let output: string;
@@ -358,7 +543,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
               file,
               JSON.stringify(
                 Object.fromEntries(
-                  Object.entries(member.secrets).map(([name, from]) => [
+                  Object.entries(named).map(([name, from]) => [
                     name,
                     secrets.get(key)?.get(name) ?? this.env[from],
                   ]),
@@ -369,12 +554,17 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           this.say(
             key,
             migrating
-              ? "deploy at 100% (wrangler deploy: the config has Durable Object migrations)"
+              ? "deploy at 100% (wrangler deploy: the config has Durable Object migrations to apply)"
               : "upload a version (wrangler versions upload)",
           );
           output = await this.exec(
             "pnpm",
-            this.uploadArgs(member, sha, (name) => this.env[name] ?? "", migrating, file),
+            this.uploadArgs(member, sha, (name) => this.env[name] ?? "", {
+              migrating,
+              file,
+              config: place.config,
+              secrets: file !== undefined,
+            }),
             cwd,
           );
         } finally {
@@ -386,7 +576,21 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
             `wrangler versions upload of ${key} printed no version id`,
           );
         this.say(key, `version ${version} uploaded`);
+        const override = `${deployed.name ?? ""}="${version}"`;
+        const smokes = this.smokesOf(target, key, member);
+        const check = (run: Omit<SmokeRun, "override"> = {}) =>
+          this.smokeAll(key, member, smokes, version, { ...run, override });
         if (migrating) {
+          // `wrangler deploy` applied the triggers too. A generated service proves the new version answers; a
+          // Durable Object migration cannot be undone, so a failure is reported for a person to act on.
+          if (service !== undefined) {
+            this.say(key, `smoke ${version} after its Durable Object migration`);
+            const failure = await check();
+            if (failure !== undefined)
+              throw new RunwayUnresolvedError(
+                `${key} version ${version} failed its smoke after a Durable Object migration ${failure}; a migration cannot be undone, so roll back by hand once the classes are safe`,
+              );
+          }
           this.say(key, `${version} serves 100%`);
           versions.push(`${key}=${version}`);
           continue;
@@ -400,14 +604,17 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         const steps =
           target.environment === "production" && rollout !== undefined ? rollout : [100];
         // Every smoke reaches the version by override and must see it answer (STA-2786).
-        const override = `${deployed.name ?? ""}="${version}"`;
-        const check = (run: Omit<SmokeRun, "override"> = {}) =>
-          this.smokeAll(key, member, version, { ...run, override });
-        await this.rollOut(target, key, cwd, version, steps, sha, check);
+        await this.rollOut(target, key, place, version, steps, sha, check);
+        if (service !== undefined) {
+          // Cron Triggers and queue consumers belong to the Worker, not a version: they follow it once it serves.
+          this.say(key, "move the Cron Triggers and queue consumers (wrangler triggers deploy)");
+          await this.exec("pnpm", this.triggersArgs(place), cwd);
+        }
         this.say(key, `${version} serves 100%`);
         versions.push(`${key}=${version}`);
       } finally {
-        if (swapped !== original) await writeFile(config, original);
+        if (original === undefined) await rm(configPath, { force: true });
+        else if (rendered !== original) await writeFile(configPath, original);
       }
     }
     return { target: target.id, sha, reference: versions.join(",") };
@@ -436,11 +643,17 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
         };
       const legacy = new Set<string>();
       this.say(key, `verify ${version} (${record.sha})`);
-      const failure = await this.smokeAll(key, member, version, { legacy });
+      const failure = await this.smokeAll(
+        key,
+        member,
+        this.smokesOf(target, key, member),
+        version,
+        { legacy },
+      );
       if (failure !== undefined)
         return { status: HealthStatus.Down, detail: `${key} smoke ${failure}` };
       if (legacy.size === 0) continue;
-      const split = await this.deploymentSplit(join(this.root, member.path));
+      const split = await this.deploymentSplit(this.place(target, key, member));
       const unnamed = `${key} smoke ${[...legacy].join(", ")} named no version`;
       if (split?.find((served) => served.version_id === version)?.percentage !== 100)
         return {
@@ -471,10 +684,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       );
     for (const [key, member] of members) {
       this.say(key, `roll back to ${versions.get(key) ?? ""} (${to.sha})`);
+      const place = this.place(target, key, member);
       await this.exec(
         "pnpm",
-        [...WRANGLER, "rollback", versions.get(key) ?? "", "--message", to.sha],
-        join(this.root, member.path),
+        [...WRANGLER, "rollback", versions.get(key) ?? "", "--message", to.sha, ...place.select],
+        place.cwd,
       );
       this.say(key, `rolled back to ${versions.get(key) ?? ""}`);
     }
@@ -483,7 +697,8 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
 
   /**
    * Per member (of any kind), what runway.yaml renders against what Cloudflare reports (ADR 0519 decision 7). Reads
-   * only, with `CLOUDFLARE_API_TOKEN_READ`; changes nothing.
+   * only, with `CLOUDFLARE_API_TOKEN_READ`; changes nothing. A generated service member is left out: its config is
+   * rendered at deploy from gen's facts and the job's ids, so there is no committed config to compare.
    */
   async drift(target: DeployTarget): Promise<WorkerDrift[]> {
     const token = this.env["CLOUDFLARE_API_TOKEN_READ"];
@@ -495,6 +710,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     const drifts: WorkerDrift[] = [];
     for (const [key, member] of Object.entries(settings.members)) {
       if (this.only.length > 0 && !this.only.includes(key)) continue;
+      if (member.service !== undefined) continue;
       const config = await readFile(join(this.root, member.path, "wrangler.jsonc"), "utf8");
       const rendered = JSON.parse(this.render(target, key, config)) as Record<string, unknown>;
       const worker = String(rendered["name"]);
@@ -521,14 +737,70 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   /** The commit every member serves, or `null` when they differ or one was never deployed by runway. */
   override async current(target: DeployTarget): Promise<string | null> {
     const shas = new Set<string | null>();
-    for (const [, member] of this.membersOf(target)) {
-      const output = await this.run("pnpm", [...WRANGLER, "deployments", "list", "--json"], {
-        cwd: join(this.root, member.path),
-      });
+    for (const [key, member] of this.membersOf(target)) {
+      const place = this.place(target, key, member);
+      const output = await this.run(
+        "pnpm",
+        [...WRANGLER, "deployments", "list", "--json", ...place.select],
+        { cwd: place.cwd },
+      );
       shas.add(this.latestSha(output));
     }
     const [sha] = shas;
     return shas.size === 1 && sha !== undefined ? sha : null;
+  }
+
+  /**
+   * The plan of one generated service member: build its dependencies, export its Workers build and migrate
+   * (`workerServiceSteps`), upload with the rendered config, stage, promote, then move its triggers. Away from a
+   * checkout with exported facts, the migration step is planned and the versioned path is shown.
+   */
+  private planService(
+    target: DeployTarget,
+    key: string,
+    member: Member,
+    sha: string,
+  ): readonly DeployStep[] {
+    const service = member.service;
+    if (service === undefined) return [];
+    const place = this.place(target, key, member);
+    const facts = this.factsOnDisk(member);
+    const cwd = place.cwd;
+    return [
+      // The service itself is bundled by wrangler at upload; its workspace dependencies are built first.
+      {
+        command: "pnpm",
+        args: ["turbo", "run", "build", `--filter=./${member.path}^...`],
+        cwd: this.root,
+      },
+      ...workerServiceSteps(target, key, member.path, service, facts).map((step) => ({
+        ...step,
+        cwd: join(this.root, step.cwd ?? ""),
+      })),
+      {
+        command: "pnpm",
+        args: this.uploadArgs(member, sha, (name) => `$${name}`, {
+          config: place.config,
+          secrets:
+            facts === undefined || Object.keys(this.secretsOf(key, member, facts)).length > 0,
+        }),
+        cwd,
+      },
+      {
+        command: "pnpm",
+        args: this.deployVersionArgs(
+          [
+            ["$SERVING", 100],
+            ["$VERSION", 0],
+          ],
+          STAGED(sha),
+          place,
+        ),
+        cwd,
+      },
+      { command: "pnpm", args: this.deployVersionArgs([["$VERSION", 100]], sha, place), cwd },
+      { command: "pnpm", args: this.triggersArgs(place), cwd },
+    ];
   }
 
   /** Prints one phase line of member `key`, masked. */
@@ -548,10 +820,16 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * Runs one deploy command with its output streamed to `log` line by line, masked, and answers its standard output.
    * A failure whose message carries a secret is thrown again with it masked.
    */
-  private async exec(command: string, args: readonly string[], cwd: string): Promise<string> {
+  private async exec(
+    command: string,
+    args: readonly string[],
+    cwd: string,
+    env?: Readonly<Record<string, string>>,
+  ): Promise<string> {
     try {
       return await this.run(command, args, {
         cwd,
+        ...(env === undefined ? {} : { env }),
         onLine: (line) => this.log(this.mask(`  | ${line}`)),
       });
     } catch (error) {
@@ -568,21 +846,39 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     return ["turbo", "run", "build", `--filter=./${member.path}`];
   }
 
-  /** `wrangler versions upload` with the commit as its message, each var from `valueOf` and the secrets from `file`. */
+  /**
+   * `wrangler versions upload` (or `wrangler deploy` when migrating) with the commit as its message, the rendered
+   * `config` of a generated service, each var from `valueOf` and, when `secrets`, the secrets from `file`.
+   */
   private uploadArgs(
     member: Member,
     sha: string,
     valueOf: (name: string) => string,
-    migrating = false,
-    file = "<secrets-file>",
+    options: {
+      readonly migrating?: boolean | undefined;
+      readonly file?: string | undefined;
+      readonly config?: string | undefined;
+      readonly secrets: boolean;
+    },
   ): string[] {
     return [
       ...WRANGLER,
-      ...(migrating ? ["deploy"] : ["versions", "upload"]),
+      ...(options.migrating === true ? ["deploy"] : ["versions", "upload"]),
+      ...(options.config === undefined ? [] : ["--config", options.config]),
       "--message",
       sha,
       ...member.vars.flatMap((name) => ["--var", `${name}:${valueOf(name)}`]),
-      ...(Object.keys(member.secrets).length === 0 ? [] : ["--secrets-file", file]),
+      ...(options.secrets ? ["--secrets-file", options.file ?? "<secrets-file>"] : []),
+    ];
+  }
+
+  /** `wrangler triggers deploy` of a generated service: its Cron Triggers and queue consumers, from its config. */
+  private triggersArgs(place: Place): string[] {
+    return [
+      ...WRANGLER,
+      "triggers",
+      "deploy",
+      ...(place.config === undefined ? place.select : ["--config", place.config]),
     ];
   }
 
@@ -590,6 +886,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   private deployVersionArgs(
     split: readonly (readonly [string, number])[],
     message: string,
+    place?: Place,
   ): string[] {
     return [
       ...WRANGLER,
@@ -599,6 +896,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       "--message",
       message,
       "--yes",
+      ...(place?.select ?? []),
     ];
   }
 
@@ -617,11 +915,13 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
    * never deployed (Cloudflare's code 10007). Any other failure (a wrong account, a renamed Worker) throws.
    */
   private async deploymentSplit(
-    cwd: string,
+    place: Place,
   ): Promise<readonly { version_id: string; percentage: number }[] | undefined> {
-    const status = await this.run("pnpm", [...WRANGLER, "deployments", "status", "--json"], {
-      cwd,
-    }).catch((error: unknown) => {
+    const status = await this.run(
+      "pnpm",
+      [...WRANGLER, "deployments", "status", "--json", ...place.select],
+      { cwd: place.cwd },
+    ).catch((error: unknown) => {
       if (NOT_FOUND.test(String(error))) return undefined;
       throw error;
     });
@@ -634,8 +934,8 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   }
 
   /** The version serving most of the Worker's traffic, or `undefined` for a Worker that was never deployed. */
-  private async servingVersion(cwd: string): Promise<string | undefined> {
-    return (await this.deploymentSplit(cwd))?.toSorted((a, b) => b.percentage - a.percentage)[0]
+  private async servingVersion(place: Place): Promise<string | undefined> {
+    return (await this.deploymentSplit(place))?.toSorted((a, b) => b.percentage - a.percentage)[0]
       ?.version_id;
   }
 
@@ -646,17 +946,18 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   private async rollOut(
     target: DeployTarget,
     key: string,
-    cwd: string,
+    place: Place,
     version: string,
     planned: readonly number[],
     sha: string,
     check: (run?: Omit<SmokeRun, "override">) => Promise<string | undefined>,
   ): Promise<void> {
-    const before = await this.servingVersion(cwd);
+    const { cwd } = place;
+    const before = await this.servingVersion(place);
     if (before === undefined) {
       // A first deploy has no version to stage beside or go back to: it moves at once, then proves itself.
       this.say(key, `first deploy: ${version} at 100% (no earlier version to stage beside)`);
-      await this.exec("pnpm", this.deployVersionArgs([[version, 100]], sha), cwd);
+      await this.exec("pnpm", this.deployVersionArgs([[version, 100]], sha, place), cwd);
       this.say(key, `smoke ${version} after its first deploy`);
       const failure = await check();
       if (failure !== undefined)
@@ -676,6 +977,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           [version, 0],
         ],
         STAGED(sha),
+        place,
       ),
       cwd,
     );
@@ -699,7 +1001,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       );
       const left = await this.exec(
         "pnpm",
-        this.deployVersionArgs([[before, 100]], UNSTAGED(sha)),
+        this.deployVersionArgs([[before, 100]], UNSTAGED(sha), place),
         cwd,
       ).then(
         () => "",
@@ -731,6 +1033,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
                 ],
             // Only the 100% step is a bare SHA: `current` names the commit that serves most of the traffic.
             percent === 100 ? sha : STEPPED(sha, percent),
+            place,
           ),
           cwd,
         );
@@ -760,7 +1063,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       this.say(key, `roll back to ${before}: ${errorText(error)}`);
       const back = await this.exec(
         "pnpm",
-        [...WRANGLER, "rollback", before, "--message", ROLLED_BACK(sha, before)],
+        [...WRANGLER, "rollback", before, "--message", ROLLED_BACK(sha, before), ...place.select],
         cwd,
       ).then(
         () => `${version} rolled back to ${before}`,
@@ -786,13 +1089,14 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
   private async smokeAll(
     key: string,
     member: Member,
+    smokes: readonly Smoke[],
     version: string,
     run: SmokeRun = {},
   ): Promise<string | undefined> {
-    if (member.smoke.length === 0)
+    if (smokes.length === 0)
       return `proves no version: the member lists no smoke check to reach ${version} with`;
     // A bearer is masked in every line from here on, also in `verify`, which runs without `apply`.
-    for (const smoke of member.smoke)
+    for (const smoke of smokes)
       if (smoke.bearer !== undefined) this.secretValues.add(this.env[smoke.bearer] ?? "");
     const { override, legacy } = run;
     const pin: Record<string, string> =
@@ -805,7 +1109,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     });
     // A Worker whose answers are static assets names its version at one route, read on each smoke host.
     const proveRoute = async (): Promise<string | undefined> => {
-      for (const origin of new Set(member.smoke.map((smoke) => new URL(smoke.url).origin))) {
+      for (const origin of new Set(smokes.map((smoke) => new URL(smoke.url).origin))) {
         const failure = await this.probe(
           key,
           `${origin}${WORKER_VERSION.route}`,
@@ -821,7 +1125,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       const failure = await proveRoute();
       if (failure !== undefined) return failure;
     }
-    for (const smoke of member.smoke) {
+    for (const smoke of smokes) {
       const headers: Record<string, string> = {
         ...pin,
         ...(smoke.bearer === undefined
@@ -930,31 +1234,39 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     return members;
   }
 
-  /** Refuses an unset id or secret, an id wrangler would not accept or a member with no smoke, before anything ships. */
-  private checkValues(key: string, member: Member): void {
-    const issues = [
+  /**
+   * Refuses an unset id or secret, an id wrangler would not accept or a member with no smoke, before anything ships.
+   * For a generated service it also renders its bindings once (every unset or malformed id of its `service` block),
+   * checks the direct database URL its migrations need and that its facts name the version proof Runway checks.
+   */
+  private checkValues(target: DeployTarget, key: string, member: Member): void {
+    const smokes = this.smokesOf(target, key, member);
+    const issues: { path: string; message: string }[] = [
       ...Object.keys(member.ids)
         .filter((name) => !ID.test(this.env[name] ?? ""))
         .map((name) => ({
           path: `${SETTINGS_PATH}.members.${key}.ids.${name}`,
           message: `Set ${name} to the real id in the deploy job's environment`,
         })),
-      ...(this.runways === undefined ? Object.values(member.secrets) : [])
+      ...(this.runways === undefined ? Object.values(this.secretsOf(key, member)) : [])
         .filter((name) => (this.env[name] ?? "") === "")
         .map((name) => ({
           path: `${SETTINGS_PATH}.members.${key}.secrets`,
           message: `Set ${name} in the deploy job's environment (.github/actions/secrets-decrypt in CI)`,
         })),
       // Every deploy step proves the version under test answers, so a member without a smoke check cannot ship.
-      ...(member.smoke.length === 0
+      ...(smokes.length === 0
         ? [
             {
               path: `${SETTINGS_PATH}.members.${key}.smoke`,
-              message: "List a smoke check: every deploy step proves the new version answers it",
+              message:
+                member.service === undefined
+                  ? "List a smoke check: every deploy step proves the new version answers it"
+                  : "List a smoke check or a customDomains entry (the service probes are smoked there): every deploy step proves the new version answers it",
             },
           ]
         : []),
-      ...member.smoke
+      ...smokes
         .flatMap((smoke) => (smoke.bearer === undefined ? [] : [smoke.bearer]))
         .filter((name) => (this.env[name] ?? "") === "")
         .map((name) => ({
@@ -962,7 +1274,200 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           message: `Set ${name} in the deploy job's environment (the smoke bearer)`,
         })),
     ];
+    const facts = this.facts.get(key);
+    const service = member.service;
+    if (service !== undefined && facts !== undefined) {
+      try {
+        // The ids alone: the live Durable Object state orders the migrations later, at the deploy.
+        renderWorkerBindings(facts, service, this.env, {
+          member: key,
+          environment: target.environment,
+          live: undefined,
+        });
+      } catch (error) {
+        if (!(error instanceof RunwayInvalidError)) throw error;
+        issues.push(...error.issues.map((issue) => ({ ...issue })));
+      }
+      if (facts.database !== undefined && (this.env[service.migrationsUrl] ?? "") === "")
+        issues.push({
+          path: `${SETTINGS_PATH}.members.${key}.service.migrationsUrl`,
+          message: `Set ${service.migrationsUrl} (the direct, non-Hyperdrive database URL the migrations run over) in the deploy job's environment`,
+        });
+      // Router parity: the Worker names its version the way every smoke reads it (STA-2786).
+      if (
+        facts.versionProof.header !== WORKER_VERSION.header ||
+        facts.versionProof.route !== WORKER_VERSION.route
+      )
+        issues.push({
+          path: `${SETTINGS_PATH}.members.${key}.service`,
+          message: `the build names its version in ${facts.versionProof.header} and ${facts.versionProof.route}, not ${WORKER_VERSION.header} and ${WORKER_VERSION.route}: regenerate it with a matching @stackra/gen`,
+        });
+    }
     if (issues.length > 0) throw new RunwayInvalidError("deploy environment", issues);
+  }
+
+  /** Where `member`'s wrangler commands run and how they name its Worker (see `Place`). */
+  private place(target: DeployTarget, key: string, member: Member): Place {
+    const cwd = join(this.root, member.path);
+    if (member.service === undefined) return { cwd, select: [] };
+    return {
+      cwd,
+      select: ["--name", workerNameOf(member.service.name, key, target.environment)],
+      config: WORKER_SERVICE_FILES.deploy,
+    };
+  }
+
+  /**
+   * The secrets `member`'s version carries, secret name to the job variable it is read from: a hand-written member's
+   * `secrets`; for a generated service, every `@Secret` name of its facts (less those moved to the Secrets Store and
+   * the direct database URL, which only the migrate step reads), with the member's own `secrets` mapping on top.
+   */
+  private secretsOf(
+    key: string,
+    member: Member,
+    facts: WorkerBuildFacts | undefined = this.facts.get(key),
+  ): Readonly<Record<string, string>> {
+    const service = member.service;
+    if (service === undefined || facts === undefined) return member.secrets;
+    const stored = new Set(Object.keys(service.secretsStore?.secrets ?? {}));
+    return {
+      ...Object.fromEntries(
+        facts.secrets
+          .filter((name) => !stored.has(name) && name !== service.migrationsUrl)
+          .map((name) => [name, name]),
+      ),
+      ...member.secrets,
+    };
+  }
+
+  /**
+   * The smoke checks of `member`: its own `smoke`, or for a generated service with none, its health and readiness
+   * probes (gen's facts, else `WORKER_SERVICE_PROBES`) on each of its Custom Domains in the target's environment.
+   */
+  private smokesOf(target: DeployTarget, key: string, member: Member): readonly Smoke[] {
+    if (member.smoke.length > 0 || member.service === undefined) return member.smoke;
+    const { customDomains = [] } = workerSettingsOf(
+      CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.parse(target.settings),
+      key,
+      target.environment,
+    );
+    const probes =
+      this.facts.get(key)?.probes ?? this.factsOnDisk(member)?.probes ?? WORKER_SERVICE_PROBES;
+    return customDomains.flatMap((domain) =>
+      [probes.health, probes.ready].map((path) => ({ url: `https://${domain}${path}` })),
+    );
+  }
+
+  /**
+   * The facts gen wrote under `member` (`WORKER_SERVICE_FILES.facts`), or `undefined` when none were written.
+   *
+   * @throws RunwayInvalidError when the file is not facts in the agreed shape (strict and versioned).
+   */
+  private factsOnDisk(member: Member): WorkerBuildFacts | undefined {
+    const path = join(this.root, member.path, WORKER_SERVICE_FILES.facts);
+    if (!existsSync(path)) return undefined;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
+    } catch {
+      throw new RunwayInvalidError(path, [
+        { path: "", message: "Expected JSON written by stackra gen" },
+      ]);
+    }
+    return this.checkFacts(path, parsed);
+  }
+
+  /** `value` checked with `WORKER_BUILD_FACTS_SCHEMA`, refused with every issue under `source`. */
+  private checkFacts(source: string, value: unknown): WorkerBuildFacts {
+    const result = WORKER_BUILD_FACTS_SCHEMA.safeParse(value);
+    if (!result.success)
+      throw new RunwayInvalidError(
+        source,
+        result.error.issues.map((issue) => ({
+          path: issue.path.map(String).join("."),
+          message: issue.message,
+        })),
+      );
+    return result.data;
+  }
+
+  /**
+   * The facts of generated service `member`: gen's export through `exportWorker` when injected, else the facts an
+   * earlier `stackra runway workers:export` step wrote.
+   *
+   * @throws RunwayUnresolvedError when there is no exporter and no facts on disk.
+   * @throws RunwayInvalidError when the facts are not in the agreed shape.
+   */
+  private async exportFacts(
+    target: DeployTarget,
+    key: string,
+    member: Member,
+  ): Promise<WorkerBuildFacts> {
+    if (this.exportWorker !== undefined)
+      return this.checkFacts(
+        join(member.path, WORKER_SERVICE_FILES.facts),
+        await this.exportWorker(this.root, member.path),
+      );
+    const facts = this.factsOnDisk(member);
+    if (facts === undefined)
+      throw new RunwayUnresolvedError(
+        `${key} has no Workers build: run \`stackra runway workers:export --env ${target.environment} --member ${key}\` first`,
+      );
+    return facts;
+  }
+
+  /**
+   * Applies generated service `member`'s Postgres migrations over the direct database URL (`service.migrationsUrl`,
+   * given to the migrator as `DATABASE_DIRECT_URL` for this one command), before any version is uploaded.
+   */
+  private async migrate(
+    target: DeployTarget,
+    key: string,
+    member: Member,
+    service: NonNullable<Member["service"]>,
+  ): Promise<void> {
+    const step = workerServiceSteps(target, key, member.path, service).find((planned) =>
+      planned.args.includes("migrate"),
+    );
+    if (step === undefined) return;
+    this.say(
+      key,
+      `apply the Postgres migrations (stackra db migrate over ${service.migrationsUrl})`,
+    );
+    await this.exec(step.command, step.args, join(this.root, step.cwd ?? ""), {
+      [DIRECT_DATABASE_URL_VARIABLE]: this.env[service.migrationsUrl] ?? "",
+    });
+    this.say(key, "migrations applied");
+  }
+
+  /**
+   * The live Durable Object state of Worker `worker`, read with the read-only token (else the deploy token): its last
+   * migration tag and the classes bound to it. `undefined` for a Worker that was never deployed; `null` when it cannot
+   * be read (no account id or token), which the caller treats as unknown.
+   */
+  private async liveDurableObjects(worker: string): Promise<LiveDurableObjects | undefined | null> {
+    const account = this.env["CLOUDFLARE_ACCOUNT_ID"] ?? "";
+    const token = this.env["CLOUDFLARE_API_TOKEN_READ"] || this.env["CLOUDFLARE_API_TOKEN"] || "";
+    if (worker === "" || !ACCOUNT.test(account) || token === "") return null;
+    const scripts: unknown = await this.read(`/accounts/${account}/workers/scripts`, token);
+    const script = Array.isArray(scripts)
+      ? (scripts as unknown[]).find((row) => isRecord(row) && row["id"] === worker)
+      : undefined;
+    if (!isRecord(script)) return undefined;
+    const classes: string[] = [];
+    for (let page = 1; ; page += 1) {
+      const rows: unknown = await this.read(
+        `/accounts/${account}/workers/durable_objects/namespaces?per_page=${NAMESPACES_PAGE}&page=${page}`,
+        token,
+      );
+      if (!Array.isArray(rows)) break;
+      for (const row of rows as unknown[])
+        if (isRecord(row) && row["script"] === worker && typeof row["class"] === "string")
+          classes.push(row["class"]);
+      if (rows.length < NAMESPACES_PAGE) break;
+    }
+    const tag = script["migration_tag"];
+    return { tag: typeof tag === "string" && tag !== "" ? tag : undefined, classes };
   }
 
   /** `config` with each quoted placeholder id swapped for its real id. */

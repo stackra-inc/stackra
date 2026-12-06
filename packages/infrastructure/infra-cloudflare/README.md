@@ -265,11 +265,39 @@ per-shopper rate-limit rules on the hot items after the per-IP rule in the zone'
 }
 ```
 
+## A generated service on Workers (ADR 0542)
+
+`workerServiceResources({ accountId, environment, facts, service, origin })` declares, for one generated Stackra
+service in one environment, what its Worker binds and wrangler does not create: a Cloudflare Queue per queue it sends
+to and a dead letter queue per queue it consumes (names from gen's facts with the member's `service.queues` prefix and
+suffix), and the Hyperdrive configuration of its database. The origin host, port, database and user are runway
+values; the password is always a `ref:` into the stack config, read as a Pulumi secret. It also answers the Secrets
+Store secret names the member moves there, which the owner creates and fills; no store and no value is declared.
+
+```ts
+import { workerServiceResources } from "@stackra/infra-cloudflare/node";
+
+const example = workerServiceResources({
+  accountId: "ref:cloudflare.accountId",
+  environment: "staging",
+  facts, // .stackra/worker/stackra-worker.json, checked with WORKER_BUILD_FACTS_SCHEMA
+  service, // targets.cloudflare-workers.members.example.service, parsed
+  origin: { host: "db.acme.internal", database: "acme", user: "stackra_app", password: "ref:database.staging.password" },
+});
+export const exampleHyperdriveId = example.hyperdrive?.id; // the value of the env var `service.hyperdrive.id` names
+```
+
+The Worker, its bindings, its Durable Object namespaces (wrangler migrations), its queue consumers and its Cron
+Triggers deploy from CI with Runway's Workers provider.
+
 ## Owner steps
 
 These touch accounts, purchases or secrets, so the owner does them; nothing here does.
 
 - Run `pulumi up` in `figentra/infra` after reviewing the preview (ADR 0171).
+- For a service on Workers: set the database password at the `ref:` its origin names, put the Hyperdrive id output in
+  the deploy job's variable the member's `service.hyperdrive.id` names, and create and fill any Secrets Store secret
+  it lists (ADR 0542).
 - Create the GitHub OAuth app and the Access GitHub identity provider once, and set its id at the `ref:` the stack
   config names. The program references it; its client secret never passes through code.
 - Place each tunnel token in the sops `agents` scope and each Access service-token secret where its machine reads it,
