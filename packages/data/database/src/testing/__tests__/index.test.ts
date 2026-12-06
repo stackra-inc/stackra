@@ -42,7 +42,9 @@ describe("@stackra/database/testing", () => {
       "MemoryDatabaseDriver",
       "assertRowSecurity",
       "checkMigrations",
+      "databaseConformanceSql",
       "registerSeederDeps",
+      "runDatabaseConformance",
       "strictLoading",
       "usePostgres",
     ]);

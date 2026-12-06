@@ -6,6 +6,9 @@
  * Boundary: a driver of the `HoldRegistry` port; it reaches the holds service only through `HoldChannel`. No cache, so
  *           a new hold applies to the next disposal; an unreachable service throws and the disposal fails (fail
  *           closed). It sends the model's name, the ids and their subject links; the holds service logs each refusal.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
+ *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
+ *           the Workers target binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0134 (2026-10-24 amendment); ADR 0263 (ports and drivers); ADR 0260 (generated clients);
  *                     STA-1241 (moves the OS compliance-privacy stopgap of the same name here).
@@ -25,7 +28,9 @@ import type { HoldLinks } from "#contracts/types/hold-links.type";
  * container.bind(HoldChannel, ClientHoldChannelDriver);
  * container.bind(HoldRegistry, ServiceHoldRegistryDriver);
  */
-export class ServiceHoldRegistryDriver extends Driver(HoldRegistry) {
+export class ServiceHoldRegistryDriver extends Driver(HoldRegistry, {
+  runtimes: ["node", "worker"],
+}) {
   /** The call to the holds service. */
   private readonly channel: HoldChannel;
 
