@@ -194,7 +194,8 @@ describe("createWorkerService", () => {
     DatabaseIndicator.status = HealthStatus.Down;
     const ready = await service.fetch(new Request("https://api.test/-/ready"), ENV, ctx);
     expect(ready.status).toBe(503);
-    expect(await ready.json()).toEqual({ database: "down" });
+    // The public body is bare (STA-3274); the down names go to the reporter as a NotReadyError.
+    expect(await ready.json()).toEqual({ status: "not_ready" });
   });
 
   it("serves a route through the guards and answers 404 and 405 with the envelope", async () => {
@@ -483,6 +484,25 @@ describe("createWorkerService", () => {
       expect.objectContaining({ message: "handler failed" }),
       expect.any(WorkerHandlerMissingError),
     ]);
+  });
+
+  it("finds a queue's handler under the per-environment prefix Runway deploys it with", async () => {
+    const handled: string[] = [];
+    const record = (name: string) => () => {
+      handled.push(name);
+      return Promise.resolve();
+    };
+    const service = createWorkerService(wiringOf(), {
+      routes: [],
+      queues: { jobs: record("jobs"), "notes-jobs": record("notes-jobs") },
+    });
+    // The longest name after a valid prefix wins; a name that is only a suffix of a word is not a match.
+    await service.queue(batchOf("staging-notes-jobs"), ENV, ctx);
+    await service.queue(batchOf("production-jobs"), ENV, ctx);
+    const glued = batchOf("stagingjobs");
+    await service.queue(glued, ENV, ctx);
+    expect(handled).toEqual(["notes-jobs", "jobs"]);
+    expect(glued.retryAll).toHaveBeenCalledTimes(1);
   });
 
   it("runs a firing's handler, drops an unknown expression and rethrows a handler's throw", async () => {

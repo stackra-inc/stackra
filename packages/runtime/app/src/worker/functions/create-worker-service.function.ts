@@ -1,9 +1,10 @@
 /**
  * Stackra file contract:
  * Purpose: `createWorkerService`, the Workers target of a Stackra service (ADR 0542): returns the `WorkerService` whose
- *          `fetch` answers the version route, the probes (`/healthz`, `/readyz` through `answerProbe` and every bound
- *          `HealthIndicator`) and WebSocket upgrades and serves the route table through `answerWorkerCall`; whose
- *          `queue` hands each batch to the handler of its queue; and whose `scheduled` hands each Cron Trigger firing
+ *          `fetch` answers the version route, the probes (`/healthz`, `/readyz` through `answerProbe` and `readinessOf`
+ *          over every bound `HealthIndicator`) and WebSocket upgrades and serves the route table through `answerWorkerCall`; whose
+ *          `queue` hands each batch to the handler of its queue (by its exact name, else by the name after the
+ *          per-environment prefix Runway deploys it under, `queueHandlerOf`); and whose `scheduled` hands each Cron Trigger firing
  *          to the handler of its cron expression.
  *          - Boot, once per isolate, from the first invocation's bindings: `resolveWorkerEnv` (vars, Worker secrets and
  *            the Secrets Store refs), the running environment through the one reader (`readEnvironment` with the
@@ -52,11 +53,13 @@ import { bootApp } from "#core/functions/boot-app.function";
 import type { AppSections } from "#core/types/app-sections.type";
 import type { BootedApp } from "#core/types/booted-app.type";
 import { PLATFORM_ENVIRONMENT_HOST } from "#server/constants/platform-environment-host.constant";
+import { NotReadyError } from "#server/errors/not-ready.error";
 import { answerFailure } from "#server/functions/answer-failure.function";
 import { answerProbe } from "#server/functions/answer-probe.function";
 import { answerRefusal } from "#server/functions/answer-refusal.function";
 import { correlationIdOf } from "#server/functions/correlation-id-of.function";
 import { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
+import { readinessOf } from "#server/functions/readiness-of.function";
 import { WORKER_PLATFORM } from "#worker/constants/worker-platform.constant";
 import { WORKER_SERVICE_DEFAULTS } from "#worker/constants/worker-service-defaults.constant";
 import { WORKER_TRACE_CARRIERS } from "#worker/constants/worker-trace-carriers.constant";
@@ -75,8 +78,11 @@ import type { WorkerServiceOptions } from "#worker/types/worker-service-options.
 interface Isolate {
   /** The booted container, its reporter and wiring. */
   readonly booted: BootedApp;
-  /** Every bound `HealthIndicator`, resolved once, which `/readyz` runs. */
-  readonly indicators: readonly HealthIndicator[];
+  /**
+   * The readiness round over every bound `HealthIndicator` (`readinessOf`, as on the engine: single-flight, reused for
+   * `READINESS_CACHE_MS`, a newly down set reported once as a `NotReadyError`), which `/readyz` runs.
+   */
+  readonly readiness: () => Promise<{ readonly down: readonly string[] }>;
   /** The bound `Tracer`, when there is one. */
   readonly tracer: Tracer | undefined;
   /** The bound telemetry drivers that buffer (`flush()`), flushed after every invocation. */
@@ -95,6 +101,31 @@ function isFlushable(value: unknown): value is Flushable {
     value !== null &&
     typeof (value as { flush?: unknown }).flush === "function"
   );
+}
+
+/** A queue name prefix as Runway renders one: empty, or lower-case letters, digits and dashes ending in a dash. */
+const QUEUE_PREFIX = /^[a-z0-9][a-z0-9-]*-$/;
+
+/**
+ * The handler of the queue a batch names. Runway deploys each queue as `<prefix><name>`, where the prefix is rendered per
+ * environment (`{environment}-` by default, `queueNamePrefixOf`), while the entry is generated once for every
+ * environment: so the exact name wins, and otherwise the longest handler name the batch's queue ends with, after a valid
+ * prefix, is the one (`staging-billing-jobs` finds `billing-jobs` before `jobs`). No match answers `undefined`.
+ */
+function queueHandlerOf<T>(
+  handlers: Readonly<Record<string, T>> | undefined,
+  queue: string,
+): T | undefined {
+  if (handlers === undefined) return undefined;
+  const exact = handlers[queue];
+  if (exact !== undefined) return exact;
+  let best: string | undefined;
+  for (const name of Object.keys(handlers)) {
+    if (!queue.endsWith(name) || !QUEUE_PREFIX.test(queue.slice(0, queue.length - name.length)))
+      continue;
+    if (best === undefined || name.length > best.length) best = name;
+  }
+  return best === undefined ? undefined : handlers[best];
 }
 
 /** The raw bindings of an invocation as a record; a runtime that hands none gives an empty one. */
@@ -251,13 +282,17 @@ export function createWorkerService(
       }
       // A Set, so an indicator bound twice runs once.
       const indicators = [...new Set(container.getAll(HealthIndicator))];
+      // The down names reach the reporter only, never the public body (STA-3274), as `createApp` does.
+      const readiness = readinessOf(indicators, {
+        onNotReady: (down) => booted.reporter.report(new NotReadyError(down)),
+      });
       const tracer = container.has(Tracer) ? container.get(Tracer) : undefined;
       const metrics = container.has(Metrics) ? container.get(Metrics) : undefined;
       // A Set, so a driver bound under two ports is flushed once.
       const flushers = [...new Set<unknown>([tracer, metrics, booted.reporter])].filter(
         isFlushable,
       );
-      ready = { booted, indicators, tracer, flushers };
+      ready = { booted, readiness, tracer, flushers };
       return ready;
     })().catch((error: unknown) => {
       booting = undefined;
@@ -290,7 +325,7 @@ export function createWorkerService(
     const isolate = await boot(invocation);
     if (method === "GET" && (url.pathname === probes.health || url.pathname === probes.ready)) {
       // `answerProbe` knows the engine's paths; a Worker has no drain, so it is alive once booted.
-      const state = { alive: () => true, indicators: isolate.indicators };
+      const state = { alive: () => true, readiness: isolate.readiness };
       // Readiness runs the indicators inside the invocation scopes, where the invocation's connection is open.
       const answer =
         url.pathname === probes.health
@@ -355,7 +390,7 @@ export function createWorkerService(
       try {
         const isolate = await boot(invocation);
         reporter = isolate.booted.reporter;
-        const handler = options.queues?.[batch.queue];
+        const handler = queueHandlerOf(options.queues, batch.queue);
         if (handler === undefined) {
           reporter.report(new WorkerHandlerMissingError("queue", batch.queue), {
             correlationId: invocation.correlationId,
