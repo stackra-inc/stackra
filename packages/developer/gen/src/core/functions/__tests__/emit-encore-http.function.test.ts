@@ -6,7 +6,8 @@
  *          `private, no-store` (ADR 0325 rule 22); a service that declares @stackra/errors answers a `RateLimitedError`
  *          with 429 and `rateLimitHeaders` (STA-1477), one without it keeps the plain answer; the request body is
  *          `nodeBodyStream(req)`, never `Readable.toWeb` (STA-2794); both bridges hand the serve function the call's
- *          container, whose scope step resolves the served options, and pass those options on (STA-3274); a service without
+ *          container, whose scope step resolves the served options, and pass those options on (STA-3274); an endpoint's
+ *          `credentials: "ignore"` reaches `serveGuardedCall` (STA-1955); a service without
  *          @stackra/app, a package and an app get none.
  * Boundary: test only; asserts on the generated source text of the IR fixtures.
  * Runtime: node (vitest)
@@ -52,6 +53,8 @@ describe(emitEncoreHttp, () => {
       "      visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),",
       "  action?: AnyClass;",
       "      action: call.action,",
+      '  credentials?: "ignore";',
+      "      credentials: call.credentials,",
       "  if (response.body === null) resp.end();",
       "  else Readable.fromWeb(response.body as never).pipe(resp);",
     ])
