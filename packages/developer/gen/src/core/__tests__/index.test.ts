@@ -49,6 +49,8 @@ describe("@stackra/gen", () => {
       "TYPECHECK_TSCONFIG",
       "WORKER_DURABLE_OBJECT_CLASSES",
       "WORKER_FILES",
+      "WORKER_RESOURCE_BINDINGS",
+      "WORKER_TARGET_DEFAULTS",
       "actionKey",
       "additionsOf",
       "blockKey",
@@ -109,6 +111,7 @@ describe("@stackra/gen", () => {
       "emitUiFacade",
       "emitWebhooks",
       "emitWiring",
+      "emitWorkerBoot",
       "emitWorkerEntry",
       "emitWorkerFacts",
       "emitWorkerFiles",
@@ -154,9 +157,11 @@ describe("@stackra/gen", () => {
       "traitColumnsOf",
       "unboundPorts",
       "webhookPath",
+      "workerConfigValues",
       "workerCronsOf",
       "workerDurableObjectsOf",
       "workerQueuesOf",
+      "workerResourceBindingsOf",
     ]);
   });
 

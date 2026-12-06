@@ -1011,6 +1011,25 @@ checks the override rather than writing into `src/`), `app_definition_not_static
 `app.json` or `app.config.ts` at the root. Not yet: applying `expo.extend.ts`, a per-environment issuer from runway
 (the passkey domain comes from the override's literal), and the permission text of the other locales.
 
+## On Cloudflare Workers (ADR 0542)
+
+When an environment of a service's `runway.yaml` sends the services kind to `cloudflare-workers`, discovery sets
+`MemberIR.workers` (`readWorkerTarget`) and `generateMember` adds the Workers target beside the engine output
+(`emitWorkerFiles`); a service no environment sends to Workers gets exactly the files it got before.
+
+| File                                  | Emitter                    | What it holds                                                                      |
+| ------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------- |
+| `.stackra/gen/wiring.worker.ts`       | `emitWiring(ir, "worker")` | the wiring with the candidates `isWorkerLoadable` keeps                            |
+| `.stackra/gen/boot.worker.ts`         | `emitWorkerBoot`           | the engine boot's connects, with `HyperdriveDatabaseDriver.connect` and no loops   |
+| `.stackra/worker/routes.ts`           | `emitWorkerRoutes`         | one `WorkerRoute` per row of `encoreAdapterTargets`, the engine's `execute` bodies |
+| `.stackra/worker/stackra-worker.json` | `emitWorkerFacts`          | the `WorkerBuildFacts` Runway renders the wrangler bindings from                   |
+| `.stackra/entry/worker.ts`            | `emitWorkerEntry`          | `export default createWorkerService(wiring, { ... })` and the Durable Objects      |
+
+Which Workers driver a service selects is read from its Runway values in its Workers environments
+(`workerConfigValues`), against two tables: `WORKER_DURABLE_OBJECT_CLASSES` and `WORKER_RESOURCE_BINDINGS`. Adding a
+Workers driver is a row there. A `./node` driver stays a Workers candidate only when it declares
+`Driver(Port, { runtimes: ["node", "worker"] })`, which the manifest records on its class (`runtimes`).
+
 ## Not here
 
 Per-target outputs land with the target that owns them: an app's browser clients, navigation trees and the `keys` `toRoot` takes,

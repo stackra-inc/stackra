@@ -1,0 +1,66 @@
+{
+  "buckets": [
+    {
+      "binding": "FILES"
+    }
+  ],
+  "compatibilityFlags": ["nodejs_compat"],
+  "crons": [
+    {
+      "cron": "* * * * *",
+      "runs": "tick"
+    },
+    {
+      "cron": "* * * * *",
+      "runs": "relay"
+    }
+  ],
+  "database": {
+    "binding": "HYPERDRIVE",
+    "migrations": ".stackra/migrations"
+  },
+  "durableObjects": [
+    {
+      "binding": "LOCKS",
+      "className": "LockObject",
+      "from": "@stackra/locking/worker"
+    },
+    {
+      "binding": "REALTIME_ROOMS",
+      "className": "RealtimeRoomObject",
+      "from": "@stackra/realtime/worker"
+    }
+  ],
+  "kv": [
+    {
+      "binding": "CACHE"
+    }
+  ],
+  "main": ".stackra/entry/worker.ts",
+  "member": "notes",
+  "probes": {
+    "health": "/healthz",
+    "ready": "/readyz"
+  },
+  "queues": [
+    {
+      "binding": "QUEUE_NOTES_JOBS",
+      "carries": "jobs",
+      "consume": true,
+      "name": "notes-jobs"
+    },
+    {
+      "binding": "QUEUE_NOTES_NOTE_CREATED_V1",
+      "carries": "events",
+      "consume": true,
+      "name": "notes-note-created-v1"
+    }
+  ],
+  "secrets": ["NOTES_SIGNING_KEY"],
+  "version": 1,
+  "versionProof": {
+    "binding": "CF_VERSION_METADATA",
+    "header": "x-stackra-version",
+    "route": "/-/version"
+  }
+}
