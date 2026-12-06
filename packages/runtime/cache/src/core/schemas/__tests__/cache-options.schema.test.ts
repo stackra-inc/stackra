@@ -40,6 +40,7 @@ describe("CacheOptions", () => {
       valkey: { keyPrefix: "cache:" },
       postgres: { schema: "cache", sweep: 100 },
       workers: { binding: "CACHE" },
+      durableObject: { binding: "CACHE_OBJECTS", shards: 16 },
       encore: { member: "" },
       health: { timeout: "PT2S", critical: true },
     });
@@ -54,7 +55,15 @@ describe("CacheOptions", () => {
   });
 
   it("takes exactly the shipped driver names", () => {
-    expect(CACHE_DRIVERS).toEqual(["memory", "storage", "valkey", "postgres", "workers", "encore"]);
+    expect(CACHE_DRIVERS).toEqual([
+      "memory",
+      "storage",
+      "valkey",
+      "postgres",
+      "workers",
+      "encore",
+      "durable_object",
+    ]);
     for (const driver of CACHE_DRIVERS)
       expect(CACHE_CONFIG_SCHEMA.safeParse({ driver }).success).toBe(true);
     expect(CACHE_CONFIG_SCHEMA.safeParse({ driver: "redis" }).success).toBe(false);
@@ -72,6 +81,18 @@ describe("CacheOptions", () => {
 
   it("refuses an empty Workers binding name", () => {
     expect(CACHE_CONFIG_SCHEMA.safeParse({ workers: { binding: "" } }).success).toBe(false);
+  });
+
+  it("bounds the durable_object shards and takes only a binding name", () => {
+    expect(CACHE_CONFIG_SCHEMA.safeParse({ durableObject: { shards: 0 } }).success).toBe(false);
+    expect(CACHE_CONFIG_SCHEMA.safeParse({ durableObject: { shards: 1025 } }).success).toBe(false);
+    expect(CACHE_CONFIG_SCHEMA.safeParse({ durableObject: { binding: "cache" } }).success).toBe(
+      false,
+    );
+    expect(CACHE_CONFIG_SCHEMA.parse({ durableObject: { shards: 4 } }).durableObject).toEqual({
+      binding: "CACHE_OBJECTS",
+      shards: 4,
+    });
   });
 
   it("refuses a bound below one or a fraction", () => {

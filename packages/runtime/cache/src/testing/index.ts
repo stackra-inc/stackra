@@ -8,4 +8,5 @@
  * Governing contract: ADR 0142 (every driver passes its port's suite); ADR 0269; ADR 0542.
  */
 export { runCacheConformance } from "#testing/functions/run-cache-conformance.function";
+export type { CacheConformanceHarness } from "#testing/types/cache-conformance-harness.type";
 export type { CacheConformanceResult } from "#testing/types/cache-conformance-result.type";

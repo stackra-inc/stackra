@@ -1,9 +1,11 @@
 # @stackra/locking
 
 Stackra locking: the `Locks` service that runs work under named server-side locks, the `LockDriver` port behind it,
-the memory driver, the Postgres advisory-lock driver and the `LockingConfig` configuration (ADR 0103, ADR 0149).
+the memory, Postgres advisory-lock, Valkey and Durable Object drivers, the shared driver conformance suite and the
+`LockingConfig` configuration (ADR 0103, ADR 0149, ADR 0542).
 
-**Tier:** `tier:lib` (`packages/runtime/locking`). Entries `.`, `./contracts` and `./node`. Depends on
+**Tier:** `tier:lib` (`packages/runtime/locking`). Entries `.`, `./contracts`, `./node`, `./worker` and `./testing`.
+Depends on
 `@stackra/contracts`, `@stackra/container`, `@stackra/config`, `@stackra/cache` (the `CacheLock` port), `@stackra/database`, `@stackra/errors`,
 `@stackra/validation` and zod.
 
@@ -13,12 +15,16 @@ the memory driver, the Postgres advisory-lock driver and the `LockingConfig` con
 | --------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
 | `Locks`                           | `.`           | `with(keys, ttl, work)` waits for the keys; `tryWith(keys, ttl, work)` never waits |
 | `LockUnavailableError`            | `.`           | `lock_unavailable` (503, retryable): the keys stayed held for the whole wait       |
-| `LockingConfig`, `LockingConfig$` | `.`           | key `locking`: `driver` (`postgres` default, `memory`)                             |
+| `LockingConfig`, `LockingConfig$` | `.`           | key `locking`: `driver` (`postgres` default, `valkey`, `memory`, `durable_object`) |
 | `LockingOptions`                  | `.`           | the shape of `LockingConfig`                                                       |
 | `MemoryLockDriver`                | `.`           | the driver for tests and a single process                                          |
 | `LocksCacheLockDriver`            | `.`           | @stackra/cache's `CacheLock` driver `locks`: a cache fill under `tryWith`          |
 | `LockDriver`, `LockLease`         | `./contracts` | the port a driver implements, and the lease it gives                               |
 | `PostgresLockDriver`              | `./node`      | the default driver: transaction-level advisory locks and a WAL-position token      |
+| `ValkeyLockDriver`                | `./node`      | `valkey`: each key a Valkey string with a `PX` lifetime, one script per lease      |
+| `DurableObjectLockDriver`         | `./worker`    | `durable_object`: locks in `LockObject` Durable Objects on Cloudflare Workers      |
+| `LockObject`                      | `./worker`    | the Durable Object class the generated Workers entry exports and Runway binds      |
+| `runLockConformance`              | `./testing`   | the shared suite every `LockDriver` passes; `LockConformanceOptions` tunes it      |
 
 ## Running work under a lock
 
@@ -87,9 +93,46 @@ and refuses a write with a smaller one stops a holder whose lock lapsed from wri
 
 ## On Cloudflare Workers (ADR 0542)
 
-`@stackra/locking/worker` holds locks in Durable Objects: `DurableObjectLockDriver` (`locking.driver: durable_object`)
-spreads keys over `locking.durableObject.shards` `LockObject`s bound as `locking.durableObject.binding` (`LOCKS`), with
-fencing tokens that only grow. The generated entry exports `LockObject` and Runway binds it when config selects the
-driver. `runLockConformance` (`./testing`) is the shared suite every lock driver passes.
+`@stackra/locking/worker` holds locks in Durable Objects. Select it per environment in Runway:
 
-The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `cache-locks`.
+```yaml
+# runway.yaml, a Workers environment
+config:
+  locking:
+    driver: durable_object
+    durableObject: { binding: LOCKS, shards: 16 } # the defaults
+```
+
+- `DurableObjectLockDriver` hashes each key (FNV-1a) to one of `locking.durableObject.shards` `LockObject`s of the
+  namespace bound as `locking.durableObject.binding`. Gen exports `LockObject` from the generated Worker entry and
+  Runway renders its `durable_objects` binding and its `new_sqlite_classes` migration when config selects the driver.
+  A missing binding fails the boot with a `TypeError` naming it.
+- A lease inside one shard is one request. A lease across shards is taken shard by shard in ascending order, each
+  provisional, then committed with the largest token: all keys or none, and a refused shard, a lapsed key or a fault
+  rolls back every shard already taken. A fault also rolls back the shard it hit, since a lost answer can hide a
+  granted hold; the rollback matches the attempt's own id, so it never frees another attempt's keys.
+- Each shard keeps one fencing counter that only grows, so a key's tokens only grow and a released key leaves nothing
+  in storage. Renewal and release match the owner and the token, so a lapsed holder never extends or frees the next
+  holder's lock. A lease lapses after its ttl on the object's clock, and the object's alarm sweeps lapsed holds.
+- `within` runs work as it is: there is no transaction to scope a lease to, so `Locks` renews it every third of the ttl,
+  as with Valkey.
+- **Changing `shards` moves keys between objects.** Change it only when no lease is in flight (no gradual rollout
+  running two versions at once), or two holders could meet in different objects.
+
+`PostgresLockDriver` is worker-safe too (`runtimes: ["node", "worker"]`): over Hyperdrive it holds no session state,
+because its lock is `pg_try_advisory_xact_lock` (transaction-scoped) and its token row and WAL read run in the same
+transaction.
+
+## Conformance
+
+`runLockConformance(make, options)` (`./testing`) runs the port's rules on any driver and returns each case's missed
+rules, free of any test framework: `lock.exclusive`, `lock.all-or-none`, `lock.fencing`, `lock.renew`,
+`lock.release-own` and `lock.ttl`. Every driver `make` gives within one run shares one store; `options.elapse` lets a
+driver on an injected `Clock` move it, and `options.skip` leaves out a case a driver documents it cannot meet.
+
+| Driver           | Tier                 | Skips                                                              |
+| ---------------- | -------------------- | ------------------------------------------------------------------ |
+| `memory`         | unit                 | none                                                               |
+| `durable_object` | unit (in-memory DOs) | none                                                               |
+| `valkey`         | integration (Docker) | none                                                               |
+| `postgres`       | integration          | `lock.ttl`, `lock.renew`: a transaction lock lapses only with it   |
