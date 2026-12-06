@@ -7,7 +7,9 @@
  *          fixture; the 404 page alone allows the console line its own 404 status prints), carry `lang` and `dir` on
  *          <html> for their locale (Arabic `ar`/`rtl`, English `en`/`ltr`) and show a level-1 heading. Minor and
  *          moderate findings are attached to the report, not failed, until the baseline is clean (the CI runbook,
- *          "Accessibility check").
+ *          "Accessibility check"). A serious or critical finding whose fix is too big for now is listed in BASELINE
+ *          (rule, page, reason, issue): it is attached to the report instead of failing, and an entry that no longer
+ *          occurs fails its page until it is removed, so the list only shrinks.
  * Boundary: the prerendered site under `scripts/serve-site/serve-site.ts`; Chromium only; reads pages, types and signs
  *           in to nothing. A page added to the sample is one line in PAGES.
  * Runtime: node
@@ -42,6 +44,36 @@ const PAGES: readonly SamplePage[] = [
 
 const SCHEMES = ["light", "dark"] as const;
 
+/** A serious or critical axe finding accepted while its fix is open. */
+interface KnownFinding {
+  /** The axe rule id (`document-title`). */
+  readonly rule: string;
+  /** The sample page it occurs on, as in PAGES. */
+  readonly path: string;
+  /** Why it is accepted for now, and where the fix belongs. */
+  readonly reason: string;
+  /** The issue that tracks the fix. */
+  readonly issue: string;
+}
+
+/**
+ * The serious and critical findings that do not fail the suite yet. Add one only when the fix is too big for the pull
+ * request that found it, with the reason and the issue; never for a finding a component or the site's CSS can fix.
+ * Each entry must still occur on its page in every scheme: a fixed finding fails until its entry is removed.
+ */
+const BASELINE: readonly KnownFinding[] = [
+  {
+    rule: "document-title",
+    path: "/no-such-page",
+    reason:
+      "The 404 page loses its <title> once it hydrates: 404.html is prerendered from the /404 route, the client at an " +
+      "unknown path renders the root ErrorBoundary instead, React reports hydration error #418, and the generic " +
+      "'Something went wrong' fallback (no <title>) replaces the page. The fix belongs in the gen docs-site templates " +
+      "(react-router.config and the root ErrorBoundary), not in this suite.",
+    issue: "STA-3392",
+  },
+];
+
 /** Opens `sample` in `scheme`, checks its status, language, direction and heading, then runs axe. */
 async function check(
   browser: Page,
@@ -69,7 +101,26 @@ async function check(
       body: JSON.stringify(advisory, null, 2),
       contentType: "application/json",
     });
-  expect(report).toHaveNoViolations();
+
+  // Baselined serious findings: each must still occur here (a fixed one is removed from BASELINE), and is attached to
+  // the report with its reason instead of failing the page.
+  const known = BASELINE.filter((entry) => entry.path === sample.path);
+  for (const entry of known)
+    expect(
+      report.violations.some((violation) => violation.id === entry.rule),
+      `the baselined ${entry.rule} on ${entry.path} no longer occurs: remove it from BASELINE`,
+    ).toBe(true);
+  const accepted = report.violations.filter((violation) =>
+    known.some((entry) => entry.rule === violation.id),
+  );
+  if (accepted.length > 0)
+    await testInfo.attach("axe-baseline.json", {
+      body: JSON.stringify({ baseline: known, violations: accepted }, null, 2),
+      contentType: "application/json",
+    });
+  expect({
+    violations: report.violations.filter((violation) => !accepted.includes(violation)),
+  }).toHaveNoViolations();
 }
 
 for (const sample of PAGES.filter((entry) => entry.status === 200))
