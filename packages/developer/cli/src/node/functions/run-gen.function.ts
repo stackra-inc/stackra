@@ -5,7 +5,8 @@
  *          gen's manifest pass alone. It resolves true when the member is clean: no refusal, and with `check` nothing
  *          stale. The service runtime's generated files (their paths carry the runtime vendor's name) are written as
  *          one count line, `wrote <member>: <n> service runtime file(s)`, never path by path (plan item A48).
- *          `onOutcome` gets the same run as data (`GenOutcome`), for `stackra gen --json`.
+ *          `onOutcome` gets the same run as data (`GenOutcome`), for `stackra gen --json`: the written list follows the
+ *          text, so the service runtime's files are a count (`runtimeFiles`) there too, never their paths.
  * Boundary: gen writes only under the member root and, on a refusal, nothing but the client files and manifest it
  *           lists; a check writes nothing. Gen gets `loadWithVite` as its module loader, so a member's resource trees
  *           are recorded (STA-1947).
@@ -79,7 +80,16 @@ export async function runGen(
     loader: loadWithVite,
   });
   const done = (clean: boolean, written: readonly string[], stale: readonly string[]): boolean => {
-    onOutcome?.({ member: where, clean, errors, warnings, written, stale });
+    // As `printWritten` prints them: the runtime's files are counted, so `--json` names no runtime vendor either (A48).
+    onOutcome?.({
+      member: where,
+      clean,
+      errors,
+      warnings,
+      written: written.filter((path) => !RUNTIME_PATH.test(path)),
+      runtimeFiles: written.filter((path) => RUNTIME_PATH.test(path)).length,
+      stale,
+    });
     return clean;
   };
   for (const error of errors) io.err(`${where}/${formatGenError(error)}\n`);

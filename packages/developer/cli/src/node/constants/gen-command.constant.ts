@@ -12,7 +12,8 @@
  *          (`writeSurfaceBundles`, ADR 0515), never under `--check` (the bundle is never committed).
  *          Under `--json` (`context.report`) the data is each member's outcome (clean, written, stale), every refusal
  *          and warning with its member, code, file (from the working directory), line, column, subject, message and
- *          fix, the members skipped and the launch files.
+ *          fix, the members skipped and the launch files; the service runtime's files are a count per member
+ *          (`runtimeFiles`), as the text prints them (plan item A48).
  * Boundary: runs every member even after one fails, so one run reports everything; only the last round's refusals
  *           print, with every member's warnings (a member that passes too) and an `N warning(s) in M member(s)` line;
  *           exits 1 when any member is not clean, and a warning never changes the exit code. At a workspace root a
@@ -63,7 +64,13 @@ const genData = (
     check,
     clean:
       all.every((outcome) => outcome.clean) && !launch.some(({ status }) => status === "stale"),
-    members: all.map(({ member, clean, written, stale }) => ({ member, clean, written, stale })),
+    members: all.map(({ member, clean, written, runtimeFiles, stale }) => ({
+      member,
+      clean,
+      written,
+      runtimeFiles,
+      stale,
+    })),
     refusals: all.flatMap(({ member, errors }) => errors.map((error) => finding(member, error))),
     warnings: all.flatMap(({ member, warnings }) =>
       warnings.map((error) => finding(member, error)),
