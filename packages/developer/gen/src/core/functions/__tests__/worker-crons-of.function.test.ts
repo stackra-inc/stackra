@@ -3,8 +3,10 @@
  * Purpose: unit tests of `workerCronsOf` and the plan behind it (`planWorkerCrons`): nothing without a Workers target;
  *          `tick` mode writes one `tickCron` trigger that ticks, with `relay` and `workflows` when the service runs
  *          the outbox and the workflow engine; `triggers` mode gives each UTC action expression one trigger (identical
- *          expressions grouped, an action at `tickCron` sharing the minute row) and keeps the minute trigger for the
- *          stored schedules, ticking the cron actions too when one is zoned; past `maxTriggers` it falls back to the
+ *          expressions grouped, an action at `tickCron` sharing the minute row, the day of the week written by name for
+ *          Cloudflare) and keeps the minute trigger for the stored schedules, ticking the cron actions too when one is
+ *          zoned or restricts both day fields; the minute expression is written by name too, and a cap above 250 or a
+ *          minute expression no trigger can say is refused; past `maxTriggers` it falls back to the
  *          `tick` trigger; Runway's `config.scheduler.workers` wins over the IR's mode and the defaults, and a service
  *          with tasks only still gets its minute trigger.
  * Boundary: test only; the IR is the billing fixture with its packages, Workers target and Runway config replaced, and
@@ -142,6 +144,51 @@ describe("workerCronsOf", () => {
       { cron: "* * * * *", runs: "tick" },
       { cron: "0 0 1 * *", runs: "fire:billing.invoice.close_month@1" },
     ]);
+  });
+
+  it("writes an action's day of the week by name, since Cloudflare counts 1 as Sunday", () => {
+    const manifest = manifestOf({
+      "billing.invoice.weekly@1": "30 6 * * 1",
+      "billing.invoice.weekdays@1": "30 6 * * mon-fri",
+      "billing.invoice.sunday@1": "0 0 * * 0",
+    });
+    expect(workerCronsOf(irOf("triggers"), manifest)).toEqual([
+      { cron: "* * * * *", runs: "schedules" },
+      { cron: "30 6 * * MON", runs: "fire:billing.invoice.weekly@1" },
+      { cron: "30 6 * * MON,TUE,WED,THU,FRI", runs: "fire:billing.invoice.weekdays@1" },
+      { cron: "0 0 * * SUN", runs: "fire:billing.invoice.sunday@1" },
+    ]);
+  });
+
+  it("keeps an action whose day of the month and day of the week are both set on the minute tick", () => {
+    const manifest = manifestOf({
+      "billing.invoice.first_or_monday@1": "0 9 1 * 1",
+      "billing.invoice.close_month@1": "0 0 1 * *",
+    });
+    expect(workerCronsOf(irOf("triggers"), manifest)).toEqual([
+      { cron: "* * * * *", runs: "tick" },
+      { cron: "0 0 1 * *", runs: "fire:billing.invoice.close_month@1" },
+    ]);
+  });
+
+  it("writes the minute expression's day of the week by name and refuses one no trigger can say", () => {
+    const named = irOf("tick", ["@stackra/scheduler"], { staging: { tickCron: "* 8-18 * * 1-5" } });
+    expect(workerCronsOf(named, CRONS)).toEqual([
+      { cron: "* 8-18 * * MON,TUE,WED,THU,FRI", runs: "tick" },
+    ]);
+    const both = irOf("tick", ["@stackra/scheduler"], { staging: { tickCron: "* * 1 * 1" } });
+    expect(planWorkerCrons(both, CRONS)).toMatchObject({
+      tickCron: "* * * * *",
+      problems: ['scheduler.workers.tickCron is invalid ("* * 1 * 1")'],
+    });
+  });
+
+  it("refuses a trigger cap above what any Cloudflare account takes", () => {
+    const ir = irOf("triggers", ["@stackra/scheduler"], { staging: { maxTriggers: 251 } });
+    expect(planWorkerCrons(ir, CRONS)).toMatchObject({
+      maxTriggers: 5,
+      problems: ["scheduler.workers.maxTriggers is invalid (251)"],
+    });
   });
 
   it("falls back to the one tick trigger past maxTriggers", () => {

@@ -9,7 +9,8 @@
  *          (`relay` for @stackra/outbox, `workflows` for @stackra/workflow). Past `scheduler.workers.maxTriggers`
  *          triggers, `triggers` mode falls back to the one `tick` trigger, and `checkWorkerCrons` warns.
  * Boundary: pure; the rows of `planWorkerCrons`, where every rule is. Cron Triggers fire in UTC; an expression is
- *           passed through single-spaced, so wrangler validates it and the runtime hands the same string back. Each
+ *           written as its Cron Trigger form (`cloudflareCronOf`: single-spaced, the day of the week by name, because
+ *           Cloudflare counts 1 as Sunday), and the runtime hands the same string back to the dispatch. Each
  *           row's `runs` is its tokens joined by one space (`tick relay workflows`, `fire:a@1 fire:b@1`), which
  *           `cronTriggerPlanOf` turns into the plan the entry embeds. Empty without a Workers target.
  * Runtime: isomorphic

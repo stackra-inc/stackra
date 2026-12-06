@@ -124,6 +124,12 @@ firing's **scheduled** time, so a late firing still runs the slot it was for.
 | `tickCron` | `* * * * *` | The minute trigger's expression (five fields, UTC). |
 | `maxTriggers` | `5` | The most triggers `triggers` mode may take. Past it gen falls back to `tick` and warns (`worker_cron_triggers_capped`). Cloudflare counts triggers per account: 5 on Free, 250 on Paid. |
 
+Gen writes each trigger in Cloudflare's form. Cloudflare counts the days of the week from 1 = Sunday, where the
+scheduler (like classic cron) counts 1 as Monday, so the day of the week is always written by name: `30 6 * * 1-5`
+becomes the trigger `30 6 * * MON,TUE,WED,THU,FRI`. An action whose day of the month and day of the week are both set
+(classic cron runs it on either day, which Cloudflare does not promise) has no trigger of its own: like an action in
+another time zone, the minute trigger ticks it.
+
 The minute trigger also runs the named tasks of the service: `relay` (the outbox relay pass) when it runs
 `@stackra/outbox`, and `workflows` (the native workflow runner's `tick`) when it runs `@stackra/workflow`. The entry
 hands `dispatchScheduled` one handler per task; the scheduler itself imports neither package.

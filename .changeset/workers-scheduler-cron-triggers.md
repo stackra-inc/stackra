@@ -21,4 +21,6 @@ Run the scheduler from Cloudflare Cron Triggers on the Workers target (ADR 0542,
   `relay` and `workflows` tasks, a fallback to `tick` past `maxTriggers`), `cronTriggerPlanOf` turns them into the
   plan the entry embeds, `checkWorkerCrons` warns on the fallback or on settings the Workers environments disagree on,
   with `WORKER_CRON_DEFAULTS`, `WORKER_CRON_TASKS` and the `WorkerCronPlan` type.
+  Each trigger is written in Cloudflare's form: the day of the week by name (Cloudflare counts 1 as Sunday), and an
+  action that sets both the day of the month and the day of the week stays with the minute tick.
 - `@stackra/workflow`: `tickWorkflows(container, at)` runs one native runner pass from the minute trigger.

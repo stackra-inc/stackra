@@ -9,14 +9,17 @@
  *           runs (for the `WORKER_CRON_TASKS`) and `workerCronSettingsOf(ir)`. Empty for a member with no Workers
  *           target. Each row's `runs` is its tokens joined by one space, in order: `tick` (every cron action and stored
  *           schedule) or `schedules` (stored schedules only, `tick` with `crons: false`), then each `fire:<key>`, then
- *           each task name. Expressions are single-spaced and unique, one row each, the minute row first, then the
- *           action expressions in manifest order.
+ *           each task name. Expressions are Cron Trigger expressions (`cloudflareCronOf`: single-spaced, the day of
+ *           the week by name, since Cloudflare counts 1 as Sunday where the scheduler counts 1 as Monday) and unique,
+ *           one row each, the minute row first, then the action expressions in manifest order. An action no Cron
+ *           Trigger can say exactly (both day fields restricted) stays with the minute tick, as a zoned one does.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decision 4); ADR 0148 (decisions 4 and 6).
  */
 import type { StackraManifest } from "@stackra/contracts";
 
 import { WORKER_CRON_TASKS } from "#core/constants/worker-cron-tasks.constant";
+import { cloudflareCronOf } from "#core/functions/cloudflare-cron-of.function";
 import { cronJobsOf } from "#core/functions/cron-jobs-of.function";
 import { workerCronSettingsOf } from "#core/functions/worker-cron-settings-of.function";
 import type { MemberIR } from "#core/types/member-ir.type";
@@ -24,9 +27,6 @@ import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 
 /** The time zones Cron Triggers fire in: a cron in any other cannot have a trigger of its own. */
 const UTC = new Set(["UTC", "Etc/UTC", "GMT", "Etc/GMT"]);
-
-/** `expression` with its fields single-spaced: the exact string wrangler lists and the runtime hands back. */
-const spaced = (expression: string): string => expression.trim().split(/\s+/).join(" ");
 
 /** The time zone the manifest gives cron action `key`, or `UTC` when it names none. */
 function zoneOf(manifest: StackraManifest, key: string): string {
@@ -83,17 +83,20 @@ export function planWorkerCrons(
   if (mode === "tick")
     return { ...none, rows: minuteRows(tickCron, ticking), wanted: ticking.length > 0 ? 1 : 0 };
 
-  // `triggers`: each UTC cron action fires from a trigger of its own, grouped by expression in manifest order; a zoned
-  // action stays with the minute tick, which then evaluates the cron actions too.
+  // `triggers`: each UTC cron action fires from a trigger of its own, grouped by its Cron Trigger expression in
+  // manifest order; a zoned action, or one no Cron Trigger can say exactly (`cloudflareCronOf`), stays with the minute
+  // tick, which then evaluates the cron actions too.
   const groups = new Map<string, string[]>();
   let zoned = false;
   for (const row of jobs) {
     if (row.key === undefined) continue;
-    if (!UTC.has(zoneOf(manifest, row.key))) {
+    const expression = UTC.has(zoneOf(manifest, row.key))
+      ? cloudflareCronOf(row.schedule)
+      : undefined;
+    if (expression === undefined) {
       zoned = true;
       continue;
     }
-    const expression = spaced(row.schedule);
     groups.set(expression, [...(groups.get(expression) ?? []), `fire:${row.key}`]);
   }
   const minute = [...(schedules || zoned ? [zoned ? "tick" : "schedules"] : []), ...tasks];

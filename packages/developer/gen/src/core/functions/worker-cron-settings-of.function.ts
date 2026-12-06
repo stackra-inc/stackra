@@ -6,22 +6,34 @@
  *          `ir.workers.cronMode` (the mode the IR builder read) and `WORKER_CRON_DEFAULTS`.
  * Boundary: pure. One generated entry and one facts file serve every Workers environment of the service, so the
  *           environments must agree: a field they set to different values, or to a value of the wrong type, falls back
- *           to the default and is named in `problems`, which `checkWorkerCrons` turns into a warning. Values are
- *           checked only for their type here; the scheduler's config schema checks each one fully when the service
- *           boots (`tickCron` five cron fields, `maxTriggers` 1 to 250).
+ *           to the default and is named in `problems`, which `checkWorkerCrons` turns into a warning. `tickCron`
+ *           is answered as the Cron Trigger expression gen writes (`cloudflareCronOf`: the day of the week by name,
+ *           since Cloudflare counts 1 as Sunday), and one no trigger can say exactly is invalid; `maxTriggers` must be
+ *           a whole number from 1 to 250; the mode `tick` or `triggers`. The scheduler's config schema checks the same
+ *           values again when the service boots.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decision 4); ADR 0296 (runway config is the last layer).
  */
 import { WORKER_CRON_DEFAULTS } from "#core/constants/worker-cron-defaults.constant";
+import { cloudflareCronOf } from "#core/functions/cloudflare-cron-of.function";
 import type { MemberIR } from "#core/types/member-ir.type";
+
+/**
+ * The most Cron Triggers a Cloudflare account may hold (the Paid plan's 250; 5 on Free): the same bound the
+ * scheduler's config schema puts on `maxTriggers`, so gen never plans more triggers than any account can take.
+ */
+const MAX_ACCOUNT_TRIGGERS = 250;
 
 /** Whether `value` is a plain record. */
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** A cron expression with its fields single-spaced, so two spellings of one expression agree; anything else as is. */
-const spaced = (value: unknown): unknown =>
-  typeof value === "string" ? value.trim().split(/\s+/).join(" ") : value;
+/**
+ * A minute expression as the Cron Trigger expression gen writes (`cloudflareCronOf`: single-spaced, the day of the
+ * week by name), so two spellings of one expression agree; anything else, or one no trigger can say, as is.
+ */
+const triggerOf = (value: unknown): unknown =>
+  typeof value === "string" ? (cloudflareCronOf(value) ?? value) : value;
 
 /**
  * The one value `values` agree on, `fallback` when none is set, or `fallback` with a problem when they disagree or one
@@ -75,15 +87,20 @@ export function workerCronSettingsOf(ir: MemberIR): {
   );
   const tickCron = agreed<string>(
     "tickCron",
-    blocks.map((block) => spaced(block["tickCron"])),
-    (value): value is string => typeof value === "string" && value.split(/\s+/).length === 5,
+    blocks.map((block) => triggerOf(block["tickCron"])),
+    // Valid once it is its own Cron Trigger expression: five fields a trigger can say exactly.
+    (value): value is string => typeof value === "string" && cloudflareCronOf(value) === value,
     WORKER_CRON_DEFAULTS.tickCron,
     problems,
   );
   const maxTriggers = agreed<number>(
     "maxTriggers",
     blocks.map((block) => block["maxTriggers"]),
-    (value): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1,
+    (value): value is number =>
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      value <= MAX_ACCOUNT_TRIGGERS,
     WORKER_CRON_DEFAULTS.maxTriggers,
     problems,
   );
