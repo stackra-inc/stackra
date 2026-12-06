@@ -16,3 +16,5 @@ The refusal `service_app_missing` (`encore_app_missing` before 0.34.0) is gone w
 The release providers no longer read an app id from the root runway either: the engine-cloud provider is built only
 when the job's environment configures the app id (`STACKRA_RUNWAY_ENCORE_APP`); a target naming that destination
 without it is refused, as any destination no provider serves.
+
+Upgrade entry: `runway-engine-block-removed`

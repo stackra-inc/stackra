@@ -25,3 +25,5 @@ like one that writes `environments: {}`, and a full-form file keeps every value 
   `resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`, `PLANNED_DESTINATIONS`,
   `plannedDestinations`, `ENGINE_BLOCK_REMOVED` and the types `DefaultsDiff`, `RunwayDefault`, `ResolvedEntry`,
   `ResolvedRunway`.
+
+Upgrade entry: `runway-engine-block-removed`
