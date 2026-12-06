@@ -2,14 +2,16 @@
  * Stackra file contract:
  * Purpose: `PostgresConversationStoreDriver`, the `ConversationStore` over `ai.conversations` and `ai.messages`: opens
  *          conversations, appends messages in order and reads them back, and forgets a person's conversations with
- *          their messages and their runs (a run references its conversation with no cascade, ai.0001); `Message.content` rests sealed and bound
- *          to the owning tenant by `HasEncryptedFields({ scope })`, so this driver handles only plain text.
- * Boundary: a driver over `Repository<Conversation>` and `Repository<Message>`, so every read and write runs in the
- *           caller's tenant session under row-level security; a conversation of another tenant is never visible. A
- *           message's position is the next after the stored ones; two writers racing on one conversation collide on
- *           the unique (conversation, position) index rather than interleave. Sealing and opening are the
- *           `EncryptedFieldsSubscriber`'s, which the generated boot registers; the repository writes through the unit of
- *           work, so the content is never written in clear.
+ *          their messages and their runs (a run references its conversation with no cascade, ai.0001);
+ *          `Message.content` rests sealed and bound to the owning tenant by `HasEncryptedFields({ scope })`, so this
+ *          driver handles only plain text.
+ * Boundary: a driver over `Repository<Conversation>`, `Repository<Message>` and the four run repositories
+ *           (`RunTables`, used only by `forget`), so every read and write runs in the caller's tenant session under
+ *           row-level security; a conversation of another tenant is never visible. A message's position is the next
+ *           after the stored ones; two writers racing on one conversation collide on the unique (conversation,
+ *           position) index rather than interleave. Sealing and opening are the `EncryptedFieldsSubscriber`'s, which
+ *           the generated boot registers; the repository writes through the unit of work, so the content is never
+ *           written in clear.
  * Runtime: node
  * Governing contract: ADR 0100 (decisions 9 and 10); ADR 0188 (decision 2); ADR 0399; STA-781; ADR 0476.
  */
@@ -20,8 +22,8 @@ import type { ModelMessage } from "ai";
 import { ConversationStore } from "#contracts/ports/conversation-store.port";
 import type { ConversationRecord } from "#contracts/types/conversation-record.type";
 import type { RecordScope } from "#contracts/types/record-scope.type";
-import type { Conversation } from "#node/models/conversation.model";
 import { purgeRuns } from "#node/functions/purge-runs.function";
+import type { Conversation } from "#node/models/conversation.model";
 import type { Message } from "#node/models/message.model";
 import type { RunApproval } from "#node/models/run-approval.model";
 import type { RunStep } from "#node/models/run-step.model";
