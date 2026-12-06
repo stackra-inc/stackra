@@ -59,6 +59,11 @@
       "./src/testing/*.ts",
       "./src/testing/*/index.ts"
     ],
+    "#worker/*": [
+      "./src/worker/*",
+      "./src/worker/*.ts",
+      "./src/worker/*/index.ts"
+    ],
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -86,6 +91,11 @@
       "@stackra/source": "./src/testing/index.ts",
       "types": "./dist/testing.d.mts",
       "default": "./dist/testing.mjs"
+    },
+    "./worker": {
+      "@stackra/source": "./src/worker/index.ts",
+      "types": "./dist/worker.d.mts",
+      "default": "./dist/worker.mjs"
     }
   },
   "publishConfig": {
@@ -158,7 +168,8 @@
     "tier": "lib",
     "category": "data",
     "runtimes": [
-      "node"
+      "node",
+      "worker"
     ],
     "summary": "Use it for server-side persistence on Postgres: CRUD services, repositories, migrations, seeders, units of work, gapless sequence numbers and the PGlite test database."
   }
