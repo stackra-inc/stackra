@@ -28,7 +28,7 @@ member that has `.int.test.ts` files: the member's `vitest.int.config.ts` wraps 
 `.stackra/tests/**/*.int.test.ts` (the tenant-isolation test). Those tests start a Testcontainers Postgres through
 `usePostgres()`, so they need Docker; the Quality Gate runs `pnpm test:int` on every pull request (STA-1570).
 
-`pnpm test:wiring` (turbo task `test:wiring`, never cached; `stackra test --tier wiring` in one service) is the thin
+`stackra test --tier wiring` (at the root `turbo run test:wiring`, never cached; in a service its one suite) is the thin
 wiring suite of ADR 0182 decision 3. Gen writes it for every service that runs as a generated app and declares `vitest`
 and `@stackra/vitest-config` (`.stackra/tests/encore-wiring.test.ts` and `.stackra/vitest.wiring.config.ts`,
 STA-2838), and the engine's test run runs it with the real runtime and a migrated test database. It checks the wiring
