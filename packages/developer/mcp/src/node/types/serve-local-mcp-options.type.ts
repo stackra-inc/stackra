@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `ServeLocalMcpOptions`, what `serveLocalMcp` needs: the CLI's version and, all defaulted, the repository
- *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools and
- *          the agent documents its resources and prompts serve.
+ *          root, the stdio streams, the CLI runner, the engine's local tools server to proxy, the command tools,
+ *          the agent documents its resources and prompts serve and the signal that stops the server.
  * Boundary: type only.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5); R-29; STA-2919 (`skills`).
@@ -44,4 +44,11 @@ export type ServeLocalMcpOptions = {
    * open conventions `@stackra/skills` ships (`loadSkillSet()`), read on the first resource or prompt request.
    */
   readonly skills?: readonly AgentDocument[];
+
+  /**
+   * Stops the server: aborting closes `input`, which ends the connection as a disconnecting client does, so the
+   * server resolves and closes the engine tools proxy. A client stops a stdio server with SIGTERM, and a server that
+   * keeps reading standard input outlives it.
+   */
+  readonly signal?: AbortSignal;
 };
