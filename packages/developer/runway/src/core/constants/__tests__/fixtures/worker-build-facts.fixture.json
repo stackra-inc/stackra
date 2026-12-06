@@ -1,10 +1,7 @@
 {
   "buckets": [{ "binding": "FILES" }],
   "compatibilityFlags": ["nodejs_compat"],
-  "crons": [
-    { "cron": "* * * * *", "runs": "tick" },
-    { "cron": "* * * * *", "runs": "relay" }
-  ],
+  "crons": [{ "cron": "* * * * *", "runs": "tick relay" }],
   "database": { "binding": "HYPERDRIVE", "migrations": ".stackra/migrations" },
   "durableObjects": [
     { "binding": "LOCKS", "className": "LockObject", "from": "@stackra/locking/worker" },

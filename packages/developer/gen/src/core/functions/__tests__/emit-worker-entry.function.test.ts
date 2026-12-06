@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of `emitWorkerEntry`: the notes Workers service's `.stackra/entry/worker.ts` imports the Workers
  *          wiring and boot, never `@stackra/app/server` or a `/node` entry; maps each consumed job queue to
- *          `consumeJobBatch` and each consumed event queue to `consumeEventBatch`; gathers the minute expression's tick
- *          into a const `CronTriggerPlan` and runs the outbox relay after `dispatchScheduled` even when it throws; adds
+ *          `consumeJobBatch` and each consumed event queue to `consumeEventBatch`; embeds the planner's rows as a const
+ *          `CronTriggerPlan` (`cronTriggerPlanOf`) and binds each named task it lists (`relay`, `sweep`, `workflows`)
+ *          for `dispatchScheduled`, which runs each as a step of its own after the tick; adds
  *          `hyperdriveInvocation` as the scope, `routeRealtimeUpgrade` as the upgrade hook, the Secrets Store refs, the
  *          version proof and probes; re-exports each Durable Object class once; refuses a cron row no handler runs; and
  *          writes nothing without a Workers target.
@@ -65,19 +66,40 @@ describe(emitWorkerEntry, () => {
     expect(prefixed).toContain('    "acme-notes-note-created-v1": consumeEventBatch,');
   });
 
-  it("plans the minute tick and relays the outbox after it, even when it throws", () => {
+  it("embeds the planner's Cron Trigger plan and hands its named tasks to the dispatch", () => {
     expect(content).toContain(
-      'const CRON_PLAN: CronTriggerPlan = {\n  "* * * * *": { tick: true, fire: [] },\n};',
+      'const CRON_PLAN: CronTriggerPlan = {\n  "* * * * *": { tick: true, fire: [], tasks: ["relay"] },\n};',
     );
     expect(content).toContain(
       [
-        '    "* * * * *": async (controller, container) => {',
-        "      try {",
-        "        await dispatchScheduled(controller, container, CRON_PLAN);",
-        "      } finally {",
+        "const CRON_TASKS: Readonly<Record<string, CronTriggerTask>> = {",
+        "  relay: (container) => relayOutbox(container),",
+        "};",
       ].join("\n"),
     );
-    expect(content).toContain("        await relayOutbox(container);");
+    // dispatchScheduled runs each task as a step of its own, after the tick, so a failed tick never holds it back
+    expect(content).toContain(
+      '    "* * * * *": (controller, container) => dispatchScheduled(controller, container, CRON_PLAN, CRON_TASKS),',
+    );
+    expect(content).toContain(
+      'import { type CronTriggerPlan, type CronTriggerTask, dispatchScheduled } from "@stackra/scheduler/worker";',
+    );
+  });
+
+  it("binds the queue sweep and the workflow tick when the plan lists them", () => {
+    vi.mocked(workerCronsOf).mockReturnValueOnce([
+      { cron: "* * * * *", runs: "schedules relay sweep workflows" },
+    ]);
+    const swept = emitWorkerEntry(WORKER_NOTES_IR, MANIFEST)?.content ?? "";
+    expect(swept).toContain(
+      '  "* * * * *": { tick: true, crons: false, fire: [], tasks: ["relay","sweep","workflows"] },',
+    );
+    expect(swept).toContain("  sweep: (container) => publishDueJobs(container),");
+    expect(swept).toContain("  workflows: (container, at) => tickWorkflows(container, at),");
+    expect(swept).toContain(
+      'import { consumeJobBatch, publishDueJobs } from "@stackra/queue/worker";',
+    );
+    expect(swept).toContain('import { tickWorkflows } from "@stackra/workflow";');
   });
 
   it("adds the selected drivers' scope and upgrade hook, the secrets, version and probes", () => {
@@ -113,7 +135,7 @@ describe(emitWorkerEntry, () => {
 
   it("refuses a cron row no Workers handler runs", () => {
     vi.mocked(workerCronsOf).mockReturnValueOnce([{ cron: "* * * * *", runs: "vacuum" }]);
-    expect(() => emitWorkerEntry(WORKER_NOTES_IR, MANIFEST)).toThrow(/runs "vacuum"/);
+    expect(() => emitWorkerEntry(WORKER_NOTES_IR, MANIFEST)).toThrow(/unknown step: vacuum/);
   });
 
   it("writes nothing without a Workers target", () => {

@@ -8,11 +8,7 @@
   "crons": [
     {
       "cron": "* * * * *",
-      "runs": "tick"
-    },
-    {
-      "cron": "* * * * *",
-      "runs": "relay"
+      "runs": "tick relay"
     }
   ],
   "database": {

@@ -96,6 +96,6 @@ export const WORKER_NOTES_QUEUES: WorkerBuildFacts["queues"] = [
 
 /** The Cron Triggers `workerCronsOf` answers for it in `tick` mode: the minute tick and the outbox relay. */
 export const WORKER_NOTES_CRONS: WorkerBuildFacts["crons"] = [
-  { cron: "* * * * *", runs: "tick" },
-  { cron: "* * * * *", runs: "relay" },
+  // one row per expression, its steps joined by a space, as the scheduler lane's planner writes them
+  { cron: "* * * * *", runs: "tick relay" },
 ];

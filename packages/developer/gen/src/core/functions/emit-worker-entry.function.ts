@@ -3,20 +3,25 @@
  * Purpose: `emitWorkerEntry`, `.stackra/entry/worker.ts` of a Workers service: imports the registrations, the wiring
  *          narrowed to worker-loadable candidates (`#stackra/wiring.worker`), the route table, the Workers boot
  *          (`#stackra/boot.worker`), Runway's values, the queue handlers (`workerQueuesOf`: a consumed job queue runs
- *          `consumeJobBatch`, a consumed event queue `consumeEventBatch`), the cron handlers (`workerCronsOf`, grouped by
- *          expression into a const `CronTriggerPlan` that `dispatchScheduled` reads, with `relayOutbox` for a `relay`
- *          row) and the invocation scope and upgrade hook of the selected drivers (`hyperdriveInvocation` when a Workers
- *          environment selects `database.driver: hyperdrive`, `routeRealtimeUpgrade` for `realtime.driver:
- *          durable_object`), and `export default createWorkerService(wiring, {...})` with the Secrets Store refs, the
- *          version proof and the probe paths of `ir.workers`; keys each queue handler by the name Runway gives the
- *          queue (`ir.workers.queuePrefix` before the facts name), which is what a consumer's batch names; re-exports
- *          each Durable Object class
+ *          `consumeJobBatch`, a consumed event queue `consumeEventBatch`), the Cron Trigger plan (`cronTriggerPlanOf`
+ *          over `workerCronsOf`'s rows, a const `CronTriggerPlan`) with the handler of each named minute task it lists
+ *          (`WORKER_CRON_TASKS`: `relay` is the outbox relay `relayOutbox`, `sweep` the queue's overdue-job sweep
+ *          `publishDueJobs`, `workflows` the native workflow runner's `tickWorkflows`), every expression dispatched by
+ *          `dispatchScheduled`, and the invocation scope and upgrade hook of the selected drivers
+ *          (`hyperdriveInvocation` when a Workers environment selects `database.driver: hyperdrive`,
+ *          `routeRealtimeUpgrade` for `realtime.driver: durable_object`), and
+ *          `export default createWorkerService(wiring, {...})` with the Secrets Store refs, the version proof and the
+ *          probe paths of `ir.workers`; keys each queue handler by its facts name, with `ir.workers.queuePrefix` before
+ *          it when Runway's settings give a literal one (the runtime also finds a handler under the per-environment
+ *          prefix Runway renders, `{environment}-` by default); re-exports each Durable Object class
  *          (`workerDurableObjectsOf`) so wrangler can bind it.
  * Boundary: pure. Every handler and binding name comes from the manifest and `ir.workers`/`ir.runwayConfig`: no literal
  *           a member writes. It imports `@stackra/app/worker`, never `@stackra/app/server`, and no `/node` entry: the
  *           Workers wiring lists a `/node` candidate only when its class lists `worker` in its `runtimes` (ADR 0542
- *           decision 5). On one expression the scheduler runs first and the outbox relay after it, even when the
- *           scheduler throws, so a failed tick never holds events back. Its header says `Runtime: worker`.
+ *           decision 5). On one expression the scheduler's tick and fires run first and the tasks after them in plan
+ *           order, each a step of its own, so a failed tick never holds the relay or the sweep back, and a failed relay
+ *           never holds the sweep back (`dispatchScheduled` throws once every step ran). A plan row the planner wrote
+ *           with an unknown token is refused by `cronTriggerPlanOf`. Its header says `Runtime: worker`.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decisions 1, 4 and 5); ADR 0295 (decision 8: runtime entries); ADR 0296 (Runway's
  *                     values).
@@ -24,6 +29,7 @@
 import type { StackraManifest } from "@stackra/contracts";
 
 import { WORKER_FILES } from "#core/constants/worker-files.constant";
+import { cronTriggerPlanOf } from "#core/functions/cron-trigger-plan-of.function";
 import { emitRegistrations } from "#core/functions/emit-registrations.function";
 import { emitRunwayConfig } from "#core/functions/emit-runway-config.function";
 import { emitWorkerBoot } from "#core/functions/emit-worker-boot.function";
@@ -37,32 +43,37 @@ import { workerResourceBindingsOf } from "#core/functions/worker-resource-bindin
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 
-/** What one cron expression runs, gathered from its facts rows. */
-interface CronPlanRow {
-  tick: boolean;
-  readonly fire: string[];
-  relay: boolean;
-}
+/** The import and handler line of each named minute task a Cron Trigger plan may list (`WORKER_CRON_TASKS`). */
+const CRON_TASK_HANDLERS: Readonly<
+  Record<string, { readonly from: string; readonly name: string; readonly line: string }>
+> = {
+  relay: {
+    from: "@stackra/outbox/worker",
+    name: "relayOutbox",
+    line: "  relay: (container) => relayOutbox(container),",
+  },
+  sweep: {
+    from: "@stackra/queue/worker",
+    name: "publishDueJobs",
+    line: "  sweep: (container) => publishDueJobs(container),",
+  },
+  workflows: {
+    from: "@stackra/workflow",
+    name: "tickWorkflows",
+    line: "  workflows: (container, at) => tickWorkflows(container, at),",
+  },
+};
 
-/** The cron rows of `crons` gathered by expression, in first-seen order. */
-function cronPlanOf(
-  crons: readonly { readonly cron: string; readonly runs: string }[],
-): Map<string, CronPlanRow> {
-  const plan = new Map<string, CronPlanRow>();
-  for (const { cron, runs } of crons) {
-    const row = plan.get(cron) ?? { tick: false, fire: [], relay: false };
-    if (runs === "tick") row.tick = true;
-    else if (runs === "relay") row.relay = true;
-    else if (runs.startsWith("fire:")) {
-      const key = runs.slice("fire:".length);
-      if (!row.fire.includes(key)) row.fire.push(key);
-    } else
-      throw new Error(
-        `a Cron Trigger row of ${cron} runs "${runs}", which no Workers handler runs`,
-      );
-    plan.set(cron, row);
-  }
-  return plan;
+/** One plan entry as a TypeScript object literal, in the plan's own key order. */
+function planEntryOf(entry: ReturnType<typeof cronTriggerPlanOf>[string]): string {
+  return (
+    [
+      `{ tick: ${entry.tick}`,
+      ...(entry.crons === false ? ["crons: false"] : []),
+      `fire: ${JSON.stringify(entry.fire)}`,
+      ...(entry.tasks === undefined ? [] : [`tasks: ${JSON.stringify(entry.tasks)}`]),
+    ].join(", ") + " }"
+  );
 }
 
 /**
@@ -70,7 +81,7 @@ function cronPlanOf(
  *
  * @param ir - the member read by discovery, with its Workers target.
  * @param manifest - the manifest built from `ir`.
- * @throws Error when a cron row runs something no Workers handler runs (a facts drift between lanes).
+ * @throws TypeError when a cron row runs something no Workers handler runs (`cronTriggerPlanOf`: a planner bug).
  * @example
  * emitWorkerEntry(ir, manifest)?.path; // ".stackra/entry/worker.ts"
  */
@@ -87,12 +98,19 @@ export function emitWorkerEntry(
   const consumed = workerQueuesOf(ir, manifest).filter((queue) => queue.consume);
   // Runway deploys each queue as `<namePrefix><name>`, and `batch.queue` names it so: the handler map uses that name.
   const queuePrefix = workers.queuePrefix ?? "";
-  const plan = cronPlanOf(workerCronsOf(ir, manifest));
+  const plan = cronTriggerPlanOf(workerCronsOf(ir, manifest));
   const hyperdrive = workerResourceBindingsOf(ir).some(({ row }) => row.facts === "database");
   const realtime = workerConfigValues(ir, "realtime.driver").includes("durable_object");
   const objects = workerDurableObjectsOf(ir);
-  const scheduled = [...plan.values()].some((row) => row.tick || row.fire.length > 0);
-  const relays = [...plan.values()].some((row) => row.relay);
+  const scheduled = Object.keys(plan).length > 0;
+  // The task names the plan lists, in `CRON_TASK_HANDLERS` order, each imported and handled once.
+  const listed = new Set(Object.values(plan).flatMap((entry) => entry.tasks ?? []));
+  const tasks = Object.keys(CRON_TASK_HANDLERS).filter((name) => listed.has(name));
+  for (const name of listed)
+    if (!(name in CRON_TASK_HANDLERS))
+      throw new TypeError(
+        `the Cron Trigger plan runs the task ${name}, which no Workers handler runs`,
+      );
 
   const imports: string[] = [
     ...(registrations ? ['import "#stackra/registrations";'] : []),
@@ -102,52 +120,54 @@ export function emitWorkerEntry(
     'import { createWorkerService } from "@stackra/app/worker";',
     ...(hyperdrive ? ['import { hyperdriveInvocation } from "@stackra/database/worker";'] : []),
   ];
-  const outboxNames = [
-    ...(consumed.some((queue) => queue.carries === "events") ? ["consumeEventBatch"] : []),
-    ...(relays ? ["relayOutbox"] : []),
-  ];
-  if (outboxNames.length > 0)
-    imports.push(`import { ${outboxNames.join(", ")} } from "@stackra/outbox/worker";`);
+  // One import line per module: the event consumer and the relay share @stackra/outbox/worker, and so on.
+  const named = new Map<string, string[]>();
+  const want = (from: string, name: string): void => {
+    const names = named.get(from) ?? [];
+    if (!names.includes(name)) names.push(name);
+    named.set(from, names);
+  };
+  if (consumed.some((queue) => queue.carries === "events"))
+    want("@stackra/outbox/worker", "consumeEventBatch");
   if (consumed.some((queue) => queue.carries === "jobs"))
-    imports.push('import { consumeJobBatch } from "@stackra/queue/worker";');
+    want("@stackra/queue/worker", "consumeJobBatch");
+  for (const name of tasks) {
+    const handler = CRON_TASK_HANDLERS[name];
+    if (handler !== undefined) want(handler.from, handler.name);
+  }
+  for (const [from, names] of named) imports.push(`import { ${names.join(", ")} } from "${from}";`);
   if (realtime) imports.push('import { routeRealtimeUpgrade } from "@stackra/realtime/worker";');
   if (scheduled)
     imports.push(
-      'import { type CronTriggerPlan, dispatchScheduled } from "@stackra/scheduler/worker";',
+      `import { type CronTriggerPlan,${tasks.length > 0 ? " type CronTriggerTask," : ""} dispatchScheduled } from "@stackra/scheduler/worker";`,
     );
   if (routed) imports.push('import { routes } from "../worker/routes";');
 
   const planLines = scheduled
     ? [
         "",
-        "/** What each Cron Trigger expression runs: the scheduler's tick and the cron actions it fires. */",
+        "/** What each Cron Trigger expression runs: the scheduler's tick, the cron actions it fires and its named tasks. */",
         "const CRON_PLAN: CronTriggerPlan = {",
-        ...[...plan]
-          .filter(([, row]) => row.tick || row.fire.length > 0)
-          .map(
-            ([cron, row]) =>
-              `  ${JSON.stringify(cron)}: { tick: ${row.tick}, fire: ${JSON.stringify(row.fire)} },`,
-          ),
+        ...Object.entries(plan).map(
+          ([cron, entry]) => `  ${JSON.stringify(cron)}: ${planEntryOf(entry)},`,
+        ),
         "};",
+        ...(tasks.length > 0
+          ? [
+              "",
+              "/** The handler of each named task the plan lists; each runs as a step of its own after the scheduler. */",
+              "const CRON_TASKS: Readonly<Record<string, CronTriggerTask>> = {",
+              ...tasks.map((name) => CRON_TASK_HANDLERS[name]?.line ?? ""),
+              "};",
+            ]
+          : []),
       ]
     : [];
-  const cronLines = [...plan].map(([cron, row]) => {
-    const dispatches = row.tick || row.fire.length > 0;
-    if (dispatches && row.relay)
-      return [
-        `    ${JSON.stringify(cron)}: async (controller, container) => {`,
-        "      try {",
-        "        await dispatchScheduled(controller, container, CRON_PLAN);",
-        "      } finally {",
-        "        // the relay runs even when the tick failed, so events are never held back by it",
-        "        await relayOutbox(container);",
-        "      }",
-        "    },",
-      ].join("\n");
-    if (dispatches)
-      return `    ${JSON.stringify(cron)}: (controller, container) => dispatchScheduled(controller, container, CRON_PLAN),`;
-    return `    ${JSON.stringify(cron)}: async (_controller, container) => {\n      await relayOutbox(container);\n    },`;
-  });
+  const dispatchArgs = tasks.length > 0 ? "CRON_PLAN, CRON_TASKS" : "CRON_PLAN";
+  const cronLines = Object.keys(plan).map(
+    (cron) =>
+      `    ${JSON.stringify(cron)}: (controller, container) => dispatchScheduled(controller, container, ${dispatchArgs}),`,
+  );
   const secrets = Object.entries(workers.secretsStore)
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts the array Object.entries built here; toSorted is ES2023 and the base lib is ES2022
     .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
