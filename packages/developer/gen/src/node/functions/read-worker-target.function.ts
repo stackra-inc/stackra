@@ -2,7 +2,10 @@
  * Stackra file contract:
  * Purpose: `readWorkerTarget`, the Workers target of the service at `root` (ADR 0542 decision 2): the environments
  *          whose `destinations.services` is `cloudflare-workers` (the member's own `runway.yaml` over the repository's
- *          root one), the cron mode its Runway values set (`scheduler.workers.mode`), the Secrets Store refs its
+ *          root one), or that take it from the root's hosting preset: under `hosting: cloudflare` a deployed
+ *          environment (preview, staging, production) that writes no `destinations` block ships its services to
+ *          `cloudflare-workers`, as Runway's `resolveRootRunway` gives it (a root naming no environment has all
+ *          three), the cron mode its Runway values set (`scheduler.workers.mode`), the Secrets Store refs its
  *          `targets.cloudflare-workers.members.<key>.service.secretsStore.secrets` lists, the queue name prefix its
  *          `service.queues.namePrefix` sets, and the version and probe names (`WORKER_TARGET_DEFAULTS`).
  * Boundary: reads `runway.yaml` files only; never throws for a missing or malformed file (that is Runway's check), it
@@ -28,6 +31,12 @@ import type { WorkerTargetIR } from "#core/types/worker-target-ir.type";
 
 /** The Runway destination that runs a service on Workers. */
 const WORKERS = "cloudflare-workers";
+
+/** The hosting preset that sends a deployed environment's services to Workers (Runway's `HostingPreset.Cloudflare`). */
+const CLOUDFLARE = "cloudflare";
+
+/** The environments a deploy reaches, which take the hosting preset; dev runs on the developer's machine. */
+const DEPLOYED: ReadonlySet<string> = new Set(["preview", "staging", "production"]);
 
 /** A queue name prefix as Runway's Workers settings schema accepts it: empty, or lower-case words ending in `-`. */
 const QUEUE_PREFIX = /^(?:[a-z0-9][a-z0-9-]*-)?$/;
@@ -86,12 +95,28 @@ export function readWorkerTarget(
       fieldOf(fieldOf(fieldOf(file, "environments"), environment), "destinations"),
       "services",
     );
+  /** Whether a file's environment writes its own `destinations` block, which takes the preset's place. */
+  const writesDestinations = (file: unknown, environment: string): boolean =>
+    fieldOf(fieldOf(fieldOf(file, "environments"), environment), "destinations") !== undefined;
+  const sharedEnvironments = entriesOf(fieldOf(shared, "environments")).map(([name]) => name);
+  const cloudflare = fieldOf(shared, "hosting") === CLOUDFLARE;
   const names = new Set([
-    ...entriesOf(fieldOf(shared, "environments")).map(([name]) => name),
+    // A root that names no environment has Runway's four, so the preset's deployed ones are there too.
+    ...(cloudflare && sharedEnvironments.length === 0 ? DEPLOYED : sharedEnvironments),
     ...entriesOf(fieldOf(own, "environments")).map(([name]) => name),
   ]);
+  /** The services destination of `name`: written by the member, else by the root, else the hosting preset's. */
+  const destinationOfEnvironment = (name: string): unknown =>
+    destinationOf(own, name) ??
+    destinationOf(shared, name) ??
+    (cloudflare &&
+    DEPLOYED.has(name) &&
+    !writesDestinations(own, name) &&
+    !writesDestinations(shared, name)
+      ? WORKERS
+      : undefined);
   const environments = [...names]
-    .filter((name) => (destinationOf(own, name) ?? destinationOf(shared, name)) === WORKERS)
+    .filter((name) => destinationOfEnvironment(name) === WORKERS)
     // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here; toSorted is ES2023 and the base lib is ES2022
     .sort();
   if (environments.length === 0) return undefined;
