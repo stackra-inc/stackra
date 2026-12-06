@@ -6,17 +6,21 @@
  * Boundary: a singleton service the three server drivers share. It never reads a request: the authenticated endpoint
  *           builds the session from the typed actor and calls `issueToken`. A token is redeemed once; a connection is
  *           closed at the token's expiry so permissions are re-read each `subscribeTokenTtl`. A peer whose delivery
- *           throws is dropped, never the broadcast.
+ *           throws is dropped, never the broadcast. Where the claims live is the `RealtimeTokenSeal` driver's choice
+ *           (`realtime.tokenSeal`): `process`, the default, keeps them in this hub's map; `hmac` seals them into the
+ *           token so the Workers room objects can redeem it (ADR 0542), and then this hub keeps nothing for it.
  * Runtime: isomorphic
  * Governing contract: ADR 0225 (decision 1: authenticated channels, IAM authorises each channel; notes of 0294 and
- *                     2026-10-23); ADR 0294 (decisions 16 and 17).
+ *                     2026-10-23); ADR 0294 (decisions 16 and 17); ADR 0542 (decision 4: sealed tokens on Workers).
  */
 import { Service } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
 
 import type { RealtimeConfig } from "#config/realtime.config";
+import type { RealtimeTokenSeal } from "#contracts/ports/realtime-token-seal.port";
 import type { RealtimeBroadcast } from "#contracts/types/realtime-broadcast.type";
 import type { RealtimeSession } from "#contracts/types/realtime-session.type";
+import { ProcessRealtimeTokenSealDriver } from "#core/drivers/process-realtime-token-seal.driver";
 import { mayReceive } from "#core/functions/may-receive.function";
 import type { RealtimePeer } from "#core/types/realtime-peer.type";
 import type { RealtimeToken } from "#core/types/realtime-token.type";
@@ -51,12 +55,20 @@ export class RealtimeHub extends Service {
 
   private readonly members = new Set<Member>();
 
+  /** Where a token's claims live: this hub's map (`process`) or the token itself (`hmac`). */
+  private readonly seal: RealtimeTokenSeal;
+
   /**
    * @param config - the realms allowed on tenant channels and the token lifetime.
+   * @param seal - the `realtime.tokenSeal` driver; the in-process map when absent.
    */
-  constructor(config: RealtimeConfig) {
+  constructor(
+    config: RealtimeConfig,
+    seal: RealtimeTokenSeal = new ProcessRealtimeTokenSealDriver(),
+  ) {
     super();
     this.config = config;
+    this.seal = seal;
   }
 
   /** How many connections are joined. */
@@ -71,9 +83,18 @@ export class RealtimeHub extends Service {
    */
   issueToken(session: RealtimeSession): RealtimeToken {
     const now = Date.now();
+    const lifetime = Duration.toMilliseconds(this.config.subscribeTokenTtl);
+    const sealed = this.seal.seal({
+      kind: "channel",
+      id: crypto.randomUUID(),
+      expiresAt: now + lifetime,
+      session,
+    });
+    // A sealed token carries its claims, so the Workers room object redeems it and this hub keeps nothing.
+    if (sealed !== undefined) return { token: sealed, expiresAt: new Date(now + lifetime) };
     for (const [token, grant] of this.grants) if (grant.expiresAt <= now) this.grants.delete(token);
     const token = crypto.randomUUID();
-    const expiresAt = now + Duration.toMilliseconds(this.config.subscribeTokenTtl);
+    const expiresAt = now + lifetime;
     this.grants.set(token, { session, expiresAt });
     return { token, expiresAt: new Date(expiresAt) };
   }
