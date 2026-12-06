@@ -71,7 +71,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         },
         "valkey": {
           "class": "ValkeyLockDriver",

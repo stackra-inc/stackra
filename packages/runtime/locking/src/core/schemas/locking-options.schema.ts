@@ -39,7 +39,20 @@ export class LockingOptions extends Schema {
     keyPrefix: string;
   } = { keyPrefix: "lock:" };
 
-  /** Which driver runs: `postgres` holds advisory locks in the service's database; `memory` in the process. */
+  /** The `durable_object` driver's namespace on the Workers target (ADR 0542). */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(LOCKING_CONFIG_SCHEMA.shape.durableObject)
+  durableObject: {
+    /** The Durable Object binding of `LockObject` in the Worker's wrangler config. */
+    binding: string;
+    /** How many objects the keys are spread over; more shards spread the load, one shard serialises every key. */
+    shards: number;
+  } = { binding: "LOCKS", shards: 16 };
+
+  /**
+   * Which driver runs: `postgres` holds advisory locks in the service's database; `memory` in the process;
+   * `durable_object` in Durable Objects on the Workers target.
+   */
   driver: DriverName<LockDriver> = "postgres";
 }
 
