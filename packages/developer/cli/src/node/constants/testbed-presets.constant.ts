@@ -1,10 +1,11 @@
 /**
  * Stackra file contract:
- * Purpose: `TESTBED_PRESETS`, the presets the GitHub fallback workflow accepts.
+ * Purpose: `TESTBED_PRESETS`, the presets the GitHub fallback workflow accepts; `workers` runs the `worker` test tier
+ *          (apps on workerd through Miniflare, ADR 0542).
  * Boundary: data only; a preset names work, never a command.
  * Runtime: node
- * Governing contract: ADR 0484 (the testbed); ADR 0282 (decision 3).
+ * Governing contract: ADR 0484 (the testbed); ADR 0282 (decision 3); ADR 0542 (decision 11).
  */
 
 /** The `preset` input of `testbed-fallback.yml`. */
-export const TESTBED_PRESETS: readonly string[] = ["verify", "e2e", "integration"];
+export const TESTBED_PRESETS: readonly string[] = ["verify", "e2e", "integration", "workers"];

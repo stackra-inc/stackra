@@ -32,7 +32,10 @@ type Target = {
 const isObject = (x: unknown): x is Record<string, unknown> =>
   typeof x === "object" && x !== null && !Array.isArray(x);
 
-/** Merges plain objects key by key, `over` winning; arrays and scalars replace. */
+/** Settings whose object is one choice, not a set of keys: a later layer replaces it whole (`placement`). */
+const WHOLE = new Set(["placement"]);
+
+/** Merges plain objects key by key, `over` winning; arrays, scalars and the `WHOLE` settings replace. */
 function merge(
   under: Record<string, unknown>,
   over: Record<string, unknown>,
@@ -41,7 +44,7 @@ function merge(
   for (const [key, value] of Object.entries(over)) {
     const before = out[key];
     out[key] =
-      isObject(value) && isObject(before)
+      isObject(value) && isObject(before) && !WHOLE.has(key)
         ? merge(before as WorkerSettings, value as WorkerSettings)
         : value === undefined
           ? before
