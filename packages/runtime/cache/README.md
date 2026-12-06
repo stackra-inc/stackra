@@ -3,9 +3,11 @@
 Stackra cache: the `Cache` port for a cached value inside a service, driver or listener, `CacheKey.of` to build its
 keys and tags, the `CacheNamespace` port that keeps namespaces apart, the `CacheLock` port that shares a fill across
 instances, the `CacheMetrics` port that counts hits, misses, loads and evictions, the `CacheConfig` configuration, and
-the memory, storage, Valkey, Postgres, Workers KV and Encore drivers.
+the memory, storage, Valkey, Postgres, Workers KV, Durable Object and Encore drivers, and the shared driver
+conformance suite.
 
-**Tier:** `tier:lib` (`packages/runtime/cache`). Entries `.`, `./contracts`, `./node` and `./worker`. Depends on
+**Tier:** `tier:lib` (`packages/runtime/cache`). Entries `.`, `./contracts`, `./node`, `./worker` and `./testing`.
+Depends on
 `@stackra/contracts`, `@stackra/container`, `@stackra/validation`, `@stackra/config`, `@stackra/storage`, zod and
 `iovalkey` (`./node` only).
 
@@ -34,6 +36,9 @@ the memory, storage, Valkey, Postgres, Workers KV and Encore drivers.
 | `CacheSql`                                               | `./contracts` | the port the `postgres` driver runs its statements on (@stackra/database binds it) |
 | `postgresCacheTables`                                    | `./node`      | the statements that create its two unlogged tables, for the migration              |
 | `WorkersCacheDriver`                                     | `./worker`    | the `workers` driver of `Cache`, for a web member on Cloudflare Workers            |
+| `DurableObjectCacheDriver`                               | `./worker`    | the `durable_object` driver of `Cache`: consistent, with a real `add`, on Workers  |
+| `CacheObject`                                            | `./worker`    | the Durable Object class the generated Workers entry exports and Runway binds      |
+| `runCacheConformance`, `CacheConformanceHarness`         | `./testing`   | the shared suite every `Cache` driver passes, and what it hands the driver factory |
 | `EncoreCacheDriver`                                      | `./node`      | the `encore` driver of `Cache`, for a service on Encore (STA-2935)                 |
 | `provideEncoreCache`, `EncoreCacheOperations`            | `./node`      | what the generated `stackra-encore/<member>/cache.ts` hands the `encore` driver    |
 
@@ -167,8 +172,7 @@ other's entries. `cache.namespace` picks the `CacheNamespace` driver:
 | `scope`  | `ScopeCacheNamespaceDriver` (`@stackra/scope`) | the running call's scope id; `""` for a platform call or no call |
 
 A member with scopes sets `cache.namespace: "scope"`; otherwise the first `remember` shares entries across scopes. The
-conformance test (`src/contracts/ports/__tests__/cache-namespace.conformance.test.ts`) runs every driver with two
-namespaces over one store.
+`cache.namespace` case of `runCacheConformance` (below) runs every driver with two namespaces over one store.
 
 ## Drivers
 
@@ -184,6 +188,7 @@ load per key at a time in its process; `lock: true` shares one across instances 
 | `postgres` | `./node`   | two unlogged tables in the service's own Postgres    | `postgres.schema` (default `cache`), `postgres.sweep` (default 100) |
 | `workers`  | `./worker` | the Workers KV namespace bound by name               | `workers.binding` (default `CACHE`)                                 |
 | `encore`   | `./node`   | the Encore cache cluster the generated app declares  | none; gen declares the cluster and keyspaces when runway selects it |
+| `durable_object` | `./worker` | `CacheObject` Durable Objects bound by name | `durableObject.binding` (default `CACHE_OBJECTS`), `durableObject.shards` (default 16) |
 
 Every driver also reads `jitter`, `fill.wait` and `fill.poll`, and takes the `CacheLock` (`cache.lock`) and
 `CacheMetrics` (`cache.metrics`) drivers.
@@ -224,7 +229,11 @@ Every driver also reads `jitter`, `fill.wait` and `fill.poll`, and takes the `Ca
 - `workers`: the KV namespace is found through `cloudflare:workers` by `workers.binding` when the driver is built, and a
   missing binding fails the boot. KV keeps a key at least 60 seconds, so a shorter lifetime ends on the clock instead.
   KV is eventually consistent: a write, a `forget` or a `forgetTag` reaches other locations within about a minute.
-- A failure of the store (`storage`, `valkey`, `workers`) rejects the call; no driver falls back to the load or hides
+  The binding must be a whole KV namespace (`get`, `put`, `delete`, `list`). A key (an entry's or a tag marker's)
+  longer than KV's 512 bytes is refused with a `RangeError` before KV is called. KV has no set-if-absent, so `add`
+  rejects; pick `durable_object` where `add` matters.
+- `durable_object`: see "On Cloudflare Workers" below.
+- A failure of the store (`storage`, `valkey`, `workers`, `durable_object`) rejects the call; no driver falls back to the load or hides
   the error.
 
 ### No Encore cache driver
@@ -250,3 +259,53 @@ A service on Encore that needs a shared cache uses the `valkey` driver, or `post
 | `critical` | `true`  | A failed probe is `down` and fails `/readyz`; `false` reports `degraded`. |
 
 A failed probe never throws; its detail names the error type only.
+
+## On Cloudflare Workers (ADR 0542)
+
+A Workers service picks between two drivers per environment in Runway:
+
+| Driver           | Consistency                                       | `add`   | Pick it for                               |
+| ---------------- | ------------------------------------------------- | ------- | ----------------------------------------- |
+| `workers` (KV)   | eventual: other locations see a change in ~1 min  | rejects | read-mostly data at the edge              |
+| `durable_object` | every isolate sees a write on its next read       | atomic  | nonces, invalidation that must land, fills |
+
+```yaml
+# runway.yaml, a Workers environment
+config:
+  cache:
+    driver: durable_object
+    durableObject: { binding: CACHE_OBJECTS, shards: 16 } # the defaults
+```
+
+- `DurableObjectCacheDriver` keeps entries in `CacheObject` shards of the namespace bound as
+  `cache.durableObject.binding`. Gen exports `CacheObject` from the generated Worker entry and Runway renders its
+  binding and `new_sqlite_classes` migration when config selects the driver; a missing binding fails the boot naming it.
+- A key routes by its namespace and its first two key segments (`Product:prd_1`), so a record and its variants share
+  one object and `forget` of a record asks one object; `forget` of a whole model (`CacheKey.of(Product)`) and `flush`
+  ask every shard. A tag set lives in the shard of its name.
+- It is a stored cache like every other driver: the expiry inside each value decides freshness on the `Clock`, and the
+  object's own record lifetime and its alarm only reclaim space. `add` runs in one storage transaction, so of
+  concurrent adds of a key from any isolate exactly one stores.
+- The deletes of a `flush`, a `forgetTag` or a `forget` of a model go to each shard as batched requests of up to 128
+  keys, so their subrequest cost grows with the shards, not with the keys. Each object lists its records a page of 128
+  at a time and sweeps dead records at most once a minute, so a large shard stays inside an object's memory and CPU.
+- Keys are at most 1024 characters and tag set names 256; a longer one rejects the call with the object's 400.
+- **Changing `shards` moves keys between objects**, so the cache starts empty and an `add` already stored can be stored
+  again; change it only where that is acceptable.
+
+## Conformance
+
+`runCacheConformance(make, options)` (`./testing`) runs the port's rules on any driver and returns each case's missed
+rules, free of any test framework: `cache.put-get`, `cache.forget`, `cache.tags`, `cache.remember`, `cache.add` and
+`cache.namespace`. `make` gets a `CacheConformanceHarness` (a namespace the suite moves and a clock it moves forward);
+the driver reads both and uses no jitter. `options.skip` leaves out a case a driver documents it cannot meet.
+
+| Driver           | Tier                      | Skips                                                     |
+| ---------------- | ------------------------- | --------------------------------------------------------- |
+| `memory`         | unit                      | none                                                      |
+| `storage`        | unit                      | `cache.add`: the storage area has no set-if-absent        |
+| `valkey`         | unit (fake) + integration | none                                                      |
+| `postgres`       | unit (map stand-in)       | `cache.add` in the stand-in only; the real upsert is @stackra/database's integration tier |
+| `encore`         | unit (map keyspaces)      | none                                                      |
+| `workers`        | unit (in-memory KV)       | `cache.add`: Workers KV has no set-if-absent              |
+| `durable_object` | unit (in-memory DOs)      | none                                                      |
