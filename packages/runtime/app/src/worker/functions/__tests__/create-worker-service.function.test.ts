@@ -20,7 +20,7 @@ import { Config } from "@stackra/config";
 import { Driver, Module } from "@stackra/container";
 import type { Container, Wiring } from "@stackra/container";
 import { HealthIndicator, HealthStatus, Logger, Tracer } from "@stackra/contracts";
-import type { HealthReport, TraceCarrier } from "@stackra/contracts";
+import type { HealthReport, TraceAttributes, TraceCarrier, TraceSpan } from "@stackra/contracts";
 import { UnauthenticatedError } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
@@ -74,6 +74,14 @@ class TestGuard extends RequestGuard {
 /** A tracer that records the carriers it continued. */
 class RecordingTracerDriver extends Driver(Tracer) {
   static readonly carriers: TraceCarrier[] = [];
+
+  span<T>(
+    _name: string,
+    _attributes: TraceAttributes,
+    work: (span: TraceSpan) => Promise<T>,
+  ): Promise<T> {
+    return work({ set: () => undefined, fail: () => undefined });
+  }
 
   continueTrace<T>(carrier: TraceCarrier, work: () => Promise<T>): Promise<T> {
     RecordingTracerDriver.carriers.push(carrier);
