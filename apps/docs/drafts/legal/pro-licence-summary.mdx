@@ -1,0 +1,83 @@
+---
+title: "Stackra Pro licence summary"
+description: "A plain summary of how @stackra-pro packages are licensed. Pro is early access by agreement; the signed agreement is the licence."
+icon: "key"
+---
+
+{/* Stackra file contract: Purpose: DRAFT plain summary of the Stackra Pro licence, marked "early access by agreement" until Pro is sold (checklist B16, B17); states the decided access rules (scopes, tokens, install-time gate, no call home). Boundary: draft for owner and lawyer review; not published (gen reads src/ only); a summary, never the licence text (STA-30); invents no price, seat rule, term or redistribution right: those are placeholders. Runtime: docs. Governing contract: ADR 0024; ADR 0074 (open core); ADR 0076 (no call home); ADR 0316 (open-core distribution); ADR 0453 (registry and licence engine); ADR 0461 (the Pro line); customers/install.mdx; launch checklist A38, B16, B17, E12; STA-30, STA-1576. */}
+
+> **Draft for owner and lawyer review. Not published. Not legal advice.** This text was drafted
+> to help a qualified lawyer. It makes no claim to be legally sufficient. Every
+> `[PLACEHOLDER: ...]` marker is a decision the owner must make before publication.
+
+## Review checklist
+
+- [ ] Confirm Pro is "early access by agreement" at launch (B16).
+- [ ] If Pro is sold at launch instead, replace that section with the plans (E12 blockers apply).
+- [ ] Write or approve the Pro licence text itself (the `LICENSE` of each `@stackra-pro/*` package, STA-30).
+- [ ] Decide who may use a licence: per developer, per company, per product or per deployment.
+- [ ] Decide what customers may ship: may compiled Pro code run inside the apps they sell?
+- [ ] Decide the term, renewal, fees and what happens to installed versions when a licence ends.
+- [ ] Name how to ask for early access, and the contact address.
+- [ ] Remove this checklist and the draft notice above.
+
+## Early access by agreement
+
+At launch, Stackra Pro is offered as **early access by agreement**. There is no public price and no self-service
+purchase. Figentra Technologies L.L.C. grants access to each customer under a signed written agreement.
+
+To ask for early access, write to [PLACEHOLDER: early access contact email].
+
+**This page is a summary, not the licence.** The signed agreement and the licence text in each Pro package are the
+licence. If this page and your agreement disagree, your agreement wins.
+
+## Free and Pro
+
+| Scope            | Licence                            | What you get                         |
+| ---------------- | ---------------------------------- | ------------------------------------ |
+| `@stackra/*`     | MIT, with the exclusions in NOTICE | source code, free for any use        |
+| `@stackra-pro/*` | commercial, by signed agreement    | compiled code and type files, by key |
+
+- All runtime code stays in the free `@stackra/*` packages, under MIT. Nothing moves out of a free package into Pro.
+- Pro packages hold new code only: paid studios and editors, and advanced drivers, built over the free runtimes.
+- Pro packages ship compiled code and type files only. They contain no source code and no source maps.
+
+## How access works
+
+- **Licence tokens.** Each licence comes with one or more tokens. A token is shown once, when it is issued. Figentra
+  keeps only a hash of it, so a lost token is replaced, never recovered.
+- **One token per machine or CI system.** Ask for one token for each machine or CI system, and give each a label. A
+  licence holds up to 20 live tokens by default. Each token can be revoked on its own.
+- **Checked at install only.** The registry checks the token when you install a Pro package. Pro packages never call
+  home and never check the licence at run time.
+- **Revocation.** A revoked token or licence stops working at the registry within about a minute. What you already
+  installed keeps working.
+- **Expiry.** After a licence expires, installs keep working for a grace period (14 days by default), then stop. An
+  expired licence does not keep access to versions released before it expired.
+
+## What you may do
+
+[PLACEHOLDER: the rights the licence grants. The lawyer and owner must decide each point, for example:]
+
+- [PLACEHOLDER: use the Pro packages to build and run your own apps, for the users and term in your agreement;]
+- [PLACEHOLDER: ship compiled Pro code inside an app you build, or not;]
+- [PLACEHOLDER: the number of developers, products or deployments covered.]
+
+## What you may not do
+
+[PLACEHOLDER: the restrictions. Proposed starting points for the lawyer:]
+
+- Do not share, sell or publish licence tokens.
+- Do not republish Pro packages, or offer them as a library or toolkit to others.
+- Do not try to get around the registry's access checks.
+- [PLACEHOLDER: reverse engineering, competing products and other restrictions the lawyer advises.]
+
+## Support
+
+Pro customers get paid support as the support terms describe, unless their agreement says otherwise.
+
+## Term and fees
+
+[PLACEHOLDER: the length of an early access agreement, how it renews or ends, and any fee.]
+
+Last updated: [PLACEHOLDER: publication date]
