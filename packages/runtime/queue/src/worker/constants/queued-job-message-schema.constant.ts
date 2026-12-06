@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
  * Purpose: `QUEUED_JOB_MESSAGE_SCHEMA`, the zod schema a job message from Cloudflare Queues is read through before it
- *          runs: the broker message `{ id, body }` whose body is a `QueuedJob` as JSON (`runAt` an ISO string, revived
- *          to a `Date`, as the engine target's generated `jobOf` does).
+ *          runs: the broker message `{ id, body }` whose body is a job's wake-up as JSON (`jobWakeUp`: the fields of a
+ *          `QueuedJob` the consumer reads before its claim, `runAt` an ISO string revived to a `Date`, as the engine
+ *          target's generated `jobOf` does); the claim answers the whole job from its row.
  * Boundary: a schema only; it checks what the runner reads (id, queue, key, status, attempts, `runAt`, lease) and keeps
  *           the other job fields as they came, so a job pushed with a later field still runs. A message that fails it
  *           is a poison message: `consumeJobBatch` reports and acknowledges it instead of retrying it forever.

@@ -2,7 +2,9 @@
  * Stackra file contract:
  * Purpose: `reviveJob`, the `QueuedJob` of a Cloudflare Queues job message: the broker message `{ id, body }` read
  *          through `QUEUED_JOB_MESSAGE_SCHEMA`, its `runAt` revived from ISO 8601 to a `Date` (as the engine target's
- *          generated `jobOf` does), every other field kept as it came.
+ *          generated `jobOf` does), every other field kept as it came. The `cloudflare_queues` driver sends a wake-up
+ *          (`jobWakeUp`: no input), so the job answered here is enough to claim the row, and the claim answers the
+ *          whole job from it.
  * Boundary: pure. A message that is not a job throws, so `consumeJobBatch` can report and acknowledge it as poison
  *           instead of retrying it forever. Internal to this package.
  * Runtime: worker

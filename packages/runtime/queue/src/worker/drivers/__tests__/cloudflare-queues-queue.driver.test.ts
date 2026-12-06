@@ -104,6 +104,29 @@ describe(CloudflareQueuesQueueDriver, () => {
     );
   });
 
+  it("publishes a wake-up for the row, never the job's input", async () => {
+    const { driver, broker } = setup();
+    await driver.push(
+      jobOf("job_big", {
+        input: { pad: "x".repeat(200_000) },
+        scope: { id: "scp_t1" as PublicId<"scp">, path: "platform.app.t1" },
+        idempotencyKey: "idem_1",
+      }),
+    );
+    const body = broker.sentAt(0).message.body as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(
+      ["attempts", "id", "key", "lease", "queue", "runAt", "scope", "status"].sort(),
+    );
+    expect(JSON.stringify(body).length).toBeLessThan(1024);
+    expect(broker.deliveredAt(0).scope).toEqual({ id: "scp_t1", path: "platform.app.t1" });
+  });
+
+  it("answers the whole job from its row when a wake-up is claimed", async () => {
+    const { driver, broker } = setup();
+    await driver.push(jobOf("job_a"));
+    expect((await driver.claim(broker.deliveredAt(0), at(1))).input).toEqual({ noteId: "not_1" });
+  });
+
   it("holds a delayed job until its runAt, and one past Queues' cap for the cap", async () => {
     const { driver, broker } = setup();
     await driver.push(jobOf("job_soon", { runAt: at(90.2) }));
@@ -162,6 +185,13 @@ describe(CloudflareQueuesQueueDriver, () => {
     const last = await refusal(() => driver.claim(job, at(18)));
     expect((last as JobNotDueError).runAt).toBe(at(20).toISOString());
     expect(await refusal(() => driver.claim(job, at(20)))).toBeInstanceOf(JobSettledError);
+  });
+
+  it("settles at once an early delivery (a capped delay) whose row is not visible", async () => {
+    const { driver } = setup({ cloudflareQueues: { commitGrace: "20s" } });
+    // Due in three days and delivered at the 12-hour cap: its push settled hours ago, so nothing waits for the due time.
+    const job = jobOf("job_gone", { runAt: at(3 * 24 * 3600) });
+    expect(await refusal(() => driver.claim(job, at(43_200)))).toBeInstanceOf(JobSettledError);
   });
 
   it("settles a delivery of a dead, removed or rescheduled job", async () => {

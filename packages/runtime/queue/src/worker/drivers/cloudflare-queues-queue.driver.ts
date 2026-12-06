@@ -7,13 +7,17 @@
  *          dead letters, redrives and batches (`queue.job_batches`) live in the same tables the engine target's
  *          `postgres` driver keeps, so `deadLetters`, `redrive`, the queue commands and the dashboards read them alike.
  * Boundary: no polling: `reserve` answers `undefined`, as the engine target's `broker` driver does; Queues delivers.
- *           A message is a wake-up for its row, never the truth: `claim` is one conditional update (the row waiting
+ *           A message is a wake-up for its row, never the truth (`jobWakeUp`: the id, queue, key, due time and scope,
+ *           never the input, so a large input never meets Queues' message cap and personal data stays in the tenant's
+ *           row): `claim` is one conditional update (the row waiting
  *           and due, or running with its lease lapsed, as `queue.reserve_job` picks), so a duplicate delivery never
  *           runs a job twice. A delivery that cannot claim is answered by the row: not due yet (a delay, a backoff,
  *           another delivery's live lease) refuses `job_not_due` with the time to come back; settled (done,
  *           dead-lettered, rescheduled later than this message, or never committed once `commitGrace` passed) refuses
  *           `job_settled` so the consumer acknowledges it. A row not visible yet (the push's transaction has not
- *           committed) is retried every few seconds within `commitGrace`. A job due later than Queues' 12-hour delay
+ *           committed) is retried every few seconds within `commitGrace` of its due time; one that is not visible when
+ *           its message arrives well before its due time (a capped delay, sent hours ago) is settled at once, since its
+ *           push committed or rolled back long before. A job due later than Queues' 12-hour delay
  *           cap is published with the cap and published again when it arrives early ("a hop"), so any delay works.
  *           A retry or release publishes its message before it updates the row, so a failed publish leaves the
  *           running row to lapse and be swept, never a waiting row with no message. The minute sweep
@@ -50,6 +54,7 @@ import { JobSettledError } from "#core/errors/job-settled.error";
 import { jobOfRow } from "#core/functions/job-of-row.function";
 import { PostgresQueueDriver } from "#node/drivers/postgres-queue.driver";
 import { CLOUDFLARE_QUEUES_LIMITS } from "#worker/constants/cloudflare-queues-limits.constant";
+import { jobWakeUp } from "#worker/functions/job-wake-up.function";
 
 /** Rows of `queue.jobs`, read as `JOB_TABLE.columns`. */
 const ROWS = z.array(JOB_ROW_SCHEMA);
@@ -274,9 +279,12 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     const [state] = STATES.parse(await this.database.em().execute(STATE, [job.id]));
     if (state === undefined) {
       // Not visible: its push has not committed yet, or it ran and was removed, or its push rolled back.
-      const deadline =
-        job.runAt.getTime() + Duration.toMilliseconds(this.config.cloudflareQueues.commitGrace);
-      if (now.getTime() >= deadline) throw JobSettledError.create({ id: job.id });
+      const grace = Duration.toMilliseconds(this.config.cloudflareQueues.commitGrace);
+      const deadline = job.runAt.getTime() + grace;
+      // Arrived well before its due time: only a delay capped at Queues' 12 hours does that, so the message was sent
+      // hours ago and its push settled long since; waiting for the due time would retry every few seconds for hours.
+      if (now.getTime() >= deadline || job.runAt.getTime() - now.getTime() > grace)
+        throw JobSettledError.create({ id: job.id });
       const next = now.getTime() + CLOUDFLARE_QUEUES_LIMITS.notVisibleRetrySeconds * 1000;
       throw JobNotDueError.create({ runAt: new Date(Math.min(next, deadline)).toISOString() });
     }
@@ -307,12 +315,15 @@ export class CloudflareQueuesQueueDriver extends Driver(QueueDriver) {
     return job;
   }
 
-  /** Hands `job` to its queue's topic under message id `messageId`, held until its `runAt` (at most Queues' cap). */
+  /**
+   * Hands the wake-up of `job` (`jobWakeUp`: never its input) to its queue's topic under message id `messageId`, held
+   * until its `runAt` (at most Queues' cap).
+   */
   private publish(job: QueuedJob, messageId: string, now: Date): Promise<void> {
     const wait = Math.min(Math.max(0, job.runAt.getTime() - now.getTime()), MAX_DELAY_MS);
     return this.broker.publish(`queue.${job.queue}`, {
       id: messageId,
-      body: job,
+      body: jobWakeUp(job),
       ...(wait > 0 ? { delaySeconds: Math.ceil(wait / 1000) } : {}),
     });
   }
