@@ -6,6 +6,7 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 19 and 26).
  */
+import { Duration } from "@stackra/contracts";
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
 import { Schema, schemaOf } from "@stackra/validation";
 
@@ -23,10 +24,33 @@ describe("QueueOptions", () => {
     expect(QUEUE_CONFIG_SCHEMA.parse({})).toEqual({
       driver: "postgres",
       health: { timeout: "PT2S", critical: true },
+      cloudflareQueues: {
+        commitGrace: Duration.minutes(1),
+        sweepAfter: Duration.minutes(5),
+        sweepLimit: 100,
+      },
     });
   });
 
   it("types driver as the QueueDriver driver names", () => {
-    expectTypeOf<QueueOptions["driver"]>().toEqualTypeOf<"postgres" | "memory" | "broker">();
+    expectTypeOf<QueueOptions["driver"]>().toEqualTypeOf<
+      "postgres" | "memory" | "broker" | "cloudflare_queues"
+    >();
+  });
+
+  it("reads the Cloudflare Queues durations in either form and bounds the sweep", () => {
+    expect(
+      QUEUE_CONFIG_SCHEMA.parse({ cloudflareQueues: { commitGrace: "30s" } }).cloudflareQueues,
+    ).toEqual({
+      commitGrace: Duration.seconds(30),
+      sweepAfter: Duration.minutes(5),
+      sweepLimit: 100,
+    });
+    expect(
+      QUEUE_CONFIG_SCHEMA.safeParse({ cloudflareQueues: { sweepAfter: "soon" } }).success,
+    ).toBe(false);
+    expect(QUEUE_CONFIG_SCHEMA.safeParse({ cloudflareQueues: { sweepLimit: 0 } }).success).toBe(
+      false,
+    );
   });
 });
