@@ -6,19 +6,24 @@
  *          `schema_migrations_releases` table (each release whose run finished) ensured, and the member's compiled files
  *          read; closed (and the lock released) when `run` ends.
  * Boundary: the only runner file that connects. The connection string is `directDatabaseUrl()` (`DATABASE_DIRECT_URL`,
- *           past the pooling proxy, else `DATABASE_URL`), never an argument (ADR 0473 decision 3). One pooled connection, so the session settings and the
+ *           past the pooling proxy, else `DATABASE_URL`), never an argument (ADR 0473 decision 3), and it must be a direct
+ *           connection (`assertDirectConnection` against `database.hyperdrive.pooledHosts`, ADR 0542 decision 3): a
+ *           Hyperdrive or transaction-pool URL is refused before anything connects. One pooled connection, so the session settings and the
  *           session-level advisory lock hold; a second runner (another pod or job) waits on the lock instead of
  *           applying the same files. `schema_migrations` keeps golang-migrate's shape (Encore's runner reads it); the
  *           checksum and `applied_at` live in the separate history table, so that shape never changes. The session's
  *           `query` binds its values to `?` placeholders through MikroORM's `execute(sql, params)`.
  * Runtime: node
  * Governing contract: ADR 0159 (decision 3 and the 2026-10-24 note: timeouts per session, `schema_migrations`); ADR
- *                     0473 (decision 3: the direct URL); ADR 0160 (runtime SQL is parameterised).
+ *                     0473 (decision 3: the direct URL); ADR 0160 (runtime SQL is parameterised); ADR 0542
+ *                     (decision 3: migrations never run through a pool).
  */
 import { join } from "node:path";
 
 import { MikroORM } from "@mikro-orm/postgresql";
 
+import { DATABASE_CONFIG_SCHEMA } from "#core/constants/database-config-schema.constant";
+import { assertDirectConnection } from "#core/functions/assert-direct-connection.function";
 import { directDatabaseUrl } from "#node/functions/direct-database-url.function";
 import { readMigrationFiles } from "#node/functions/read-migration-files.function";
 import type { MigrationSession } from "#node/types/migration-session.type";
@@ -32,15 +37,24 @@ const MIGRATION_LOCK_KEY = 4_191_640_377;
 /**
  * Opens a session for `run`.
  *
+ * @param pooledHosts - the host suffixes of pooled connections to refuse (`database.hyperdrive.pooledHosts`); the
+ *                      shipped default when the caller has no config at hand.
  * @throws Error when neither `DATABASE_DIRECT_URL` nor `DATABASE_URL` is set or the compiled files are missing.
+ * @throws RangeError when the URL reaches Postgres through Hyperdrive or a transaction pool.
  * @example
  * await openMigrationSession(".", async ({ files }) => files.length);
  */
 export async function openMigrationSession<T>(
   cwd: string,
   run: (session: MigrationSession) => Promise<T>,
+  pooledHosts?: readonly string[],
 ): Promise<T> {
   const url = directDatabaseUrl();
+  // the session-level advisory lock and session SETs below need one real session (ADR 0542 decision 3)
+  assertDirectConnection(
+    url,
+    pooledHosts ?? DATABASE_CONFIG_SCHEMA.shape.hyperdrive.parse(undefined).pooledHosts,
+  );
   const files = readMigrationFiles(join(cwd, MIGRATIONS_FOLDER));
   const orm = await MikroORM.init({
     clientUrl: url,

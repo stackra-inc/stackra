@@ -7,6 +7,9 @@
  *           are kept in thousandths, so a bucket holds up to two million tokens. The caller passes `now` (the
  *           pipeline's clock), as with the memory and Valkey drivers, so all three refill the same way. A row expires
  *           once its bucket would be full again; a take sweeps up to 100 expired rows. Raw SQL with every value bound.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
+ *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
+ *           the Workers target binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0217 (decision 2: token buckets enforced in the pipeline); ADR 0396 (decision 2); ADR 0160.
  */
@@ -33,7 +36,9 @@ const SWEEP = 100;
  * // runway.yaml (production): config.actions.stores: { rateLimit: postgres }
  * const decision = await store.take("area:app:ten_1", { capacity: 20, tokensPerSecond: 1 }, now);
  */
-export class PostgresRateLimitStoreDriver extends Driver(RateLimitStore) {
+export class PostgresRateLimitStoreDriver extends Driver(RateLimitStore, {
+  runtimes: ["node", "worker"],
+}) {
   /** The connected database each take opens its own transaction on. */
   private readonly database: Database;
 

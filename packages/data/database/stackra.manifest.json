@@ -144,7 +144,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -169,7 +170,8 @@
                 "from": "@stackra/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -188,7 +190,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -199,7 +202,8 @@
       "classes": {
         "database": {
           "class": "DatabaseUnitOfWorkDriver",
-          "from": "@stackra/database/node"
+          "from": "@stackra/database/node",
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -230,7 +234,8 @@
                 "from": "@stackra/actions/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -277,7 +282,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -296,7 +302,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -307,7 +314,8 @@
       "classes": {
         "primary": {
           "class": "PrimaryConnectionResolverDriver",
-          "from": "@stackra/database/node"
+          "from": "@stackra/database/node",
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -326,7 +334,8 @@
                 "from": "@stackra/database/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     }
