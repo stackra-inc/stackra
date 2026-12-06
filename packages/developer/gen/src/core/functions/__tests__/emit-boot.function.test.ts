@@ -326,7 +326,7 @@ describe("emitBoot", () => {
         "container.get(SegmentService).connect(container);",
       ])
         expect(full.indexOf(connected), connected).toBeLessThan(full.indexOf(step));
-      expect(full.indexOf(step)).toBeLessThan(full.indexOf("relay.connect(container);"));
+      expect(full.indexOf(step)).toBeLessThan(full.indexOf("relay.connect(container, {"));
       // The seed entry turns it off, so boot's options take `seed` exactly where it seeds.
       expect(boot).toContain(
         "  options: { readonly signal: AbortSignal; readonly url?: string; readonly relay?: boolean; readonly seed?: boolean },",
