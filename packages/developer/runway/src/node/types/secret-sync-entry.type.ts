@@ -24,7 +24,8 @@ export type SecretSyncEntry = {
   /**
    * Who writes them: `encore` (the sync, `encore secret set`, only where the environment's services ship to the
    * engine's cloud), `self-hosted` (a service on a self-hosted destination: not synced until the Compose target
-   * lands), `cloudflare-workers` (the Workers provider at deploy), `eas` (not yet: STA-2009) or `none` (no runtime
+   * lands), `cloudflare-workers` (the Workers provider at deploy: a Worker member's, or a service's whose environment
+   * ships services to Cloudflare Workers, ADR 0542), `eas` (not yet: STA-2009) or `none` (no runtime
    * takes a secret from this member).
    */
   readonly writer: "encore" | "self-hosted" | "cloudflare-workers" | "eas" | "none";

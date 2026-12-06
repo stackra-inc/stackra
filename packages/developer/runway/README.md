@@ -689,6 +689,39 @@ targets:
         versionProof: route
 ```
 
+### A generated service on Workers (ADR 0542)
+
+A member with a `service` block is a generated Stackra service, not a hand-written Worker. It ships under `services`
+(its default kind), keeps no `wrangler.jsonc`, and its whole config is rendered at deploy:
+`renderWorkerServiceConfig` puts the bindings of `renderWorkerBindings` (from gen's facts, checked with the strict
+`WORKER_BUILD_FACTS_SCHEMA`, and the `service` block, ids read from the job environment by env var name) beside the
+operational settings of `renderWranglerConfig`, into `.stackra/worker/wrangler.deploy.json`, removed after the upload.
+`workerServiceSteps` plans what runs before the upload: `stackra runway workers:export` (gen, injected by the CLI as
+the provider's `exportWorker`, because Runway never imports gen) and `stackra db migrate` over the direct database URL
+(`service.migrationsUrl`, passed as `DATABASE_DIRECT_URL` for that one command; a failed migration stops the deploy).
+Wrangler commands name the Worker (`--name`, `service.name`, `{member}-{environment}` by default), the smoke defaults
+to the service's `/healthz` and `/readyz` on each Custom Domain, and `wrangler triggers deploy` moves the Cron Triggers
+and queue consumers once the version serves. Before ordering Durable Object migrations the provider reads the live
+classes and migration tag (read-only, `CLOUDFLARE_API_TOKEN_READ`); `durableObjectMigrationsOf` keeps the staged
+rollout when every class is live and sends a new class out at 100%. A hand-written member whose last migration tag is
+already live keeps its staged rollout too. `secretSyncPlan` gives a service whose environment ships to
+`cloudflare-workers` the writer `cloudflare-workers`, `deployEvidence` judges its `destructive` from its Postgres
+migrations (`SERVICE_TARGETS` includes `cloudflare-workers`), and the hosting preset `cloudflare` sends services and web
+apps there. The guide is [Cloudflare Workers](../../../apps/docs/src/docs/build/cloudflare-workers.mdx).
+
+```yaml
+targets:
+  cloudflare-workers:
+    compatibilityDate: "2026-10-06"
+    members:
+      example:
+        path: services/example
+        customDomains: [api.acme.example.com]
+        service:
+          hyperdrive: { id: EXAMPLE_HYPERDRIVE_ID }
+          queues: { perQueue: { events: { maxRetries: 10 } } }
+```
+
 A store build cannot be rolled back; the EAS provider refuses it. The `mintlify` provider (STA-1316, ADR 0002 amendment
 of 2026-10-27) publishes the site gen assembles in a docs app's `.stackra/site/`: the Mintlify GitHub app builds the
 deploy branch, and only CI writes that branch, after the checks. Plans only for now: nothing applies it until the root

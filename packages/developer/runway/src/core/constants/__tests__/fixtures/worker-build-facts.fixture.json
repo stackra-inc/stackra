@@ -1,0 +1,35 @@
+{
+  "buckets": [{ "binding": "FILES" }],
+  "compatibilityFlags": ["nodejs_compat"],
+  "crons": [{ "cron": "* * * * *", "runs": "tick relay" }],
+  "database": { "binding": "HYPERDRIVE", "migrations": ".stackra/migrations" },
+  "durableObjects": [
+    { "binding": "LOCKS", "className": "LockObject", "from": "@stackra/locking/worker" },
+    {
+      "binding": "REALTIME_ROOMS",
+      "className": "RealtimeRoomObject",
+      "from": "@stackra/realtime/worker"
+    }
+  ],
+  "kv": [{ "binding": "CACHE" }],
+  "main": ".stackra/entry/worker.ts",
+  "member": "example",
+  "probes": { "health": "/healthz", "ready": "/readyz" },
+  "queues": [
+    { "binding": "QUEUE_DEFAULT", "carries": "jobs", "consume": true, "name": "default" },
+    { "binding": "QUEUE_EVENTS", "carries": "events", "consume": true, "name": "events" },
+    {
+      "binding": "QUEUE_BILLING_EVENTS",
+      "carries": "events",
+      "consume": false,
+      "name": "billing-events"
+    }
+  ],
+  "secrets": ["NOTES_API_KEY", "STACKRA_EDGE_SIGNING_KEYS"],
+  "version": 1,
+  "versionProof": {
+    "binding": "CF_VERSION_METADATA",
+    "header": "x-stackra-version",
+    "route": "/-/version"
+  }
+}
