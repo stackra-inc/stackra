@@ -16,13 +16,30 @@ describe("LOCKING_CONFIG_SCHEMA", () => {
       driver: "postgres",
       valkeyUrl: "",
       valkey: { keyPrefix: "lock:" },
+      durableObject: { binding: "LOCKS", shards: 16 },
     });
   });
 
   it("takes the shipped drivers and refuses others", () => {
     expect(LOCKING_CONFIG_SCHEMA.parse({ driver: "memory" }).driver).toBe("memory");
     expect(LOCKING_CONFIG_SCHEMA.parse({ driver: "valkey" }).driver).toBe("valkey");
+    expect(LOCKING_CONFIG_SCHEMA.parse({ driver: "durable_object" }).driver).toBe("durable_object");
     expect(LOCKING_CONFIG_SCHEMA.safeParse({ driver: "redis" }).success).toBe(false);
+  });
+
+  it("bounds the durable_object shards and takes only a binding name", () => {
+    expect(LOCKING_CONFIG_SCHEMA.safeParse({ durableObject: { shards: 0 } }).success).toBe(false);
+    expect(LOCKING_CONFIG_SCHEMA.safeParse({ durableObject: { shards: 1025 } }).success).toBe(
+      false,
+    );
+    expect(LOCKING_CONFIG_SCHEMA.safeParse({ durableObject: { shards: 2.5 } }).success).toBe(false);
+    expect(LOCKING_CONFIG_SCHEMA.safeParse({ durableObject: { binding: "locks" } }).success).toBe(
+      false,
+    );
+    expect(LOCKING_CONFIG_SCHEMA.parse({ durableObject: { shards: 1 } }).durableObject).toEqual({
+      binding: "LOCKS",
+      shards: 1,
+    });
   });
 
   it("is extended by a host's generated schema", () => {
