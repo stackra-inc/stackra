@@ -7,9 +7,10 @@
  * Boundary: a lookup by hash runs before the key's tenant is known, so it asks the system function `api_key_by_hash`
  *           for the id and tenant id only, then loads the row inside that tenant (`TenantIsolationService.withTenant`),
  *           where the table's forced policy holds; the use is recorded through `record_api_key_use`, which only moves
- *           `last_used_at` forward. A value that is not 64 lowercase hex characters is never a hash: the lookup answers
- *           `undefined` without a query, and `add` refuses it before any write, so a key's text cannot be stored (the
- *           table's check constraint refuses it too). Writes act on the running call's tenant only: a record naming
+ *           `last_used_at` forward, in a savepoint so a failed write never aborts the caller's transaction. A value
+ *           that is not 64 lowercase hex characters is never a hash: the lookup answers `undefined` without a query,
+ *           and `add` refuses it before any write, so a key's text cannot be stored (the table's check constraint
+ *           refuses it too). Writes act on the running call's tenant only: a record naming
  *           another tenant is refused (`tenant_scope_mismatch`) before any write, the tenant column is the session's
  *           (`app.tenant_id`), never input, and every statement names the partition as well as the policy enforcing
  *           it. Raw SQL with every value bound (ADR 0160). Keys and hashes are never logged.
@@ -133,13 +134,20 @@ export class PostgresApiKeyStoreDriver extends Driver(ApiKeyStore) {
     return row === undefined ? undefined : recordOf(row);
   }
 
-  /** Implements `ApiKeyStore.recordUse`, documented there: moves `lastUsedAt` forward, never back; an unknown id is ignored. */
+  /**
+   * Implements `ApiKeyStore.recordUse`, documented there: moves `lastUsedAt` forward, never back; an unknown id is
+   * ignored. The write runs in its own transaction, a savepoint inside the caller's: the verifier swallows a failed
+   * use record, and a failed statement must not leave the caller's transaction aborted (a read-only one refuses the
+   * write, for one).
+   */
   override async recordUse(id: PublicId, at: Date): Promise<void> {
-    await this.sql().execute(
-      // raw-sql: the system recorder writes last_used_at only (ADR 0239 gap A)
-      'select id from "identity"."record_api_key_use"(?, ?)',
-      [id, at],
-    );
+    await this.database.transaction(async () => {
+      await this.sql().execute(
+        // raw-sql: the system recorder writes last_used_at only (ADR 0239 gap A)
+        'select id from "identity"."record_api_key_use"(?, ?)',
+        [id, at],
+      );
+    });
   }
 
   /**
