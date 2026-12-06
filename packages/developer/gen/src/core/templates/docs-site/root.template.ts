@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `ROOT_TEMPLATE`, the `app/root.tsx` of a generated Fumadocs site: the document shell, the favicon, the
- *          Fumadocs provider with the static search dialog, and the error boundary that renders the 404 page.
+ *          Fumadocs provider with the static search dialog, and the error boundary that renders the 404 page for a 404
+ *          met while navigating (the prerendered 404 page itself is the page route's, STA-3395).
  * Boundary: a constant; the emitted file reads only `app/site.json` and the site's own modules.
  * Runtime: isomorphic
  * Governing contract: ADR 0514 (decision 1); STA-2026.
