@@ -5,7 +5,9 @@
  *          `#` specifier in a comment does not; a Stackra package without `stackra.manifest.json` on disk and in
  *          `files` fails the pack, a tooling preset, a data-only package and another kind do not (STA-1362). A
  *          `files` list gets the test exclusions, a tarball made by `pnpm pack` through this hook holds no test, and a
- *          file the tarball would hold that is a test or has a secret-shaped string fails the pack (STA-2917).
+ *          file the tarball would hold that is a test or has a secret-shaped string fails the pack (STA-2917). A
+ *          copy of the pnpmfile alone (the testbed's `pnpm fetch` copies no `tools/`) still loads, and its pack fails
+ *          closed rather than packing unscanned.
  * Boundary: writes throwaway member folders and one throwaway workspace under the OS temp directory and removes them.
  *           The secret-shaped samples are joined at run time, so this file holds none.
  * Runtime: node
@@ -17,7 +19,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { hooks } from "../../../.pnpmfile.mjs";
 import { TEST_EXCLUDES } from "../pack-content.mjs";
@@ -275,6 +277,22 @@ test("beforePacking refuses a package without a files list that would ship its t
 
 /** The repo root, whose `.pnpmfile.mjs` and `tools/scripts/pack-content.mjs` the throwaway workspace copies. */
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+
+test("the pnpmfile copied alone loads, and its pack fails closed", async () => {
+  // The testbed's `pnpm fetch` copies the lockfile, the workspace file, the pnpmfile and .npmrc, and no `tools/`.
+  const dir = mkdtempSync(join(tmpdir(), "pnpmfile-alone-"));
+  try {
+    copyFileSync(join(ROOT, ".pnpmfile.mjs"), join(dir, ".pnpmfile.mjs"));
+    const alone = await import(pathToFileURL(join(dir, ".pnpmfile.mjs")).href);
+    assert.equal(typeof alone.hooks.beforePacking, "function");
+    assert.throws(
+      () => alone.hooks.beforePacking({ name: "@stackra/a", files: ["dist"] }, dir),
+      /the pack hook needs \.\/tools\/scripts\/pack-content\.mjs next to \.pnpmfile\.mjs/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
 
 test("pnpm pack through the hook writes a tarball without the member's tests", (t) => {
   const probe = spawnSync("pnpm", ["--version"], { encoding: "utf8" });
