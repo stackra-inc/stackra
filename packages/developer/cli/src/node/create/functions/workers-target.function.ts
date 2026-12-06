@@ -3,19 +3,23 @@
  * Purpose: `workersTarget(files)`, what `stackra create --target workers` changes in the starter's root `runway.yaml`
  *          so the new app's services run on Cloudflare Workers in every deployed environment (ADR 0542): the hosting
  *          preset `cloudflare` (services and web apps to `cloudflare-workers`; an environment that writes its own
- *          `destinations` gets `services: cloudflare-workers` there), the Workers drivers as each deployed
- *          environment's service config defaults (`queue.driver` and `queue.broker.driver` `cloudflare_queues`,
- *          `database.driver` `hyperdrive`, `locking.driver` `durable_object`), and one `targets.cloudflare-workers`
+ *          `destinations` gets `services: cloudflare-workers` there), the Workers target's preset as each deployed
+ *          environment's service config defaults (Runway's `WORKERS_SERVICE_CONFIG`: `queue.driver` and
+ *          `queue.broker.driver` `cloudflare_queues`, `database.driver` `hyperdrive`, `locking.driver` and
+ *          `cache.driver` `durable_object`, `app.edge.nonces` `cache`), and one `targets.cloudflare-workers`
  *          member with a `service` block per service of the starter, its Hyperdrive id named by an env var
  *          (`<SERVICE>_HYPERDRIVE_ID`). Dev keeps the self-hosted engine: `stackra dev` runs on the developer's machine.
  * Boundary: pure: edits the YAML document in memory, keeping its comments, and returns new files. Writes names only
- *           (env var names, driver names), never an id or a value. A starter with no root `runway.yaml` is returned
+ *           (env var names, driver names), never an id or a value. A value the starter already sets is overwritten
+ *           field by field, never the rest of its config. The preset is Runway's, so this file holds no driver name of
+ *           its own. A starter with no root `runway.yaml` is returned
  *           as it is. The filesystem disk is left to the app (`filesystem.disk: r2` once it uses files), because a
  *           config key for a package the app does not install is refused.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 2, 4 and 9: an opt-in target, the drivers by config); ADR 0515 (`create`);
  *                     plan item A42 (the hosting preset).
  */
+import { WORKERS_SERVICE_CONFIG } from "@stackra/runway";
 import { isMap, isScalar, parseDocument } from "yaml";
 
 /** The environment the developer runs on; never sent to Workers. */
@@ -24,13 +28,27 @@ const DEV = "dev";
 /** The compatibility date of the Workers build: the workerd the repository's wrangler locks (1.20261006). */
 const COMPATIBILITY_DATE = "2026-10-06";
 
-/** The service config defaults that select the Workers drivers (ADR 0542 decision 4). */
-const WORKERS_DRIVERS: readonly (readonly [readonly string[], string])[] = [
-  [["queue", "driver"], "cloudflare_queues"],
-  [["queue", "broker", "driver"], "cloudflare_queues"],
-  [["database", "driver"], "hyperdrive"],
-  [["locking", "driver"], "durable_object"],
-];
+/**
+ * Every leaf of `fields` as its path and value (`{ broker: { driver: "x" } }` → `[["broker", "driver"], "x"]`), so the
+ * preset is written field by field and a value the starter sets beside it stays.
+ */
+function leavesOf(
+  fields: Readonly<Record<string, unknown>>,
+  at: readonly string[] = [],
+): [string[], unknown][] {
+  return Object.entries(fields).flatMap(([name, value]): [string[], unknown][] =>
+    typeof value === "object" && value !== null && !Array.isArray(value)
+      ? leavesOf(value as Readonly<Record<string, unknown>>, [...at, name])
+      : [[[...at, name], value]],
+  );
+}
+
+/** The Workers target's service config defaults (Runway's preset, ADR 0542 decision 4), as paths and values. */
+const WORKERS_DEFAULTS: readonly [string[], unknown][] = Object.entries(
+  WORKERS_SERVICE_CONFIG,
+).flatMap(([key, fields]) =>
+  leavesOf(fields).map(([path, value]): [string[], unknown] => [[key, ...path], value]),
+);
 
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
@@ -71,10 +89,10 @@ export function workersTarget(files: ReadonlyMap<string, Uint8Array>): Map<strin
         ["environments", environment, "destinations", "services"],
         "cloudflare-workers",
       );
-    for (const [path, driver] of WORKERS_DRIVERS)
+    for (const [path, value] of WORKERS_DEFAULTS)
       document.setIn(
         ["environments", environment, "defaults", "service", "config", ...path],
-        driver,
+        value,
       );
   }
 

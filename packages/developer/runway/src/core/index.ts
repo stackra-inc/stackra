@@ -13,7 +13,7 @@
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
  *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
  *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
- *          `renderWorkerBuildConfig`, `workerServiceSteps`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          `renderWorkerBuildConfig`, `workerServiceSteps`, `WORKERS_SERVICE_CONFIG`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -38,6 +38,7 @@ export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant"
 export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
+export { WORKERS_SERVICE_CONFIG } from "#core/constants/workers-service-config.constant";
 export { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
 export { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 export { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";

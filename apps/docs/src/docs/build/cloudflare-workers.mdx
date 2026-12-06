@@ -21,9 +21,11 @@ stackra create my-app --target workers
 
 - `hosting: cloudflare`, which sends every deployed environment's services and web apps to `cloudflare-workers` (an
   environment that writes its own `destinations` gets `services: cloudflare-workers` there).
-- The Workers drivers as each deployed environment's service config defaults: `queue.driver` and
-  `queue.broker.driver` are `cloudflare_queues`, `database.driver` is `hyperdrive` and `locking.driver` is
-  `durable_object`. Dev keeps its own drivers.
+- The Workers target's preset (`WORKERS_SERVICE_CONFIG` in `@stackra/runway`) as each deployed environment's service
+  config defaults: `queue.driver` and `queue.broker.driver` are `cloudflare_queues`, `database.driver` is
+  `hyperdrive`, `locking.driver` and `cache.driver` are `durable_object`, and `app.edge.nonces` is `cache`, so the edge
+  guard refuses a replayed nonce in every isolate, not only the one that saw it first. Each is a value in your
+  `runway.yaml` that you can change. Dev keeps its own drivers.
 - One member per service under `targets.cloudflare-workers`, with a `service` block naming the env var that holds its
   Hyperdrive id.
 
@@ -82,6 +84,7 @@ Cloudflare.
 | `Database`                       | `hyperdrive`                | `database.driver`                     | `HYPERDRIVE`             |
 | `LockDriver`                     | `durable_object`            | `locking.driver`                      | `LOCKS`                  |
 | `Cache`                          | `workers`, `durable_object` | `cache.driver`                        | `CACHE`, `CACHE_OBJECTS` |
+| `EdgeNonceStore`                 | `cache`                     | `app.edge.nonces`                     | (the `Cache` above)      |
 | `RealtimeDriver`                 | `durable_object`            | `realtime.driver`                     | `REALTIME_ROOMS`         |
 | `FileSystem`                     | `r2`                        | `filesystem.disk`                     | `FILES`                  |
 
