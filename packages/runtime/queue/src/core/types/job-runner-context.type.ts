@@ -34,4 +34,11 @@ export interface JobRunnerContext {
    * of a chain is queued this way, so it never joins (or takes the tenant of) a running transaction.
    */
   readonly inNewTransaction: <T>(work: () => Promise<T>) => Promise<T>;
+
+  /**
+   * Wraps the running attempt, when given: the engine's `work` loop passes its heartbeat's `during` here, so a job
+   * longer than the heartbeat's period keeps beating (ADR 0184 decision 4). Absent, the attempt runs as it is, which is
+   * what `process`, `drain` and the Workers target's `consumeJobBatch` do.
+   */
+  readonly during?: <T>(work: () => Promise<T>) => Promise<T>;
 }

@@ -29,12 +29,19 @@
  *           delivered has no claimed row: its row work (a dead letter kept in the store) runs in its own scope's
  *           isolation, so it takes that scope's tenant. The attempt and its record are `runClaimedJob` (core), the
  *           one runner the Workers target's `consumeJobBatch` shares (ADR 0542 decision 4); this service keeps the
- *           reservation loop and binds the follow-up transaction to the `Database` when one is bound.
+ *           reservation loop and binds the follow-up transaction to the `Database` when one is bound. Each pass of a
+ *           `work` loop that reached its store, a job run or none due, beats the `queue-<queue>` heartbeat through the
+ *           bound `HeartbeatService` (ADR 0184 decision 4), without waiting for it, and while a loop's attempt runs it
+ *           keeps beating every `minInterval` (`HeartbeatService.during`, passed to the runner as `during`), so a job
+ *           longer than the heartbeat's period does not page; the attempt's timeout bounds those beats. A loop whose
+ *           store failed does not beat. `process` and `drain` never beat: a delivery or a drain is not a loop that a
+ *           quiet queue would stop.
  * Runtime: node
  * Governing contract: ADR 0495 (decision 2 and the note of 2026-11-01); ADR 0148 (decisions 1, 2 and 3); ADR 0305
  *                     (rules 28 and 30); ADR 0138 (as amended: the pipeline); ADR 0136 (decision 3: jobs derive their
  *                     Idempotency-Keys); ADR 0260 (decision 4); ADR 0327 (decisions 6 and 9: the call's scope, the
- *                     scope session); ADR 0239 (2026-11-07 amendment, gaps A and C); ADR 0542 (decision 4).
+ *                     scope session); ADR 0239 (2026-11-07 amendment, gaps A and C); ADR 0542 (decision 4); ADR 0184
+ *                     (decision 4: heartbeats).
  */
 import { ActionPipeline } from "@stackra/actions";
 import type { Resolver } from "@stackra/actions";
@@ -48,8 +55,10 @@ import type { QueueDriver, QueuedJob } from "#contracts/index";
 import { JOB_DEFAULTS } from "#core/constants/job-defaults.constant";
 import { QUEUE_LOG_EVENTS } from "#core/constants/queue-log-events.constant";
 import { JobClaimNotLoadedError } from "#core/errors/job-claim-not-loaded.error";
+import { heartbeatName } from "#core/functions/heartbeat-name.function";
 import { inJobOwner } from "#core/functions/in-job-owner.function";
 import { runClaimedJob } from "#core/functions/run-claimed-job.function";
+import { HeartbeatService } from "#core/services/heartbeat.service";
 import type { JobRun } from "#core/types/job-run.type";
 import type { JobRunnerContext } from "#core/types/job-runner-context.type";
 
@@ -124,7 +133,9 @@ export class QueueWorkerService extends Service {
 
   /**
    * Works `queue` with `concurrency` loops (one when absent) until `signal` aborts: each reserves the next due job and
-   * runs it, and waits a second when none is due. A store that fails is logged and retried after the same pause.
+   * runs it, and waits a second when none is due. A store that fails is logged and retried after the same pause. Each
+   * pass that reached the store beats the `queue-<queue>` heartbeat when a `HeartbeatService` is bound, and so does a
+   * running attempt every `minInterval` until it settles.
    *
    * @throws Error before `connect`.
    * @throws RangeError when `concurrency` is not a whole number from 1.
@@ -142,9 +153,12 @@ export class QueueWorkerService extends Service {
 
   /** One worker loop. */
   private async loop(queue: string, signal: AbortSignal): Promise<void> {
+    const heartbeat = heartbeatName(`queue-${queue}`);
     while (!signal.aborted) {
       try {
-        if ((await this.next(queue, this.clock.now())) === undefined) await this.pause(signal);
+        const run = await this.next(queue, this.clock.now(), heartbeat);
+        this.beat(heartbeat);
+        if (run === undefined) await this.pause(signal);
       } catch (error) {
         this.logger()?.error(QUEUE_LOG_EVENTS.workerFailed, { queue, cause: error });
         await this.pause(signal);
@@ -171,23 +185,27 @@ export class QueueWorkerService extends Service {
 
   /**
    * Reserves the next due job of `queue` at `now`, loads it in its owner and runs one attempt; `undefined` when none is
-   * due.
+   * due. With `heartbeat` (a `work` loop's) the attempt beats it while it runs.
    *
    * @throws JobClaimNotLoadedError when the reserved job does not load in its owner.
    * @throws JobRowIsolationMissingError when it has an owner and no `CallIsolation` is bound.
    */
-  private async next(queue: string | undefined, now: Date): Promise<JobRun | undefined> {
+  private async next(
+    queue: string | undefined,
+    now: Date,
+    heartbeat?: string,
+  ): Promise<JobRun | undefined> {
     const claim = await this.driver.reserve(queue, now);
     if (claim === undefined) return undefined;
     const job = await inJobOwner(this.isolation(), claim.ownerId, claim.id, () =>
       this.driver.load(claim.id),
     );
     if (job === undefined) throw JobClaimNotLoadedError.create({ id: claim.id });
-    return runClaimedJob(this.context(), job, now, claim);
+    return runClaimedJob(this.context(heartbeat), job, now, claim);
   }
 
-  /** The runner's dependencies over the connected container. */
-  private context(): JobRunnerContext {
+  /** The runner's dependencies over the connected container; with `heartbeat` the attempt beats it while it runs. */
+  private context(heartbeat?: string): JobRunnerContext {
     const { resolver, pipeline } = this.connected();
     return {
       driver: this.driver,
@@ -199,6 +217,9 @@ export class QueueWorkerService extends Service {
         resolver.has(Database)
           ? resolver.get(Database).transaction(work, { requiresNew: true })
           : work(),
+      ...(heartbeat !== undefined && resolver.has(HeartbeatService)
+        ? { during: (work) => resolver.get(HeartbeatService).during(heartbeat, work) }
+        : {}),
     };
   }
 
@@ -206,6 +227,12 @@ export class QueueWorkerService extends Service {
   private isolation(): CallIsolation | undefined {
     const { resolver } = this.connected();
     return resolver.has(CallIsolation) ? resolver.get(CallIsolation) : undefined;
+  }
+
+  /** Beats heartbeat `name` through the bound `HeartbeatService`, without waiting: a beat never throws. */
+  private beat(name: string): void {
+    const resolver = this.connection?.resolver;
+    if (resolver?.has(HeartbeatService) === true) void resolver.get(HeartbeatService).beat(name);
   }
 
   /** The bound logger, when there is one. */

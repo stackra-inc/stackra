@@ -167,12 +167,32 @@ The approval stage (ADR 0509, STA-1724; `checkApproval`, full pass only) has sev
 A service with a `reads: "replica"` query (STA-1504), its own or one a hosted package's manifest records (`buildManifest`
 writes a query's `reads`), reaches the `ReplicaReads` port (`replicaReadsPorts`), which the
 pipeline resolves optionally, so its wiring writes the port's table from the declared packages' manifests:
-`@stackra/database`'s `DatabaseReplicaReadsDriver` (`database`) with the `DatabaseConfig` row (`readYourWrites`).
+`@stackra/database`'s `DatabaseReplicaReadsDriver` (`database`) with the `DatabaseConfig` row (`readYourWrites`). A
+service that declares `@stackra/database` and has any query reaches it too, so configuration can place a query on a
+replica (`DatabaseConfig.replicaReads`, STA-1464); `buildManifest` also writes a query's `maxLag`, and the boot hands
+`replicaReads.probeEvery` to `connect` as `replicaProbe`.
+
+One classification source (ADR 0540, full pass only): a field's data class is its `@Classify` class, its
+`@Classified` code's row of @stackra/contracts' `DATA_CLASSIFICATION_EFFECTS`, or the stricter of both per effect.
+`checkDataClasses` refuses a `@Classify` class that leaves an effect out (`data_class_effects_missing`), one looser than
+the field's `@Classified` class (`data_class_looser_than_classified`), and a model holding a field whose class needs a
+bounded retention without `Retention` (`classified_model_without_retention`). `checkPersonalData` reads each
+`PersonalData` declaration of an own model and refuses an unknown field (`personal_data_field_unknown`), a credential
+(`personal_data_credential_field`), a method weaker than the field's class (`personal_data_looser_than_class`), a shred
+the model does not seal under the declaration's subject (`personal_data_shred_unsealed`) and an anonymise on a field
+that cannot hold null (`personal_data_anonymise_not_nullable`); a declaration without `fields` is checked on the
+fields its model's classes derive, and one left with no field at all (none listed, or an empty list, and none
+derived) is refused (`personal_data_no_fields`), since erasure would touch nothing while the receipt says erased. A
+`@Classify` argument that resolves to a built-in class of `@stackra/model` (`CredentialDataClass`,
+`PrivilegedDataClass`) is recognised by package and takes its effects from `BUILT_IN_DATA_CLASSES` of
+`@stackra/contracts`, since a published `.d.ts` does not carry its `DataClass({...})` call (ADR 0540 decision 7).
 
 The model encryption path (`checkEncryptedFields`, full pass only, stackra-262): `encrypted_field_unknown` (a
 `HasEncryptedFields` field the model does not declare), `encrypted_field_unclassified` (an encrypted field without
+`@Classified`; a `@Classify` class alone does not count, since the log redaction and the exports read only
 `@Classified`), `credential_field_not_encrypted` (a `@Classified(DataClassification.Credential)` field not named by
-`HasEncryptedFields`, ADR 0494), and `encrypted_native_write` (a `nativeInsert`, `nativeUpdate`, `insert`, `insertMany`, query-builder
+`HasEncryptedFields`, ADR 0494), `classified_field_not_encrypted` / `classified_field_not_subject_sealed` (a field
+whose data class rests `sealed` or `subject_sealed` and the trait does not give it, ADR 0540), and `encrypted_native_write` (a `nativeInsert`, `nativeUpdate`, `insert`, `insertMany`, query-builder
 insert or update, or raw `insert into`/`update` statement on an encrypted model, own or a declared package's, found by
 `readNativeWrites` outside `__tests__` and `database/`). A service with an encrypted model gets
 `new EncryptedFieldsSubscriber(container.get(FieldCipher), undefined, <the bound KeyProvider>)` among its boot
@@ -436,7 +456,7 @@ OpenAPI document and the generated clients type it. Any other output is `action_
 | `.stackra/{tsdown,vitest}.config.ts`, `vitest.setup.ts`                   | package, service                                      | the build, the unit tier on the coverage gate, and the setup with registrations, wiring, factory partners, `@stackra/database/testing` and `@stackra/clients/testing` (when declared) and `await loadMemberSchemas()` (the working directory, the member root vitest runs in)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `vitest.config.ts` (member root)                                          | package, service                                      | the gitignored shim re-exporting `.stackra/vitest.config.ts`, since `vitest run` reads only the root; written only when none exists. An authored one that imports `./.stackra/vitest.config` (`mergeConfig(generated, ...)`) is kept; any other is refused (`shim_authored`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `.stackra/gen/blueprint.ts` | service with own `database/macros/*.macro.ts` | the merged `Blueprint` augmentation: one member per own macro, typed from its `apply` parameters, so `t.<macro>(...)` type-checks in a migration (a package's macros carry their own) |
-| `.stackra/migrations/<seq>_<module>_<NNNN>_<stem>[_<step>].{up,down}.sql` | service                                               | every compiled migration step, the service's own and its declared packages', in apply order: number order per module, a module after the modules it depends on and the owners of the macros its migrations call (ai after tenancy), `Migration({ after })` ids first, packages first on a tie; `-- stackra:transactional=false` opens an online step; `.down.sql` only when the step has an inverse. Leftover `.sql` files are removed (reported by `--check`). Refusals: `migration_after_unknown`, `migration_cycle`, `module_key_collision` (an own module with migrations whose key a declared package's migrations need, so the need would resolve to it; rename the own module), `migration_id_duplicate`, `migration_load_failed`, `migration_compile_failed`, `migration_database_missing`, `migration_import_forbidden` (a migration imports only `@stackra/database` and `#stackra/migrations`, checked before it loads), `append_only_not_revoked` (an own `AppendOnly` model whose table no `t.appendOnly()` revokes `UPDATE` on), `migration_banned` (a statement ADR 0159 bans: a data write, an index built on an existing table without `CONCURRENTLY`, a lock or a table rewrite; the released migrations of `RELEASED_BANNED_MIGRATIONS` and the ones the committed migration lock names are frozen and stay classed `banned`). An adopted history (STA-2936): the applied raw-SQL files of one service module's `src/modules/<key>/database/applied/` (`<version>_<name>.up.sql`, `.down.sql` beside it) head the stream byte for byte under their own names, never compiled (no column-comment or schema rule; their tables may stay in `public`), and the compiled steps number from the highest adopted version plus one; each is locked as `<key>.applied_<name>` by its bytes, its statements released, and its Encore copy is the file itself. Refusals: `migration_adopted_late`, `migration_adopted_twice`, `migration_adopted_layout`, `migration_adopted_name`, `migration_adopted_version_twice`, `migration_adopted_down_orphan`, `migration_adopted_encoding`                                                                                                                             |
+| `.stackra/migrations/<seq>_<module>_<NNNN>_<stem>[_<step>].{up,down}.sql` | service                                               | every compiled migration step, the service's own and its declared packages', in apply order: number order per module, a module after the modules it depends on and the owners of the macros its migrations call (ai after tenancy), `Migration({ after })` ids first, packages first on a tie; `-- stackra:transactional=false` opens an online step; `.down.sql` only when the step has an inverse. Leftover `.sql` files are removed (reported by `--check`). Refusals: `migration_after_unknown`, `migration_cycle`, `module_key_collision` (an own module with migrations whose key a declared package's migrations need, so the need would resolve to it; rename the own module), `migration_id_duplicate`, `migration_load_failed`, `migration_compile_failed`, `migration_database_missing`, `migration_import_forbidden` (a migration imports only `@stackra/database` and `#stackra/migrations`, checked before it loads), `append_only_not_revoked` (an own `AppendOnly` model whose table no `t.appendOnly()` revokes `UPDATE` on), `migration_banned` (a statement ADR 0159 bans: a data write, an index built on an existing table without `CONCURRENTLY`, a lock or a table rewrite; the released migrations of `RELEASED_BANNED_MIGRATIONS` and the ones the committed migration lock names are frozen and stay classed `banned`). A 0.33 app's first 0.34 run (STA-2877): 0.33 wrote no lock, so `stackra gen --adopt-existing-migrations`, run once while `stackra.manifest.json` has no `migrations` section, takes the service's own migrations on disk as applied: they compile frozen, their statements are released, the lock names all of them, and an entry that holds a banned statement or meets a newer authoring rule only frozen carries `grandfathered: true` (warned as `migration_banned_adopted` or `migration_rule_frozen`); an own migration git holds as uncommitted (new, or edited since `HEAD`) cannot be what a 0.33 database applied, so it refuses the adoption (`migration_adopt_uncommitted`); once a lock exists the option changes nothing, a later migration meets every check, and an edited grandfathered one is `migration_locked_changed`. An adopted history (STA-2936): the applied raw-SQL files of one service module's `src/modules/<key>/database/applied/` (`<version>_<name>.up.sql`, `.down.sql` beside it) head the stream byte for byte under their own names, never compiled (no column-comment or schema rule; their tables may stay in `public`), and the compiled steps number from the highest adopted version plus one; each is locked as `<key>.applied_<name>` by its bytes, its statements released, and its Encore copy is the file itself. Refusals: `migration_adopted_late`, `migration_adopted_twice`, `migration_adopted_layout`, `migration_adopted_name`, `migration_adopted_version_twice`, `migration_adopted_down_orphan`, `migration_adopted_encoding` |
 | `.stackra/migration-safety.json` | service | `stackra.migration-safety/v1`: each compiled migration in apply order with its ADR 0159 class (`additive`, `online`, `contract`, `banned`: the highest of its statements, each top-level statement of a raw string classed alone, `classifyMigrationStatement`), `destructive` (contract or banned), the step files it became and every statement above additive with its reason; `runway evidence` reads it to fill the deploy evidence's `destructive`. Written for every service, with no rows when it has no migration, so a missing file means gen has not run |
 | `.stackra/graph.json`                                                     | every member                                          | the member's part of the system graph: modules, called services, events out and in, tables, packages, ports and driver candidates (ADR 0452)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -847,10 +867,59 @@ On an app's browser with the panel, gen writes `registerResources({ "<module>.<m
 `resourceLabelKeys`, the `<module>::resources.<model>.<part>.<path>` keys the resource pages derive (title, columns,
 filters, entries, sections, fields, steps; not relations or actions), for the catalogues.
 
+### The probe routes (STA-3274)
+
+Every app answers `GET /healthz` and `GET /readyz`: the owning service gets two more raw endpoints in its
+`stackra-encore/<member>/api.ts`, `probeHealthz` and `probeReadyz` (`expose: true`, `auth: false`, in raw and typed
+mode alike), which write the answer of the server app's own probe (`app.probe`, `answerProbe` of `@stackra/app`) as JSON
+with `Cache-Control: no-store`:
+
+| Route          | 200                   | 503                                                   |
+| -------------- | --------------------- | ----------------------------------------------------- |
+| `GET /healthz` | `{"status":"up"}`     | `{"status":"draining"}`, once a drain starts          |
+| `GET /readyz`  | `{"status":"ready"}`  | `{"status":"not_ready"}`, a check is down or draining |
+
+The readiness body names no dependency: the runtime runs the health checks single-flight, reuses a round for a
+couple of seconds and reports the down checks' names to the error reporter only, once each time the set of down
+checks changes. A probe runs outside `answerCall`,
+`handlers.run` and the request guards, so a draining app still answers its liveness probe and no guard refuses the
+platform's checker. `/readyz` is the exact path runway's verify polls after a deploy (`<origin>/readyz`, status code
+only).
+
+Paths are unique within one runtime app, so the owner is chosen per app (`probeOwnerOf`, read by `probeOwnership`):
+
+1. a standalone service (its own app, `encore.app` at its root) always serves its own probes, however many services
+   the repository has;
+2. the members of one host app (an `encore.app` above them, see "A member of an existing Encore app") share one path
+   space, so only the first member by path serves them;
+3. the root runway's `probes.service` hands a host app's routes to another of its members, by member key (snake case,
+   as gen derives it from the folder):
+
+```yaml
+# runway.yaml (root)
+probes:
+  service: billing
+```
+
+The key applies to the host app that holds that member (a host app inside a package folder included); any other host
+app keeps its first member. A key that is no host-app member (a standalone service's included) is refused as
+`probe_service_unknown` (in a repository with no host app the fix is to delete the key), and a key members of two host
+apps share as `probe_service_ambiguous`, on every service's run, with nothing written. A package, an app, a worker or
+a v2 service (authored `src/main.ts`) never serves them.
+
+A route that already sits on `/healthz` or `/readyz` (a trailing slash included) in the owner's app is refused as
+`probe_path_taken`, naming the file: the owner's own actions, queries and controllers (adopted routes included,
+`checkProbePaths`), and in a host app the other members' endpoints (their manifests and committed endpoints files,
+controllers included) and the hand-written services' own source (each folder with an `encore.service.ts`; `.ts`,
+`.tsx`, `.mts`, tests left out; `probePathsInHost`). Move it to another path. Files outside those (a client, a test, a
+script) are never read. The hand-written match is textual: a path held in a constant (`path: HEALTH`) is not seen by
+gen and meets the runtime's own duplicate-path refusal at build time instead.
+
 ## Call options from a request (design, ADR 0472)
 
 A service gets `.stackra/encore/<member>/encore.service.ts` (`export default new Service("<member>")`, so the folder
-is one Encore service) and, when it has an own action or query with an endpoint, `.stackra/encore/<member>/api.ts`:
+is one Encore service) and, when it has an own action or query with an endpoint or owns its app's probe routes (see
+"The probe routes" above), `.stackra/encore/<member>/api.ts`:
 one `api.raw()` per such manifest entry (and one per own `Controller`, method `*`, its `path`), named by its
 camel-cased key and version (`shop.order.cancel@1` is `shopOrderCancelV1`), with the entry's derived `method` and
 `path`, `expose: true` and `auth: false` to Encore (STA-2577). Every adapter is raw and calls the one helper,

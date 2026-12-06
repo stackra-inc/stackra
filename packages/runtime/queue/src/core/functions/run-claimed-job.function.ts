@@ -96,9 +96,13 @@ export async function runClaimedJob(
     }
     // With a `CallIsolation` bound the pipeline isolates the attempt itself (the job's actor and scope), and commits
     // once, so no outer scope session wraps it: one would hold the commit past the call's after-commit work.
-    output = resolver.has(CallIsolation)
-      ? await attempt(context, type, plan, job)
-      : await unisolated(job, () => attempt(context, type, plan, job));
+    // `during` wraps the running attempt when the host gives one (the engine's work loop beats its heartbeat with it).
+    const during = context.during ?? (<T>(work: () => Promise<T>) => work());
+    output = await during(() =>
+      resolver.has(CallIsolation)
+        ? attempt(context, type, plan, job)
+        : unisolated(job, () => attempt(context, type, plan, job)),
+    );
     await inOwner(() => driver.remove(job.id));
   } catch (error) {
     return failed(context, type, plan, job, now, error, inOwner);

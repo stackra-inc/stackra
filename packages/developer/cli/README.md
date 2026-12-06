@@ -30,6 +30,7 @@ and `yaml`.
 | `stackra create <dir> [--target workers]`                 | a new app from the starter; `--target workers` sends its deployed services to Cloudflare Workers (`hosting: cloudflare`, the Workers drivers, a generated service member per service; ADR 0542) |
 | `stackra runway workers:export --env <e> [--member <m>]`  | gen's Workers build of each generated service member and the id-free build config `stackra build` and the `worker` tier start from (ADR 0542) |
 | `stackra test --tier worker`                              | the member's `.worker.test.ts` files on real workerd through Miniflare (`.stackra/vitest.worker.config.ts`, ADR 0542)                     |
+| `stackra gen --adopt-existing-migrations`                 | once, when upgrading a 0.33 app: each service with no migration lock locks its own applied migrations (`grandfathered` when banned)       |
 | `stackra dev [--target <t>] [--verbose]`                  | gen, then serve: Vite (web, PWA), Expo (iOS, Android), Wrangler, the service runtime, Mintlify                                            |
 | `stackra dev --surface <surface>`                         | a product surface in its real shell (published or `--os` checkout), Vite with hot reload                                                  |
 | `stackra dev --mobile <app> --os <c>`                     | a product mobile app from its template line, Release build on the iOS simulator (`--device`)                                              |

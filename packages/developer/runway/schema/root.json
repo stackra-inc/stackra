@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://static.stackra.figentra.com/schemas/runway/root.json",
-  "$comment": "Stackra file contract: Purpose: the shape of the ROOT runway.yaml, the infrastructure itself. Boundary: shape only; `stackra infra`, `stackra gen`, `stackra dev` and the runway workflows read the file. Member facts live in member runways (runway/app.json, runway/service.json). Runtime: node (editors and validators). Governing contract: ADR 0168 (one schema-validated runway.yaml, its sections), ADR 0169 and ADR 0296 (topology groups), ADR 0170 (environments, release), ADR 0171 (ref: values), ADR 0173 (secrets), ADR 0175 (edge), ADR 0184 (observability), ADR 0238 (one database server per environment), ADR 0237 (gateway secret names), ADR 0299 (the docs destination).",
+  "$comment": "Stackra file contract: Purpose: the shape of the ROOT runway.yaml, the infrastructure itself. Boundary: shape only; `stackra infra`, `stackra gen`, `stackra dev` and the runway workflows read the file. Member facts live in member runways (runway/app.json, runway/service.json). Runtime: node (editors and validators). Governing contract: ADR 0168 (one schema-validated runway.yaml, its sections), ADR 0169 and ADR 0296 (topology groups), ADR 0170 (environments, release), ADR 0171 (ref: values), ADR 0173 (secrets), ADR 0175 (edge), ADR 0184 (observability), ADR 0091 (amendment of 2026-12-05: probes, the host-app member that serves the health probes), ADR 0238 (one database server per environment), ADR 0237 (gateway secret names), ADR 0299 (the docs destination).",
   "title": "runway.yaml (root)",
-  "description": "The root runway: destinations per environment, shared resources, provider target blocks, the edge, the secrets defaults, the release policy and the defaults members inherit and the topology of each environment (ADR 0168, 0170, 0173, 0296). Members state what they need in their own runway.yaml; the root says where they run and how they are packed. No secret value. `ref:<path>` resolves from the private stacks repo's Pulumi config at infra time (ADR 0171 d4).",
+  "description": "The root runway: destinations per environment, shared resources, provider target blocks, the edge, the secrets defaults, the release policy, the host-app member that serves the health probes and the defaults members inherit and the topology of each environment (ADR 0168, 0170, 0173, 0296). Members state what they need in their own runway.yaml; the root says where they run and how they are packed. No secret value. `ref:<path>` resolves from the private stacks repo's Pulumi config at infra time (ADR 0171 d4).",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "project", "environments"],
@@ -128,7 +128,7 @@
             },
             "region": {
               "type": "string",
-              "description": "Deprecated: use `environments.<env>.region` (ADR 0524); `runway validate` warns for one release. The one region (ADR 0186).",
+              "description": "Deprecated: use `environments.<env>.region` (any provider region id, or a preset; ADR 0524); `runway validate` warns for one release. The one region (ADR 0186).",
               "examples": ["me-central-1"]
             },
             "accounts": {
@@ -1575,6 +1575,19 @@
         }
       },
       "description": "Optional: Observability (ADR 0184). Closed: a misspelt key fails. infra-observability reads it with its own defaults."
+    },
+    "probes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "service": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Optional: The member key (its folder name in snake case, as `stackra gen` derives it) of the host-app member that serves that host app's probe routes, `GET /healthz` and `GET /readyz` (the readiness route runway's verify polls). A standalone service always serves its own, and a host app the key does not point into uses its first member by path. `stackra gen` refuses a key that names no single host-app member (`probe_service_unknown`, `probe_service_ambiguous`).",
+          "examples": ["billing"]
+        }
+      },
+      "description": "Optional: Which member of a host app (an existing app whose members share one path space) serves its health probes (ADR 0091, amendment of 2026-12-05). `stackra gen` reads this block. Closed: a misspelt key fails."
     }
   },
   "$defs": {
@@ -2063,8 +2076,10 @@
           "description": "Optional."
         },
         "region": {
-          "enum": ["me", "eu", "ksa"],
-          "description": "Recommended (staging, production; must have on a cloud destination, not on self-hosting): The tenant region this environment lives in (OS 0001): `me` (AWS me-central-1), `eu` (AWS eu-central-1) or `ksa` (GCP me-central2). Required on staging and production of a product runway (`runway validate`). figentra/infra places the environment in that region of the product's one account (`ref:aws.account`, ADR 0524). Distinct from `regions`, the deploy order across the root `regions` entries."
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*[a-z0-9]$",
+          "description": "Recommended (staging, production; must have on a cloud destination, not on self-hosting): The region this environment runs in: an AWS or Google Cloud region id (`us-east-1`, `ap-south-1`, `europe-west1`), a key of the root `regions`, or a named preset: `me` (AWS me-central-1), `eu` (AWS eu-central-1) or `ksa` (GCP me-central2), Figentra's tenant regions (OS 0001). Required on staging and production of a product runway; `runway validate` refuses a name that is none of these (ADR 0524, amended 2026-11-27). Distinct from `regions`, the deploy order across the root `regions` entries.",
+          "examples": ["us-east-1", "europe-west1", "me"]
         },
         "regions": {
           "type": "array",

@@ -38,6 +38,13 @@
  *           (`queue_unprovisioned`, STA-1727), and a package.json `"sideEffects": false` when it writes Encore files
  *           (`service_side_effects_dropped`, STA-2794): the runtime's bundler would drop their `import "./database"`;
  *           the code and text name no vendor (plan item A48).
+ *           Each app's probe routes (`GET /healthz`, `GET /readyz`; `probeOwnership`) have one owner: a standalone
+ *           service always owns its own; inside a host app, the first member, or the one the root runway's
+ *           `probes.service` names. The owner's IR gets `probes: true`, so its Encore API file writes the two
+ *           endpoints. A service's full run refuses a `probes.service` that names no single host-app member
+ *           (`probe_service_unknown`, `probe_service_ambiguous`), and the owner's run refuses another route of its
+ *           host app on a probe path (`probe_path_taken`, `probePathsInHost`; its own routes are `checkProbePaths`'),
+ *           STA-3274.
  *           A service's full run also writes its compiled migrations to `.stackra/migrations` (`compileMigrations`,
  *           stackra-248) and removes any `.sql` file there it did not produce; `--check` reports a stale, missing or
  *           leftover one. It locks them in the `migrations` section of `stackra.manifest.json` (each id and SHA-256,
@@ -48,6 +55,11 @@
  *           writes `.stackra/migration-safety.json`, the ADR 0159 class of each migration (`classifyMigrations`,
  *           STA-2866), for every service, with no rows when it has no migration, so a missing file always means gen
  *           has not run; and it refuses a banned statement outside a released migration (`migration_banned`).
+ *           With `adoptExistingMigrations` (`stackra gen --adopt-existing-migrations`, STA-2877) a service whose
+ *           committed manifest has no lock yet, a 0.33 app on its first 0.34 run, locks its own migrations as they
+ *           are, once, as applied (`compileMigrations` `adoptExisting`; refused when git holds one as uncommitted,
+ *           `migration_adopt_uncommitted`); with a lock the option changes nothing, so a later round of the same
+ *           `stackra gen` and every later run treat new migrations as usual.
  *           A package or service with an `.int.test.ts` under `src/` also gets `.stackra/vitest.int.config.ts`, the
  *           unit config narrowed to the integration tier (`emitTierConfig`, STA-1819), and one with a
  *           `.contract.test.ts` gets `.stackra/vitest.contract.config.ts`, narrowed to the contract tier (STA-2837).
@@ -62,7 +74,8 @@
  *                     allowed at the manifest level); ADR 0091 (decision 2, and the amendment of 2026-11-30: a member of
  *                     an existing Encore app) and ADR 0029 (the Encore app file); ADR 0159
  *                     (the compiled migrations, and the 2026-10-23 note: the SHA-256 lock); ADR 0514 (amendment of
- *                     2026-11-09: the docs member); STA-2160 (frozen migrations).
+ *                     2026-11-09: the docs member); STA-2160 (frozen migrations); STA-2877 (a 0.33 app adopts its
+ *                     applied migrations once).
  */
 import {
   closeSync,
@@ -104,6 +117,8 @@ import { compileMigrations } from "#node/functions/compile-migrations.function";
 import { discoverMember } from "#node/functions/discover-member.function";
 import { encoreApp } from "#node/functions/encore-app.function";
 import { encoreOutputIgnored } from "#node/functions/encore-output-ignored.function";
+import { probeOwnership } from "#node/functions/probe-ownership.function";
+import { probePathsInHost } from "#node/functions/probe-paths-in-host.function";
 import { filesUnder } from "#node/functions/files-under.function";
 import { generateDocsSite } from "#node/functions/generate-docs-site.function";
 import { hasE2ePages } from "#node/functions/has-e2e-pages.function";
@@ -337,7 +352,8 @@ function staleEncore(
  *
  * @param root - the member root.
  * @param options - `check` compares instead of writing; `backend` picks the TypeScript host; `pass: "manifests"`
- *                  writes the manifest alone; `loader` imports the member's resource classes (`stackra gen` passes one).
+ *                  writes the manifest alone; `loader` imports the member's resource classes (`stackra gen` passes
+ *                  one); `adoptExistingMigrations` locks a service's own migrations as applied when it has no lock yet.
  * @throws Error when package.json, tsconfig.json or a dependency manifest cannot be read.
  * @example
  * const { errors, changed } = await generate("packages/commerce/loyalty-kit", { check: true });
@@ -351,6 +367,12 @@ export async function generate(
     readonly loader?: ModuleLoader;
     /** The staged checks refuse instead of warning; default `STACKRA_GEN_STRICT=1` (STAGED_REFUSAL_CODES). */
     readonly strict?: boolean;
+    /**
+     * `stackra gen --adopt-existing-migrations` (STA-2877): a service with no migration lock yet takes its own
+     * migrations on disk as already applied, so the lock this run writes names them, a banned statement or a newer
+     * authoring rule included (marked `grandfathered`). Ignored once a lock exists and under `check`.
+     */
+    readonly adoptExistingMigrations?: boolean;
   } = {},
 ): Promise<GenerateResult> {
   const strict = options.strict ?? process.env["STACKRA_GEN_STRICT"] === "1";
@@ -362,12 +384,19 @@ export async function generate(
       : generateDocsSite(root, options.check === undefined ? {} : { check: options.check });
   // The resource trees are read once, from the first discovery; a rediscovery after writing clients keeps them.
   let trees: Awaited<ReturnType<typeof readResourceTrees>>["trees"];
+  // Whether this service owns the app's probe routes, read once, from the first discovery (STA-3274). A v2 service
+  // (authored src/main.ts) is no runtime service, so it never owns them; nor does any other layout.
+  // A holder, not a `let`: the closure fills it, and the refusals below read it after discovery ran.
+  const probes: { found?: ReturnType<typeof probeOwnership> } = {};
   const discover = async () => {
     const found = await discoverMember(
       root,
       options.backend === undefined ? {} : { backend: options.backend },
     );
-    return trees === undefined ? found : { ...found, resourceTrees: trees };
+    if (probes.found === undefined && found.layout === "service" && found.authoredMain !== true)
+      probes.found = probeOwnership(root);
+    const owned = probes.found?.owns === true ? { ...found, probes: true as const } : found;
+    return trees === undefined ? owned : { ...owned, resourceTrees: trees };
   };
   const manifestPath = join(root, MANIFEST_FILE);
   const previous = existsSync(manifestPath)
@@ -470,7 +499,11 @@ export async function generate(
     (ir.layout === "service" || checked) && options.pass === undefined
       ? lock.errors.length > 0
         ? { files: [], errors: lock.errors }
-        : await compileMigrations(root, ir, { locked: lock.locked })
+        : await compileMigrations(root, ir, {
+            locked: lock.locked,
+            // A check writes nothing, so it adopts nothing: it judges the committed lock as it is (STA-2877).
+            ...(options.adoptExistingMigrations === true && !check ? { adoptExisting: true } : {}),
+          })
       : { files: [], errors: [] };
   // Every job queue but `default` is provisioned in each environment of the service's runway (STA-1727).
   const queues =
@@ -510,6 +543,12 @@ export async function generate(
     ...nested,
     ...migrations.errors,
     ...queues,
+    // A root runway `probes.service` that names no service of the app: no service would answer /readyz (STA-3274).
+    ...(encoreService ? (probes.found?.errors ?? []) : []),
+    // Another route of the host app on /healthz or /readyz, beside the owner's probe routes (STA-3274).
+    ...(host && encore.host !== undefined && probes.found?.owns === true
+      ? probePathsInHost(root, encore.host)
+      : []),
   ];
   // A service's manifest takes this run's migration lock, in apply order; with no migration it has no section.
   const manifestFiles =

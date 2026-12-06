@@ -7,13 +7,15 @@
  *          package and every workspace dependency they pin and the install smoke passes at the release version; it
  *          never moves `latest` backwards, and a re-run finishes a stopped release: it publishes what is missing and
  *          tags (one git-tag event each) every version the stopped run published but never pushed a tag for.
+ *          With `tag-mode: release` (STA-2662) the run emits one `v<version>` git-tag event for the whole fixed group
+ *          instead, and lists every package it published or tagged for the SBOM job.
  * Boundary: extracts the Registry step's `registry-publish.sh` and runs it with bash in a temp folder against an
  *           in-process fake registry over loopback HTTP, with `pnpm` and `git` stubbed on PATH (the `git` stub keeps
  *           the checkout's tags in a file: the tags of origin a fresh checkout fetches); real curl and jq. No network
  *           beyond 127.0.0.1, never writes this checkout.
  * Runtime: node
  * Governing contract: ADR 0453 (decisions 6, 7); ADR 0177 (PK5, the fixed version group); ADR 0022 (tests live in
- *                     tests folders); STA-2938.
+ *                     tests folders); STA-2938; STA-2662.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -217,9 +219,15 @@ function member(name, version, { deps = {}, isPrivate = false } = {}) {
  * Writes the workspace to disk and runs the publish script once against the fake registry, in a fresh checkout
  * whose tags are `tagged` (what origin holds: a stopped run never pushed its tags).
  *
- * @returns {Promise<{ status: number, out: string, calls: object[], tags: string, events: string[] }>}
+ * `tagMode` is the workflow's `tag-mode` input (`package` when omitted, as the workflow's default).
+ *
+ * @returns {Promise<{ status: number, out: string, calls: object[], tags: string, events: string[],
+ *   eventPackages: string[], published: string[] }>}
  */
-async function release(members, { installSmoke = "@stackra/app @stackra/cli", tagged = [] } = {}) {
+async function release(
+  members,
+  { installSmoke = "@stackra/app @stackra/cli", tagged = [], tagMode = "package" } = {},
+) {
   const dir = mkdtempSync(join(root, "run-"));
   const bin = join(dir, "bin");
   mkdirSync(bin);
@@ -251,6 +259,9 @@ async function release(members, { installSmoke = "@stackra/app @stackra/cli", ta
       REGISTRY: base,
       INSTALL_SMOKE: installSmoke,
       CHANGESETS_OUTPUT: tags,
+      // The Actions runner's temp folder, where the script leaves the published list for the SBOM job.
+      RUNNER_TEMP: dir,
+      TAG_MODE: tagMode,
       ACTIONS_ID_TOKEN_REQUEST_URL: `${base}idtoken?api-version=2.0`,
       ACTIONS_ID_TOKEN_REQUEST_TOKEN: "request-token",
       STUB_LOG: log,
@@ -269,17 +280,30 @@ async function release(members, { installSmoke = "@stackra/app @stackra/cli", ta
     .filter(Boolean)
     .map((line) => JSON.parse(line));
   const ndjson = readFileSync(tags, "utf8");
-  const events = ndjson
+  const parsed = ndjson
     .split("\n")
     .filter(Boolean)
-    .map((line) => JSON.parse(line))
+    .map((line) => JSON.parse(line));
+  const events = parsed
     .map((event) => {
       assert.equal(event.type, "git-tag");
-      assert.ok(event.tag.startsWith(`${event.packageName}@`), event.tag);
+      // A package's own tag, or the one `v<version>` of a `release`-mode publish (STA-2662).
+      assert.ok(
+        event.tag.startsWith(`${event.packageName}@`) || /^v\d+\.\d+\.\d+/.test(event.tag),
+        event.tag,
+      );
       return event.tag;
     })
     .sort();
-  return { status, out, calls, tags: ndjson, events };
+  const eventPackages = parsed.map((event) => event.packageName);
+  // The script's own list, which the "Published packages" step hands the SBOM job.
+  const published = readFileSync(join(dir, "published.ndjson"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .map(({ name, version }) => `${name}@${version}`)
+    .sort();
+  return { status, out, calls, tags: ndjson, events, eventPackages, published };
 }
 
 /** A registry holding a complete release at `version` with `latest` on it. */
@@ -518,4 +542,79 @@ test("runway-npm: an install-smoke name that is not a public workspace package f
 test("release.yml: the Stackra release smokes what a new app installs", () => {
   assert.match(RELEASE, /^ {6}install-smoke: "@stackra\/app @stackra\/cli"$/m);
   assert.match(WORKFLOW, /^ {10}INSTALL_SMOKE: \$\{\{ inputs\.install-smoke \}\}$/m);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// `tag-mode: release` (STA-2662): one `v<version>` tag and GitHub release per publish of the fixed group.
+// ---------------------------------------------------------------------------------------------------------------
+
+test("runway-npm: tag-mode release emits one v<version> git-tag event and lists every package", async () => {
+  seed(NAMES, "0.33.0");
+  const run = await release(nextRelease(), { tagMode: "release" });
+  assert.equal(run.status, 0, run.out);
+  assert.deepEqual(run.events, ["v0.34.0"], "one tag for the whole publish, none per package");
+  assert.deepEqual(run.eventPackages, ["@stackra/app"], "its notes are the first package's entry");
+  assert.deepEqual(run.published, ALL_TAGS, "the SBOM job still reads every package");
+  for (const name of NAMES) assert.equal(latestOf(name), "0.34.0", name);
+});
+
+test("runway-npm: tag-mode package (the default) keeps one tag per package and lists the same", async () => {
+  seed(NAMES, "0.33.0");
+  const run = await release(nextRelease());
+  assert.equal(run.status, 0, run.out);
+  assert.deepEqual(run.events, ALL_TAGS);
+  assert.deepEqual(run.published, ALL_TAGS);
+});
+
+test("runway-npm: tag-mode release skips a version whose v<version> tag exists", async () => {
+  seed(NAMES, "0.34.0");
+  packages.get("@stackra/app").versions["0.34.0"].dependencies = { "@stackra/csp": "0.34.0" };
+  const run = await release(nextRelease(), { tagMode: "release", tagged: ["v0.34.0"] });
+  assert.equal(run.status, 0, run.out);
+  assert.ok(!run.calls.some((call) => call.cmd === "publish"), "nothing is republished");
+  assert.deepEqual(run.events, [], "no second v0.34.0 release");
+  assert.deepEqual(run.published, [], "no SBOM job");
+});
+
+test("runway-npm: tag-mode release re-run after a stopped publish tags v<version> once for all", async () => {
+  seed(NAMES, "0.33.0");
+  failPublish.add("@stackra/csp");
+  const run = await release(nextRelease(), { tagMode: "release" });
+  assert.notEqual(run.status, 0, "the run fails");
+  const rerun = await release(nextRelease(), { tagMode: "release" });
+  assert.equal(rerun.status, 0, rerun.out);
+  assert.deepEqual(rerun.events, ["v0.34.0"]);
+  assert.deepEqual(rerun.published, ALL_TAGS, "what the stopped run published is listed too");
+});
+
+test("runway-npm: tag-mode release with mixed versions falls back to per-package tags", async () => {
+  seed(NAMES, "0.33.0");
+  const members = nextRelease();
+  members[2] = member("@stackra/csp", "0.34.1");
+  const run = await release(members, { tagMode: "release" });
+  assert.equal(run.status, 0, run.out);
+  assert.match(run.out, /::warning title=tag-mode::published versions differ/);
+  assert.deepEqual(run.events, [
+    "@stackra/app@0.34.0",
+    "@stackra/cli@0.34.0",
+    "@stackra/csp@0.34.1",
+  ]);
+});
+
+test("release.yml: the Stackra release tags once per publish", () => {
+  assert.match(RELEASE, /^ {6}tag-mode: release$/m);
+  assert.match(WORKFLOW, /^ {10}TAG_MODE: \$\{\{ inputs\.tag-mode \}\}$/m);
+});
+
+test("release-tags ruleset: a v<version> release tag is as immutable as a package tag", () => {
+  // The release-tags ruleset refuses deleting or moving a matching tag; `v*` covers the `release`-mode tag.
+  const ruleset = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL("../../../.github/rulesets/release-tags.json", import.meta.url)),
+      "utf8",
+    ),
+  );
+  const include = ruleset.conditions.ref_name.include;
+  assert.ok(include.includes("refs/tags/v*"), "v<version> tags are protected");
+  assert.ok(include.includes("refs/tags/@stackra/*@*"), "earlier releases' package tags too");
 });

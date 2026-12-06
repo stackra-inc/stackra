@@ -1,6 +1,6 @@
 ---
 title: "0091 — The Encore app is generated into .stackra/encore; services hold no Encore files"
-description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendment of 2026-11-09 · 2026-10-19"
+description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 · 2026-10-19"
 ---
 
 <Note>
@@ -39,6 +39,12 @@ description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amen
   Amended 2026-11-10 (below): the generated services move out of the dot folder to
   `stackra-encore/<svc>/` at the member root, since Encore skips dot folders when it discovers
   services. The runtime entry and gen output stay in `.stackra/`.
+</Note>
+
+<Note>
+  Amended 2026-12-05 (below): every app serves the probe routes, `GET /healthz` and `GET /readyz`. A
+  standalone service serves its own; in a host app the first member does, or the member the root
+  runway's `probes.service` names.
 </Note>
 
 ## Context
@@ -207,6 +213,38 @@ every member's targets, `encore gen client` parses all members and `encore run` 
 
 Still open: `stackra dev` runs `encore run` in the member root, which for such a member is not the app root. The
 host runs `encore run` in the app folder until `stackra dev` learns the app root.
+
+## Amendment 2026-12-05: the probe routes
+
+The runtime answers the health probes (`ServerApp.probe` of `@stackra/app`: `GET /healthz`, liveness, and
+`GET /readyz`, readiness), and runway's verify polls `<origin>/readyz` after a deploy. Gen wrote endpoints only for
+actions, queries and controllers, so a created app answered 404 on both (the 0.34.0 gate, STA-3274). A path is unique
+within one runtime app: a standalone service is its own app (amendment of 2026-11-09), while the members of a host app
+share one path space (rule 6 of the amendment of 2026-11-30). The rule follows the owner's standing order to apply all
+recommendations (2026-12-04) and the review of 2026-12-05.
+
+1. **Gen writes the probe routes.** The owning service's `stackra-encore/<member>/api.ts` gets one `api.raw()` per
+   path, `GET /healthz` then `GET /readyz`, `expose: true` and `auth: false` in raw and typed mode. Each writes
+   `app.probe("GET", path)`'s status and JSON body with `Cache-Control: no-store`, outside `handlers.run` and the
+   request guards, so a draining app still answers 503 and no guard refuses the platform's checker.
+2. **One owner per app.** A standalone service always serves its own probes. In a host app the first member by path
+   serves them, and no other member writes them.
+3. **The root runway can name a host app's owner.** `probes.service`, an optional snake-case member key in the root
+   `runway.yaml` (closed block, in `tools/schemas/runway-root.schema.json` and runway's zod schema), hands the routes
+   of the host app holding that member to it; other host apps keep their first member. Gen refuses a key that is no
+   host-app member (a standalone service's included: `probe_service_unknown`) and a key members of two host apps
+   share (`probe_service_ambiguous`), on every service's run, writing nothing.
+4. **A taken probe path is refused.** A route already on `/healthz` or `/readyz` in the owner's app (the owner's
+   actions, queries and controllers, adopted routes included; in a host app, the other members' endpoints and
+   controllers and the hand-written services' own source) is `probe_path_taken` at `stackra gen`, not a duplicate
+   path at build time. A path held in a constant is out of gen's textual scan and meets the runtime's own refusal.
+5. **Readiness is bare, cached and single-flight.** Both routes are public, so `/readyz` answers only
+   `{"status":"ready"}` (200) or `{"status":"not_ready"}` (503); the down checks' names go to the error reporter
+   (`NotReadyError`, once each time the set of down checks changes), never to the body (ADR 0184). The checks run single-flight and a round is reused for
+   `READINESS_CACHE_MS`, so a caller looping the route cannot multiply load on the dependencies. Runway's verify reads
+   the status code only.
+6. **The paths stay the runtime's and runway's.** `/readyz` is the exact path runway's verify polls; gen keeps the two
+   paths in `PROBE_PATHS` and adds none on its own.
 
 ## Supersedes and sources
 

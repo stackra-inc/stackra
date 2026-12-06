@@ -8,7 +8,8 @@
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 10, 20 and 25); ADR 0295 (decisions 1 and 7); ADR 0305 (rules 15 and 16); ADR 0260
  *                     (decision 3: clients from the producer's manifest); STA-1298 (package catalogues, key references);
- *                     ADR 0438 (shell slots and fills, stackra-03); ADR 0490 (anchors, STA-1631); STA-2933 (adopted Encore names).
+ *                     ADR 0438 (shell slots and fills, stackra-03); ADR 0490 (anchors, STA-1631); STA-2933 (adopted Encore names); ADR 0091
+ *                     (amendment of 2026-12-05: the probe routes' owner, STA-3274).
  */
 import type { EncoreNames, Json, StackraManifest } from "@stackra/contracts";
 
@@ -59,6 +60,15 @@ export interface MemberIR {
     readonly actor?: unknown;
     readonly encorePath?: true;
   };
+
+  /**
+   * True for the service that serves its app's probe routes, `GET /healthz` and `GET /readyz` (`PROBE_PATHS`): every
+   * standalone service (its own app), and inside a host app its first member or the one the root runway's
+   * `probes.service` names (`probeOwnerOf`, read by `probeOwnership` in `generate`). The Encore API emitter then writes
+   * one raw public endpoint per path, answered by `app.probe`. Absent for every other member and in an IR built by
+   * hand (STA-3274).
+   */
+  readonly probes?: true;
 
   /**
    * The Encore names a service adopts from an existing Encore app (`defineService({ encore })`), as static data;

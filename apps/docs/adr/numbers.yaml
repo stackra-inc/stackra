@@ -1645,6 +1645,11 @@
   status: accepted
   owner: claude
   issue: STA-3192
+"0540":
+  slug: one-classification-source-for-encryption-erasure-retention-and-masking
+  status: proposed
+  owner: claude
+  issue: STA-1421
 "0542":
   slug: cloudflare-workers-as-a-runway-destination-workers-first
   status: accepted

@@ -6,7 +6,8 @@
  *          container before the rejection, the generated boot gets the ready container and a
  *          signal that only `close` aborts (no url: the boot uses its Encore database's), SIGTERM closes and exits 0 (1 after reporting a failed
  *          shutdown), `guard` runs the contributed `RequestGuard`s by order and stops at the first refusal, and
- *          `/readyz` runs the given indicators and every bound `HealthIndicator`, failing with the down one named; with
+ *          `/readyz` runs the given indicators and every bound `HealthIndicator`, answering a bare `ready` or `not_ready` and
+ *          reporting the down one by name (`NotReadyError`, STA-3274); with
  *          a bound `Tracer`, each call runs in `continueTrace` with a carrier `guard` fills (once the guards pass) from
  *          the request's `traceparent` and edge request id; the drain stops waiting at its deadline
  *          (`HttpConfig.drainTimeoutSeconds`, 20 s by default or a host's override), reports one `DrainTimeoutError`
@@ -42,6 +43,7 @@ import { RequestGuard } from "#server/bases/request-guard.base";
 import { PLATFORM_ENVIRONMENT_HOST } from "#server/constants/platform-environment-host.constant";
 import { AppDrainingError } from "#server/errors/app-draining.error";
 import { DrainTimeoutError } from "#server/errors/drain-timeout.error";
+import { NotReadyError } from "#server/errors/not-ready.error";
 import { createApp } from "#server/functions/create-app.function";
 
 /** Records its shutdown. */
@@ -118,14 +120,14 @@ describe("createApp (server)", () => {
     }
     const app = await createApp(OrdersModule, { wiring, health: [new UpIndicator()] });
     expect(await app.probe("GET", "/healthz")).toEqual({ status: 200, body: { status: "up" } });
-    expect(await app.probe("GET", "/readyz")).toEqual({ status: 200, body: { postgres: "up" } });
+    expect(await app.probe("GET", "/readyz")).toEqual({ status: 200, body: { status: "ready" } });
     await app.drain();
     expect((await app.probe("GET", "/healthz"))?.status).toBe(503);
     expect((await app.probe("GET", "/readyz"))?.status).toBe(503);
     await app.close();
   });
 
-  it("runs every bound HealthIndicator in /readyz and names the one that is down", async () => {
+  it("runs every bound HealthIndicator in /readyz and reports the down one by name, never in the body", async () => {
     class DatabaseIndicator extends HealthIndicator {
       readonly name = "database";
 
@@ -144,11 +146,29 @@ describe("createApp (server)", () => {
       ...wiring,
       bindings: [...(wiring.bindings ?? []), { module: "orders", provide: DatabaseIndicator }],
     };
-    const app = await createApp(OrdersModule, { wiring: bound, health: [new CacheIndicator()] });
+    const reported: unknown[] = [];
+    /** Keeps what the app reports: the down names reach the reporter, not the public body. */
+    class RecordingReporterDriver extends Driver(ErrorReporter) {
+      report(error: unknown): void {
+        reported.push(error);
+      }
+    }
+    const recorded: Wiring = {
+      ...bound,
+      drivers: [
+        {
+          port: ErrorReporter,
+          candidates: { memory: () => Promise.resolve(RecordingReporterDriver) },
+        },
+      ],
+    };
+    const app = await createApp(OrdersModule, { wiring: recorded, health: [new CacheIndicator()] });
     expect(await app.probe("GET", "/readyz")).toEqual({
       status: 503,
-      body: { cache: "up", database: "down" },
+      body: { status: "not_ready" },
     });
+    expect(reported).toEqual([expect.any(NotReadyError)]);
+    expect((reported[0] as NotReadyError).down).toEqual(["database"]);
     await app.close();
   });
 

@@ -50,6 +50,7 @@ describe("@stackra/runway", () => {
       "PostgresExtension",
       "PreviewDatabaseBrancher",
       "PreviewDatabaseSource",
+      "REGION_PRESETS",
       "RUNWAY_DEFAULTS",
       "RegionKey",
       "RequirementEngine",
@@ -121,6 +122,7 @@ describe("@stackra/runway", () => {
       "renderWorkerServiceConfig",
       "renderWranglerConfig",
       "resolveMemberRunway",
+      "resolveRegion",
       "resolveRootRunway",
       "rollback",
       "runtimeOnlyFields",
@@ -155,6 +157,7 @@ describe("@stackra/runway", () => {
       "unknown_region" | "cloud_unconfigured" | "unknown_account"
     >();
     expectTypeOf(runway.regionsOf).returns.toEqualTypeOf<RunwayRegion[]>();
+    expectTypeOf(runway.resolveRegion).returns.toEqualTypeOf<RunwayRegion | undefined>();
     expectTypeOf<RunwayRegion["cloud"]>().toEqualTypeOf<"aws" | "gcp">();
   });
 });

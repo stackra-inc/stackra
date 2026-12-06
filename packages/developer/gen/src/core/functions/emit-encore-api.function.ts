@@ -22,6 +22,12 @@
  *          module (the manifest names the module's file), as the wiring binds them (`encoreAdapterTargets`). An action
  *          or query endpoint names its class to the helper as `action`, so `serveGuardedCall` knows whether a forwarded
  *          user token may travel a second hop through it (ADR 0209, amendment of 2026-11-07).
+ *          The service that owns its app's probe routes (`ir.probes`, `probeOwnerOf`: a standalone service always;
+ *          in a host app the first member or the one the root runway's `probes.service` names) also gets one `api.raw()` per probe
+ *          path (`PROBE_PATHS`: `GET /healthz`, then `GET /readyz`), `expose: true` and `auth: false` in every mode,
+ *          named `probeHealthz` and `probeReadyz` and answered by `answerProbe`, a helper written into this file that
+ *          writes `app.probe("GET", path)`'s status and JSON body with `Cache-Control: no-store` (STA-3274). Such a
+ *          service gets the file even with no endpoint of its own.
  * Boundary: pure; reads the manifest's actions and schemas and the member's classes. The actor comes only from the
  *           verified `Authorization` header (`CallAuthenticator`, raw) or the app's verified auth data (`getAuthData()`,
  *           typed), never from the body, a path parameter or another header. An entry may run without one only when
@@ -33,17 +39,24 @@
  *           path parameters) and validated by the pipeline; typed input is parsed and checked by Encore against the
  *           wire types, then validated by the pipeline; a path parameter is always an input field (`buildManifest`
  *           refuses one that is not, `endpoint_param_unbound`). A typed endpoint and its wire types carry no comment
- *           before them: Encore reads one as API documentation, which `encore gen client` would print.
+ *           before them: Encore reads one as API documentation, which `encore gen client` would print. A probe
+ *           endpoint runs outside `answerCall`, `handlers.run` and the request guards: the runtime's `probe` decides
+ *           the answer (200 `{"status":"up"}`, 503 `{"status":"draining"}` once a drain starts; 200 `{"status":"ready"}`
+ *           or 503 `{"status":"not_ready"}`, from a cached, single-flight round of health checks), so a draining app
+ *           still answers its liveness probe, and its body names no dependency (ADR 0184). Within a host app no other
+ *           member writes a probe endpoint, since its members share one path space.
  * Runtime: isomorphic
  * Governing contract: ADR 0091 (decision 2) and 0124 (Encore is generated); ADR 0237 (STA-2577 note: the raw
  *                     adapters; STA-2934 note: the typed opt-in); ADR 0294 (decision 21: the derived endpoint); ADR 0098
  *                     (the actor from the credential); ADR 0295 (decision 8: the adapters reach the member through
- *                     `handlers`); STA-2025 (the anonymous opt-in); STA-2063; STA-2577; STA-2934.
+ *                     `handlers`); STA-2025 (the anonymous opt-in); STA-2063; STA-2577; STA-2934; ADR 0091 (amendment of
+ *                     2026-12-05: the probe routes, STA-3274); registry gap R-27 (owner decision 23: the health routes).
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { camelCase } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
+import { PROBE_PATHS } from "#core/constants/probe-paths.constant";
 import { encoreAdapterTargets } from "#core/functions/encore-adapter-targets.function";
 import { encoreSchemasOf } from "#core/functions/encore-schemas-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
@@ -61,11 +74,13 @@ import type { MemberIR } from "#core/types/member-ir.type";
 const RESERVED = [
   "ActionPipeline",
   "answerCall",
+  "answerProbe",
   "answerTyped",
   "api",
   "app",
   "Header",
   "requestCallOptions",
+  "ServerResponse",
 ];
 
 /** The answer type of a typed endpoint with no output: the `Cache-Control` header alone. */
@@ -75,7 +90,23 @@ const NO_CONTENT_ANSWER = "NoContentAnswer";
 const CACHE_CONTROL_FIELD = '  cacheControl: Header<"Cache-Control">;';
 
 /**
- * The Encore endpoints of a service, or undefined when it has no own action or query with an endpoint.
+ * The helper the probe endpoints answer through, written into the owning service's file: the server app's own probe
+ * (`ServerApp.probe`) decides the status and the body; the helper only writes them, as JSON that is never cached.
+ */
+const PROBE_HELPER = [
+  "/** Writes the server app's answer to a probe route: its status and its JSON body, never cached. */",
+  "async function answerProbe(resp: ServerResponse, path: string): Promise<void> {",
+  '  const answer = await app.probe("GET", path);',
+  "  // `probe` answers both probe paths; undefined would mean a route it does not know.",
+  "  if (answer === undefined) throw new Error(`no probe answers GET ${path}`);",
+  '  resp.writeHead(answer.status, { "content-type": "application/json", "cache-control": "no-store" });',
+  "  resp.end(JSON.stringify(answer.body));",
+  "}",
+];
+
+/**
+ * The Encore endpoints of a service, or undefined when it has no own action or query with an endpoint and does not
+ * own the app's probe routes.
  *
  * @param ir - the member read by discovery.
  * @param manifest - the manifest built from `ir`, whose entries carry the derived endpoints.
@@ -212,6 +243,21 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       "",
     );
   }
+  // The app's probe routes, in the one service that owns them: raw and public in every mode, answered by the server
+  // app's own probe outside `answerCall`, so a draining app still answers /healthz (503) and no guard can refuse it.
+  if (ir.probes === true) {
+    use("node:http", "ServerResponse", true);
+    body.push(...PROBE_HELPER, "");
+    for (const path of PROBE_PATHS)
+      body.push(
+        `/** GET ${path}: the app's health probe, answered by the server app (\`app.probe\`); this service owns the app's probe routes. */`,
+        `export const ${camelCase(`probe ${path.slice(1)}`)} = api.raw(`,
+        `  { method: "GET", path: ${JSON.stringify(path)}, expose: true, auth: false },`,
+        `  (_req, resp) => answerProbe(resp, ${JSON.stringify(path)}),`,
+        ");",
+        "",
+      );
+  }
   if (body.length === 0) return undefined;
 
   if (body.some((line) => line.includes("new ActionPipeline("))) {
@@ -236,12 +282,19 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
     ...(body.some((line) => line.includes("answerCall(")) ? ["answerCall"] : []),
     ...(body.some((line) => line.includes("answerTyped<")) ? ["answerTyped"] : []),
   ];
+  // The owner's header names its probe routes too; every other service's header stays as it was, byte for byte.
+  const probes =
+    ir.probes === true
+      ? " The app's probe routes (GET /healthz, GET /readyz) are answered by app.probe."
+      : "";
   const header = generatedHeader({
     from: "stackra.manifest.json (the own actions and queries with an endpoint)",
-    purpose: typed
-      ? `the Encore endpoints of ${ir.package}: one typed api() per action and query, answered by answerTyped, ` +
-        "and one api.raw() per controller, answered by answerCall."
-      : `the Encore endpoints of ${ir.package}: one api.raw() per action, query and controller, all answered by answerCall.`,
+    purpose:
+      (typed
+        ? `the Encore endpoints of ${ir.package}: one typed api() per action and query, answered by answerTyped, ` +
+          "and one api.raw() per controller, answered by answerCall."
+        : `the Encore endpoints of ${ir.package}: one api.raw() per action, query and controller, all answered by answerCall.`) +
+      probes,
     boundary: typed
       ? "each action and query is auth: true to Encore unless it lists the anonymous actor, so the app's own auth " +
         "handler verifies the caller and answerTyped maps its auth data to the actor; each answer carries its " +
@@ -259,7 +312,8 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
       ...importLines(imports),
       "",
       ENCORE_APP_IMPORT,
-      `import { ${helpers.join(", ")} } from "./http";`,
+      // A probe owner with no endpoint of its own uses no helper of ./http.
+      ...(helpers.length === 0 ? [] : [`import { ${helpers.join(", ")} } from "./http";`]),
       "",
       ...(wire === undefined || wire.declarations.length === 0
         ? []

@@ -743,7 +743,7 @@ overrides:
 
 packageExtensionsChecksum: sha256-zDAw04NMzaXStg8ibaF1eaGbIS1ZKIaQoTXEUHf+5bs=
 
-pnpmfileChecksum: sha256-z/XY3PcbqjdWLHBtZHJeLqz96Jz6+xV64nHtBs3v8PQ=
+pnpmfileChecksum: sha256-HN02ThLbpdq9rihgciNTxTU0KJmm+PSKD/2s9wkjgOU=
 
 importers:
 
@@ -8519,6 +8519,9 @@ importers:
       '@stackra/contracts':
         specifier: workspace:*
         version: link:../../foundation/contracts
+      '@stackra/database':
+        specifier: workspace:*
+        version: link:../../data/database
       '@stackra/errors':
         specifier: workspace:*
         version: link:../../foundation/errors
@@ -8528,12 +8531,18 @@ importers:
       '@stackra/iam':
         specifier: workspace:*
         version: link:../iam
+      '@stackra/model':
+        specifier: workspace:*
+        version: link:../../data/model
       '@stackra/storage':
         specifier: workspace:*
         version: link:../../data/storage
       '@stackra/support':
         specifier: workspace:*
         version: link:../../foundation/support
+      '@stackra/tenancy':
+        specifier: workspace:*
+        version: link:../tenancy
       '@stackra/ui':
         specifier: workspace:*
         version: link:../../design-system/ui
