@@ -1,8 +1,9 @@
 /**
  * Stackra file contract:
- * Purpose: the consumer contract of the `./node` entry: `AwsSdkKmsClientDriver` and
- *          `AwsSecretsManagerSecretStoreDriver` are its only values, and loading it never loads an AWS SDK: both are
- *          optional peers a host without those stores never installs (BILLING-A, 0.32.0).
+ * Purpose: the consumer contract of the `./node` entry: `AwsSdkKmsClientDriver`, `AwsSecretsManagerSecretStoreDriver`,
+ *          `FileSecretStoreDriver` and `GcpSecretManagerSecretStoreDriver` are its only values, and loading it never
+ *          loads an AWS SDK: both SDKs are optional peers a host without those stores never installs (BILLING-A,
+ *          0.32.0), and the Google and file drivers need none (STA-258).
  * Boundary: test only; imports the stand-in barrel through its `#node` alias, with each AWS SDK mocked to throw on
  *           import, so an eager import fails this file.
  * Runtime: node (vitest)
@@ -26,6 +27,8 @@ describe("@stackra/config/node", () => {
     expect(Object.keys(node).toSorted()).toEqual([
       "AwsSdkKmsClientDriver",
       "AwsSecretsManagerSecretStoreDriver",
+      "FileSecretStoreDriver",
+      "GcpSecretManagerSecretStoreDriver",
     ]);
   });
 });
