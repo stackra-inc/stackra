@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `workersTarget` (`stackra create --target workers`, ADR 0542): the root runway gets the
- *          `cloudflare` hosting preset, each deployed environment the Workers drivers as service config defaults (an
+ *          `cloudflare` hosting preset, each deployed environment the Workers target's preset (`WORKERS_SERVICE_CONFIG`,
+ *          the edge nonce store on the Durable Object cache included) as service config defaults (an
  *          environment with its own destinations names `cloudflare-workers` there), dev stays as it was, each service
  *          becomes a generated service member with its Hyperdrive id named by an env var, comments are kept, and a
  *          starter with no root runway is returned unchanged.
@@ -62,6 +63,9 @@ describe("workersTarget", () => {
       queue: { driver: "cloudflare_queues", broker: { driver: "cloudflare_queues" } },
       database: { driver: "hyperdrive" },
       locking: { driver: "durable_object" },
+      // The edge guard's nonces on the Durable Object cache, so a replay is refused in every isolate
+      cache: { driver: "durable_object" },
+      "app.edge": { nonces: "cache" },
     });
     // Production writes its own destinations, so it names the Workers target there.
     expect(dig(runway, "environments", "production", "destinations")).toEqual({
