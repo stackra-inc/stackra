@@ -386,7 +386,7 @@ test("preflight: a readable forbidden path, a slice without caps or Docker that 
   );
   assert.match(
     preflightProblems(S, io({ canRead: (p) => p === S.keyFile })).join(),
-    /can read \/home\/svc/,
+    /can read \/home\/user/,
   );
   assert.match(
     preflightProblems(S, io({ canRead: (p) => p === "/x" }), ["/x"]).join(),
@@ -1892,7 +1892,7 @@ test("preflight: the licence file in the forbidden list; a missing or overlappin
   const withLicence = { ...S, licenceFile: "/home/user/licence" };
   assert.match(
     preflightProblems(withLicence, io({ canRead: (p) => p === "/home/user/licence" })).join(),
-    /can read \/home\/svc\/licence/,
+    /can read \/home\/user\/licence/,
   );
   assert.match(subuidOverlap("build:100000:65536\n", "stackra-verify"), /no \/etc\/subuid range/);
   assert.match(
