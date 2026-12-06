@@ -169,7 +169,8 @@ The Stackra compiler. Member at `packages/developer/gen` (`tier:lib`), in the pr
   bindings. A runway `events` block (`readRunwayEvents`, through `yamlValue`, since gen does not depend on
   `@stackra/runway`) makes a producer: the manifest `relay` section (never an origin), `#stackra/events-relay` and the
   cross-app relay loop. A member with neither keeps byte-identical output. `client_event_unsubscribed` is a warning
-  (`GenerateResult.warnings`), never a refusal.
+  (`GenerateResult.warnings`), and a refusal only under `STACKRA_GEN_STRICT=1` (`checkSubscriptions(ir, strict)`),
+  where the run writes nothing.
 - Change consumers (data-layer gap cdc2): a service's `@ConsumesChanges(Model)` or `([A, B])` facet carries the
   models as class values; `emitRegistrations` writes one `registerChangeConsumers` row per model and service. Never
   emit a pair for a facet whose argument is not a class value.
