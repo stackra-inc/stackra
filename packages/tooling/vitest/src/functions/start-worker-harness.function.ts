@@ -4,13 +4,18 @@
  *          loads Miniflare (`loadMiniflare`), starts the bundled module with its compatibility date and flags, plain
  *          bindings, Hyperdrive bindings (each straight to the given Postgres URL), queue producers and consumers,
  *          Durable Objects and in-memory KV and R2, waits until workerd serves, and answers a `WorkerHarness`.
+ *          The options are written in Miniflare 5's schema, the one wrangler (`catalog:deploy`) locks: every Worker is
+ *          an entry of `workers`, each `{ config, dev }`, whose `config` holds the module `manifest`, the typed `env`
+ *          bindings, the `exports` (Durable Object classes) and the `triggers` (queue consumers).
  * Boundary: Node side only: the Worker runs in workerd, the test in Node, as a black box through its real handlers.
  *           Needs no Cloudflare account and sends nothing to Cloudflare. A failed start disposes what it started.
+ *           Reads the bundled module from disk once; writes nothing.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 10 and 11); ADR 0182 (test tiers).
  */
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 
 import type { WorkerHarnessOptions } from "../types/worker-harness-options.type.ts";
 import type { WorkerHarness } from "../types/worker-harness.type.ts";
@@ -19,43 +24,115 @@ import { loadMiniflare } from "./load-miniflare.function.ts";
 /** Statuses whose answer has no body. */
 const NO_BODY = new Set([101, 204, 205, 304]);
 
-/** `{ [key]: value }`, or nothing when `value` is unset. */
-const set = (key: string, value: unknown): Record<string, unknown> =>
-  value === undefined ? {} : { [key]: value };
-
-/** The one Worker's name: Miniflare 5 takes every Worker in its `workers` list, a single one included. */
+/**
+ * The one Worker's name. Miniflare 5 takes every Worker in its `workers` list, a single one included, and a Durable
+ * Object binding names the Worker that exports its class, so the bindings below point at this name.
+ */
 const WORKER_NAME = "worker";
 
 /**
- * `options` in Miniflare's option names, leaving out what is unset: the Worker's own options (its module, dates, flags
- * and bindings) inside the `workers` list Miniflare 5 requires, never at the top level, which it refuses.
+ * How a Durable Object class stores its state. Runway migrates every Stackra class with `new_sqlite_classes`
+ * (`durableObjectMigrationsOf`), so the harness runs them on the same SQLite-backed storage as Cloudflare does.
  */
-function miniflareOptions(options: WorkerHarnessOptions): Record<string, unknown> {
-  return { workers: [workerOptions(options)] };
+const DURABLE_OBJECT_STORAGE = "sqlite";
+
+/** One typed `config.env` binding, in Miniflare 5's shape. */
+type EnvBinding = Readonly<Record<string, unknown>>;
+
+/** `{ [key]: value }`, or nothing when `value` is unset, so an unset option never reaches Miniflare's strict schema. */
+const set = (key: string, value: unknown): Record<string, unknown> =>
+  value === undefined ? {} : { [key]: value };
+
+/**
+ * The module manifest of the bundle: the one ES module wrangler wrote (`wrangler deploy --dry-run --outdir` bundles
+ * the entry and everything it imports into it), named relative to its own folder as workerd resolves it.
+ */
+function manifestOf(script: string): Record<string, unknown> {
+  const path = resolve(script);
+  const mainModule = basename(path);
+  return {
+    mainModule,
+    modulesRoot: dirname(path),
+    modules: { [mainModule]: { type: "esm", contents: readFileSync(path, "utf8") } },
+  };
 }
 
-/** The options of the one Worker. */
-function workerOptions(options: WorkerHarnessOptions): Record<string, unknown> {
+/**
+ * Every binding of the Worker as a typed `config.env` entry: a string var is `text` and any other value `json`;
+ * Hyperdrive reaches the given URL through `dev.connectionString`; queue producers, KV namespaces, R2 buckets and
+ * Durable Objects are local and in memory.
+ */
+function envOf(options: WorkerHarnessOptions): Record<string, EnvBinding> {
+  const env: Record<string, EnvBinding> = {};
+  for (const [name, value] of Object.entries(options.bindings ?? {}))
+    env[name] = typeof value === "string" ? { type: "text", value } : { type: "json", value };
+  for (const [name, connectionString] of Object.entries(options.hyperdrives ?? {}))
+    env[name] = { type: "hyperdrive", id: name, dev: { connectionString } };
+  for (const [name, queue] of Object.entries(options.queueProducers ?? {}))
+    env[name] = { type: "queue", name: queue };
+  for (const [name, className] of Object.entries(options.durableObjects ?? {}))
+    env[name] = { type: "durable-object", worker: WORKER_NAME, exportName: className };
+  for (const name of options.kvNamespaces ?? []) env[name] = { type: "kv", id: name };
+  for (const name of options.r2Buckets ?? []) env[name] = { type: "r2", name };
+  return env;
+}
+
+/** The Durable Object classes the module exports, each once even when several bindings share it. */
+function exportsOf(options: WorkerHarnessOptions): Record<string, EnvBinding> {
+  const classes = new Set(Object.values(options.durableObjects ?? {}));
+  return Object.fromEntries(
+    [...classes].map((className) => [
+      className,
+      { type: "durable-object", storage: DURABLE_OBJECT_STORAGE },
+    ]),
+  );
+}
+
+/** The queue consumer triggers: one per consumed queue, with its batch, retry and dead letter settings. */
+function triggersOf(options: WorkerHarnessOptions): Record<string, unknown>[] {
+  return Object.entries(options.queueConsumers ?? {}).map(([name, consumer]) => ({
+    type: "queue",
+    name,
+    ...set("maxBatchSize", consumer.maxBatchSize),
+    ...set("maxBatchTimeout", consumer.maxBatchTimeout),
+    ...set("maxRetries", consumer.maxRetries),
+    ...set("deadLetterQueue", consumer.deadLetterQueue),
+    ...set("retryDelay", consumer.retryDelay),
+  }));
+}
+
+/**
+ * `options` in Miniflare 5's schema: one entry of `workers`, whose `config` carries the module, dates, flags,
+ * bindings, exports and triggers. Nothing is set at the top level, which Miniflare 5 refuses for Worker options.
+ */
+function miniflareOptionsOf(options: WorkerHarnessOptions): Record<string, unknown> {
+  const env = envOf(options);
+  const exports = exportsOf(options);
+  const triggers = triggersOf(options);
   return {
-    name: WORKER_NAME,
-    modules: true,
-    scriptPath: resolve(options.script),
-    compatibilityDate: options.compatibilityDate,
-    ...set("compatibilityFlags", options.compatibilityFlags && [...options.compatibilityFlags]),
-    ...set("bindings", options.bindings),
-    ...set("hyperdrives", options.hyperdrives),
-    ...set("queueProducers", options.queueProducers),
-    ...set("queueConsumers", options.queueConsumers),
-    ...set("durableObjects", options.durableObjects),
-    ...set("kvNamespaces", options.kvNamespaces && [...options.kvNamespaces]),
-    ...set("r2Buckets", options.r2Buckets && [...options.r2Buckets]),
+    workers: [
+      {
+        config: {
+          name: WORKER_NAME,
+          compatibilityDate: options.compatibilityDate,
+          ...set(
+            "compatibilityFlags",
+            options.compatibilityFlags && [...options.compatibilityFlags],
+          ),
+          manifest: manifestOf(options.script),
+          ...set("env", Object.keys(env).length > 0 ? env : undefined),
+          ...set("exports", Object.keys(exports).length > 0 ? exports : undefined),
+          ...set("triggers", triggers.length > 0 ? triggers : undefined),
+        },
+      },
+    ],
   };
 }
 
 /**
  * Starts one Worker on workerd.
  *
- * @throws Error when Miniflare cannot be loaded or the Worker does not start.
+ * @throws Error when the bundle cannot be read, Miniflare cannot be loaded or the Worker does not start.
  * @example
  * const worker = await startWorkerHarness({ script: "dist/worker/worker.js", compatibilityDate: "2026-10-06",
  *   compatibilityFlags: ["nodejs_compat"], hyperdrives: { HYPERDRIVE: pooledUrl } });
@@ -63,8 +140,9 @@ function workerOptions(options: WorkerHarnessOptions): Record<string, unknown> {
  * await worker.dispose();
  */
 export async function startWorkerHarness(options: WorkerHarnessOptions): Promise<WorkerHarness> {
+  const settings = miniflareOptionsOf(options);
   const { Miniflare } = await loadMiniflare(options.from ?? process.cwd());
-  const miniflare = new Miniflare(miniflareOptions(options));
+  const miniflare = new Miniflare(settings);
   let url: URL;
   try {
     url = await miniflare.ready;
@@ -87,12 +165,17 @@ export async function startWorkerHarness(options: WorkerHarnessOptions): Promise
       });
     },
     async scheduled(cron, scheduledTime = new Date()) {
-      const result = await (await miniflare.getWorker()).scheduled({ cron, scheduledTime });
+      const result = await (
+        await miniflare.getWorker(WORKER_NAME)
+      ).scheduled({
+        cron,
+        scheduledTime,
+      });
       return { outcome: result.outcome, noRetry: result.noRetry };
     },
     async queue(name, messages) {
       const result = await (
-        await miniflare.getWorker()
+        await miniflare.getWorker(WORKER_NAME)
       ).queue(
         name,
         messages.map((message) => ({
