@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `emitWorkerFiles` and of its place in `generateMember`: a Workers service gets the Workers
- *          wiring, boot, route table, facts and entry; a service with no Workers target gets none; and the snapshot
+ *          wiring, boot, route table, facts and entry; a service with no Workers target gets none; a port whose
+ *          production driver a Worker cannot load refuses with `worker_driver_not_loadable` and no file; and the snapshot
  *          the engine target keeps: `generateMember` on the commerce service writes exactly the same engine files, byte
  *          for byte, with or without a Workers target, the Workers target adding only its own paths.
  * Boundary: test only; the queue and scheduler lanes' planners are mocked (empty for commerce, the fixture's rows for
@@ -26,7 +27,9 @@ const MANIFEST = { member: "notes", actions: [] } as unknown as StackraManifest;
 
 describe(emitWorkerFiles, () => {
   it("writes the Workers wiring, boot, facts and entry of a Workers service", () => {
-    expect(emitWorkerFiles(WORKER_NOTES_IR, MANIFEST).map((file) => file.path)).toEqual([
+    const { files, errors } = emitWorkerFiles(WORKER_NOTES_IR, MANIFEST);
+    expect(errors).toEqual([]);
+    expect(files.map((file) => file.path)).toEqual([
       WORKER_FILES.wiring,
       WORKER_FILES.boot,
       WORKER_FILES.facts,
@@ -36,7 +39,35 @@ describe(emitWorkerFiles, () => {
 
   it("writes nothing for a service no environment sends to Workers", () => {
     const { workers: _workers, ...engineOnly } = WORKER_NOTES_IR;
-    expect(emitWorkerFiles(engineOnly, MANIFEST)).toEqual([]);
+    expect(emitWorkerFiles(engineOnly, MANIFEST)).toEqual({ files: [], errors: [] });
+  });
+
+  it("refuses, with no file, a port whose production driver a Worker cannot load", () => {
+    // App's one `JsonWebKeys` driver is a server driver that does not declare it runs on workerd.
+    const app = {
+      package: "@stackra/app",
+      manifest: {
+        member: "app",
+        package: "@stackra/app",
+        version: "0.1.0",
+        drivers: [
+          {
+            port: "JsonWebKeys",
+            key: "app.JsonWebKeys",
+            candidates: ["oidc"],
+            classes: { oidc: { class: "OidcJsonWebKeysDriver", from: "@stackra/app/server" } },
+          },
+        ],
+      },
+    } as unknown as (typeof WORKER_NOTES_IR.dependencies)[number];
+    const { files, errors } = emitWorkerFiles(
+      { ...WORKER_NOTES_IR, dependencies: [...WORKER_NOTES_IR.dependencies, app] },
+      MANIFEST,
+    );
+    expect(files).toEqual([]);
+    expect(errors.map((error) => [error.code, error.subject])).toEqual([
+      ["worker_driver_not_loadable", "app.JsonWebKeys"],
+    ]);
   });
 });
 
