@@ -31,7 +31,7 @@ async function main() {
     );
   if (has("changeset", "changelog", "version bump", "release"))
     hints.push(
-      "Release: one changeset per consumer-visible member change (`.changeset/<slug>.md`, `@stackra/<member>` + bump); never run `changeset version` locally (guard-bash denies it) and never hand-edit CHANGELOG.md (apps/docs/src/docs/runbooks/release.mdx, ADR-0013).",
+      "Release: one changeset per consumer-visible member change (`.changeset/<slug>.md`, `@stackra/<member>` + bump); never run `changeset version` locally (guard-bash denies it) and never hand-edit CHANGELOG.md (docs/internal/runbooks/release.mdx, ADR-0013).",
     );
   if (has("test", "vitest", ".spec", "spec file", "spec.ts"))
     hints.push(

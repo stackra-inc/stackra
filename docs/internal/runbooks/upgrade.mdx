@@ -7,7 +7,8 @@ icon: "arrow-up-circle"
 <Note>
   Status: target. The checklists below describe how an upgrade should run. Encore upgrades are
   omitted until `stackra gen` emits the Encore app
-  ([0124](/adr/0124-encore-is-the-generated-runtime-target)); add that section with the generator.
+  ([0124](https://docs.stackra.figentra.com/adr/0124-encore-is-the-generated-runtime-target)); add
+  that section with the generator.
 </Note>
 
 Every upgrade is its own pull request, never mixed with feature work, and is merged only when `pnpm verify` is green. Say in the description what you ran and what you did not.
@@ -25,14 +26,14 @@ Every upgrade is its own pull request, never mixed with feature work, and is mer
 - `mise.toml` pins the tool; `packageManager` in `package.json` must carry the same pnpm version (corepack reads that one). A mismatch is a bug.
 - `engines` in `package.json` and `.node-version` follow the Node pin.
 - `apps/mobile/eas.json` pins `node` and `pnpm` for EAS builds under `build.base`. Change them in the same pull request.
-- CI installs from `mise.toml`, so nothing else needs editing ([CI](/runbooks/ci)).
+- CI installs from `mise.toml`, so nothing else needs editing ([CI](ci.mdx)).
 
 Checklist: edit `mise.toml`, `packageManager`, `.node-version`, `eas.json` pins, then `mise install && pnpm install && pnpm verify`.
 
 ## Catalog dependencies (TypeScript, React, tools)
 
 - Bump the entry in the right catalog in `pnpm-workspace.yaml`. The default catalog is for versions shared widely; named catalogs (`build`, `quality`, `mobile`, and so on) group a toolchain by risk and cadence.
-- Check the licence allow-list and the release-age rule in [Dependencies](/standards/dependencies) first.
+- Check the licence allow-list and the release-age rule in [Dependencies](https://docs.stackra.figentra.com/standards/dependencies) first.
 - A major bump of a preset package under `packages/tooling/*` is verified by every member's `verify`; change the preset, never patch each consumer.
 - Run `pnpm knip` so a removed dependency does not leave dead exports behind.
 
@@ -59,14 +60,13 @@ Expo SDK versions move the whole `mobile` catalog together. Never bump one packa
   </Step>
   <Step title="Treat it as a native change">
     The runtime version changes, so over-the-air updates cannot reach old builds. Plan a new store
-    build per [Mobile release](/runbooks/mobile-release) and do not publish an update across the
-    boundary.
+    build per [Mobile release](mobile-release.mdx) and do not publish an update across the boundary.
   </Step>
 </Steps>
 
 ## Licensed UI package (Uniwind Pro)
 
-Installed by `apps/mobile` ([0310](/adr/0310-stackra-ui-pro-private-heroui-pro-wrappers) decision 11): Uniwind Pro in `catalog:uniwind-pro`. Stackra installs no HeroUI Pro ([0469](/adr/0469-stackra-ships-no-heroui-pro-free-heroui-and-stackras-own-components-only)). Bump it with free Uniwind, check Uniwind Pro's compatibility table against the React Native and Expo versions, and confirm the licence token is present as a secret in CI and EAS before installing, or a token-less install caches an empty stub ([Mobile release](/runbooks/mobile-release#troubleshooting-each-one-happened)).
+Installed by `apps/mobile` ([0310](https://docs.stackra.figentra.com/adr/0310-stackra-ui-pro-private-heroui-pro-wrappers) decision 11): Uniwind Pro in `catalog:uniwind-pro`. Stackra installs no HeroUI Pro ([0469](https://docs.stackra.figentra.com/adr/0469-stackra-ships-no-heroui-pro-free-heroui-and-stackras-own-components-only)). Bump it with free Uniwind, check Uniwind Pro's compatibility table against the React Native and Expo versions, and confirm the licence token is present as a secret in CI and EAS before installing, or a token-less install caches an empty stub ([Mobile release](mobile-release.mdx#troubleshooting-each-one-happened)).
 
 ## Checks that back this page
 
@@ -76,4 +76,4 @@ Installed by `apps/mobile` ([0310](/adr/0310-stackra-ui-pro-private-heroui-pro-w
 | `mise.toml` and `packageManager` agree | Setup step in CI                                      | Not built |
 | Expo packages compatible               | `expo install --check` (`pnpm run doctor` in the app) | Manual    |
 
-See also [Renovate](/runbooks/renovate), [Dependencies](/standards/dependencies) and [Release](/runbooks/release).
+See also [Renovate](renovate.mdx), [Dependencies](https://docs.stackra.figentra.com/standards/dependencies) and [Release](release.mdx).

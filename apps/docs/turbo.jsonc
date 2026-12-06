@@ -9,8 +9,15 @@
     // `stackra lint` runs the built CLI (packages/developer/cli/dist), so unlike the root lint this one waits for it;
     // it also builds the docs site into .stackra/site, so it runs after `build` and the two never write it at once.
     "lint": { "dependsOn": ["@stackra/cli#build", "build"] },
-    // The package-index drift test reads every packages/<category>/<name>/package.json (STA-2847), so a changed
-    // package.json must miss the cache and re-run it.
-    "test": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/*/package.json"] },
+    // The package-index drift test reads every packages/<category>/<name>/package.json (STA-2847), and the audience
+    // test reads the maintainers' pages in the root docs/internal (launch checklist A29), so a change to either must
+    // miss the cache and re-run them.
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/*/*/package.json",
+        "$TURBO_ROOT$/docs/internal/**",
+      ],
+    },
   },
 }

@@ -18,7 +18,7 @@ OS and relicensed to MIT on port ([ADR 0084](../apps/docs/src/docs/adr/0084-fige
 
 | Path                                                   | Holds                                                                                                  |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| [`apps/`](../apps)                                     | `@figentra/mobile` (Expo), `@figentra/playground` (web), `@figentra/docs` (Mintlify docs and the ADRs) |
+| [`apps/`](../apps)                                     | `@figentra/mobile` (Expo), `@figentra/playground` (web), `@figentra/docs` (Fumadocs docs and the ADRs) |
 | [`templates/`](../templates)                           | `@stackra/stackra-console`, the console shell line `stackra/console@0`                                 |
 | [`packages/<category>/<name>`](../packages)            | `@stackra/<name>` libraries, one folder per category (foundation, application, communication, …)       |
 | [`packages/tooling/`](../packages/tooling)             | `@stackra/{typescript,oxlint,vitest,tsdown}-config` presets every member extends                       |
@@ -108,10 +108,11 @@ script: [`tools/scripts`](../tools/scripts).
 
 ## Documentation and decisions
 
-The guides, standards, runbooks and the architecture decision records live in [`apps/docs/src/docs`](../apps/docs/src/docs), a
-Mintlify site; run it locally with `pnpm docs`. Start with the [introduction](../apps/docs/src/docs/index.mdx), the
+The guides, standards and the architecture decision records live in [`apps/docs/src/docs`](../apps/docs/src/docs), a
+Fumadocs site; run it locally with `pnpm docs`. The maintainers' runbooks, the roadmap and the agent setup are not
+published: they live in [`docs/internal`](internal/README.md). Start with the [introduction](../apps/docs/src/docs/index.mdx), the
 [repository structure](../apps/docs/src/docs/guides/structure.mdx), the [constitution](../apps/docs/src/docs/constitution/index.mdx)
-and the [ADR index](../apps/docs/src/docs/adr/index.mdx). Agent setup is under [agents](../apps/docs/src/docs/agents/index.mdx).
+and the [ADR index](../apps/docs/src/docs/adr/index.mdx). Agent setup is under [agents](internal/agents/index.mdx).
 
 ## Contributing
 

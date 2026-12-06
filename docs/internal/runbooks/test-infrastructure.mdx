@@ -6,16 +6,17 @@ icon: "server"
 
 <Note>
   Status: written, not applied (STA-1626). The design is [ADR
-  0484](/adr/0484-the-testbed-disposable-image-built-test-boxes-a-container-per-job-and-secrets-from-infisical).
+  0484](https://docs.stackra.figentra.com/adr/0484-the-testbed-disposable-image-built-test-boxes-a-container-per-job-and-secrets-from-infisical).
   The code is `@stackra/infra-testbed` and `stackra testbed`. Nothing is applied until the owner
   says so. Until the migration below finishes, `ci-box` and the eight old boxes stay in service.
 </Note>
 
 <Warning>
-  AWS quotas are fixed inputs ([ADR 0516](/adr/0516-aws-quotas-are-fixed-inputs)): each region
-  allows 8 on-demand and 8 spot vCPUs, one `2xlarge` of each, and AWS Support refuses increases. The
-  groups below fit that: each is 0 to 1 box, and the plan refuses more. Never request or suggest a
-  quota increase without the owner's explicit confirmation; reading a quota is fine.
+  AWS quotas are fixed inputs ([ADR
+  0516](https://docs.stackra.figentra.com/adr/0516-aws-quotas-are-fixed-inputs)): each region allows
+  8 on-demand and 8 spot vCPUs, one `2xlarge` of each, and AWS Support refuses increases. The groups
+  below fit that: each is 0 to 1 box, and the plan refuses more. Never request or suggest a quota
+  increase without the owner's explicit confirmation; reading a quota is fine.
 </Warning>
 
 Builder sessions never run heavy checks on the Mac. Only oxfmt and oxlint run there. Install, build, gen, typecheck,
@@ -161,7 +162,7 @@ configs or install tools: the next box would not have the change. Change the ima
 There is no schedule, and only the home region (eu-west-1) builds. Its distribution copies each new AMI to all four
 regions and writes each region's `/imagebuilder/stackra-testbed/ami`, so no other region ever builds. The build
 instance is a second on-demand `c7i.2xlarge`, and the home region's on-demand quota fits one
-([ADR 0516](/adr/0516-aws-quotas-are-fixed-inputs)). So after a recipe change (the Dockerfile, the host components or
+([ADR 0516](https://docs.stackra.figentra.com/adr/0516-aws-quotas-are-fixed-inputs)). So after a recipe change (the Dockerfile, the host components or
 the toolchain pins give it a new version), the owner starts a build by hand, only while eu-west-1's `heavy` group is
 at 0. The usual way is `apply-testbed.yml` with `action=build-image` and `region=eu-west-1`; by hand:
 
@@ -194,7 +195,7 @@ Repeat with `stackra-testbed-light`, and in each region that runs boxes (`--regi
   the agent hands the token to pnpm under both names (`FIGENTRA_REGISTRY_TOKEN`, and `STACKRA_REGISTRY_TOKEN` until the
   registry move retires it) and points `PNPM_CONFIG_NPMRC_AUTH_FILE` at the repository's own `.npmrc`.
 - `ci-box put-env` and `~/.ci-env` are retired. A missing token is fixed in Infisical, by the owner. To rotate the
-  identity's auth, see [Token rotation](/runbooks/token-rotation).
+  identity's auth, see [Token rotation](token-rotation.mdx).
 
 ## When no box is healthy
 
@@ -354,7 +355,7 @@ environment.
 5. **action** `up`, same inputs. No box starts. The first `stackra testbed run` raises the heavy group from 0 to 1, and
    `stackra testbed status` should list that box healthy within about five minutes.
 
-Both minimums stay at 0 ([0516](/adr/0516-aws-quotas-are-fixed-inputs)): with 8 on-demand and 8 spot vCPUs the pool is at
+Both minimums stay at 0 ([0516](https://docs.stackra.figentra.com/adr/0516-aws-quotas-are-fixed-inputs)): with 8 on-demand and 8 spot vCPUs the pool is at
 most one heavy and one light box, each started on demand. The plan refuses a heavy minimum above 0, because the image
 build must always fit beside it.
 
