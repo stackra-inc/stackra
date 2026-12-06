@@ -10,3 +10,5 @@
  */
 export { SCHEDULER_TESTING_PLUGIN } from "#testing/constants/scheduler-testing-plugin.constant";
 export { tick } from "#testing/functions/tick.function";
+export { runScheduleConformance } from "#testing/functions/run-schedule-conformance.function";
+export type { ScheduleConformanceResult } from "#testing/types/schedule-conformance-result.type";
