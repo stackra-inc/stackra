@@ -26,6 +26,9 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   `customers/packages.mdx` is a snapshot of every package's `package.json` (`stackra.summary`, `exports`): update its
   row when a package is added, renamed or gains an entry. `/licensing` redirects to `customers/install` (the registry
   points `npm login` there).
+- `drafts/legal/` holds the legal and support pages (privacy, terms, acceptable use, support terms, disclosure
+  policy, Pro licence summary) awaiting owner and lawyer approval. gen reads `src/` only, so they are never published
+  from there; `drafts/legal/README.md` gives the steps to publish one, and `drafts/legal/__tests__` guards them.
 - Never write the site, `llms.txt` or the API reference: gen writes them into `.stackra/site/`, which is never edited
   or committed. Moved paths go in `redirects` of `src/config/docs.config.ts`.
 - A new page is an `.mdx` under `src/docs/` plus an entry in a group of `src/config/docs.config.ts`; a new ADR needs no

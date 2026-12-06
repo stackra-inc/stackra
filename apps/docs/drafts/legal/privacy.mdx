@@ -1,0 +1,167 @@
+---
+title: "Privacy notice"
+description: "What personal data Figentra collects when you use the Stackra docs site, registry, community spaces and support, why, and your rights."
+icon: "lock"
+---
+
+{/* Stackra file contract: Purpose: DRAFT privacy notice for the Stackra docs site, package registry, community spaces and support, with the no-telemetry statement (checklist A37). Boundary: draft for owner and lawyer review; not published (gen reads src/ only); invents no retention period, legal basis or contact: those are placeholders. Runtime: docs. Governing contract: ADR 0076 (no package calls home); ADR 0189 (privacy operations); ADR 0453 (registry data); launch checklist A35, A37, B17; STA-1576. */}
+
+> **Draft for owner and lawyer review. Not published. Not legal advice.** This text was drafted
+> to help a qualified lawyer. It makes no claim to be legally sufficient. Every
+> `[PLACEHOLDER: ...]` marker is a decision the owner must make before publication.
+
+## Review checklist
+
+- [ ] Confirm the legal entity name, registered address and registration number.
+- [ ] Confirm the docs and registry host names below. The registry may move to a new host before launch.
+- [ ] Choose the governing privacy laws (for example GDPR, UAE PDPL, KSA PDPL) and the lawful basis for each use.
+- [ ] Name a privacy contact address, and a representative or data protection officer if a law requires one.
+- [ ] Confirm the docs site sets no cookies and runs no analytics. Update this page before any are added.
+- [ ] Set the retention period for each kind of data below.
+- [ ] Confirm registry and docs host logs truncate IP addresses (checklist A35), or describe what they keep.
+- [ ] Publish the sub-processor list and link it here.
+- [ ] Describe international transfers and the safeguards used.
+- [ ] Confirm the no-telemetry statement still holds, and that a test guards it (checklist A37).
+- [ ] Remove this checklist and the draft notice above.
+
+## Who we are
+
+Stackra is made by Figentra Technologies L.L.C. ("Figentra", "we", "us"). We are responsible for the personal data
+described on this page.
+
+- Registered address: [PLACEHOLDER: registered address]
+- Registration number: [PLACEHOLDER: commercial licence or registration number]
+- Privacy contact: [PLACEHOLDER: privacy contact email]
+
+## What this notice covers
+
+This notice covers the services Figentra runs for Stackra:
+
+- the documentation site at `docs.stackra.figentra.com`;
+- the package registry at `npm.stackra.figentra.com`;
+- the Stackra community spaces on GitHub (issues, discussions and pull requests);
+- support and security email; and
+- the records we keep for Pro licence holders.
+
+It does not cover the apps you build with Stackra. When you run Stackra in your own deployment, you decide what
+personal data your app handles, and you are responsible for it. Figentra does not receive that data.
+
+## Stackra software sends us nothing
+
+Stackra packages and the Stackra command line tool collect no usage data and send nothing to Figentra. They have no
+telemetry and no "call home". This is a design rule
+([ADR 0076](/adr/0076-every-package-runs-saas-on-prem-and-air-gapped)).
+
+The command line tool contacts the Stackra registry only when a command needs it, for example to install packages,
+list the catalogue or check your connection. The registry logs those requests like any other (see "Package registry"
+below).
+
+Where the command line tool runs another tool that has its own usage reporting, it turns that reporting off with the
+tool's documented switch. One tool it runs, the backend engine, also asks its own vendor about new releases about
+once an hour while it runs. That tool has no switch for this. The request goes to the engine's vendor, not to
+Figentra, and the command line tool tells you about it when it downloads the engine.
+
+A Pro package does not check its licence at run time. Access is checked only when you install it from the registry.
+
+[PLACEHOLDER: confirm this statement before each release, or name any exception here.]
+
+## What we collect and why
+
+### Documentation site
+
+- **Request logs.** Our hosting provider records each request: the IP address, the page asked for, the time, the
+  browser's user agent and the referring page. We use these logs to run the site, keep it secure and count visits.
+- **No cookies and no analytics.** The docs site sets no cookies and runs no analytics or advertising scripts.
+  [PLACEHOLDER: confirm, or list each cookie and analytics tool.]
+
+### Package registry
+
+- **Free packages.** Anyone can install `@stackra/*` packages without an account. Our hosting provider records each
+  request, as for the docs site. [PLACEHOLDER: state whether IP addresses are truncated and for how long logs are
+  kept.]
+- **Pro licence holders.** For each licence the registry keeps an opaque reference to the customer account (not a
+  name), the packages the licence covers, its status and expiry date, a label for each token, and daily download
+  counts per package and licence. We keep a hash of each licence token, never the token itself. The registry database
+  stores no IP address. The customer's name and contact details are kept with the Pro customer records below.
+- **Why.** To deliver packages, to check that a licence covers what is installed, to stop abuse, and to know how the
+  registry is used.
+
+### Community spaces on GitHub
+
+When you open an issue, take part in a discussion or send a pull request, GitHub processes your account data under
+its own privacy statement. We see what you post publicly and your GitHub username. We use it to answer you and to
+improve Stackra. Contributions to the code are public and stay in the project's history.
+
+### Support and security email
+
+When you email us, we keep your name, email address and what you send. We use it to answer you, to fix the problem
+and to keep a record of what we agreed.
+
+### Pro customers
+
+When you buy or ask for a Pro licence, we keep your company name, contact details, the agreement and billing records.
+[PLACEHOLDER: payment provider, invoicing records and tax records, once Pro is sold.]
+
+## Lawful basis
+
+[PLACEHOLDER: for each use above, the lawful basis under each law that applies. For example: contract for licence
+holders, legitimate interests for logs and security, consent where a law requires it. A lawyer must complete this.]
+
+## Who we share it with
+
+We do not sell personal data. We share it only with service providers that help us run Stackra, under contracts that
+limit what they may do with it:
+
+- hosting and content delivery for the docs site and registry: [PLACEHOLDER: provider names];
+- code hosting and community spaces: GitHub;
+- email: [PLACEHOLDER: email provider];
+- payments and invoicing, once Pro is sold: [PLACEHOLDER: provider names].
+
+The full sub-processor list is at [PLACEHOLDER: link to the sub-processor list].
+
+We may also disclose data when a law or a court requires it, or to protect our users, our services or the public.
+
+## International transfers
+
+[PLACEHOLDER: where the data is stored and processed, which transfers leave the country of collection, and the
+safeguards used for them.]
+
+## How long we keep it
+
+- Docs site and registry request logs: [PLACEHOLDER: retention period].
+- Pro licence records: for the life of the licence, then [PLACEHOLDER: period].
+- Download counts per licence: [PLACEHOLDER: period].
+- Support and security email: [PLACEHOLDER: period].
+- Billing and tax records: as long as tax law requires, [PLACEHOLDER: period].
+
+## Your rights
+
+Depending on where you live, you may have the right to:
+
+- ask for a copy of your personal data;
+- ask us to correct it;
+- ask us to delete it;
+- object to or restrict how we use it;
+- ask us to move it to another service; and
+- complain to a data protection authority.
+
+To use a right, email [PLACEHOLDER: privacy contact email]. We will answer within [PLACEHOLDER: response time, for
+example one month]. We may need to confirm who you are first.
+
+## Security
+
+We protect personal data with access controls, encryption in transit and the least access needed. Licence tokens are
+stored only as hashes. No method is perfect, and we cannot promise that data will never be exposed. How we handle a
+vulnerability report is in the vulnerability disclosure policy.
+
+## Children
+
+Stackra is a tool for software developers. It is not meant for children, and we do not knowingly collect children's
+personal data. [PLACEHOLDER: minimum age, if a law requires one.]
+
+## Changes to this notice
+
+We will post any change on this page with a new date. If a change is significant, we will say so on the docs site
+before it takes effect.
+
+Last updated: [PLACEHOLDER: publication date]
