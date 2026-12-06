@@ -144,3 +144,38 @@ A failed probe never throws; its detail names the error type only.
 - Tenant file records, uploads, scanning and the `t/<tenantId>/<fileId>/<version>` layout: the files service and
   `@stackra/media` (ADR 0222).
 - Module assets (`<module>::<path>`): `@stackra/assets`, which reads through this port (ADR 0234).
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/filesystem/worker` adds the `r2` disk. `R2FileSystemDriver` reads and writes the R2 bucket bound as
+`filesystem.r2.binding` (`FILES` by default). The engine target keeps `s3`, which already reaches R2 by endpoint.
+
+```yaml
+# runway.yaml, a Workers environment
+config:
+  filesystem:
+    disk: r2
+    url: https://files.example.com # the bucket's public domain, for url()
+    r2: { binding: FILES, presign: s3 }
+    s3: { bucket: acme-files, region: auto, endpoint: https://<account>.r2.cloudflarestorage.com }
+```
+
+How it behaves:
+
+- **Streams both ways.** `readStream` returns the object's body stream. `writeStream` uploads in equal 8 MiB parts
+  (a multipart upload), so a large export never sits in the isolate whole. A stream shorter than one part is a single
+  `put`. A failed upload is aborted, so no part is left behind.
+- **Moves.** `move` is a copy then a delete. A large object is streamed through a multipart upload.
+- **Refusals.** A missing binding fails the boot with a `TypeError` naming it. A key with a `..` segment is a
+  `RangeError`. A missing object is a `FileNotFoundError`. R2 has no per-object lock, so a write with `retainUntil` is
+  refused with `RetentionUnsupportedError`.
+- **Presigned URLs.** A binding cannot presign. With `filesystem.r2.presign: s3`, `temporaryUrl` and `signUpload` sign
+  SigV4 URLs with WebCrypto (no AWS SDK) through the bucket's S3 API (`filesystem.s3`). An upload URL signs its content
+  type. The token comes from the secret store under the names in `filesystem.r2.credentials` (`AWS_ACCESS_KEY_ID` and
+  `AWS_SECRET_ACCESS_KEY` by default, the same names the `s3` disk reads). With `presign: none` both calls are refused
+  with an error that names the setting.
+
+`runFileSystemConformance` (`./testing`) is the shared suite every disk passes: `fs.write-read`, `fs.exists-delete`,
+`fs.stat`, `fs.content-type`, `fs.list`, `fs.move` and `fs.stream-large` (10 MiB). The memory and `r2` disks pass
+every case, and the local disk passes all but `fs.content-type` (it stores no media type). The `s3` disk runs the suite
+in the integration tier when `STACKRA_TEST_S3_ENDPOINT` and `STACKRA_TEST_S3_BUCKET` name a store.
