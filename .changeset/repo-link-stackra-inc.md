@@ -99,7 +99,6 @@
 "@stackra/settings": patch
 "@stackra/shipping": patch
 "@stackra/shortcuts": patch
-"@stackra/skill-archify": patch
 "@stackra/skills": patch
 "@stackra/stackra-console": patch
 "@stackra/state": patch
