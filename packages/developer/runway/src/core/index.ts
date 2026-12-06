@@ -17,8 +17,8 @@
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
  *          refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code `runway_engine_block_removed`,
  *          for the CLI's checks to share), the
- *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), their enums,
- *          errors and types.
+ *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), the dev log's
+ *          path and entry (`DEV_LOG_PATH`, `DevLogEntry`, STA-2889), their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
  *           internal; Vite-facing helpers are `./node`'s.
  * Runtime: isomorphic
@@ -153,6 +153,8 @@ export type { RootRunway } from "#core/types/root-runway.type";
 export type { RunwayDefault } from "#core/types/runway-default.type";
 export type { RunwayDocument } from "#core/types/runway-document.type";
 export type { RunwayFacts } from "#core/types/runway-facts.type";
+export { DEV_LOG_PATH } from "#core/constants/dev-log-path.constant";
+export type { DevLogEntry } from "#core/types/dev-log-entry.type";
 export type { RunwayIssue } from "#core/types/runway-issue.type";
 export type { RuntimeOnlyField } from "#core/types/runtime-only-field.type";
 export type { RunwayRegion } from "#core/types/runway-region.type";
