@@ -151,6 +151,6 @@ Use this only when the host cannot run workflows at all (billing lock, outage, s
 | Secrets scan                               | gitleaks in `pre-commit`, `pnpm secrets:scan`                              | Live                                                                |
 | Actions pinned by SHA, least privilege     | Done by hand in every workflow; workflow lint (zizmor) and a pin test      | Pins live, lint not built                                           |
 | Code and running-app security scans        | CodeQL default setup; `security-scan.yml` (Semgrep, nightly ZAP)           | Live, not required ([Security testing](/runbooks/security-testing)) |
-| Accessibility (axe) on the UI kit and docs | `a11y-playground.yml`, `a11y-docs.yml`                                     | Live, advisory ([Accessibility check](#accessibility-check))        |
+| Accessibility (axe) on the UI kit and docs | `a11y-playground.yml`, `a11y-docs.yml`                                     | Advisory, first run pending ([check](#accessibility-check))         |
 
 See also [Definition of done](/guides/definition-of-done), [Release](/runbooks/release) and [Testing](/standards/testing).
