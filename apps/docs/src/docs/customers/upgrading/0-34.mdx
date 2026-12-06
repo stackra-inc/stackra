@@ -757,10 +757,24 @@ migration, step and statement.
 schema change alone, a backfill as a queue job, an index on an existing table built with
 `concurrently()` in its own step, and a lock or rewrite replaced by expand and contract.
 
-A 0.33 service has no migration lock yet, so a banned statement in a migration your environments
-already applied is refused too, and gen writes no lock while it refuses. Do not edit an applied
-migration to get past it. Stop the upgrade of that service and report it: 0.34.0 has no step that
-locks an applied migration before gen classes it.
+Never edit a migration your environments already applied. A 0.33 service has no migration lock yet,
+so gen refuses an applied migration with a banned statement too, and the refusal's fix names the
+one-time step below. The same step covers an applied migration that fails an authoring rule 0.34
+added (`migration_compile_failed`). Run it once in each such service, on the upgrade branch, before
+you add any new migration:
+
+```bash
+stackra gen --adopt-existing-migrations
+```
+
+Gen takes the service's own migrations on disk as applied and locks every one of them in
+`stackra.manifest.json` (change 13). An entry that holds a banned statement, or that meets a newer
+authoring rule only as it stands, gets `"grandfathered": true`, and gen warns about it as
+`migration_banned_adopted` or `migration_rule_frozen`. Confirm that each warned migration is applied
+in every environment, then commit `stackra.manifest.json`. The step works only while the service
+has no lock. After that the option changes nothing, so a migration you add later meets every check,
+and an edit to a grandfathered migration is refused as `migration_locked_changed`. A package's
+migrations are never adopted: Stackra freezes its own released ones.
 
 ## Pins
 
@@ -800,8 +814,9 @@ Run them in order, on a branch of their own.
   </Step>
   <Step title="Regenerate">
     Delete `"sideEffects": false` from each service (29). Run `stackra gen` in every service and
-    commit what it writes, each `stackra.manifest.json` included (13). Split any banned migration
-    statement it reports (30).
+    commit what it writes, each `stackra.manifest.json` included (13). Split any banned statement it
+    reports in a migration no environment applied. For a migration your environments already
+    applied, run `stackra gen --adopt-existing-migrations` once instead (30).
   </Step>
   <Step title="Edit CI, agents and operations">
     CI tools or `--allow-skip` (4), the approval concurrency (26), MCP tool and skill names (20,
