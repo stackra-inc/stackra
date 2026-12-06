@@ -12,6 +12,8 @@
  *           so a message is read or changed only in its tenant's isolation (a platform message in the platform's).
  *           `tenant_id` is never written here: its default takes the call's `app.tenant_id`. Payload, metadata and
  *           last error are `jsonb`; the scope path is `ltree`, read back as text.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542): it imports nothing Node-only
+ *           and reaches Postgres only through the `Database` port, which Workers binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0078 (decision 4); ADR 0239 (2026-11-07 amendment, gaps A and C); ADR 0160 (raw SQL is parameterised and typed with zod); ADR 0142 (drivers
  *                     behind ports); ADR 0294 (decision 16).
@@ -96,7 +98,10 @@ function messageOf(row: z.infer<typeof ROW>): OutboxMessage {
  * @example
  * // generated wiring: { port: OutboxDriver, selectedBy: "config:outbox.driver", candidates: { postgres: … } }
  */
-export class PostgresOutboxDriver extends Driver(OutboxDriver) {
+export class PostgresOutboxDriver extends Driver(OutboxDriver, {
+  // Worker-safe (ADR 0542 decision 5): no Node-only import; Postgres through the `Database` port only.
+  runtimes: ["node", "worker"],
+}) {
   /** The connected database. */
   private readonly database: Database;
 
