@@ -30,6 +30,10 @@ A refusal names its code, its position and the fix; nothing is written when gen 
 and Runway print is on [Error codes](/customers/error-codes) with its cause and fix. `stackra validate` is what CI
 runs on every pull request; `verify` is what runs on the box before a merge counts.
 
+`stackra` alone shows only what your workspace uses: the search commands appear once a member uses `@stackra/search`,
+smoke once the root runway has surfaces or a mobile app, and the Stackra repository's own checks only in that
+repository. Every command still runs by name; `stackra help --all` lists them all.
+
 `stackra <command> --help` explains each argument and option. In a terminal, `stackra new` asks for what you left out
 (the kind, the name, a service's area, a package's category); in CI it exits 2 and names the flag to pass. Add `--json`
 to any command for one JSON document: `stackra gen --check --json` lists each refusal with its code, file, line and fix.
