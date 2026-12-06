@@ -1,11 +1,11 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `SchedulerOptions` and its shipped schema: a shape registered with `SCHEDULER_CONFIG_SCHEMA`,
- *          whose initializers equal the schema's defaults and whose `driver` is typed as the `ScheduleDriver` driver
- *          names.
+ *          whose initializers equal the schema's defaults (the Workers `workers` block included) and whose `driver` is
+ *          typed as the `ScheduleDriver` driver names.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 19 and 26).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 19 and 26); ADR 0542 (decision 4).
  */
 import { describe, expect, expectTypeOf, it } from "@stackra/testing";
 import { Schema, schemaOf } from "@stackra/validation";
@@ -25,6 +25,7 @@ describe("SchedulerOptions", () => {
       driver: "postgres",
       catchUpWindow: "PT1H",
       misfire: "catch_up",
+      workers: { mode: "tick", tickCron: "* * * * *", maxTriggers: 5 },
     });
   });
 

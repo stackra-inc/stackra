@@ -80,6 +80,7 @@ import { unboundPorts } from "#core/functions/unbound-ports.function";
 import { checkSlotFills } from "#core/functions/check-slot-fills.function";
 import { checkTableIndexes } from "#core/functions/check-table-indexes.function";
 import { checkSurfaces } from "#core/functions/check-surfaces.function";
+import { checkWorkerCrons } from "#core/functions/check-worker-crons.function";
 import { hostResourcesOf } from "#core/functions/host-resources-of.function";
 import { hostRoutesOf } from "#core/functions/host-routes-of.function";
 import { formatJson } from "#core/functions/format-json.function";
@@ -224,6 +225,8 @@ export function generateMember(
     ...checkEndpoints(ir, manifest),
     // The `encore.endpoints` section and, in typed mode, what a typed Encore endpoint cannot carry (STA-2934).
     ...checkEncoreEndpoints(ir, manifest),
+    // A Workers service whose Cron Triggers fell back to the one minute tick, or whose settings disagree (ADR 0542).
+    ...checkWorkerCrons(ir, manifest),
     ...checkSemanticSearch(ir),
     ...checkSearchableDrift(ir),
     ...checkEncryptedFields(ir),
