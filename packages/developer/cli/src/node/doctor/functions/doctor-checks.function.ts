@@ -16,18 +16,19 @@
  *          added without the block, and no value of the block is read.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `pnpm config get`
  *           of the registry keys only, `xcode-select -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes
- *           hosts (`deps.probe`, `probeHosts` by default) and tries to bind ports; installs and changes nothing.
- *           Secrets: forbidden: output is parsed, never printed; the registry check reads only the exit status of a
- *           version lookup and the scope check reads only `registry` and `<scope>:registry` (URLs, never an auth
+ *           hosts (`deps.probe`, `probeHosts` by default) and tries to bind ports on the wildcard and loopback
+ *           addresses (`portFree`, so a listener bound only to 127.0.0.1 or ::1 counts as busy); installs and changes
+ *           nothing. Secrets: forbidden: output is parsed, never printed; the registry check reads only the exit status
+ *           of a version lookup and the scope check reads only `registry` and `<scope>:registry` (URLs, never an auth
  *           key), so no token is read or shown.
  * Runtime: node
  * Governing contract: ADR 0027 (CLI tools pinned in mise); ADR 0121; STA-1952 spec FR-014 to FR-019; ADR 0515;
  *                     STA-2859; plan item A48 (2026-12-04 amendment, step B); plan item V13 (owner ruling 2026-12-04);
- *                     ADR 0453 (decisions 4 and 10: a Stackra scope never resolves from npmjs; STA-2900).
+ *                     ADR 0453 (decisions 4 and 10: a Stackra scope never resolves from npmjs; STA-2900); STA-2794 (a
+ *                     loopback-only listener is busy).
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
-import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -40,6 +41,7 @@ import { dockerState } from "#node/doctor/functions/docker-state.function";
 import { doctorNeeds } from "#node/doctor/functions/doctor-needs.function";
 import { googleCredentialsPath } from "#node/doctor/functions/google-credentials-path.function";
 import { networkCheck } from "#node/doctor/functions/network-check.function";
+import { portFree } from "#node/doctor/functions/port-free.function";
 import { publishedDependency } from "#node/doctor/functions/published-dependency.function";
 import { missingMiseTools } from "#node/doctor/functions/missing-mise-tools.function";
 import { npmConfigValue } from "#node/doctor/functions/npm-config-value.function";
@@ -86,15 +88,6 @@ const MIN_FREE_BYTES = 5 * 1024 ** 3;
 const sh = (cmd: string, args: string[], cwd?: string): SpawnSyncReturns<string> =>
   spawnSync(cmd, args, { encoding: "utf8", timeout: 30_000, ...(cwd ? { cwd } : {}) });
 const has = (cmd: string): boolean => commandOnPath(cmd);
-
-/** Whether nothing listens on `port` on this machine. */
-function portFree(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const server = createServer();
-    server.once("error", () => resolve(false));
-    server.listen(port, () => server.close(() => resolve(true)));
-  });
-}
 
 /**
  * The checklist of a workspace.
