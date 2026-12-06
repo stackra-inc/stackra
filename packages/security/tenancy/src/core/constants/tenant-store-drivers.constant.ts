@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `TENANT_STORE_DRIVERS`, the driver names this package ships for its tenant stores (`TenantDirectory` and
- *          `TenantMembers`): `memory` for dev and tests, `postgres` for every deployed environment.
+ * Purpose: `TENANT_STORE_DRIVERS`, the driver names this package ships for its tenant stores (`TenantDirectory`,
+ *          `TenantMembers`, `TenantProfile`, `TenantTokens`, `TenantPlacement` and `TenantShares`): `memory` for dev
+ *          and tests, `postgres` for every deployed environment.
  * Boundary: the stand-in for the driver table gen writes into `#stackra/wiring`; the shipped `TenantStoresConfig$` and
  *           the `DriverRegistry` augmentation read it, so the two never drift. A port joins this list when its
  *           `postgres` driver lands (ADR 0541, decision 4).
