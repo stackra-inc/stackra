@@ -118,7 +118,7 @@ jobs:
 
       - name: Bot App (sops)
         if: env.HAS_APP_SECRETS != 'true'
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/production/release
@@ -173,7 +173,7 @@ jobs:
       # so a caller without the turbo grant builds with the local cache instead of failing the release.
       - name: Turborepo remote cache (sops)
         continue-on-error: true
-        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@c8563c852108bb4759827e132b7e5b82b6ae33f4 # @stackra/runway@0.15.0
+        uses: stackra-inc/stackra/.github/actions/secrets-decrypt@f8543bf139d549c42780493f7d1fdbfcd8948d21 # vault OIDC, STA-3376
         with:
           identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
           scope: ci/build/turbo
