@@ -2,15 +2,16 @@
  * Stackra file contract:
  * Purpose: unit tests of `PromoteCommand` on the console: it refuses a missing or unknown environment (exit 2),
  *          refuses a `--to` that does not deploy on promotion even on a dry run (exit 1), lists the targets on a dry
- *          run as the `--json` data (noting one without a provider), refuses an approval-gated environment without
- *          `--approved` (exit 2), and hands Runway's `promote()` both environments, the providers and the commit, then
- *          draws each record; an environment whose deploy lock is held is refused (exit 1) without promoting.
+ *          run as the `--json` data (noting one without a provider; a `compose` environment has one, STA-3273), refuses
+ *          an approval-gated environment without `--approved` (exit 2), and hands Runway's `promote()` both
+ *          environments, the providers (the compose provider last) and the commit, then draws each record; an
+ *          environment whose deploy lock is held is refused (exit 1) without promoting.
  * Boundary: test only; Runway's `readRunway`, `promote` and `fileDeployLock` are mocked, nothing is deployed. The lock is
  *           a stand-in, never the host's lock folder: `stackra deploy`'s tests and other runs of this file on the same
  *           box (every lane shares /tmp) take the same `runway:deploy:core:production` file, and whichever came second
  *           exited 1.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0352; ADR 0468; STA-607; STA-1966.
+ * Governing contract: ADR 0022 (test placement); ADR 0352; ADR 0468; STA-607; STA-1966; STA-3273.
  */
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -112,6 +113,21 @@ describe("PromoteCommand", () => {
     expect(promote).not.toHaveBeenCalled();
   });
 
+  it("finds a provider for a self-hosted compose environment (STA-3273)", async () => {
+    vi.mocked(readRunway).mockReturnValue({
+      ...ROOT,
+      environments: {
+        staging: { destinations: { services: "compose" } },
+        production: { destinations: { services: "compose" }, deploy: { on: "promote" } },
+      },
+    } as unknown as RootRunway);
+    const result = await run("--to", "production", "--dry-run", "--json");
+    expect(result.exitCode).toBe(0);
+    expect((result.json as { data: unknown }).data).toEqual([
+      { target: "production/services", destination: "compose" },
+    ]);
+  });
+
   it("refuses an approval-gated environment unless the job's OIDC token proves it; --approved proves nothing", async () => {
     for (const result of [
       await run("--to", "production", "--sha", SHA),
@@ -138,6 +154,7 @@ describe("PromoteCommand", () => {
       "eas",
       "mintlify",
       "cloudflare-workers",
+      "compose",
     ]);
     expect(result.stdout).toContain("production/docs");
     expect(result.stdout).toContain(SHA.slice(0, 12));

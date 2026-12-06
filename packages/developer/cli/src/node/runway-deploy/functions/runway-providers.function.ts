@@ -1,24 +1,29 @@
 /**
  * Stackra file contract:
- * Purpose: `runwayProviders(root, cwd, members)`, the providers `stackra deploy` and `stackra promote` ship through:
- *          `encore-cloud` (only when the engine-cloud app id is configured: `RunwayConfig.encoreApp`, from the job's
- *          environment; the runway file's engine block is removed in 0.34.0 and never read), `eas`, `mintlify` and
- *          `cloudflare-workers`
- *          (limited to `members` when any are named). With `secrets.sync: on-deploy` the Workers provider gets the
+ * Purpose: `runwayProviders(root, cwd, members, log)`, the providers `stackra deploy` and `stackra promote` ship
+ *          through: `encore-cloud` (only when the engine-cloud app id is configured: `RunwayConfig.encoreApp`, from
+ *          the job's environment; the runway file's engine block is removed in 0.34.0 and never read), `eas`,
+ *          `mintlify`, `cloudflare-workers` (limited to `members` when any are named) and `compose`, the self-hosted
+ *          default, on the Docker host the command runs on (`ComposeProviderDriver`, given gen's build-folder export
+ *          and the run's line logger, STA-3273). With `secrets.sync: on-deploy` the Workers provider gets the
  *          repository's runways (`readRunways`), so a Worker's declared secrets are read, in a proved CI job, from the
  *          sops scope the secrets-decrypt action put in this process's environment (ADR 0525). The Workers provider
  *          also gets gen's exporter (`genWorkerExporter`), so a generated service member's Workers build is exported
  *          from the checked-out commit before it ships (ADR 0542); gen's lines go to standard error with the deploy
  *          log.
- * Boundary: builds the providers and reads the runway files; changes nothing.
+ * Boundary: builds the providers and reads the runway files; changes nothing. The CLI is where gen and Runway meet:
+ *           Runway never imports gen, so the Workers and compose providers get gen's exporters here (ADR 0352: gen
+ *           is Runway's build step).
  * Runtime: node
- * Governing contract: ADR 0352 (decisions 1 and 3); ADR 0525; STA-606; STA-607; ADR 0542 (decision 2).
+ * Governing contract: ADR 0352 (decisions 1 and 3); ADR 0525; STA-606; STA-607; ADR 0542 (decision 2); STA-3273.
  */
 import { buildConfig } from "@stackra/config";
+import { experimentalExportBuildFolder } from "@stackra/gen/node";
 import { RunwayConfig } from "@stackra/runway";
 import type { RootRunway, RunwayProvider } from "@stackra/runway";
 import {
   CloudflareWorkersProviderDriver,
+  ComposeProviderDriver,
   EasProviderDriver,
   EncoreCloudProviderDriver,
   MintlifyProviderDriver,
@@ -30,6 +35,10 @@ import { genWorkerExporter } from "#node/runway-deploy/functions/gen-worker-expo
 /**
  * Returns the providers for a repository root, in the order a target's destination is matched.
  *
+ * @param root - the root runway, read with Runway's defaults and the hosting preset.
+ * @param cwd - the repository root the command runs at.
+ * @param members - the Worker members `--member` names; every member when empty.
+ * @param log - where a provider's progress lines go (the compose provider's build and up); dropped when absent.
  * @example
  * const providers = runwayProviders(readRunway("runway.yaml", "root"), process.cwd(), ["registry"]);
  */
@@ -37,6 +46,7 @@ export function runwayProviders(
   root: RootRunway,
   cwd: string,
   members: readonly string[] = [],
+  log: (line: string) => void = () => undefined,
 ): RunwayProvider[] {
   // The engine-cloud app id is configuration (`RunwayConfig.encoreApp`, from the job's environment), never the runway
   // file: the root's engine block is removed in 0.34.0 and every Runway reader refuses it, so nothing is read from it.
@@ -57,6 +67,12 @@ export function runwayProviders(
       }),
       // ADR 0525: with the sync on, a Worker's declared secrets are read in a proved CI job from the decrypted scope.
       ...(root.secrets?.sync === "on-deploy" ? { runways: readRunways(cwd) } : {}),
+    }),
+    // The self-hosted default needs no account: it builds and runs on this Docker host (STA-3273).
+    Object.assign(new ComposeProviderDriver(), {
+      root: cwd,
+      exportBuildFolder: experimentalExportBuildFolder,
+      log,
     }),
   ];
 }

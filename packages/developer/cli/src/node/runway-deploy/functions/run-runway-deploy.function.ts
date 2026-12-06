@@ -3,7 +3,8 @@
  * Purpose: `runRunwayDeploy(context)`, the run of `stackra deploy --env <environment> [--kind <kind,…>]
  *          [--member <key,…>] [--sha <sha>] [--dry-run]` at a repository root: reads the root `runway.yaml` and ships
  *          the commit (the checked-out `HEAD` unless `--sha`) to every target of the environment through Runway's
- *          `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`, `cloudflare-workers`). `--kind` keeps the
+ *          `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`, `cloudflare-workers`, and `compose` on
+ *          this Docker host, which prints its build and up through the run's output, STA-3273). `--kind` keeps the
  *          targets of those kinds, `--member` the named Worker members. A dry run prints each target's plan. An
  *          environment whose runway declares `deploy.approval` ships only from the job behind it, proved by its
  *          GitHub OIDC token (`proveApproval`; `--approved` proves nothing, ADR 0468, STA-2100), and one deploy
@@ -92,7 +93,8 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
     );
   const root = readRunway(join(cwd, "runway.yaml"), "root");
   const members = list(values["member"]);
-  const providers = runwayProviders(root, cwd, members);
+  // The compose provider's build and up print their progress through the run's output (STA-3273).
+  const providers = runwayProviders(root, cwd, members, (line) => io.out(`${line}\n`));
   const sha =
     typeof values["sha"] === "string"
       ? values["sha"]
