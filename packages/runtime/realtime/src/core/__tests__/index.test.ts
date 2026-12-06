@@ -24,6 +24,7 @@ import type {
   RealtimeSocket,
   RealtimeStatus,
   RealtimeToken,
+  RealtimeTokenSealName,
   RealtimeTransportName,
 } from "#core/index";
 
@@ -34,6 +35,7 @@ describe("@stackra/realtime", () => {
       "MemoryRealtimeDriver",
       "MemoryRealtimeFanoutDriver",
       "MemoryRealtimeTransportDriver",
+      "ProcessRealtimeTokenSealDriver",
       "REALTIME_PATH",
       "REALTIME_ROOM_PATH",
       "RealtimeBroadcaster",
@@ -59,7 +61,10 @@ describe("@stackra/realtime", () => {
   });
 
   it("resolves its public types", () => {
-    expectTypeOf<RealtimeDriverName>().toEqualTypeOf<"sse" | "websocket" | "memory">();
+    expectTypeOf<RealtimeDriverName>().toEqualTypeOf<
+      "sse" | "websocket" | "memory" | "durable_object"
+    >();
+    expectTypeOf<RealtimeTokenSealName>().toEqualTypeOf<"process" | "hmac">();
     expectTypeOf<RealtimeTransportName>().toEqualTypeOf<"websocket" | "memory">();
     expectTypeOf<RealtimeConnectionState["status"]>().toEqualTypeOf<RealtimeStatus>();
     expectTypeOf<BroadcastRoute["audience"]>().toEqualTypeOf<BroadcastAudience>();
