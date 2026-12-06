@@ -7,12 +7,14 @@
  *          until its own transaction ends; each lease writes its keys' `locking.lock_tokens` rows and draws a token
  *          larger than every earlier lease's, a rolled-back one included; `within` joins a running transaction and
  *          opens one only when none runs; and `Locks` over two drivers serialises a read-modify-write and lets one
- *          `tryWith` run.
+ *          `tryWith` run. It also passes the shared lock conformance suite (ADR 0542 conformance plan), but for
+ *          the cases its contract rules out: a transaction-scoped advisory lock never lapses while its transaction
+ *          lives and has nothing to renew (`lock.ttl`, `lock.renew`).
  * Boundary: integration tier (`.int`): needs Docker for the Testcontainers Postgres (`usePostgres`); the compiled 0001
  *           migration creates `locking.lock_tokens`. Each test uses keys of its own.
  * Runtime: node (vitest)
  * Governing contract: ADR 0149 (decisions 1 to 3); ADR 0103 (decisions 1 and 2); ADR 0394 (decision 3); ADR 0182
- *                     (integration tier); STA-2802.
+ *                     (integration tier); ADR 0542 (conformance plan; worker-safe node drivers); STA-2802.
  */
 import { SystemClockDriver } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
@@ -24,6 +26,7 @@ import type { LockLease } from "#contracts/index";
 import { Locks } from "#core/services/locks.service";
 import { CreateLockTokensMigration } from "#node/database/migrations/0001-create-lock-tokens.migration";
 import { PostgresLockDriver } from "#node/drivers/postgres-lock.driver";
+import { runLockConformance } from "#testing/functions/run-lock-conformance.function";
 
 const postgres = usePostgres({
   entities: [],
@@ -226,5 +229,19 @@ describe("Locks over the postgres driver", () => {
     );
     expect(ran.filter(Boolean)).toHaveLength(1);
     expect(runs).toBe(1);
+  });
+});
+
+describe("PostgresLockDriver against the lock conformance suite", () => {
+  it("passes it but for ttl and renewal, which a transaction lock has none of", async () => {
+    // Two drivers over one database act as two processes: each holder runs in its own transaction and connection.
+    const results = await runLockConformance(() => driver(), { skip: ["lock.ttl", "lock.renew"] });
+    expect(results.flatMap((result) => result.mismatches)).toEqual([]);
+    expect(results.map((result) => result.caseId)).toEqual([
+      "lock.exclusive",
+      "lock.all-or-none",
+      "lock.fencing",
+      "lock.release-own",
+    ]);
   });
 });
