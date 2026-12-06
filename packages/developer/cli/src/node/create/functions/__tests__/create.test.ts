@@ -5,7 +5,7 @@
  *          rename list and the catalog pin apply, the starter's own files never reach the app, a malformed manifest or
  *          an unknown profile is refused; the rename is one pass, so a name holding the placeholder survives; the
  *          spelling list learns the app's words; the package answers land in package.json in the formatter's order with
- *          the matching licence file, and every repository form is read or refused; the gen tree groups by member and kind; a starter's files describe the
+ *          the matching licence file, and every repository form is read or refused; a service's tsconfig gets the Encore paths of its imports; the gen tree groups by member and kind; a starter's files describe the
  *          doctor workspace of the app they make.
  * Boundary: pure functions on in-memory files; runs no command.
  * Runtime: node (vitest)
@@ -207,6 +207,34 @@ test("the spelling list knows the app's name, key and a scope that is no diction
   );
   assert.equal(read(again, "cspell.config.yaml").match(/zylo-k9/gi)?.length, 1);
   assert.equal(starterFiles(starter(), options).has("cspell.config.yaml"), false);
+});
+
+test("a service's tsconfig gets the paths Encore reads from its imports; other members keep theirs (STA-2794)", () => {
+  const preset = '// header\n{ "extends": "@stackra/typescript-config/service" }\n';
+  const files = starterFiles(
+    starter({
+      "services/example/package.json": JSON.stringify({
+        name: "@figentra/acme-service-example",
+        stackra: { tier: "service", runtimes: ["node"] },
+        imports: {
+          "#modules/*": ["./src/modules/*", "./src/modules/*.ts", "./src/modules/*/index.ts"],
+          "#assets/*": "./assets/*",
+        },
+      }),
+      "services/example/tsconfig.json": preset,
+      "apps/console/tsconfig.json": preset,
+    }),
+    options,
+  );
+  const tsconfig = read(files, "services/example/tsconfig.json");
+  assert.match(tsconfig, /^\/\/ header\n/);
+  assert.deepEqual(JSON.parse(tsconfig.replace(/^\/\/.*\n/, "")), {
+    extends: "@stackra/typescript-config/service",
+    compilerOptions: {
+      paths: { "#modules/*": ["./src/modules/*"], "#assets/*": ["./assets/*"] },
+    },
+  });
+  assert.equal(read(files, "apps/console/tsconfig.json"), preset);
 });
 
 test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () => {
