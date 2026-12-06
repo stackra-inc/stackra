@@ -7,6 +7,9 @@
  * Boundary: a driver of the @stackra/actions port (driver name `database`); it reads `Database.current()`, so a driver
  *           with no replica connected runs the work on the primary. The recorded writes live in this instance's memory
  *           and are forgotten once their window closes; another instance learns of a write only through `lastWriteAt`.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
+ *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
+ *           the Workers target binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0057 (decision 6: read replica); ADR 0142 (drivers); gap analysis index-tables-cqrs 4
  *                     (stackra-402, STA-1504).
@@ -27,7 +30,9 @@ const SWEEP_AT = 1000;
  * @example
  * // generated wiring: { port: ReplicaReads, candidates: { database: () => import("@stackra/database/node").then((m) => m.DatabaseReplicaReadsDriver) } }
  */
-export class DatabaseReplicaReadsDriver extends Driver(ReplicaReads) {
+export class DatabaseReplicaReadsDriver extends Driver(ReplicaReads, {
+  runtimes: ["node", "worker"],
+}) {
   /** The window in milliseconds. */
   private readonly window: number;
 

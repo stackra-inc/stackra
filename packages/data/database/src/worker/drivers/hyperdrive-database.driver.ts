@@ -3,30 +3,68 @@
  * Purpose: the Hyperdrive driver of the `Database` port (`database.driver: "hyperdrive"`), the only database of the
  *          Workers target (ADR 0542 decision 3): MikroORM with `pg` over the connection string of the Hyperdrive binding
  *          named by `database.hyperdrive.binding`. `connect` builds the isolate's ORM configuration and metadata once
- *          (no socket); `invocation(work)` opens this invocation's connection, runs `work` with it as the running
- *          context, and closes it, because Workers forbid reusing an I/O object across invocations.
+ *          (no socket); `invocation(work)` opens this invocation's connections, runs `work` with them as the running
+ *          context, and closes them once the work and every nested `hyperdriveInvocation` (a wrapped `waitUntil` task)
+ *          have ended, because Workers forbid reusing an I/O object across invocations.
  * Boundary: the same row-level isolation as `postgres`: `withScope` sets `app.scope_id`, `app.scope_path` and
- *           `app.scope_paths` with `set_config(..., true)` inside the transaction, so a pooled connection never carries
- *           one tenant's settings into another's transaction, and an unscoped read sees no row (fail closed).
- *           Statement, lock and idle timeouts are `set local` per transaction. No session-level advisory lock, no
- *           `LISTEN`, no SQL `PREPARE`. Migrations never run here: Runway runs them over a direct connection from CI
- *           (`assertDirectConnection`). `Database.current()` answers this driver for the isolate; its `em()` reads the
- *           running invocation's context (AsyncLocalStorage under `nodejs_compat`), so concurrent invocations in one
- *           isolate never share a connection. Built with no ORM (the container's instance), it delegates to
- *           `Database.current()`, as `postgres` does.
+ *           `app.scope_paths` with `set_config(..., true)` inside the transaction (`runInScope`, shared with
+ *           `postgres`), so a pooled connection never carries one tenant's settings into another's transaction, and an
+ *           unscoped read sees no row (fail closed). Statement, lock and idle timeouts are set transaction-locally when
+ *           each top-level transaction starts (`TransactionTimeoutsSubscriber`), never as session startup options.
+ *           No session-level advisory lock, no `LISTEN`, no SQL `PREPARE`: `pg` runs every statement through the
+ *           unnamed extended-protocol statement, which transaction pools accept. The bound Hyperdrive configuration
+ *           must have query caching disabled (Runway provisions it so): its cache is keyed by query text, which row-level
+ *           security's `app.scope_id` is not part of. Migrations never run here: Runway runs
+ *           them over a direct connection from CI (`assertDirectConnection`). `Database.current()` answers this driver
+ *           for the isolate. The isolate's ORM holds one Kysely client whose driver routes every connection to the
+ *           running invocation's own pg pool (`RoutedKyselyDriver` over `HYPERDRIVE_INVOCATION`, an
+ *           `AsyncLocalStorage` under `nodejs_compat`), so concurrent invocations in one isolate never share a
+ *           connection, and a query outside an invocation is an `Error`, never a shared socket. Each invocation has its
+ *           own `ConnectionGate` (`InvocationConnectionGate`), so a `requiresNew` chain always gets its next connection
+ *           within `database.hyperdrive.connections`. Built with no ORM (the container's instance), it delegates to
+ *           `Database.current()`, as `postgres` does (STA-2868). Statements are counted for the query guard and handed
+ *           to the observers through the same `observedLogger` as `postgres` (a file of `./node` that imports no Node
+ *           built-in but `AsyncLocalStorage`). No read replica yet: `onReplica` runs on the primary. `PostgresDatabaseDriver`
+ *           is untouched: the engine target keeps its pool, startup timeouts and replicas.
  * Runtime: worker
- * Governing contract: ADR 0542 (decisions 3 and 5); ADR 0014; ADR 0097; ADR 0327; `.agents/rules/tenancy.md`.
+ * Governing contract: ADR 0542 (decisions 3 and 5); ADR 0014; ADR 0097; ADR 0327 (decisions 3 and 5); ADR 0473 (the
+ *                     2026-11-26 note: the gate); STA-2868 (the container instance delegates); `.agents/rules/tenancy.md`.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import { GeneratedCacheAdapter, RequestContext, TransactionContext } from "@mikro-orm/core";
+import type { Dictionary } from "@mikro-orm/core";
+import { MikroORM, PostgreSqlConnection } from "@mikro-orm/postgresql";
 import type { EntityManager } from "@mikro-orm/postgresql";
+import type { DetachedStep } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
 import type { ScopeRef } from "@stackra/contracts";
 
+import { ACTIVE_DATABASE } from "#core/constants/active-database.constant";
+import { CONNECTION_GATES } from "#core/constants/connection-gates.constant";
+import { DATABASE_CONFIG_SCHEMA } from "#core/constants/database-config-schema.constant";
+import { POOL_GATE_DEFAULTS } from "#core/constants/pool-gate-defaults.constant";
+import { REGISTERED_ENTITIES } from "#core/constants/registered-entities.constant";
+import { connectDetachedRuns } from "#core/functions/connect-detached-runs.function";
+import { deleteFilters } from "#core/functions/delete-filters.function";
+import { runInScope } from "#core/functions/run-in-scope.function";
+import { runTransaction } from "#core/functions/run-transaction.function";
+import { timeoutMilliseconds } from "#core/functions/timeout-milliseconds.function";
+import { EntityResultCacheAdapter } from "#core/orm/entity-result-cache.adapter";
+import { StackraNamingStrategy } from "#core/orm/stackra.naming-strategy";
 import { Database } from "#core/ports/database.port";
 import type { TransactionOptions } from "#core/types/transaction-options.type";
+import { ConnectionGate } from "#core/values/connection-gate.value";
+import { observedLogger } from "#node/functions/observed-logger.function";
+import { HYPERDRIVE_INVOCATION } from "#worker/constants/hyperdrive-invocation.constant";
+import { readHyperdriveBinding } from "#worker/functions/read-hyperdrive-binding.function";
+import { requireHyperdriveInvocation } from "#worker/functions/require-hyperdrive-invocation.function";
+import { routedDialect } from "#worker/functions/routed-dialect.function";
+import { TransactionTimeoutsSubscriber } from "#worker/orm/transaction-timeouts.subscriber";
 import type { HyperdriveDatabaseOptions } from "#worker/types/hyperdrive-database-options.type";
-
-/** The message of a stub method that lane `data` fills. */
-const NOT_YET = "not implemented in contract: HyperdriveDatabaseDriver (STA-3397, lane data)";
+import type { HyperdriveInvocationState } from "#worker/types/hyperdrive-invocation-state.type";
+import type { HyperdriveSettings } from "#worker/types/hyperdrive-settings.type";
+import { InvocationConnectionGate } from "#worker/values/invocation-connection-gate.value";
 
 /**
  * Postgres through Cloudflare Hyperdrive.
@@ -38,57 +76,261 @@ const NOT_YET = "not implemented in contract: HyperdriveDatabaseDriver (STA-3397
  * await hyperdriveInvocation(() => answer(request));
  */
 export class HyperdriveDatabaseDriver extends Driver(Database) {
+  /** The MikroORM instance this driver connected; `undefined` in the container's instance, which delegates. */
+  private readonly connection: MikroORM | undefined;
+
+  /** How each invocation opens its connections; `undefined` in the container's instance. */
+  private readonly settings: HyperdriveSettings | undefined;
+
+  /** The step of each detached call running in this database (`runDetached`). */
+  private readonly detachedSteps = new AsyncLocalStorage<DetachedStep>();
+
+  /**
+   * @param orm - the isolate's MikroORM instance; use `connect` instead. The container passes none, so its instance
+   *              stands for the database the boot connects.
+   * @param settings - how each invocation opens its connections; given with `orm`.
+   */
+  constructor(orm?: MikroORM, settings?: HyperdriveSettings) {
+    super();
+    this.connection = orm;
+    this.settings = settings;
+  }
+
   /**
    * Connects the isolate's database (configuration and metadata, no socket) and makes it `Database.current()`.
    *
-   * @throws Error always, until lane `data` fills it; then a `TypeError` when the binding is missing.
+   * @throws TypeError when the Worker has no Hyperdrive binding by `options.binding`.
+   * @throws RangeError when `connections` or `nesting` is not a whole number of at least 1, or a timeout is not a
+   *         length.
+   * @throws Error when an entity schema is invalid.
    */
-  static connect(_options: HyperdriveDatabaseOptions): Promise<HyperdriveDatabaseDriver> {
-    return Promise.reject(new Error(NOT_YET));
+  static async connect(options: HyperdriveDatabaseOptions): Promise<HyperdriveDatabaseDriver> {
+    // the binding must exist before anything else: a missing one is a wiring error to report at boot
+    const { connectionString } = readHyperdriveBinding(options.binding);
+    const settings: HyperdriveSettings = {
+      binding: options.binding,
+      connections:
+        options.connections ?? DATABASE_CONFIG_SCHEMA.shape.hyperdrive.parse(undefined).connections,
+      nesting: options.nesting ?? POOL_GATE_DEFAULTS.nesting,
+      waitMs: timeoutMilliseconds(options.acquireTimeout ?? POOL_GATE_DEFAULTS.acquireTimeout),
+    };
+    // a bad count fails the boot, not the first request: the gate each invocation builds checks the same way
+    if (!Number.isInteger(settings.connections) || settings.connections < 1)
+      throw new RangeError(
+        `database.hyperdrive.connections takes a whole number of at least 1, got ${settings.connections}`,
+      );
+    if (!Number.isInteger(settings.nesting) || settings.nesting < 1)
+      throw new RangeError(
+        `a chain nests at least one connection deep, got ${settings.nesting} (database.pool.nesting)`,
+      );
+    const entities = [...(options.entities ?? REGISTERED_ENTITIES)];
+    const subscribers = [
+      ...(options.subscribers ?? []),
+      ...(options.timeouts === undefined
+        ? []
+        : [new TransactionTimeoutsSubscriber(options.timeouts)]),
+    ];
+    const holder: { orm?: MikroORM } = {};
+    const dialect = routedDialect(
+      () => postgresConnectionOf(holder.orm as MikroORM).createKyselyDialect({}),
+      () => requireHyperdriveInvocation().driver,
+    );
+    // the synchronous constructor: no file-based discovery, no extension autoload, no socket (ADR 0097 decision 5.4)
+    const orm = new MikroORM({
+      // the database name only: each invocation passes the binding's full connection string to its own pool
+      clientUrl: withoutCredentials(connectionString),
+      // reason: MikroORM types `driverOptions` as a loose dictionary; a ready Kysely dialect is one of its documented forms
+      driverOptions: dialect as unknown as Dictionary,
+      preferReadReplicas: false,
+      // the database exists (Runway migrated it over a direct connection); never probe or create it from a Worker
+      ensureDatabase: false,
+      entities,
+      filters: deleteFilters(entities),
+      subscribers,
+      resultCache: { adapter: EntityResultCacheAdapter },
+      namingStrategy: StackraNamingStrategy,
+      metadataCache:
+        options.metadata === undefined
+          ? { enabled: false }
+          : { enabled: true, adapter: GeneratedCacheAdapter, options: { data: options.metadata } },
+      // a raw-SQL driver (idempotency, rate limits, holds) connects with no entities registered
+      discovery: { inferDefaultValues: false, warnWhenNoEntities: false },
+      allowGlobalContext: false,
+      debug: options.debug ?? false,
+      loggerFactory: (loggerSettings) => observedLogger(loggerSettings, options.observers ?? []),
+    });
+    holder.orm = orm;
+    CONNECTION_GATES.set(
+      orm.em.getDriver(),
+      new InvocationConnectionGate(() => requireHyperdriveInvocation().gate),
+    );
+    const driver = new HyperdriveDatabaseDriver(orm, settings);
+    ACTIVE_DATABASE.current = driver;
+    connectDetachedRuns();
+    return driver;
   }
 
   /**
-   * Runs `work` with this invocation's Hyperdrive connection open, and closes it after.
+   * The MikroORM instance: this driver's own, or the connected database's for the container's instance.
    *
-   * @throws Error always, until lane `data` fills it.
+   * @throws Error when this instance delegates and no Hyperdrive database is connected yet.
    */
-  invocation<T>(_work: () => Promise<T>): Promise<T> {
-    throw new Error(NOT_YET);
+  get orm(): MikroORM {
+    return this.connected().connection as MikroORM;
   }
 
   /**
-   * `em` of the port, declared by the contract.
+   * Runs `work` with this invocation's Hyperdrive connections open, and closes them once nothing uses them. Inside a
+   * running invocation it runs `work` in that one's connections and holds them open until `work` ends too, even past
+   * the end of the outer work: that is how a `waitUntil` task the entry wraps in `hyperdriveInvocation` keeps its
+   * connections after the answer is sent (the wrapper is entered synchronously, while the outer work still runs, so
+   * the count never reaches zero in between). A nested call that finds the running invocation's connections already
+   * closed opens fresh ones of its own.
    *
-   * @throws Error always, until lane `data` fills it.
+   * @throws TypeError when the Worker has no Hyperdrive binding by the configured name.
+   * @throws Error when this instance delegates and no Hyperdrive database is connected, and whatever `work` throws.
    */
+  async invocation<T>(work: () => Promise<T>): Promise<T> {
+    const self = this.connected();
+    const running = HYPERDRIVE_INVOCATION.getStore();
+    if (running !== undefined && !running.closed) {
+      // counted before the first await, so the outer work's end cannot close the connections under this one
+      running.holders += 1;
+      try {
+        return await work();
+      } finally {
+        await self.release(running);
+      }
+    }
+    const settings = self.settings as HyperdriveSettings;
+    // read every invocation: the binding is the only holder of the credential, and it is never kept or logged
+    const { connectionString } = readHyperdriveBinding(settings.binding);
+    const driver = postgresConnectionOf(self.orm)
+      .createKyselyDialect({ connectionString, max: settings.connections, min: 0 })
+      .createDriver();
+    await driver.init();
+    const gate = new ConnectionGate(settings.connections, settings.nesting, settings.waitMs);
+    const state: HyperdriveInvocationState = { driver, gate, holders: 1, closed: false };
+    try {
+      return await HYPERDRIVE_INVOCATION.run(state, work);
+    } finally {
+      await self.release(state);
+    }
+  }
+
+  /**
+   * Implements `Database.detached`, documented there: this instance's own store, never another database's; the
+   * container's instance answers the connected database's (none before the boot connected one).
+   */
+  override detached(): DetachedStep | undefined {
+    if (this.connection === undefined) return ACTIVE_DATABASE.current?.detached();
+    return this.detachedSteps.getStore();
+  }
+
+  /**
+   * Implements `Database.runDetached`, documented there: `work` runs on a fresh fork as the transaction context, so
+   * neither it nor a step it opens joins the call's committed transaction, which MikroORM keeps in the context.
+   */
+  override runDetached<T>(step: DetachedStep, work: () => Promise<T>): Promise<T> {
+    if (this.connection === undefined) return this.connected().runDetached(step, work);
+    return this.detachedSteps.run(step, () => TransactionContext.create(this.orm.em.fork(), work));
+  }
+
+  /** Implements `Database.em`, documented there: the running transaction's or request's, else a fresh fork. */
   em(): EntityManager {
-    throw new Error(NOT_YET);
+    const root = this.orm.em;
+    const context =
+      TransactionContext.getEntityManager(root.name) ?? RequestContext.getEntityManager(root.name);
+    return (context as EntityManager | undefined) ?? root.fork();
   }
 
   /**
-   * `transaction` of the port, declared by the contract.
+   * Implements `Database.transaction`, documented there, through `runTransaction` (as `postgres`).
    *
-   * @throws Error always, until lane `data` fills it.
+   * @throws TypeError when `isolation`, `readOnly` or `retry` is asked inside a running transaction without
+   *         `requiresNew`.
    */
-  transaction<T>(_work: () => Promise<T>, _options?: TransactionOptions): Promise<T> {
-    throw new Error(NOT_YET);
+  transaction<T>(work: () => Promise<T>, options: TransactionOptions = {}): Promise<T> {
+    return runTransaction(this.em(), work, options);
   }
 
   /**
-   * `withScope` of the port, declared by the contract.
+   * Implements `Database.withScope`, documented there, through `runInScope` (as `postgres`): the settings are
+   * transaction-local, so they end with the transaction on the pooled connection.
    *
-   * @throws Error always, until lane `data` fills it.
+   * @throws TypeError for a scope path that is not an `ltree` path.
    */
-  withScope<T>(_scopes: ScopeRef | readonly ScopeRef[], _work: () => Promise<T>): Promise<T> {
-    throw new Error(NOT_YET);
+  withScope<T>(scopes: ScopeRef | readonly ScopeRef[], work: () => Promise<T>): Promise<T> {
+    return runInScope(this, scopes, work);
+  }
+
+  /** Implements `Database.close`, documented there; the container's instance closes the connected database. */
+  async close(): Promise<void> {
+    if (this.connection === undefined) return this.connected().close();
+    if (ACTIVE_DATABASE.current === this) ACTIVE_DATABASE.current = undefined;
+    CONNECTION_GATES.delete(this.orm.em.getDriver());
+    await this.orm.close(true);
   }
 
   /**
-   * `close` of the port, declared by the contract.
-   *
-   * @throws Error always, until lane `data` fills it.
+   * Ends one holder of an invocation's connections, and closes them when it was the last. A close failure is logged
+   * and never replaces the work's own outcome.
    */
-  close(): Promise<void> {
-    throw new Error(NOT_YET);
+  private async release(state: HyperdriveInvocationState): Promise<void> {
+    state.holders -= 1;
+    if (state.holders > 0) return;
+    // marked first: a straggler query of this invocation is refused with a clear error, never sent to an ended pool
+    state.closed = true;
+    await state.driver.destroy().catch((error: unknown) => {
+      this.orm.config
+        .getLogger()
+        .warn(
+          "info",
+          `Closing the invocation's Hyperdrive connections failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+    });
   }
+
+  /**
+   * The driver that holds the ORM: this one, or for the container's instance the connected Hyperdrive database.
+   *
+   * @throws Error when this instance delegates and no Hyperdrive database is connected.
+   */
+  private connected(): HyperdriveDatabaseDriver {
+    if (this.connection !== undefined) return this;
+    const current = ACTIVE_DATABASE.current;
+    if (current instanceof HyperdriveDatabaseDriver && current.connection !== undefined)
+      return current;
+    throw new Error(
+      "The hyperdrive database is not connected: the Worker's boot (HyperdriveDatabaseDriver.connect) connects it before a call reaches the container's Database",
+    );
+  }
+}
+
+/**
+ * `url` with its user and password taken out, so the isolate-wide ORM configuration never holds the credential.
+ *
+ * @throws TypeError when `url` is not a URL (the message never repeats it).
+ */
+function withoutCredentials(url: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.username = "";
+    parsed.password = "";
+    return parsed.toString();
+  } catch {
+    throw new TypeError("The Hyperdrive binding's connection string is not a URL");
+  }
+}
+
+/**
+ * The Postgres connection of `orm`, which builds the Kysely dialects.
+ *
+ * @throws TypeError when `orm` does not run MikroORM's Postgres driver.
+ */
+function postgresConnectionOf(orm: MikroORM): PostgreSqlConnection {
+  const connection = orm.em.getConnection();
+  if (!(connection instanceof PostgreSqlConnection))
+    throw new TypeError("The hyperdrive database runs on MikroORM's Postgres driver only");
+  return connection;
 }

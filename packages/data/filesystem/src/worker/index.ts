@@ -9,4 +9,5 @@
  */
 export { R2FileSystemDriver } from "#worker/drivers/r2-file-system.driver";
 export type { R2BucketLike } from "#worker/types/r2-bucket-like.type";
+export type { R2MultipartUploadLike } from "#worker/types/r2-multipart-upload-like.type";
 export type { R2ObjectLike } from "#worker/types/r2-object-like.type";
