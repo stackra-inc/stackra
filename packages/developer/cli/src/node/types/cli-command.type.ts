@@ -1,12 +1,14 @@
 /**
  * Stackra file contract:
- * Purpose: `CliCommand`, one `stackra` command: its name (one or two words, `gen`, `mcp sync`), its help text, the
- *          options `node:util` `parseArgs` checks, and what it runs. This is the command framework the old `console`
- *          package carried, folded into the CLI (ADR 0127 2026-10-24 note).
- * Boundary: type only. A command is data plus one `run` function; "Command" means a CLI command only (ADR 0294
+ * Purpose: `CliCommand`, the body of a `stackra` command class: its name (one or two words, `gen`, `mcp sync`), its
+ *          one-line summary, its synopsis (the hint of a usage error), the options it reads by long name, and what it
+ *          runs. The class declares the fields, the console parses them, and `runBody` hands them to `run`.
+ * Boundary: type only. A body is data plus one `run` function, never listed itself: `COMMANDS` holds the classes
+ *           (ADR 0500 decision 7: no passthrough command is left). "Command" means a CLI command only (ADR 0294
  *           decision 23), and no other package declares one.
  * Runtime: node
- * Governing contract: ADR 0282 (decision 3); ADR 0294 (decision 23); ADR 0083 (the `stackra` binary).
+ * Governing contract: ADR 0282 (decision 3); ADR 0294 (decision 23); ADR 0083 (the `stackra` binary); ADR 0506;
+ *                     STA-2883.
  */
 import type { ParseArgsOptionsConfig } from "node:util";
 
