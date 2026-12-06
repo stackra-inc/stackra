@@ -188,6 +188,7 @@ describe("runRunwayDeploy", () => {
       "mintlify",
       "cloudflare-workers",
       "cloudflare-wfp",
+      "compose",
     ]);
     expect(output()).toBe(`production/web ${SHA.slice(0, 12)} up (static=v1)\n`);
     // The real lock is the host's, in the temp folder, shared with `stackra promote`.
@@ -203,6 +204,7 @@ describe("runRunwayDeploy", () => {
       "mintlify",
       "cloudflare-workers",
       "cloudflare-wfp",
+      "compose",
     ]);
   });
 

@@ -5,9 +5,9 @@
  *          (`writeRepoGraph`, `mergeSystemGraphs`, ADR 0452), and the class-component compiler with its Vite plugin
  *          (`classComponents()`, which the generated Vite config imports), until `stackra gen` writes the entry
  *          barrels (STA-339). The experimental runtime folder's writer and watcher (`experimental…RuntimeFolder`,
- *          STA-3269) are exported for the `.stackra/runtime` spike only, and the build folder's exporter
- *          (`experimentalExportBuildFolder`, STA-3273) for Runway's Compose target; no default gen run or CLI command
- *          calls them.
+ *          STA-3269) are exported for the `.stackra/runtime` spike only, and no default gen run or CLI command calls
+ *          them. The build folder's exporter (`experimentalExportBuildFolder`, STA-3273) serves Runway's Compose
+ *          target: the CLI's `stackra runway compose export` and the compose provider of `stackra deploy` call it.
  * Boundary: names each re-export and declares nothing. Node only: it reads files and opens TypeScript.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 15 and 26); ADR 0305 (rules 38 to 40); registry v3.1 A14 (gen ships the

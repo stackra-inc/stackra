@@ -5,18 +5,21 @@
  *          decides. It runs @stackra/runway's `RUNWAY_COMMANDS` on their own console with the run's raw tokens, so
  *          their options, exit codes and `--json` envelopes are the `runway` binary's, byte for byte, plus the
  *          Runway commands that need gen, which the CLI defines because Runway never imports gen: `workers:export`
- *          (ADR 0542), and `wfp:bundle` and `wfp:remove` (the Workers for Platforms destination, ADR 0542 amendment
- *          of 2026-12-08, STA-3622).
+ *          (ADR 0542), `wfp:bundle` and `wfp:remove` (the Workers for Platforms destination, ADR 0542 amendment
+ *          of 2026-12-08, STA-3622), and `compose export` (`RunwayComposeExportCommand`, the Compose target's
+ *          build-folder step, STA-3273).
  * Boundary: a passthrough; it parses nothing itself and writes only through the run's streams. The `runway` binary
- *           stays as an alias for one minor release (STA-2214), then goes.
+ *           stays as an alias for one minor release (STA-2214), then goes; it has no `compose export`.
  * Runtime: node
  * Governing contract: ADR 0529 (decision 4, amended 2026-11-06); ADR 0506 (decision 8); ADR 0500 (decision 1);
- *                     ADR 0542 (decision 2, amendment of 2026-12-08).
+ *                     ADR 0542 (decision 2, amendment of 2026-12-08); ADR 0352 (gen is Runway's build step);
+ *                     STA-3273.
  */
 import { Command, createConsole, type CommandIo } from "@stackra/console";
 import { nodePorts } from "@stackra/console/node";
 import { RUNWAY_COMMANDS } from "@stackra/runway/node";
 
+import { RunwayComposeExportCommand } from "#node/commands/runway-compose-export.command";
 import { RunwayWfpBundleCommand } from "#node/commands/runway-wfp-bundle.command";
 import { RunwayWfpRemoveCommand } from "#node/commands/runway-wfp-remove.command";
 import { RunwayWorkersExportCommand } from "#node/commands/runway-workers-export.command";
@@ -27,7 +30,7 @@ export class RunwayCommand extends Command({
   name: "runway",
   bin: true,
   description:
-    "Runway's commands: plan, deploy, promote, rollback, status, validate, drift, secrets, env, workers:export, wfp:bundle, wfp:remove (`stackra runway help [command]`)",
+    "Runway's commands: plan, deploy, promote, rollback, status, validate, drift, secrets, env, workers:export, wfp:bundle, wfp:remove, compose (`stackra runway help [command]`)",
   examples: [
     "stackra runway help",
     "stackra runway help deploy",
@@ -43,11 +46,14 @@ export class RunwayCommand extends Command({
     return createConsole({
       name: "stackra runway",
       version: cliVersion(),
+      // Runway's commands, plus the ones that need gen: the Workers build, the Workers for Platforms bundle and
+      // its removal, and the build folder the Compose target starts from.
       commands: [
         ...RUNWAY_COMMANDS,
         RunwayWorkersExportCommand,
         RunwayWfpBundleCommand,
         RunwayWfpRemoveCommand,
+        RunwayComposeExportCommand,
       ],
       requireCommand: true,
     }).run(io.rest, {

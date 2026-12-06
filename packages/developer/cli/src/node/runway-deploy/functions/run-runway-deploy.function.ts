@@ -4,7 +4,8 @@
  *          [--member <key,…>] [--sha <sha>] [--confirm <project>-<environment>] [--dry-run]` at a repository root:
  *          reads the root `runway.yaml` and ships the commit (the checked-out `HEAD` unless `--sha`) to every target
  *          of the environment through Runway's `deploy()` and its providers (`encore-cloud`, `eas`, `mintlify`,
- *          `cloudflare-workers`). `--kind` keeps the targets of those kinds, `--member` the named Worker members.
+ *          `cloudflare-workers`, and `compose` on this Docker host, which prints its build and up through the run's
+ *          output, STA-3273). `--kind` keeps the targets of those kinds, `--member` the named Worker members.
  *          Whenever services or Workers ship, the environment's Figentra Data targets come first (`deployData`,
  *          STA-3842): each is planned against its live cluster and listed with the other targets, and a data change
  *          is written only with `--confirm <project>-<environment>` (`deployConfirmation`), typed by the owner; any
@@ -118,7 +119,8 @@ export async function runRunwayDeploy(context: CliContext): Promise<number> {
       `--confirm repeats the project and environment the data changes go to: --confirm ${confirmation}`,
     );
   const members = list(values["member"]);
-  const providers = runwayProviders(root, cwd, members);
+  // The compose provider's build and up print their progress through the run's output (STA-3273).
+  const providers = runwayProviders(root, cwd, members, (line) => io.out(`${line}\n`));
   const sha =
     typeof values["sha"] === "string"
       ? values["sha"]
