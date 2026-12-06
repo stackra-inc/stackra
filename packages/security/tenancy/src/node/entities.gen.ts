@@ -8,12 +8,33 @@
  * Runtime: node
  */
 import { ApprovalBinding } from "#node/models/approval-binding.model";
+import { Invitation } from "#node/models/invitation.model";
+import { Membership } from "#node/models/membership.model";
 import { TenantDataKey } from "#node/models/tenant-data-key.model";
+import { Tenant } from "#node/models/tenant.model";
 import { EntitySchema, type OptionalProps, registerEntities } from "@stackra/database";
+
+declare module "#node/models/invitation.model" {
+  interface Invitation {
+    [OptionalProps]?: "id" | "tenantId" | "status" | "createdAt" | "updatedAt" | "createdBy" | "updatedBy";
+  }
+}
+
+declare module "#node/models/membership.model" {
+  interface Membership {
+    [OptionalProps]?: "id" | "tenantId" | "createdAt" | "updatedAt";
+  }
+}
 
 declare module "#node/models/tenant-data-key.model" {
   interface TenantDataKey {
     [OptionalProps]?: "id" | "tenantId";
+  }
+}
+
+declare module "#node/models/tenant.model" {
+  interface Tenant {
+    [OptionalProps]?: "id" | "isOperations" | "createdAt" | "updatedAt";
   }
 }
 
@@ -42,6 +63,42 @@ export const ApprovalBindingSchema = new EntitySchema<ApprovalBinding>({
   },
 });
 
+/** `tenancy.invitation` (src/node/models/invitation.model.ts). */
+export const InvitationSchema = new EntitySchema<Invitation>({
+  class: Invitation,
+  schema: "tenancy",
+  tableName: "invitations",
+  properties: {
+    email: { type: "string" },
+    role: { type: "string" },
+    kind: { enum: true, items: ["internal","external"] },
+    status: { enum: true, items: ["pending","accepted","revoked"] },
+    expiresAt: { type: "datetime" },
+    id: { type: "string", primary: true },
+    tenantId: { type: "string" },
+    createdAt: { type: "datetime" },
+    updatedAt: { type: "datetime", onUpdate: () => new Date() },
+    createdBy: { type: "string", nullable: true },
+    updatedBy: { type: "string", nullable: true },
+  },
+});
+
+/** `tenancy.membership` (src/node/models/membership.model.ts). */
+export const MembershipSchema = new EntitySchema<Membership>({
+  class: Membership,
+  schema: "tenancy",
+  tableName: "memberships",
+  properties: {
+    userId: { type: "string" },
+    role: { type: "string" },
+    kind: { enum: true, items: ["internal","external"] },
+    id: { type: "string", primary: true },
+    tenantId: { type: "string" },
+    createdAt: { type: "datetime" },
+    updatedAt: { type: "datetime", onUpdate: () => new Date() },
+  },
+});
+
 /** `tenancy.tenant_data_key` (src/node/models/tenant-data-key.model.ts). */
 export const TenantDataKeySchema = new EntitySchema<TenantDataKey>({
   class: TenantDataKey,
@@ -56,7 +113,24 @@ export const TenantDataKeySchema = new EntitySchema<TenantDataKey>({
   },
 });
 
+/** `tenancy.tenant` (src/node/models/tenant.model.ts). */
+export const TenantSchema = new EntitySchema<Tenant>({
+  class: Tenant,
+  schema: "tenancy",
+  tableName: "tenants",
+  properties: {
+    scopeId: { type: "string" },
+    scopePath: { type: "string" },
+    name: { type: "string" },
+    isOperations: { type: "boolean" },
+    createdBy: { type: "string" },
+    id: { type: "string", primary: true },
+    createdAt: { type: "datetime" },
+    updatedAt: { type: "datetime", onUpdate: () => new Date() },
+  },
+});
+
 /** Every entity of module `tenancy`. */
-export const TENANCY_ENTITIES: readonly EntitySchema[] = [ApprovalBindingSchema, TenantDataKeySchema];
+export const TENANCY_ENTITIES: readonly EntitySchema[] = [ApprovalBindingSchema, InvitationSchema, MembershipSchema, TenantDataKeySchema, TenantSchema];
 
 registerEntities(TENANCY_ENTITIES);
