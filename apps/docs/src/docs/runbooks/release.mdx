@@ -92,6 +92,17 @@ icon: "package-check"
     `sha256sum -c --ignore-missing sha256sums.txt` next to it; the integrity that matters is still
     provenance and the signed SBOM ([Security policy](https://github.com/stackra-inc/stackra/blob/main/SECURITY.md)).
   </Step>
+  <Step title="First run as a new user">
+    `@stackra/starter` ships in the fixed group (STA-2874), so `stackra create` fetches the starter of its own
+    version. Prove a new user's first command on a machine that holds no release credential, with Node, pnpm, git,
+    Docker running and Encore (or mise): write a release file of `@stackra/cli<TAB><version>` and
+    `@stackra/starter<TAB><version>`, then run
+    `HOME=$(mktemp -d) RUNWAY_REGISTRY=https://npm.stackra.figentra.com/ RUNWAY_RELEASE=<file> node tools/scripts/consumer-smoke.mjs`.
+    It checks that the registry serves both at the version, runs the documented `npx … @stackra/cli@<version> create
+    demo --yes` with a scrubbed environment and requires the app pinned to the release, installed and committed. A red
+    smoke means the starter's template pin or the packages break a new app: fix it on `main` and release a patch. The
+    release workflow does not run this smoke yet; a job of its own, with no credential, is a follow-up.
+  </Step>
 </Steps>
 
 ## The consumer gate
@@ -202,6 +213,7 @@ Re-run only the failed jobs of the same run unless a row says otherwise.
 | `latest` only after a complete release        | `runway-npm.yml` publish script, `runway-npm-workflow.test.mjs` | Live                                |
 | `latest` installs after a release             | `install-smoke` in `release.yml`                                | Live                                |
 | Packed-tarball smoke test                     | release job                                                     | Not built                           |
+| A new user's `stackra create` works           | `tools/scripts/consumer-smoke.mjs`, by hand after a release     | Manual                              |
 | Tag ruleset                                   | owner setting                                                   | Not checked                         |
 
 See also [Get access and install](/customers/install) (the consumer side), [Mobile release](/runbooks/mobile-release),
