@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: `renderWranglerConfig(code, settings)`, the wrangler config one Worker member deploys with: the member's
  *          own `wrangler.jsonc` (the code facts) with its operational settings from `runway.yaml` added in wrangler's
- *          snake_case keys. Only a set setting is written.
+ *          snake_case keys (`placement`, `logpush` and `tail_consumers` included). Only a set setting is written.
  * Boundary: pure; `code` is the parsed `wrangler.jsonc`. A key in both throws: the two homes share no key (ADR 0519).
  * Runtime: isomorphic
  * Governing contract: ADR 0519 (decisions 1 and 3); STA-1989.
@@ -50,6 +50,9 @@ export function renderWranglerConfig(
     upload_source_maps: settings.uploadSourceMaps,
     keep_vars: settings.keepVars,
     routes: settings.customDomains?.map((pattern) => ({ pattern, custom_domain: true })),
+    placement: settings.placement,
+    logpush: settings.logpush,
+    tail_consumers: settings.tailConsumers,
   });
   const clash = Object.keys(rendered).filter((key) => key in code);
   if (clash.length > 0)

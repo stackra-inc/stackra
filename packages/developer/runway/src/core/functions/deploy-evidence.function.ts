@@ -5,7 +5,9 @@
  *          classes. A service target (`encore-cloud`, `aws-ecs`, `compose`, `helm`) ships its services' Postgres
  *          migrations: `destructiveOf` the streams the caller read. A client target (`eas`, `mintlify`, `npm`,
  *          `electron-release`) ships none: `false`. A Workers member is `false` only when its wrangler config was read
- *          and has neither Durable Object migrations nor a D1 binding; an undeclared target is `null`.
+ *          and has neither Durable Object migrations nor a D1 binding; an undeclared target is `null`. A generated
+ *          service member of `cloudflare-workers` (one with a `service` block, ADR 0542) ships Postgres migrations like
+ *          any service target: `destructiveOf` its streams, and `null` while it also creates Durable Object classes.
  *          Only a Cloudflare Workers member can roll out: true when its merged worker settings move
  *          production traffic in more than one step and it ships no Durable Object migration, because the driver
  *          smokes each step and puts the previous version back on a failure. Every other declared target is `false`
@@ -72,12 +74,23 @@ function destructiveOfTarget(
 ): Pick<DeployEvidence, "destructive" | "destructiveMigrations"> {
   const unknown = { destructive: null, destructiveMigrations: [] };
   if (!Object.hasOwn(root.targets ?? {}, input.target)) return unknown;
-  if (SERVICE_TARGETS.has(input.target)) return destructiveOf(input.migrations);
+  if (input.target === "cloudflare-workers" && isServiceMember(root, input.member))
+    // A generated service ships its Postgres migrations; a Durable Object migration on top is unknown.
+    return input.migrates === true ? unknown : destructiveOf(input.migrations);
+  if (SERVICE_TARGETS.has(input.target) && input.target !== "cloudflare-workers")
+    return destructiveOf(input.migrations);
   if (CLIENT_TARGETS.has(input.target)) return { destructive: false, destructiveMigrations: [] };
   // A Durable Object migration may delete a class's data, and a D1 database migrates outside gen: both unknown.
   return input.target === "cloudflare-workers" && input.migrates === false && input.d1 === false
     ? { destructive: false, destructiveMigrations: [] }
     : unknown;
+}
+
+/** Whether `member` of the root's `cloudflare-workers` target is a generated Stackra service (it has a `service` block). */
+function isServiceMember(root: Pick<RootRunway, "targets">, member: string | undefined): boolean {
+  if (member === undefined) return false;
+  const parsed = CLOUDFLARE_WORKERS_SETTINGS_SCHEMA.safeParse(root.targets?.["cloudflare-workers"]);
+  return parsed.success && parsed.data.members[member]?.service !== undefined;
 }
 
 /** The evidence of a target that cannot roll out, or whose rollout is unknown. */
