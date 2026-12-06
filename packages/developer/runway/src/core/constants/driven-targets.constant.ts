@@ -5,9 +5,10 @@
  *          target blocks a root runway may still hold without being a destination: `npm` (the release workflow's
  *          registry publish) and `electron-release` (the desktop update feed's origin, read at
  * Purpose: `DRIVEN_TARGETS`, the destinations runway has a driver for (`encore-cloud`, `cloudflare-workers`, `eas`,
- *          `mintlify`, and `compose`, the self-hosted default, since its driver landed, STA-3273), and the target blocks a root runway may still hold without being a destination: `npm` (the
- *          release workflow's registry publish) and `electron-release` (the desktop update feed's origin, read at
- *          build time by `definesFor`, never shipped to).
+ *          `mintlify`, and `compose`, the self-hosted default, since its driver landed, STA-3273), and the target
+ *          blocks a root runway may still hold without being a destination: `npm` (the release workflow's registry
+ *          publish) and `electron-release` (the desktop update feed's origin, read at build time by `definesFor`,
+ *          never shipped to).
  * Boundary: a frozen record of names. A driver added to `runwayProviders` adds its destination here (owner decision
  *           O8, 2026-11-04: an undriven target is removed until a product needs it).
  * Runtime: isomorphic
