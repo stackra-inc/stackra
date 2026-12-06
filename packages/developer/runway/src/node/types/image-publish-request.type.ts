@@ -25,6 +25,11 @@ export type ImagePublishRequest = Omit<ImageTrust, "identity"> & {
   readonly base: string;
   /** The target architecture (default `amd64`). */
   readonly arch?: "amd64" | "arm64" | undefined;
+  /**
+   * The app id written into the deploy tree's `encore.app` (`encoreDeployTree`'s `app`). A self-hosted image needs
+   * no engine-cloud link, so the default is empty: an unlinked app, which `encore build docker` builds as it is.
+   */
+  readonly app?: string | undefined;
   /** The folder the SBOM and the record are written to. */
   readonly out: string;
   /** Runs git, encore, trivy, docker, syft and cosign. */
