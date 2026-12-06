@@ -33,7 +33,8 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test": "vitest run",
-    "clean": "rm -rf .stackra .turbo .wrangler"
+    "test:e2e": "playwright test",
+    "clean": "rm -rf .stackra .turbo .wrangler test-results playwright-report"
   },
   "dependencies": {
     "@stackra/gen": "workspace:*",
@@ -45,6 +46,8 @@
     "react-router": "catalog:frontend"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:e2e",
+    "@playwright/test": "catalog:e2e",
     "@react-router/dev": "catalog:frontend",
     "@stackra/cli": "workspace:*",
     "@stackra/contracts": "workspace:*",
