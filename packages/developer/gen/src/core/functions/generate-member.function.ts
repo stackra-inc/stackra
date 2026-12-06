@@ -93,6 +93,7 @@ import { unboundPorts } from "#core/functions/unbound-ports.function";
 import { checkSlotFills } from "#core/functions/check-slot-fills.function";
 import { checkTableIndexes } from "#core/functions/check-table-indexes.function";
 import { checkSurfaces } from "#core/functions/check-surfaces.function";
+import { checkWorkerCrons } from "#core/functions/check-worker-crons.function";
 import { hostResourcesOf } from "#core/functions/host-resources-of.function";
 import { hostRoutesOf } from "#core/functions/host-routes-of.function";
 import { formatJson } from "#core/functions/format-json.function";
@@ -119,6 +120,7 @@ import { emitInbox } from "#core/functions/emit-inbox.function";
 import { emitEncoreQueues } from "#core/functions/emit-encore-queues.function";
 import { emitEncoreSecrets } from "#core/functions/emit-encore-secrets.function";
 import { emitEncoreService } from "#core/functions/emit-encore-service.function";
+import { emitWorkerFiles } from "#core/functions/emit-worker-files.function";
 import { emitQueues } from "#core/functions/emit-queues.function";
 import { emitEntities } from "#core/functions/emit-entities.function";
 import { PACKAGE_ENTITIES_FILE } from "#core/constants/package-entities-file.constant";
@@ -243,6 +245,8 @@ export function generateMember(
     ...checkEndpoints(ir, manifest),
     // The `encore.endpoints` section and, in typed mode, what a typed Encore endpoint cannot carry (STA-2934).
     ...checkEncoreEndpoints(ir, manifest),
+    // A Workers service whose Cron Triggers fell back to the one minute tick, or whose settings disagree (ADR 0542).
+    ...checkWorkerCrons(ir, manifest),
     // The probe owner's own route on /healthz or /readyz, where gen writes the probe routes (STA-3274).
     ...checkProbePaths(ir, manifest),
     ...checkSemanticSearch(ir),
@@ -382,6 +386,8 @@ export function generateMember(
   ])
     if (encore !== undefined) files.push(encore);
   files.push(...emitEncoreEvents(ir, manifest));
+  // The Workers target beside the engine output, for a service an environment sends to Workers (ADR 0542).
+  files.push(...emitWorkerFiles(ir, manifest));
   // The BrokerMessage those topic files import, declared beside them: Encore cannot resolve it through a package's dist.
   const brokerMessage = emitEncoreBrokerMessage(ir, files);
   if (brokerMessage !== undefined) files.push(brokerMessage);

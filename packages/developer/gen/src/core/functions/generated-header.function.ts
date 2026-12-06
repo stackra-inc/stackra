@@ -38,7 +38,7 @@ export function generatedHeader(contract: {
   readonly from: string;
   readonly purpose: string;
   readonly boundary: string;
-  readonly runtime: "isomorphic" | "node";
+  readonly runtime: "isomorphic" | "node" | "worker";
 }): string {
   const lines = [
     ...wrap(" * ", `${GENERATED_NOTICE}; from ${contract.from}`),
