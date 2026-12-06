@@ -5,12 +5,12 @@ Stackra file contract:
 Purpose: the agent rules of @stackra/realtime.
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
-Governing contract: ADR 0225; ADR 0294; owner D10 2026-10-28 (stackra-223: one RetryPolicy, backoffDelay and Duration).
+Governing contract: ADR 0225; ADR 0294; ADR 0542; owner D10 2026-10-28 (stackra-223: one RetryPolicy, backoffDelay and Duration).
 -->
 
 The realtime hub, the broadcaster, the client connection and the drivers of both ports. Member at
 `packages/runtime/realtime` (`tier:lib`), in the programming model v3.1 shape (ADR 0294, 0305). Entries `.`,
-`./contracts`, `./react`, `./testing`.
+`./contracts`, `./node`, `./worker`, `./react`, `./testing`.
 
 ## Where code goes
 
@@ -20,6 +20,7 @@ The realtime hub, the broadcaster, the client connection and the drivers of both
 | The configuration                  | `src/config/realtime.config.ts`                |
 | A server or client driver          | `src/core/drivers/<name>.driver.ts`            |
 | A driver on a server library       | `src/node/drivers/<name>.driver.ts`            |
+| A Workers driver or Durable Object | `src/worker/{drivers,objects}/`                |
 | The hub, broadcaster or connection | `src/core/services/`                           |
 | A pure helper                      | `src/core/functions/`                          |
 | React code                         | `src/react/realtime/`                          |
@@ -36,7 +37,14 @@ The realtime hub, the broadcaster, the client connection and the drivers of both
 - Every delivery checks the permission and the channel ids (`mayReceive`). Deny by default.
 - A live query's refresh rides the same data-free message under the query's permission (`liveQueryRoutes`); its
   module comes from the event's wire name, never from a written string.
-- Subscribe tokens are one-time and short-lived; a connection closes at the token's expiry.
+- Subscribe tokens are one-time and short-lived; a connection closes at the token's expiry. Where a token's claims
+  live is the `RealtimeTokenSeal` driver's choice (`process` by default, `hmac` on Workers); never add another
+  in-memory token map on the Workers path.
+- The room protocol (room key, message check, caps, close codes) lives in pure `src/core` functions shared by
+  `RealtimeRooms` and `RealtimeRoomObject`; change it there, and keep the parity table
+  (`src/worker/objects/__tests__/realtime-room-parity.test.ts`) green.
+- `./worker` reads bindings only through `workerBinding` by the configured name, imports no Cloudflare type package,
+  and uses no `node:` module outside the `nodejs_compat` set (ADR 0542 decision 5).
 - `./contracts` imports no other entry; `src/*/index.ts` are stand-in barrels until gen writes them (STA-339).
 - Anything that imports `iovalkey` (or another server library) goes in `src/node/`; `.` stays web-standard.
 - Rooms take their grant from the server's checks, never from the client; the sender of every relayed frame is the

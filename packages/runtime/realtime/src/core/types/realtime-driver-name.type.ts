@@ -10,7 +10,7 @@
  */
 
 /** The drivers of `RealtimeDriver`. */
-export type RealtimeDriverName = "sse" | "websocket" | "memory";
+export type RealtimeDriverName = "sse" | "websocket" | "memory" | "durable_object";
 
 declare module "@stackra/container" {
   interface DriverRegistry {
