@@ -81,11 +81,13 @@
                 "from": "@stackra/cache/contracts"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         },
         "memory": {
           "class": "MemoryEdgeNonceStoreDriver",
-          "from": "@stackra/app/server"
+          "from": "@stackra/app/server",
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:app.edge.nonces",
@@ -110,11 +112,13 @@
                 "from": "@stackra/app/server"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         },
         "memory": {
           "class": "MemoryEdgeSigningKeysDriver",
-          "from": "@stackra/app/server"
+          "from": "@stackra/app/server",
+          "runtimes": ["node", "worker"]
         },
         "secrets": {
           "class": "SecretsEdgeSigningKeysDriver",
@@ -132,7 +136,8 @@
                 "from": "@stackra/app/server"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:app.edge.keys",
@@ -149,7 +154,8 @@
       "classes": {
         "memory": {
           "class": "MemoryJsonWebKeysDriver",
-          "from": "@stackra/app/server"
+          "from": "@stackra/app/server",
+          "runtimes": ["node", "worker"]
         },
         "oidc": {
           "class": "OidcJsonWebKeysDriver",
@@ -161,7 +167,8 @@
                 "from": "@stackra/app/server"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/app"
@@ -187,7 +194,8 @@
                 "from": "@stackra/clients"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "from": "@stackra/app"

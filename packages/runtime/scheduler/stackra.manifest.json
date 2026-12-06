@@ -42,6 +42,20 @@
       "category": "precondition_failed",
       "module": "scheduler",
       "class": "ScheduleRowIsolationMissingError"
+    },
+    {
+      "code": "cron_trigger_task_missing",
+      "kind": "internal",
+      "category": "internal",
+      "module": "scheduler",
+      "class": "CronTriggerTaskMissingError"
+    },
+    {
+      "code": "cron_trigger_unplanned",
+      "kind": "internal",
+      "category": "internal",
+      "module": "scheduler",
+      "class": "CronTriggerUnplannedError"
     }
   ],
   "models": [],

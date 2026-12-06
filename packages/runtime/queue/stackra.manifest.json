@@ -44,6 +44,13 @@
       "class": "JobRowIsolationMissingError"
     },
     {
+      "code": "job_settled",
+      "kind": "conflict",
+      "category": "conflict",
+      "module": "queue",
+      "class": "JobSettledError"
+    },
+    {
       "code": "job_timed_out",
       "kind": "unavailable",
       "category": "unavailable",
@@ -70,7 +77,7 @@
     {
       "port": "BrokerPublisher",
       "key": "queue.BrokerPublisher",
-      "candidates": ["memory", "topic", "valkey"],
+      "candidates": ["memory", "topic", "valkey", "cloudflare_queues"],
       "classes": {
         "memory": {
           "class": "MemoryBrokerPublisherDriver",
@@ -91,6 +98,18 @@
               }
             }
           ]
+        },
+        "cloudflare_queues": {
+          "class": "CloudflareQueuesBrokerPublisherDriver",
+          "from": "@stackra/queue/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "BrokerConfig",
+                "from": "@stackra/queue"
+              }
+            }
+          ]
         }
       },
       "selectedBy": "config:queue.broker.driver",
@@ -102,7 +121,7 @@
     {
       "port": "QueueDriver",
       "key": "queue.QueueDriver",
-      "candidates": ["memory", "broker", "postgres"],
+      "candidates": ["memory", "broker", "postgres", "cloudflare_queues"],
       "classes": {
         "memory": {
           "class": "MemoryQueueDriver",
@@ -134,6 +153,36 @@
               "class": {
                 "name": "Database",
                 "from": "@stackra/database"
+              }
+            }
+          ]
+        },
+        "cloudflare_queues": {
+          "class": "CloudflareQueuesQueueDriver",
+          "from": "@stackra/queue/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "BrokerPublisher",
+                "from": "@stackra/queue/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "Database",
+                "from": "@stackra/database"
+              }
+            },
+            {
+              "class": {
+                "name": "Clock",
+                "from": "@stackra/contracts"
+              }
+            },
+            {
+              "class": {
+                "name": "QueueConfig",
+                "from": "@stackra/queue"
               }
             }
           ]
