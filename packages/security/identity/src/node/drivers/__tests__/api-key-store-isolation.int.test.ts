@@ -2,11 +2,13 @@
  * Stackra file contract:
  * Purpose: the tenant isolation test of the API key store (ADR 0541 decisions 6 and 7.4), on real Postgres through
  *          `CallIsolationDriver` and as the service role, which has no `BYPASSRLS`: tenant B never lists or reads tenant
- *          A's keys; B's revoke of A's key changes nothing; a row written for another tenant is refused by the policy;
+ *          A's keys; B's revoke of A's key changes nothing, nor does B's raw update or delete of it; a row written for
+ *          another tenant is refused by the policy;
  *          the driver refuses a record of another tenant before any write; a session with no tenant reads no tenant's
  *          key (only the platform's), and a tenant never reads a platform key; the gateway finds a key by its hash
  *          before a tenant is known, through the system function, and reads it in the key's own tenant; a use moves
- *          `last_used_at` forward only; the table refuses a key's text where the hash belongs.
+ *          `last_used_at` forward only, and a failed use record leaves the caller's transaction usable; the table
+ *          refuses a key's text where the hash belongs.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers. The container's user is a superuser, which row
  *           security never restricts, so each call starts with `set local role` to the role of
  *           `tenantIsolationOptions()`, created here with the rights an app session has. The migration runs as the
@@ -148,6 +150,30 @@ describe("API key store isolation on Postgres", { timeout: 60_000 }, () => {
     await expect(within(a, () => keys().revoke(record.id, new Date()))).resolves.toBe(true);
   });
 
+  it("lets B change or delete none of A's keys, by the policy alone", async () => {
+    const [a, b] = [fakeTenantId(), fakeTenantId()];
+    const { record } = await issued(a);
+    await within(a, () => keys().add(record));
+    expect(
+      await within(b, () =>
+        run(
+          `update "identity"."api_keys" set scopes = '["*"]'::jsonb, revoked_at = null where id = ? returning id`,
+          [record.id],
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      await within(b, () =>
+        run('delete from "identity"."api_keys" where id = ? returning id', [record.id]),
+      ),
+    ).toEqual([]);
+    expect(
+      await within(a, () =>
+        run('select scopes from "identity"."api_keys" where id = ?', [record.id]),
+      ),
+    ).toEqual([{ scopes: ["orders.read"] }]);
+  });
+
   it("refuses a row written for another tenant, by the policy", async () => {
     const [a, b] = [fakeTenantId(), fakeTenantId()];
     const { record } = await issued(a);
@@ -225,6 +251,19 @@ describe("API key store isolation on Postgres", { timeout: 60_000 }, () => {
     await unscoped(() => keys().recordUse(record.id, new Date("2026-12-06T09:00:00.000Z")));
     const found = await unscoped(() => keys().findByHash(record.hash));
     expect(found?.lastUsedAt).toEqual(later);
+  });
+
+  it("leaves the caller's transaction usable when a use record fails", async () => {
+    const a = fakeTenantId();
+    const { record } = await issued(a);
+    await within(a, () => keys().add(record));
+    const after = await unscoped(async () => {
+      // a read-only transaction refuses the recorder's UPDATE: only the recorder's savepoint rolls back
+      await run("set transaction read only");
+      await expect(keys().recordUse(record.id, new Date())).rejects.toThrow(/read-only/);
+      return run("select 1 as ok");
+    });
+    expect(after).toEqual([{ ok: 1 }]);
   });
 
   it("refuses a key's text where the hash belongs", async () => {
