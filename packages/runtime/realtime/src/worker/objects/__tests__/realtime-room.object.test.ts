@@ -23,7 +23,7 @@ import { FakeState } from "#worker/__tests__/fixtures/fake-room-objects.fixture"
 import { type FakeSocket, socketOf } from "#worker/__tests__/fixtures/fake-socket-pair.fixture";
 import { ROOM_OBJECT_PROTOCOL as P } from "#worker/constants/room-object-protocol.constant";
 import { RealtimeRoomObject } from "#worker/objects/realtime-room.object";
-import type { RoomCaps } from "#worker/types/room-admission.type";
+import type { RoomCaps } from "#worker/types/room-caps.type";
 
 vi.mock("#worker/functions/open-socket-pair.function", async () => ({
   openSocketPair: (await import("#worker/__tests__/fixtures/fake-socket-pair.fixture"))
