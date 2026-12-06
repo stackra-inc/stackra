@@ -1103,3 +1103,74 @@ const order = await OrderFactory.new().paid().has(OrderLineFactory.new().count(2
 Faker, Testcontainers (`@testcontainers/postgresql` and `testcontainers`, which builds the test image), PGlite
 (`@electric-sql/pglite`, `@electric-sql/pglite-pgvector`) and `@mikro-orm/pglite` are optional peers of `./testing`; a
 server never loads them.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/database/worker` is the only database of the Workers target. `HyperdriveDatabaseDriver`
+(`database.driver: hyperdrive`) runs MikroORM with `pg` over the Hyperdrive binding named by
+`database.hyperdrive.binding` (`HYPERDRIVE` by default). The engine target keeps `postgres`, unchanged.
+
+```yaml
+# runway.yaml, an environment that sends services to cloudflare-workers
+config:
+  database:
+    driver: hyperdrive
+    hyperdrive: { binding: HYPERDRIVE, connections: 4 }
+```
+
+How it runs:
+
+- **Once per isolate, no socket.** The generated Workers boot calls `HyperdriveDatabaseDriver.connect(...)`. It reads
+  the binding (a missing one fails the boot with a `TypeError` naming it), builds the ORM's configuration and metadata
+  from the registered `EntitySchema`s in memory (no file access), and becomes `Database.current()`.
+- **One set of connections per invocation.** The entry runs every fetch, queue and scheduled invocation, and every
+  `waitUntil` task that queries, inside `hyperdriveInvocation`. It opens at most `database.hyperdrive.connections`
+  connections (default 4; Workers allow six per invocation, fetches included) from the binding's connection string, and
+  closes them when the work ends. A `waitUntil` task wrapped as `ctx.waitUntil(hyperdriveInvocation(task))` while the
+  work runs keeps those connections open until the task ends, after the answer is sent. Concurrent invocations in one
+  isolate never share a connection. A query outside an invocation, or one left running after its invocation closed its
+  connections, fails with an error that says so.
+- **Isolation is transaction-local.** `withScope` sets `app.scope_id`, `app.scope_path` and `app.scope_paths` with
+  `set_config(..., true)`, exactly as `postgres` does. `database.timeouts` (statement, lock, idle in transaction) are
+  set with `set_config(..., true)` when each top-level transaction starts. A caller's own `timeout` or `lockTimeout` is
+  a `set local` after them. Nothing is set per session, so a pooled connection never carries one tenant's settings
+  into another tenant's transaction, and an unscoped read sees no row. A statement outside any transaction (autocommit)
+  runs with the database role's own defaults, so give the runtime role its timeouts with
+  `alter role ... set statement_timeout = ...`.
+- **Query caching must be off.** Hyperdrive caches read-only query results by the query's text and parameters, and
+  row-level security decides the rows from `app.scope_id`, which is not part of that text. With caching on, one
+  tenant's cached rows could answer another tenant's identical query. Every Hyperdrive configuration a Stackra
+  service binds is created with caching disabled (`wrangler hyperdrive create ... --caching-disabled`, which Runway
+  does when it provisions it).
+- **No session state.** There is no session advisory lock, no `LISTEN` and no SQL `PREPARE` on this path. The `requiresNew`
+  stores (idempotency, rate limits, the access log) open their own connection inside the invocation, admitted by the same
+  connection gate as `postgres`.
+- **Worker-safe node drivers.** The idempotency and rate-limit stores, the health indicator, the query budget, the
+  replica reads, the unit of work, the query observer, the primary connection resolver and the hold registry are marked
+  `runtimes: ["node", "worker"]`. Gen keeps them in a Workers wiring; every other `./node` driver stays Node-only.
+
+### Migrations run over a direct connection, never through Hyperdrive
+
+The migration session holds a session-level advisory lock and session `SET`s, which a transaction pool does not keep.
+Runway runs `stackra db migrate` and seeds from CI over `DATABASE_DIRECT_URL` before a Worker version ships.
+`openMigrationSession`, `openSeedSession` and `migrate` call `assertDirectConnection` first. It refuses, with a
+`RangeError` that names the host and never the password:
+
+- a host that is, or sits under, one of `database.hyperdrive.pooledHosts` (`.hyperdrive.local` by default);
+- a connection string with a pooler option (`pgbouncer=true`, `pool_mode`, `pooler`).
+
+A direct URL is unaffected.
+
+### Conformance
+
+`runDatabaseConformance` (`./testing`) is the shared suite every `Database` driver passes:
+
+- `database.commit` and `database.savepoint`: what commits and what rolls back.
+- `database.scope-fail-closed` and `database.scope-apart`: row-level isolation.
+- `database.settings-no-leak`: nothing set in one transaction is visible to the next on a pooled connection.
+- `database.timeouts`: a statement over its timeout is cancelled, and the timeout ends with its transaction.
+
+Run `databaseConformanceSql(role)` once as the owner, then pass the NOBYPASSRLS role in `{ role }`. For the Workers
+driver, also pass `{ around: hyperdriveInvocation }`. `postgres` runs the suite in the integration tier. `hyperdrive`
+runs it behind pgbouncer in transaction-pool mode when `STACKRA_WORKER_TEST_DIRECT_URL` and
+`STACKRA_WORKER_TEST_PGBOUNCER_URL` are set.
