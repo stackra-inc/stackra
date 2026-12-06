@@ -2,10 +2,11 @@
  * Stackra file contract:
  * Purpose: unit tests of `memberNaming`: the framework and OS names with no product, the product key from the root
  *          runway, `--scope` as a product key or an npm scope, `catalog:stackra` when the workspace has that
- *          catalog, and the app's own `stackra.scope` before the product key (A15).
+ *          catalog, and the app's own `stackra.scope` before the product key (A15), and without it the root package's
+ *          own scope unless first-party (STA-2890).
  * Boundary: test only; writes a throwaway workspace in the OS temp directory.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0349 (decision 2); STA-1210; STA-2877 plan item A15.
+ * Governing contract: ADR 0022 (test placement); ADR 0349 (decision 2); STA-1210; STA-2877 plan item A15; STA-2890.
  */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,6 +67,36 @@ describe("memberNaming", () => {
     // A scope that is not @kebab is ignored, and the product key names the member as before.
     writeFileSync(join(root, "package.json"), '{"name":"zylo-k9","stackra":{"scope":"Zylo"}}');
     expect(memberNaming(root, "service", "x").packageName).toBe("@figentra/zylok9-service-x");
+  });
+
+  it("falls back to the root package's own scope without stackra.scope, never a first-party one (STA-2890)", () => {
+    // An app `stackra create` made before it wrote `stackra.scope`: its runway still has a product key.
+    writeFileSync(join(root, "runway.yaml"), "version: 3\nproduct:\n  key: velora\n");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ name: "@acme/platform" }));
+    expect(memberNaming(root, "service", "orders").packageName).toBe("@acme/service-orders");
+    expect(memberNaming(root, "package", "kit").packageName).toBe("@acme/kit");
+    // stackra.scope wins over the name, and --scope over both.
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ name: "@acme/platform", stackra: { scope: "@acme-co" } }),
+    );
+    expect(memberNaming(root, "service", "orders").packageName).toBe("@acme-co/service-orders");
+    expect(memberNaming(root, "service", "orders", "commerce").packageName).toBe(
+      "@figentra/commerce-service-orders",
+    );
+    // A first-party or unscoped root package is a Figentra repository: the product key names the member.
+    for (const name of ["@figentra/velora", "@stackra/velora", "@stackra-pro/velora", "velora"]) {
+      writeFileSync(join(root, "package.json"), JSON.stringify({ name }));
+      expect(memberNaming(root, "service", "salon").packageName).toBe(
+        "@figentra/velora-service-salon",
+      );
+    }
+    // An ignored stackra.scope leaves the name's scope to answer, never a refusal.
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ name: "@acme/platform", stackra: { scope: "Acme" } }),
+    );
+    expect(memberNaming(root, "service", "orders").packageName).toBe("@acme/service-orders");
   });
 
   it("lets --scope win", () => {
