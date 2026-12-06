@@ -17,7 +17,7 @@
  *          controllers stay raw. A typed endpoint answers `<Output>Answer` (`NoContentAnswer` for no output), its
  *          output with a `cacheControl: Header<"Cache-Control">` field that `answerTyped` sets, so every answer carries
  *          ADR 0325 rule 22's `Cache-Control` (`private, no-store` for an authenticated one) as a real header. The endpoint is named by the camel-cased key and its version (`shop.order.cancel@1` is
- *          `shopOrderCancelV1`), a controller by its class name. A hosted package's actions, queries and controllers get
+ *          `shopOrderCancelV1`), a controller by its class name (`encoreEndpointName`, which the wiring suite shares). A hosted package's actions, queries and controllers get
  *          the same adapters, imported from the entry its manifest's `services` names, when the host imports its root
  *          module (the manifest names the module's file), as the wiring binds them (`encoreAdapterTargets`). An action
  *          or query endpoint names its class to the helper as `action`, so `serveGuardedCall` knows whether a forwarded
@@ -53,11 +53,11 @@
  *                     2026-12-05: the probe routes, STA-3274); registry gap R-27 (owner decision 23: the health routes).
  */
 import type { StackraManifest } from "@stackra/contracts";
-import { camelCase } from "@stackra/support";
 
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { PROBE_PATHS } from "#core/constants/probe-paths.constant";
 import { encoreAdapterTargets } from "#core/functions/encore-adapter-targets.function";
+import { encoreEndpointName } from "#core/functions/encore-endpoint-name.function";
 import { encoreSchemasOf } from "#core/functions/encore-schemas-of.function";
 import { encoreSetupImports } from "#core/functions/encore-setup-imports.function";
 import { encoreServiceFolder } from "#core/functions/encore-service-folder.function";
@@ -169,7 +169,7 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
   for (const target of targets.actions) {
     const { entry, key, method, path } = target;
     const type = ref({ name: target.className, from: target.importPath }, false);
-    const name = camelCase(key.replace("@", "_v"));
+    const name = encoreEndpointName({ key });
     const anonymous = entry["anonymous"] === true;
     if (wire !== undefined) {
       const inputKey = schemaKeyOf(entry["input"]);
@@ -230,7 +230,7 @@ export function emitEncoreApi(ir: MemberIR, manifest: StackraManifest): Generate
     const route = path.endsWith("/*") ? `${path}rest` : path;
     body.push(
       `/** ${path}: ${controller.name}, a raw controller, behind the same guards. */`,
-      `export const ${camelCase(controller.name)} = api.raw(`,
+      `export const ${encoreEndpointName({ controller: controller.name })} = api.raw(`,
       `  { method: "*", path: ${JSON.stringify(route)}, expose: true, auth: false },`,
       "  (req, resp) =>",
       "    answerCall(req, resp, {",
