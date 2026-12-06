@@ -16,14 +16,19 @@
  *          pinned engine first and runs it, and refuses an app pinned to another engine version before anything starts
  *          (V6, R16, loop 1 step 8). A service's dev run passes the runtime's output through its banner filter, and
  *          `--verbose` or `STACKRA_VERBOSE=1` starts it unfiltered; a root `dev --verbose` hands `STACKRA_VERBOSE=1`
- *          to turbo; the usage shows the flag without a value (A48).
+ *          to turbo; the usage shows the flag without a value (A48). `--tier wiring` (STA-2838) delivers the pinned
+ *          engine and starts its test run with the tier in `STACKRA_TEST_TIER`, and the `stackra test` that run starts
+ *          reads it there and runs the generated suite without generating again; the variable is refused outside the
+ *          test run and in a run that would start a second one, a test run that exits 0 without the suite having
+ *          started fails, the outer run has `encore.app` local-only with gen's file back afterwards, and the root fans
+ *          out to `turbo run test:wiring`.
  * Boundary: test only; `runGen`, `runProcess`, `deliverEngine` and `engineRun` are replaced by fakes, so nothing is
  *           generated, downloaded or started.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decision 5); the task vocabulary rule; STA-2664 (item 6); STA-2795;
  *                     plan item A48 (2026-12-04 amendment, step C).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -69,6 +74,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -83,6 +89,24 @@ const context = (values: CliContext["values"] = {}): CliContext => ({
 
 const pkg = () =>
   writeFileSync(join(root, "stackra.config.ts"), "export default definePackage({});\n");
+
+/** A service gen wrote the wiring tier for, with the variables of the engine's test run cleared. */
+const wiringService = () => {
+  writeFileSync(join(root, "stackra.config.ts"), "export default defineService({});\n");
+  mkdirSync(join(root, ".stackra"));
+  writeFileSync(join(root, ".stackra", "vitest.wiring.config.ts"), "");
+  for (const name of [
+    "STACKRA_TEST_TIER",
+    "ENCORE_RUNTIME_CONFIG",
+    "ENCORE_RUNTIME_CONFIG_PATH",
+    "ENCORE_APP_META",
+    "ENCORE_APP_META_PATH",
+  ])
+    vi.stubEnv(name, "");
+};
+
+/** The marker the inner wiring run writes. */
+const marker = () => join(root, ".stackra", "encore-wiring.ran");
 
 /** Installs a stand-in `tool` in the workspace root's `node_modules/.bin`, where a root task looks for it (M4). */
 const rootBin = (tool: string) => {
@@ -364,6 +388,100 @@ describe("toolCommand", () => {
     );
   });
 
+  it("delivers the engine and starts its test run for a service's wiring tier, and runs the suite inside without generating (STA-2838)", async () => {
+    wiringService();
+    vi.mocked(deliverEngine).mockClear();
+    // The engine's test run runs the inner `stackra test`, which marks the suite as started.
+    spawn.mockImplementation(async () => {
+      writeFileSync(marker(), "");
+      return 0;
+    });
+    expect(await toolCommand("test", "Test").run(context({ tier: "wiring" }))).toBe(0);
+    expect(gen).toHaveBeenCalledTimes(1);
+    expect(deliverEngine).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenLastCalledWith(
+      {
+        command: ENGINE,
+        args: ["test"],
+        cwd: root,
+        env: { DISABLE_ENCORE_TELEMETRY: "1", STACKRA_TEST_TIER: "wiring" },
+      },
+      expect.anything(),
+    );
+    // What the test run starts: the member's `test` script, with the tier and the runtime configuration.
+    vi.stubEnv("STACKRA_TEST_TIER", "wiring");
+    vi.stubEnv("ENCORE_RUNTIME_CONFIG", "from-the-engine");
+    rmSync(marker());
+    spawn.mockReset().mockResolvedValue(0);
+    expect(await toolCommand("test", "Test").run(context())).toBe(0);
+    expect(gen).toHaveBeenCalledTimes(1);
+    expect(deliverEngine).toHaveBeenCalledTimes(1);
+    expect(existsSync(marker())).toBe(true);
+    expect(spawn).toHaveBeenLastCalledWith(
+      {
+        command: "vitest",
+        args: ["run", "--config", ".stackra/vitest.wiring.config.ts"],
+        cwd: root,
+      },
+      expect.anything(),
+    );
+    // The tier on the command line wins over the variable.
+    await toolCommand("test", "Test").run(context({ tier: "unit" }));
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: "vitest", args: ["run"], cwd: root },
+      expect.anything(),
+    );
+  });
+
+  it("refuses a tier from STACKRA_TEST_TIER outside the engine's test run, so it never starts another one (STA-2838)", async () => {
+    wiringService();
+    vi.stubEnv("STACKRA_TEST_TIER", "wiring");
+    await expect(toolCommand("test", "Test").run(context())).rejects.toThrow(
+      "STACKRA_TEST_TIER=wiring is set, but this is not the test command of the engine's test run",
+    );
+    expect(spawn).not.toHaveBeenCalled();
+    expect(gen).not.toHaveBeenCalled();
+    // A run that carries the variable never starts a second test run, even when --tier names the tier.
+    await expect(toolCommand("test", "Test").run(context({ tier: "wiring" }))).rejects.toThrow(
+      "STACKRA_TEST_TIER is already set",
+    );
+    expect(spawn).not.toHaveBeenCalled();
+    expect(gen).not.toHaveBeenCalled();
+  });
+
+  it("runs the outer test run local-only, then puts gen's encore.app back (STA-2838)", async () => {
+    wiringService();
+    const generated = `${JSON.stringify({ id: "acme-platform", lang: "typescript" }, null, 2)}\n`;
+    writeFileSync(join(root, "encore.app"), generated);
+    let during: unknown;
+    spawn.mockImplementation(async () => {
+      during = JSON.parse(readFileSync(join(root, "encore.app"), "utf8"));
+      writeFileSync(marker(), "");
+      return 0;
+    });
+    expect(await toolCommand("test", "Test").run(context({ tier: "wiring" }))).toBe(0);
+    expect(during).toEqual({ id: "", lang: "typescript" });
+    expect(readFileSync(join(root, "encore.app"), "utf8")).toBe(generated);
+  });
+
+  it("fails a test run that exits 0 without the wiring suite having started (STA-2838)", async () => {
+    wiringService();
+    // A stale marker from an earlier run does not count: the outer run removes it first.
+    writeFileSync(marker(), "");
+    const { io, output } = captureIo();
+    expect(await toolCommand("test", "Test").run({ ...context({ tier: "wiring" }), io })).toBe(1);
+    expect(spawn).toHaveBeenCalledWith(
+      expect.objectContaining({ command: ENGINE, args: ["test"] }),
+      expect.anything(),
+    );
+    expect(output()).toContain(
+      "the engine's test run exited 0, but the wiring suite never started",
+    );
+    // The test run's own failure is passed through as it is.
+    spawn.mockResolvedValue(3);
+    expect(await toolCommand("test", "Test").run(context({ tier: "wiring" }))).toBe(3);
+  });
+
   it("fans out through turbo at the workspace root", async () => {
     writeFileSync(join(root, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n");
     rootBin("turbo");
@@ -396,6 +514,12 @@ describe("toolCommand", () => {
     await expect(
       toolCommand("test", "Test").run(context({ coverage: true, tier: "e2e" })),
     ).rejects.toThrow(CliUsageError);
+    // The wiring tier has no `TASKS` entry, so it keeps the plain fan-out (STA-2838).
+    await toolCommand("test", "Test").run(context({ tier: "wiring" }));
+    expect(spawn).toHaveBeenLastCalledWith(
+      { command: "turbo", args: ["run", "test:wiring"], cwd: root },
+      expect.anything(),
+    );
     await expect(toolCommand("dev", "Dev").run(context({ target: "ios" }))).rejects.toThrow(
       CliUsageError,
     );

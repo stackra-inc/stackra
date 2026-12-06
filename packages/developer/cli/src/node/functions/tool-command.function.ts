@@ -19,6 +19,14 @@
  *          step 8). `dev --verbose` (or `STACKRA_VERBOSE=1` in the environment) shows the tool's raw output: the output
  *          filter `resolveTool` names (the service runtime's banner, plan item A48) is dropped, and a root run hands
  *          `STACKRA_VERBOSE=1` to turbo, whose member runs read it.
+ *          `test --tier wiring` (STA-2838) delivers the pinned engine and starts its test run in a service; the engine
+ *          runs the member's `test` script, this command again, which reads the tier from `STACKRA_TEST_TIER` and,
+ *          inside the test run, runs the generated wiring suite without generating again. At the root it runs `turbo
+ *          run test:wiring`. The variable counts only inside the engine's test run (anywhere else it is refused, so a
+ *          leaked or exported value never starts another test run), a run that already carries it never starts a
+ *          second one, and a test run that exits 0 without the inner run having started the suite
+ *          (`WIRING_RAN_MARKER`) fails. The outer test run runs the app local-only (`withLocalEngineApp`), so it needs
+ *          no login to the engine vendor's cloud.
  * Boundary: starts at most one tool (two in sequence for a Mintlify docs app's `lint`); a gen refusal stops before
  *           the tool and exits 1.
  * Runtime: node
@@ -26,12 +34,14 @@
  *                     commands run `turbo run <task>`); ADR 0182 (test tiers); amendment 2026-12-04 item A45; plan item
  *                     A48 (2026-12-04 amendment, step C: a way to see the raw output).
  */
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { DOCS_CONFIG_FILE, formatGenError } from "@stackra/gen";
 import { watchDocsSite } from "@stackra/gen/node";
 
+import { TEST_TIER_VARIABLE } from "#node/constants/test-tier-variable.constant";
+import { WIRING_RAN_MARKER } from "#node/constants/wiring-ran-marker.constant";
 import { devInfraEnv } from "#node/dev-infra/functions/dev-infra-env.function";
 import { devIssuerEnv } from "#node/dev-issuer/functions/dev-issuer-env.function";
 import { devSecretEnv } from "#node/dev-secrets/functions/dev-secret-env.function";
@@ -42,12 +52,16 @@ import { CliUsageError } from "#node/errors/cli-usage.error";
 import { resolveTask } from "#node/front-door/functions/resolve-task.function";
 import { runTask } from "#node/front-door/functions/run-task.function";
 import { checkDocsLinks } from "#node/functions/check-docs-links.function";
+import { insideEngineTest } from "#node/functions/inside-engine-test.function";
+import { withLocalEngineApp } from "#node/functions/local-engine-app.function";
 import { readMember } from "#node/functions/read-member.function";
 import { resolveTool } from "#node/functions/resolve-tool.function";
 import { runGen } from "#node/functions/run-gen.function";
 import { runProcess } from "#node/functions/run-process.function";
 import { workspaceRoot } from "#node/functions/workspace-root.function";
 import type { CliCommand } from "#node/types/cli-command.type";
+import type { CliIo } from "#node/types/cli-io.type";
+import type { ToolRun } from "#node/types/tool-run.type";
 import type { ToolTask } from "#node/types/tool-task.type";
 
 /** The member-root config names tsdown finds itself. */
@@ -80,6 +94,35 @@ function hasTsdownConfig(cwd: string): boolean {
 }
 
 /**
+ * Runs the wiring tier's tool: from inside the engine's test run, marks the suite as started and runs it; from outside,
+ * starts the test run once and fails an exit 0 after which the inner run never marked the suite as started.
+ */
+async function runWiring(
+  tool: ToolRun,
+  cwd: string,
+  engineTest: boolean,
+  io: CliIo,
+): Promise<number> {
+  const marker = join(cwd, WIRING_RAN_MARKER);
+  if (engineTest) {
+    mkdirSync(dirname(marker), { recursive: true });
+    writeFileSync(marker, `${new Date().toISOString()}\n`);
+    return runProcess(tool, io);
+  }
+  rmSync(marker, { force: true });
+  // Local-only: the suite needs nothing from the vendor's cloud, and a linked id stops a machine not logged in there.
+  const code = await withLocalEngineApp(cwd, () => runProcess(tool, io));
+  if (code !== 0) return code;
+  if (!existsSync(marker)) {
+    io.err(
+      `the engine's test run exited 0, but the wiring suite never started: the member's \`test\` script did not run \`stackra test\` with ${TEST_TIER_VARIABLE} inside it\n`,
+    );
+    return 1;
+  }
+  return 0;
+}
+
+/**
  * The command that runs `task`.
  *
  * @param task - the command name, also the Turborepo task.
@@ -100,7 +143,26 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
     options,
     async run({ cwd, values, rest, io }) {
       const target = typeof values["target"] === "string" ? values["target"] : undefined;
-      const tier = typeof values["tier"] === "string" ? values["tier"] : undefined;
+      // The engine's test run starts the member's `test` script with no argument, so the wiring tier reaches it by
+      // variable. Outside that run the variable would start another test run with the same variable, without end, so
+      // it is refused rather than obeyed.
+      const flagTier = typeof values["tier"] === "string" ? values["tier"] : undefined;
+      const variable = task === "test" ? process.env[TEST_TIER_VARIABLE] : undefined;
+      const envTier = variable === undefined || variable === "" ? undefined : variable;
+      const insideEngine = insideEngineTest(process.env);
+      if (flagTier === undefined && envTier !== undefined && !insideEngine) {
+        throw new CliUsageError(
+          `${TEST_TIER_VARIABLE}=${envTier} is set, but this is not the test command of the engine's test run: unset it, or pass --tier`,
+        );
+      }
+      const tier = flagTier ?? envTier;
+      const engineTest = task === "test" && tier === "wiring" && insideEngine;
+      // A run that already carries the variable was started by another wiring run: never a second test run.
+      if (task === "test" && tier === "wiring" && !engineTest && envTier !== undefined) {
+        throw new CliUsageError(
+          `${TEST_TIER_VARIABLE} is already set: this run was started by \`stackra test --tier wiring\`, which starts the engine's test run once`,
+        );
+      }
       // The flag in this run, or the variable a root run (or the developer) set for every member run.
       const verbose =
         values["verbose"] === true || ["1", "true"].includes(process.env[VERBOSE_VARIABLE] ?? "");
@@ -109,8 +171,14 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       if (existsSync(join(cwd, "pnpm-workspace.yaml"))) {
         if (target !== undefined)
           throw new CliUsageError("--target picks one app's target; run it in the app");
-        if (tier !== undefined && tier !== "unit" && tier !== "contract" && tier !== "e2e") {
-          throw new CliUsageError(`unknown tier: ${tier} (expected unit, contract or e2e)`);
+        if (
+          tier !== undefined &&
+          tier !== "unit" &&
+          tier !== "contract" &&
+          tier !== "e2e" &&
+          tier !== "wiring"
+        ) {
+          throw new CliUsageError(`unknown tier: ${tier} (expected unit, contract, e2e or wiring)`);
         }
         if (coverage && tier !== undefined && tier !== "unit") {
           throw new CliUsageError(`--coverage measures the unit tier, not ${tier}`);
@@ -136,7 +204,11 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
       }
 
       const docs = existsSync(join(cwd, DOCS_CONFIG_FILE));
-      if (docs || (task !== "lint" && existsSync(join(cwd, "stackra.config.ts")))) {
+      // Inside the engine's test run the outer run has generated already, and the engine compiled what it wrote.
+      if (
+        !engineTest &&
+        (docs || (task !== "lint" && existsSync(join(cwd, "stackra.config.ts"))))
+      ) {
         if (!(await runGen(cwd, { base: cwd }, io))) return 1;
       }
       const member = readMember(cwd);
@@ -148,17 +220,20 @@ export function toolCommand(task: ToolTask, summary: string): CliCommand {
         io.out(`nothing to build in ${cwd}: the service runtime builds a service at deploy\n`);
         return 0;
       }
-      // A service's dev run uses the pinned engine: refuse an app pinned to another version before anything starts,
-      // then deliver it (a verified download on first use, the cache afterwards) so `resolveTool` finds it (V6, R16).
-      if (task === "dev" && member.layout === "service") {
+      // A service's dev run and its outer wiring run use the pinned engine: refuse an app pinned to another version
+      // before anything starts, then deliver it (a verified download on first use, the cache afterwards) so
+      // `resolveTool` finds it (V6, R16).
+      const outerWiring = task === "test" && tier === "wiring" && !engineTest;
+      if ((task === "dev" || outerWiring) && member.layout === "service") {
         const deprecation = checkAppEnginePin(workspaceRoot(cwd), undefined, cwd);
         if (deprecation !== undefined) io.err(`${deprecation}\n`);
         await deliverEngine({ log: (line) => io.err(`${line}\n`) });
       }
-      const resolved = resolveTool(task, member, { target, tier, coverage });
+      const resolved = resolveTool(task, member, { target, tier, coverage, engineTest });
       // Verbose: the tool's own output, untouched (the service runtime's banner included).
       const { filter, ...unfiltered } = resolved;
       const tool = verbose || filter === undefined ? unfiltered : resolved;
+      if (task === "test" && tier === "wiring") return runWiring(tool, cwd, engineTest, io);
       if (docs && task === "lint") {
         const code = await runProcess(tool, io);
         if (code !== 0) return code;
