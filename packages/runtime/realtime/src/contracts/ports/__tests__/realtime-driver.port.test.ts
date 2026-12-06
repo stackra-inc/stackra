@@ -36,7 +36,9 @@ describe("RealtimeDriver", () => {
 
   it("narrows DriverName to this port's drivers", () => {
     expectTypeOf<DriverName<RealtimeDriver>>().toEqualTypeOf<RealtimeDriverName>();
-    expectTypeOf<RealtimeDriverName>().toEqualTypeOf<"sse" | "websocket" | "memory">();
+    expectTypeOf<RealtimeDriverName>().toEqualTypeOf<
+      "sse" | "websocket" | "memory" | "durable_object"
+    >();
     const name: DriverName<RealtimeDriver> = "sse";
     // @ts-expect-error -- not a driver of this port
     const other: DriverName<RealtimeDriver> = "pusher";

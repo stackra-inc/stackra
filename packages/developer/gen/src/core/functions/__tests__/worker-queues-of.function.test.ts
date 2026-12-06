@@ -25,6 +25,7 @@ import { workerQueueBindingOf } from "#core/functions/worker-queue-binding-of.fu
 import { workerQueuesOf } from "#core/functions/worker-queues-of.function";
 import type { DeclaredClass } from "#core/types/declared-class.type";
 import type { MemberIR } from "#core/types/member-ir.type";
+import type { WorkerTargetIR } from "#core/types/worker-target-ir.type";
 
 /** The shared binding fixture's rows: topic, settings and the expected binding. */
 const CASES = readFileSync(
@@ -51,6 +52,7 @@ const CASES = readFileSync(
 const RELAY: DeclaredClass = {
   kind: "listener",
   name: "FanOutListener",
+  module: "orders",
   file: "src/modules/orders/listeners/fan-out.listener.ts",
   importPath: "#modules/orders/listeners/fan-out.listener",
   options: {},
@@ -64,7 +66,7 @@ const RELAY: DeclaredClass = {
 };
 
 /** The Workers target of a service sent to Workers in `environments`. */
-function workersOf(environments: readonly string[]): MemberIR["workers"] {
+function workersOf(environments: readonly string[]): WorkerTargetIR {
   return {
     environments,
     cronMode: "tick",
