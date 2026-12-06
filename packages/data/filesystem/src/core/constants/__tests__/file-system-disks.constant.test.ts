@@ -18,9 +18,11 @@ import { GcsFileSystemDriver } from "#node/drivers/gcs-file-system.driver";
 import { EncoreBucketFileSystemDriver } from "#node/drivers/encore-bucket-file-system.driver";
 import { LocalFileSystemDriver } from "#node/drivers/local-file-system.driver";
 import { S3FileSystemDriver } from "#node/drivers/s3-file-system.driver";
+import { R2FileSystemDriver } from "#worker/drivers/r2-file-system.driver";
 
 vi.mock("electron", () => ({ app: { getPath: () => "/tmp/stackra-user-data" } }));
 vi.mock("expo-file-system", () => ({ Directory: class {}, File: class {}, Paths: {} }));
+vi.mock("#worker/functions/worker-binding.function", () => ({ workerBinding: () => undefined }));
 
 /** `MemoryFileSystemDriver` to `memory`: the class name less the port and kind, in snake_case. */
 function driverName(type: { readonly name: string }): string {
@@ -40,6 +42,7 @@ describe("FILE_SYSTEM_DISKS", () => {
       EncoreBucketFileSystemDriver,
       ElectronFileSystemDriver,
       ExpoFileSystemDriver,
+      R2FileSystemDriver,
     ];
     expect([...FILE_SYSTEM_DISKS]).toEqual(drivers.map(driverName));
   });
