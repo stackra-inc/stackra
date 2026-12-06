@@ -48,6 +48,10 @@
  *           writes `.stackra/migration-safety.json`, the ADR 0159 class of each migration (`classifyMigrations`,
  *           STA-2866), for every service, with no rows when it has no migration, so a missing file always means gen
  *           has not run; and it refuses a banned statement outside a released migration (`migration_banned`).
+ *           With `adoptExistingMigrations` (`stackra gen --adopt-existing-migrations`, STA-2877) a service whose
+ *           committed manifest has no lock yet, a 0.33 app on its first 0.34 run, locks its own migrations as they
+ *           are, once, as applied (`compileMigrations` `adoptExisting`); with a lock the option changes nothing, so a
+ *           later round of the same `stackra gen` and every later run treat new migrations as usual.
  *           A package or service with an `.int.test.ts` under `src/` also gets `.stackra/vitest.int.config.ts`, the
  *           unit config narrowed to the integration tier (`emitTierConfig`, STA-1819), and one with a
  *           `.contract.test.ts` gets `.stackra/vitest.contract.config.ts`, narrowed to the contract tier (STA-2837).
@@ -62,7 +66,8 @@
  *                     allowed at the manifest level); ADR 0091 (decision 2, and the amendment of 2026-11-30: a member of
  *                     an existing Encore app) and ADR 0029 (the Encore app file); ADR 0159
  *                     (the compiled migrations, and the 2026-10-23 note: the SHA-256 lock); ADR 0514 (amendment of
- *                     2026-11-09: the docs member); STA-2160 (frozen migrations).
+ *                     2026-11-09: the docs member); STA-2160 (frozen migrations); STA-2877 (a 0.33 app adopts its
+ *                     applied migrations once).
  */
 import {
   closeSync,
@@ -336,7 +341,8 @@ function staleEncore(
  *
  * @param root - the member root.
  * @param options - `check` compares instead of writing; `backend` picks the TypeScript host; `pass: "manifests"`
- *                  writes the manifest alone; `loader` imports the member's resource classes (`stackra gen` passes one).
+ *                  writes the manifest alone; `loader` imports the member's resource classes (`stackra gen` passes
+ *                  one); `adoptExistingMigrations` locks a service's own migrations as applied when it has no lock yet.
  * @throws Error when package.json, tsconfig.json or a dependency manifest cannot be read.
  * @example
  * const { errors, changed } = await generate("packages/commerce/loyalty-kit", { check: true });
@@ -350,6 +356,12 @@ export async function generate(
     readonly loader?: ModuleLoader;
     /** The staged checks refuse instead of warning; default `STACKRA_GEN_STRICT=1` (STAGED_REFUSAL_CODES). */
     readonly strict?: boolean;
+    /**
+     * `stackra gen --adopt-existing-migrations` (STA-2877): a service with no migration lock yet takes its own
+     * migrations on disk as already applied, so the lock this run writes names them, a banned statement or a newer
+     * authoring rule included (marked `grandfathered`). Ignored once a lock exists and under `check`.
+     */
+    readonly adoptExistingMigrations?: boolean;
   } = {},
 ): Promise<GenerateResult> {
   const strict = options.strict ?? process.env["STACKRA_GEN_STRICT"] === "1";
@@ -469,7 +481,11 @@ export async function generate(
     (ir.layout === "service" || checked) && options.pass === undefined
       ? lock.errors.length > 0
         ? { files: [], errors: lock.errors }
-        : await compileMigrations(root, ir, { locked: lock.locked })
+        : await compileMigrations(root, ir, {
+            locked: lock.locked,
+            // A check writes nothing, so it adopts nothing: it judges the committed lock as it is (STA-2877).
+            ...(options.adoptExistingMigrations === true && !check ? { adoptExisting: true } : {}),
+          })
       : { files: [], errors: [] };
   // Every job queue but `default` is provisioned in each environment of the service's runway (STA-1727).
   const queues =

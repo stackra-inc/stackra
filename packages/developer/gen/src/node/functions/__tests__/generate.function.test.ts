@@ -16,7 +16,9 @@
  *          is reported by a check run and deleted by a write run (STA-2062); a service's migrations are locked in its
  *          manifest, a new one after them, an edit to a locked one is refused with nothing written, a manifest
  *          missing its lock is stale, a malformed lock is refused, and a package's own migrations are checked but
- *          never locked (STA-2160); and a service with no migration gets an empty `.stackra/migration-safety.json`,
+ *          never locked (STA-2160); a 0.33 service whose committed manifest has no lock is refused on an applied
+ *          backfill until `adoptExistingMigrations` locks it once, marked `grandfathered`, after which `--check` is
+ *          clean and a banned migration added later is refused despite the option (STA-2877); and a service with no migration gets an empty `.stackra/migration-safety.json`,
  *          which also replaces one left after the last migration is gone, so a missing file means gen has not run
  *          (STA-2866); and an app whose `src/` holds the `functions/` and `constants/` groups generates clean
  *          (STA-2937); a `@Deprecated` service and field land in the manifest's `deprecations` and the field's
@@ -25,7 +27,8 @@
  * Boundary: test only; writes the shop fixture under `.cache/` and runs gen on it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); ADR 0295 (decision 5); ADR 0159
- *                     (2026-10-23 note: the SHA-256 lock); STA-2160; ADR 0294 (amendment of 2026-11-30, STA-2937).
+ *                     (2026-10-23 note: the SHA-256 lock); STA-2160; ADR 0294 (amendment of 2026-11-30, STA-2937);
+ *                     STA-2877.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -573,6 +576,45 @@ const shopMigration = (number: string, stem: string, table: string): Record<stri
   ),
 });
 
+/**
+ * A fake `@stackra/database` whose `compileMigration` also takes `schema.sql`: each `create` and each raw statement
+ * is one step, so a migration can hold a statement ADR 0159 bans (STA-2877).
+ */
+const SQL_DATABASE: Readonly<Record<string, string>> = {
+  ...FAKE_DATABASE,
+  "node_modules/@stackra/database/index.d.ts": [
+    "export declare abstract class Migration {",
+    "  abstract up(schema: { create(table: string): void; sql(statement: string): void }): void",
+    "}",
+    "",
+  ].join("\n"),
+  "node_modules/@stackra/database/index.js": [
+    "export class Macro {}",
+    "export class Migration {}",
+    "export const compileMigration = (type) => {",
+    "  const steps = [];",
+    "  const step = (sql) => steps.push({ sql: [sql], transactional: true, inverse: false });",
+    "  new type().up({ create: (table) => step('create table ' + table), sql: (statement) => step(statement) });",
+    "  return { after: [], steps };",
+    "};",
+    "",
+  ].join("\n"),
+};
+
+/** The service's `shop` migration `NNNN-<stem>` that runs the raw statement `sql`, its class named after the file. */
+const sqlMigration = (number: string, stem: string, sql: string): Record<string, string> => ({
+  [`src/modules/shop/database/migrations/${number}-${stem}.migration.ts`]: [
+    'import { Migration } from "@stackra/database";',
+    "",
+    `export class ${stem.replaceAll(/(?:^|-)([a-z])/g, (_match, letter: string) => letter.toUpperCase())}Migration extends Migration {`,
+    "  up(schema: { sql(statement: string): void }): void {",
+    `    schema.sql(${JSON.stringify(sql)});`,
+    "  }",
+    "}",
+    "",
+  ].join("\n"),
+});
+
 /** The committed manifest of `root`. */
 const manifestOf = (root: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(root, "stackra.manifest.json"), "utf8")) as Record<string, unknown>;
@@ -637,6 +679,54 @@ describe("generate's migration lock (STA-2160)", () => {
     expect((await generate(root)).errors.map((error) => error.code)).toEqual([
       "migration_lock_malformed",
     ]);
+  });
+
+  /** A 0.33 app's first 0.34 run: its applied backfill blocks gen until the one-time adoption locks it (STA-2877). */
+  it("adopts a 0.33 service's applied migrations once, then holds new ones to the ban", async () => {
+    // The 0.33 app: a committed manifest with no `migrations` section, since 0.33 wrote no lock.
+    const root = exampleService(true);
+    expect((await generate(root)).errors).toEqual([]);
+    expect(manifestOf(root)).not.toHaveProperty("migrations");
+    const before = readFileSync(join(root, "stackra.manifest.json"), "utf8");
+    for (const [path, content] of Object.entries({
+      ...SQL_DATABASE,
+      ...sqlMigration("0001", "backfill-shops", "update shop.shops set note = 1"),
+    })) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+
+    // The plain run refuses the applied backfill, names the adoption, and writes nothing.
+    const refused = await generate(root);
+    expect(refused.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_banned", "shop.0001_backfill_shops step 1 statement 1"],
+    ]);
+    expect(refused.errors[0]?.fix).toContain("stackra gen --adopt-existing-migrations");
+    expect(readFileSync(join(root, "stackra.manifest.json"), "utf8")).toBe(before);
+
+    // The adoption locks it, marked, with a warning; the committed result then checks clean.
+    const adopted = await generate(root, { adoptExistingMigrations: true });
+    expect(adopted.errors).toEqual([]);
+    expect(adopted.warnings?.map((warning) => warning.code)).toContain("migration_banned_adopted");
+    expect(manifestOf(root)["migrations"]).toEqual([
+      {
+        id: "shop.0001_backfill_shops",
+        sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+        grandfathered: true,
+      },
+    ]);
+    expect((await generate(root, { check: true })).changed).toEqual([]);
+
+    // A banned migration written after the lock is refused, the option or not.
+    for (const [path, content] of Object.entries(
+      sqlMigration("0002", "backfill-more", "update shop.shops set note = 2"),
+    ))
+      writeFileSync(join(root, path), content);
+    const later = await generate(root, { adoptExistingMigrations: true });
+    expect(later.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_banned", "shop.0002_backfill_more step 1 statement 1"],
+    ]);
+    expect(later.errors[0]?.fix).not.toContain("--adopt-existing-migrations");
   });
 
   it("checks a package's own migrations but locks none: the services that host it lock them", async () => {

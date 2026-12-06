@@ -5,10 +5,11 @@
  *          pass before the full pass, `--manifests` alone, and the rounds (the refused members and the client
  *          consumers, until a round writes nothing) that print only the last round's refusals; every member's
  *          warnings, a passing member's too, and the `N warning(s) in M member(s)` line; a root runway with the
- *          removed engine block refused once before any member runs (V13).
+ *          removed engine block refused once before any member runs (V13); `--adopt-existing-migrations` passed to
+ *          both passes and refused beside `--check` or `--manifests` (STA-2877).
  * Boundary: test only; `runGen` is replaced by a fake, so no TypeScript host opens.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22).
+ * Governing contract: ADR 0022 (test placement); ADR 0294 (decisions 10 and 22); STA-2877.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,9 +56,27 @@ const member = (path: string, config: boolean) => {
 };
 
 describe("GEN_COMMAND", () => {
-  it("is `stackra gen` with --check, --backend and --manifests", () => {
+  it("is `stackra gen` with --check, --backend, --manifests and --adopt-existing-migrations", () => {
     expect(GEN_COMMAND.name).toBe("gen");
-    expect(Object.keys(GEN_COMMAND.options ?? {})).toEqual(["check", "backend", "manifests"]);
+    expect(Object.keys(GEN_COMMAND.options ?? {})).toEqual([
+      "check",
+      "backend",
+      "manifests",
+      "adopt-existing-migrations",
+    ]);
+  });
+
+  /** A 0.33 app's one-time upgrade step: gen gets the option and decides per service by its lock (STA-2877). */
+  it("passes --adopt-existing-migrations to gen, and refuses it beside --check or --manifests", async () => {
+    expect(await GEN_COMMAND.run(context({ "adopt-existing-migrations": true }))).toBe(0);
+    expect(gen.mock.calls.map(([path, options]) => [path, options])).toEqual([
+      [root, { check: false, base: root, adoptExistingMigrations: true, pass: "manifests" }],
+      [root, { check: false, base: root, adoptExistingMigrations: true }],
+    ]);
+    for (const other of [{ check: true }, { manifests: true }])
+      await expect(
+        GEN_COMMAND.run(context({ "adopt-existing-migrations": true, ...other })),
+      ).rejects.toThrow(CliUsageError);
   });
 
   it("generates the member in the working directory: its manifest, then everything", async () => {
