@@ -3,8 +3,10 @@
  * Purpose: `WORKER_SERVICE_SETTINGS_SCHEMA`, the `service` block of a `targets.cloudflare-workers.members.<key>` entry
  *          for a generated Stackra service on Workers (ADR 0542): the env var holding the Hyperdrive id, the queue
  *          consumer limits and dead letter suffix, the env vars of R2 bucket names and KV namespace ids by binding, the
- *          Secrets Store id and which secrets it holds, the placement region near the database, and the direct
- *          database URL secret the migration step uses.
+ *          Secrets Store id and which secrets it holds, the placement region near the database, the direct
+ *          database URL secret the migration step uses, and the Worker's name per environment (a template over
+ *          `{member}` and `{environment}`, `{member}-{environment}` by default, so staging and production are two
+ *          Workers and never share a deployment).
  * Boundary: validation with defaults; every value is a name, a limit or an env var name, never an id or a secret: ids
  *           are read from the job environment at deploy (as `ids` are today). With this block the member's bindings
  *           are rendered from gen's facts and these settings (`renderWorkerBindings`), so its wrangler.jsonc holds no
@@ -26,8 +28,21 @@ const CONSUMER_SCHEMA = z.strictObject({
   retryDelay: z.int().min(0).max(43_200).default(30),
 });
 
+/**
+ * A Worker name template: lower-case letters, digits and dashes, with `{member}` and `{environment}` placeholders.
+ * The rendered name is checked again against Cloudflare's 63-character limit by `workerNameOf`.
+ */
+const NAME_TEMPLATE = z
+  .string()
+  .regex(
+    /^(?:[a-z0-9-]|\{member\}|\{environment\})+$/,
+    "Expected lower-case letters, digits, dashes, {member} and {environment}",
+  );
+
 /** The settings of a generated Workers service. */
 export const WORKER_SERVICE_SETTINGS_SCHEMA = z.strictObject({
+  /** The Worker's name in each environment: a template over `{member}` (the runway member key) and `{environment}`. */
+  name: NAME_TEMPLATE.default("{member}-{environment}"),
   /** The env var holding the Hyperdrive configuration id of each environment. */
   hyperdrive: z.strictObject({ id: VAR }).optional(),
   /** Queue consumer limits, all queues then per queue name, and the dead letter queue suffix. */

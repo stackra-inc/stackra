@@ -8,16 +8,20 @@
  *          A member also names a `preset`, may override any operational Worker setting (`WORKER_SETTINGS_SCHEMA`) and
  *          override it again per environment (`environments`);
  *          the target reads `compatibilityDate` and `defaults` (ADR 0519). Other keys (the old `workflows`) pass through.
+ *          A member with a `service` block (`WORKER_SERVICE_SETTINGS_SCHEMA`, ADR 0542) is a generated Stackra service:
+ *          its kind defaults to `services`, it keeps no hand-written `wrangler.jsonc` (its bindings are rendered from
+ *          gen's facts) and, with no `smoke` of its own, its smoke checks are the service probes on its Custom Domains.
  * Boundary: internal; names only. Values (ids, vars, secrets) come from the deploy job's environment, never runway.yaml.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (decision 1), ADR 0284 (Workers members), ADR 0173 (names in git, values never), ADR 0519; STA-1988;
- *                     STA-2786.
+ *                     STA-2786; ADR 0542 (decision 2: a generated service member).
  */
 import { Enum } from "@stackra/contracts";
 import { z } from "zod";
 
 import { COMPATIBILITY_DATE_SCHEMA } from "#core/constants/compatibility-date-schema.constant";
 import { KEY_SCHEMA } from "#core/constants/key-schema.constant";
+import { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 import { WORKER_SETTINGS_SCHEMA } from "#core/constants/worker-settings-schema.constant";
 import { SECRET_NAMES_SCHEMA } from "#core/constants/secret-names-schema.constant";
 import { DeployKind } from "#core/enums/deploy-kind.enum";
@@ -43,8 +47,8 @@ const SMOKE_SCHEMA = z.strictObject({
   bearer: VARIABLE_SCHEMA.optional(),
 });
 
-/** One Worker member. */
-const MEMBER_SCHEMA = WORKER_SETTINGS_SCHEMA.extend({
+/** One Worker member, before the kind default that depends on `service`. */
+const MEMBER_FIELDS_SCHEMA = WORKER_SETTINGS_SCHEMA.extend({
   environments: z.record(KEY_SCHEMA, WORKER_SETTINGS_SCHEMA).optional(),
   preset: z.enum(Enum.values(WorkerPreset) as [WorkerPreset, ...WorkerPreset[]]).optional(),
   path: MEMBER_PATH_SCHEMA,
@@ -66,7 +70,22 @@ const MEMBER_SCHEMA = WORKER_SETTINGS_SCHEMA.extend({
   versionProof: z
     .enum(Enum.values(WorkerVersionProof) as [WorkerVersionProof, ...WorkerVersionProof[]])
     .default(WorkerVersionProof.Header),
+  // A generated Stackra service on Workers (ADR 0542): its bindings come from gen's facts and these settings.
+  service: WORKER_SERVICE_SETTINGS_SCHEMA.optional(),
 });
+
+/** One Worker member: a member with a `service` block and no `kind` ships under `services`. */
+const MEMBER_SCHEMA = z.preprocess(
+  (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    "service" in value &&
+    !("kind" in value)
+      ? { ...value, kind: DeployKind.Services }
+      : value,
+  MEMBER_FIELDS_SCHEMA,
+);
 
 /** The schema of a runway's `targets.cloudflare-workers` block. */
 export const CLOUDFLARE_WORKERS_SETTINGS_SCHEMA = z.looseObject({
