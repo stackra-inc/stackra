@@ -91,7 +91,8 @@ test("guard-port: usage exits 2; a drifted anchor throws before anything is writ
   assert.equal(spawnSync(process.execPath, [TOOL]).status, 2);
   // A muslin port without its reference checkout is a usage error, and writes nothing.
   const unset = { ...process.env, GUARD_PORT_MUSLIN_REFERENCE: "" };
-  const bare = mkdtempSync(join(tmpdir(), "guard-port-muslin-"));
+  // Under /tmp like `root` above: `os.tmpdir()` is no longer imported, and TMPDIR may point anywhere.
+  const bare = mkdtempSync("/tmp/guard-port-muslin-");
   after(() => rmSync(bare, { recursive: true, force: true }));
   assert.equal(spawnSync(process.execPath, [TOOL, bare, "muslin"], { env: unset }).status, 2);
   assert.equal(existsSync(join(bare, "_rules.mjs")), false);
