@@ -37,7 +37,7 @@ class RecordingReporterDriver extends Driver(ErrorReporter) {
 class NotesModule extends Module({}) {}
 
 /** A container over `configs`, allowing `https://app.test` as an origin. */
-async function containerOf(configs: Wiring["config"]): Promise<Container> {
+async function containerOf(configs: NonNullable<Wiring["config"]>): Promise<Container> {
   const { container } = await bootApp(
     {
       member: "notes",
@@ -56,7 +56,7 @@ async function containerOf(configs: Wiring["config"]): Promise<Container> {
   return container.forRequest();
 }
 
-const CONFIGS: Wiring["config"] = [
+const CONFIGS: NonNullable<Wiring["config"]> = [
   { key: "app.cors", provide: CorsConfig },
   { key: "app.http", provide: HttpConfig },
   { key: "app.visitor", provide: VisitorConfig },

@@ -11,6 +11,7 @@ import { describe, expect, it } from "@stackra/testing";
 
 import { callLockObject } from "#worker/functions/call-lock-object.function";
 import type { DurableObjectNamespaceLike } from "#worker/types/durable-object-namespace-like.type";
+import type { LockObjectRequest } from "#worker/types/lock-object-request.type";
 
 /** A namespace whose every object answers `response`, recording each name and body. */
 function answering(response: () => Response): {
@@ -32,7 +33,8 @@ function answering(response: () => Response): {
   };
 }
 
-const RELEASE = { op: "release", keys: ["a"], owner: "owner-a", token: 3 } as const;
+/** A release request, typed as the object reads it (its `keys` a plain array, as the schema parses them). */
+const RELEASE: LockObjectRequest = { op: "release", keys: ["a"], owner: "owner-a", token: 3 };
 
 describe(callLockObject, () => {
   it("posts the request to the shard's object and reads the reply", async () => {

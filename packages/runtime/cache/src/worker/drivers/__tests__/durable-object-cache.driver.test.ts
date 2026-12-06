@@ -105,7 +105,10 @@ describe(DurableObjectCacheDriver, () => {
         ({ namespace, clock }) =>
           new DurableObjectCacheDriver(
             buildConfig(CacheConfig, {
-              values: { driver: "durable_object", durableObject: { shards } },
+              values: {
+                driver: "durable_object",
+                durableObject: { binding: "CACHE_OBJECTS", shards },
+              },
             }),
             namespace,
             clock,

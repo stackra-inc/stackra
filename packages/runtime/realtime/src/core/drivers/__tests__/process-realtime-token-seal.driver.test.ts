@@ -13,7 +13,8 @@ import { ProcessRealtimeTokenSealDriver } from "#core/drivers/process-realtime-t
 
 describe("ProcessRealtimeTokenSealDriver", () => {
   it("is the token seal port and seals nothing", () => {
-    const seal = new ProcessRealtimeTokenSealDriver();
+    // read through the port, as a hub holds it: the driver itself takes no argument it would ignore
+    const seal: RealtimeTokenSeal = new ProcessRealtimeTokenSealDriver();
     expect(seal).toBeInstanceOf(RealtimeTokenSeal);
     expect(
       seal.seal({
