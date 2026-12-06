@@ -100,9 +100,9 @@ icon: "package-check"
   </Step>
   <Step title="First run as a new user">
     `@stackra/starter` ships in the fixed group (STA-2874), so `stackra create` fetches the starter of its own
-    version. Prove a new user's first command on a machine that holds no release credential, with Node, pnpm, git,
-    Docker running and Encore (or mise): write a release file of `@stackra/cli<TAB><version>` and
-    `@stackra/starter<TAB><version>`, then run
+    version. Prove a new user's first command on a machine that holds no release credential, with Node, pnpm, git and
+    Docker running (no engine on PATH: the CLI fetches its own into the new home's cache): write a release file of
+    `@stackra/cli<TAB><version>` and `@stackra/starter<TAB><version>`, then run
     `HOME=$(mktemp -d) RUNWAY_REGISTRY=https://npm.stackra.figentra.com/ RUNWAY_RELEASE=<file> node tools/scripts/consumer-smoke.mjs`.
     It checks that the registry serves both at the version, runs the documented `npx … @stackra/cli@<version> create
     demo --yes` with a scrubbed environment and requires the app pinned to the release, installed and committed. A red
