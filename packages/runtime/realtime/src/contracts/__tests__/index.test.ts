@@ -17,6 +17,7 @@ import type {
   RealtimeMessage,
   RealtimeSession,
   RealtimeTarget,
+  RealtimeTokenClaims,
 } from "#contracts/index";
 
 describe("@stackra/realtime/contracts", () => {
@@ -25,6 +26,7 @@ describe("@stackra/realtime/contracts", () => {
       "RealtimeDriver",
       "RealtimeFanout",
       "RealtimeLocalRelay",
+      "RealtimeTokenSeal",
       "RealtimeTransport",
     ]);
   });
@@ -44,6 +46,8 @@ describe("@stackra/realtime/contracts", () => {
       readonly token: string;
     }>();
     expectTypeOf<RealtimeLink["close"]>().toEqualTypeOf<() => void>();
+    expectTypeOf<RealtimeTokenClaims["kind"]>().toEqualTypeOf<"channel" | "room">();
+    expectTypeOf<RealtimeTokenClaims["session"]>().toEqualTypeOf<RealtimeSession>();
     expectTypeOf<
       Parameters<RealtimeLinkHandlers["onMessage"]>[0]
     >().toEqualTypeOf<RealtimeMessage>();
