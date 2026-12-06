@@ -58,9 +58,9 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      # The direct URL (migrations, roles and fixtures) and the pooled URL the Worker's Hyperdrive binding reaches.
+      # The direct URL (migrations, roles and fixtures). The pooled URL the Worker's Hyperdrive binding reaches,
+      # STACKRA_WORKER_TEST_POOLED_URL, is set by the "Service roles" step with a password made for the run.
       STACKRA_WORKER_TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-      STACKRA_WORKER_TEST_POOLED_URL: postgres://stackra_app@localhost:6432/postgres
       # The existing fixtures' convention for a Postgres with no Docker of their own (owner-postgres.fixture.ts).
       TESTBED_POSTGRES_HOST: localhost
     steps:
@@ -84,10 +84,15 @@ jobs:
 
       # The NOBYPASSRLS service role the Worker connects as, and the system-access role the runtime grants, as the
       # Compose target creates them (COMPOSE_DEPLOY roles), so a query outside a tenant scope sees no row.
+      # A Hyperdrive binding always connects with a password, and Miniflare 5 refuses one whose URL has none. Trust
+      # auth (Postgres and pgbouncer) ignores it, so a fresh value per run is enough: masked, and never in the repo.
       - name: Service roles
         run: |
-          psql "$STACKRA_WORKER_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          create role stackra_app login nobypassrls;
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::${password}"
+          echo "STACKRA_WORKER_TEST_POOLED_URL=postgres://stackra_app:${password}@localhost:6432/postgres" >> "$GITHUB_ENV"
+          psql "$STACKRA_WORKER_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -v password="${password}" <<'SQL'
+          create role stackra_app login nobypassrls password :'password';
           create role stackra_system_access nologin;
           grant stackra_system_access to postgres;
           grant connect, temporary on database postgres to stackra_app;
