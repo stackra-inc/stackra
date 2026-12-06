@@ -6809,6 +6809,9 @@ importers:
       oxlint:
         specifier: catalog:quality
         version: 1.86.0
+      testcontainers:
+        specifier: 'catalog:'
+        version: 12.2.1(supports-color@10.2.2)
       tsdown:
         specifier: catalog:build
         version: 0.23.1(oxc-resolver@11.24.2)(typescript@7.0.2)
@@ -7483,6 +7486,12 @@ importers:
       '@pulumi/pulumi':
         specifier: catalog:infra
         version: 3.268.0(supports-color@10.2.2)(typescript@7.0.2)
+      '@stackra/app':
+        specifier: workspace:*
+        version: link:../../runtime/app
+      '@stackra/logger':
+        specifier: workspace:*
+        version: link:../../foundation/logger
       '@stackra/testing':
         specifier: workspace:*
         version: link:../../developer/testing
@@ -7507,6 +7516,9 @@ importers:
       oxlint:
         specifier: catalog:quality
         version: 1.86.0
+      testcontainers:
+        specifier: 'catalog:'
+        version: 12.2.1(supports-color@10.2.2)
       tsdown:
         specifier: catalog:build
         version: 0.23.1(oxc-resolver@11.24.2)(typescript@7.0.2)
