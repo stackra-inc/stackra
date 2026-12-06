@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: the tenant isolation test of the automation principal store (ADR 0541 decisions 6 and 7.4), on real
  *          Postgres through `CallIsolationDriver` and as the service role, which has no `BYPASSRLS`: tenant B never
- *          lists tenant A's principals; B's revoke of A's principal changes nothing; a row written for another tenant
+ *          lists tenant A's principals; B's revoke of A's principal changes nothing, and B's raw read, update or
+ *          delete of it reaches no row; a row written for another tenant
  *          is refused by the policy; the driver refuses an input of another tenant before any read or write; a session
  *          with no tenant reads no tenant's principal; minting is idempotent per automation and tenant, also for two
  *          mints at once, the same automation id in two tenants gets two principals, and a revoke lets the next mint
@@ -123,6 +124,36 @@ describe("automation principal store isolation on Postgres", { timeout: 60_000 }
         run('select revoked_at from "identity"."automation_principals" where id = ?', [actor.id]),
       ),
     ).toEqual([{ revoked_at: null }]);
+  });
+
+  it("lets B read, change or delete none of A's principals, by the policy alone", async () => {
+    const [a, b] = [fakeTenantId(), fakeTenantId()];
+    const actor = await within(a, () =>
+      principals().mint({ automationId: "aut_1", scopeId: a, name: "Welcome" }),
+    );
+    expect(
+      await within(b, () =>
+        run('select id from "identity"."automation_principals" where id = ?', [actor.id]),
+      ),
+    ).toEqual([]);
+    expect(
+      await within(b, () =>
+        run(
+          `update "identity"."automation_principals" set name = 'Taken' where id = ? returning id`,
+          [actor.id],
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      await within(b, () =>
+        run('delete from "identity"."automation_principals" where id = ? returning id', [actor.id]),
+      ),
+    ).toEqual([]);
+    expect(
+      await within(a, () =>
+        run('select name from "identity"."automation_principals" where id = ?', [actor.id]),
+      ),
+    ).toEqual([{ name: "Welcome" }]);
   });
 
   it("refuses a row written for another tenant, by the policy", async () => {

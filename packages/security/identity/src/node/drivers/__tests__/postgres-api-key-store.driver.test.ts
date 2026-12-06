@@ -46,7 +46,8 @@ const ROW = {
 function setUp(answers: readonly unknown[] = [], scope = "") {
   const queue = [...answers];
   const execute = vi.fn(async (_sql: string, _params: readonly unknown[]) => queue.shift() ?? []);
-  const database = { em: () => ({ execute }) } as unknown as Database;
+  const transaction = vi.fn(async (work: () => Promise<unknown>) => work());
+  const database = { em: () => ({ execute }), transaction } as unknown as Database;
   const isolation = {
     currentTenant: vi.fn(async () => scope),
     withTenant: vi.fn(async (_actor: unknown, work: () => Promise<unknown>) => work()),
@@ -55,7 +56,7 @@ function setUp(answers: readonly unknown[] = [], scope = "") {
     database,
     isolation as unknown as TenantIsolationService,
   );
-  return { execute, isolation, driver };
+  return { execute, transaction, isolation, driver };
 }
 
 /** A record of `ACME` to add. */
@@ -123,13 +124,15 @@ describe(PostgresApiKeyStoreDriver, () => {
     expect(plain.execute).not.toHaveBeenCalled();
   });
 
-  it("records a use through the system recorder", async () => {
-    const { execute, driver } = setUp();
+  it("records a use through the system recorder, in its own transaction or savepoint", async () => {
+    const { execute, transaction, driver } = setUp();
     await driver.recordUse(KEY, AT);
     expect(execute).toHaveBeenCalledWith('select id from "identity"."record_api_key_use"(?, ?)', [
       KEY,
       AT,
     ]);
+    // a failed write rolls back only its savepoint, so the caller's transaction is never left aborted
+    expect(transaction).toHaveBeenCalledTimes(1);
   });
 
   it("adds a hashed record with the session's tenant, never the record's", async () => {
