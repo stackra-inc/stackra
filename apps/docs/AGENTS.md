@@ -59,19 +59,22 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
 ## API reference (`scripts/api-reference/`)
 
 - `write-api-reference.ts` lists every published package (`packages/<category>/<name>/package.json`, `private` ones left
-  out), reads the exported symbols of each `exports` entry with one TypeScript program (`typescript6`, the JS API
-  beside TypeScript 7, as in @stackra/gen) and writes `customers/packages.mdx` plus `customers/reference/<name>.mdx`:
-  every exported name with its kind, declaring file, declaration (bodies, initializers, private and `#private` members
-  removed), TSDoc (summary, remarks, parameters, returns, throws, deprecation, examples) and members. `@internal` names
-  are left out; a name another package declares is listed as a re-export of that package. A package with more than
-  `SPLIT_AT` (500) names gets one page per entry point besides `.` (`<name>--<entry>.mdx`), so no page outgrows a
-  browser. No TypeDoc or API Extractor.
+  out), reads the exported symbols of each `exports` entry with one TypeScript program (`typescript6`, the JS API beside
+  TypeScript 7, as in @stackra/gen) and writes `customers/reference/<name>.mdx`: every exported name with its kind,
+  declaring file, declaration (bodies, initializers, private and `#private` members removed), TSDoc (summary, remarks,
+  parameters, returns, throws, deprecation, examples) and members. `@internal` names are left out; a name another
+  package declares is listed as a re-export of that package. A package with more than `SPLIT_AT` (500) names gets one
+  page per entry point besides `.` (`<name>--<entry>.mdx`), so no page outgrows a browser. No TypeDoc or API Extractor.
+  It never reads or writes `customers/packages.mdx`: the package index has one writer, `scripts/package-index/` (above),
+  and its own check, so the two drift checks never fight over one file.
 - Regenerate after changing a package's `package.json` (`version`, `stackra.summary`, `exports`) or any exported
-  declaration or its TSDoc: `pnpm --filter @figentra/docs api-reference`, and commit the pages. `pnpm validate` runs
-  it with `--check` and fails on a missing, changed or stale page (STA-2857); oxfmt skips the pages so the bytes match.
+  declaration or its TSDoc: `pnpm --filter @figentra/docs api-reference`, and commit the pages. `pnpm validate` runs it
+  with `--check` and fails on a missing, changed or stale reference page (STA-2857); oxfmt skips
+  `customers/reference/**` so the bytes match.
 - The release version step regenerates them: `changeset:version` in the root package.json (the changesets bot's
   `version-script` in runway-npm.yml) ends with the same command, so the "chore(release): version packages" PR carries
-  the new versions in the index and every page and passes the check. Keep it the last step (a test pins it).
+  the new versions in every reference page and passes the check (the package index prints no version). Keep it the last
+  step (a test pins it).
 - The renderers are pure; tests sit in `scripts/api-reference/__tests__/` (a throwaway repository, never the real one).
 - MDX safety lives in `prose`: braces escaped, `<` written `&lt;` (gen's component scan reads `\<X>` as a tag), a
   line-start `import`/`export` kept out of ESM; code spans and fences pass through.

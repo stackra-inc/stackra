@@ -2,15 +2,17 @@
  * Stackra file contract:
  * Purpose: `writeApiReference`, the step that regenerates the TypeScript API reference: it lists every published
  *          package (`listPackages`), reads the exported symbols of each entry with one TypeScript program
- *          (`readPackageApis`), renders the package index and one page per package (`renderApiReference`) and writes
- *          them into `src/docs` (`customers/packages.mdx`, `customers/reference/<name>.mdx`), removing the page of a
- *          package that is gone. With `--check` it writes nothing and fails when a committed page differs, is missing
- *          or is stale (`pnpm validate` runs it, so the index and the reference never drift from the packages). Run as
- *          `node apps/docs/scripts/api-reference/write-api-reference.ts [--check]` (Node strips the types; the parts
- *          are imported as `#scripts/api-reference/<file>`, which `imports` in package.json maps to their `.ts`).
- * Boundary: reads `packages/*\/*` and writes only the index page and `.mdx` files in the reference folder.
+ *          (`readPackageApis`), renders one page per package (`renderApiReference`) and writes them into
+ *          `src/docs/customers/reference/<name>.mdx`, removing the page of a package that is gone. With `--check` it
+ *          writes nothing and fails when a committed page differs, is missing or is stale (`pnpm validate` runs it, so
+ *          the reference never drifts from the packages). It never reads or writes `customers/packages.mdx`: the
+ *          package index has one writer, `scripts/package-index/write-package-index.ts` (STA-2847), and its own check
+ *          in the docs test. Run as `node apps/docs/scripts/api-reference/write-api-reference.ts [--check]` (Node
+ *          strips the types; the parts are imported as `#scripts/api-reference/<file>`, which `imports` in
+ *          package.json maps to their `.ts`).
+ * Boundary: reads `packages/*\/*` and writes only `.mdx` files in the reference folder.
  * Runtime: node
- * Governing contract: ADR 0007 (docblock standard); ADR 0514 (Fumadocs); STA-1575; STA-2857.
+ * Governing contract: ADR 0007 (docblock standard); ADR 0514 (Fumadocs); STA-1575; STA-2847; STA-2857.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -20,7 +22,6 @@ import type { ApiReferenceResult } from "#scripts/api-reference/api-reference-re
 import { driftOf } from "#scripts/api-reference/drift-of.function";
 import { listPackages } from "#scripts/api-reference/list-packages.function";
 import { readPackageApis } from "#scripts/api-reference/read-package-apis.function";
-import { INDEX_PAGE } from "#scripts/api-reference/index-page.constant";
 import { REFERENCE_DIR } from "#scripts/api-reference/reference-dir.constant";
 import { renderApiReference } from "#scripts/api-reference/render-api-reference.function";
 import { REGENERATE_COMMAND } from "#scripts/api-reference/regenerate-command.constant";
@@ -28,11 +29,13 @@ import { REGENERATE_COMMAND } from "#scripts/api-reference/regenerate-command.co
 /** This script's folder. */
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** The committed generated pages: the index and every `.mdx` of the reference folder. */
+/**
+ * The committed generated pages: every `.mdx` of the reference folder, keyed as `renderApiReference` keys them.
+ * Nothing outside `REFERENCE_DIR` is read, so a page another script owns (the package index) can never show up as
+ * drift or be removed as stale.
+ */
 function committedPages(docsDir: string): Map<string, string> {
   const pages = new Map<string, string>();
-  const index = join(docsDir, INDEX_PAGE);
-  if (existsSync(index)) pages.set(INDEX_PAGE, readFileSync(index, "utf8"));
   const folder = join(docsDir, REFERENCE_DIR);
   if (existsSync(folder)) {
     for (const file of readdirSync(folder)) {
@@ -44,7 +47,7 @@ function committedPages(docsDir: string): Map<string, string> {
 }
 
 /**
- * Regenerates (or checks) the API reference pages.
+ * Regenerates (or checks) the API reference pages in `customers/reference/`.
  *
  * @param options - `root`: the repository root (defaults to the one holding this script); `docsDir`: the pages
  *                  folder (defaults to `apps/docs/src/docs`); `check`: compare instead of writing.
@@ -89,7 +92,7 @@ if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.
     );
     process.exitCode = 1;
   } else if (check) {
-    process.stdout.write("api-reference: the package index and the reference pages are current\n");
+    process.stdout.write("api-reference: the reference pages are current\n");
   } else {
     for (const path of result.lines) process.stdout.write(`${path}\n`);
   }

@@ -1,12 +1,13 @@
 /**
  * Stackra file contract:
- * Purpose: the release version step regenerates the API reference. Every reference page and the package index print
- *          each package's `version`, and `pnpm validate` checks the pages, so the changesets bot's version script
+ * Purpose: the release version step regenerates the API reference. Every reference page prints its package's
+ *          `version`, and `pnpm validate` checks the pages, so the changesets bot's version script
  *          (`changeset:version` in the root package.json, run by runway-npm.yml) must rewrite them after the bump, or
  *          every "chore(release): version packages" PR fails validate.
  * Boundary: test only; reads the root package.json.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0025 (automation prepares the release); STA-2857.
+ * Governing contract: ADR 0022 (test placement); ADR 0025 (automation prepares the release); STA-2857. The package
+ *                     index (`scripts/package-index/`, STA-2847) prints no version, so the step need not rewrite it.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

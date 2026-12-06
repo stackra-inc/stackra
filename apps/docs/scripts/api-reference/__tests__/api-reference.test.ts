@@ -3,12 +3,13 @@
  * Purpose: tests of the API reference over a throwaway repository: `listPackages` reads `package.json` (private
  *          packages left out, code and file entries, the source link); `ApiReader` prints classes (no private,
  *          `#private` or `@internal` member), overloads, inferred types, interfaces, a `const` merged with a `type`,
- *          and names re-exported from another package; the renderers write the index and a page per package; and
- *          `writeApiReference` writes the pages, removes a stale one, and in check mode fails on a missing, changed or
- *          stale page (the drift check `pnpm validate` runs).
+ *          and names re-exported from another package; the renderers write a page per package and nothing outside
+ *          `customers/reference/`; and `writeApiReference` writes the pages, removes a stale one, in check mode fails
+ *          on a missing, changed or stale page (the drift check `pnpm validate` runs), and never reads, reports or
+ *          removes the package index (`customers/packages.mdx`, which `scripts/package-index/` alone writes).
  * Boundary: test only; every file lives in a temporary folder.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0007 (docblock standard); STA-2857.
+ * Governing contract: ADR 0022 (test placement); ADR 0007 (docblock standard); STA-2847 (the package index); STA-2857.
  */
 import {
   existsSync,
@@ -28,7 +29,7 @@ import { ApiReader } from "../api.reader";
 import { driftOf } from "../drift-of.function";
 import { listPackages } from "../list-packages.function";
 import { readPackageApis } from "../read-package-apis.function";
-import { renderPackageIndex } from "../render-package-index.function";
+import { renderApiReference } from "../render-api-reference.function";
 import { renderReferencePages } from "../render-reference-pages.function";
 import { writeApiReference } from "../write-api-reference";
 
@@ -288,14 +289,12 @@ describe("ApiReader and the renderers", () => {
     expect(contracts).toContain("### `Port`");
   });
 
-  it("renders the package index from package.json facts, linking each reference page", () => {
-    const index = renderPackageIndex(packages);
-    expect(index).toContain("Every published `@stackra` package (2) by category.");
-    expect(index).toContain("## `commerce`");
-    expect(index).toContain(
-      "| [`@stackra/coins`](/customers/reference/coins) | 1.2.3 | Use @stackra/coins for \\{coins\\}. | `.`, `./assets/*`, `./contracts` | [README](https://github.com/acme/repo/tree/main/packages/commerce/coins#readme) · [CHANGELOG](https://github.com/acme/repo/blob/main/packages/commerce/coins/CHANGELOG.md) |",
-    );
-    expect(index).not.toContain("@stackra/hidden");
+  it("renders only reference pages: the package index belongs to scripts/package-index", () => {
+    // one page per published package, in package order; no `customers/packages.mdx` and no private package
+    expect([...renderApiReference(packages).keys()]).toEqual([
+      "customers/reference/coins.mdx",
+      "customers/reference/other.mdx",
+    ]);
   });
 });
 
@@ -328,16 +327,14 @@ describe("writeApiReference", () => {
   it("writes the pages, then its check passes until a package changes, and a write removes stale pages", () => {
     const root = fixtureRepo();
     const docsDir = join(root, "docs");
+    // the package index is another script's page (scripts/package-index): it must never count as drift or be removed
+    const index = "customers/packages.mdx";
+    writeAll(docsDir, { [index]: "the package index, written by scripts/package-index\n" });
     expect(writeApiReference({ root, docsDir, check: true })).toEqual({
       ok: false,
-      lines: [
-        "missing customers/packages.mdx",
-        "missing customers/reference/coins.mdx",
-        "missing customers/reference/other.mdx",
-      ],
+      lines: ["missing customers/reference/coins.mdx", "missing customers/reference/other.mdx"],
     });
     expect(writeApiReference({ root, docsDir }).lines).toEqual([
-      "customers/packages.mdx",
       "customers/reference/coins.mdx",
       "customers/reference/other.mdx",
     ]);
@@ -363,5 +360,9 @@ describe("writeApiReference", () => {
     expect(writeApiReference({ root, docsDir }).lines).toEqual(["customers/reference/coins.mdx"]);
     expect(existsSync(join(docsDir, "customers/reference/gone.mdx"))).toBe(false);
     expect(writeApiReference({ root, docsDir, check: true }).ok).toBe(true);
+    // after every write and check, the package index is exactly as its own writer left it
+    expect(readFileSync(join(docsDir, index), "utf8")).toBe(
+      "the package index, written by scripts/package-index\n",
+    );
   }, 120_000);
 });
