@@ -2,10 +2,9 @@
  * Stackra file contract:
  * Purpose: `TENANT_STORES_CONFIG_SCHEMA`, the zod schema this package ships for `TenantStoresConfig` (exported as
  *          `TenantStoresConfig$`): the driver of each tenant store (`directory`, `members`, `profile`, `tokens`,
- *          `placement`, `shares`) and the running
- *          environment. A deployed environment (`isDeployedEnvironment` of @stackra/config: `preview`, `staging`,
- *          `production`) refuses a `memory` store, so `buildConfig` (and with it boot) fails with `ConfigInvalidError`
- *          naming the field.
+ *          `placement`, `shares`) and the running environment. A deployed environment (`isDeployedEnvironment` of
+ *          @stackra/config: `preview`, `staging`, `production`) refuses a `memory` store, so `buildConfig` (and with
+ *          it boot) fails with `ConfigInvalidError` naming the field.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults; they equal `TenantStoresOptions`' initializers (tested). `environment` is the closed
  *           `StackraEnvironment` list and comes only from `STACKRA_ENVIRONMENT` in the runtime (the one reader,

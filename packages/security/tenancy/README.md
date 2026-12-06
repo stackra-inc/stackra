@@ -103,8 +103,9 @@ outside a tenant's call (`tenant_required`) or for another tenant (`tenant_scope
 - A placement is written once, at sign-up (`PlacedTenantService.place`); its region is fixed, and `moveCell` moves the
   cell only.
 - A share has two tenants, so each keeps its own copy. `PostgresTenantSharesDriver` locks the proposer's copy, then
-  the receiver's, and writes both, each in its own tenant's isolation. Only the proposer creates a share, and the
-  terms fixed at proposal never change.
+  the receiver's, and writes both, each in its own tenant's isolation. Only the proposer creates a share, only the
+  receiver accepts or declines it, a party revokes it in its own name only, and the terms fixed at proposal never
+  change. Each move is judged against the locked copy, so a stale one is refused.
 
 The sandbox tenant and billing contact stores are still memory only. Each joins `TenantStoresConfig` when its
 `postgres` driver lands.
