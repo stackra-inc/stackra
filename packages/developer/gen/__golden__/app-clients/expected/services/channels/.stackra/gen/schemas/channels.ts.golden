@@ -7,6 +7,8 @@
  * Runtime: isomorphic
  */
 import { ChannelsPublished } from "#node/events/channels-published.event";
+import { ChannelStatsFilters } from "#node/schemas/channel-stats-filters.schema";
+import { ChannelStatsInput } from "#node/schemas/channel-stats-input.schema";
 import { PublishChannelsInput } from "#node/schemas/publish-channels-input.schema";
 import { PublishChannelsOutput } from "#node/schemas/publish-channels-output.schema";
 import { type Assert, type Fields, publicId, registerSchemas, type Same } from "@stackra/validation";
@@ -20,6 +22,20 @@ export const ChannelsPublished$ = z.object({
   id: publicId("itm"),
 });
 export type ChannelsPublished$Check = Assert<Same<z.output<typeof ChannelsPublished$>, Fields<ChannelsPublished>>>;
+
+/** schema `ChannelStatsFilters` (src/node/schemas/channel-stats-filters.schema.ts). */
+export const ChannelStatsFilters$ = z.object({
+  from: z.string(),
+  to: z.string().exactOptional(),
+});
+export type ChannelStatsFilters$Check = Assert<Same<z.output<typeof ChannelStatsFilters$>, Fields<ChannelStatsFilters>>>;
+
+/** schema `ChannelStatsInput` (src/node/schemas/channel-stats-input.schema.ts). */
+export const ChannelStatsInput$ = z.object({
+  channelId: z.string(),
+  filters: ChannelStatsFilters$,
+});
+export type ChannelStatsInput$Check = Assert<Same<z.output<typeof ChannelStatsInput$>, Fields<ChannelStatsInput>>>;
 
 /** schema `PublishChannelsInput` (src/node/schemas/publish-channels-input.schema.ts). */
 export const PublishChannelsInput$ = z.object({
@@ -42,12 +58,17 @@ declare module "#node/schemas/publish-channels-output.schema" {
 /** action `PublishChannelsAction` (src/node/actions/publish-channels.action.ts): the schemas of its `handle`. */
 export const PublishChannelsAction$ = { input: PublishChannelsInput$, output: PublishChannelsOutput$ } as const;
 
+/** query `ChannelStatsQuery` (src/node/queries/channel-stats.query.ts): the schemas of its `handle`. */
+export const ChannelStatsQuery$ = { input: ChannelStatsInput$, output: PublishChannelsOutput$ } as const;
+
 /**
  * Links each class to its schema, for `validate`, `X.create()` and `schemaOf` (gap G1); a schema the class's own
  * package already registered (its shipped `X$`, STA-1284) is kept.
  */
 registerSchemas([
   [ChannelsPublished, ChannelsPublished$],
+  [ChannelStatsFilters, ChannelStatsFilters$],
+  [ChannelStatsInput, ChannelStatsInput$],
   [PublishChannelsInput, PublishChannelsInput$],
   [PublishChannelsOutput, PublishChannelsOutput$],
 ], { replace: false });

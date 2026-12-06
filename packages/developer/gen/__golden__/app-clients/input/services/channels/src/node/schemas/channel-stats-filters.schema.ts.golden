@@ -1,0 +1,6 @@
+import { Schema } from "@stackra/validation";
+
+export class ChannelStatsFilters extends Schema {
+  from!: string;
+  to?: string;
+}
