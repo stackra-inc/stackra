@@ -61,6 +61,12 @@ function publishScript() {
 let packages = new Map();
 /** Package names whose next publish answers 500 (the 0.33.1 "publish request failed"). */
 let failPublish = new Set();
+/**
+ * Package names whose exchange the registry refuses: `403` answers as exchange-token.ts does for a workflow that is
+ * not the scope's trusted publisher, `empty` answers 201 with no token (A9: the template's starter job warned and
+ * exited 0 on a refusal).
+ */
+let refuseExchange = new Map();
 let server;
 let base;
 
@@ -82,7 +88,13 @@ before(async () => {
     const body = await readBody(req);
     if (path === "/idtoken") return json(res, 200, { value: "id-token" });
     let match = /^\/-\/npm\/v1\/oidc\/token\/exchange\/package\/(.+)$/.exec(path);
-    if (match && req.method === "POST") return json(res, 201, { token: `token:${match[1]}` });
+    if (match && req.method === "POST") {
+      const refusal = refuseExchange.get(match[1]);
+      if (refusal === "403")
+        return json(res, 403, { error: "this workflow is not the trusted publisher of @stackra" });
+      if (refusal === "empty") return json(res, 201, {});
+      return json(res, 201, { token: `token:${match[1]}` });
+    }
     match = /^\/-\/package\/(.+)\/dist-tags\/([^/]+)$/.exec(path);
     if (match) {
       const [, name, tag] = match;
@@ -310,6 +322,7 @@ async function release(
 function seed(names, version) {
   packages = new Map();
   failPublish = new Set();
+  refuseExchange = new Map();
   for (const name of names) {
     const deps = name === "@stackra/app" ? { "@stackra/csp": version } : {};
     packages.set(name, {
@@ -617,4 +630,84 @@ test("release-tags ruleset: a v<version> release tag is as immutable as a packag
   const include = ruleset.conditions.ref_name.include;
   assert.ok(include.includes("refs/tags/v*"), "v<version> tags are protected");
   assert.ok(include.includes("refs/tags/@stackra/*@*"), "earlier releases' package tags too");
+});
+
+test("runway-npm: a refused exchange fails the run with the registry's reason; latest stays", async () => {
+  // A9: the template's starter job logged "the registry refused to publish @stackra/starter" and exited 0.
+  seed(NAMES, "0.33.0");
+  refuseExchange.set("@stackra/cli", "403");
+  const run = await release(nextRelease());
+  assert.equal(run.status, 1, run.out);
+  assert.match(
+    run.out,
+    /::error title=Registry refused::the registry refused to publish @stackra\/cli \(HTTP 403: this workflow is not the trusted publisher of @stackra\); its scope's trusted publisher row must name/,
+  );
+  // Workspace order is app, cli, csp: app published before the refusal, nothing at or after it.
+  assert.deepEqual(
+    run.calls.filter((call) => call.cmd === "publish").map((call) => call.name),
+    ["@stackra/app"],
+  );
+  for (const name of NAMES) assert.equal(latestOf(name), "0.33.0", `${name}: latest did not move`);
+  assert.ok(!run.calls.some((call) => call.cmd === "add"), "no smoke of an incomplete release");
+});
+
+test("runway-npm: an exchange answered without a token fails the run, never publishes with an empty one", async () => {
+  seed(NAMES, "0.33.0");
+  refuseExchange.set("@stackra/app", "empty");
+  const run = await release(nextRelease());
+  assert.equal(run.status, 1, run.out);
+  assert.match(
+    run.out,
+    /::error title=Registry refused::the registry refused to publish @stackra\/app \(HTTP 201\)/,
+  );
+  assert.ok(!run.calls.some((call) => call.cmd === "publish"), "nothing was published");
+  assert.doesNotMatch(run.out, /::add-mask::null/, "no `null` token is masked or used");
+});
+
+test("runway-npm: the exchange's answer, which holds the token, is not left on the runner", async () => {
+  // The script keeps it in its own temp folder only as long as it takes to read it.
+  const script = publishScript();
+  assert.match(script, /answer="\$work\/exchange\.json"/);
+  assert.match(script, /rm -f "\$answer"/);
+});
+
+test("runway-npm: with test-args, the unit tests pass before the release job starts (E1)", () => {
+  assert.match(WORKFLOW, /^ {6}test-args:\n {8}description: >-/m);
+  assert.match(WORKFLOW, /^ {2}test:\n {4}name: Unit tests\n {4}if: inputs\.test-args != ''$/m);
+  assert.match(
+    WORKFLOW,
+    /pnpm turbo run test \$TEST_ARGS --continue=dependencies-successful --concurrency=2/,
+  );
+  // The release job waits for the test job and starts only when it passed or was not asked for.
+  assert.match(
+    WORKFLOW,
+    /^ {2}release:\n {4}name: Release\n {4}needs: test\n(?: {4}#.*\n)* {4}if: \$\{\{ !cancelled\(\) && \(needs\.test\.result == 'success' \|\| needs\.test\.result == 'skipped'\) \}\}$/m,
+  );
+  // The test job holds no credential: read-only, no environment, no ID token.
+  const testJob = WORKFLOW.slice(
+    WORKFLOW.indexOf("\n  test:\n"),
+    WORKFLOW.indexOf("\n  release:\n"),
+  );
+  assert.match(testJob, /^ {4}permissions:\n {6}contents: read$/m);
+  assert.doesNotMatch(testJob, /environment:|id-token|secrets\.|secrets-decrypt/);
+});
+
+test("release.yml: the publishing run and a dry run test every published package; the prerelease tests its own", () => {
+  assert.match(
+    RELEASE,
+    /^ {6}test-args: >-\n {8}\$\{\{ \(needs\.gate\.outputs\.environment == 'release' \|\| inputs\.dry_run == true\) && '--filter=\.\/packages\/\*\*' \|\| '' \}\}$/m,
+  );
+  assert.match(
+    RELEASE,
+    /^ {6}build-args: --filter=\.\/packages\/\*\*$/m,
+    "tests cover what is built",
+  );
+  const prerelease = RELEASE.slice(RELEASE.indexOf("\n  prerelease:\n"));
+  const tests = prerelease.indexOf("pnpm turbo run test $FILTERS");
+  assert.ok(tests > 0, "the prerelease runs the selected packages' tests");
+  assert.ok(tests < prerelease.indexOf("- name: Publish"), "before the publish");
+  assert.match(
+    prerelease,
+    /::error title=Registry refused::the registry refused to publish \$\{name\}/,
+  );
 });

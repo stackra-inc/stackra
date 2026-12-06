@@ -55,9 +55,11 @@ icon: "package-check"
     release line has no complete note. Read the note against the diff.
   </Step>
   <Step title="Merge it and approve the run">
-    The merge to `main` starts the run. The `Package checks` job runs the release gate first (below);
-    only when it passes does the release job start and wait in the `release` environment until the
-    owner approves it.
+    The merge to `main` starts the run. The `Package checks` job runs the release gate first (below), and the
+    `Unit tests` job runs the vitest suite of every published package (`test-args`, the same `--filter=./packages/**`
+    as the build), with no credential. Only when both pass does the release job start and wait in the `release`
+    environment until the owner approves it, so a publish whose checks or tests fail is never put up for approval. A
+    dry run checks and tests the same way; a push that only opens the version pull request does neither.
   </Step>
   <Step title="The job publishes">
     1. Trivy scans the lockfile; a critical vulnerability with a released fix stops the run ([0174](/adr/0174-supply-chain-images-signing-sbom-dependency-policy-and-rotation)).
@@ -65,7 +67,9 @@ icon: "package-check"
        reads each tarball with `tools/scripts/guard-public-content.mjs --pack` (the `pack-check` input): a tarball
        with a personal home folder stops the run before anything is published (STA-2876). Its exemptions are the
        `allow` list of `tools/scripts/public-content.policy.yaml`; the denied names are a private policy that the
-       Quality Gate reads for the sources and this step does not read yet (STA-2911, STA-2923).
+       Quality Gate reads for the sources and this step does not read yet (STA-2911, STA-2923). A gzipped tarball
+       inside a package (`@stackra/starter`'s `dist/template.tgz`, the whole template) is read the same way; one
+       that does not unpack is a finding, never skipped.
     3. Before publishing anything it refuses a package with `"private": false` that depends on a private workspace
        member (never published), or pins a workspace member exactly at a version this release does not publish and
        the registry does not have (STA-2938).
@@ -73,7 +77,8 @@ icon: "package-check"
        for an ID token with audience `npm:npm.stackra.figentra.com`, exchanges it at
        `/-/npm/v1/oidc/token/exchange/package/<name>` for a publish token bound to that one name
        (15 minutes by default), and runs `pnpm publish --provenance --tag staged` with it as `NODE_AUTH_TOKEN`.
-       `latest` does not move yet.
+       `latest` does not move yet. A refused exchange (no token, or any answer but 2xx) stops the run with
+       `::error title=Registry refused::` and the registry's reason; it is never a warning.
     5. The registry matches the token's repository (by numeric id too), workflow `release.yml`, ref
        `refs/heads/main` and environment `release` against the scope's publisher row, then checks the
        publish (below), stores the tarball and its provenance bundle, and signs the version.
@@ -216,7 +221,8 @@ Re-run only the failed jobs of the same run unless a row says otherwise.
 | Registry check                   | Published, partly or not at all                                                                             | The job runs after every run in `release`, even when the release job failed or was cancelled, and names each missing package and broken pin. Fix the release job's own failure first (its row below); then re-run the failed jobs: the release job skips versions already there and the registry check runs again                                                                                                                                                                                                                                          |
 | Trivy                            | Nothing released                                                                                            | Update the vulnerable dependency on `main`; the next run retries                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Tarball check                    | Nothing released                                                                                            | The log names `<tarball>!<file>:<line>` and what it found: use a neutral example (acme, example.com, `/Users/me`) on `main` and release again; an exemption goes in the `allow` list of `tools/scripts/public-content.policy.yaml` with its reason and issue                                                                                                                                                                                                                                                                                               |
-| OIDC exchange answers 401 or 403 | Nothing for that package                                                                                    | The publisher row does not match: check the run is `release.yml` on `refs/heads/main` in the `release` environment                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Unit tests                       | Nothing released                                                                                            | The log names each failing member (`Failed: <member>#test`): fix it on `main`; the next version pull request merge runs it again. Never approve around it: the release job does not start while the tests fail                                                                                                                                                                                                                                                                                                                                             |
+| Registry refused (exchange)      | Nothing for that package; earlier ones published under `staged`, `latest` unchanged                         | The `::error title=Registry refused::` line has the HTTP status and the reason. A 403 means the publisher row does not match: check the run is `release.yml` on `refs/heads/main` in the `release` environment, then re-run the failed job                                                                                                                                                                                                                                                                                                                 |
 | Publish refused (400 or 422)     | Earlier packages published                                                                                  | Read the registry's message (decision 7 above), fix on `main`, release again; published versions stay                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Run stopped half way             | Some packages published under `staged`; `latest` unchanged; no tags pushed                                  | The `Registry check` job names what is missing. Re-run the failed job: versions already on the registry are not republished, but each one without its tag is tagged (a git-tag event, so it gets its GitHub release, SBOM and `sha256sums.txt`); then the closure check, the install smoke and the `latest` move run, and the registry check runs again                                                                                                                                                                                                    |
 | Release closure (before publish) | Nothing released                                                                                            | The log names the package and the private or missing dependency: make the dependency public or drop it on `main`, then release again                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -238,22 +244,24 @@ Re-run only the failed jobs of the same run unless a row says otherwise.
 
 ## Checks that back this page
 
-| Rule                                          | Check                                                           | State                               |
-| --------------------------------------------- | --------------------------------------------------------------- | ----------------------------------- |
-| Changeset per changed member                  | `pnpm changeset:status`                                         | Script live; not in `verify`        |
-| Upgrade note per breaking release (0.30 on)   | `stackra validate --repository`, `release-notes`                | Live                                |
-| No local `changeset version`                  | `guard-bash`                                                    | Live                                |
-| Conventional commits and generated changelogs | commitlint, changesets                                          | Live                                |
-| Publish only from the release workflow        | registry publisher rows and OIDC claim match                    | Live                                |
-| Publish checks, signatures, provenance        | `workers/registry`                                              | Live                                |
-| `id-token: write` scope of the workflows      | `zizmor` in the Quality Gate                                    | Live                                |
-| No internal content in sources or tarballs    | `guard-public-content.mjs` (pre-commit, validate, release)      | Live; names need the private policy |
-| `latest` only after a complete release        | `runway-npm.yml` publish script, `runway-npm-workflow.test.mjs` | Live                                |
-| `latest` installs after a release             | `install-smoke` in `release.yml`                                | Live                                |
-| publint, attw, pins, packed-tarball smoke     | `Package checks` (`release-gate.mjs all`)                       | Live                                |
-| Every package and pin on the registry         | `Registry check` (`release-gate.mjs registry`)                  | Live                                |
-| A new user's `stackra create` works           | `tools/scripts/consumer-smoke.mjs`, by hand after a release     | Manual                              |
-| Tag ruleset                                   | owner setting                                                   | Not checked                         |
+| Rule                                          | Check                                                            | State                               |
+| --------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
+| Changeset per changed member                  | `pnpm changeset:status`                                          | Script live; not in `verify`        |
+| Upgrade note per breaking release (0.30 on)   | `stackra validate --repository`, `release-notes`                 | Live                                |
+| No local `changeset version`                  | `guard-bash`                                                     | Live                                |
+| Conventional commits and generated changelogs | commitlint, changesets                                           | Live                                |
+| Publish only from the release workflow        | registry publisher rows and OIDC claim match                     | Live                                |
+| Publish checks, signatures, provenance        | `workers/registry`                                               | Live                                |
+| `id-token: write` scope of the workflows      | `zizmor` in the Quality Gate                                     | Live                                |
+| No internal content in sources or tarballs    | `guard-public-content.mjs` (pre-commit, validate, release)       | Live; names need the private policy |
+| `latest` only after a complete release        | `runway-npm.yml` publish script, `runway-npm-workflow.test.mjs`  | Live                                |
+| `latest` installs after a release             | `install-smoke` in `release.yml`                                 | Live                                |
+| publint, attw, pins, packed-tarball smoke     | `Package checks` (`release-gate.mjs all`)                        | Live                                |
+| Every package and pin on the registry         | `Registry check` (`release-gate.mjs registry`)                   | Live                                |
+| Unit tests pass before a publish              | `test-args` in `release.yml`, the `test` job of `runway-npm.yml` | Live                                |
+| A refused registry exchange fails the release | `runway-npm.yml` publish script, `runway-npm-workflow.test.mjs`  | Live                                |
+| A new user's `stackra create` works           | `tools/scripts/consumer-smoke.mjs`, by hand after a release      | Manual                              |
+| Tag ruleset                                   | owner setting                                                    | Not checked                         |
 
 See also [Get access and install](/customers/install) (the consumer side), [Mobile release](/runbooks/mobile-release),
 [Deploys](/runbooks/deploys) and [Commits and releases](/guides/workflow).
