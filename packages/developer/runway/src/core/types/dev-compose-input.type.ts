@@ -19,6 +19,6 @@ export type DevComposeInput = {
     | undefined;
   /** The dev lane (`STACKRA_LANE`); every per-lane port moves by lane × `portStep`. */
   readonly lane: number;
-  /** The `when: opt-in` blocks to start too (`stackra dev --infra <name>`). */
+  /** The `when: opt-in` blocks to start too (`stackra dev --opt-in <name>`). */
   readonly optIn?: readonly string[];
 };

@@ -120,9 +120,9 @@ describe("front-door task commands", () => {
   });
 
   it("answers every root script of a created app with a stackra command", () => {
+    // Every entry of COMMANDS is a native command class now, so its name and aliases come from readCommand.
     const names = new Set(
       COMMANDS.flatMap((command) => {
-        if (typeof command !== "function") return [command.name.replaceAll(" ", ":")];
         const structure = readCommand(command);
         return [structure.name, ...structure.aliases];
       }),
