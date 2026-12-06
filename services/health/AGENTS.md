@@ -21,8 +21,9 @@ the entry, the wiring and the Encore app into `.stackra/`; nobody writes `main.t
 ## Tasks
 
 `pnpm turbo run <task> --filter=@figentra/service-health` — `build`, `typecheck`, `lint`, `test`, `test:int`, `format`,
-`format:check`, `clean`. `stackra gen` needs `providers.encore.app` in the root `runway.yaml`; until it is there, use
-`stackra gen --manifests` and check `git diff --exit-code stackra.manifest.json`.
+`format:check`, `clean`. `stackra gen` needs no engine app key: the root runway's `providers.encore` block was removed
+in 0.34.0 and gen refuses it. `stackra gen --manifests` writes only `stackra.manifest.json`; CI fails a committed manifest
+that differs from what gen writes.
 
 ## PII
 

@@ -47,8 +47,8 @@ src/modules/health/
 
 | Command                    | Does                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------ |
-| `stackra gen`              | Writes the wiring, entries and Encore app into `.stackra/` (needs the root runway's Encore app id) |
-| `stackra gen --manifests`  | Writes only `stackra.manifest.json` (what core checks today)                   |
+| `stackra gen`              | Writes the wiring, entries and the generated app into `.stackra/`             |
+| `stackra gen --manifests`  | Writes only `stackra.manifest.json` (CI fails a committed one that differs)    |
 | `stackra test`             | The unit tests                                                                 |
 | `stackra test --tier int`  | 9 integration tests on a real Postgres (Docker): the migrations check against the real runner's ledger (5), and `GET /readyz` end to end, 200 then 503 with the failed check named and nothing of its detail (4) |
 | `pnpm typecheck` / `pnpm lint` / `pnpm format` | The usual checks                                           |

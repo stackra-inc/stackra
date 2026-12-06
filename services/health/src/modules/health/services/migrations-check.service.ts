@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `MigrationsCheckService`, a readiness check (`migrations`) beside the bound `HealthIndicators`: `up`
- *          when the migration ledger (`schema_migrations`, golang-migrate's shape, which Encore applies before the
- *          service starts) holds one clean version and every table this build's models need exists.
+ *          when the migration ledger (`schema_migrations`, golang-migrate's shape, which the migration runner writes
+ *          before the service starts) holds one clean version and every table this build's models need exists.
  * Boundary: reads the ledger and the catalogue through the `Database` port only and writes nothing. `down` when the
  *           ledger is missing, empty or dirty (a migration that crashed mid-file), or when a model's table is absent (the
  *           build is newer than the database). A failure reports the error's name, never its message, and never throws.
@@ -53,7 +53,7 @@ export class MigrationsCheckService extends Service implements ReadinessCheck {
     const started = Date.now();
     try {
       const em = this.database.em();
-      // raw-sql: the ledger is golang-migrate's own table, which Encore applies and no model maps
+      // raw-sql: the ledger is the migration runner's own table (golang-migrate's shape), which no model maps
       const ledger = (await em.execute(
         "select version, dirty from schema_migrations",
       )) as LedgerRow[];
