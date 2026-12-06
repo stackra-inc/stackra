@@ -14,7 +14,7 @@ import type { CACHE_NAMESPACE_DRIVERS } from "#core/constants/cache-namespace-dr
 
 declare module "@stackra/container" {
   interface DriverRegistry {
-    /** The driver names of `Cache` (`memory`, `storage`, `valkey`, `postgres`, `workers`, `encore`). */
+    /** The driver names of `Cache` (`memory`, `storage`, `valkey`, `postgres`, `workers`, `encore`, `durable_object`). */
     "cache.Cache": (typeof CACHE_DRIVERS)[number];
     /** The driver names of `CacheNamespace` (`shared`, and @stackra/scope's `scope`). */
     "cache.CacheNamespace": (typeof CACHE_NAMESPACE_DRIVERS)[number];
