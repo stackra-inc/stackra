@@ -24,11 +24,12 @@
  *           pushed, its watermark kept: none is skipped silently. In SaaS
  *           each cron of an action has its own Encore CronJob (`encoreCronJobs`) whose endpoint calls `fire`, and a
  *           minute CronJob ticks the stored schedules only (`{ crons: false }`); on-prem `run` is the timer (ADR 0148
- *           decision 4). Heartbeats (ADR 0184 decision 4): with a `HeartbeatService` bound, a tick that ran beats
- *           each cron whose due runs it pushed (its CronJob id, gen's `cronJobId`) and, when nothing failed,
- *           `scheduler-schedules`; `fire` beats its cron once its runs are pushed. A beat never throws and is bounded
- *           by its timeout; a tick another runner held beats nothing (that runner beats), and a failed push beats nothing
- *           for its cron.
+ *           decision 4). On the Workers target a Cron Trigger's dispatch calls `tick` and `fire` with the firing's
+ *           scheduled time (ADR 0542 decision 4). Heartbeats (ADR 0184 decision 4): with a `HeartbeatService` bound, a
+ *           tick that ran beats each cron whose due runs it pushed (its CronJob id, gen's `cronJobId`) and, when nothing
+ *           failed, `scheduler-schedules`; `fire` beats its cron once its runs are pushed. A beat never throws and is
+ *           bounded by its timeout; a tick another runner held beats nothing (that runner beats), and a failed push beats
+ *           nothing for its cron.
  * Runtime: isomorphic
  * Governing contract: ADR 0148 (decisions 4 and 5); ADR 0078 (decision 6, as amended); ADR 0103 (decision 4);
  *                     ADR 0305 (rules 28 and 30); ADR 0327 and ADR 0323 (`ScopeRef`); ADR 0239 (2026-11-07 amendment,
@@ -255,17 +256,22 @@ export class SchedulerService extends Service {
 
   /**
    * Pushes one run of the cron action registered as `key` for its current slot: once, or once per scope `CronScopes`
-   * lists. The endpoint of that action's Encore CronJob calls it; Encore runs one invocation at a time, so it takes no
-   * lock and moves no watermark. The slot is the cron's last due time at or before now (UTC, as a tick reads an
-   * action's cron), and each run records its fire under the same fire key and time a tick would, so a retried
-   * invocation, or a tick of the same slot, pushes nothing again. A call with no due time in the last day (a manual
-   * run off the schedule) has no slot: it pushes once at now, unrecorded. Once every run is pushed it beats the cron's
-   * heartbeat (its CronJob id) when a `HeartbeatService` is bound; a failed push beats nothing.
+   * lists. The endpoint of that action's Encore CronJob calls it with no `at`; a Cron Trigger's dispatch on the
+   * Workers target (`dispatchScheduled`) passes the firing's scheduled time, so a late firing still fires the slot it
+   * was for. It takes no lock and moves no watermark: the fire record alone keeps a run single, which also covers
+   * overlapping firings (Cloudflare does not promise one invocation of a trigger at a time, as Encore does). The slot
+   * is the cron's last due time at or before `at` (now when absent; UTC, as a tick reads an action's cron), and each
+   * run records its fire under the same fire key and time a tick would, so a retried invocation, a second firing, or a
+   * tick of the same slot, pushes nothing again. A call with no due time in the day before `at` (a manual run off the
+   * schedule) has no slot: it pushes once at `at`, unrecorded. Once every run is pushed it beats the cron's heartbeat
+   * (its CronJob id) when a `HeartbeatService` is bound; a failed push beats nothing.
    *
+   * @param key - the locked key of a registered cron action.
+   * @param at - the instant whose slot fires; the clock's now when absent (the engine's call).
    * @returns how many jobs were stored.
    * @throws TypeError when `key` is not a registered action with a `cron`.
    */
-  async fire(key: string): Promise<number> {
+  async fire(key: string, at?: Date): Promise<number> {
     const type = SCHEDULED_JOBS.byKey.get(key);
     const options =
       type === undefined
@@ -276,7 +282,8 @@ export class SchedulerService extends Service {
       throw new TypeError(`${key} is not a registered job action with a cron`);
     const scopes: readonly (ScopeRef | undefined)[] =
       cron.perScope === true ? await this.cronScopes.list() : [undefined];
-    const now = this.clock.now();
+    // The firing's scheduled time on Workers, the clock on the engine: the slot is the one `now` falls in.
+    const now = at ?? this.clock.now();
     const since = new Date(now.getTime() - SLOT_LOOKBACK);
     const slot = cronRuns(parseCron(cron.schedule), "UTC", since, now).at(-1);
     const { pushed, failure } = await this.pushAll(
