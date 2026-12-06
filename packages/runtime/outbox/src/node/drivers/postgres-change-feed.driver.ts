@@ -18,6 +18,8 @@
  *           policy of its parent's, so each new one is secured by `outbox.secure_change_partition` in the statement
  *           after it, or a direct read of it would be open. A change names a row, not a record a legal hold covers, so
  *           retention asks no `HoldRegistry`.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542): it imports nothing Node-only
+ *           and reaches Postgres only through the `Database` port, which Workers binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0078 and ADR 0221 (2026-10-28 amendment); ADR 0239 (2026-11-07 amendment, gaps A and C); ADR 0160 (raw SQL is parameterised and typed
  *                     with zod); ADR 0142 (drivers behind ports); data-layer gaps cdc1 and cdc6.
@@ -132,7 +134,10 @@ function stamp(instant: Date): string {
  * @example
  * // generated wiring: { port: ChangeFeed, selectedBy: "config:outbox.driver", candidates: { postgres: … } }
  */
-export class PostgresChangeFeedDriver extends Driver(ChangeFeed) {
+export class PostgresChangeFeedDriver extends Driver(ChangeFeed, {
+  // Worker-safe (ADR 0542 decision 5): no Node-only import; Postgres through the `Database` port only.
+  runtimes: ["node", "worker"],
+}) {
   /** The connected database. */
   private readonly database: Database;
 
