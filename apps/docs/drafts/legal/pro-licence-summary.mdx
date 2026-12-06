@@ -33,10 +33,10 @@ licence. If this page and your agreement disagree, your agreement wins.
 
 ## Free and Pro
 
-| Scope            | Licence                            | What you get                         |
-| ---------------- | ---------------------------------- | ------------------------------------ |
-| `@stackra/*`     | MIT, with the exclusions in NOTICE | source code, free for any use        |
-| `@stackra-pro/*` | commercial, by signed agreement    | compiled code and type files, by key |
+| Scope            | Licence                            | What you get                                       |
+| ---------------- | ---------------------------------- | -------------------------------------------------- |
+| `@stackra/*`     | MIT, with the exclusions in NOTICE | source code, free for any use                      |
+| `@stackra-pro/*` | commercial, by signed agreement    | compiled code and type files, with a licence token |
 
 - All runtime code stays in the free `@stackra/*` packages, under MIT. Nothing moves out of a free package into Pro.
 - Pro packages hold new code only: paid studios and editors, and advanced drivers, built over the free runtimes.
@@ -49,7 +49,7 @@ licence. If this page and your agreement disagree, your agreement wins.
 - **One token per machine or CI system.** Ask for one token for each machine or CI system, and give each a label. A
   licence holds up to 20 live tokens by default. Each token can be revoked on its own.
 - **Checked at install only.** The registry checks the token when you install a Pro package. Pro packages never call
-  home and never check the licence at run time.
+  home, and they do not check the licence at run time.
 - **Revocation.** A revoked token or licence stops working at the registry within about a minute. What you already
   installed keeps working.
 - **Expiry.** After a licence expires, installs keep working for a grace period (14 days by default), then stop. An

@@ -75,14 +75,15 @@ describe("the legal drafts", () => {
     expect(readFileSync(join(ROOT, "LICENSE"), "utf8")).toContain(ENTITY);
   });
 
+  // Checked per draft, so publishing one page (README steps 3 to 6) never trips the check for the others.
   it("publishes no draft while it is a draft", () => {
     const config = readFileSync(join(MEMBER, "src", "config", "docs.config.ts"), "utf8");
-    expect(existsSync(join(MEMBER, "src", "docs", "legal"))).toBe(false);
     for (const name of EXPECTED) {
+      expect(existsSync(join(MEMBER, "src", "docs", "legal", `${name}.mdx`))).toBe(false);
       expect(existsSync(join(MEMBER, "src", "docs", `${name}.mdx`))).toBe(false);
       expect(config).not.toContain(`legal/${name}`);
+      expect(config).not.toMatch(new RegExp(`["']/${name}["']`));
     }
-    expect(config).not.toMatch(/["']\/privacy["']/);
   });
 
   for (const name of EXPECTED)
@@ -136,7 +137,10 @@ describe("the legal drafts", () => {
     const security = readFileSync(join(ROOT, "SECURITY.md"), "utf8");
     const policy = draft("vulnerability-disclosure");
     expect(security).toContain("security@figentra.com");
+    expect(security).toContain("private vulnerability reporting");
+    expect(flat(security)).toContain("within three business days");
     expect(policy).toContain("`security@figentra.com`");
+    expect(flat(policy)).toContain("(private vulnerability reporting)");
     expect(flat(policy)).toContain("within three business days");
   });
 });
