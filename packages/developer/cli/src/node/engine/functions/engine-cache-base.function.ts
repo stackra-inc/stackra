@@ -20,7 +20,7 @@ import { EngineUnavailableError } from "#node/engine/errors/engine-unavailable.e
  * @param home - the user's home folder (`os.homedir()`).
  * @throws EngineUnavailableError when `STACKRA_ENGINE_CACHE` is a relative path.
  * @example
- * engineCacheBase({}, "/home/ana"); // { base: "/home/ana/.cache", own: false, defaultBase: true }
+ * engineCacheBase({}, "/home/me"); // { base: "/home/me/.cache", own: false, defaultBase: true }
  */
 export function engineCacheBase(
   env: Readonly<Record<string, string | undefined>>,

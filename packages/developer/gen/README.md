@@ -648,7 +648,7 @@ export default defineService({
     topics: { "reports.digest.requested.v1": "report-digest-requested" },
     subscriptions: { "people.attendance.submitted.v1": "reports-attendance" },
     crons: { "reports.digest.send@1": "reports-digests" },
-    cluster: { name: "academorix", evictionPolicy: "allkeys-lru" }, // the CacheCluster, with the policy it runs with
+    cluster: { name: "acme", evictionPolicy: "allkeys-lru" }, // the CacheCluster, with the policy it runs with
     keyspaces: { "cache.entries": "reports/entries/:key" }, // exactly one :key segment
     buckets: { "reports.exports": "account-exports" },
     secrets: { REPORTS_API_KEY: "ReportsApiKey" }, // the Encore secret that holds the @Secret value
@@ -671,12 +671,12 @@ subject (`runtime_name_invalid`), never read as `{}`. Adopted rows carry `"adopt
 
 An adopted cache cluster states the eviction policy the existing cluster runs with, because gen declares the cluster
 with it: re-declaring an existing `noeviction` cluster (counters, rate limits, one-time codes) as a cache would let
-Redis evict those keys. `cluster: { name: "academorix" }` with no policy, or a bare `cluster: "academorix"`, is refused
+Redis evict those keys. `cluster: { name: "acme" }` with no policy, or a bare `cluster: "acme"`, is refused
 (`runtime_name_invalid`). The policy is locked on the manifest's cluster row next to the name, so a changed policy fails
 `stackra gen --check` with `identity_changed`. Several services of one Encore app share one cluster by declaring it
 once: one service adopts it with its policy (or the app's own code declares it, as `services/lib/cache-cluster.ts`
-does), and every other adopts it as `cluster: { name: "academorix", declared: "elsewhere" }`, which references it with
-`CacheCluster.named("academorix")`. Encore refuses a second `new CacheCluster` of one name ("cache cluster with this
+does), and every other adopts it as `cluster: { name: "acme", declared: "elsewhere" }`, which references it with
+`CacheCluster.named("acme")`. Encore refuses a second `new CacheCluster` of one name ("cache cluster with this
 name already defined"); the `encore-shared-cluster` golden fixture generates two services on one cluster.
 
 A converted app often keeps keyspaces that are not caches (`IntKeyspace` counters, idempotency keys, one-time codes):
@@ -685,10 +685,10 @@ subject but `cache.entries` / `cache.sets`, with its key pattern and the cluster
 
 ```ts
 encore: {
-  cluster: { name: "academorix", declared: "elsewhere" }, // the generated cache shares the app's evicting cluster
+  cluster: { name: "acme", declared: "elsewhere" }, // the generated cache shares the app's evicting cluster
   keyspaces: {
-    signup: { name: "tenancy/signup/:bucket/:key/:window", cluster: "academorix", declared: "elsewhere" },
-    codes: { name: "files/upload/:token", cluster: "academorix-strict", declared: "elsewhere" }, // noeviction
+    signup: { name: "tenancy/signup/:bucket/:key/:window", cluster: "acme", declared: "elsewhere" },
+    codes: { name: "files/upload/:token", cluster: "acme-strict", declared: "elsewhere" }, // noeviction
   },
 },
 ```

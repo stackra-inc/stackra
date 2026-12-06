@@ -92,7 +92,7 @@ EAS signing credentials live in EAS credentials. The submit keys CI uses (App St
 
 `REGISTRY_D1_DATABASE_ID`, `REGISTRY_KV_NAMESPACE_ID` and `REGISTRY_READ_ONLY` (`deploy-registry.yml`). CI needs no identity id: the `secrets-decrypt` action signs in as the job itself. This repository deploys no console, so it has no public build-time keys; a product names its own (`VITE_SENTRY_DSN` and the like).
 
-A few GitHub App and Linear credentials are still GitHub **secrets** that workflows read directly: `STACKRA_BOT_APP_ID` and `STACKRA_BOT_PRIVATE_KEY` (`release.yml`, `linear-sync.yml`), `LINEAR_AGENT_CLIENT_ID`, `LINEAR_AGENT_CLIENT_SECRET` and `LINEAR_API_KEY` (`linear-sync.yml`), and `FFLOW_APPROVER_APP_ID` and `FFLOW_APPROVER_PRIVATE_KEY` (`fflow-approve.yml`).
+A few GitHub App and Linear credentials are still GitHub **secrets** that workflows read directly: `STACKRA_BOT_APP_ID` and `STACKRA_BOT_PRIVATE_KEY` (`release.yml`, `linear-sync.yml`), and `LINEAR_AGENT_CLIENT_ID`, `LINEAR_AGENT_CLIENT_SECRET` and `LINEAR_API_KEY` (`linear-sync.yml`).
 
 ### Cloudflare Worker bindings
 

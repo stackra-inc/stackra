@@ -336,7 +336,7 @@
       {
         "kind": "cluster",
         "subject": "cache",
-        "name": "academorix",
+        "name": "acme",
         "adopted": true,
         "evictionPolicy": "allkeys-lru"
       },

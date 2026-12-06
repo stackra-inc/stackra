@@ -41,7 +41,7 @@ import { CliUsageError } from "#node/errors/cli-usage.error";
  * @param values - `app`, and the `check` or `live` flag.
  * @throws CliUsageError when the app is not named and the runway has several, or `--check`/`--live` run outside CI.
  * @example
- * const { steps } = await runMobileOnboard(root, { app: "academorix", check: false, live: false });
+ * const { steps } = await runMobileOnboard(root, { app: "acme", check: false, live: false });
  */
 export async function runMobileOnboard(
   cwd: string,

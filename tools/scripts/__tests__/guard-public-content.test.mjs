@@ -3,7 +3,8 @@
  * Purpose: hold `guard-public-content.mjs` to its contract (STA-2876): denied words and hosts by hash, personal home
  *          folders, a file's path as well as its text, approval lines checked like any other (STA-2905), the allow
  *          list exempt (a path, one line by its hash, a package) and its stale line entries reported, tarballs read
- *          file by file (an allowed package skipped), and this repository's tracked files clean.
+ *          file by file (an allowed package skipped), the real allow list explicit (no published source folder
+ *          exempt, an ADR whole only by its exact path), and this repository's tracked files clean.
  * Boundary: a test-only denied term ("zorblax") is added to the in-memory list; tarballs are built in a temp folder
  *           with the system `tar`; never writes this checkout.
  * Runtime: node
@@ -193,6 +194,21 @@ test("guard-public-content: the allow list exempts a folder or an exact path, ne
       assert.match(entry.lineSha256, /^[0-9a-f]{64}$/, JSON.stringify(entry));
       assert.ok(entry.path !== undefined && !entry.path.endsWith("/**"), JSON.stringify(entry));
     }
+  }
+});
+
+test("guard-public-content: the real allow list exempts no published source folder, and only named ADRs whole", () => {
+  // The 2026-12-06 scrub (A7) made the list explicit: no `packages/**` blanket, an ADR whole only by its exact path,
+  // and every other kept mention one line at a time.
+  for (const entry of readAllow()) {
+    if (entry.path === undefined || entry.lineSha256 !== undefined) continue;
+    assert.ok(!entry.path.startsWith("packages/"), JSON.stringify(entry));
+    if (entry.path.startsWith("apps/docs/"))
+      assert.match(
+        entry.path,
+        /^apps\/docs\/src\/docs\/adr\/\d{4}-[a-z0-9-]+\.mdx$/,
+        JSON.stringify(entry),
+      );
   }
 });
 

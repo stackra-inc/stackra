@@ -2,7 +2,7 @@
  * Stackra file contract:
  * Purpose: unit tests of `layoutFindings`: the template comes from `.agents/agents.yaml`'s `template` (STA-2941); a
  *          repository that names none, such as an app `stackra create` wrote, is held to the stackra template; and
- *          flow.config.json is never read (Flow is retired, A61), so a Flow preset changes nothing.
+ *          Flow's root config file is never read (Flow is retired, A61), so a Flow preset changes nothing.
  * Boundary: test only; writes small repositories under the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0528 (decision 2); STA-2941; ADR 0022 (test placement); the owner's ruling of 2026-12-04
@@ -64,7 +64,7 @@ describe("layoutFindings", () => {
 
   // Flow is retired (A61): its configuration is neither read nor required. A neutral Flow preset used to pick the
   // neutral template here and flag `assets/`; now the stackra default applies, which allows every neutral entry.
-  it("never reads flow.config.json", () => {
+  it("never reads Flow's root config file", () => {
     const root = repository({ "flow.config.json": '{ "preset": "neutral" }' });
     expect(layoutFindings({ root, files: [...FILES, "flow.config.json"] })).toEqual([]);
   });
