@@ -18,4 +18,5 @@ export const FILE_SYSTEM_DISKS = [
   "encore_bucket",
   "electron",
   "expo",
+  "r2",
 ] as const;
