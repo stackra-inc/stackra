@@ -11,6 +11,8 @@
  *           runs under the caller's row-level security, so a delivery is read or changed only in its tenant's
  *           isolation. `tenant_id` is never written here: its default takes the call's `app.tenant_id` (the relay
  *           fans out in the message's tenant). Envelope and last error are `jsonb`.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542): it imports nothing Node-only
+ *           and reaches Postgres only through the `Database` port, which Workers binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0511 (decisions 12 and 13, amendment of 2026-11-02); ADR 0160 (raw SQL is parameterised and
  *                     typed with zod); ADR 0142 (drivers behind ports); ADR 0239 (2026-11-07 amendment, gaps A and C).
@@ -97,7 +99,10 @@ function deliveryOf(row: z.infer<typeof ROW>): Delivery {
  * @example
  * // generated wiring: { port: DeliveryDriver, selectedBy: "config:outbox.driver", candidates: { postgres: … } }
  */
-export class PostgresDeliveryDriver extends Driver(DeliveryDriver) {
+export class PostgresDeliveryDriver extends Driver(DeliveryDriver, {
+  // Worker-safe (ADR 0542 decision 5): no Node-only import; Postgres through the `Database` port only.
+  runtimes: ["node", "worker"],
+}) {
   /** The connected database. */
   private readonly database: Database;
 

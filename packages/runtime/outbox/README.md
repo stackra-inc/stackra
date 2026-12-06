@@ -234,3 +234,20 @@ schema and the bus runs that listener. A relay (the webhooks relay) types `handl
 claimed, not refused). The generated boot connects the inbox after the container is ready and calls `disconnect()`
 when the shutdown signal aborts. A relay that throws rolls the receipt back, so the event is redelivered: make it a queued
 listener.
+
+## On Cloudflare Workers (ADR 0542)
+
+`@stackra/outbox/worker` delivers integration events on Workers. The broker `EventPublisher` reaches Cloudflare Queues
+through `@stackra/queue`'s `cloudflare_queues` publisher (the topic is the event's wire name, so its producer binding is
+`QUEUE_` plus the wire name in SCREAMING_SNAKE unless `queue.broker.cloudflareQueues.bindings` names another).
+
+| Export              | What it does                                                                                                                                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consumeEventBatch` | The `queue()` consumer of an event queue: hands each envelope to `InboxService.receive` (which dedupes by the event id, so a redelivery runs its listeners once) and acks it.                                              |
+| `relayOutbox`       | Relay passes (`OutboxRelayService.relay()`) from the minute Cron Trigger until one handles nothing (at most 5, none after 20 s), in place of the engine's endless `relay.work()` loop; answers how many rows they handled. |
+
+A failed receipt is logged (`outbox.receipt_failed`) and retried after the job backoff, then dead-lettered by the
+queue's `max_retries` and dead letter queue (Runway settings); a body that is not an envelope is logged
+(`outbox.message_poisoned`) and acknowledged. The Postgres outbox, delivery, change feed, inbox, device sequence,
+offline cap and replica log drivers run unchanged on Workers: they import nothing Node-only and reach Postgres only
+through the `Database` port, so each declares `runtimes: ["node", "worker"]` and gen keeps it in the Workers wiring.
