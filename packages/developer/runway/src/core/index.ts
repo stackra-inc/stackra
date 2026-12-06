@@ -11,7 +11,9 @@
  *          `APPROVED_POSTGRES_EXTENSIONS`, ADR 0160) with the extensions a server must hold and the script that creates them
  *          (`plannedExtensions`, `createExtensionsScript`, ADR 0160 note of 2026-11-26), the `SmokeDriver` port of the smoke
  *          step (STA-265), the Worker version proof (`WORKER_VERSION`, `WorkerVersionProof`, `servedVersionProblem`,
- *          STA-2786), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
+ *          STA-2786), the generated Workers service target (ADR 0542: `WORKER_BUILD_FACTS_SCHEMA`,
+ *          `WORKER_SERVICE_SETTINGS_SCHEMA`, `renderWorkerBindings`, `renderWorkerServiceConfig`,
+ *          `renderWorkerBuildConfig`, `workerServiceSteps`, `workerNameOf`, `queueNamePrefixOf`, `durableObjectMigrationsOf`), Runway's layers (`resolveRootRunway`, `resolveMemberRunway`, `renderResolvedRunway`,
  *          `HostingPreset`, `RunwayValueSource`, plan item A42: the effective configuration `stackra runway show
  *          --resolved` prints and a self-hosted driver reads), the root defaults table and its comparison
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
@@ -36,6 +38,28 @@ export { STACKRA_LINE_OWNER } from "#core/constants/stackra-line-owner.constant"
 export { RUNWAY_DEFAULTS } from "#core/constants/runway-defaults.constant";
 export { TIER_SIZES } from "#core/constants/tier-sizes.constant";
 export { WORKER_VERSION } from "#core/constants/worker-version.constant";
+export { WORKER_BUILD_FACTS_SCHEMA } from "#core/constants/worker-build-facts-schema.constant";
+export { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
+export { WORKER_SERVICE_FILES } from "#core/constants/worker-service-files.constant";
+export { WORKER_SERVICE_PROBES } from "#core/constants/worker-service-probes.constant";
+export { DIRECT_DATABASE_URL_VARIABLE } from "#core/constants/direct-database-url-variable.constant";
+export { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
+export { durableObjectTag } from "#core/functions/durable-object-tag.function";
+export { queueNamePrefixOf } from "#core/functions/queue-name-prefix-of.function";
+export { renderWorkerBindings } from "#core/functions/render-worker-bindings.function";
+export { renderWorkerBuildConfig } from "#core/functions/render-worker-build-config.function";
+export { renderWorkerServiceConfig } from "#core/functions/render-worker-service-config.function";
+export { workerNameOf } from "#core/functions/worker-name-of.function";
+export { workerServiceSteps } from "#core/functions/worker-service-steps.function";
+export type { DurableObjectMigrations } from "#core/types/durable-object-migrations.type";
+export type { LiveDurableObjects } from "#core/types/live-durable-objects.type";
+export type { RenderWorkerBindingsOptions } from "#core/types/render-worker-bindings-options.type";
+export type { RenderWorkerBuildConfigOptions } from "#core/types/render-worker-build-config-options.type";
+export type { RenderWorkerServiceConfigOptions } from "#core/types/render-worker-service-config-options.type";
+export type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
+export type { WorkerExporter } from "#core/types/worker-exporter.type";
+export type { WorkerServiceSettings } from "#core/types/worker-service-settings.type";
+export type { WranglerBindings } from "#core/types/wrangler-bindings.type";
 export { AppleCapability } from "#core/enums/apple-capability.enum";
 export { CacheEviction } from "#core/enums/cache-eviction.enum";
 export { CacheMode } from "#core/enums/cache-mode.enum";
