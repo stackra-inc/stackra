@@ -36,6 +36,7 @@ import { checkIsolationTier } from "#node/functions/check-isolation-tier.functio
 import { checkMemberFiles } from "#node/functions/check-member-files.function";
 import { checkMemberMetadata } from "#node/functions/check-member-metadata.function";
 import { checkRawSql } from "#node/functions/check-raw-sql.function";
+import { checkWorkerImports } from "#node/functions/check-worker-imports.function";
 import { checkForkingPeers } from "#node/functions/check-forking-peers.function";
 import { checkHostedPeers } from "#node/functions/check-hosted-peers.function";
 import { checkEncoreService } from "#node/functions/check-encore-service.function";
@@ -239,6 +240,9 @@ export async function structureFindings(
       );
   }
   for (const p of files.filter(isMemberSource)) report("imports", "", checkImports(p, text(p)));
+  // ADR 0542 Enforcement: a `./worker` entry reaches no Node-only module and no `./node` entry.
+  for (const p of files.filter(isMemberSource))
+    report("worker-imports", "", checkWorkerImports(p, text(p)));
   for (const p of files.filter(isRawSqlSource))
     report("raw-sql", "", checkRawSql(p, text(p), RAW_SQL_BASELINE[p] ?? 0));
   for (const p of files.filter(isExpoAppConfig))
