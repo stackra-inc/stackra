@@ -1,14 +1,14 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `TenantStoresConfig`, `TenantStoresOptions` and `TENANT_STORES_CONFIG_SCHEMA`: keyed
- *          `tenancy.tenant_stores`, defaults equal to the initializers (`memory` for both stores, `dev`), the driver names
- *          typed and closed, and the boot refusal of a `memory` store outside `dev` and `test` (ADR 0541 decision 5),
- *          judged on the one environment reader's closed list, from the runtime only: a value cannot set the
- *          environment, and a misspelt one fails (STA-2844).
+ *          `tenancy.tenant_stores`, defaults equal to the initializers (`memory` for all six stores, `dev`), the driver
+ *          names typed and closed, and the boot refusal of a `memory` store outside `dev` and `test` (ADR 0541
+ *          decision 5), each store on its own, judged on the one environment reader's closed list, from the runtime
+ *          only: a value cannot set the environment, and a misspelt one fails (STA-2844).
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decisions 1 and 5); ADR 0294 (decisions 4, 19, 20 and 26); ADR
- *                     0266 (decision 2); ADR 0296 (amendment 2026-11-26); STA-2844.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decisions 1 and 5, second slice); ADR 0294 (decisions 4, 19, 20
+ *                     and 26); ADR 0266 (decision 2); ADR 0296 (amendment 2026-11-26); STA-2844.
  */
 import { buildConfig, ConfigInvalidError, configKey, StackraEnvironment } from "@stackra/config";
 import type { DriverName } from "@stackra/container";
@@ -18,15 +18,32 @@ import { schemaOf } from "@stackra/validation";
 
 import { TenantStoresConfig } from "#config/tenant-stores.config";
 import type { TenantMembers } from "#contracts/ports/tenant-members.port";
+import type { TenantProfile } from "#contracts/ports/tenant-profile.port";
 import { TENANT_STORES_CONFIG_SCHEMA } from "#core/constants/tenant-stores-config-schema.constant";
 import type { TenantDirectory } from "#core/ports/tenant-directory.port";
+import type { TenantPlacement } from "#core/ports/tenant-placement.port";
+import type { TenantShares } from "#core/ports/tenant-shares.port";
+import type { TenantTokens } from "#core/ports/tenant-tokens.port";
 import { TenantStoresOptions } from "#core/schemas/tenant-stores-options.schema";
+
+/** The six store fields, in the order the refusal names them. */
+const STORES = ["directory", "members", "profile", "tokens", "placement", "shares"] as const;
+
+/** Every store on `postgres`, as runway sets a deployed environment. */
+const ALL_POSTGRES = Object.fromEntries(STORES.map((field) => [field, "postgres"])) as Record<
+  (typeof STORES)[number],
+  "postgres"
+>;
+
+/** The one field `field` on `memory`. */
+const memoryOnly = (field: (typeof STORES)[number]) =>
+  ({ [field]: "memory" }) as Partial<Record<(typeof STORES)[number], "memory">>;
 
 /** A production build whose values (a runway block, a test) claim `dev`. */
 const buildDevValueInProduction = () =>
   buildConfig(TenantStoresConfig, {
     env: { STACKRA_ENVIRONMENT: "production" },
-    values: { environment: "dev", directory: "postgres", members: "postgres" },
+    values: { environment: "dev", ...ALL_POSTGRES },
   });
 
 /** The issues `build` fails with, or none. */
@@ -47,6 +64,10 @@ describe("TenantStoresConfig", () => {
     expect(TENANT_STORES_CONFIG_SCHEMA.parse({})).toEqual({
       directory: "memory",
       members: "memory",
+      profile: "memory",
+      tokens: "memory",
+      placement: "memory",
+      shares: "memory",
       environment: "dev",
     });
   });
@@ -54,6 +75,10 @@ describe("TenantStoresConfig", () => {
   it("types and closes the driver names", () => {
     expectTypeOf<DriverName<TenantDirectory>>().toEqualTypeOf<"memory" | "postgres">();
     expectTypeOf<DriverName<TenantMembers>>().toEqualTypeOf<"memory" | "postgres">();
+    expectTypeOf<DriverName<TenantProfile>>().toEqualTypeOf<"memory" | "postgres">();
+    expectTypeOf<DriverName<TenantTokens>>().toEqualTypeOf<"memory" | "postgres">();
+    expectTypeOf<DriverName<TenantPlacement>>().toEqualTypeOf<"memory" | "postgres">();
+    expectTypeOf<DriverName<TenantShares>>().toEqualTypeOf<"memory" | "postgres">();
     expect(() =>
       buildConfig(TenantStoresConfig, {
         values: { directory: "mysql" as DriverName<TenantDirectory> },
@@ -75,40 +100,42 @@ describe("TenantStoresConfig", () => {
         buildConfig(TenantStoresConfig, { env: { STACKRA_ENVIRONMENT: environment } });
       expect(build).toThrow(ConfigInvalidError);
       const issues = issuesOf(build);
-      expect(issues.map(({ path }) => path)).toEqual(["directory", "members"]);
+      expect(issues.map(({ path }) => path)).toEqual([...STORES]);
       expect(issues[0]?.message).toContain(`${environment} refuses it`);
       expect(issues[0]?.message).toContain("config.tenancy.tenant_stores.directory");
       expect(issues[1]?.message).toContain("members and invitations");
+      expect(issues[2]?.message).toContain("each tenant's profile");
+      expect(issues[3]?.message).toContain("config.tenancy.tenant_stores.tokens");
+      expect(issues[4]?.message).toContain("region and cell");
+      expect(issues[5]?.message).toContain("cross-tenant shares");
     },
   );
 
-  it("refuses a deployed environment that keeps only one store in memory", () => {
-    expect(() =>
+  it.each(STORES)("refuses a deployed environment that keeps only %s in memory", (field) => {
+    const build = () =>
       buildConfig(TenantStoresConfig, {
         env: { STACKRA_ENVIRONMENT: "production" },
-        values: { directory: "postgres" },
-      }),
-    ).toThrow(/members: the memory store keeps each tenant's members/);
+        values: { ...ALL_POSTGRES, ...memoryOnly(field) },
+      });
+    expect(build).toThrow(ConfigInvalidError);
+    expect(issuesOf(build).map(({ path }) => path)).toEqual([field]);
   });
 
   it.each(["preview", "staging", "production"])(
-    "boots %s with both stores in postgres",
+    "boots %s with every store in postgres",
     (environment) => {
       const config = buildConfig(TenantStoresConfig, {
         env: { STACKRA_ENVIRONMENT: environment },
-        values: { directory: "postgres", members: "postgres" },
+        values: ALL_POSTGRES,
       });
-      expect([config.environment, config.directory, config.members]).toEqual([
-        environment,
-        "postgres",
-        "postgres",
-      ]);
+      expect(config.environment).toBe(environment);
+      expect(STORES.map((field) => config[field])).toEqual(STORES.map(() => "postgres"));
     },
   );
 
   it.each(["dev", "test"])("keeps the memory stores in %s", (environment) => {
     const config = buildConfig(TenantStoresConfig, { env: { STACKRA_ENVIRONMENT: environment } });
-    expect([config.directory, config.members]).toEqual(["memory", "memory"]);
+    expect(STORES.map((field) => config[field])).toEqual(STORES.map(() => "memory"));
   });
 
   it("refuses an unknown environment instead of running it as dev", () => {

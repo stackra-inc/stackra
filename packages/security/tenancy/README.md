@@ -41,6 +41,10 @@ A tenant is the scope node at the tenant level, and its tenant id is that node's
 | `.`         | `TenantMembersConfig`, `TenantMembersConfig$`, `TenantMembersOptions`             | the member rules (`tenancy.tenant_members`): owner role, outside-member roles, invitation days                                                          |
 | `./node`    | `PostgresTenantDirectoryDriver`, `Tenant`, `TenantRegistryService`                 | the `postgres` directory: `tenancy.tenants`, each with its scope node                                                                                   |
 | `./node`    | `PostgresTenantMembersDriver`, `Membership`, `Invitation`, `MembershipService`, `InvitationService` | the server's `postgres` members store: `tenancy.memberships` and `tenancy.invitations`                                                     |
+| `./node`    | `PostgresTenantProfileDriver`, `Profile`, `ProfileService`                         | the server's `postgres` profile store: `tenancy.profiles`                                                                                               |
+| `./node`    | `PostgresTenantTokensDriver`, `IssuedToken`, `IssuedTokenService`                  | the `postgres` token store: `tenancy.issued_tokens`, looked up anonymously through `tenancy.find_tenant_token`                                           |
+| `./node`    | `PostgresTenantPlacementDriver`, `PlacedTenant`, `PlacedTenantService`             | the `postgres` placement map: `tenancy.placed_tenants`; `place` at sign-up, `moveCell` later                                                            |
+| `./node`    | `PostgresTenantSharesDriver`, `ShareParty`, `SharePartyService`                    | the `postgres` share store: `tenancy.share_parties`, one copy per party                                                                                 |
 | `./react`   | `useTenant`, `useTenantSwitcher`                                                   | the active membership; the memberships and the switch                                                                                                   |
 | `./react`   | `TenantMembership`                                                                 | one membership: tenant id, path, name, roles                                                                                                            |
 | `./testing` | `fakeTenantId`, `tenantActor`, `runAsTenant`, `asTenant`, `tenantIsolationOptions` | a fresh tenant id, a tenant user, a tenant call (and its setup transactions' tenant setting), a tenant call through the real isolation, the tenant options of `assertRowSecurity` |
@@ -69,6 +73,10 @@ Every tenancy port ships a `memory` driver for dev and tests. A deployed environ
 | ----------- | ----------------- | ------------------------------------------------- |
 | `directory` | `TenantDirectory` | `tenancy.tenants` (and the tenant's scope node)   |
 | `members`   | `TenantMembers`   | `tenancy.memberships`, `tenancy.invitations`      |
+| `profile`   | `TenantProfile`   | `tenancy.profiles`                                |
+| `tokens`    | `TenantTokens`    | `tenancy.issued_tokens`                           |
+| `placement` | `TenantPlacement` | `tenancy.placed_tenants`                          |
+| `shares`    | `TenantShares`    | `tenancy.share_parties`                           |
 
 When `STACKRA_ENVIRONMENT` is `preview`, `staging` or `production`, a `memory` field fails boot with a message that
 names the field. Set the drivers in runway:
@@ -78,12 +86,28 @@ config:
   tenancy.tenant_stores:
     directory: postgres
     members: postgres
+    profile: postgres
+    tokens: postgres
+    placement: postgres
+    shares: postgres
 ```
 
-`tenancy.tenants` is a platform table under row security on `scope_path`: an operator granted at the root sees every
-tenant, and a session with no granted path sees none. The members tables are tenant-owned under the forced
-`tenant_id` policy. The other tenancy stores (profile, tokens, placement, shares, sandbox tenants and billing
-contacts) are still memory only. Each joins `TenantStoresConfig` when its `postgres` driver lands.
+`tenancy.tenants` and `tenancy.placed_tenants` are platform tables under row security on `scope_path`: an operator
+granted at the root sees every row, a tenant session its own, and a session with no granted path none. The members,
+profile, token and share tables are tenant-owned under the forced `tenant_id` policy, and their drivers refuse to run
+outside a tenant's call (`tenant_required`) or for another tenant (`tenant_scope_mismatch`).
+
+- An anonymous link or feed resolves its token before any tenant is set, through the system function
+  `tenancy.find_tenant_token`: it answers one hash's tenant and purpose, never a list. The app's database role needs
+  `EXECUTE` on it.
+- A placement is written once, at sign-up (`PlacedTenantService.place`); its region is fixed, and `moveCell` moves the
+  cell only.
+- A share has two tenants, so each keeps its own copy. `PostgresTenantSharesDriver` locks the proposer's copy, then
+  the receiver's, and writes both, each in its own tenant's isolation. Only the proposer creates a share, and the
+  terms fixed at proposal never change.
+
+The sandbox tenant and billing contact stores are still memory only. Each joins `TenantStoresConfig` when its
+`postgres` driver lands.
 
 ## Two layers of isolation
 
