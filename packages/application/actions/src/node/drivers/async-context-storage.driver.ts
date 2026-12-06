@@ -5,8 +5,11 @@
  * Boundary: the only file of this package that imports `node:` (here `node:async_hooks`), which is why it lives in the
  *           `./node` entry: browser bundles import `.` and never reach it. Workers run it with node compatibility.
  *           Concurrent calls each see their own context.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5): `AsyncLocalStorage` is part of `nodejs_compat`,
+ *           so the Workers wiring keeps it as a candidate.
  * Runtime: node
- * Governing contract: ADR 0136 (decision 1); ADR 0294 (decision 15: runtime entries).
+ * Governing contract: ADR 0136 (decision 1); ADR 0294 (decision 15: runtime entries);
+ *                     ADR 0542 (decision 5: worker-safe node drivers).
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -24,7 +27,9 @@ import { ContextStorage } from "#contracts/index";
  *   storage.current(); // ctx
  * });
  */
-export class AsyncContextStorageDriver extends Driver(ContextStorage) {
+export class AsyncContextStorageDriver extends Driver(ContextStorage, {
+  runtimes: ["node", "worker"],
+}) {
   /** One store for every call this process runs. */
   private readonly store = new AsyncLocalStorage<object>();
 

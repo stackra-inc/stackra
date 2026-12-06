@@ -61,6 +61,7 @@ export { checklistView } from "#core/functions/checklist-view.function";
 export { dryRun } from "#core/functions/dry-run.function";
 export { registerBlocks } from "#core/functions/register-blocks.function";
 export { registerWorkflows } from "#core/functions/register-workflows.function";
+export { tickWorkflows } from "#core/functions/tick-workflows.function";
 export { AutomationQuota } from "#core/ports/automation-quota.port";
 export { PublisherAccess } from "#core/ports/publisher-access.port";
 export { WorkflowJournal } from "#core/ports/workflow-journal.port";
