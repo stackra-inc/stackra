@@ -45,7 +45,7 @@ A new developer needs one command to start, one command to upgrade, and a dev lo
 
 ## Enforcement
 
-planned — `stackra upgrade` is tested against the codemod fixtures; the dev compose file is checked by the smoke test in CI.
+Decision 2 (2026-12-06, STA-145): `stackra upgrade` (`packages/developer/cli/src/node/commands/upgrade.command.ts`) moves the pins, prints the notes and runs each entry's steps; its tests run it over a throwaway consumer workspace. The ast-grep and ts-morph source codemods are not shipped yet (their install is a follow-up), so an entry that moves an import or changes a port names the manual step in its note. Every break a consumer must act on has an entry: `stackra upgrade-notes`, in `pnpm validate`, refuses a pending `@stackra/*` changeset or an `@stackra/*` changelog entry from 0.4.0 on that carries a break mark (ADR 0013 decision 5) without an entry, so the pull request that adds a break and the version pull request are both held, and `upgrade-codemods.constant.test.ts` runs that check over this repository. Planned: the dev compose file is checked by the smoke test in CI.
 
 ## Supersedes and sources
 

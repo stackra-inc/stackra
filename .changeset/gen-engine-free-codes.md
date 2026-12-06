@@ -26,3 +26,5 @@ BREAKING: gen's refusal and warning codes no longer name the service runtime's v
 Nothing in core matches the old codes, so no alias is kept. The `generated_folder_authored_file` warning's fix no
 longer prints the generated folder's name, and `stackra build` in a service says the service runtime builds it at
 deploy. Config keys a person writes (`encore.endpoints`, `encore.cluster`, …) and file names keep their spelling.
+
+Upgrade entry: `gen-engine-free-codes`

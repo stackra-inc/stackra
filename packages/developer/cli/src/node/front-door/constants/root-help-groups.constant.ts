@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: `ROOT_HELP_GROUPS`, the headings of `stackra --help` and the commands under each, in order: Tasks (what a
  *          developer runs every day, the task wrappers and the gate), Tools (`x`, the escape hatch) and Project
- *          (creating, generating and running the app). Every other visible command follows under "More commands".
+ *          (creating, upgrading, generating and running the app; `upgrade` sits beside `create`, ADR 0199 decision 2).
+ *          Every other visible command follows under "More commands".
  * Boundary: data only; a name no command has is skipped, so a test with its own commands still renders.
  * Runtime: node
  * Governing contract: amendment 2026-12-04 item A45 (one front door: tasks, then `x`, then the project commands).
@@ -49,6 +50,7 @@ export const ROOT_HELP_GROUPS: readonly RootHelpGroup[] = [
     title: "Project",
     names: [
       "create",
+      "upgrade",
       "new",
       "gen",
       "validate",
