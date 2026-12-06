@@ -1,7 +1,14 @@
 ---
 title: "0124 — Encore is the generated runtime target; service source stays plain TypeScript"
-description: "Accepted, amended by 0158, 0159 · 2026-10-20"
+description: "Accepted, amended by 0158, 0159, 0542 · 2026-10-20"
 ---
+
+<Note>
+  Amended by [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first) on
+  2026-12-06: gen emits one of two runtime targets. The engine stays the default; a service an
+  environment sends to Cloudflare Workers also gets the Workers entry, route table and facts, and
+  its source stays plain TypeScript on both. Forward-note list: 0158, 0159 and 0542.
+</Note>
 
 <Note>
   Amended by [0159](/adr/0159-migrations-gen-ordered-sql-and-safety-rules): package migrations and

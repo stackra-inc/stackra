@@ -1665,6 +1665,11 @@
   status: proposed
   owner: claude
   issue: STA-1421
+"0542":
+  slug: cloudflare-workers-as-a-runway-destination-workers-first
+  status: accepted
+  owner: claude
+  issue: STA-3397
 "0543":
   slug: tenant-agent-work-in-container-sandboxes-behind-an-egress-gateway
   status: proposed
