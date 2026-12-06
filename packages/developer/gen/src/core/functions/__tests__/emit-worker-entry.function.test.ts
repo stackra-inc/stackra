@@ -54,6 +54,17 @@ describe(emitWorkerEntry, () => {
     );
   });
 
+  it("keys each queue handler by the name Runway deploys, its queue prefix first", () => {
+    const workers = WORKER_NOTES_IR.workers;
+    if (workers === undefined) throw new Error("the notes fixture has a Workers target");
+    const prefixed = emitWorkerEntry(
+      { ...WORKER_NOTES_IR, workers: { ...workers, queuePrefix: "acme-" } },
+      MANIFEST,
+    )?.content;
+    expect(prefixed).toContain('    "acme-notes-jobs": consumeJobBatch,');
+    expect(prefixed).toContain('    "acme-notes-note-created-v1": consumeEventBatch,');
+  });
+
   it("plans the minute tick and relays the outbox after it, even when it throws", () => {
     expect(content).toContain(
       'const CRON_PLAN: CronTriggerPlan = {\n  "* * * * *": { tick: true, fire: [] },\n};',

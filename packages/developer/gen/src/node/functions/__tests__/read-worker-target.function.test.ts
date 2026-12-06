@@ -60,6 +60,14 @@ const ROOT = [
   "",
 ].join("\n");
 
+/** The root runway with the notes member's settings giving `prefix` as its queue name prefix. */
+function withPrefix(prefix: string): string {
+  return ROOT.replace(
+    "        service:\n",
+    `        service:\n          queues:\n            namePrefix: "${prefix}"\n`,
+  );
+}
+
 describe(readWorkerTarget, () => {
   it("reads the Workers environments, the cron mode and the Secrets Store refs found by path", () => {
     const member = repository(ROOT, undefined);
@@ -86,6 +94,15 @@ describe(readWorkerTarget, () => {
     const target = readWorkerTarget(member, "notes", undefined);
     expect(target?.environments).toEqual(["production"]);
     expect(target?.cronMode).toBe("tick");
+  });
+
+  it("reads the queue name prefix of the member's settings, and ignores one Runway would refuse", () => {
+    expect(
+      readWorkerTarget(repository(withPrefix("acme-"), undefined), "notes", undefined)?.queuePrefix,
+    ).toBe("acme-");
+    expect(
+      readWorkerTarget(repository(withPrefix("Not Valid"), undefined), "notes", undefined),
+    ).not.toHaveProperty("queuePrefix");
   });
 
   it("answers no target when no environment sends the service to Workers", () => {

@@ -8,7 +8,9 @@
  *          row) and the invocation scope and upgrade hook of the selected drivers (`hyperdriveInvocation` when a Workers
  *          environment selects `database.driver: hyperdrive`, `routeRealtimeUpgrade` for `realtime.driver:
  *          durable_object`), and `export default createWorkerService(wiring, {...})` with the Secrets Store refs, the
- *          version proof and the probe paths of `ir.workers`; re-exports each Durable Object class
+ *          version proof and the probe paths of `ir.workers`; keys each queue handler by the name Runway gives the
+ *          queue (`ir.workers.queuePrefix` before the facts name), which is what a consumer's batch names; re-exports
+ *          each Durable Object class
  *          (`workerDurableObjectsOf`) so wrangler can bind it.
  * Boundary: pure. Every handler and binding name comes from the manifest and `ir.workers`/`ir.runwayConfig`: no literal
  *           a member writes. It imports `@stackra/app/worker`, never `@stackra/app/server`, and no `/node` entry: the
@@ -83,6 +85,8 @@ export function emitWorkerEntry(
   const boots = emitWorkerBoot(ir, manifest) !== undefined;
   const routed = emitWorkerRoutes(ir, manifest) !== undefined;
   const consumed = workerQueuesOf(ir, manifest).filter((queue) => queue.consume);
+  // Runway deploys each queue as `<namePrefix><name>`, and `batch.queue` names it so: the handler map uses that name.
+  const queuePrefix = workers.queuePrefix ?? "";
   const plan = cronPlanOf(workerCronsOf(ir, manifest));
   const hyperdrive = workerResourceBindingsOf(ir).some(({ row }) => row.facts === "database");
   const realtime = workerConfigValues(ir, "realtime.driver").includes("durable_object");
@@ -159,7 +163,7 @@ export function emitWorkerEntry(
           "  queues: {",
           ...consumed.map(
             (queue) =>
-              `    ${JSON.stringify(queue.name)}: ${queue.carries === "jobs" ? "consumeJobBatch" : "consumeEventBatch"},`,
+              `    ${JSON.stringify(`${queuePrefix}${queue.name}`)}: ${queue.carries === "jobs" ? "consumeJobBatch" : "consumeEventBatch"},`,
           ),
           "  },",
         ]
