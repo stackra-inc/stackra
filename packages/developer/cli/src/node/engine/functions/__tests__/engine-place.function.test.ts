@@ -49,17 +49,17 @@ describe("engineTarget", () => {
 
 describe("engineCacheDir", () => {
   it("uses ~/.cache/stackra/engine/<version>, XDG_CACHE_HOME, or STACKRA_ENGINE_CACHE", () => {
-    expect(engineCacheDir({}, "/home/ana", "1.58.10")).toBe(
-      "/home/ana/.cache/stackra/engine/1.58.10",
+    expect(engineCacheDir({}, "/home/me", "1.58.10")).toBe(
+      "/home/me/.cache/stackra/engine/1.58.10",
     );
-    expect(engineCacheDir({ XDG_CACHE_HOME: "/xdg" }, "/home/ana", "1.58.10")).toBe(
+    expect(engineCacheDir({ XDG_CACHE_HOME: "/xdg" }, "/home/me", "1.58.10")).toBe(
       "/xdg/stackra/engine/1.58.10",
     );
     // A relative XDG_CACHE_HOME is invalid by the XDG rules and ignored.
-    expect(engineCacheDir({ XDG_CACHE_HOME: "rel" }, "/home/ana", "1.58.10")).toBe(
-      "/home/ana/.cache/stackra/engine/1.58.10",
+    expect(engineCacheDir({ XDG_CACHE_HOME: "rel" }, "/home/me", "1.58.10")).toBe(
+      "/home/me/.cache/stackra/engine/1.58.10",
     );
-    expect(engineCacheDir({ STACKRA_ENGINE_CACHE: "/ci/engine" }, "/home/ana", "1.58.10")).toBe(
+    expect(engineCacheDir({ STACKRA_ENGINE_CACHE: "/ci/engine" }, "/home/me", "1.58.10")).toBe(
       "/ci/engine/1.58.10",
     );
   });

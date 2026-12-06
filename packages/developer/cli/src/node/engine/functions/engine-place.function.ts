@@ -32,7 +32,7 @@ const SHA256 = /^[0-9a-f]{64}$/;
  * @param options - the machine's inputs; each defaults to the real one.
  * @throws EngineUnavailableError on a platform with no engine build, or a version with no valid pinned checksum.
  * @example
- * enginePlace().dir; // "/Users/ana/.cache/stackra/engine/1.58.10"
+ * enginePlace().dir; // "/Users/me/.cache/stackra/engine/1.58.10"
  */
 export function enginePlace(options: EngineOptions = {}): EnginePlace {
   const env = options.env ?? process.env;

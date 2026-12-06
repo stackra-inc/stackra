@@ -18,7 +18,7 @@ import { ENGINE_ENV } from "#node/engine/constants/engine-env.constant";
  *
  * @param binary - the engine binary.
  * @example
- * await engineBinaryVersion("/home/ana/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "1.58.10"
+ * await engineBinaryVersion("/home/me/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "1.58.10"
  */
 export async function engineBinaryVersion(binary: string): Promise<string | undefined> {
   try {
