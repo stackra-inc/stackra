@@ -436,7 +436,6 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           ["turbo", "run", "build", `--filter=./${member.path}^...`],
           this.root,
         );
-        if (facts.database !== undefined) await this.migrate(target, key, member, service);
         const worker = workerNameOf(service.name, key, target.environment);
         const live =
           facts.durableObjects.length === 0 ? undefined : await this.liveDurableObjects(worker);
@@ -475,6 +474,8 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
           key,
           `render ${WORKER_SERVICE_FILES.deploy} for ${worker}${pending.length === 0 ? "" : ` (new Durable Object classes: ${pending.join(", ")})`}`,
         );
+        // Migrations last before the upload: a config that does not render has changed nothing.
+        if (facts.database !== undefined) await this.migrate(target, key, member, service);
       }
       try {
         if (original === undefined) {
