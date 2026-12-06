@@ -12,15 +12,15 @@
     "secrets",
     "stackra"
   ],
-  "homepage": "https://github.com/figentra/stackra/tree/main/packages/developer/mcp#readme",
+  "homepage": "https://github.com/stackra-inc/stackra/tree/main/packages/developer/mcp#readme",
   "bugs": {
-    "url": "https://github.com/figentra/stackra/issues"
+    "url": "https://github.com/stackra-inc/stackra/issues"
   },
   "license": "MIT",
   "author": "Figentra (https://figentra.com)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/figentra/stackra.git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
     "directory": "packages/developer/mcp"
   },
   "files": [

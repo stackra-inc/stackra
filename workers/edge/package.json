@@ -12,15 +12,15 @@
     "stackra",
     "zitadel"
   ],
-  "homepage": "https://github.com/figentra/stackra/tree/main/workers/edge#readme",
+  "homepage": "https://github.com/stackra-inc/stackra/tree/main/workers/edge#readme",
   "bugs": {
-    "url": "https://github.com/figentra/stackra/issues"
+    "url": "https://github.com/stackra-inc/stackra/issues"
   },
   "license": "UNLICENSED",
   "author": "Figentra (https://figentra.com)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/figentra/stackra.git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
     "directory": "workers/edge"
   },
   "type": "module",

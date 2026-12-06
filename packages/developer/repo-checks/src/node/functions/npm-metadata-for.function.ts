@@ -13,7 +13,7 @@ import { MEMBER_METADATA } from "#node/constants/member-metadata.constant";
  *
  * @param dir - repository-relative, forward slashes (`packages/data/storage`).
  * @example
- * npmMetadataFor("services/health").homepage; // "https://github.com/figentra/stackra/tree/main/services/health#readme"
+ * npmMetadataFor("services/health").homepage; // "https://github.com/stackra-inc/stackra/tree/main/services/health#readme"
  */
 export function npmMetadataFor(dir: string): {
   readonly repository: { readonly type: "git"; readonly url: string; readonly directory: string };
