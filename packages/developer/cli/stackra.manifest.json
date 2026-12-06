@@ -516,6 +516,16 @@
       "entry": "node"
     },
     {
+      "name": "workers:export",
+      "aliases": [],
+      "hidden": false,
+      "audit": false,
+      "bin": true,
+      "class": "RunwayWorkersExportCommand",
+      "file": "src/node/commands/runway-workers-export.command.ts",
+      "entry": "node"
+    },
+    {
       "name": "runway",
       "aliases": [],
       "hidden": false,
