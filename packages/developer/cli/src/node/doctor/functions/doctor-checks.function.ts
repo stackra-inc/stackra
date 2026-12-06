@@ -211,12 +211,15 @@ export async function doctorChecks(
       fix: "free at least 5 GB (installs, Docker images and the service runtime's build cache)",
     });
 
-  const groups: readonly (DoctorNeed | "base")[] = ["base", ...needs];
-  const hosts = [...new Set(groups.flatMap((group) => DOCTOR_HOSTS[group] ?? []))];
-  add(networkCheck(hosts, await (deps.probe ?? probeHosts)(hosts)));
-
   // The registry is named explicitly, so the check also works before the app (and its .npmrc) exists.
   const origin = registryOrigin(root, undefined);
+  const groups: readonly (DoctorNeed | "base")[] = ["base", ...needs];
+  // The host the workspace's .npmrc names is probed too: an older workspace keeps npm.stackra.figentra.com (STA-2892).
+  const hosts = [
+    ...new Set([...groups.flatMap((group) => DOCTOR_HOSTS[group] ?? []), new URL(origin).hostname]),
+  ];
+  add(networkCheck(hosts, await (deps.probe ?? probeHosts)(hosts)));
+
   const registry = (name: string) =>
     sh("pnpm", ["view", name, "version", "--json", `--registry=${origin}`], root).status === 0;
   const stackraName = publishedDependency(workspace.manifests, "@stackra");
