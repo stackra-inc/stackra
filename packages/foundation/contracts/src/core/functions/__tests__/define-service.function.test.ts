@@ -46,20 +46,20 @@ describe("defineService", () => {
 
   it("takes an adopted cache cluster only with its eviction policy or declared elsewhere (STA-2935)", () => {
     const app = ApiArea.App;
-    const strictCluster = { name: "academorix-strict", evictionPolicy: "noeviction" } as const;
+    const strictCluster = { name: "acme-strict", evictionPolicy: "noeviction" } as const;
     const strict = defineService({ area: app, encore: { cluster: strictCluster } });
-    const sharedCluster = { name: "academorix", declared: "elsewhere" } as const;
+    const sharedCluster = { name: "acme", declared: "elsewhere" } as const;
     const shared = defineService({ area: app, encore: { cluster: sharedCluster } });
     expect([strict.encore?.cluster?.name, shared.encore?.cluster?.name]).toEqual([
-      "academorix-strict",
-      "academorix",
+      "acme-strict",
+      "acme",
     ]);
-    const bareCluster = { name: "academorix" };
+    const bareCluster = { name: "acme" };
     // @ts-expect-error -- an adopted cluster states its eviction policy or that it is declared elsewhere
     const bare = defineService({ area: app, encore: { cluster: bareCluster } });
     // @ts-expect-error -- a bare name no longer adopts a cluster: its policy would be assumed
-    const named = defineService({ area: app, encore: { cluster: "academorix" } });
-    const evictAll = { name: "academorix", evictionPolicy: "evict-all" } as const;
+    const named = defineService({ area: app, encore: { cluster: "acme" } });
+    const evictAll = { name: "acme", evictionPolicy: "evict-all" } as const;
     // @ts-expect-error -- "evict-all" is not a Redis eviction policy
     const policy = defineService({ area: app, encore: { cluster: evictAll } });
     expect([bare.area, named.area, policy.area]).toEqual(["app", "app", "app"]);

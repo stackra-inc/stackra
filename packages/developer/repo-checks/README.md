@@ -44,7 +44,7 @@ A product repository may group its members as the owner ruled on 2026-11-30 (STA
 folder (`services/<product>/<name>`, keyed by its own folder in the root runway's placement, `serviceKeysOf`) and a
 deployed platform integration under `packages/integrations/<platform>`, which `tierFor` makes `tier:app` and whose
 `runway.yaml` is read as an app's. `runwayKindOf` accepts those two nested forms only at a member's root. A product's
-own package names (`@academorix/*`) are never held to the Stackra names (`checkMember` with `stackra: false`).
+own package names (`@acme/*`) are never held to the Stackra names (`checkMember` with `stackra: false`).
 
 `checkMember` refuses any `@stackra-pro/*` dependency in every member, apps included (`PRO_SCOPE`): the Pro packages
 live in figentra/stackra-pro (ADR 0461). It refuses HeroUI Pro (`PRO_DEPENDENCIES`) in every member too, apps

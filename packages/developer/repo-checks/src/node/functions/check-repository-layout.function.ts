@@ -19,7 +19,7 @@ import type { LayoutInput } from "#node/types/layout-input.type";
  * Entries a template that `LAYOUT_REQUIRED` does not name requires: the two root files every starter profile writes
  * (ADR 0526 d2, ADR 0528). For the stackra template `.agents/` and `docs/` are allowed but not required (A19, A61):
  * the `minimal` and `internal` profiles ship no `docs/`, and an app may have no agent setup. A repository that must keep
- * them, as core does, lists them in package.json `stackra.layout.required`. Flow's flow.config.json is never required.
+ * them, as core does, lists them in package.json `stackra.layout.required`. Flow's config file is never required.
  */
 const FALLBACK_REQUIRED = ["AGENTS.md", "README.md"];
 

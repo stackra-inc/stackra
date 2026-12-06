@@ -221,7 +221,7 @@ function appKeyspaceRefusals(subject: string, row: Readonly<Record<string, unkno
         "runtime_name_invalid",
         `${at}.cluster`,
         `the cluster ${JSON.stringify(cluster)} of \`${subject}\` is not a cluster name the service runtime accepts`,
-        `name the \`CacheCluster\` the keyspace lives on (\`"academorix-strict"\`), matching ${String(rule)}`,
+        `name the \`CacheCluster\` the keyspace lives on (\`"acme-strict"\`), matching ${String(rule)}`,
       ),
     );
   return errors;

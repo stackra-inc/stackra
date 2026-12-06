@@ -22,11 +22,11 @@ vi.mock("#node/product/functions/run-mobile-onboard.function", () => ({
 }));
 
 const ONBOARD: MobileOnboard = {
-  app: "academorix",
-  ids: { bundleId: "app.academorix.mobile", packageName: "app.academorix.mobile" },
+  app: "acme",
+  ids: { bundleId: "app.acme.mobile", packageName: "app.acme.mobile" },
   steps: [
     { key: "identity", state: "done", detail: "ids from the runway" },
-    { key: "eas-project", state: "planned", detail: "would create academorix/academorix" },
+    { key: "eas-project", state: "planned", detail: "would create acme/acme" },
     {
       key: "apple-app-record",
       state: "manual",
@@ -46,16 +46,16 @@ describe("MobileOnboardCommand", () => {
     vi.mocked(runMobileOnboard).mockResolvedValue(ONBOARD);
     const result = await runCommandForTest(
       [MobileOnboardCommand],
-      ["mobile", "onboard", "--app", "academorix"],
+      ["mobile", "onboard", "--app", "acme"],
     );
     expect(result.exitCode).toBe(3);
     expect(runMobileOnboard).toHaveBeenCalledWith("/work", {
-      app: "academorix",
+      app: "acme",
       check: false,
       live: false,
     });
     expect(result.stdout).toContain(
-      "mobile onboard academorix (offline plan: nothing is called or written)",
+      "mobile onboard acme (offline plan: nothing is called or written)",
     );
     expect(result.stdout).toContain("eas-project");
     // The owner's steps are a note, which the console draws as a box on stderr.
@@ -78,7 +78,7 @@ describe("MobileOnboardCommand", () => {
       {
         name: "eas-project",
         status: "info",
-        detail: "would create academorix/academorix",
+        detail: "would create acme/acme",
         state: "planned",
       },
     ]);
