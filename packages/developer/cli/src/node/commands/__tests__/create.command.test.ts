@@ -5,10 +5,14 @@
  *          before the install, so the app has its git hooks after `create` (A27); the app's own formatter runs over
  *          what `create` wrote (A13); the package questions answer from flags, from prompts, or from their defaults in a
  *          run with no terminal (A22); the next steps are the app's own scripts and name no engine (A33); the launch
- *          files are rendered from the app's own runway (A24).
+ *          files are rendered from the app's own runway (A24); `--region` or the region question places the root
+ *          runway in the app's own region, the starter's own region (`--yes`, `--region me` or the question's default)
+ *          is written on staging and production so the app passes the region check, and a name that is no region is
+ *          refused before anything is written (STA-2896).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24;
+ *                     ADR 0524 (amendment 2026-11-27, STA-2896).
  */
 import {
   existsSync,
@@ -23,8 +27,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { MemoryProcessRunnerDriver, runCommandForTest } from "@stackra/console/testing";
+import { checkEnvironmentRegion, type RootRunway } from "@stackra/runway";
 import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
+import { parse } from "yaml";
 
 import { CreateCommand } from "#node/commands/create.command";
 
@@ -118,6 +124,22 @@ const filesOnly = [
   "--no-install",
   "--no-git",
 ];
+
+/** A starter root runway that places staging and production in the `me` region (STA-2896). */
+const STARTER_RUNWAY =
+  "product:\n  key: acme\nregions:\n  me:\n    cloud: aws\n    location: me-central-1\nenvironments:\n  staging:\n    regions: [me]\n  production:\n    regions: [me]\n";
+
+/** The created app's root runway. */
+const runwayOf = () => readFileSync(join(root, "app", "runway.yaml"), "utf8");
+
+/**
+ * The region findings of the created app's root runway (`runway validate`); the stub starter's runway holds only
+ * what the check reads.
+ */
+const regionIssuesOf = () => checkEnvironmentRegion(parse(runwayOf()) as RootRunway);
+
+/** The answers to the name, scope, edition and package manager questions, as flags. */
+const answered = ["--name", "app", "--scope", "@app", "--edition", "free", "--pm", "pnpm"];
 
 describe("CreateCommand", () => {
   it("runs install, gen, type-check and tests as process steps and draws gen's files as a tree", async () => {
@@ -408,6 +430,78 @@ describe("CreateCommand", () => {
       { cwd: root },
     );
     expect(result.exitCode).not.toBe(0);
+    expect(existsSync(join(root, "app"))).toBe(false);
+  });
+
+  it("places staging and production in --region, and in the starter's region under --yes", async () => {
+    extra.set("runway.yaml", STARTER_RUNWAY);
+    const placed = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--region", "us-east-1"],
+      { cwd: root },
+    );
+    expect(placed.exitCode).toBe(0);
+    expect(runwayOf()).toContain("  staging:\n    region: us-east-1\n    regions: [us-east-1]");
+    expect(runwayOf()).toContain("  us-east-1:\n    cloud: aws\n    location: us-east-1");
+    expect(runwayOf()).not.toContain("me-central-1");
+
+    rmSync(join(root, "app"), { recursive: true });
+    const kept = await runCommandForTest([CreateCommand], [...filesOnly, "--yes"], { cwd: root });
+    expect(kept.exitCode).toBe(0);
+    expect(runwayOf()).toContain("  me:\n    cloud: aws\n    location: me-central-1");
+    expect(runwayOf()).toContain("  staging:\n    region: me\n    regions: [me]");
+    expect(runwayOf()).toContain("  production:\n    region: me\n    regions: [me]");
+    expect(regionIssuesOf()).toEqual([]);
+  });
+
+  it("writes --region naming the starter's own region on staging and production", async () => {
+    extra.set("runway.yaml", STARTER_RUNWAY);
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--region", "me"],
+      { cwd: root },
+    );
+    expect(result.exitCode).toBe(0);
+    expect(runwayOf()).toContain("  staging:\n    region: me\n    regions: [me]");
+    expect(runwayOf()).toContain("  production:\n    region: me\n    regions: [me]");
+    expect(runwayOf()).toContain("location: me-central-1");
+    expect(regionIssuesOf()).toEqual([]);
+  });
+
+  it("writes the question's default, the starter's region, on staging and production", async () => {
+    extra.set("runway.yaml", STARTER_RUNWAY);
+    // No terminal: the question takes its default, as Enter does.
+    const result = await runCommandForTest([CreateCommand], [...filesOnly, ...answered], {
+      cwd: root,
+    });
+    expect(result.exitCode).toBe(0);
+    expect(runwayOf()).toContain("  staging:\n    region: me\n    regions: [me]");
+    expect(runwayOf()).toContain("  production:\n    region: me\n    regions: [me]");
+    expect(regionIssuesOf()).toEqual([]);
+  });
+
+  it("asks where staging and production run when nothing says", async () => {
+    extra.set("runway.yaml", STARTER_RUNWAY);
+    const result = await runCommandForTest([CreateCommand], [...filesOnly, ...answered], {
+      cwd: root,
+      answers: ["europe-west1", "", "UNLICENSED", "", ""],
+    });
+    expect(result.exitCode).toBe(0);
+    expect(runwayOf()).toContain("    region: europe-west1");
+    expect(runwayOf()).toContain("    cloud: gcp\n    location: europe-west1");
+  });
+
+  it("refuses a --region that is no region before writing anything", async () => {
+    extra.set("runway.yaml", STARTER_RUNWAY);
+    const result = await runCommandForTest(
+      [CreateCommand],
+      [...filesOnly, "--yes", "--region", "us"],
+      { cwd: root },
+    );
+    expect(result.exitCode).toBe(1);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "--region us is not a region Runway knows",
+    );
     expect(existsSync(join(root, "app"))).toBe(false);
   });
 });
