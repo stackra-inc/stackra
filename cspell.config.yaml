@@ -77,6 +77,10 @@ words:
   - sparkline
   - unindexed
   - infolist
+  - eori
+  - Incoterm
+  - Incoterms
+  - ioss
   # British spellings the docs use, like the ones above.
   - analyse
   - artefacts

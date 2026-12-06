@@ -4,7 +4,8 @@
  *          `createTestingModule` test of the one gen writes, no tool config, no `test:int`, `encore.dev` pinned, no
  *          `"sideEffects": false`) and of a `--data` one (the example module with model, migration, unit
  *          and `.int` tests, the database test peers, `@stackra/testing` and `test:int`), and `--summary` landing in
- *          `stackra.summary` only when given, and a runway.yaml header any product can keep. The member runway is
+ *          `stackra.summary` only when given, a tsconfig whose `paths` mirror the imports for Encore (STA-2794),
+ *          and a runway.yaml header any product can keep. The member runway is
  *          held byte for byte to `fixtures/service-runway.fixture.yaml`, the minimal file the template ships at
  *          `services/example/runway.yaml` (A55): the editor schema line, `version`, `environments: {}` and a
  *          commented example, with no empty `requires` or `secrets`. A change to what `stackra new service` writes
@@ -18,6 +19,8 @@
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "@stackra/testing";
+
+import { checkEncoreService, stripJsonc } from "@stackra/repo-checks/node";
 
 import { ENCORE_VERSION } from "#node/constants/encore-version.constant";
 import { serviceTemplate } from "#node/functions/service-template.function";
@@ -160,6 +163,24 @@ describe("serviceTemplate", () => {
         "zod",
       ]),
     );
+  });
+
+  it("writes a tsconfig whose paths mirror its imports, so Encore can parse the service (STA-2794)", () => {
+    const tsconfig = JSON.parse(stripJsonc(content(false, "tsconfig.json"))) as {
+      extends: string;
+      compilerOptions: { paths: Record<string, string[]> };
+    };
+    expect(tsconfig.extends).toBe("@stackra/typescript-config/service");
+    expect(tsconfig.compilerOptions.paths["#modules/*"]).toEqual(["./src/modules/*"]);
+    const pkg = JSON.parse(content(false, "package.json")) as Parameters<
+      typeof checkEncoreService
+    >[0]["pkg"];
+    // `encore.dev` is not the template's to pin here, so only the tsconfig findings count
+    expect(
+      checkEncoreService({ pkg, tsconfig, catalogEncore: undefined }).filter((finding) =>
+        finding.startsWith("tsconfig.json"),
+      ),
+    ).toEqual([]);
   });
 
   it("takes the summary only when given", () => {
