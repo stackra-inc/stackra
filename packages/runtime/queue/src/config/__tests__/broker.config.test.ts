@@ -27,15 +27,44 @@ describe("BrokerConfig", () => {
       driver: "memory",
       valkeyUrl: "",
       valkey: { keyPrefix: "broker:", maxLength: 100_000 },
+      cloudflareQueues: { bindingPrefix: "QUEUE_", bindings: {}, maxMessageBytes: 131_072 },
     });
     expect(buildConfig(BrokerConfig).driver).toBe("memory");
-    expect([...BROKER_PUBLISHERS]).toEqual(["memory", "topic", "valkey"]);
+    expect([...BROKER_PUBLISHERS]).toEqual(["memory", "topic", "valkey", "cloudflare_queues"]);
   });
 
   it("types and closes the driver names", () => {
-    expectTypeOf<DriverName<BrokerPublisher>>().toEqualTypeOf<"memory" | "topic" | "valkey">();
+    expectTypeOf<DriverName<BrokerPublisher>>().toEqualTypeOf<
+      "memory" | "topic" | "valkey" | "cloudflare_queues"
+    >();
     expect(() =>
       buildConfig(BrokerConfig, { values: { driver: "kafka" as DriverName<BrokerPublisher> } }),
+    ).toThrow(ConfigInvalidError);
+  });
+
+  it("refuses a binding prefix or binding that is not SCREAMING_SNAKE, and a cap over Queues' 128 KB", () => {
+    expect(() =>
+      buildConfig(BrokerConfig, {
+        values: { cloudflareQueues: { bindingPrefix: "queue_", bindings: {}, maxMessageBytes: 1 } },
+      }),
+    ).toThrow(ConfigInvalidError);
+    expect(() =>
+      buildConfig(BrokerConfig, {
+        values: {
+          cloudflareQueues: {
+            bindingPrefix: "QUEUE_",
+            bindings: { "queue.notes": "notes" },
+            maxMessageBytes: 1,
+          },
+        },
+      }),
+    ).toThrow(ConfigInvalidError);
+    expect(() =>
+      buildConfig(BrokerConfig, {
+        values: {
+          cloudflareQueues: { bindingPrefix: "QUEUE_", bindings: {}, maxMessageBytes: 131_073 },
+        },
+      }),
     ).toThrow(ConfigInvalidError);
   });
 
