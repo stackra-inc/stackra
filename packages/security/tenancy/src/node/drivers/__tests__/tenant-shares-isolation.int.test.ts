@@ -4,10 +4,11 @@
  *          1; rule `tenancy` points 7 and 8), on real Postgres through `CallIsolationDriver` and as the service role,
  *          which has no `BYPASSRLS`, with `TenantShareService` over the driver: a proposal gives the proposer and the
  *          receiver one copy each and an outsider none; the receiver's accept changes both copies; an outsider cannot
- *          read, list, accept or revoke the share; the receiver cannot create a share in the proposer's name; a copy
- *          written for another tenant is refused by the policy, and a copy kept by a tenant that is not a party by the
- *          check; a session with no tenant reads no row and the driver refuses it (`tenant_required`); the fixed terms
- *          never change; a concurrent accept and revoke leave both copies alike.
+ *          read, list, accept or revoke the share; the receiver cannot create a share in the proposer's name, and the
+ *          proposer cannot accept in the receiver's copy, through the rules or the store; a copy written for another
+ *          tenant is refused by the policy, and a copy kept by a tenant that is not a party by the check; a session
+ *          with no tenant reads no row and the driver refuses it (`tenant_required`); the fixed terms never change; a
+ *          concurrent accept and revoke leave both copies alike.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers. The container's user is a superuser, which row
  *           security never restricts, so each call starts with `set local role` to the role of
  *           `tenantIsolationOptions()`, created here with the rights an app session has. The driver enters the other
@@ -215,6 +216,23 @@ describe("tenant shares isolation on Postgres", { timeout: 60_000 }, () => {
     const refused = await refusalOf(within(client, () => shares().propose(forged)));
     expect(isRefusal(refused, TenantScopeMismatchError)).toBe(true);
     expect(await copiesOf(forged.id)).toEqual([]);
+  });
+
+  it("refuses the proposer accepting in the receiver's copy, changing nothing", async () => {
+    const [firm, client] = [fakeTenantId(), fakeTenantId()];
+    const share = await within(firm, () => shares().propose(proposal(firm, client)));
+    const target = { kind: "matters.matter", id: "mtr_01j9z3k4m5n6p7q8r9s0t1v2m4" as PublicId };
+    const viaRules = await refusalOf(within(firm, () => shares().accept(share.id, client, target)));
+    expect(isRefusal(viaRules, ShareTransitionInvalidError)).toBe(true);
+    const viaStore = await refusalOf(
+      within(firm, () => store().save({ ...share, status: ShareStatus.Active, target })),
+    );
+    expect(isRefusal(viaStore, ShareTransitionInvalidError)).toBe(true);
+    expect((await copiesOf(share.id)).map(([, status]) => status)).toEqual([
+      ShareStatus.Proposed,
+      ShareStatus.Proposed,
+    ]);
+    expect((await within(client, () => store().get(share.id)))?.target).toBeUndefined();
   });
 
   it("refuses a copy written for another tenant by the policy, and one kept by a non-party by the check", async () => {
