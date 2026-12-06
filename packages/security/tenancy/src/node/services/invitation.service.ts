@@ -8,7 +8,7 @@
  *           acting user is refused and nothing is kept. The address is sealed at rest by the encrypted-fields
  *           subscriber and never logged. An invitation past its expiry reads as `expired`; nothing rewrites it.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 3); ADR 0208 (memberships); ADR 0133 (decision 7: user stamps); ADR 0476;
+ * Governing contract: ADR 0541 (decision 3); ADR 0208 (memberships); ADR 0133 (decision 7: user stamps); ADR 0476;
  *                     ADR 0239; ADR 0105 as amended by ADR 0294.
  */
 import type { PublicId } from "@stackra/contracts";

@@ -5,7 +5,7 @@
  *          `role` breaks the rule; an empty `externalRoles` means no rule.
  * Boundary: pure. The `postgres` driver of `TenantMembers` calls it before an invitation or a role change is written.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decision 3); OS ADR 0010 (external members); ADR 0140 (refusal codes).
+ * Governing contract: ADR 0541 (decision 3); OS ADR 0010 (external members); ADR 0140 (refusal codes).
  */
 import { ExternalRoleNotAllowedError } from "#core/errors/external-role-not-allowed.error";
 

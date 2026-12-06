@@ -11,7 +11,7 @@
  *           STA-2844): a runway value or a test value cannot set it. The refusal is a refinement of the object, so
  *           `.shape` stays readable. It has no override: a deployment that wants memory is not a deployment.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decisions 1 and 5); ADR 0294 (decision 26); ADR 0266 (decision 2); ADR 0296
+ * Governing contract: ADR 0541 (decisions 1 and 5); ADR 0294 (decision 26); ADR 0266 (decision 2); ADR 0296
  *                     (amendment 2026-11-26); STA-2844; STA-2798 (the same refusal for the action stores).
  */
 import { isDeployedEnvironment, StackraEnvironment } from "@stackra/config";

@@ -1,14 +1,14 @@
 /**
  * Stackra file contract:
  * Purpose: `tenancy.memberships` and `tenancy.invitations`, each tenant's members and invitations for the `postgres`
- *          driver of `TenantMembers` (ADR 0538 decision 3), both with the forced tenant policy.
+ *          driver of `TenantMembers` (ADR 0541 decision 3), both with the forced tenant policy.
  * Boundary: a frozen snapshot of `tenancy.membership` and `tenancy.invitation`, never edited once on main: it imports
  *           only @stackra/database and every name is a literal. Every column states its nullability and a comment
  *           equal to the model field's docblock. `belongsToTenant` writes the tenant column, its index and the forced
  *           equality policy, so a session with no tenant reads and writes no row (fail-closed). The email column holds
  *           the sealed form only, so it is text. No `down()`: gen derives the dev inverse; production is forward only.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 3); ADR 0159 (as amended: snapshots, partner macros, comments and
+ * Governing contract: ADR 0541 (decision 3); ADR 0159 (as amended: snapshots, partner macros, comments and
  *                     nullability); ADR 0239; ADR 0231 (index and constraint names); ADR 0476 (sealed fields).
  */
 import { type Blueprint, Migration, type SchemaBuilder } from "@stackra/database";

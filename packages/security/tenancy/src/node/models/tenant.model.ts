@@ -10,7 +10,7 @@
  *           row per node; at most one operations tenant (a partial unique index). Rows are added through
  *           `TenantRegistryService.open`.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 2); ADR 0327 (decisions 3 and 9); ADR 0411 (subtree move); ADR 0294
+ * Governing contract: ADR 0541 (decision 2); ADR 0327 (decisions 3 and 9); ADR 0411 (subtree move); ADR 0294
  *                     (decisions 4, 11, 20 and 27); ADR 0135 (public ids).
  */
 import type { PublicId } from "@stackra/contracts";

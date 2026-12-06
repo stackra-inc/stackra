@@ -8,7 +8,7 @@
  * Boundary: test only; the services are recording fakes and the clock is fixed, so no database runs. Row security and
  *           the last-owner lock are proven in `tenant-members-isolation.int.test.ts`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0538 (decision 3); ADR 0140.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decision 3); ADR 0140.
  */
 import { buildConfig } from "@stackra/config";
 import { Driver } from "@stackra/container";

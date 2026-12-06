@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the isolation test of the tenant directory (ADR 0538 decision 2), on real Postgres as the service role,
+ * Purpose: the isolation test of the tenant directory (ADR 0541 decision 2), on real Postgres as the service role,
  *          which has no `BYPASSRLS`, over a real scope tree (a `platform` root and one `app` product node) with the
  *          row security `scope.scope_nodes` has: an operator granted at the root creates tenants (each with its scope
  *          node under `app`) and lists every one; a tenant's own scope session sees only its own row; a session with
@@ -13,7 +13,7 @@
  *           policy (`rowLevelSecurity("scope_path", { match: "ancestor" })`), because that migration is found by its
  *           path and not exported. The tree's root and product node are arranged as the container's user.
  * Runtime: node (vitest)
- * Governing contract: ADR 0538 (decision 2); ADR 0327 (decisions 3 and 9); ADR 0182 (integration tier); ADR 0022;
+ * Governing contract: ADR 0541 (decision 2); ADR 0327 (decisions 3 and 9); ADR 0182 (integration tier); ADR 0022;
  *                     ADR 0269; skill `security-tenancy-isolation-test`.
  */
 import { buildConfig } from "@stackra/config";

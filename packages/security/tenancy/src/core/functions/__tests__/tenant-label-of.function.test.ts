@@ -5,7 +5,7 @@
  *          `tenant`, the random suffix is six base32 characters, and a malformed suffix is refused.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0538 (decision 2); ADR 0327 (decision 3).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decision 2); ADR 0327 (decision 3).
  */
 import { isScopePath } from "@stackra/scope";
 import { describe, expect, it } from "@stackra/testing";
