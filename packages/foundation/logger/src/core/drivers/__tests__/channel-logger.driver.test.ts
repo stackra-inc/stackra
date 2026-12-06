@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of the channel `Logger` driver: a driver of the contracts port that derives the channel from the
  *          event, applies the global and per-channel levels and the sample rate (never to warnings and errors),
- *          redacts with the configured extra fields, stamps the clock's time, and survives a reporter that throws
- *          without leaking the record.
+ *          redacts with the configured extra fields, stamps the clock's time, survives a reporter that throws
+ *          without leaking the record, and hands `flush()` on to a reporter that buffers (and to none that does not).
  * Boundary: test only; builds `LoggingConfig` through `buildConfig` as the runtime does, with a fixed clock and an
  *           in-memory reporter.
  * Runtime: node (vitest)
@@ -160,5 +160,50 @@ describe("ChannelLoggerDriver", () => {
     });
     expect(JSON.stringify(line)).not.toContain("canary-2");
     expect(JSON.stringify(line)).not.toContain("ord_1");
+  });
+
+  it("flushes a reporter that buffers, once per call", async () => {
+    // A buffering reporter, as the OTLP one is: lines wait in `queued` until `flush()` sends them.
+    class BufferingReporter extends LogReporter {
+      readonly queued: LogRecord[] = [];
+
+      readonly sent: LogRecord[] = [];
+
+      report(record: LogRecord): void {
+        this.queued.push(record);
+      }
+
+      flush(): Promise<void> {
+        this.sent.push(...this.queued.splice(0));
+        return Promise.resolve();
+      }
+    }
+    const reporter = new BufferingReporter();
+    const logger = new ChannelLoggerDriver(buildConfig(LoggingConfig), reporter, new FixedClock());
+    logger.warn("orders.slow", { ms: 900 });
+    expect(reporter.sent).toHaveLength(0);
+    await logger.flush();
+    expect(reporter.queued).toHaveLength(0);
+    expect(reporter.sent.map((record) => record.event)).toEqual(["orders.slow"]);
+  });
+
+  it("resolves a flush at once for a reporter that does not buffer, and never rejects", async () => {
+    const { logger } = setup();
+    await expect(logger.flush()).resolves.toBeUndefined();
+    class FailingReporter extends LogReporter {
+      report(): void {
+        // this test reads the flush only
+      }
+
+      flush(): Promise<void> {
+        return Promise.reject(new Error("collector down"));
+      }
+    }
+    const failing = new ChannelLoggerDriver(
+      buildConfig(LoggingConfig),
+      new FailingReporter(),
+      new FixedClock(),
+    );
+    await expect(failing.flush()).resolves.toBeUndefined();
   });
 });
