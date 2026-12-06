@@ -5,13 +5,14 @@
  *          repositories, scripts, secret paths or VPN product; a services workspace no longer needs the engine on
  *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8); the quick checks probe
  *          the lane's own ports (the gateway and the members' dev ports moved by lane × portStep), so lane 1 passes
- *          while lane 0 holds its ports.
+ *          while lane 0 holds its ports; a member's dev port held on 127.0.0.1 only reads as in use (STA-2794).
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
  *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only); the
- *           lane case holds two high local ports itself for the test's length and frees them after.
+ *           lane case holds two high local ports itself for the test's length and frees them after, and the loopback
+ *           case holds one random port on 127.0.0.1 the same way.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48; STA-2794.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
@@ -141,6 +142,29 @@ describe("doctorChecks", () => {
         await new Promise<void>((resolve) => {
           server.close(() => resolve());
         });
+    }
+  });
+
+  it("reads a member's dev port held on 127.0.0.1 only as in use (STA-2794)", async () => {
+    // A dev server such as Vite binds one loopback address; a wildcard bind beside it succeeds on macOS.
+    const server = createServer();
+    const port = await new Promise<number>((resolve) => {
+      server.listen({ port: 0, host: "127.0.0.1" }, () => {
+        const address = server.address();
+        resolve(typeof address === "object" && address !== null ? address.port : 0);
+      });
+    });
+    const workspace: DoctorWorkspace = { manifests: [], scripts: {}, devPorts: [port] };
+    try {
+      const results = await doctorChecks(root, workspace, { quick: true });
+      expect(results.find((result) => result.name === "dev ports free")).toMatchObject({
+        status: "fail",
+        detail: `in use: ${port}`,
+      });
+    } finally {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
     }
   });
 });
