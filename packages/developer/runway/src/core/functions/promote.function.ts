@@ -4,9 +4,13 @@
  *          one given, or the one `from`'s first target runs now; `to` must be an environment that deploys on promotion
  *          (`deploy.on: promote`), and the commit then ships to every target of `to`, dedicated tenants included.
  * Boundary: orchestration only; the approval (a GitHub environment) happens before the CLI runs it in CI (ADR 0170
- *           decision 6). Never builds: a promotion ships a commit `from` already runs.
+ *           decision 6). Never builds itself: it hands the commit to each provider's apply, and the compose
+ *           provider's apply builds the commit again for `to`, since its image holds the environment's
+ *           address (ADR 0179, amendment of 2026-12-06). `from`'s commit is what its provider's `current` reads,
+ *           which for compose is this host's record only.
  * Runtime: isomorphic
- * Governing contract: ADR 0170 (decisions 6 and 10), ADR 0352 (decisions 1 and 3), ADR 0400 (one release train).
+ * Governing contract: ADR 0170 (decisions 6 and 10), ADR 0352 (decisions 1 and 3), ADR 0400 (one release train),
+ *                     ADR 0179 (amendment of 2026-12-06).
  */
 import type { RunwayEnvironment } from "#core/enums/runway-environment.enum";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
