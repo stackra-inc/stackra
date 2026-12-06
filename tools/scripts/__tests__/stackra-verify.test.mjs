@@ -65,6 +65,7 @@ import {
   checkRunBody,
   cleanupPlan,
   CONTAINER_ENV,
+  CONTAINER_HOME,
   DEFAULT_REPO,
   GATE_REPOS,
   ungatedRepos,
@@ -96,6 +97,8 @@ import {
   postCheckRun,
   preflightProblems,
   filesystemProblems,
+  homeSecretPaths,
+  HOME_SECRETS,
   servicePass,
   probeArgs,
   probeScript,
@@ -2254,7 +2257,17 @@ test("gate mirrors main's ci.yml: every dependency-scan, gate and mobile step, i
   const jobs = ciJobs(readFileSync(CI_YML, "utf8"));
   const notMirrored = {
     "dependency-scan": ["Toolchain (mise)", "Put osv-scanner on PATH", "Checkout"],
-    gate: ["Checkout", "Toolchain (mise)", "Turborepo remote cache (sops)", "Install dependencies"],
+    // no secret enters a verify (the remote cache, the public-content private policy); the install container runs
+    // the install; the facts preamble sets Change range's one output, BASE (stepScript)
+    gate: [
+      "Checkout",
+      "Toolchain (mise)",
+      "Turborepo remote cache (sops)",
+      "Public-content private policy (sops)",
+      "Public-content private policy file",
+      "Install dependencies",
+      "Change range",
+    ],
     // the mobile job's own setup: the token, its download cache and the install are the service's (mobileScript)
     mobile: [
       "Checkout",
@@ -2299,6 +2312,15 @@ test("gate mirrors main's ci.yml: every dependency-scan, gate and mobile step, i
     assert.equal(Boolean(ci.if), Boolean(step.when), `${step.id}: if`);
     if (ci.if) assert.equal(ci.if, `github.event_name == '${step.when}'`);
   }
+  // Change range is not mirrored as a step: the facts preamble sets BASE as it does, HEAD~1 on a pull request and
+  // empty on any other event a verify sees (a push to main); a change to the step fails here
+  const range = jobs.gate.find((s) => s.name === "Change range").run;
+  assert.match(range, /^ {2}pull_request\) base=HEAD~1 ;;$/m);
+  assert.match(range, /^ {2}\*\) base="" ;;$/m);
+  assert.match(
+    gateScript(),
+    /^BASE=; if \[ "\$FACT_EVENT" = pull_request \]; then BASE=HEAD~1; fi$/m,
+  );
   const install = jobs.gate.find((s) => s.name === "Install dependencies").run;
   assert.deepEqual(
     [...install.matchAll(/--filter='([^']+)'/g)].map((m) => m[1]),
@@ -2477,6 +2499,11 @@ const STEP_CASES = {
   },
   // main's gen (the judge image's CLI): the workspace gen, then each service with a gen script
   "manifests-match-gen": { calls: ["stackra gen", "stackra gen"], stale: true },
+  // main's CLI (the judge image's) against main, HEAD~1 of the tested merge
+  "http-contracts": {
+    calls: ["stackra contract --base HEAD~1"],
+    fail: "stackra contract *",
+  },
   "migration-lint": {
     calls: [
       `${SQUAWK} --assume-in-transaction ./services/a/.stackra/migrations/0001.up.sql`,
@@ -2484,9 +2511,10 @@ const STEP_CASES = {
     ],
     fail: "squawk *",
   },
+  // no env: the spec gate (SPEC_GATE_REQUIRE_READY, STACKRA_BRANCH) is retired with Flow, as in ci.yml
   validate: {
     calls: ["pnpm validate"],
-    env: { SPEC_GATE_REQUIRE_READY: "1", STACKRA_BRANCH: PR_FACTS.branch },
+    env: { SPEC_GATE_REQUIRE_READY: "", STACKRA_BRANCH: "" },
     fail: "pnpm validate",
   },
   "env-names": { calls: ["pnpm runway env check"], fail: "pnpm runway env check" },
@@ -2631,22 +2659,25 @@ test(
       `pnpm exec turbo run typecheck ${X} --continue=dependencies-successful --concurrency=2`,
     );
     assert.equal(run.calls("build")[0].call, `pnpm exec turbo run build ${X}`);
-    assert.deepEqual(
-      {
-        ready: run.calls("validate")[0].env.SPEC_GATE_REQUIRE_READY,
-        branch: run.calls("validate")[0].env.STACKRA_BRANCH,
-      },
-      { ready: "", branch: "" },
-    );
+    // no Change range base on a push: turbo diffs against nothing
+    assert.equal(run.calls("typecheck")[0].env.TURBO_SCM_BASE, "");
   },
 );
 
 test(
-  "gate script: a draft PR does not require a ready spec; renovate and changeset-release skip commitlint",
+  "gate script: the retired spec gate sets nothing, draft or not; renovate and changeset-release skip commitlint",
   needsBash,
   () => {
-    const draft = runGate(gateFixture({ ...PR_FACTS, draft: true }));
-    assert.equal(draft.calls("validate")[0].env.SPEC_GATE_REQUIRE_READY, "");
+    for (const draft of [true, false]) {
+      const run = runGate(gateFixture({ ...PR_FACTS, draft }));
+      assert.deepEqual(
+        {
+          ready: run.calls("validate")[0].env.SPEC_GATE_REQUIRE_READY,
+          branch: run.calls("validate")[0].env.STACKRA_BRANCH,
+        },
+        { ready: "", branch: "" },
+      );
+    }
     for (const branch of ["renovate/zod-4.x", "changeset-release/main"]) {
       const run = runGate(gateFixture({ ...PR_FACTS, branch }));
       assert.equal(run.sections["linear-key-check"].result, "pass");
@@ -4035,6 +4066,8 @@ test("tools: main's mise.toml pins (squawk as ci.yml), shellcheck for actionlint
   assert.equal(version["osv-scanner"], pin("aqua:google/osv-scanner"));
   assert.equal(version.gitleaks, pin("gitleaks"));
   assert.equal(version.shfmt, pin("shfmt"));
+  // the HTTP contracts step's oasdiff, which `stackra contract` starts from PATH
+  assert.equal(version.oasdiff, pin("github:oasdiff/oasdiff"));
   assert.match(
     readFileSync(CI_YML, "utf8"),
     new RegExp(`squawk@${version.squawk.replaceAll(".", "\\.")} `),
@@ -4562,6 +4595,51 @@ test("servicePass: the filesystem checks run again before each pass; a new probl
   assert.deepEqual(ran, ["a/b", "c/d"]);
   assert.deepEqual(stopped, [["the verify user stackra-verify can read /work/new"]]);
   assert.equal(FORBIDDEN_DEFAULTS.includes("/work/academorix"), false);
+});
+
+test("home secrets: every account's from /etc/passwd but the verify user's; one it can read stops the service", () => {
+  // placeholder accounts only (the public-content guard refuses a real name in a home path, STA-2911)
+  const passwd = [
+    "root:x:0:0:root:/root:/bin/bash",
+    "dev:x:1000:1000::/home/dev/:/bin/bash",
+    "stackra-verify:x:1003:1003::/var/lib/verify:/bin/sh",
+    "# a comment line",
+    "",
+  ].join("\n");
+  assert.deepEqual(HOME_SECRETS, [".claude", ".config/sops", ".ssh"]);
+  assert.deepEqual(homeSecretPaths(passwd, "stackra-verify"), [
+    "/root/.claude",
+    "/root/.config/sops",
+    "/root/.ssh",
+    "/home/dev/.claude",
+    "/home/dev/.config/sops",
+    "/home/dev/.ssh",
+  ]);
+  assert.deepEqual(homeSecretPaths("", "stackra-verify"), []);
+  // no account name is written in the defaults: they are derived from the host
+  assert.deepEqual(FORBIDDEN_DEFAULTS, ["/var/run/docker.sock", "/run/docker.sock"]);
+  const readable = "/home/dev/.ssh";
+  assert.match(
+    filesystemProblems(S, io({ passwd: () => passwd, canRead: (p) => p === readable })).join(),
+    /the verify user stackra-verify can read \/home\/dev\/\.ssh/,
+  );
+  // the verify user's own home is its own to read
+  assert.deepEqual(
+    filesystemProblems(
+      S,
+      io({ passwd: () => passwd, canRead: (p) => p.startsWith("/var/lib/verify/") }),
+    ),
+    [],
+  );
+  // a missing secret proves nothing either way and is no problem; an unreadable /etc/passwd never passes
+  assert.deepEqual(
+    filesystemProblems(S, io({ passwd: () => passwd, exists: (p) => !p.startsWith("/root/") })),
+    [],
+  );
+  assert.match(
+    filesystemProblems(S, io({ passwd: () => null })).join(),
+    /cannot read \/etc\/passwd/,
+  );
 });
 
 // ---- stackra/codeql -------------------------------------------------------------------------------------------------
@@ -5739,8 +5817,10 @@ test("the gate container's HOME, XDG cache and turbo cache are fresh tmpfs paths
       .split("\n")
       .map((l) => l.split(/=(.*)/s).slice(0, 2)),
   );
-  assert.equal(env.HOME, "/home/run");
-  assert.equal(env.XDG_CACHE_HOME, "/home/run/.cache");
+  // a CI runner's name, never a person's: the public-content guard reads it as a placeholder (STA-2911)
+  assert.equal(env.HOME, CONTAINER_HOME);
+  assert.equal(CONTAINER_HOME, "/home/runner");
+  assert.equal(env.XDG_CACHE_HOME, `${CONTAINER_HOME}/.cache`);
   assert.equal(env.TURBO_CACHE_DIR, "/tmp/turbo-cache");
   const limits = containerLimits(S, ENV);
   const tmpfs = limits.filter((_, i) => limits[i - 1] === "--tmpfs").map((t) => t.split(":")[0]);
@@ -6896,6 +6976,7 @@ const JUDGING = [
   "linear-key-check",
   "format-check",
   "lint",
+  "http-contracts",
   "migration-lint",
   "validate",
   "env-names",
@@ -6928,6 +7009,7 @@ test("B: every gate step is a judge or a PR step, as ruled; judges never start f
       ["build", "base"],
       ["service-gen", "built"],
       ["manifests-match-gen", "built"],
+      ["http-contracts", undefined],
       ["migration-lint", undefined],
       ["validate", undefined],
       ["env-names", undefined],
@@ -7052,6 +7134,7 @@ test("B runJob: install, its rebuild, prepare, the views, then one container per
       ["linear-key-check", "view"],
       ["format-check", "shared"],
       ["lint", "view"],
+      ["http-contracts", "view"],
       ["migration-lint", "view"],
       ["validate", "view"],
       ["env-names", "view"],

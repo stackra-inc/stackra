@@ -25,7 +25,8 @@
  *   is live and its gate is green on main (STA-2788, STA-2781), they would refuse every PR, the ones that make the
  *   gate green included. The go-live PR flips it, labelled `risk:R3`, with the owner's approval. A success counts
  *   only against current main when the base has no merge queue (no queue commit is verified after it); with a queue,
- *   one against an older main counts for VERIFY_FRESH_MS.
+ *   one against an older main counts for VERIFY_FRESH_MS. Until then the gate is condition 2's `Quality Gate`, the
+ *   one check the ruleset requires, and bot-gh's status-write block keeps an agent from posting it (3713cd32d).
  *   A PR labelled `design` or `risk:R3` also needs an owner APPROVED review on the head SHA, or `owner-approved` put
  *   there by the owner: the latest `labeled` / `unlabeled` issue event for it is a `labeled` whose actor is the owner
  *   user, never a bot (ADR 0119 decision 2 as amended 2026-10-28, ADR 0293). The events are read only then; an API
@@ -66,6 +67,8 @@ export const CODEQL_CHECK = "stackra/codeql";
 /**
  * The App whose `stackra/verify` counts: the stackra-verify GitHub App (id 5907714), `checks: write` and
  * `contents: read` only, whose key only the verify service on box 1 holds. An App without an id passes nothing.
+ * Its installation on this repository is a go-live item (stackra-verify.mjs): until then `main`'s ruleset requires
+ * `Quality Gate` alone, with no integration bound, and bot-gh's status-write block guards that check (3713cd32d).
  */
 export const VERIFY_APP = Object.freeze({ slug: "stackra-verify", id: 5_907_714 });
 
@@ -343,6 +346,8 @@ export const NOT_PACKAGE_COMMANDS = Object.freeze([
   // downloaded by mise, started by the stackra CLI for a service or a mobile flow
   "encore",
   "maestro",
+  // the store image's (TOOLS), started by the stackra CLI's `contract` (the gate's HTTP contracts step)
+  "oasdiff",
   "case",
   "cd",
   "compgen",

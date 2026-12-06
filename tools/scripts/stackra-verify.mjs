@@ -10,6 +10,10 @@
  *   Pro members the gate leaves out, on the licensed path; its failures, licence ones included, touch nothing else)
  *   and `stackra/codeql` (CodeQL nightly on main and for PRs labelled `codeql` or `risk:R3`). All three carry the
  *   same head SHA and `external_id` (`base:<main>`).
+ *   Today, and until the go-live below, `main`'s ruleset requires one check, ci.yml's `Quality Gate`, with no
+ *   integration bound, and bot-gh's status-write block (`writesCheck`) is what keeps an agent, acting as stackra-bot,
+ *   from posting a passing `Quality Gate` (main, 3713cd32d). This service never goes through bot-gh: it posts its
+ *   check runs with its own App's token (postCheckRun), and its results count only once VERIFY_ENFORCED is on.
  *   Verbs:  run --sha <sha> [--pr <n>]  |  once  |  daemon [--interval <s>]      Common: [-R owner/repo] (repeatable)
  * Boundary: trust as the CTO ruled on 2026-11-24 (decisions A, B, C):
  *   - This process (the daemon user) is the only trusted actor. It holds the App key in a 0400 file, fetches into its
@@ -52,7 +56,8 @@
  *     plugin; the tooling presets) and main's gen run on main's tree. Built by this process with no network, tagged
  *     by main's root tree id (judgeTag), recorded and kept like the store image. oxlint, oxfmt, knip, jscpd,
  *     commitlint, turbo and fflow are main's installed versions there; gitleaks, osv-scanner, actionlint, zizmor,
- *     shfmt and squawk are the store image's pinned binaries; the licence check is this service's generated file.
+ *     shfmt, squawk and oasdiff are the store image's pinned binaries; the licence check is this service's
+ *     generated file.
  *   - Containers (runSteps), none with a network but the two install ones: install, in two parts (the PR's lockfile,
  *     every resolution a registry package under its own name, lockfileResolutionProblems; main's pnpm, since
  *     packageManager and devEngines are main's): the scripts-off `pnpm install`, committed as the installed image,
@@ -65,12 +70,13 @@
  *     the base image checked again with main's copies, main's bins and main's config modules; each committed; then
  *     one container per step, in ci.yml's order.
  *   - A judging step (licence-policy, dependency-scan, workflow-lint, linear-key-check, format-check, lint,
- *     migration-lint, validate, env-names, boundaries, knip, secrets-scan) starts fresh, never from an image a PR
- *     step wrote, with the root filesystem read-only, HOME and /tmp on tmpfs, /work from a volume of its view's
- *     layers mounted read-only and noexec (noexecVolumeArgs: nothing in the tree, binary or addon, executes), the
- *     judge image read-only at /judge, the guarded node and main's tools first on PATH (never a directory of the
- *     tree; a `pnpm run` puts a member's node_modules/.bin first, and every one a judge sees is main's, checked by the
- *     view); turbo is main's with --skip-infer, so it never hands off to a "local" turbo. Which node_modules each judge
+ *     http-contracts, migration-lint, validate, env-names, boundaries, knip, secrets-scan) starts fresh, never from
+ *     an image a PR step wrote, with the root filesystem read-only, HOME and /tmp on tmpfs, /work from a volume of
+ *     its view's layers mounted read-only and noexec (noexecVolumeArgs: nothing in the tree, binary or addon,
+ *     executes), the judge image read-only at /judge, the guarded node and main's tools first on PATH (never a
+ *     directory of the tree; a `pnpm run` puts a member's node_modules/.bin first, and every one a judge sees is
+ *     main's, checked by the view); turbo is main's with --skip-infer, so it never hands off to a "local" turbo.
+ *     Which node_modules each judge
  *     sees (round 7): licence-policy the installed image's (the PR's packages as pnpm laid them down, before any build
  *     script could rewrite a licence field); knip the `pr` view's (knip judges the PR's dependencies, so it must see
  *     them: the PR install after prepare's strict check, a registry dependency main has at the same place replaced by
@@ -97,8 +103,10 @@
  *     whatever the PR changed. What each judge reads as data: the tree's files (format-check, lint, validate,
  *     boundaries, knip, secrets-scan, workflow-lint; env-names reads runway.yaml; migration-lint reads the migration
  *     SQL the tree commits under .stackra/migrations, and fails while migration sources have nothing compiled,
- *     STA-2788), the install's packages (licence-policy), the lockfile (dependency-scan) and the PR facts
- *     (linear-key-check). The gate has no judge run without the judge image (a service error). stackra/verify-mobile,
+ *     STA-2788; http-contracts reads the committed stackra.manifest.json files, their copies at HEAD~1 through git
+ *     and tools/contract/accepted-breaks.yaml), the install's packages (licence-policy), the lockfile
+ *     (dependency-scan) and the PR facts (linear-key-check). The gate has no judge run without the judge image (a
+ *     service error). stackra/verify-mobile,
  *     never required, runs its licence judge without the judge image and without the node mounted over the image's:
  *     our licence check and pnpm only.
  *   - A PR step (typecheck, build, service-gen, manifests-match-gen, test) runs in a writable container of its own,
@@ -123,8 +131,9 @@
  *   typecheck, build      | turbo, per member                                       | yes        | PR (base image)
  *   service-gen, test     | turbo, per member                                       | yes        | PR (built image)
  *   manifests-match-gen   | main's gen on the PR's sources, then git diff           | yes (gen)  | PR (built image)
+ *   http-contracts        | main's CLI (contract) with oasdiff (store image)         | no (data)  | judge
  *   migration-lint        | squawk on the SQL the tree commits                      | no (data)  | judge
- *   validate              | main's CLI: validate, doc-standard, fflow, duplication   | no: main's | judge
+ *   validate              | main's self-tests, public-content guard and CLI checks   | no: main's | judge
  *   env-names             | main's runway on runway.yaml                            | no: main's | judge
  *   boundaries            | turbo boundaries                                        | no (data)  | judge
  *   knip                  | one knip (jiti loads every workspace's configs)         | no: main's | shared judge (pr)
@@ -151,11 +160,13 @@
  *       STACKRA_VERIFY_DOCKER_HOST (that user's rootless Docker), STACKRA_VERIFY_DOCKER_ROOT=/work/stackra/verify-docker/data,
  *       STACKRA_VERIFY_BASE_IMAGE (name@sha256:…), STACKRA_VERIFY_CPUS=8 (a number, `docker --cpus`),
  *       STACKRA_VERIFY_CPUSET=0-7 (a CPU list, `docker --cpuset-cpus`), STACKRA_VERIFY_MEMORY, STACKRA_VERIFY_PIDS;
- *     STACKRA_VERIFY_APP_ID=5907714, STACKRA_VERIFY_INSTALLATION_ID=186048982, STACKRA_VERIFY_KEY_FILE (the App's
- *       private key) and STACKRA_VERIFY_LICENCE_FILE=/etc/stackra-verify/uniwind.token (the Uniwind Pro CI token):
- *       /etc/stackra-verify is 0750 root:stackra-verifyd and each file in it 0400 stackra-verifyd;
- *     STACKRA_VERIFY_SHA256_ACTIONLINT, _ZIZMOR, _OSV_SCANNER, _GITLEAKS, _SHFMT, _SQUAWK, _SHELLCHECK (required: the
- *       sha256 of each TOOLS download, from the release's published checksums; main has no mise.lock);
+ *     STACKRA_VERIFY_APP_ID=5907714, STACKRA_VERIFY_INSTALLATION_ID=186048982 (the App's ids as recorded in #1043;
+ *       its installation on this repository is checked, and the ids corrected, at go-live), STACKRA_VERIFY_KEY_FILE
+ *       (the App's private key) and STACKRA_VERIFY_LICENCE_FILE=/etc/stackra-verify/uniwind.token (the Uniwind Pro
+ *       CI token): /etc/stackra-verify is 0750 root:stackra-verifyd and each file in it 0400 stackra-verifyd;
+ *     STACKRA_VERIFY_SHA256_ACTIONLINT, _ZIZMOR, _OSV_SCANNER, _GITLEAKS, _SHFMT, _SQUAWK, _SHELLCHECK, _OASDIFF
+ *       (required: the sha256 of each TOOLS download, from the release's published checksums; main has no
+ *       mise.lock);
  *     STACKRA_VERIFY_OSV_DIR (default <home>/osv; refreshed by the daemon every 6 h) and STACKRA_VERIFY_OSV_MAX_AGE_H
  *       (default 24: an older database is a service error, never a green scan);
  *     STACKRA_VERIFY_CODEQL_BUNDLE_URL and STACKRA_VERIFY_CODEQL_BUNDLE_SHA256 (both or neither; neither: no CodeQL),
@@ -231,6 +242,12 @@
  *   with risk:R3 and the owner's approval, together with the ruleset swap, never before this list is done.
  *   The OSV canary's first real run (the daemon's first database refresh in the verify user's Docker) passes and is
  *   recorded in #1043 before the ruleset swap.
+ *   The stackra-verify App is installed on this repository with `checks: write` and `contents: read` only, and
+ *   VERIFY_APP and the two id settings name that installation: main's ruleset binds no integration today (it requires
+ *   `Quality Gate` alone, 3713cd32d), so the swap adds `stackra/verify` bound to the App's integration id, which is
+ *   the fence (a raw stackra-bot token reaches the API without bot-gh). The same go-live PR names `stackra/verify`
+ *   beside `Quality Gate` in bot-gh's status-write block (its docblock, its refusal and their tests); what the block
+ *   refuses stays every agent write of a commit status, check run or check suite, so it gains no second guard.
  *   When STA-2788 (#1079) lands, ci.yml's "Committed manifests match gen" step changes (git status --porcelain and gen
  *   --check per service and package, three lines down): mirror it in manifests-match-gen then, keeping main's gen,
  *   and switch migration-lint to the per-member form (MIGRATION_PENDING_PER_MEMBER) once compiled SQL is committed.
@@ -550,9 +567,12 @@ export function licenceRun(install) {
  * ran them; ci.yml leaves tests to the box). Each step names the ci.yml job and step it mirrors (`job`, `ci`, the
  * step's `- name:` line in `line`), and how it differs (`ciReplace`: text swapped, `dropEnv`: ci.yml env it cannot
  * have); a test reads ci.yml and fails when the two drift apart. Not mirrored: Checkout and Toolchain (the archived
- * tree and the store image), the Turborepo remote cache (no secret enters a verify), and Install dependencies (the
- * install container runs it with GATE_FILTERS). `when` is ci.yml's `if:` on the event; `env` values are this
- * script's own variables (FACT_* are the PR facts the daemon read from GitHub).
+ * tree and the store image), the Turborepo remote cache and the two public-content private policy steps (no secret
+ * enters a verify; the guard then checks home folders only, as ci.yml does with its switch off), Install
+ * dependencies (the install container runs it with GATE_FILTERS), and Change range (its one output, BASE, is set by
+ * the script's facts preamble the way ci.yml sets it: HEAD~1 on a pull request, else empty; a verify never sees a
+ * merge-queue group). `when` is ci.yml's `if:` on the event; `env` values are this script's own variables (FACT_*
+ * are the PR facts the daemon read from GitHub).
  */
 export const GATE_STEPS = Object.freeze([
   // Not in ci.yml, so its place is free: first, before any lockfile-installed code runs (linear-key-check's
@@ -564,7 +584,7 @@ export const GATE_STEPS = Object.freeze([
     judge: true,
     job: "dependency-scan",
     ci: "Dependency scan (OSV-Scanner)",
-    line: 59,
+    line: 86,
     // Offline: the daemon refreshes the OSV database into a read-only mount and refuses a stale one (osvDbProblem).
     env: { OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY: OSV_MOUNT },
     ciReplace: [["scan source --lockfile", "scan source --offline --lockfile"]],
@@ -575,7 +595,7 @@ export const GATE_STEPS = Object.freeze([
     judge: true,
     job: "gate",
     ci: "Workflow lint",
-    line: 90,
+    line: 118,
     // No network and no token in a verify: zizmor's online audits (impostor commits, ref confusion) are off.
     dropEnv: ["GH_TOKEN"],
     ciReplace: [["zizmor --config", "zizmor --offline --config"]],
@@ -589,7 +609,7 @@ export const GATE_STEPS = Object.freeze([
     evalAllowed: "commitlint's config validator (ajv) compiles schemas with new Function",
     job: "gate",
     ci: "Linear key check",
-    line: 115,
+    line: 190,
     when: "pull_request",
     env: {
       PR_TITLE: "$FACT_TITLE",
@@ -611,7 +631,7 @@ export const GATE_STEPS = Object.freeze([
     judge: true,
     job: "gate",
     ci: "Format check",
-    line: 130,
+    line: 205,
     run: "pnpm format:check",
     shared: true,
   },
@@ -620,7 +640,7 @@ export const GATE_STEPS = Object.freeze([
     judge: true,
     job: "gate",
     ci: "Lint",
-    line: 133,
+    line: 208,
     run: `pnpm exec turbo run lint ${EXCLUDE} && pnpm lint:root`,
   },
   {
@@ -628,9 +648,13 @@ export const GATE_STEPS = Object.freeze([
     from: "base",
     job: "gate",
     ci: "Typecheck",
-    line: 141,
-    env: { AFFECTED: "$AFFECTED", TURBO_SCM_BASE: "HEAD~1" },
-    run: `pnpm exec turbo run typecheck \${AFFECTED:+--affected} ${EXCLUDE} --continue=dependencies-successful --concurrency=2`,
+    line: 217,
+    // BASE is ci.yml's `Change range` output, which the script's facts preamble sets the same way (stepScript)
+    env: { BASE: "$BASE" },
+    run: [
+      'if [ -n "$BASE" ]; then export TURBO_SCM_BASE="$BASE"; fi',
+      `pnpm exec turbo run typecheck \${BASE:+--affected} ${EXCLUDE} --continue=dependencies-successful --concurrency=2`,
+    ].join("\n"),
   },
   {
     // Its container is kept as the built image the PR steps after it start from; a judge never starts from it.
@@ -639,12 +663,12 @@ export const GATE_STEPS = Object.freeze([
     commit: "built",
     job: "gate",
     ci: "Build",
-    line: 149,
-    env: { AFFECTED: "$AFFECTED" },
+    line: 227,
+    // BASE as typecheck's: HEAD~1 on a pull request (the tested tree is the PR merged onto main), else empty
+    env: { BASE: "$BASE" },
     run: [
-      "# A PR checks out its merge into main, so HEAD~1 is main and the diff is the PR's own.",
-      'if [ -n "$AFFECTED" ]; then',
-      `  pnpm exec turbo run build --filter='...[HEAD~1]' --filter='@stackra/cli...' ${EXCLUDE}`,
+      'if [ -n "$BASE" ]; then',
+      `  pnpm exec turbo run build --filter="...[$BASE]" --filter='@stackra/cli...' ${EXCLUDE}`,
       "else",
       `  pnpm exec turbo run build ${EXCLUDE}`,
       "fi",
@@ -655,7 +679,7 @@ export const GATE_STEPS = Object.freeze([
     from: "built",
     job: "gate",
     ci: "Service gen (stackra gen)",
-    line: 163,
+    line: 240,
     run: "pnpm exec turbo run gen --filter='./services/*'",
   },
   {
@@ -667,7 +691,7 @@ export const GATE_STEPS = Object.freeze([
     judgeTools: true,
     job: "gate",
     ci: "Committed manifests match gen",
-    line: 168,
+    line: 245,
     ciReplace: [
       ["if ! git diff --quiet", `${JUDGE_GEN}\n${UNTRACKED_SQL}\nif ! git diff --quiet`],
       // the committed compiled SQL against gen's output too (round 7, L3); a no-op until STA-2788 tracks it
@@ -684,13 +708,27 @@ export const GATE_STEPS = Object.freeze([
     ].join("\n"),
   },
   {
+    // ADR 0182 d4 (STA-2837): each member's HTTP contract (the OpenAPI projection of its committed
+    // stackra.manifest.json, data) against the same member at HEAD~1 (main: the tested tree is the PR merged onto
+    // it), read-only through git. A judge: main's CLI from the judge image, never the tree's dist, and oasdiff from
+    // the store image (TOOLS); it writes only to its own tmpfs /tmp. The tree's tools/contract/accepted-breaks.yaml
+    // is read as data, as ci.yml reads it.
+    id: "http-contracts",
+    judge: true,
+    job: "gate",
+    ci: "HTTP contracts (oasdiff)",
+    line: 257,
+    ciReplace: [["node packages/developer/cli/dist/stackra.mjs", `node ${JUDGE_CLI}`]],
+    run: `node ${JUDGE_CLI} contract --base HEAD~1`,
+  },
+  {
     // Lints the migration SQL the read-only tree holds (the judge view), never the output of a container where PR
     // code ran (Idris, round 5b). The judge view lays in none of main's compiled migrations (judgeViewScript).
     id: "migration-lint",
     judge: true,
     job: "gate",
     ci: "Migration lint (Squawk)",
-    line: 182,
+    line: 266,
     // squawk 2.71.0 is baked into the store image (TOOLS), so `mise exec` is not needed. With nothing compiled to
     // lint, migration sources fail the step while STA-2788 is pending (MIGRATION_LINT_REQUIRES_COMPILED, round 6).
     ciReplace: migrationLintCiReplace(MIGRATION_LINT_REQUIRES_COMPILED),
@@ -703,8 +741,11 @@ export const GATE_STEPS = Object.freeze([
     inlineAllowed: "main's self-tests start node with an inline script (node -e)",
     job: "gate",
     ci: "Validate repository",
-    line: 204,
-    env: { SPEC_GATE_REQUIRE_READY: "$READY", STACKRA_BRANCH: "$FACT_BRANCH" },
+    line: 289,
+    // No env: the spec gate is retired with Flow (ci.yml, owner ruling 2026-12-04), and with it
+    // SPEC_GATE_REQUIRE_READY and STACKRA_BRANCH. Without the private public-content policy (a secret, never in a
+    // verify), the guard checks home folders and says so, as ci.yml does while its PUBLIC_CONTENT_PRIVATE_POLICY
+    // switch is off.
     run: "pnpm validate",
   },
   {
@@ -712,7 +753,7 @@ export const GATE_STEPS = Object.freeze([
     judge: true,
     job: "gate",
     ci: "Environment names (runway env check)",
-    line: 212,
+    line: 294,
     // runway is main's, built in the judge image: the tree's copy is never built or run.
     ciReplace: [
       ["pnpm exec turbo run build --filter=@stackra/runway --output-logs=errors-only\n", ""],
@@ -724,7 +765,7 @@ export const GATE_STEPS = Object.freeze([
     judge: true,
     job: "gate",
     ci: "Check boundaries",
-    line: 217,
+    line: 299,
     run: "pnpm boundaries",
   },
   {
@@ -737,7 +778,7 @@ export const GATE_STEPS = Object.freeze([
     id: "knip",
     job: "gate",
     ci: "Check unused code",
-    line: 222,
+    line: 304,
     ciReplace: [
       [
         `pnpm exec turbo run build --filter=@stackra/vitest-config --output-logs=errors-only\npnpm exec turbo run gen ${EXCLUDE} --output-logs=errors-only\n`,
@@ -751,7 +792,7 @@ export const GATE_STEPS = Object.freeze([
     judge: true,
     job: "gate",
     ci: "Secrets scan",
-    line: 228,
+    line: 310,
     run: "pnpm secrets:scan",
   },
   {
@@ -774,7 +815,7 @@ export const MOBILE_STEPS = Object.freeze([
     from: "base",
     job: "mobile",
     ci: "Lint, typecheck and build the mobile apps",
-    line: 350,
+    line: 438,
     run: "pnpm exec turbo run lint typecheck build --filter=@figentra/mobile --filter=@figentra/playground --continue=dependencies-successful",
   },
   // main's ci.yml runs the mobile app's unit tests in the mobile job (#1185); a PR step, like the one before it
@@ -783,7 +824,7 @@ export const MOBILE_STEPS = Object.freeze([
     from: "base",
     job: "mobile",
     ci: "Test the mobile app",
-    line: 357,
+    line: 445,
     run: "pnpm exec turbo run test --filter=@figentra/mobile",
   },
 ]);
@@ -826,9 +867,11 @@ export function stepScript(steps, { inDir = IN_DIR, workDir = "/work", facts = t
       'if [ "${#facts[@]}" -ne 7 ]; then echo "stackra-verify: the PR facts file is unreadable"; exit 1; fi',
       "FACT_EVENT=${facts[0]}; FACT_TITLE=${facts[1]}; FACT_BRANCH=${facts[2]}; FACT_LABELS=${facts[3]}",
       "FACT_BASE=${facts[4]}; FACT_HEAD=${facts[5]}; FACT_DRAFT=${facts[6]}",
-      // ci.yml: `--affected` on a pull request; SPEC_GATE_REQUIRE_READY on a pull request that is not a draft.
-      'AFFECTED=; if [ "$FACT_EVENT" = pull_request ]; then AFFECTED=1; fi',
-      'READY=; if [ "$FACT_EVENT" = pull_request ] && [ "$FACT_DRAFT" != true ]; then READY=1; fi',
+      // ci.yml's `Change range` step: the base typecheck and build diff against, HEAD~1 on a pull request (the tested
+      // tree is the PR merged onto main, so HEAD~1 is main), empty otherwise (every member). A verify never runs a
+      // merge-queue group, whose base ci.yml takes from the group. FACT_DRAFT stays in the facts file and is read,
+      // but no step uses it since the spec gate's SPEC_GATE_REQUIRE_READY was retired.
+      'BASE=; if [ "$FACT_EVENT" = pull_request ]; then BASE=HEAD~1; fi',
     );
   const ids = steps.map((step) => step.id);
   lines.push(
@@ -3109,6 +3152,15 @@ export const TOOLS = Object.freeze([
     member: "shellcheck-v0.11.0/shellcheck",
     check: "shellcheck --version",
   },
+  {
+    // ci.yml's "HTTP contracts (oasdiff)" step: `stackra contract` starts `oasdiff breaking` from PATH (ADR 0182 d4,
+    // STA-2837); the same pin as mise.toml and the CLI's OASDIFF_PIN.
+    name: "oasdiff",
+    version: "1.40.0",
+    url: "https://github.com/oasdiff/oasdiff/releases/download/v1.40.0/oasdiff_1.40.0_linux_amd64.tar.gz",
+    member: "oasdiff",
+    check: "oasdiff --version",
+  },
 ]);
 /** The setting that holds a tool's sha256: STACKRA_VERIFY_SHA256_<NAME>. */
 export const toolShaSetting = (tool) =>
@@ -3574,10 +3626,16 @@ export const dockerAs = (s, args) => [
 /** The verify user's Docker client environment, written to `<home>/docker.env`: two names, no secret. */
 export const dockerEnvFile = (s) => `PATH=${s.path}\nDOCKER_HOST=${s.dockerHost}\n`;
 
+/**
+ * Every container's HOME: a per-run tmpfs (containerLimits), owned by CONTAINER_USER and gone with the container. The
+ * name is a CI runner's, never a person's, so the public-content guard reads it as the placeholder it is (STA-2911).
+ */
+export const CONTAINER_HOME = "/home/runner";
+
 /** Every PR container's environment, passed with `--env-file`: an allowlist, nothing from this process. */
 export const CONTAINER_ENV =
-  "HOME=/home/run\nXDG_CACHE_HOME=/home/run/.cache\nTURBO_CACHE_DIR=/tmp/turbo-cache\nCI=1\nTURBO_TELEMETRY_DISABLED=1\n" +
-  "FORCE_COLOR=0\nLANG=C.UTF-8\nTZ=UTC\n";
+  `HOME=${CONTAINER_HOME}\nXDG_CACHE_HOME=${CONTAINER_HOME}/.cache\nTURBO_CACHE_DIR=/tmp/turbo-cache\nCI=1\n` +
+  "TURBO_TELEMETRY_DISABLED=1\nFORCE_COLOR=0\nLANG=C.UTF-8\nTZ=UTC\n";
 
 /** The limits every PR container runs with; `envFile` holds CONTAINER_ENV. */
 export const containerLimits = (s, envFile) => [
@@ -3599,7 +3657,8 @@ export const containerLimits = (s, envFile) => [
   "--tmpfs",
   "/tmp:rw,nosuid,nodev,size=4g,mode=1777",
   "--tmpfs",
-  "/home/run:rw,nosuid,nodev,size=1g,uid=1000,gid=1000,mode=0700",
+  // HOME (CONTAINER_HOME), owned by CONTAINER_USER's uid and gid
+  `${CONTAINER_HOME}:rw,nosuid,nodev,size=1g,uid=1000,gid=1000,mode=0700`,
   "--env-file",
   envFile,
 ];
@@ -5637,14 +5696,41 @@ async function settle(job, deps, result) {
 
 // ---- side effects -------------------------------------------------------------------------------------------
 
-/** Paths the verify user must not be able to read, besides the key file, the daemon's home and STACKRA_VERIFY_HOME. */
-export const FORBIDDEN_DEFAULTS = [
-  "/var/run/docker.sock",
-  "/run/docker.sock",
-  "/home/build/.claude",
-  "/home/build/.config/sops",
-  "/home/build/.ssh",
-];
+/**
+ * Paths the verify user must not be able to read, besides the key file, the daemon's home, STACKRA_VERIFY_HOME and
+ * every account's secrets (homeSecretPaths): the shared Docker sockets.
+ */
+export const FORBIDDEN_DEFAULTS = ["/var/run/docker.sock", "/run/docker.sock"];
+
+/**
+ * The secrets under an account's home the verify user must not read: agent credentials, the sops keys and SSH keys.
+ * Box 1's build account holds all three; the host's other accounts are checked the same way.
+ */
+export const HOME_SECRETS = Object.freeze([".claude", ".config/sops", ".ssh"]);
+
+/**
+ * The HOME_SECRETS paths of every account in `passwd` (the text of /etc/passwd, `name:x:uid:gid:gecos:home:shell`)
+ * except `runAs`, the verify user, whose own home it may read. Derived from the host at run time, so no account name
+ * is written here (the public-content guard refuses a real one, STA-2911) and an account added later is covered.
+ * A line without an absolute home is skipped; each path is listed once. A path the host does not have is no problem
+ * (filesystemProblems checks only the ones that exist).
+ *
+ * @example
+ * homeSecretPaths("dev:x:1000:1000::/home/dev:/bin/bash\nv:x:1003:1003::/var/lib/v:/bin/sh", "v");
+ * // ["/home/dev/.claude", "/home/dev/.config/sops", "/home/dev/.ssh"]
+ */
+export function homeSecretPaths(passwd, runAs) {
+  const paths = new Set();
+  for (const line of String(passwd ?? "").split("\n")) {
+    const fields = line.trim().split(":");
+    // a passwd entry has seven fields; a comment or blank line has fewer
+    if (fields.length < 7 || fields[0] === runAs) continue;
+    const home = fields[5].replace(/\/+$/, "");
+    if (!home.startsWith("/")) continue;
+    for (const secret of HOME_SECRETS) paths.add(`${home}/${secret}`);
+  }
+  return [...paths];
+}
 
 /**
  * The host checks that need the machine: the verify user can read none of the forbidden paths, its user slice has
@@ -5692,8 +5778,14 @@ export function filesystemProblems(s, io, extraForbidden = []) {
     if (!io.exists(path))
       problems.push(`${path} is named as unreadable but does not exist, so nothing proves it`);
     else if (io.canRead(path)) problems.push(`the verify user ${s.runAs} can read ${path}`);
-  // Generic defaults (sockets, the build user's secrets) that a host may not have.
-  for (const path of FORBIDDEN_DEFAULTS)
+  // Generic defaults that a host may not have: the sockets, and every other account's secrets, the build account's
+  // included, from the host's /etc/passwd (io.passwd: its text, or null when it cannot be read, which never passes).
+  const passwd = io.passwd ? io.passwd() : "";
+  if (passwd === null)
+    problems.push(
+      "this service cannot read /etc/passwd, so no account's secrets are shown unreadable",
+    );
+  for (const path of [...FORBIDDEN_DEFAULTS, ...homeSecretPaths(passwd ?? "", s.runAs)])
     if (io.exists(path) && io.canRead(path))
       problems.push(`the verify user ${s.runAs} can read ${path}`);
   // The code clone self-update fast-forwards: the service's own, and never the verify user's to change.
@@ -5740,10 +5832,11 @@ export function filesystemProblems(s, io, extraForbidden = []) {
 /**
  * The host checks that need the machine, through `io` so a test can stand in: `exists(path)`, `canRead(path)` (as the
  * verify user: read a file, list a directory), `canTraverse(path)` (as the verify user), `list(dir)` (as this
- * process; null when it cannot), `cgroup(file)` (the verify user's slice, null when missing) and `dockerInfo()`
- * ({ code, stdout }). The verify user can read none of the forbidden paths; under each protected root (deny by
- * default) it can read no entry but the allowed ones, and the root itself is traverse-only; its slice has CPU,
- * memory and task caps, and its Docker is rootless. A path that is named but missing, or a root this process cannot
+ * process; null when it cannot), `cgroup(file)` (the verify user's slice, null when missing), `passwd()` (the text of
+ * /etc/passwd for homeSecretPaths, null when unreadable) and `dockerInfo()` ({ code, stdout }). The verify user can
+ * read none of the forbidden paths; under each protected root (deny by default) it can read no entry but the
+ * allowed ones, and the root itself is traverse-only; its slice has CPU, memory and task caps, and its Docker is
+ * rootless. A path that is named but missing, or a root this process cannot
  * list, is a problem too: what cannot be checked never passes. Each problem is a reason not to start.
  */
 export function preflightProblems(s, io, extraForbidden = []) {
@@ -5859,6 +5952,14 @@ function hostIo(s) {
         return readFileSync("/etc/subuid", "utf8");
       } catch {
         return "";
+      }
+    },
+    // The accounts whose home secrets the verify user must not read (homeSecretPaths); null when unreadable.
+    passwd: () => {
+      try {
+        return readFileSync("/etc/passwd", "utf8");
+      } catch {
+        return null;
       }
     },
     dockerInfo: () =>
@@ -6967,7 +7068,9 @@ export async function verify(s, job) {
 
 /**
  * Creates the check run: `gh api --method POST repos/<repo>/check-runs --input -` with the body on stdin, as the
- * verify App. `run` is the spawn (a test passes a fake). Throws with GitHub's answer when it is refused.
+ * verify App. `run` is the spawn (a test passes a fake). Throws with GitHub's answer when it is refused. Plain `gh`
+ * with the App's token in its environment, never bot-gh: bot-gh's status-write block refuses every agent check write
+ * by design (it guards the `Quality Gate` the ruleset requires, main 3713cd32d), and this is no agent's write.
  */
 export function postCheckRun(repo, body, token, run = spawnSync) {
   const r = run("gh", ["api", "--method", "POST", `repos/${repo}/check-runs`, "--input", "-"], {
