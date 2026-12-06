@@ -1,0 +1,116 @@
+---
+title: "Workers runtime"
+description: "How a Stackra service runs on Cloudflare Workers, beside the engine target, with the same calls and checks."
+icon: "cloud"
+---
+
+A Stackra service has two runtime targets. The engine target is the default and runs on your own servers (self-host
+first). The Workers target (ADR 0542) runs the same service on Cloudflare Workers. Runway picks the target per
+environment, so a service can run on the engine in `staging` and on Workers in `production`, or the other way round.
+Nothing in your service code changes between the two.
+
+## Choosing Workers for an environment
+
+Set the services destination of the environment in the root `runway.yaml`, and select the Workers drivers in that
+environment's `config` block. Every choice is configuration; no code names Cloudflare.
+
+```yaml
+environments:
+  production:
+    destinations:
+      services: cloudflare-workers
+    defaults:
+      service:
+        config:
+          database: { driver: hyperdrive }
+          queue: { driver: cloudflare_queues }
+          queue.broker: { driver: cloudflare_queues }
+          locking: { driver: durable_object }
+          realtime: { driver: durable_object }
+          filesystem: { disk: r2 }
+```
+
+When at least one environment sends a service to Workers, `stackra gen` writes these files beside the engine output.
+A service no environment sends to Workers gets none of them, and its engine output stays byte for byte the same.
+
+| File                                  | What it holds                                                                 |
+| ------------------------------------- | ----------------------------------------------------------------------------- |
+| `.stackra/entry/worker.ts`            | The Worker module: `export default createWorkerService(wiring, { ... })`.     |
+| `.stackra/worker/routes.ts`           | One route per action, query and controller, the same rows the engine serves.  |
+| `.stackra/worker/stackra-worker.json` | The facts Runway renders the wrangler bindings from (names only, never ids).  |
+| `.stackra/gen/wiring.worker.ts`       | The wiring with only the drivers a Worker can load.                           |
+| `.stackra/gen/boot.worker.ts`         | The boot steps a Worker runs once per isolate (Hyperdrive instead of a pool). |
+
+## What a request goes through
+
+`createWorkerService` (from `@stackra/app/worker`) answers each request in this order:
+
+1. `GET /-/version` answers `{ version }` from the version metadata binding. Every answer carries the
+   `x-stackra-version` header, so Runway's version proof works the same as on the engine target.
+2. The probes: `GET /healthz` (alive once booted) and `GET /readyz` (every bound health indicator, run inside the
+   invocation scopes so an indicator can reach the database).
+3. A WebSocket upgrade runs the request guards, then the realtime hook (`routeRealtimeUpgrade`).
+4. The route table: a literal path segment beats a `:name` segment, and both beat a trailing `/*`. A path no route
+   serves is `404 not_found`; a path served under another method only is `405 method_not_allowed` with `Allow`.
+5. A matched route runs `serveGuardedCall`, the same function the engine adapter calls: body cap, request guards over
+   the exact body bytes, authentication, the anonymous visitor, input parsing, the caller's scope, then the action
+   pipeline (validation, idempotency, rate limits, permissions, tenant isolation). Errors use the same envelope
+   (ADR 0140) with the same correlation id rules.
+
+A parity test sends the same requests through both targets and checks that status, body and headers match for
+401, 403, 400, 413, 429, 404, an idempotent replay and a success.
+
+## Boot and invocations
+
+A Worker isolate boots once, from the first invocation's bindings. The runtime reads the Secrets Store bindings the
+entry lists, reads the running environment, boots the container with Runway's values for that environment, and runs
+the Workers boot. A failed boot is answered `500 internal` and retried by the next invocation.
+
+Each invocation gets its own request container and runs inside the invocation scopes of the selected drivers. The
+Hyperdrive scope opens one database connection for the invocation and closes it after. Workers never share an I/O
+object between invocations, so nothing opens at isolate scope.
+
+A Worker's timers and network sends stop when its invocation ends. After every invocation the runtime flushes the
+telemetry drivers that buffer (the OTLP tracer and metrics, the Sentry reporter) through `ctx.waitUntil`, so a call's
+spans, metrics and error reports are sent before the isolate goes idle.
+
+Queue batches go to the consumer of what the queue carries (jobs or events). A batch whose handler throws, or a queue
+the entry has no handler for, is retried, so no message is lost. A Cron Trigger runs the scheduler's tick or the cron
+action it fires, then the outbox relay; a failure is reported and the firing is marked failed.
+
+## The running environment
+
+A deployed Worker never runs as `dev` or `test`. The runtime reports a deployed Cloudflare platform to the environment
+reader, so `STACKRA_ENVIRONMENT=dev` fails the boot and an unset value reads as `staging`. Only a local tool may
+declare a developer machine, by setting `STACKRA_WORKER_PLATFORM` to `local` (`wrangler dev`) or `test` (the workerd
+test harness). Runway never sets it for a deployment.
+
+## What a Worker can load
+
+The Workers wiring keeps a driver only when its entry can run on workerd:
+
+- drivers from a package's `.`, `./contracts` and `./worker` entries;
+- drivers from a `./node` or `./server` entry only when the driver declares
+  `Driver(Port, { runtimes: ["node", "worker"] })`, which means it imports no Node-only module and reaches Postgres
+  only through the `Database` port. The bearer check's `oidc` key source, the edge header guard's key and nonce drivers
+  and IAM's `postgres` policy snapshots declare it, so a Worker verifies tokens and decides permissions as the engine
+  does;
+- never a client entry (`./react`, `./native`, `./desktop`, `./browser`) or `./testing`.
+
+A port whose production driver does not run on Workers keeps only the candidates that do, and they fail closed. Today
+that is `ServiceTokens` (`zitadel` signs with `node:crypto`; a Worker keeps `memory`, so a peer refuses its calls),
+`ApiKeyStore` (`service`; a Worker keeps `memory`, so every API key is refused), `StepUpCheck` (`identity`; unbound, so
+an action with `stepUp` is refused) and `KeyProvider` (`kms`; unbound, so a model with encrypted fields cannot be
+read). A service that needs one of them stays on the engine target until its driver runs on workerd.
+
+`pnpm validate` also checks every `src/worker/` file: it may import only the `node:` modules `nodejs_compat`
+provides (`WORKER_NODE_BUILTINS`) and never a `./node` entry.
+
+## Limits to know
+
+- Typed endpoints (`encore.endpoints.mode: typed`) depend on the engine's auth handler. On Workers every route is raw,
+  which is the default on the engine too.
+- Migrations and seeds never run in a Worker. Runway runs them from CI over a direct database connection before the
+  rollout, never through Hyperdrive.
+- Hyperdrive keeps no session state between transactions, so tenant settings are set inside each transaction with
+  `set_config(..., true)`, as the engine target already does.
