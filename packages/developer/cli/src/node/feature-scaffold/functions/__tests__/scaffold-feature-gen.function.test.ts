@@ -6,7 +6,7 @@
  *          expects zero refusals, in a plain service and in one that runs `@stackra/tenancy` (tenant-owned models).
  *          The files come out formatted by the workspace's oxfmt.
  * Boundary: test only; writes each service under `<cli>/.cache/fixtures/` (gitignored) inside a fixture workspace (its
- *           own `pnpm-workspace.yaml`, a root runway naming the Encore app, this repository's `@stackra/*` packages
+ *           own `pnpm-workspace.yaml`, a root runway with no engine block, this repository's `@stackra/*` packages
  *           and oxfmt linked into its `node_modules`), and runs gen on it. The service starts from `serviceTemplate`
  *           without its root module and with `encore.dev`, as STA-2794 writes it.
  * Runtime: node (vitest)
@@ -56,7 +56,8 @@ function writeService(name: string, tenancy: boolean): string {
   rmSync(workspace, { recursive: true, force: true });
   const files: Record<string, string> = {
     "pnpm-workspace.yaml": "packages:\n  - services/*\n",
-    "runway.yaml": "version: 3\nproviders:\n  encore:\n    app: fixture-app\n",
+    // No engine block: 0.34.0 removed it, and gen refuses a root runway that still carries it (V13).
+    "runway.yaml": "version: 3\n",
   };
   for (const file of serviceTemplate({
     name,
