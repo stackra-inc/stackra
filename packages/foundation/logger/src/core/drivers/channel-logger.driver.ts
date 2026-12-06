@@ -5,7 +5,10 @@
  *          rate, redacts the fields and hands one `LogRecord` to the `LogReporter`.
  * Boundary: a log call never throws and never fails its caller: a reporter that throws is reported on
  *           `console.error` with its class and error name only, never the record. Fields are redacted before any
- *           reporter sees them. Warnings and errors are never sampled away.
+ *           reporter sees them. Warnings and errors are never sampled away. `flush()` hands on to the reporter's own
+ *           `flush()` when it buffers (the OTLP reporter does), so a host that ends its unit of work before a timer
+ *           fires (a Worker invocation) can send the queued lines through the `Logger` port alone, without knowing
+ *           which reporter is bound; a reporter that does not buffer makes it a no-op. It never rejects.
  * Runtime: isomorphic
  * Governing contract: ADR 0147 (decision 1: structured output, per-module levels, redaction, sampling); ADR 0294
  *                     (decisions 16 and 17); ADR 0184 (decision 5: no personal data in logs).
@@ -66,6 +69,23 @@ export class ChannelLoggerDriver extends Driver(Logger) {
   /** Something failed; the caught error belongs in `fields.cause`. */
   error(event: string, fields?: Readonly<Record<string, unknown>>): void {
     this.write(LogLevel.Error, event, fields);
+  }
+
+  /**
+   * Sends every line the reporter still queues, when the reporter buffers (it has a `flush()`); resolves at once
+   * otherwise. Never rejects: a failed send is the reporter's to count, never the caller's to handle.
+   *
+   * @example
+   * ctx.waitUntil(logger.flush()); // a Worker, before its invocation ends
+   */
+  async flush(): Promise<void> {
+    const buffering = this.reporter as LogReporter & { flush?: unknown };
+    if (typeof buffering.flush !== "function") return;
+    try {
+      await (buffering.flush as () => Promise<unknown>).call(this.reporter);
+    } catch {
+      // the reporter counts its own dropped batches; a flush never fails the invocation that asked for it
+    }
   }
 
   /** Filters, redacts and reports one line. */

@@ -13,4 +13,11 @@
     "runtime:worker",
     "runtime:react-native",
   ],
+  "tasks": {
+    // The worker tier bundles a fixture service that imports this package by name (ADR 0542): it needs this package's
+    // own build as well as its dependencies'.
+    "test:worker": {
+      "dependsOn": ["^build", "build", "gen", "//#gen:workspace"],
+    },
+  },
 }
