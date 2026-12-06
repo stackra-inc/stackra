@@ -4,8 +4,8 @@
  *          and never echoing a key or a value); `get` reads a live entry and nothing after it died; `put` replaces;
  *          `add` stores only over nothing (or a dead entry), atomically under concurrent calls; `forget` drops keys;
  *          `keys` lists live keys under a prefix; `tag` keeps the later lifetime, `tagged` lists live members and
- *          `forgetTag` drops a whole set past one delete batch; the alarm is set no later than the first death and
- *          sweeps dead records page by page.
+ *          `forgetTag` drops a whole set past one delete batch; listings run past one page; the alarm is set no later
+ *          than the first death (but never closer than a minute away) and sweeps dead records page by page.
  * Boundary: test only; the object runs over the in-memory object state of the fixture, with its clock moved by a
  *           subclass, so no workerd runs.
  * Runtime: node (vitest)
@@ -139,6 +139,24 @@ describe(CacheObject, () => {
     });
   });
 
+  it("lists the live keys of a prefix past one page", async () => {
+    const { object } = setup();
+    await Promise.all(
+      Array.from({ length: 300 }, (_, index) =>
+        send(object, {
+          op: "put",
+          key: `s/Item:${String(index).padStart(3, "0")}`,
+          text: "x",
+          ttlMs: 1000,
+        }),
+      ),
+    );
+    const { keys } = await send(object, { op: "keys", prefix: "s/Item:" });
+    expect(keys).toHaveLength(300);
+    expect(keys?.[0]).toBe("s/Item:000");
+    expect(keys?.at(-1)).toBe("s/Item:299");
+  });
+
   it("sets the alarm no later than the first death and sweeps dead records across pages", async () => {
     const { object, state } = setup();
     await send(object, { op: "put", key: "/Item:long", text: "x", ttlMs: 100_000 });
@@ -149,7 +167,8 @@ describe(CacheObject, () => {
       ),
     );
     await send(object, { op: "tag", set: "t/Tag:a", member: "/Item:short-1", ttlMs: 1000 });
-    expect(state.alarm.at).toBe(5_001_000);
+    // pulled in for the short records, but never closer than a minute from now
+    expect(state.alarm.at).toBe(5_060_000);
     object.time += 1000;
     await object.alarm();
     expect([...state.values.keys()]).toEqual(["e:/Item:long"]);

@@ -10,7 +10,10 @@
  *           driver's namespace (the call's scope when config `cache.namespace` is `scope`), so a shard never mixes two
  *           scopes under one key. Each record's lifetime is on the runtime's `Date.now()` (overridable by a subclass in
  *           tests) and only reclaims space: a dead record reads as absent, and the alarm deletes dead records a page
- *           at a time and is set again for the next one to die. Freshness stays the driver's, from the envelope in the
+ *           at a time and is set again for the next one to die, at most once a minute (`SWEEP_EVERY_MS`), so short
+ *           lifetimes never make it page through the shard over and over. Every listing (`keys`, `tagged`,
+ *           `forgetTag`, the sweep) reads a page of 128 records at a time, so a shard of many or large entries stays
+ *           inside an object's memory. Freshness stays the driver's, from the envelope in the
  *           text. A malformed request is a 400 naming the bad fields, never their values; a method other than POST is
  *           a 405; a storage failure rejects `fetch`, so the runtime answers 500 and the driver throws.
  * Runtime: worker
@@ -31,8 +34,19 @@ const SET_PREFIX = "s:";
 /** The most keys one storage delete takes (the runtime's batch limit). */
 const DELETE_BATCH = 128;
 
-/** How many records the alarm reads per page of its sweep. */
-const SWEEP_PAGE = 512;
+/**
+ * How many records one page of a listing reads (the sweep, `keys`, `tagged`, `forgetTag`). A listing reads each
+ * record's value too, so a small page keeps a shard of large entries far inside an object's memory; one page
+ * is also one runtime delete batch, so `forgetTag` deletes a page in one call.
+ */
+const LIST_PAGE = DELETE_BATCH;
+
+/**
+ * The shortest time between two sweeps. A dead record already reads as absent, so the sweep only reclaims space; without
+ * this floor every short-lived write would pull the alarm in and each alarm would page through the whole shard. The
+ * object is built by the runtime from its state alone (it never sees the app's config), so this is a constant.
+ */
+const SWEEP_EVERY_MS = 60_000;
 
 /** The storage key of the entry under `key`. */
 const entryKey = (key: string): string => ENTRY_PREFIX + key;
@@ -92,28 +106,20 @@ export class CacheObject {
    */
   async alarm(): Promise<void> {
     const now = this.now();
-    let next: number | undefined;
-    for (const prefix of [ENTRY_PREFIX, SET_PREFIX]) {
-      let after: string | undefined;
-      for (;;) {
-        // oxlint-disable-next-line no-await-in-loop -- one page at a time keeps a large shard's sweep in bounded memory
-        const page = await this.state.storage.list<CacheObjectRecord>({
-          prefix,
-          limit: SWEEP_PAGE,
-          ...(after === undefined ? {} : { startAfter: after }),
-        });
+    /** The first death among the records that still live, or infinity when none does. */
+    const soonest = { at: Number.POSITIVE_INFINITY };
+    for (const prefix of [ENTRY_PREFIX, SET_PREFIX])
+      // oxlint-disable-next-line no-await-in-loop -- entries, then memberships, each a page at a time
+      await this.eachPage(prefix, async (page) => {
         const lapsed: string[] = [];
         for (const [name, record] of page) {
           if (record.expiresAt <= now) lapsed.push(name);
-          else next = Math.min(next ?? Number.POSITIVE_INFINITY, record.expiresAt);
+          else soonest.at = Math.min(soonest.at, record.expiresAt);
         }
-        // oxlint-disable-next-line no-await-in-loop -- the page's dead records go before the next page is read
         await this.sweep(lapsed, now);
-        if (page.size < SWEEP_PAGE) break;
-        after = [...page.keys()].at(-1);
-      }
-    }
-    if (next !== undefined) await this.state.storage.setAlarm(next);
+      });
+    if (Number.isFinite(soonest.at))
+      await this.state.storage.setAlarm(Math.max(soonest.at, now + SWEEP_EVERY_MS));
   }
 
   /** The current instant in epoch milliseconds; a test subclass may move it. */
@@ -181,6 +187,39 @@ export class CacheObject {
     return { added };
   }
 
+  /**
+   * Runs `visit` on each page of the records whose storage key starts with `prefix`, in key order, one page in memory
+   * at a time. A page is read after `visit` of the one before it finished, so `visit` may delete what it was given.
+   */
+  private async eachPage(
+    prefix: string,
+    visit: (page: ReadonlyMap<string, CacheObjectRecord>) => Promise<void> | void,
+  ): Promise<void> {
+    let after: string | undefined;
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop -- one page at a time keeps a large shard's listing in bounded memory
+      const page = await this.state.storage.list<CacheObjectRecord>({
+        prefix,
+        limit: LIST_PAGE,
+        ...(after === undefined ? {} : { startAfter: after }),
+      });
+      // oxlint-disable-next-line no-await-in-loop -- the page is handled before the next one is read
+      await visit(page);
+      if (page.size < LIST_PAGE) return;
+      after = [...page.keys()].at(-1);
+    }
+  }
+
+  /** The storage keys under `prefix` whose record still lives, without their prefix, in key order. */
+  private async liveNames(prefix: string): Promise<string[]> {
+    const names: string[] = [];
+    await this.eachPage(prefix, (page) => {
+      for (const [name, record] of page)
+        if (this.lives(record)) names.push(name.slice(prefix.length));
+    });
+    return names;
+  }
+
   /** Drops each of `keys`. */
   private async forget(keys: readonly string[]): Promise<CacheObjectReply> {
     await this.state.storage.delete(keys.map(entryKey));
@@ -189,11 +228,9 @@ export class CacheObject {
 
   /** The live keys starting with `prefix`, in key order. */
   private async keys(prefix: string): Promise<CacheObjectReply> {
-    const records = await this.state.storage.list<CacheObjectRecord>({
-      prefix: entryKey(prefix),
-    });
-    const live = [...records].filter(([, record]) => this.lives(record));
-    return { keys: live.map(([name]) => name.slice(ENTRY_PREFIX.length)) };
+    const names = await this.liveNames(entryKey(prefix));
+    // `liveNames` strips the whole listed prefix; the key is the part after `e:`, so the caller's prefix goes back on.
+    return { keys: names.map((rest) => prefix + rest) };
   }
 
   /** Adds `member` to `set`, kept at least `ttlMs` (a longer lifetime it already has stays). */
@@ -212,18 +249,14 @@ export class CacheObject {
 
   /** The live members of `set`, in key order. */
   private async tagged(set: string): Promise<CacheObjectReply> {
-    const prefix = setPrefix(set);
-    const records = await this.state.storage.list<CacheObjectRecord>({ prefix });
-    const live = [...records].filter(([, record]) => this.lives(record));
-    return { members: live.map(([name]) => name.slice(prefix.length)) };
+    return { members: await this.liveNames(setPrefix(set)) };
   }
 
-  /** Drops every membership of `set`, batch by batch. */
+  /** Drops every membership of `set`, a page (at most one runtime delete batch) at a time. */
   private async forgetTag(set: string): Promise<CacheObjectReply> {
-    const names = [...(await this.state.storage.list({ prefix: setPrefix(set) })).keys()];
-    for (let start = 0; start < names.length; start += DELETE_BATCH)
-      // oxlint-disable-next-line no-await-in-loop -- the runtime deletes at most 128 keys per call
-      await this.state.storage.delete(names.slice(start, start + DELETE_BATCH));
+    await this.eachPage(setPrefix(set), async (page) => {
+      if (page.size > 0) await this.state.storage.delete([...page.keys()]);
+    });
     return {};
   }
 
@@ -248,9 +281,13 @@ export class CacheObject {
     return record !== undefined && record.expiresAt > this.now();
   }
 
-  /** Makes sure the alarm fires no later than `at`, so a record nobody reads again is still reclaimed. */
+  /**
+   * Makes sure the alarm fires no later than `at` (or `SWEEP_EVERY_MS` from now, whichever is later), so a record nobody
+   * reads again is still reclaimed.
+   */
   private async wakeBy(at: number): Promise<void> {
+    const when = Math.max(at, this.now() + SWEEP_EVERY_MS);
     const current = await this.state.storage.getAlarm();
-    if (current === null || current > at) await this.state.storage.setAlarm(at);
+    if (current === null || current > when) await this.state.storage.setAlarm(when);
   }
 }

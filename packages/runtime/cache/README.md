@@ -286,6 +286,9 @@ config:
 - It is a stored cache like every other driver: the expiry inside each value decides freshness on the `Clock`, and the
   object's own record lifetime and its alarm only reclaim space. `add` runs in one storage transaction, so of
   concurrent adds of a key from any isolate exactly one stores.
+- The deletes of a `flush`, a `forgetTag` or a `forget` of a model go to each shard as batched requests of up to 128
+  keys, so their subrequest cost grows with the shards, not with the keys. Each object lists its records a page of 128
+  at a time and sweeps dead records at most once a minute, so a large shard stays inside an object's memory and CPU.
 - Keys are at most 1024 characters and tag set names 256; a longer one rejects the call with the object's 400.
 - **Changing `shards` moves keys between objects**, so the cache starts empty and an `add` already stored can be stored
   again; change it only where that is acceptable.

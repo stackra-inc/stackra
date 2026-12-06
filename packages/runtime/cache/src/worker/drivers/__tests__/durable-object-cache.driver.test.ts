@@ -3,7 +3,8 @@
  * Purpose: unit tests of `DurableObjectCacheDriver`: it is the `Cache` port, finds its namespace by the configured
  *          binding and refuses to start without one; it passes the shared conformance suite with one shard and with
  *          many, `add` included; a key and the keys it covers live in one object, so `forget` of a record asks one
- *          object while `forget` of a model asks every shard; a tag set lives in its own shard; two drivers over one
+ *          object while `forget` of a model asks every shard; a flush deletes in batches per shard, not one request per
+ *          key; a tag set lives in its own shard; two drivers over one
  *          namespace (two isolates) see each other's writes, forgets and adds at once; and a fault reaching an object
  *          rejects the call instead of reading as a miss.
  * Boundary: test only; the binding lookup (`cloudflare:workers`) is mocked with an in-memory namespace of real
@@ -139,6 +140,20 @@ describe(DurableObjectCacheDriver, () => {
     const calls = takeCalls(namespace);
     expect([...calls.keys()].toSorted()).toEqual(["shard-0", "shard-1", "shard-2", "shard-3"]);
     for (let index = 0; index < 20; index += 1)
+      await expect(cache.get(CacheKey.of(Product, `prd_${index}`))).resolves.toBeUndefined();
+  });
+
+  it("batches the deletes of a flush by shard instead of one request per key", async () => {
+    const namespace = bind();
+    const cache = driver(2);
+    for (let index = 0; index < 300; index += 1)
+      await cache.put(CacheKey.of(Product, `prd_${index}`), index, TEN_MINUTES);
+    takeCalls(namespace);
+    await cache.flush();
+    const calls = [...takeCalls(namespace).values()].reduce((sum, count) => sum + count, 0);
+    // two shards: one listing each, then 300 deletes in requests of at most 128 keys
+    expect(calls).toBeLessThanOrEqual(2 + Math.ceil(300 / 128) + 2);
+    for (let index = 0; index < 300; index += 1)
       await expect(cache.get(CacheKey.of(Product, `prd_${index}`))).resolves.toBeUndefined();
   });
 

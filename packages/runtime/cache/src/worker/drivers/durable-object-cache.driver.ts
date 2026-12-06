@@ -10,7 +10,9 @@
  *           shared `runCacheConformance` suite holds. A key routes by its namespace and first two segments
  *           (`entryRoute`), so a key and the keys it covers share an object and `forget` asks one object; a shorter
  *           prefix (a whole model, `flush`) asks every shard. A tag set lives in the shard of the set's name, its members'
- *           entries in their own. Keys are at most 1024 characters and set names 256 (the object refuses longer ones,
+ *           entries in their own. The deletes `storedCache` makes in one turn (a `flush`, a `forgetTag`, a `forget` of
+ *           a model) go to each shard as `forget` requests of up to 128 keys (`forgetBatcher`), so their cost in
+ *           subrequests grows with the shards, not with the keys. Keys are at most 1024 characters and set names 256 (the object refuses longer ones,
  *           which rejects the call). A missing binding fails the boot with a `TypeError` naming it; a fault reaching an
  *           object rejects the call, never reads as a miss. Changing the shard count moves routes, so the cache starts
  *           empty (README). Pick `workers` for a read-mostly cache at the edge and this driver where consistency
@@ -31,9 +33,13 @@ import { textEntryStore } from "#core/functions/text-entry-store.function";
 import { callCacheObject } from "#worker/functions/call-cache-object.function";
 import { coversOneRoute } from "#worker/functions/covers-one-route.function";
 import { entryRoute } from "#worker/functions/entry-route.function";
+import { forgetBatcher } from "#worker/functions/forget-batcher.function";
 import { shardOf } from "#worker/functions/shard-of.function";
 import { workerBinding } from "#worker/functions/worker-binding.function";
 import type { DurableObjectNamespaceLike } from "#worker/types/durable-object-namespace-like.type";
+
+/** The most keys one `forget` request carries: the object's limit, which is the runtime's batch delete. */
+const FORGET_BATCH = 128;
 
 /** `ttl` in whole milliseconds, at least one. */
 const millisecondsOf = (ttl: Duration): number =>
@@ -87,6 +93,11 @@ export class DurableObjectCacheDriver extends StoredCacheDriver<Cache> {
     const setShard = (set: string): number => shardOf(set, shards);
     /** Every shard, in order. */
     const everyShard = Array.from({ length: shards }, (_, shard) => shard);
+    /** Deletes one entry; the deletes of one turn go to each shard as batched `forget` requests. */
+    const forget = forgetBatcher(
+      (shard, keys) => callCacheObject(objects, shard, { op: "forget", keys: [...keys] }),
+      FORGET_BATCH,
+    );
     const keysIn = async (shard: number, prefix: string): Promise<readonly string[]> =>
       stringsOf((await callCacheObject(objects, shard, { op: "keys", prefix })).keys, "keys");
     super(
@@ -116,9 +127,7 @@ export class DurableObjectCacheDriver extends StoredCacheDriver<Cache> {
             throw new Error("A CacheObject answered add with no answer");
           return added;
         },
-        delete: async (key) => {
-          await callCacheObject(objects, entryShard(key), { op: "forget", keys: [key] });
-        },
+        delete: (key) => forget(entryShard(key), key),
         add: async (set, member, ttl) => {
           await callCacheObject(objects, setShard(set), {
             op: "tag",
