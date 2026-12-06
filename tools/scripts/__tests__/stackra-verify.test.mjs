@@ -263,7 +263,7 @@ const S = {
   baseImage: PINNED,
   appId: APP_ID,
   installationId: "77",
-  keyFile: "/home/svc/stackra-verify.pem",
+  keyFile: "/home/user/stackra-verify.pem",
   // Stand-in checksums, made at run time (the real ones are owner settings, never in the repository).
   toolSha256: Object.fromEntries(TOOLS.map((t, i) => [t.name, String(i).repeat(64)])),
 };
@@ -1844,7 +1844,7 @@ test("runJob: a licensed build missing from the run image is the service's error
 });
 
 test("hostProblems: a licence token file that is not 0400 and ours refuses", () => {
-  const withLicence = { ...S, licenceFile: "/home/svc/licence" };
+  const withLicence = { ...S, licenceFile: "/home/user/licence" };
   assert.deepEqual(hostProblems(withLicence, 0o400, 0o400), []);
   assert.match(hostProblems(withLicence, 0o400, 0o644).join(), /licence token file/);
   assert.match(hostProblems(withLicence, 0o400, null).join(), /licence token file/);
@@ -1889,9 +1889,9 @@ test("ownedMode: a secret file someone else owns counts as unreadable", () => {
 });
 
 test("preflight: the licence file in the forbidden list; a missing or overlapping subuid range refuses", () => {
-  const withLicence = { ...S, licenceFile: "/home/svc/licence" };
+  const withLicence = { ...S, licenceFile: "/home/user/licence" };
   assert.match(
-    preflightProblems(withLicence, io({ canRead: (p) => p === "/home/svc/licence" })).join(),
+    preflightProblems(withLicence, io({ canRead: (p) => p === "/home/user/licence" })).join(),
     /can read \/home\/svc\/licence/,
   );
   assert.match(subuidOverlap("build:100000:65536\n", "stackra-verify"), /no \/etc\/subuid range/);
