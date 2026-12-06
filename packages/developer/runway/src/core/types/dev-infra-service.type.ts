@@ -16,7 +16,7 @@ export type DevInfraService = {
   readonly kind: string;
   /** Whether one container serves every lane (`perLane: false`), in the shared Compose project. */
   readonly shared: boolean;
-  /** Whether it starts only when asked (`when: opt-in`, `stackra dev --infra <name>`). */
+  /** Whether it starts only when asked (`when: opt-in`, `stackra dev --opt-in <name>`). */
   readonly optIn: boolean;
   /** Each port field to its host port. */
   readonly ports: Readonly<Record<string, number>>;

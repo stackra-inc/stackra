@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: the A28 test over every command of `COMMANDS`: `stackra <command> --help` and `stackra help <command>` exit
- *          0 with the command's description, never run the command (each native `handle` and legacy `run` is a spy
- *          that must stay uncalled) and start no process (every `node:child_process` start is recorded and must stay
+ *          0 with the command's description, never run the command (each command class's `handle` is a spy that must
+ *          stay uncalled; no passthrough command is left, STA-2883) and start no process (every `node:child_process` start is recorded and must stay
  *          empty, so no `mise`, `pnpm` or tool can run); and the root page (`stackra`, `--help`, `help`) groups
  *          Tasks, Tools and Project, lists every task wrapper and `x`, and never names the engine. The hidden commands
  *          are listed by name (the retired `spec:gate` and `spec:trace` notices, kept hidden for one release, and
@@ -12,11 +12,11 @@
  *           before they would happen.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); amendment 2026-12-04 items A28 (help never starts a command) and
- *                     A45 (the grouped front door, no engine name); ADR 0506.
+ *                     A45 (the grouped front door, no engine name); ADR 0506; STA-2883.
  */
 import * as childProcess from "node:child_process";
 
-import { readCommand, type CommandClass } from "@stackra/console";
+import { readCommand } from "@stackra/console";
 import { describe, expect, it } from "@stackra/testing";
 import { vi, type MockInstance } from "vitest";
 
@@ -24,7 +24,6 @@ import { COMMANDS } from "#node/constants/commands.constant";
 import { TASKS } from "#node/front-door/constants/tasks.constant";
 import { captureIo } from "#node/functions/capture-io.function";
 import { runCli } from "#node/functions/run-cli.function";
-import type { CliCommand } from "#node/types/cli-command.type";
 
 // Every way to start a process records the call (and still works, so an import-time use is not broken by the test).
 vi.mock("node:child_process", async (importOriginal) => {
@@ -53,28 +52,21 @@ const starts = (): unknown[] =>
     childProcess.fork,
   ].flatMap((fn): unknown[] => (fn as unknown as MockInstance).mock.calls);
 
-/** A legacy command's run, replaced by a spy. */
-const legacyRun = vi.fn(async () => 0);
-
 /** The spies on the native commands' `handle`, by command name. */
 const handles = new Map<string, MockInstance>();
 
-/** COMMANDS with every body a spy: native `handle` spied on its prototype, legacy `run` replaced. */
+/** COMMANDS with every `handle` spied on its prototype. */
 const commands = COMMANDS.map((command) => {
-  if (typeof command === "function") {
-    const prototype = (command as CommandClass).prototype as { handle: () => unknown };
-    handles.set(readCommand(command).name, vi.spyOn(prototype, "handle"));
-    return command;
-  }
-  return { ...(command as CliCommand), run: legacyRun };
+  const prototype = command.prototype as { handle: () => unknown };
+  handles.set(readCommand(command).name, vi.spyOn(prototype, "handle"));
+  return command;
 });
 
 /** Each command's console name and description. */
-const entries = COMMANDS.map((command) =>
-  typeof command === "function"
-    ? { name: readCommand(command).name, description: readCommand(command).description }
-    : { name: command.name.replaceAll(" ", ":"), description: command.summary },
-);
+const entries = COMMANDS.map((command) => {
+  const { name, description } = readCommand(command);
+  return { name, description };
+});
 
 describe("--help on every command (A28)", () => {
   it("exits 0 with the description, runs no command and starts no process", async () => {
@@ -90,7 +82,6 @@ describe("--help on every command (A28)", () => {
         expect(output(), `stackra ${args.join(" ")}`).toContain(description);
       }
     }
-    expect(legacyRun).not.toHaveBeenCalled();
     for (const [name, handle] of handles) expect(handle, name).not.toHaveBeenCalled();
     expect(starts()).toEqual([]);
   });
@@ -119,9 +110,9 @@ describe("the root help page (A45)", () => {
 
 describe("the engine stays off the surface (A45, review L8)", () => {
   it("hides the one command whose name carries the engine's, besides the retired spec notices", () => {
-    const hidden = COMMANDS.filter(
-      (command) => typeof command === "function" && readCommand(command).hidden,
-    ).map((command) => readCommand(command as CommandClass).name);
+    const hidden = COMMANDS.filter((command) => readCommand(command).hidden).map(
+      (command) => readCommand(command).name,
+    );
     // `spec gate` and `spec trace` only print that the spec gate is retired (0.34.0, kept for one release), hidden
     // from help like the engine's command; they name no engine.
     expect(hidden).toEqual(["spec:gate", "spec:trace", "encore:prepare"]);

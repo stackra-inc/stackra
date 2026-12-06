@@ -28,6 +28,10 @@ workspace root the task commands fan out through Turborepo; in a member they run
 A refusal names its code, its position and the fix; nothing is written when gen refuses. `stackra validate` is what
 CI runs on every pull request; `verify` is what runs on the box before a merge counts.
 
+`stackra <command> --help` explains each argument and option. In a terminal, `stackra new` asks for what you left out
+(the kind, the name, a service's area, a package's category); in CI it exits 2 and names the flag to pass. Add `--json`
+to any command for one JSON document: `stackra gen --check --json` lists each refusal with its code, file, line and fix.
+
 ## Products
 
 `stackra build --product` builds every surface bundle and mobile app of the root runway, and

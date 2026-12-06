@@ -25,25 +25,13 @@ type Row = { readonly name: string; readonly description: string };
 function rowsOf(commands: CliCommands): Map<string, Row> {
   const rows = new Map<string, Row>();
   for (const command of commands) {
-    const row =
-      typeof command === "function"
-        ? (() => {
-            const structure = readCommand(command);
-            if (structure.hidden) return undefined;
-            const aliases = structure.aliases.length > 0 ? `, ${structure.aliases.join(", ")}` : "";
-            return {
-              key: structure.name,
-              name: `${structure.name}${aliases}`,
-              description: structure.description,
-            };
-          })()
-        : {
-            key: command.name.replaceAll(" ", ":"),
-            name: command.name.replaceAll(" ", ":"),
-            description: command.summary,
-          };
-    if (row === undefined) continue;
-    rows.set(row.key, { name: row.name, description: row.description });
+    const structure = readCommand(command);
+    if (structure.hidden) continue;
+    const aliases = structure.aliases.length > 0 ? `, ${structure.aliases.join(", ")}` : "";
+    rows.set(structure.name, {
+      name: `${structure.name}${aliases}`,
+      description: structure.description,
+    });
   }
   return rows;
 }
@@ -51,7 +39,7 @@ function rowsOf(commands: CliCommands): Map<string, Row> {
 /**
  * The root help page.
  *
- * @param commands - the commands of this run, native or legacy.
+ * @param commands - the command classes of this run.
  * @param version - the CLI's version.
  * @example
  * io.out(renderRootHelp(COMMANDS, cliVersion()));

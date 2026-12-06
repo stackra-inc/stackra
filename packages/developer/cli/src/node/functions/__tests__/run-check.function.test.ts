@@ -7,11 +7,12 @@
  *          JSON array carries an `allowed-skip` warning), and a phase with nothing to check stays skipped. CI is read
  *          from every common CI variable, not only `CI`; "not installed" is the typed `notInstalled` mark, not the
  *          wording; `--keep-going` fails each missing tool; an unknown `--allow-skip` name is a usage error (review L1,
- *          L2, L3).
+ *          L2, L3). The run reports its phases and findings (`context.report`, the `--json` data of the classes).
  * Boundary: test only; `CHECK_PHASES` is replaced, so no tool runs.
  * Runtime: node (vitest)
  * Governing contract: ADR 0282 (decision 3); ADR 0022 (test placement); the CI/CD inventory of 2026-12-04
- *                     (section 5, item 1: in CI a check that cannot run fails); front-door review of 2026-12-04.
+ *                     (section 5, item 1: in CI a check that cannot run fails); front-door review of 2026-12-04;
+ *                     STA-2883 spec FR-005.
  */
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -198,6 +199,53 @@ describe("runCheck", () => {
         adr: "0007",
       }),
     ]);
+  });
+
+  // @covers sta-2883:FR-005
+  it("reports each phase and every finding, whatever the format", async () => {
+    state.phases = [
+      phase("config", async () => ({
+        findings: [
+          toolFinding(
+            { name: "config", tool: "repo-checks", adr: null },
+            { rule: "json-configs", path: "x.json", message: "convert", fixable: true },
+          ),
+        ],
+      })),
+      phase("lint", async () => ({ findings: [] })),
+    ];
+    for (const format of ["text", "json", "github"]) {
+      const report = vi.fn();
+      const { io } = captureIo();
+      const code = await runCheck(
+        {
+          cwd: mkdtempSync(join(tmpdir(), "check-")),
+          io,
+          values: { only: "config,lint", format },
+          positionals: [],
+          rest: [],
+          cli: async () => 0,
+          report,
+        },
+        {},
+      );
+      expect(code).toBe(1);
+      expect(report).toHaveBeenCalledExactlyOnceWith({
+        phases: [
+          {
+            phase: "config",
+            status: "failed",
+            findings: 1,
+            fixable: 1,
+            durationMs: expect.any(Number),
+          },
+          { phase: "lint", status: "not run", findings: 0, fixable: 0, durationMs: 0 },
+        ],
+        findings: [
+          expect.objectContaining({ phase: "config", rule: "json-configs", path: "x.json" }),
+        ],
+      });
+    }
   });
 });
 
