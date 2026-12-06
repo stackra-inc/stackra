@@ -64,7 +64,8 @@ pnpm docs       # the documentation site on http://localhost:3333
 pnpm new <kind> <name>   # scaffold a member: service, package, tooling, app:console, app:mobile, app:desktop, app:docs
 ```
 
-CI reads the few secrets it needs from a self-hosted secret vault over short-lived GitHub OIDC logins. Maintainers'
+CI reads its secrets from a self-hosted secret vault over short-lived GitHub OIDC logins (a few GitHub App
+credentials are still repository secrets until they move). Maintainers'
 local tooling (`tools/scripts/secrets-exec.mjs`, which feeds `pnpm linear`, the bot commands and the MCP servers)
 still reads a SOPS checkout at `~/.stackra/secrets` until it moves too. Secret values never live in a file in this
 repository, and `pnpm verify` needs none

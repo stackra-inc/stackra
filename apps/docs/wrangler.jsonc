@@ -19,7 +19,8 @@
     "directory": "./.stackra/site/build/client",
     "binding": "ASSETS",
     // Only the version route and security.txt (RFC 9116, launch checklist A31) run the script first; every other
-    // path is the static site. worker/main.ts answers exactly these paths, and its test holds the two lists equal.
+    // path is the static site. worker/script-paths.ts lists the paths the script answers, and its test holds the two
+    // lists equal.
     "run_worker_first": ["/-/version", "/.well-known/security.txt", "/security.txt"],
     // An unknown path returns status 404 with the prerendered 404.html.
     "not_found_handling": "404-page",

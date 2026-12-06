@@ -22,7 +22,7 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   `tsconfig.json`) and scripts (`scripts/`) stay outside `src/`.
 - The Worker's one script, `worker/main.ts`, answers `/-/version` (the running version id, for the deploy smoke's
   proof, ADR 0536) and `/.well-known/security.txt` (RFC 9116, its body in `worker/security-txt.ts`; the legacy
-  `/security.txt` redirects there); everything else is the static site. Each script path is also in `wrangler.jsonc`
+  `/security.txt` redirects there); everything else is the static site. Each script path (`worker/script-paths.ts`) is also in `wrangler.jsonc`
   `assets.run_worker_first`, and the test holds the two equal. Renew security.txt's `Expires` before it passes: the
   test fails once it has. Its tests sit in `worker/__tests__/`.
 - `src/docs/customers/` is the buyer-facing tab: plain, accurate, no invented promise. A term the owner has not

@@ -13,6 +13,7 @@
  * Runtime: worker
  * Governing contract: ADR 0514 (the docs Worker); ADR 0536; RFC 9116; launch checklist item A31.
  */
+import { SCRIPT_PATHS } from "./script-paths";
 import { SECURITY_TXT } from "./security-txt";
 
 /** The bindings the script reads. */
@@ -25,9 +26,6 @@ interface DocsEnv {
 
 /** The RFC 9116 location of the contact file. */
 const SECURITY_TXT_PATH = "/.well-known/security.txt";
-
-/** The paths the script answers itself; each must also be listed in wrangler `assets.run_worker_first`. */
-const SCRIPT_PATHS = new Set(["/-/version", SECURITY_TXT_PATH, "/security.txt"]);
 
 /** Refuses a method other than GET and HEAD on a script route. */
 function methodNotAllowed(): Response {

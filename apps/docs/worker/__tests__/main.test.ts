@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "@stackra/testing";
 
 import worker from "../main";
+import { SCRIPT_PATHS } from "../script-paths";
 
 const VERSION = "dc8dcd28-271b-4367-9840-6c244f84cb40";
 
@@ -87,7 +88,9 @@ describe("the docs Worker script", () => {
   });
 
   it("answers exactly the paths wrangler runs the script first for", async () => {
-    // A path the script answers but wrangler does not list never reaches the script in production.
+    // A path the script answers but wrangler does not list never reaches the script in production, and a listed path
+    // the script does not answer falls through to the static site: the two lists are equal.
+    expect(runWorkerFirst().toSorted()).toEqual([...SCRIPT_PATHS].toSorted());
     const { env, asked } = envOf();
     for (const path of runWorkerFirst()) {
       const response = await worker.fetch(new Request(`https://docs.example${path}`), env);
