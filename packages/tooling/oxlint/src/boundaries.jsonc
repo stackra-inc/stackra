@@ -832,6 +832,52 @@
         ],
       },
     },
+    // @stackra/database worker: the Workers entry (ADR 0542, the Hyperdrive driver) without the ORM ban.
+    {
+      "files": [
+        "**/packages/data/database/src/worker/**/*.ts",
+        "**/packages/data/database/src/worker/**/*.tsx",
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@stackra/*/src/*"],
+                "message": "Deep imports into a package's src/ bypass its public exports. Import the package or one of its declared subpaths.",
+              },
+              {
+                "group": [
+                  "**/apps/**",
+                  ".*/**/services/**",
+                  "**/workers/**",
+                  "encore.dev",
+                  "encore.dev/*",
+                  "~encore/*",
+                ],
+                "message": "A package never imports an app, a service or encore.dev. Move the dependency the other way or publish a contract in @stackra/contracts; talk to services through the generated api-client.",
+              },
+              {
+                "group": ["#react", "#react/*", "#native", "#native/*", "#testing", "#testing/*"],
+                "message": "worker/ is a runtime entry beside node/: it imports contracts, core and config, never a client entry or testing/ (ADR 0117, ADR 0294, ADR 0542).",
+              },
+              {
+                "group": ["@stackra/*", "@stackra/*/*"],
+                "importNames": [
+                  "defineConfig",
+                  "defineToken",
+                  "defineDriver",
+                  "Injectable",
+                  "Inject",
+                ],
+                "message": "Retired: no @Injectable/@Inject (a class is a provider by its kind; the parameter type names the dependency) and define* only for defineApp/Service/Package/Worker (ADR 0294 R6, ADR 0305 r3).",
+              },
+            ],
+          },
+        ],
+      },
+    },
     // @stackra/database testing: the package tier rule without the ORM ban.
     {
       "files": [
