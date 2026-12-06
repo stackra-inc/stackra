@@ -22,8 +22,29 @@ describe("FILESYSTEM_CONFIG_SCHEMA", () => {
       s3: DEFAULT_S3,
       gcs: { bucket: "", projectId: null },
       encore: { bucket: "" },
+      r2: {
+        binding: "FILES",
+        presign: "none",
+        credentials: { accessKeyId: "AWS_ACCESS_KEY_ID", secretAccessKey: "AWS_SECRET_ACCESS_KEY" },
+      },
       health: { timeout: "PT2S", critical: true, path: ".health" },
     });
+  });
+
+  it("takes an R2 binding, a presign mode and credential secret names, and refuses others", () => {
+    expect(
+      FILESYSTEM_CONFIG_SCHEMA.parse({ disk: "r2", r2: { binding: "UPLOADS", presign: "s3" } }).r2,
+    ).toEqual({
+      binding: "UPLOADS",
+      presign: "s3",
+      credentials: { accessKeyId: "AWS_ACCESS_KEY_ID", secretAccessKey: "AWS_SECRET_ACCESS_KEY" },
+    });
+    expect(FILESYSTEM_CONFIG_SCHEMA.safeParse({ r2: { binding: "files" } }).success).toBe(false);
+    expect(FILESYSTEM_CONFIG_SCHEMA.safeParse({ r2: { presign: "always" } }).success).toBe(false);
+    expect(
+      FILESYSTEM_CONFIG_SCHEMA.safeParse({ r2: { credentials: { accessKeyId: "aws key" } } })
+        .success,
+    ).toBe(false);
   });
 
   it("gives the nested default for an absent s3 and fills a partial one", () => {
@@ -46,6 +67,7 @@ describe("FILESYSTEM_CONFIG_SCHEMA", () => {
   });
 
   it("takes the runway values of the template", () => {
+    expect(FILESYSTEM_CONFIG_SCHEMA.parse({ disk: "r2" }).disk).toBe("r2");
     expect(FILESYSTEM_CONFIG_SCHEMA.parse({ disk: "local" }).disk).toBe("local");
     expect(FILESYSTEM_CONFIG_SCHEMA.parse({ disk: "s3" }).disk).toBe("s3");
   });
