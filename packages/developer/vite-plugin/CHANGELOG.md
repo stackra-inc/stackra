@@ -1,5 +1,79 @@
 # @stackra/vite-plugin
 
+## 0.34.0
+
+### Minor Changes
+
+- 9f01f9c: `vite-plugin-pwa` is an optional peer of `@stackra/vite-plugin`, no longer a dependency. Only the PWA target loads it, but every consumer installed its workbox tree, and under pnpm's `trustPolicy: no-downgrade` that tree (`workbox-build` -> `@trickfilm400/rollup-plugin-off-main-thread@3.0.0-pre1`) refused to resolve, so a product could not install the plugin at all. A member that builds the PWA target now adds `vite-plugin-pwa` itself (`pnpm add -D vite-plugin-pwa`) and decides the trust question for that one package; the PWA target without it stops with one error that names the package to add. Every other member installs none of it.
+
+### Patch Changes
+
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- c30e142: React Router moves to 7.18.5, past GHSA-2rq8-3rm6-2w8f (server-render denial of service through route-manifest path
+  expansion) and GHSA-qhgm-jj2j-75wj (prototype pollution in its turbo-stream decoder). `@stackra/panel` raises its
+  `react-router` peer to 7.18.5, so an app on 7.18.4 must move up: a minor. The `stackra/console` shell depends on
+  `react-router` 7.18.5 and `@stackra/vite-plugin` on `@react-router/dev` 7.18.5: patches, as only a dependency version
+  changed. The `^7.18.4` peer of `@stackra/app` and `@stackra/navigation` already allows the fix.
+- Updated dependencies [8ca387c]
+- Updated dependencies [5421db6]
+- Updated dependencies [c344c82]
+- Updated dependencies [1283d52]
+- Updated dependencies [ad7feef]
+- Updated dependencies [b30777a]
+- Updated dependencies [781b4c5]
+- Updated dependencies [a401fbe]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [512397e]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [d34db17]
+- Updated dependencies [95dffae]
+- Updated dependencies [06887f6]
+- Updated dependencies [5b0b24d]
+- Updated dependencies [75b7f43]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [4a9a528]
+- Updated dependencies [3c832da]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [5141b1e]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [bb80513]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [b052b6b]
+- Updated dependencies [b21afe3]
+- Updated dependencies [69526c3]
+- Updated dependencies [eabcd6e]
+- Updated dependencies [b51486a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [1893cce]
+- Updated dependencies [9636a29]
+- Updated dependencies [c4a19e8]
+  - @stackra/runway@0.34.0
+  - @stackra/gen@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/i18n@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

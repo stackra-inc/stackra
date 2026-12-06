@@ -1,5 +1,36 @@
 # @stackra/infra-aws
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [8ca387c]
+- Updated dependencies [422f765]
+- Updated dependencies [c344c82]
+- Updated dependencies [1283d52]
+- Updated dependencies [b30777a]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [bb80513]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [b052b6b]
+- Updated dependencies [69526c3]
+- Updated dependencies [eabcd6e]
+- Updated dependencies [b51486a]
+- Updated dependencies [1893cce]
+- Updated dependencies [c4a19e8]
+  - @stackra/runway@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

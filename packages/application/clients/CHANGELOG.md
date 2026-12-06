@@ -1,5 +1,33 @@
 # @stackra/clients
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [422f765]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [fa7235b]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [8ca387c]
+- Updated dependencies [8ca387c]
+  - @stackra/config@0.34.0
+  - @stackra/iam@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/i18n@0.34.0
+  - @stackra/query@0.34.0
+  - @stackra/entitlements@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/events@0.34.0
+  - @stackra/transport@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

@@ -1,5 +1,67 @@
 # @stackra/scheduler
 
+## 0.34.0
+
+### Minor Changes
+
+- a1e3a6f: `encoreCronJobs(member)` names every CronJob after the service, as gen now emits them: the stored schedules' minute
+  tick `<member>-scheduler-schedules` (`schedulesCronJobId` of `@stackra/gen`) and each cron action's
+  `<member>-<cronJobId(key)>` (`memberCronJobId`), so two services of one Encore app no longer declare the same CronJob
+  id. Without `member` the ids keep their unprefixed form (STA-2932).
+
+### Patch Changes
+
+- Updated dependencies [5421db6]
+- Updated dependencies [422f765]
+- Updated dependencies [ad7feef]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [781b4c5]
+- Updated dependencies [a401fbe]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [512397e]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [d34db17]
+- Updated dependencies [95dffae]
+- Updated dependencies [06887f6]
+- Updated dependencies [5b0b24d]
+- Updated dependencies [75b7f43]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [4a9a528]
+- Updated dependencies [3c832da]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [fa7235b]
+- Updated dependencies [5141b1e]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [b21afe3]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [9636a29]
+  - @stackra/gen@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/locking@0.34.0
+  - @stackra/queue@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/testing@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

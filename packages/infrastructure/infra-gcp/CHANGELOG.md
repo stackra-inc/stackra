@@ -1,5 +1,49 @@
 # @stackra/infra-gcp
 
+## 0.34.0
+
+### Minor Changes
+
+- eabcd6e: The Cloud SQL server now holds the extensions the environment's services name before any migration runs.
+  `gcpRuntimeConfig` takes the parsed service runways as a fourth argument and returns them as `database.extensions`;
+  when any are named, `gcpRuntime` needs `adminPassword` (the deploy job's, from the vault) and declares the built-in
+  admin `stackra_admin`, an in-region Secret Manager copy of its password, a service account that alone reads it, and a
+  Cloud Run job that runs the extension script to completion inside the apply (private IP with TLS, or the connector
+  socket on a server without a VPC). It runs again only when the extensions, the client image or the server change.
+  Enable the Secret Manager API where extensions are named, and the Compute Engine API when the server has a private
+  IP. `DEPLOY_ROLES` gains `roles/secretmanager.admin`, so the deploy identity can create the secret, its version and
+  the reader's grant; re-apply the foundation stack (`ciAccess`) before the first runtime apply that names an extension.
+  Direct VPC egress needs no compute role for the deploy identity: the Cloud Run service agent uses the subnet.
+
+### Patch Changes
+
+- Updated dependencies [8ca387c]
+- Updated dependencies [422f765]
+- Updated dependencies [c344c82]
+- Updated dependencies [1283d52]
+- Updated dependencies [b30777a]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [bb80513]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [b052b6b]
+- Updated dependencies [69526c3]
+- Updated dependencies [eabcd6e]
+- Updated dependencies [b51486a]
+- Updated dependencies [1893cce]
+- Updated dependencies [c4a19e8]
+  - @stackra/runway@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

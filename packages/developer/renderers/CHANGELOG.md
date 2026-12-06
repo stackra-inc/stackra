@@ -1,5 +1,18 @@
 # @stackra/renderers
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [ba14c68]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [2f1e2c2]
+  - @stackra/skills@0.34.0
+  - @stackra/contracts@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

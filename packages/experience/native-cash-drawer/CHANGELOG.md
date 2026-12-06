@@ -1,5 +1,18 @@
 # @stackra/native-cash-drawer
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+  - @stackra/contracts@0.34.0
+  - @stackra/peripherals@0.34.0
+  - @stackra/platform@0.34.0
+  - @stackra/container@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

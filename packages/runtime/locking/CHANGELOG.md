@@ -1,5 +1,31 @@
 # @stackra/locking
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [422f765]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [5c17430]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [5d0e7b5]
+  - @stackra/config@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/cache@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

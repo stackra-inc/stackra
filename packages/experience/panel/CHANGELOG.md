@@ -1,5 +1,79 @@
 # @stackra/panel
 
+## 0.34.0
+
+### Minor Changes
+
+- c30e142: React Router moves to 7.18.5, past GHSA-2rq8-3rm6-2w8f (server-render denial of service through route-manifest path
+  expansion) and GHSA-qhgm-jj2j-75wj (prototype pollution in its turbo-stream decoder). `@stackra/panel` raises its
+  `react-router` peer to 7.18.5, so an app on 7.18.4 must move up: a minor. The `stackra/console` shell depends on
+  `react-router` 7.18.5 and `@stackra/vite-plugin` on `@react-router/dev` 7.18.5: patches, as only a dependency version
+  changed. The `^7.18.4` peer of `@stackra/app` and `@stackra/navigation` already allows the fix.
+
+### Patch Changes
+
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- Updated dependencies [422f765]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [80130cb]
+- Updated dependencies [850b9f1]
+- Updated dependencies [2e0edff]
+- Updated dependencies [ba35adf]
+- Updated dependencies [3f09896]
+- Updated dependencies [0c8927b]
+  - @stackra/config@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/iam@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/filesystem@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/pricing@0.34.0
+  - @stackra/support@0.34.0
+  - @stackra/ui@0.34.0
+  - @stackra/tenancy@0.34.0
+  - @stackra/experience@0.34.0
+  - @stackra/access-log@0.34.0
+  - @stackra/clients@0.34.0
+  - @stackra/documents@0.34.0
+  - @stackra/icons@0.34.0
+  - @stackra/navigation@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/i18n@0.34.0
+  - @stackra/query@0.34.0
+  - @stackra/entitlements@0.34.0
+  - @stackra/money@0.34.0
+  - @stackra/data-transfer@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

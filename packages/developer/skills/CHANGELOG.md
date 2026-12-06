@@ -1,5 +1,26 @@
 # @stackra/skills
 
+## 0.34.0
+
+### Minor Changes
+
+- 2f1e2c2: Breaking for anyone who names the skill: `backend-gen-and-encore-target` is renamed `backend-gen-and-runtime-target`.
+  Update any reference to the old name (an assistant's skill list, a `stackra://skills/` URI, a document that links it);
+  the old name is no longer shipped. The shipped rules and skills now say "the runtime" or "the generated app" where they
+  named the engine underneath, with the same technical meaning: authors never write the runtime's own imports, app file or
+  service files in a member, and `stackra gen` writes them into the gitignored `.stackra/` folder. A loader test keeps
+  the engine's name out of every shipped document.
+
+### Patch Changes
+
+- ba14c68: The `frontend-resource-console` skill's check runs the tests of the package with the `./console` export: an app holds
+  no console member any more (A50, ADR 0515), so it no longer names `@figentra/console`.
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+  - @stackra/contracts@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes
