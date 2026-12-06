@@ -22,6 +22,8 @@ export function seedState(options: {
   readonly cwd: string;
   readonly environment: string;
   readonly pack: string;
+  /** The pooled host suffixes the session refuses (`database.hyperdrive.pooledHosts`); the shipped default if absent. */
+  readonly pooledHosts?: readonly string[];
 }): Promise<
   readonly {
     readonly kind: string;
@@ -42,5 +44,5 @@ export function seedState(options: {
       owner: row["owner"] === "tenant" ? ("tenant" as const) : ("seed" as const),
       hash: String(row["hash"]),
     }));
-  });
+  }, options.pooledHosts);
 }
