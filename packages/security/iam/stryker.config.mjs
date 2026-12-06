@@ -12,9 +12,8 @@
  * Governing contract: ADR 0182 (test tiers; the 90% security floor); STA-2887.
  */
 /**
- * Stryker's options for @stackra/iam.
- *
- * @type {import("@stryker-mutator/api/core").PartialStrykerOptions}
+ * Stryker's options for @stackra/iam, in the shape of Stryker's `PartialStrykerOptions`. The JSDoc type import is left
+ * out: it named `@stryker-mutator/api`, which only comes through `@stryker-mutator/core`, so knip reported it unlisted.
  */
 export default {
   testRunner: "vitest",
