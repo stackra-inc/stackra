@@ -47,7 +47,8 @@ A service no environment sends to Workers gets none of them, and its engine outp
 
 1. `GET /-/version` answers `{ version }` from the version metadata binding. Every answer carries the
    `x-stackra-version` header, so Runway's version proof works the same as on the engine target.
-2. The probes: `GET /healthz` (alive once booted) and `GET /readyz` (every bound health indicator).
+2. The probes: `GET /healthz` (alive once booted) and `GET /readyz` (every bound health indicator, run inside the
+   invocation scopes so an indicator can reach the database).
 3. A WebSocket upgrade runs the request guards, then the realtime hook (`routeRealtimeUpgrade`).
 4. The route table: a literal path segment beats a `:name` segment, and both beat a trailing `/*`. A path no route
    serves is `404 not_found`; a path served under another method only is `405 method_not_allowed` with `Allow`.
@@ -68,6 +69,10 @@ the Workers boot. A failed boot is answered `500 internal` and retried by the ne
 Each invocation gets its own request container and runs inside the invocation scopes of the selected drivers. The
 Hyperdrive scope opens one database connection for the invocation and closes it after. Workers never share an I/O
 object between invocations, so nothing opens at isolate scope.
+
+A Worker's timers and network sends stop when its invocation ends. After every invocation the runtime flushes the
+telemetry drivers that buffer (the OTLP tracer and metrics, the Sentry reporter) through `ctx.waitUntil`, so a call's
+spans, metrics and error reports are sent before the isolate goes idle.
 
 Queue batches go to the consumer of what the queue carries (jobs or events). A batch whose handler throws, or a queue
 the entry has no handler for, is retried, so no message is lost. A Cron Trigger runs the scheduler's tick or the cron

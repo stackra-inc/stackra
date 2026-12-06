@@ -6,7 +6,8 @@
  *          boot per isolate, a failed boot answered 500 `internal` and retried; the Secrets Store refs read before
  *          boot; the environment read fail-closed (a deployed Worker refuses `dev`, a local tool may declare a
  *          developer machine) and settled for `runningEnvironment`; Runway's values of the running environment; the
- *          invocation scopes outermost first; the trace carrier filled by the guards; the upgrade hook after the
+ *          invocation scopes outermost first, readiness inside them; the buffering telemetry flushed through
+ *          `waitUntil` after every invocation; the trace carrier filled by the guards; the upgrade hook after the
  *          guards (a refused guard is the generic 401) and falling through to the routes; `queue` handing a batch to
  *          its handler, retrying it on a throw or an unknown queue; `scheduled` running its handler, dropping an
  *          unknown expression with `noRetry` and rethrowing a handler's throw after reporting it; the correlation id
@@ -346,6 +347,62 @@ describe("createWorkerService", () => {
     });
     await service.fetch(new Request("https://api.test/work"), ENV, ctx);
     expect(order).toEqual(["open outer", "open inner", "work", "close inner", "close outer"]);
+  });
+
+  it("runs readiness inside the invocation scopes and liveness outside them", async () => {
+    const order: string[] = [];
+    const scope = async <T>(work: () => Promise<T>): Promise<T> => {
+      order.push("open");
+      try {
+        return await work();
+      } finally {
+        order.push("close");
+      }
+    };
+    const service = createWorkerService(wiringOf(), { routes: ROUTES, scopes: [scope] });
+    expect((await service.fetch(new Request("https://api.test/healthz"), ENV, ctx)).status).toBe(
+      200,
+    );
+    expect(order).toEqual([]);
+    expect((await service.fetch(new Request("https://api.test/readyz"), ENV, ctx)).status).toBe(
+      200,
+    );
+    expect(order).toEqual(["open", "close"]);
+  });
+
+  it("flushes the buffering telemetry through waitUntil after every invocation", async () => {
+    const flushed: string[] = [];
+    class FlushingReporterDriver extends Driver(ErrorReporter) {
+      report(): void {
+        // this test reads the flushes only
+      }
+
+      flush(): Promise<void> {
+        flushed.push("reporter");
+        return Promise.resolve();
+      }
+    }
+    const waited: Promise<unknown>[] = [];
+    const tracked: WorkerExecutionContext = {
+      ...ctx,
+      waitUntil: (promise) => waited.push(promise),
+    };
+    const service = createWorkerService(
+      wiringOf({
+        drivers: [
+          {
+            port: ErrorReporter,
+            candidates: { memory: () => Promise.resolve(FlushingReporterDriver) },
+          },
+        ],
+      }),
+      { routes: ROUTES, queues: { "notes-jobs": () => Promise.resolve() } },
+    );
+    await service.fetch(new Request("https://api.test/notes/n_1"), ENV, tracked);
+    await service.queue(batchOf("notes-jobs"), ENV, tracked);
+    await Promise.all(waited);
+    expect(waited).toHaveLength(2);
+    expect(flushed).toEqual(["reporter", "reporter"]);
   });
 
   it("continues the caller's trace with the carrier the guards fill", async () => {

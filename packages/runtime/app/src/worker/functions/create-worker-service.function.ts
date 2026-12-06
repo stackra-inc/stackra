@@ -15,6 +15,10 @@
  *            inside `Tracer.continueTrace` with a carrier the request guards fill (`WORKER_TRACE_CARRIERS`).
  *          - The correlation id of a request: the edge's request id, else the `traceparent`'s trace id, else `cf-ray`,
  *            else a minted `req_` id (`correlationIdOf`); a batch or a firing gets a minted id.
+ *          - After every invocation, the buffering telemetry drivers the isolate bound (the `Tracer`, the `Metrics`
+ *            and the `ErrorReporter`, each only when it has `flush()`, as the OTLP and Sentry drivers do) are flushed
+ *            through `ctx.waitUntil`, because a Worker's timers and sends stop once its invocation ends: without it the
+ *            spans, metrics and reports of a call would wait for a timer that never fires.
  * Boundary: nothing a request or message carries can crash the isolate: `fetch` answers the ADR 0140 envelope
  *           (`answerFailure`: a refusal its status, anything else reported once and 500 `internal`), `queue` reports a
  *           throw and retries every message the handler did not settle, `scheduled` reports a throw and rethrows so the
@@ -22,9 +26,11 @@
  *           method only is 405 `method_not_allowed` with `Allow`; an `OPTIONS` preflight on a served path is answered
  *           by `answerWorkerCall`. The request guards run once per request: inside `serveGuardedCall` for a routed
  *           call (over the exact body bytes, ADR 0437) and before the upgrade hook for a request with
- *           `Upgrade: websocket`; the version route and the probes are unguarded, as on the engine target. Every
- *           answer carries the version header (`x-stackra-version`) read from the version metadata binding, except a
- *           101 upgrade whose headers the runtime fixed. No I/O object outlives the invocation that opened it; the
+ *           `Upgrade: websocket`; the version route and the probes are unguarded, as on the engine target. Readiness
+ *           runs its indicators inside the invocation scopes (an indicator may read the database, whose connection is
+ *           open only inside `hyperdriveInvocation`); liveness and the version route open nothing. Every answer
+ *           carries the version header (`x-stackra-version`) read from the version metadata binding, except a 101
+ *           upgrade whose headers the runtime fixed. No I/O object outlives the invocation that opened it; the
  *           boot hook opens none. No Node API beyond `nodejs_compat` (AsyncLocalStorage) is used, `process` is never
  *           read, and no Cloudflare type package is imported: the types are structural.
  * Runtime: worker
@@ -35,7 +41,7 @@
 import { ENVIRONMENT_VARIABLE, readEnvironment } from "@stackra/config";
 import type { PlatformEnvironment, StackraEnvironment } from "@stackra/config";
 import type { Container, Wiring } from "@stackra/container";
-import { Enum, HealthIndicator, mintPublicId, Tracer } from "@stackra/contracts";
+import { Enum, HealthIndicator, Metrics, mintPublicId, Tracer } from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
@@ -73,6 +79,22 @@ interface Isolate {
   readonly indicators: readonly HealthIndicator[];
   /** The bound `Tracer`, when there is one. */
   readonly tracer: Tracer | undefined;
+  /** The bound telemetry drivers that buffer (`flush()`), flushed after every invocation. */
+  readonly flushers: readonly Flushable[];
+}
+
+/** A telemetry driver that buffers what it sends and sends it all on `flush()` (OTLP, Sentry). */
+interface Flushable {
+  flush: () => Promise<unknown>;
+}
+
+/** Whether `value` is a driver with a `flush()` to call before the invocation ends. */
+function isFlushable(value: unknown): value is Flushable {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { flush?: unknown }).flush === "function"
+  );
 }
 
 /** The raw bindings of an invocation as a record; a runtime that hands none gives an empty one. */
@@ -188,6 +210,22 @@ export function createWorkerService(
   }));
   const fallback: ErrorReporter = new ConsoleErrorReporterDriver();
   let booting: Promise<Isolate> | undefined;
+  // The booted isolate once its boot resolved, read synchronously when an invocation ends.
+  let ready: Isolate | undefined;
+
+  /** Keeps the invocation alive until the isolate's buffering telemetry sent what it holds; never throws. */
+  const flushAfter = (ctx: WorkerExecutionContext): void => {
+    const flushers = ready?.flushers ?? [];
+    if (flushers.length === 0) return;
+    const sent = Promise.allSettled(
+      flushers.map((flusher) => Promise.resolve().then(() => flusher.flush())),
+    );
+    try {
+      ctx.waitUntil(sent);
+    } catch {
+      // a runtime without waitUntil (a hand-built test context): the sends still run, unawaited
+    }
+  };
 
   /** The isolate's boot; a rejected one is forgotten so the next invocation retries it. */
   const boot = (invocation: WorkerInvocation): Promise<Isolate> =>
@@ -214,7 +252,13 @@ export function createWorkerService(
       // A Set, so an indicator bound twice runs once.
       const indicators = [...new Set(container.getAll(HealthIndicator))];
       const tracer = container.has(Tracer) ? container.get(Tracer) : undefined;
-      return { booted, indicators, tracer };
+      const metrics = container.has(Metrics) ? container.get(Metrics) : undefined;
+      // A Set, so a driver bound under two ports is flushed once.
+      const flushers = [...new Set<unknown>([tracer, metrics, booted.reporter])].filter(
+        isFlushable,
+      );
+      ready = { booted, indicators, tracer, flushers };
+      return ready;
     })().catch((error: unknown) => {
       booting = undefined;
       throw error;
@@ -246,11 +290,12 @@ export function createWorkerService(
     const isolate = await boot(invocation);
     if (method === "GET" && (url.pathname === probes.health || url.pathname === probes.ready)) {
       // `answerProbe` knows the engine's paths; a Worker has no drain, so it is alive once booted.
-      const answer = await answerProbe(
-        "GET",
-        url.pathname === probes.health ? "/healthz" : "/readyz",
-        { alive: () => true, indicators: isolate.indicators },
-      );
+      const state = { alive: () => true, indicators: isolate.indicators };
+      // Readiness runs the indicators inside the invocation scopes, where the invocation's connection is open.
+      const answer =
+        url.pathname === probes.health
+          ? await answerProbe("GET", "/healthz", state)
+          : await invoke(isolate, () => answerProbe("GET", "/readyz", state));
       if (answer !== undefined)
         return Response.json(answer.body, {
           status: answer.status,
@@ -295,6 +340,7 @@ export function createWorkerService(
         const reporter = (await booting?.catch(() => undefined))?.booted.reporter ?? fallback;
         response = answerFailure(error, { correlationId, reporter });
       }
+      flushAfter(ctx);
       return stamped(response, version.header, versionOf(env, version.binding));
     },
 
@@ -322,6 +368,8 @@ export function createWorkerService(
         // Every message the handler did not ack or retry itself is retried; none is lost.
         reporter.report(error, { correlationId: invocation.correlationId });
         batch.retryAll();
+      } finally {
+        flushAfter(ctx);
       }
     },
 
@@ -349,6 +397,8 @@ export function createWorkerService(
       } catch (error) {
         reporter.report(error, { correlationId: invocation.correlationId });
         throw error;
+      } finally {
+        flushAfter(ctx);
       }
     },
   };
