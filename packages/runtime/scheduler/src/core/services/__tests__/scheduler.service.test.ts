@@ -6,8 +6,9 @@
  *          stored schedules run in their scope and time zone, never before they were made, are refused when invalid,
  *          skipped when their action is unknown, and deleted only from their scope; `run` ticks at once, logs a
  *          failed tick, and stops on abort; `fire` pushes one run of a cron action (per scope too) for its Encore
- *          CronJob once per slot (a retry in the slot, or a tick of it, pushes nothing again), and `tick({ crons: false
- *          })` leaves the crons of actions to theirs. Across owners the lock covers
+ *          CronJob once per slot (a retry in the slot, an overlapping firing, or a tick of it, pushes nothing
+ *          again; given an instant, as a Cron Trigger's dispatch passes its scheduled time, it fires that instant's
+ *          slot), and `tick({ crons: false })` leaves the crons of actions to theirs. Across owners the lock covers
  *          only the claim and the watermark advance: each owner's runs are pushed after it, in a `requiresNew`
  *          transaction in the owner's isolation (a schedule's claimed owner, a cron scope's own); an owned schedule with
  *          no isolation bound or one that does not load fails the tick after the other pushes.
@@ -434,6 +435,28 @@ describe("SchedulerService.fire and tick({ crons: false })", () => {
       "access_log.entry.purge@1",
       "orders.order.expire_unpaid@1",
     ]);
+  });
+
+  it("fires the slot of the instant it is given, not the clock's (a late Cron Trigger firing)", async () => {
+    const { jobs, scheduler, clock } = setup();
+    // the clock is already in the 13:00 slot; the firing was scheduled for 12:00
+    clock.at = at("13:00:10").getTime();
+    await expect(scheduler.fire("access_log.entry.purge@1", at("12:00:00"))).resolves.toBe(1);
+    // the 13:00 firing still fires its own slot, and a repeat of the 12:00 one pushes nothing
+    await expect(scheduler.fire("access_log.entry.purge@1", at("13:00:00"))).resolves.toBe(1);
+    await expect(scheduler.fire("access_log.entry.purge@1", at("12:00:00"))).resolves.toBe(0);
+    expect(await stored(jobs)).toHaveLength(2);
+  });
+
+  it("pushes a slot once when two firings of it overlap", async () => {
+    // the purge is not a unique job, so only the fire record can drop the second push
+    const { jobs, scheduler } = setup();
+    const fired = await Promise.all([
+      scheduler.fire("access_log.entry.purge@1", at("12:00:00")),
+      scheduler.fire("access_log.entry.purge@1", at("12:00:00")),
+    ]);
+    expect(fired[0] + fired[1]).toBe(1);
+    expect(await stored(jobs)).toHaveLength(1);
   });
 
   it("refuses a key that is not a registered cron action", async () => {
