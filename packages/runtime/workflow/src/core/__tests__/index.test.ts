@@ -7,7 +7,8 @@
  *          (`WorkflowTemplatePack$`), the publisher-access port with its memory driver and the pause event, the automation quota port (its answers, start
  *          kinds, unlimited driver and skip event), the
  *          service-acked contract (`ServiceAcked`, `AllServicesAcked`) and the checklist engine (schemas, audience,
- *          view, check, refusal and events) are its values, and nothing else is.
+ *          view, check, refusal and events) and the timer-driven runner pass (`tickWorkflows`, ADR 0542) are its
+ *          values, and nothing else is.
  * Boundary: test only; imports the stand-in barrel through its `#core` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 15).
@@ -76,6 +77,7 @@ describe("@stackra/workflow", () => {
       "dryRun",
       "registerBlocks",
       "registerWorkflows",
+      "tickWorkflows",
     ]);
   });
 
