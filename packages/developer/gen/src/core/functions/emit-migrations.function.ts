@@ -10,22 +10,16 @@
  * Boundary: pure: ordered units in, files out. The sequence is global and dense from 0001, so the file names change
  *           when a migration is inserted before others; that only happens before the migration is applied anywhere
  *           (ADR 0159: an applied migration is frozen). `readMigrationFiles` (@stackra/database/node) reads this layout.
+ *           Each step's name and content are `migrationStepFiles`', shared with a package's committed SQL (STA-2788).
  * Runtime: isomorphic
  * Governing contract: ADR 0159 (decision 2 as amended 2026-10-24: the `N_name.up.sql` numbering and the
  *                     non-transactional header; amendment of 2026-11-30: an adopted history); STA-2936.
  */
-import { GENERATED_NOTICE } from "#core/constants/generated-notice.constant";
 import { MIGRATIONS_DIR } from "#core/constants/migrations-dir.constant";
 import { migrationStepNames } from "#core/functions/migration-step-names.function";
+import { migrationStepFiles } from "#core/functions/migration-step-files.function";
 import type { GeneratedFile } from "#core/types/generated-file.type";
 import type { MigrationUnit } from "#core/types/migration-unit.type";
-
-/** The header the runner reads to apply a step outside a transaction. */
-const NON_TRANSACTIONAL = "-- stackra:transactional=false";
-
-/** The SQL text of a list of statements, each ended by `;`. */
-const body = (statements: readonly string[]): string =>
-  statements.map((statement) => `${statement};\n`).join("");
 
 /**
  * The SQL files of `ordered`.
@@ -45,16 +39,13 @@ export function emitMigrations(ordered: readonly MigrationUnit[]): GeneratedFile
         files.push({ path: `${MIGRATIONS_DIR}/${name}.down.sql`, content: down });
       continue;
     }
-    for (const [index, step] of unit.steps.entries()) {
+    // The step's bytes come from `migrationStepFiles`, as a package's committed SQL does (STA-2788); the name with
+    // its sequence from `migrationStepNames`, which the safety file shares.
+    for (const [index, step] of migrationStepFiles(unit).entries()) {
       const name = names[position]?.[index] ?? "";
-      const notice = `-- ${GENERATED_NOTICE}; from ${unit.id} (${unit.file})\n`;
-      const header = step.transactional ? notice : `${NON_TRANSACTIONAL}\n${notice}`;
-      files.push({ path: `${MIGRATIONS_DIR}/${name}.up.sql`, content: header + body(step.sql) });
-      if (step.inverse !== false)
-        files.push({
-          path: `${MIGRATIONS_DIR}/${name}.down.sql`,
-          content: header + body(step.inverse),
-        });
+      files.push({ path: `${MIGRATIONS_DIR}/${name}.up.sql`, content: step.up });
+      if (step.down !== undefined)
+        files.push({ path: `${MIGRATIONS_DIR}/${name}.down.sql`, content: step.down });
     }
   }
   return files;
