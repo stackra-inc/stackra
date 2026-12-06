@@ -6,9 +6,9 @@
  *          `#stackra` imports, the `./assets/*` export, `@stackra/app` and `@stackra/container` for the generated
  *          server entry and Encore app, every package of `SERVICE_WIRING_PACKAGES` the rest of gen's output imports
  *          (so the first `stackra gen` passes, R1 of the 0.34.0 CLI test matrix, STA-3471), the other `@stackra/*` at
- *          `options.stackraVersion`, scripts that call `stackra <task>` and
+ *          `options.stackraVersion`, scripts that call `stackra <task>`,
  *          `test:coverage` (`stackra test --coverage`, with `@vitest/coverage-v8`: services join the coverage gate,
- *          ADR 0182 decision 2)),
+ *          ADR 0182 decision 2) and `test:wiring` for the generated wiring suite, STA-2838),
  *          tsconfig.json (the `service` preset and the Encore `paths` of its imports, `encoreTsconfig`),
  *          turbo.jsonc, `stackra.config.ts` with one `defineService({ area })`,
  *          `runway.yaml` (the editor schema line, `version: 3`, `environments: {}` and a commented example; nothing
@@ -194,6 +194,8 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
       ...Object.fromEntries(tasks.map((task) => [task, `stackra ${task}`])),
       "test:coverage": "stackra test --coverage",
       ...(data && { "test:int": "stackra test --tier int" }),
+      // The generated wiring suite, inside the engine's test run (ADR 0182 decision 3, STA-2838).
+      "test:wiring": "stackra test --tier wiring",
       format: "oxfmt --write .",
       "format:check": "oxfmt --check .",
       clean: cleanScript(["dist", "coverage", ".turbo", ".stackra"]),
