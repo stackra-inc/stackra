@@ -8,4 +8,5 @@
  * Governing contract: ADR 0142 (every driver passes its port's suite); ADR 0269; ADR 0542.
  */
 export { runLockConformance } from "#testing/functions/run-lock-conformance.function";
+export type { LockConformanceOptions } from "#testing/types/lock-conformance-options.type";
 export type { LockConformanceResult } from "#testing/types/lock-conformance-result.type";
