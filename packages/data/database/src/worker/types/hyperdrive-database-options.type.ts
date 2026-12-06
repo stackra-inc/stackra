@@ -1,14 +1,21 @@
 /**
  * Stackra file contract:
  * Purpose: `HyperdriveDatabaseOptions`, what `HyperdriveDatabaseDriver.connect` takes once per isolate: the Hyperdrive
- *          binding name, the per-transaction timeouts, the entities and subscribers, the query observers and debug.
- * Boundary: a type only. No pool options: Hyperdrive pools, and a Worker opens one connection per invocation. No
- *           replicas yet. Timeouts are applied with `set local` in each transaction, never as session startup options,
- *           because Hyperdrive keeps no session state (ADR 0542 decision 3).
+ *          binding name, the per-transaction timeouts, the connections one invocation may open and how deep a chain
+ *          of them nests, the entities and subscribers, an optional prebuilt metadata cache, the query observers and
+ *          debug.
+ * Boundary: a type only. No pool across invocations: Hyperdrive pools, and a Worker may not reuse a socket another
+ *           invocation opened, so each invocation opens its own connections (at most `connections`) and closes them.
+ *           No replicas yet. Timeouts are applied with `set_config(..., true)` when each top-level transaction starts,
+ *           never as session startup options, because Hyperdrive keeps no session state (ADR 0542 decision 3).
+ *           `metadata` is MikroORM's generated metadata cache (`GeneratedCacheAdapter` data); without it the driver
+ *           discovers the registered `EntitySchema`s in memory, which needs no file access either (ADR 0097 decision
+ *           5.4: gen emits `EntitySchema`, no runtime scan).
  * Runtime: worker
- * Governing contract: ADR 0542 (decision 3); ADR 0327.
+ * Governing contract: ADR 0542 (decision 3); ADR 0327; ADR 0473 (decision 2: the connection gate).
  */
 import type { EntitySchema, EventSubscriber } from "@mikro-orm/core";
+import type { Duration } from "@stackra/contracts";
 
 import type { QueryObserver } from "#contracts/ports/query-observer.port";
 import type { SessionTimeouts } from "#core/types/session-timeouts.type";
@@ -21,11 +28,29 @@ export interface HyperdriveDatabaseOptions {
   /** The statement, lock and idle-in-transaction timeouts, set per transaction. */
   readonly timeouts?: SessionTimeouts;
 
-  /** The entities; absent takes the registered ones (with gen's prebuilt metadata cache). */
+  /**
+   * The most connections one invocation opens through Hyperdrive at once (`database.hyperdrive.connections`, default
+   * 4): Workers allow six open connections per invocation, fetch subrequests included.
+   */
+  readonly connections?: number;
+
+  /**
+   * The deepest chain of connections one unit of work holds at once (a call's transaction and the `requiresNew` store
+   * it opens is two; `database.pool.nesting`, default 4), capped at `connections`.
+   */
+  readonly nesting?: number;
+
+  /** How long a transaction waits for a free connection of its invocation (`database.pool.acquireTimeout`, 30 s). */
+  readonly acquireTimeout?: Duration;
+
+  /** The entities; absent takes the registered ones. */
   readonly entities?: readonly EntitySchema[];
 
   /** The ORM event subscribers. */
   readonly subscribers?: readonly EventSubscriber[];
+
+  /** MikroORM's generated metadata cache (`GeneratedCacheAdapter` data), keyed by entity; absent discovers in memory. */
+  readonly metadata?: Readonly<Record<string, unknown>>;
 
   /** The query observers (slow query, N+1). */
   readonly observers?: readonly QueryObserver[];
