@@ -27,6 +27,18 @@ import { CspConfig } from "@stackra/csp";
 import { handleRequest } from "#src/http/handle-request";
 import type { EdgeDeps } from "#src/interfaces/edge-deps.interface";
 
+/**
+ * The request container these anonymous typed calls run with. `serveTypedCall` requires one since STA-3274 (the
+ * scope step reads a signed-in caller's resolver chain from it); an anonymous call never resolves a scope, so an
+ * empty container that binds nothing is the honest stand-in. Asking it for anything fails the test loudly.
+ */
+const anonymousContainer = {
+  has: (): boolean => false,
+  get: (): never => {
+    throw new Error("an anonymous typed call should not resolve anything from the container");
+  },
+};
+
 const SECRET = "edge-secret";
 const ISSUER = "https://auth.acme.example";
 const AUDIENCE = "project-1";
@@ -215,6 +227,7 @@ describe("handleRequest", () => {
       actor: undefined,
       authData: undefined,
       anonymous: true,
+      container: anonymousContainer,
       action: NoteCreate,
       guard: (request) => guard.check(request),
       execute: async () => ({ id: "note_1" }),
@@ -240,6 +253,7 @@ describe("handleRequest", () => {
       actor: undefined,
       authData: undefined,
       anonymous: true,
+      container: anonymousContainer,
       action: NoteCreate,
       guard: (request) => guard.check(request),
       execute: async () => ({ id: "note_1" }),
