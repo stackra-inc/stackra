@@ -7,17 +7,18 @@
  *          one), a Cloudflare Queue produced and consumed, the `LockObject` and `CacheObject` Durable Objects and an R2
  *          bucket. It checks, in order: the version route and the probes; the service guard refusing a request with no
  *          tenant; a tenant's note written and read back through the router, the Hyperdrive driver and row-level
- *          security, another tenant reading none of it, and a read with no scope reading nothing (fail closed); a
- *          message published to the queue, delivered to the queue handler and stored in its tenant's scope only; a Cron
- *          Trigger dispatched by the scheduler's `dispatchScheduled` recording its scheduled time; a lock taken,
- *          refused to a second owner and fenced; a cache entry put, read and forgotten; a file written, listed, read and
- *          deleted.
+ *          security (through MikroORM, on the entity functions compiled in Node for the fixture's entities, because
+ *          workerd refuses `new Function`), another tenant reading none of it, and a read with no scope reading
+ *          nothing (fail closed); a message published to the queue, delivered to the queue handler and stored in its
+ *          tenant's scope only; a Cron Trigger dispatched by the scheduler's `dispatchScheduled` recording its
+ *          scheduled time; a lock taken, refused to a second owner and fenced; a cache entry put, read and forgotten;
+ *          a file written, listed, read and deleted.
  * Boundary: the `worker` tier: runs only under `test:worker` (`vitest.worker.config.ts`), never in the unit tier. Needs
  *           the packages built, this one included (the bundle resolves their `dist`; this package's `turbo.jsonc` makes
  *           `test:worker` depend on its own `build`), `wrangler` (which brings Miniflare and workerd) and a
  *           Postgres (`STACKRA_WORKER_TEST_DATABASE_URL`, or `TESTBED_POSTGRES_HOST`); it skips with that reason when no
- *           Postgres is configured. Applies `fixtures/e2e-schema.sql` with `psql` over the direct URL. Writes the bundle
- *           and its build config under `dist/worker-e2e/` only.
+ *           Postgres is configured. Applies `fixtures/e2e-schema.sql` with `psql` over the direct URL. Writes the bundle,
+ *           its build config and the compiled entity functions under `dist/worker-e2e/` only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0182 (test tiers); ADR 0542 (decisions 1 to 5, 10 and 11);
  *                     `.agents/rules/tenancy.md` (the isolation test: tenant B never reads tenant A).
@@ -28,9 +29,12 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { compileOrmFunctions } from "@stackra/database/node";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
 import { startWorkerHarness, workerTestDatabase } from "@stackra/vitest-config/worker";
 import type { WorkerHarness } from "@stackra/vitest-config/worker";
+
+import { E2E_ENTITIES } from "./fixtures/e2e-entities.fixture";
 
 const run = promisify(execFile);
 
@@ -96,6 +100,10 @@ describe.skipIf(database === undefined)("the Workers target end to end on worker
     if (database === undefined) return;
     await run("psql", [database.direct, "-v", "ON_ERROR_STOP=1", "-q", "-f", SCHEMA]);
     mkdirSync(OUT, { recursive: true });
+    // workerd refuses `new Function`, so MikroORM's entity functions are generated here, in Node, for exactly the
+    // fixture's entities, and bundled as the module the fixture imports (as a Workers build bundles its own)
+    const ormFunctions = join(OUT, "orm-functions.mjs");
+    writeFileSync(ormFunctions, compileOrmFunctions(E2E_ENTITIES).source);
     const config = join(OUT, "wrangler.jsonc");
     writeFileSync(
       config,
@@ -105,8 +113,12 @@ describe.skipIf(database === undefined)("the Workers target end to end on worker
           main: relative(dirname(config), FIXTURE),
           compatibility_date: COMPATIBILITY_DATE,
           compatibility_flags: ["nodejs_compat"],
-          // the fixture imports this package by its name, as a service does; the bundle takes this package's own build
-          alias: { "@stackra/app/worker": join(ROOT, "dist", "worker.mjs") },
+          // the fixture imports this package by its name, as a service does; the bundle takes this package's own build,
+          // and the pre-compiled entity functions written above
+          alias: {
+            "@stackra/app/worker": join(ROOT, "dist", "worker.mjs"),
+            "stackra-e2e-orm-functions": ormFunctions,
+          },
         },
         undefined,
         2,
