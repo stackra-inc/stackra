@@ -24,6 +24,8 @@ describe("LockingOptions", () => {
   });
 
   it("types driver as the LockDriver driver names", () => {
-    expectTypeOf<LockingOptions["driver"]>().toEqualTypeOf<"postgres" | "valkey" | "memory">();
+    expectTypeOf<LockingOptions["driver"]>().toEqualTypeOf<
+      "postgres" | "valkey" | "memory" | "durable_object"
+    >();
   });
 });
