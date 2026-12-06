@@ -46,8 +46,8 @@ export async function runCli(
     io.out(renderRootHelp(commands, cliVersion()));
     return 0;
   }
-  const recurse = (next: readonly string[], nextIo: CliIo) =>
-    runCli(next, nextIo, { cwd, commands });
+  const recurse = (next: readonly string[], nextIo: CliIo, at: { readonly cwd?: string } = {}) =>
+    runCli(next, nextIo, { cwd: at.cwd ?? cwd, commands });
   const ports = nodePorts();
   return createConsole({
     name: "stackra",
