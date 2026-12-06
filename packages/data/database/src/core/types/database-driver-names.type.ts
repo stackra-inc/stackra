@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the `DriverRegistry` entry of `Database`, so `DriverName<Database>` is `"postgres" | "memory"`.
+ * Purpose: the `DriverRegistry` entry of `Database`, so `DriverName<Database>` is `"postgres" | "memory" | "hyperdrive"`.
  * Boundary: a module augmentation only; the stand-in for the one gen writes into `#stackra/wiring` (STA-339).
  *           `DatabaseConfigOptions` imports this file so the augmentation travels with the config shape.
  * Runtime: isomorphic

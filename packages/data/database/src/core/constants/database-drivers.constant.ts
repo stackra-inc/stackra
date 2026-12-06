@@ -11,4 +11,4 @@
  * The `Database` drivers of this package, by name: `postgres` is the default; `memory` is the testing driver, which a
  * test picks with `useDrivers` and no deployment selects.
  */
-export const DATABASE_DRIVERS = ["postgres", "memory"] as const;
+export const DATABASE_DRIVERS = ["postgres", "memory", "hyperdrive"] as const;
