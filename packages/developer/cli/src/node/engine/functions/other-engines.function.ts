@@ -41,7 +41,7 @@ function real(path: string): string {
  * @param home - the home folder.
  * @param delivered - the delivered binary, left out of the list.
  * @example
- * otherEngines(process.env, homedir(), "/Users/ana/.cache/stackra/engine/1.58.10/engine/bin/encore");
+ * otherEngines(process.env, homedir(), "/Users/me/.cache/stackra/engine/1.58.10/engine/bin/encore");
  * // ["/opt/homebrew/bin/encore"]
  */
 export function otherEngines(

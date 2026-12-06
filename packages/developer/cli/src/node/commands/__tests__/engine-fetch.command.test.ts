@@ -17,7 +17,7 @@ import { deliverEngine } from "#node/engine/functions/deliver-engine.function";
 
 vi.mock("#node/engine/functions/deliver-engine.function", () => ({ deliverEngine: vi.fn() }));
 
-const BINARY = "/home/ana/.cache/stackra/engine/1.58.10/engine/bin/encore";
+const BINARY = "/home/me/.cache/stackra/engine/1.58.10/engine/bin/encore";
 
 describe("EngineFetchCommand", () => {
   it("delivers the engine and says where it is", async () => {
