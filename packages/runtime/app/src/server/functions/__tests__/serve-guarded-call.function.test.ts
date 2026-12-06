@@ -706,6 +706,7 @@ describe("serveGuardedCall forwarding a caller's token (ADR 0209)", () => {
         anonymous: true,
         raw: true,
         credentials: "ignore",
+        container: NO_CHAIN,
         guard: async () => {},
         authenticate,
         execute: async (_input, actor, request) => {
