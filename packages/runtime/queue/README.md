@@ -30,8 +30,9 @@ Postgres (`SKIP LOCKED`) drivers (ADR 0148, ADR 0305 rule 28).
 | `JobTimedOutError`, `UnknownJobError`               | `.`           | `job_timed_out` (retryable) and `unknown_job` (dead-lettered at once)                              |
 | `ScopeNotPlatformWrittenError`                      | `.`           | `scope_not_platform_written`: a pushed `scope` that is not shaped like a `ScopeRef`                |
 | `JobIsolationMissingError`                          | `.`           | `job_isolation_missing`: a scoped job on a worker with no `CallIsolation` (dead-lettered at once)  |
-| `QueueConfig`, `QueueConfig$`                       | `.`           | key `queue`: `driver` (`postgres` default, `memory`, `broker`)                                     |
+| `QueueConfig`, `QueueConfig$`                       | `.`           | key `queue`: `driver` (`postgres` default, `memory`, `broker`, `cloudflare_queues`)                |
 | `JobNotDueError`                                    | `.`           | `job_not_due`: a broker delivered a job before its `runAt` (redelivered later)                     |
+| `JobSettledError`                                   | `.`           | `job_settled`: a Queues delivery whose row is already settled (acknowledged, nothing runs)         |
 | `BrokerQueueDriver`                                 | `./node`      | the `broker` driver: jobs ride the generated Pub/Sub topics, dead letters stay in `queue.jobs`     |
 | `QueueOptions`, `MemoryQueueDriver`                 | `.`           | the shape of `QueueConfig`; the driver for tests and a single process                              |
 | `QueueDriver`, `QueuedJob`, `JobError`, `JobStatus` | `./contracts` | the port a driver implements and the stored job                                                    |
@@ -198,20 +199,53 @@ The outbox's `broker` publisher publishes each integration event to the topic of
 
 ## On Cloudflare Workers (ADR 0542)
 
-`@stackra/queue/worker` runs jobs and broker messages on Cloudflare Queues for a service Runway sends to Workers:
+`@stackra/queue/worker` runs jobs and broker messages on Cloudflare Queues for a service Runway sends to Workers. The
+job rows stay in Postgres (`queue.jobs`, `queue.job_batches`, reached through the `Database` port, which Workers binds
+to the `hyperdrive` driver); Queues carries a wake-up message for each row.
 
-- `CloudflareQueuesBrokerPublisherDriver` (`queue.broker.driver: cloudflare_queues`) sends each message to the producer
-  binding of its topic: `queue.broker.cloudflareQueues.bindings[topic]`, else `bindingPrefix` (`QUEUE_`) plus the
-  topic in SCREAMING_SNAKE. A body over `maxMessageBytes` (128 KB) is refused before sending.
-- `CloudflareQueuesQueueDriver` (`queue.driver: cloudflare_queues`) publishes a pushed job to `queue.<name>` and keeps
-  its row, dead letters and batches in Postgres, as `broker` does; `reserve` answers `undefined`.
-- `consumeJobBatch` is the `queue()` consumer the generated Workers entry binds to each job queue.
-- `runBrokerPublisherConformance` (`./testing`) is the shared suite every broker publisher passes.
+| Export                                  | What it does                                                                                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CloudflareQueuesBrokerPublisherDriver` | `queue.broker.driver: cloudflare_queues`: sends each message to its topic's producer binding, with Queues' delay when the message asks for one (capped at 12 hours).        |
+| `CloudflareQueuesQueueDriver`           | `queue.driver: cloudflare_queues`: stores a pushed job and publishes it to `queue.<name>`, held until its `runAt`; a delivery claims the row once; `reserve` answers none. |
+| `consumeJobBatch`                       | The `queue()` consumer of each job queue: claims the row in the job's scope's isolation and runs it with the engine's own runner.                                          |
+| `publishDueJobs`                        | The minute sweep: publishes again a job left overdue by `sweepAfter` (its message was lost or dead-lettered by Queues).                                                    |
+
+How a delivery is settled:
+
+- **Claimed** (the row is waiting and due, or running with its lease lapsed): the job runs, then the message is
+  acknowledged. A retry or a throttle release publishes a message of its own for its new time.
+- **Not due** (`job_not_due`: a delay or backoff not over, another delivery holding the lease, or a row whose push has
+  not committed yet): the message is retried for the time remaining.
+- **Settled** (`job_settled`: done, dead-lettered, rescheduled later than this message, or never committed once
+  `commitGrace` passed): the message is acknowledged and nothing runs. A duplicate delivery never runs a job twice.
+- A job due more than 12 hours ahead is published with Queues' cap and published again when it arrives early.
+- A body that is not a job is logged (`queue.message_poisoned`) and acknowledged; any other failure is logged
+  (`queue.delivery_failed`) and retried after the job backoff, so the queue's `max_retries` and dead letter queue bound
+  it.
+
+Binding names come from configuration, never code: a topic's producer binding is
+`queue.broker.cloudflareQueues.bindings[topic]`, else `bindingPrefix` (`QUEUE_`) plus the topic in SCREAMING_SNAKE
+(`queue.notes` gives `QUEUE_QUEUE_NOTES`). gen writes the same names into the Workers build facts (its
+`workerQueuesOf` keeps a mirror of the rule, and both are tested against one fixture), and Runway renders them.
 
 ```yaml
 # runway.yaml, an environment whose services go to Workers
 config:
-  queue: { driver: cloudflare_queues, broker: { driver: cloudflare_queues } }
+  queue:
+    driver: cloudflare_queues
+    broker: { driver: cloudflare_queues }
+    # optional: the defaults
+    cloudflareQueues: { commitGrace: 1m, sweepAfter: 5m, sweepLimit: 100 }
 ```
 
-The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `queue`.
+Run the sweep from the minute Cron Trigger, beside the outbox relay:
+
+```ts
+// .stackra/entry/worker.ts (generated)
+crons: { "* * * * *": async (_controller, container) => { await relayOutbox(container); await publishDueJobs(container); } }
+```
+
+Queues delivers in its own order, so priority and scope concurrency are not applied on Workers (as with `broker`).
+`runBrokerPublisherConformance` (`./testing`) is the shared suite every broker publisher passes; the
+`cloudflare_queues` queue driver passes `runQueueConformance` through Queues delivery, less `queue.priority`,
+`queue.fair-scopes` and `queue.scope-cap`. Nothing selects these drivers by default, so the engine target is unchanged.
