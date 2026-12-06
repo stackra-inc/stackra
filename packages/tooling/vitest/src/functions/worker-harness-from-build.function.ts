@@ -6,13 +6,16 @@
  *          uploads), then starts it with every binding read from that build config and gen's facts
  *          (`.stackra/worker/stackra-worker.json`): the compatibility date and flags, the Durable Object classes, the
  *          queue producers and the consumers of every queue the Worker consumes, the Hyperdrive binding pointed at the
- *          given Postgres URL, and its KV namespaces and R2 buckets in memory. No option is a literal of the harness.
+ *          given Postgres URL, its KV namespaces and R2 buckets in memory, and the version metadata binding as
+ *          `wrangler dev` gives it (`{ id, tag, timestamp }`, a fresh id per start), so the Worker stamps its version
+ *          header (`x-stackra-version`) here as it does on Cloudflare and the smoke test can prove it. No option is a literal of the harness.
  * Boundary: runs one `pnpm exec wrangler` in the member folder and starts workerd; writes only the bundle under
  *           `dist/worker/`. Refuses, naming the command to run, when the build config or the facts are missing.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 1, 2, 10 and 11).
  */
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
@@ -34,6 +37,7 @@ interface BuildConfig {
   readonly compatibility_flags?: readonly string[];
   readonly durable_objects?: { readonly bindings: readonly { name: string; class_name: string }[] };
   readonly queues?: { readonly producers: readonly { binding: string; queue: string }[] };
+  readonly version_metadata?: { readonly binding: string };
 }
 
 /** What the harness reads of gen's facts. */
@@ -96,7 +100,18 @@ export async function workerHarnessFromBuild(options: {
     from: root,
     compatibilityDate: config.compatibility_date,
     compatibilityFlags: config.compatibility_flags,
-    bindings: options.bindings,
+    // The version metadata first, so a test's own bindings may replace it.
+    bindings:
+      config.version_metadata === undefined
+        ? options.bindings
+        : {
+            [config.version_metadata.binding]: {
+              id: randomUUID(),
+              tag: "",
+              timestamp: new Date().toISOString(),
+            },
+            ...options.bindings,
+          },
     hyperdrives:
       facts.database === undefined || options.database === undefined
         ? undefined

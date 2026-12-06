@@ -27,13 +27,15 @@ const MINIFLARE = "miniflare";
  * const { Miniflare } = await loadMiniflare(process.cwd());
  */
 export async function loadMiniflare(from: string): Promise<MiniflareModule> {
+  // Resolved from the member's folder, not this package's: a bare `import("miniflare")` here would find whatever
+  // copy sits next to @stackra/vitest-config, which need not be the one the member's wrangler locks.
+  const member = createRequire(join(from, "package.json"));
   try {
-    return (await import(MINIFLARE)) as MiniflareModule;
+    return (await import(pathToFileURL(member.resolve(MINIFLARE)).href)) as MiniflareModule;
   } catch {
     // Not a dependency of the member: take the one its wrangler depends on.
   }
   try {
-    const member = createRequire(join(from, "package.json"));
     const wrangler = member.resolve("wrangler");
     const path = createRequire(wrangler).resolve(MINIFLARE);
     return (await import(pathToFileURL(path).href)) as MiniflareModule;
