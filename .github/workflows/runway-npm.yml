@@ -12,6 +12,8 @@
 #          nothing (STA-2938): versions publish under the `staged` dist-tag, and `latest` moves only once every public
 #          package and every workspace dependency its published manifest pins is on the registry and the
 #          `install-smoke` packages install at the release version; they are then installed again as `@latest`.
+#          With `test-args`, a `test` job runs those unit tests first and the release job starts only if they pass
+#          (E1). A refused registry exchange fails the job with the registry's reason, never a warning (A9).
 # Boundary: publishes only to `registry`; never to npmjs (the optional mirror of ADR 0453 decision 16 is off and not
 #           built here) and never with a long-lived token. Selecting what is published is the caller's (`build-args`).
 # Runtime: GitHub Actions
@@ -48,6 +50,13 @@ on:
         description: Pack and run `pnpm -r publish --dry-run` instead of the version PR and the publish.
         type: boolean
         default: false
+      test-args:
+        description: >-
+          Arguments to `pnpm turbo run test` (e.g. `--filter=./packages/**`) for a `test` job that runs before the
+          release job and must pass for it to start, so a run that may publish never ships a failing suite and the
+          approval is never asked for one. Space-separated words, no quoting. Empty (the default): no test job.
+        type: string
+        default: ""
       pack-check:
         description: >-
           A command run with the path of every tarball that would be published (`pnpm pack` of each package with
@@ -92,8 +101,57 @@ on:
 permissions: {}
 
 jobs:
+  # E1 (launch checklist 2026-12-06): the unit tests of what may be published pass before the release job starts.
+  # Its own job, so the suite neither shares the release job's time limit nor runs inside the protected environment:
+  # no environment, no App token, no ID token, no registry credential, read-only. A failure skips the release job,
+  # so nothing is versioned, packed or published and the owner is never asked to approve it. The members' suites run
+  # two at a time (the hosted runner ran out of memory at turbo's default of ten, as unit-tests.yml notes), and
+  # `dependencies-successful` runs every suite whose builds passed, so one run names every failing member.
+  test:
+    name: Unit tests
+    if: inputs.test-args != ''
+    runs-on: ubuntu-latest
+    # The nightly runs every member in about 45 minutes (unit-tests.yml); the published packages are most of them.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+
+      # ADR 0027 D2: node and pnpm come from the caller's mise.toml.
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          # Pinned: the action otherwise fetches its cached mise, whose release asset GitHub answered 504 for.
+          version: 2026.11.4
+          install_args: node pnpm
+
+      - name: Install dependencies
+        env:
+          INSTALL_ARGS: ${{ inputs.install-args }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086 # word splitting of the argument list is the point
+          pnpm install $INSTALL_ARGS
+
+      # `turbo run test` builds and gens what each suite needs first; no remote cache (no credential in this job).
+      - name: Unit tests
+        env:
+          TEST_ARGS: ${{ inputs.test-args }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086 # word splitting of the argument list is the point
+          pnpm turbo run test $TEST_ARGS --continue=dependencies-successful --concurrency=2
+
   release:
     name: Release
+    needs: test
+    # The test job passed, or was not asked for (empty `test-args`, so skipped); a failed or cancelled one stops here.
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: ubuntu-latest
     # 0.17.0 published 118 of 119 packages (~13 s each) before a 30-minute limit cancelled the job (run 42297058735).
     timeout-minutes: 60
@@ -258,13 +316,28 @@ jobs:
           on_registry() { curl -fsS -o /dev/null "${REGISTRY}$(encode "$1")/$2" 2> /dev/null; }
           # Per package: a GitHub ID token exchanged for a publish token bound to that one name (ADR 0453 decision 6),
           # masked and exported as NODE_AUTH_TOKEN. A global, never a command substitution, so the masks reach the log.
+          # A refusal fails the release loudly, with the registry's reason (A9: the template's starter job logged "the
+          # registry refused to publish @stackra/starter" and exited 0). A 403 means the scope's trusted publisher row
+          # does not name this caller (repository, workflow file, ref, environment); nothing after it is published and
+          # `latest` stays on the last complete release. The answer holds the token, so its file is removed at once.
           exchange() {
-            local id_token
+            local id_token status reason answer="$work/exchange.json"
             id_token="$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -r '.value')"
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -er '.value // empty')" || {
+              echo "::error title=Registry refused::no GitHub ID token to publish ${1}; the calling job must grant id-token: write"
+              exit 1
+            }
             echo "::add-mask::${id_token}"
-            NODE_AUTH_TOKEN="$(curl -fsS -X POST -H "Authorization: Bearer ${id_token}" \
-              "${REGISTRY}-/npm/v1/oidc/token/exchange/package/$(encode "$1")" | jq -r '.token')"
+            status="$(curl -sS -o "$answer" -w '%{http_code}' -X POST -H "Authorization: Bearer ${id_token}" \
+              "${REGISTRY}-/npm/v1/oidc/token/exchange/package/$(encode "$1")")" || status=000
+            NODE_AUTH_TOKEN="$(jq -er '.token // empty' "$answer" 2> /dev/null)" || NODE_AUTH_TOKEN=""
+            reason="$(jq -r '.error // empty' "$answer" 2> /dev/null)" || reason=""
+            rm -f "$answer"
+            if [[ "$status" != 2* ]] || [ -z "$NODE_AUTH_TOKEN" ]; then
+              unset NODE_AUTH_TOKEN
+              echo "::error title=Registry refused::the registry refused to publish ${1} (HTTP ${status}${reason:+: ${reason}}); its scope's trusted publisher row must name this repository, the calling workflow file, refs/heads/main and this job's environment (ADR 0453 decision 6)"
+              exit 1
+            fi
             echo "::add-mask::${NODE_AUTH_TOKEN}"
             export NODE_AUTH_TOKEN
           }
