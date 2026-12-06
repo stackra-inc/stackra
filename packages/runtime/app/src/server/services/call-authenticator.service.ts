@@ -22,7 +22,9 @@
  *           for a key, any refusal of the verifier, a forwarded token beside a key (a key never acts for a user), or no
  *           bound `ApiKeyVerifierService` (every key refused). Never Anonymous. An issuer, principal or key store that
  *           cannot be reached throws
- *           its own error (an outage, not a bad token). No token is ever logged or put in an error.
+ *           its own error (an outage, not a bad token). The key source is resolved only once a token is well formed,
+ *           so a malformed token is refused (401) even where no `JsonWebKeys` driver is bound (STA-2838). No token is
+ *           ever logged or put in an error.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3 and its 2026-11-07 amendment, point 5: one auth handler); ADR 0206
  *                     (decision 8: tokens verified by JWKS; amendment of 2026-11-26: the dev issuer); ADR 0098 (the actor from the credential); ADR 0278 (as
@@ -156,7 +158,9 @@ export class CallAuthenticator {
     const claims = await verifyCallToken(
       token,
       this.container.get(BearerConfig),
-      this.container.get(JsonWebKeys),
+      // Resolved only for a well-formed token: a malformed one is refused (401) even where no key source is bound,
+      // never a 500 from the missing driver (STA-2838).
+      { find: (kid) => this.container.get(JsonWebKeys).find(kid) },
       runningEnvironment(),
     );
     if (claims === undefined) throw BearerTokenInvalidError.create();

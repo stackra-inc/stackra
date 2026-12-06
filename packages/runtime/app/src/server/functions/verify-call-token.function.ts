@@ -9,7 +9,8 @@
  *           boots, and without them a dev token is checked only against the real issuer, which refuses it (its `iss`
  *           and `aud` are not the issuer's and no published key has its `kid`). A dev token is held to the same checks
  *           as a real one (algorithm, signature, `iss`, `aud`, `exp`, `nbf`, leeway). Never throws on an untrusted
- *           token; an issuer that cannot be reached throws (an outage), and so do dev keys outside `dev`.
+ *           token; an issuer that cannot be reached throws (an outage), and so do dev keys outside `dev`. It needs only
+ *           the key source's `find`, called once a token is well formed, so a caller may pass a lazy one (STA-2838).
  * Runtime: node
  * Governing contract: ADR 0206 (decision 8 and its amendment of 2026-11-26: the dev issuer); ADR 0209 (amendment
  *                     of 2026-11-07, point 5: one authentication path); ADR 0296 (amendment 2026-11-26); STA-2844.
@@ -27,7 +28,7 @@ import { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
  *
  * @param token - the compact JWT, without the `Bearer ` prefix.
  * @param config - the issuer, audience, leeway and the dev issuer's key set.
- * @param keys - the configured issuer's key source.
+ * @param keys - the configured issuer's key source (only `find` is used, and only for a well-formed token).
  * @param environment - the running environment, from the one reader (`readEnvironment`); dev tokens pass only in `dev`.
  * @throws Error when the configured issuer cannot be reached.
  * @throws ConfigInvalidError when dev keys are set outside `dev` (boot refuses this first).
@@ -37,7 +38,7 @@ import { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
 export async function verifyCallToken(
   token: string,
   config: BearerConfig,
-  keys: JsonWebKeys,
+  keys: Pick<JsonWebKeys, "find">,
   environment: StackraEnvironment,
 ): Promise<Readonly<Record<string, unknown>> | undefined> {
   const now = new Date();
