@@ -19,7 +19,9 @@
 #           `providers.npm.registry`, and the prerelease job's REGISTRY); no member's publishConfig names one. Never
 #           npmjs, never Keygen (ADR 0453).
 # Runtime: GitHub Actions
-#          Both paths read every tarball with tools/scripts/guard-public-content.mjs before publishing (STA-2876).
+#          Both paths read every tarball with tools/scripts/guard-public-content.mjs before publishing (STA-2876),
+#          @stackra/starter's nested template archive included; both run the unit tests of what they publish first
+#          (E1), and a registry that refuses a publish fails the run with its reason, never a warning (A9).
 # Governing contract: ADR 0453 (decisions 6, 7); ADR 0168; ADR 0174; ADR 0177 (PK5, the fixed version group); ADR 0468.
 # Owner: release-operations
 # Secrets: STACKRA_BOT_APP_ID / STACKRA_BOT_PRIVATE_KEY (repository secrets, the stackra-bot app token, owner
@@ -123,6 +125,11 @@ jobs:
       install-args: --frozen-lockfile --filter=!@figentra/mobile --filter=!@figentra/playground
       # Only what is published: the packages (@stackra-pro/ui lives in figentra/stackra-pro since ADR 0461).
       build-args: --filter=./packages/**
+      # E1: the unit tests of every published package pass before the release job starts, so the owner never approves
+      # a publish whose suite fails. Only the run that publishes (the version PR's merge, environment `release`) and a
+      # dry run test; a run that only opens the version PR publishes nothing and skips them.
+      test-args: >-
+        ${{ (needs.gate.outputs.environment == 'release' || inputs.dry_run == true) && '--filter=./packages/**' || '' }}
       dry-run: ${{ inputs.dry_run == true }}
       # STA-2876: no tarball names an internal product, person, host, account or home folder.
       pack-check: node tools/scripts/guard-public-content.mjs --pack
@@ -216,6 +223,15 @@ jobs:
           # shellcheck disable=SC2086 # word splitting of the filter list is the point
           pnpm turbo run build $FILTERS
 
+      # E1: the selected packages' unit tests pass before anything is versioned or published.
+      - name: Unit tests
+        env:
+          FILTERS: ${{ steps.inputs.outputs.filters }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086 # word splitting of the filter list is the point
+          pnpm turbo run test $FILTERS --continue=dependencies-successful --concurrency=2
+
       # Runner-only: every selected package gets the one prerelease version, so pnpm publish rewrites a workspace:*
       # reference between them to it. A workspace dependency outside the filter keeps its own version (runbook).
       - name: Prerelease version
@@ -271,10 +287,20 @@ jobs:
               continue
             fi
             id_token="$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -r '.value')"
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -er '.value // empty')"
             echo "::add-mask::${id_token}"
-            NODE_AUTH_TOKEN="$(curl -fsS -X POST -H "Authorization: Bearer ${id_token}" \
-              "${REGISTRY}-/npm/v1/oidc/token/exchange/package/${encoded}" | jq -r '.token')"
+            # A refusal fails the job with the registry's reason, as runway-npm.yml's exchange (A9); the answer holds
+            # the token, so its file is removed at once.
+            answer="$RUNNER_TEMP/exchange.json"
+            status="$(curl -sS -o "$answer" -w '%{http_code}' -X POST -H "Authorization: Bearer ${id_token}" \
+              "${REGISTRY}-/npm/v1/oidc/token/exchange/package/${encoded}")" || status=000
+            NODE_AUTH_TOKEN="$(jq -er '.token // empty' "$answer" 2> /dev/null)" || NODE_AUTH_TOKEN=""
+            reason="$(jq -r '.error // empty' "$answer" 2> /dev/null)" || reason=""
+            rm -f "$answer"
+            if [[ "$status" != 2* ]] || [ -z "$NODE_AUTH_TOKEN" ]; then
+              echo "::error title=Registry refused::the registry refused to publish ${name} (HTTP ${status}${reason:+: ${reason}}); its scope's trusted publisher row must name this file, refs/heads/main and the release environment"
+              exit 1
+            fi
             echo "::add-mask::${NODE_AUTH_TOKEN}"
             export NODE_AUTH_TOKEN
             (cd "$dir" && pnpm publish --no-git-checks --access public --provenance --tag "$DIST_TAG" \
