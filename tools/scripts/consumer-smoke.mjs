@@ -6,13 +6,16 @@
  *          own version: the documented `npx -y --@stackra:registry=<registry> @stackra/cli@<version> create demo
  *          --yes` (fetch the starter, write, install, gen, type-check, test, first commit). Before that it checks that
  *          the registry serves `@stackra/cli` and `@stackra/starter` at that version (create would otherwise fall back
- *          to `latest`'s starter and prove nothing), and that the machine has what the customer guide lists: Node,
- *          pnpm, git, a running Docker and Encore (from PATH, or installed with mise at the version the starter's own
- *          mise.toml pins). After it, the app must be pinned to the release, installed and committed.
+ *          to `latest`'s starter and prove nothing), and that the machine has Node, npx, pnpm, git and a running
+ *          Docker. It puts no engine on PATH: from 0.34.0 the engine is never a tool on PATH or in mise.toml, the CLI
+ *          delivers its own pinned copy into the per-user cache (amendment 2026-12-04, loop 1 ruling 6: V6, R16), so a
+ *          new HOME starts with an empty cache and that delivery is part of what the smoke proves. After it, the app
+ *          must be pinned to the release, installed and committed.
  * Boundary: reads RUNWAY_REGISTRY (the registry URL, ending in /), RUNWAY_RELEASE (a file of `<name> TAB <version>`
  *           lines) and HOME, which must be new and empty; works only under `$HOME/consumer`. Runs `create` with a PATH
- *           of the tool folders alone, HOME, LANG and a git identity: no npm or pnpm setting, CI variable or core
- *           checkout reaches it, so it behaves as on a new machine. The release workflow does not run it yet:
+ *           of the tool folders alone, HOME, LANG and a git identity: no npm or pnpm setting, CI variable, core
+ *           checkout or engine on the caller's PATH reaches it, so it behaves as on a new machine. The release
+ *           workflow does not run it yet:
  *           runway-npm.yml moves `latest` after its own install smoke (STA-2938), and this smoke runs code it
  *           downloads, so it belongs in a job that holds no environment, OIDC permission, secret or App token; that
  *           job is a follow-up. Until then a person runs it after a release, on a machine with no release credential
@@ -20,23 +23,17 @@
  *           usage error.
  * Runtime: node (built-ins only)
  * Governing contract: ADR 0515 (decisions 3, 4 and 8: the starter, the pin, the steps); ADR 0453 (the registry);
- *                     STA-2874; the customer guide /customers/create ("What your machine needs").
+ *                     STA-2874; amendment 2026-12-04 loop 1 ruling 6 (the delivered engine); the customer guide
+ *                     /customers/install (Requirements).
  */
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { gunzipSync } from "node:zlib";
 
 /** The packages a new user's first command reaches by name. */
 export const CLI = "@stackra/cli";
 export const STARTER = "@stackra/starter";
-
-/** Where the published starter keeps the template (packages/developer/starter `ARCHIVE`). */
-const NESTED = "dist/template.tgz";
-
-/** The mise tool the starter pins Encore with. */
-const ENCORE_TOOL = "aqua:encoredev/encore";
 
 /** The app's folder name under `$HOME/consumer`. */
 export const APP = "demo";
@@ -64,15 +61,6 @@ export function releaseVersion(text) {
       `the release has ${CLI}@${versions.get(CLI)} and ${STARTER}@${versions.get(STARTER)}; the fixed group keeps them equal`,
     );
   return String(versions.get(CLI));
-}
-
-/**
- * The Encore version a starter's mise.toml pins, or undefined.
- * @param {string} miseToml - the text of the starter's mise.toml.
- * @returns {string | undefined} the version.
- */
-export function encorePin(miseToml) {
-  return /^\s*"aqua:encoredev\/encore"\s*=\s*"([^"]+)"/m.exec(miseToml)?.[1];
 }
 
 /**
@@ -120,37 +108,6 @@ export function which(name, path) {
 }
 
 /**
- * The files of a gzipped tar, by path without its first segment (npm's `package/`); regular files only.
- * @param {Uint8Array} tgz - the archive.
- * @returns {Map<string, Buffer>} the files.
- */
-export function untar(tgz) {
-  const tar = gunzipSync(tgz);
-  const decoder = new TextDecoder();
-  const files = new Map();
-  let paxPath;
-  for (let at = 0; at + 512 <= tar.length;) {
-    const header = tar.subarray(at, at + 512);
-    if (header.every((byte) => byte === 0)) break;
-    const field = (offset, length) =>
-      decoder.decode(header.subarray(offset, offset + length)).replace(/\0[\s\S]*$/, "");
-    const size = Number.parseInt(field(124, 12).trim() || "0", 8);
-    const type = field(156, 1) || "0";
-    const prefix = field(345, 155);
-    const body = tar.subarray(at + 512, at + 512 + size);
-    at += 512 + Math.ceil(size / 512) * 512;
-    if (type === "x") {
-      paxPath = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(decoder.decode(body))?.[1];
-      continue;
-    }
-    const name = paxPath ?? (prefix === "" ? field(0, 100) : `${prefix}/${field(0, 100)}`);
-    paxPath = undefined;
-    if (type === "0") files.set(name.split("/").slice(1).join("/"), Buffer.from(body));
-  }
-  return files;
-}
-
-/**
  * The registry's version document of name@version, or a named failure.
  * @param {string} registry - the registry URL, ending in /.
  * @param {string} name - the package.
@@ -191,46 +148,6 @@ function run(command, args, options) {
 }
 
 /**
- * Encore's folder for the clean PATH: from PATH, or installed with mise at the starter's pin.
- * @param {{ path: string, registry: string, starter: Record<string, unknown>, env: Record<string, string> }} input
- * @returns {Promise<string>} the folder holding `encore`.
- */
-async function encoreFolder({ path, starter, env }) {
-  const onPath = which("encore", path);
-  if (onPath) return dirname(onPath);
-  const dist = starter["dist"] ?? {};
-  if (typeof dist.tarball !== "string") throw new Error(`${STARTER} has no dist.tarball`);
-  const response = await fetch(dist.tarball);
-  if (!response.ok)
-    throw new Error(`the registry answered HTTP ${response.status} for the starter's tarball`);
-  const nested = untar(new Uint8Array(await response.arrayBuffer())).get(NESTED);
-  const miseToml = nested ? untar(nested).get("mise.toml")?.toString("utf8") : undefined;
-  const version = miseToml ? encorePin(miseToml) : undefined;
-  if (!version)
-    throw new Error(
-      "Encore is not on PATH and the starter's mise.toml pins no Encore version to install",
-    );
-  const mise = which("mise", path);
-  if (!mise)
-    throw new Error(
-      `Encore is not on PATH and mise is not there to install the starter's ${ENCORE_TOOL}@${version}`,
-    );
-  const spec = `${ENCORE_TOOL}@${version}`;
-  const install = spawnSync(mise, ["install", spec], {
-    env,
-    stdio: ["ignore", "inherit", "inherit"],
-  });
-  if (install.status !== 0) throw new Error(`mise install ${spec} failed`);
-  const where = spawnSync(mise, ["where", spec], { env, encoding: "utf8" });
-  const folder = where.status === 0 ? where.stdout.trim() : "";
-  const binary = [join(folder, "encore"), join(folder, "bin", "encore")].find((file) =>
-    existsSync(file),
-  );
-  if (!binary) throw new Error(`mise installed ${spec} but no encore binary is under ${folder}`);
-  return dirname(binary);
-}
-
-/**
  * The smoke.
  * @param {Record<string, string | undefined>} env - the environment (process.env).
  * @param {(line: string) => void} log - writes one line.
@@ -254,7 +171,7 @@ export async function main(env, log) {
   try {
     const version = releaseVersion(readFileSync(releaseFile, "utf8"));
     await versionDocument(registry, CLI, version);
-    const starter = await versionDocument(registry, STARTER, version);
+    await versionDocument(registry, STARTER, version);
     log(`consumer-smoke: ${CLI}@${version} and ${STARTER}@${version} are on ${registry}`);
     if (existsSync(join(home, ".npmrc")))
       return fail(`${home}/.npmrc exists; a clean consumer has no npm settings`);
@@ -271,16 +188,12 @@ export async function main(env, log) {
       env: { PATH: path, HOME: home },
     });
     if (docker.status !== 0)
-      return fail("Docker is not running; Encore runs the app's Postgres in it");
-    const encore = await encoreFolder({ path, registry, starter, env: { PATH: path, HOME: home } });
+      return fail("Docker is not running; the app's local Postgres runs in it");
 
+    // The tool folders and the system's only: an engine on the caller's PATH must not stand in for the copy the CLI
+    // delivers into the new HOME's cache (0.34.0, ruling 6).
     const cleanPath = [
-      ...new Set([
-        ...Object.values(tools).map((file) => dirname(file)),
-        encore,
-        "/usr/bin",
-        "/bin",
-      ]),
+      ...new Set([...Object.values(tools).map((file) => dirname(file)), "/usr/bin", "/bin"]),
     ].join(delimiter);
     const work = join(home, "consumer");
     mkdirSync(work, { recursive: true });
