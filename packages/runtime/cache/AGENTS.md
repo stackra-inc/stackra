@@ -1,8 +1,11 @@
 # AGENTS — @stackra/cache
 
 The cache port, its keys and its drivers. Member at `packages/runtime/cache` (`tier:lib`), in the programming model
-v3.1 shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./node` (the Valkey driver) and `./worker` (the Workers KV
-driver).
+v3.1 shape (ADR 0294, 0305). Entries `.`, `./contracts`, `./node` (the Valkey, Postgres and Encore drivers),
+`./worker` (the Workers KV and Durable Object drivers and `CacheObject`, ADR 0542) and `./testing` (the shared
+conformance suite). `./worker` reads bindings only through `workerBinding` (tests mock it) and needs no Workers type
+package; `shardOf`, `shardName` and `entryRoute` are frozen once released, and the `CacheObject` wire protocol changes
+additively only, because two versions run side by side during a gradual rollout.
 
 ## Where code goes
 
@@ -13,6 +16,8 @@ driver).
 | A driver                      | `src/core/drivers/<name>.driver.ts`         |
 | A server-only driver          | `src/node/drivers/<name>.driver.ts`         |
 | A Workers-only driver         | `src/worker/drivers/<name>.driver.ts`       |
+| A Durable Object class        | `src/worker/objects/<name>.object.ts`       |
+| A conformance case            | `src/testing/constants/cache-conformance-cases.constant.ts` |
 | A function, a constant, shape | `src/core/{functions,constants,schemas}/`   |
 | The configuration             | `src/config/cache.config.ts`                |
 | A test                        | `__tests__/<name>.<kind>.test.ts` beside it |
@@ -61,7 +66,8 @@ driver).
 - No tenant word here (final review R-59): scoping goes through `CacheNamespace`.
 - `cache.namespace` selects the `CacheNamespace` driver (`shared`, or `scope` from @stackra/scope); keep
   `CACHE_NAMESPACE_DRIVERS`, the schema enum and the `DriverRegistry` entry together. A new `Cache` driver joins
-  `DRIVERS` in `cache-namespace.conformance.test.ts` (ADR 0150 enforcement, STA-1442).
+  `DRIVERS` in `src/testing/functions/__tests__/run-cache-conformance.function.test.ts`, whose `cache.namespace` case
+  is ADR 0150's enforcement (STA-1442); a skipped case names its reason in the driver's file contract.
 - No parameter properties and no `#private` fields: apps typecheck this source under `erasableSyntaxOnly`.
 - `CacheHealthIndicatorDriver` is the `HealthIndicator` driver: it reads one key that is never written, bounded by `health.timeout`; `health.critical: false` reports `degraded` instead of `down`. It reports the error's name, never its message.
 
