@@ -18,3 +18,5 @@ export { toDeadLetter } from "#testing/to-dead-letter.matcher";
 export type { JobResult } from "#testing/types/job-result.type";
 export type { QueueConformanceCase } from "#testing/types/queue-conformance-case.type";
 export type { QueueConformanceResult } from "#testing/types/queue-conformance-result.type";
+export { runBrokerPublisherConformance } from "#testing/functions/run-broker-publisher-conformance.function";
+export type { BrokerPublisherConformanceResult } from "#testing/types/broker-publisher-conformance-result.type";

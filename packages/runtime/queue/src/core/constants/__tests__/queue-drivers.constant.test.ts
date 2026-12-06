@@ -13,15 +13,21 @@ import { QUEUE_DRIVERS } from "#core/constants/queue-drivers.constant";
 import { MemoryQueueDriver } from "#core/drivers/memory-queue.driver";
 import { BrokerQueueDriver } from "#node/drivers/broker-queue.driver";
 import { PostgresQueueDriver } from "#node/drivers/postgres-queue.driver";
+import { CloudflareQueuesQueueDriver } from "#worker/drivers/cloudflare-queues-queue.driver";
 
-/** `MemoryQueueDriver` to `memory`: the class name less the port and kind, in lower case. */
+/** `MemoryQueueDriver` to `memory`: the class name less the port and kind, in snake case. */
 const driverName = (type: { readonly name: string }): string =>
-  type.name.replace(/QueueDriver$/, "").toLowerCase();
+  type.name
+    .replace(/QueueDriver$/, "")
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase();
 
 describe("QUEUE_DRIVERS", () => {
   it("names every shipped driver once", () => {
     expect([...QUEUE_DRIVERS]).toEqual(
-      [PostgresQueueDriver, MemoryQueueDriver, BrokerQueueDriver].map(driverName),
+      [PostgresQueueDriver, MemoryQueueDriver, BrokerQueueDriver, CloudflareQueuesQueueDriver].map(
+        driverName,
+      ),
     );
   });
 
