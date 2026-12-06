@@ -8,7 +8,7 @@ Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
 Governing contract: ADR 0083; ADR 0282 decision 3; ADR 0294; ADR 0260; ADR 0349 (member names); ADR 0453 (add,
                     publish); amendment 2026-12-04 item A45 (the front door); STA-2883 (native commands: asking, help,
-                    --json).
+                    --json); STA-2872 (the front door fits the workspace).
 -->
 
 The `stackra` binary (ADR 0083, ADR 0282 decision 3). It runs gen, runs each member's tools against the configs gen
@@ -286,6 +286,15 @@ forces the launcher's own copy (the delegated child carries it, so two copies ne
 `stackra`, `stackra --help` and `stackra help` print the commands grouped as Tasks, Tools, Project and More commands;
 help never starts a command (`stackra <command> --help` included). Hidden commands are left out, as the console leaves
 them out of every list and suggestion. `stackra --help --json` is the full list.
+
+The page fits the workspace it runs in (`unlistedCommand`, STA-2872). Outside the Stackra core repository it leaves out
+that repository's own checks (`REPOSITORY_COMMANDS`: cycles, duplication, doc-standard, the testbed, the consumer gate,
+…). Everywhere it leaves out what scripts and agent clients run (`SCRIPT_COMMANDS`: `mcp`, `mcp exec`, `mcp sync`,
+`agents sync`, `agents check`), and a command that acts on something the workspace lacks (`COMMAND_FITS`): smoke
+without a product's surfaces or mobile app, preview serve without web surfaces, mobile onboard and the mobile build
+checks without a mobile app, seed-pack without `seed-packs/`, and the search, settings, audit and operator commands
+without their package. A last line counts what was left out; `stackra help --all` lists every command. Nothing is
+hidden: each still runs by name and shows its own `--help`.
 
 ## The quality gate
 
