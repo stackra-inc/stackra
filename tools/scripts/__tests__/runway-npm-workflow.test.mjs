@@ -605,3 +605,16 @@ test("release.yml: the Stackra release tags once per publish", () => {
   assert.match(RELEASE, /^ {6}tag-mode: release$/m);
   assert.match(WORKFLOW, /^ {10}TAG_MODE: \$\{\{ inputs\.tag-mode \}\}$/m);
 });
+
+test("release-tags ruleset: a v<version> release tag is as immutable as a package tag", () => {
+  // The release-tags ruleset refuses deleting or moving a matching tag; `v*` covers the `release`-mode tag.
+  const ruleset = JSON.parse(
+    readFileSync(
+      fileURLToPath(new URL("../../../.github/rulesets/release-tags.json", import.meta.url)),
+      "utf8",
+    ),
+  );
+  const include = ruleset.conditions.ref_name.include;
+  assert.ok(include.includes("refs/tags/v*"), "v<version> tags are protected");
+  assert.ok(include.includes("refs/tags/@stackra/*@*"), "earlier releases' package tags too");
+});
