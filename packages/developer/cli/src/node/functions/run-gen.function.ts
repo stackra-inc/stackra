@@ -6,13 +6,16 @@
  *          gen as it is (STA-2877). It resolves true when the member is clean: no refusal, and with `check` nothing
  *          stale. The service runtime's generated files (their paths carry the runtime vendor's name) are written as
  *          one count line, `wrote <member>: <n> service runtime file(s)`, never path by path (plan item A48).
+ *          `onOutcome` gets the same run as data (`GenOutcome`), for `stackra gen --json`: the written list follows the
+ *          text, so the service runtime's files are a count (`runtimeFiles`) there too, never their paths.
  * Boundary: gen writes only under the member root and, on a refusal, nothing but the client files and manifest it
  *           lists; a check writes nothing. Gen gets `loadWithVite` as its module loader, so a member's resource trees
  *           are recorded (STA-1947).
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 10, 22 and 26: the committed manifest, `stackra gen --check`, refusals
  *                     print their fix); ADR 0295 (decision 5); ADR 0101 (Enforcement: gen warns); plan item A48
- *                     (2026-12-04 amendment, step B: gen's `wrote` lines); STA-2877 (the one-time migration adoption).
+ *                     (2026-12-04 amendment, step B: gen's `wrote` lines); STA-2883; STA-2877 (the one-time
+ *                     migration adoption).
  */
 import { relative } from "node:path";
 
@@ -21,6 +24,7 @@ import { generate } from "@stackra/gen/node";
 
 import { loadWithVite } from "#node/functions/load-with-vite.function";
 import type { CliIo } from "#node/types/cli-io.type";
+import type { GenOutcome } from "#node/types/gen-outcome.type";
 
 /**
  * A generated path of the service runtime (`stackra-encore/…`, `encore.app`, `.stackra/gen/encore-*.d.ts`). Internal
@@ -51,6 +55,7 @@ function printWritten(where: string, changed: readonly string[], io: CliIo): voi
  *                  manifest alone; `adoptExistingMigrations` locks a 0.33 service's applied migrations once
  *                  (gen ignores it for a service that has a migration lock).
  * @param io - where the outcome is printed.
+ * @param onOutcome - gets the outcome as data once it is printed.
  * @throws Error when gen cannot read the member's package.json, tsconfig or a dependency manifest.
  * @example
  * const clean = await runGen("packages/commerce/loyalty-kit", { check: true }, PROCESS_IO);
@@ -65,6 +70,7 @@ export async function runGen(
     readonly adoptExistingMigrations?: boolean;
   },
   io: CliIo,
+  onOutcome?: (outcome: GenOutcome) => void,
 ): Promise<boolean> {
   const where = relative(options.base ?? process.cwd(), root) || ".";
   const {
@@ -78,6 +84,19 @@ export async function runGen(
     ...(options.adoptExistingMigrations === true ? { adoptExistingMigrations: true } : {}),
     loader: loadWithVite,
   });
+  const done = (clean: boolean, written: readonly string[], stale: readonly string[]): boolean => {
+    // As `printWritten` prints them: the runtime's files are counted, so `--json` names no runtime vendor either (A48).
+    onOutcome?.({
+      member: where,
+      clean,
+      errors,
+      warnings,
+      written: written.filter((path) => !RUNTIME_PATH.test(path)),
+      runtimeFiles: written.filter((path) => RUNTIME_PATH.test(path)).length,
+      stale,
+    });
+    return clean;
+  };
   for (const error of errors) io.err(`${where}/${formatGenError(error)}\n`);
   for (const warning of warnings) io.err(`warning: ${where}/${formatGenError(warning)}\n`);
   if (errors.length > 0) {
@@ -85,16 +104,16 @@ export async function runGen(
     printWritten(where, changed, io);
     const what = changed.length > 0 ? "only the files listed were written" : "nothing was written";
     io.err(`gen: ${errors.length} error(s) in ${where}; ${what}\n`);
-    return false;
+    return done(false, changed, []);
   }
   if (options.check === true) {
     for (const path of changed) io.err(`stale: ${where}/${path}\n`);
     if (changed.length > 0) {
       io.err(`gen --check: ${where} is out of date; run \`stackra gen\` and commit the result\n`);
-      return false;
+      return done(false, [], changed);
     }
-    return true;
+    return done(true, [], []);
   }
   printWritten(where, changed, io);
-  return true;
+  return done(true, changed, []);
 }

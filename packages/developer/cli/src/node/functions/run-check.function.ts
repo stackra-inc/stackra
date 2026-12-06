@@ -12,12 +12,15 @@
  *          `--format json` and GitHub annotations report it too), and a line after the table lists those phases. On
  *          a developer machine a missing tool stays a skip, shown in the table. A phase with nothing to check (no
  *          specs, no component files) is a skip everywhere.
+ *          Reports `{ phases, findings }` (`context.report`, the `--json` data of the command classes): each phase's
+ *          status, findings and fixable counts and `durationMs`, and every finding.
  * Boundary: writes findings and the table to `io.out` and phase notices to `io.err`; a phase that throws becomes one
  *           `crash` finding, never an uncaught error. Reads the CI variables from the environment.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 3: the CLI runs every check); the quality-gate coverage audit of 2026-10-27
  *                     (proposed `stackra check`: order, flags, output); the CI/CD inventory of 2026-12-04 (section 5,
- *                     item 1: fail closed in CI); front-door review of 2026-12-04 (L1, L2, L3).
+ *                     item 1: fail closed in CI); front-door review of 2026-12-04 (L1, L2, L3); ADR 0506
+ *                     (`--json` data); STA-2883 FR-005.
  */
 import type { Finding } from "@stackra/repo-checks/node";
 
@@ -137,6 +140,16 @@ export async function runCheck(
     });
   }
 
+  context.report?.({
+    phases: rows.map(({ phase, status, findings, fixable, ms }) => ({
+      phase,
+      status,
+      findings,
+      fixable,
+      durationMs: Math.round(ms),
+    })),
+    findings: all,
+  });
   const { io } = context;
   if (options.format === "json") {
     io.out(`${JSON.stringify(all, null, 2)}\n`);

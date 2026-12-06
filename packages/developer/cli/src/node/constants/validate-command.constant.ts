@@ -10,10 +10,10 @@
  *          catalogue exports (STA-1798), the launch files' drift from the runways (STA-2081) and the
  *          session settings (ADR 0495 decision 3, STA-1699), the test markers against the flaky-test quarantine list and
  *          the shared-box test rules (ADR 0182 decision 4, STA-2842). `--repository` prints the findings as `<dir>: <finding>` and a count and exits 1,
- *          or prints nothing.
+ *          or prints nothing; it reports `{ findings: [{ dir, text }] }` (`context.report`, the `--json` data).
  * Boundary: reads the checkout and runs `pnpm -r list`; notices (an unbuilt runway package) go to `io.err`.
  * Runtime: node
- * Governing contract: ADR 0129; ADR 0492 (decision 7); ADR 0495 (decision 3); ADR 0022; ADR 0282 (decision 3); ADR 0182 (decision 4); STA-1373; STA-1544; stackra-224; stackra-229.
+ * Governing contract: ADR 0129; ADR 0492 (decision 7); ADR 0495 (decision 3); ADR 0022; ADR 0282 (decision 3); ADR 0182 (decision 4); ADR 0506 (`--json` data); STA-2883 FR-005; STA-1373; STA-1544; stackra-224; stackra-229.
  */
 import {
   catalogueFindings,
@@ -82,6 +82,7 @@ export const VALIDATE_COMMAND: CliCommand = {
       ...testMarkerFindings(root, new Date(), testMarkers(root, tests)),
       ...sharedBoxFindings(root, tests),
     ];
+    context.report?.({ findings: findings.map(({ dir, text }) => ({ dir: dir || ".", text })) });
     for (const { dir, text } of findings) io.err(`${dir || "."}: ${text}\n`);
     if (findings.length > 0) {
       io.err(`\n${findings.length} finding(s).\n`);
