@@ -14,6 +14,7 @@ Pulumi program for the core stack.
 | Entry    | Symbol                                                           | Use                                                                                                      |
 | -------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `.`      | `observabilityPlan(root, members)`                               | the telemetry plan from the root runway, the app runways and the jobs                                    |
+| `.`      | `prometheusSloRules(plan, options?)`                             | the plan's objectives as Prometheus recording and burn-rate alerting rules (the LGTM stack's ruler)      |
 | `.`      | `HeartbeatKind`, `SliKind`                                       | enums of snake_case codes                                                                                |
 | `.`      | `ObservabilityConfigInvalidError`                                | every runway or job failure at once, with its path                                                       |
 | `.`      | `ObservabilityHealthIndicatorDriver`, `InfraObservabilityConfig` | the `HealthIndicator` driver: the telemetry endpoint answers; its target is `config.infra_observability` |
@@ -37,6 +38,7 @@ declarations name the Better Stack classes through `pulumi-better-uptime` and `p
 | Which jobs send heartbeats                 | root `observability.heartbeats.{crons,relays,workers}` (all on)             |
 | Scheduled CI workflows that beat one       | root `observability.heartbeats.workflows` (none)                            |
 | When objectives start                      | root `observability.slos.startAt` (`first-paying-tenant`)                   |
+| The objectives and their window            | root `observability.slos.objectives`, `slos.windowDays` (none, 30)          |
 | Public URLs probed from outside            | root `observability.uptime` (none)                                          |
 | The OTLP destination                       | root `providers.betterstack` (named: a Better Stack source is declared)     |
 | Sentry organization                        | root `providers.sentry.org` (a slug, never a `ref:`)                        |
@@ -158,7 +160,8 @@ into the stack config the deploy reads:
 | `sentry.dsn.<member>`                       | `ref:sentry.dsn.<member>` (an app's `VITE_SENTRY_DSN`)   |
 | `heartbeats.<env>.<service>.<job>` (secret) | the URL the job beats, a runtime secret in sops          |
 | `workflowHeartbeats.<secret>` (secret)      | the URL a CI workflow beats, the CI secret `<secret>`    |
-| `slis`                                      | the indicators, for dashboards and the objectives later  |
+| `slis`                                      | the indicators, for dashboards                           |
+| `slos`                                      | the objectives and their burn-rate alerts                |
 
 ## Indicators
 
@@ -167,6 +170,56 @@ decision 3): availability, the requests whose `http.response.status_code` is bel
 latency at the 95th and 99th percentiles. They are measurements, backend-neutral, so the same definitions read Better
 Stack or the on-premises LGTM stack. Objectives start at the first paying tenant (`slos.startAt`); none is declared
 before then.
+
+## Objectives and burn-rate alerts
+
+From then, the root runway declares one entry per service under `observability.slos.objectives`: an availability
+target (percent of requests without a 5xx), a latency target (percent of requests within `thresholdMs`, a bucket bound
+of the histogram: 5, 10, 25, 50, 75, 100, 250, 500, 750, 1000, 2500, 5000, 7500 or 10000 ms), or both. `slos.windowDays`
+(7 to 90, default 30) is the window the error budget covers.
+
+```yaml
+observability:
+  slos:
+    objectives:
+      - service: orders
+        availability: 99.9
+        latency: { thresholdMs: 500, percent: 99 }
+```
+
+The plan gives each objective the four multi-window, multi-burn-rate alerts of the Google SRE workbook: it pages
+(`critical`) when 2% of the budget goes in an hour (1h and 5m windows) or 5% in six hours (6h and 30m), and opens a
+ticket (`warning`) when 10% goes in a day (1d and 2h) or in three days (3d and 6h). Over 30 days those are burn rates of
+14.4, 6, 3 and 1; another window scales them, never below 1 (a slower burn never spends the budget, so a row that
+would scale under 1 is held at 1). An objective of an unknown service, one listed twice or a threshold off the buckets
+fails the plan.
+
+`prometheusSloRules(plan)` renders them for the LGTM stack's ruler (Mimir or Prometheus): per objective one group with
+a recording rule `slo:sli_error:ratio_rate<window>` per window and one `SloErrorBudgetBurn` alert per row, labelled
+`slo_service`, `slo`, `severity`, `long_window` and `short_window` and linking the runbook
+(`apps/docs/src/docs/runbooks/slo-burn-rate.mdx`), plus one `SloIndicatorMissing` warning that fires when the
+objective's series has been absent for 15 minutes, so an objective with no data is never mistaken for a healthy one. The series names default to what Prometheus's OTLP receiver writes
+(`http_server_request_duration_seconds`, the service in `job`); `metric`, `serviceLabel` and `runbookUrl` override them.
+`JSON.stringify` of the result is a valid rule file.
+
+```ts
+import { observabilityPlan, prometheusSloRules } from "@stackra/infra-observability";
+
+writeFileSync("slo-rules.yml", JSON.stringify(prometheusSloRules(plan), null, 2));
+```
+
+The rules need the series: every service with an objective must record `http.server.request.duration` in seconds with
+the advised bounds (`HTTP_SERVER_DURATION` in `@stackra/contracts`). Stackra's server runtime does it for every call it
+serves (`serveGuardedCall` in `@stackra/app/server`, which the generated adapter hands the bound `Metrics`) once the
+service binds `OtlpMetricsDriver` and sets `logger.otlp.serviceName` to the service key the objective names.
+
+`pnpm --filter @stackra/infra-observability test:int` runs `promtool test rules` of a real Prometheus over the rendered
+rules (a fast burn pages, a slow burn opens a ticket, a healthy service stays quiet, a silent one raises
+`SloIndicatorMissing`, and a broken threshold fails the test), and an end-to-end test: calls served through
+`serveGuardedCall` with `OtlpMetricsDriver` reach a real OpenTelemetry Collector and Prometheus's OTLP receiver, and the
+recorded ratios and the alerts that fire are checked. It runs the pinned images under Docker, or the same releases'
+binaries when `STACKRA_OTELCOL_BIN` (otelcol-contrib 0.165.0) and `STACKRA_PROMETHEUS_DIR` (the unpacked Prometheus
+3.15.1 release) name them.
 
 ## Core's own stack
 
@@ -188,6 +241,7 @@ release job's `SENTRY_AUTH_TOKEN` uploads source maps and is a different token.
 
 - Sending a heartbeat: the scheduler, outbox and queue packages beat the URL they are given.
 - The services' OTLP exporter and the redaction of personal data: `@stackra/logger` and `@stackra/errors`.
-- Objectives (SLOs) and their alerts: from the first paying tenant (ADR 0184 decision 3).
+- Better Stack alerts for the objectives: the rules are Prometheus rules for the LGTM stack; a Better Stack-only
+  product graphs the same recording expressions.
 - The on-call rotation and severities (ADR 0185): the rotation names people.
 - Agents run `pulumi preview` at most; `pulumi up` is the owner's (for core, the reviewer of `apply-observability.yml`).
