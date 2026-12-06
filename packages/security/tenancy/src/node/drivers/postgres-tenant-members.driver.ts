@@ -8,7 +8,7 @@
  *           when unnamed) and page by an opaque cursor, the last row's id; a cursor that is not one is refused. The
  *           refusals are the port's: `last_owner_refused`, `external_role_not_allowed`. Addresses are never logged.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 3); ADR 0260 (client ports); ADR 0208 (memberships); ADR 0239; ADR 0140.
+ * Governing contract: ADR 0541 (decision 3); ADR 0260 (client ports); ADR 0208 (memberships); ADR 0239; ADR 0140.
  */
 import { Driver } from "@stackra/container";
 import type { Clock, PublicId } from "@stackra/contracts";

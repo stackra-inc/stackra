@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: the tenant isolation test of the members store (ADR 0538 decision 3, rule `tenancy` points 7 and 8), on
+ * Purpose: the tenant isolation test of the members store (ADR 0541 decision 3, rule `tenancy` points 7 and 8), on
  *          real Postgres through `CallIsolationDriver` and as the service role, which has no `BYPASSRLS`: tenant B never
  *          lists tenant A's members or invitations; B's role change or removal of A's membership is `not_found` and
  *          leaves A's row as it was; B's revoke of A's invitation changes nothing; a row written for another tenant is
@@ -13,7 +13,7 @@
  *           `tenantIsolationOptions()`, created here with the rights an app session has. Invitations are arranged
  *           with their sender set directly, because this harness registers no stamp subscriber.
  * Runtime: node (vitest)
- * Governing contract: ADR 0538 (decision 3); ADR 0239; ADR 0495 (decisions 1 and 3); ADR 0182 (integration tier);
+ * Governing contract: ADR 0541 (decision 3); ADR 0239; ADR 0495 (decisions 1 and 3); ADR 0182 (integration tier);
  *                     ADR 0022; ADR 0269; skill `security-tenancy-isolation-test`.
  */
 import { buildConfig } from "@stackra/config";

@@ -7,7 +7,7 @@
  *           63 of `a-z`, `0-9`, `_`), so `ScopeNodeService.add` never refuses it. A name in a script with no Latin
  *           letters (Arabic) folds to `tenant`; the display name keeps the original.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decision 2); ADR 0327 (decision 3: one path label per node).
+ * Governing contract: ADR 0541 (decision 2); ADR 0327 (decision 3: one path label per node).
  */
 
 /** Crockford's base32 alphabet, lowercase, as public ids use. */
@@ -33,7 +33,7 @@ export function tenantLabelOf(name: string, suffix: string = randomSuffix()): st
     throw new RangeError(`A tenant label suffix is 1 to 22 of a-z and 0-9, got ${suffix}`);
   const stem = name
     .normalize("NFKD")
-    .replaceAll(/[̀-ͯ]/g, "")
+    .replaceAll(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "_")
     .replaceAll(/^_+|_+$/g, "")

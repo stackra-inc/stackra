@@ -5,7 +5,7 @@
  * Boundary: a configuration class over `TenantMembersOptions` with no env map; a product's market pack or runway
  *           layer sets it. Rules only, no personal data.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decision 3); ADR 0294 (decisions 19 and 20).
+ * Governing contract: ADR 0541 (decision 3); ADR 0294 (decisions 19 and 20).
  */
 import { Config } from "@stackra/config";
 
