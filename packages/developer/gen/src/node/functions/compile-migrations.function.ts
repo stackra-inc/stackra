@@ -23,6 +23,18 @@
  *          never compiled, so the compiled ones number after its highest version; it is locked like the rest, and its
  *          statements are released (a database already ran them). It returns the paths of those files (`adopted`), which
  *          `generate` copies to Encore unchanged.
+ *          A 0.33 app's first 0.34 run (STA-2877): 0.33 wrote no lock, so a migration it already applied that holds a
+ *          statement 0.34 bans, or that breaks an authoring rule 0.34 added, would be refused before any lock could
+ *          name it. With `adoptExisting` (`stackra gen --adopt-existing-migrations`) and no committed lock, every own
+ *          migration on disk is taken as applied, once: it compiles `frozen` and its statements are released, the
+ *          lock this run returns names all of them, and the entries that needed it (a banned statement outside
+ *          `RELEASED_BANNED_MIGRATIONS`, or a `migration_rule_frozen` warning) carry `grandfathered: true`, each
+ *          reported as a `migration_banned_adopted` or `migration_rule_frozen` warning. Once a lock exists the option
+ *          releases nothing, so a migration added after the lock meets every check, and a grandfathered one that is
+ *          edited is refused by its SHA-256 (`migration_locked_changed`) like any locked one. A declared package's
+ *          migrations are never adopted: core freezes its own in `RELEASED_BANNED_MIGRATIONS`. Without the option and
+ *          with no lock, a `migration_banned` of an own migration, and a `migration_compile_failed` that a frozen
+ *          compile would pass, name the option in their fix.
  * Boundary: imports the migration and macro files (Node 24 strips their types; `loadSourceModule` strips those of a
  *           package installed from the registry into `.stackra/cache`) and the member's `@stackra/database`, resolved
  *           from the member root so the migration classes and the compiler share one kind registry. Writes nothing
@@ -37,7 +49,7 @@
  * Governing contract: ADR 0159 (decisions 1 to 3, as amended 2026-10-23 and 2026-10-24); ADR 0294 (decision 20: a
  *                     Postgres schema per module); ADR 0220 and data-layer gap db5 (the append-only revoke, stackra-256);
  *                     STA-2160 (frozen migrations: locked in the manifest); ADR 0159 amendment of 2026-11-30 and
- *                     STA-2936 (an adopted history).
+ *                     STA-2936 (an adopted history); STA-2877 (a 0.33 app adopts its applied migrations once).
  */
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -101,6 +113,14 @@ interface CompiledMigrations {
   /** The paths of the adopted history's files in `files`, which are written as they are (STA-2936). */
   readonly adopted?: readonly string[];
 }
+
+/**
+ * What a 0.33 app runs once to lock the migrations it already applied (STA-2877): put at the head of the fix of a
+ * refusal of an own migration that the adoption would clear, while the member has no lock. Internal text, not a
+ * contract.
+ */
+const ADOPT_HINT =
+  "if this migration already shipped under Stackra 0.33 and a database applied it, run `stackra gen --adopt-existing-migrations` once (it works only while stackra.manifest.json has no `migrations` section) and commit stackra.manifest.json; if no environment has applied it, ";
 
 /** The specifiers a migration may import: the frozen-snapshot rule of ADR 0159 (0305 note). */
 const ALLOWED_IMPORTS: ReadonlySet<string> = new Set(["@stackra/database", "#stackra/migrations"]);
@@ -181,17 +201,24 @@ const load = async (path: string): Promise<Record<string, unknown>> =>
  * @param root - the member root.
  * @param ir - its discovered IR (`packages`: the declared dependencies).
  * @param options - `locked`: the committed migration lock (`migrationLockOf`), in apply order; none on a first run.
+ *                  `adoptExisting`: `stackra gen --adopt-existing-migrations`; with no lock, a service's own
+ *                  migrations on disk are taken as applied and locked as they compile now (STA-2877); with a lock it
+ *                  changes nothing.
  * @example
  * const { files, errors, lock } = await compileMigrations("services/billing", ir, { locked });
  * files[0]?.path; // ".stackra/migrations/0001_search_0001_create_text_functions.up.sql"
+ * // A 0.33 app's first 0.34 run, once: its applied backfill is locked, marked grandfathered, and warned about.
+ * await compileMigrations("services/billing", ir, { adoptExisting: true });
  */
 export async function compileMigrations(
   root: string,
   ir: MemberIR,
-  options: { readonly locked?: readonly LockedMigration[] } = {},
+  options: { readonly locked?: readonly LockedMigration[]; readonly adoptExisting?: boolean } = {},
 ): Promise<CompiledMigrations> {
   const locked = options.locked ?? [];
   const lockedIds = new Set(locked.map((entry) => entry.id));
+  // No lock yet: a service's own migrations are the history a 0.33 app may already have applied (STA-2877).
+  const unlockedService = locked.length === 0 && ir.layout === "service";
   // The applied history a module adopts heads the stream as it is (STA-2936).
   const adopted = readAdoptedMigrations(root, ir);
   if (adopted.errors.length > 0) return { files: [], errors: adopted.errors };
@@ -314,6 +341,16 @@ export async function compileMigrations(
         ),
       ),
     };
+  // The own migrations this run adopts as applied: all of them, once, only while no lock exists (STA-2877).
+  const adoptingIds = new Set(
+    options.adoptExisting === true && unlockedService
+      ? found.filter((migration) => migration.owner === "member").map((migration) => migration.id)
+      : [],
+  );
+  // The adopted ones that needed it (a banned statement or a newer rule), marked `grandfathered` in the lock.
+  const grandfathered = new Set(
+    locked.filter((entry) => entry.grandfathered === true).map((entry) => entry.id),
+  );
   const blueprint = ir.layout === "service" ? emitBlueprintMacros(ownMacros) : [];
   // No migration left: a lock that still names one is refused, since a database may have applied it. Otherwise an
   // empty classification, so runway can tell "nothing to ship" from "gen has not run" (STA-2866).
@@ -447,8 +484,10 @@ export async function compileMigrations(
       continue;
     }
     called.clear();
-    // A locked migration may be applied somewhere: a rule added after its lock only warns (STA-2160).
-    const frozen = lockedIds.has(migration.id);
+    // A locked migration may be applied somewhere: a rule added after its lock only warns (STA-2160); so may one
+    // this run adopts, which the lock it writes will name (STA-2877).
+    const adopting = adoptingIds.has(migration.id);
+    const frozen = lockedIds.has(migration.id) || adopting;
     try {
       const compiled = database.compileMigration(classes[0], {
         schema: migration.module,
@@ -456,17 +495,24 @@ export async function compileMigrations(
         macros,
         ...(frozen ? { frozen } : {}),
       });
-      for (const rule of frozen ? (compiled.warnings ?? []) : [])
+      for (const rule of frozen ? (compiled.warnings ?? []) : []) {
+        // An adopted one reached the lock past this rule: its entry is marked for the reviewer (STA-2877).
+        if (adopting) grandfathered.add(migration.id);
         warnings.push({
           ...refusal(
             "migration_rule_frozen",
             migration.file,
             migration.id,
-            `${migration.id} is locked, so it compiles as it was locked although it breaks a rule added since: ${rule}`,
-            "leave the locked migration as it is (ADR 0159: it is frozen); when the schema should meet the rule, change it in a new migration",
+            adopting
+              ? `${migration.id} is adopted as applied (--adopt-existing-migrations), so it compiles as it is and is locked grandfathered although it breaks a rule added since: ${rule}`
+              : `${migration.id} is locked, so it compiles as it was locked although it breaks a rule added since: ${rule}`,
+            adopting
+              ? "commit stackra.manifest.json: the lock now freezes the migration as it is (ADR 0159); when the schema should meet the rule, change it in a new migration"
+              : "leave the locked migration as it is (ADR 0159: it is frozen); when the schema should meet the rule, change it in a new migration",
           ),
           severity: "warning",
         });
+      }
       units.push({
         id: migration.id,
         owner: migration.owner,
@@ -485,13 +531,29 @@ export async function compileMigrations(
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      // With no lock, an own migration that compiles frozen breaks only an authoring rule a newer
+      // `@stackra/database` added: a 0.33 app adopts it instead of editing an applied migration (STA-2877).
+      let adoptable = false;
+      if (!frozen && unlockedService && migration.owner === "member") {
+        try {
+          database.compileMigration(classes[0], {
+            schema: migration.module,
+            createsSchema: migration.id.slice(migration.module.length + 1).startsWith("0001_"),
+            macros,
+            frozen: true,
+          });
+          adoptable = true;
+        } catch {
+          // A safety rule, or a real mistake: the plain fix stands.
+        }
+      }
       errors.push(
         refusal(
           "migration_compile_failed",
           migration.file,
           migration.id,
           `${migration.id} does not compile: ${message}${macroHint(message, macros)}`,
-          "fix the migration as the message says; an applied migration is frozen, so fix it in a new one",
+          `${adoptable ? ADOPT_HINT : ""}fix the migration as the message says; an applied migration is frozen, so fix it in a new one`,
         ),
       );
     }
@@ -519,32 +581,72 @@ export async function compileMigrations(
   if (orderErrors.length > 0) return { files: [], errors: orderErrors, warnings };
   const ordered = [...adopted.units, ...compiledOrder];
   // Each statement's ADR 0159 class; a banned one is refused unless its migration is released: frozen in
-  // `RELEASED_BANNED_MIGRATIONS` or named by the committed lock (STA-2866).
+  // `RELEASED_BANNED_MIGRATIONS`, named by the committed lock (STA-2866), or adopted as applied this run (STA-2877).
   const { safety, errors: safetyErrors } = classifyMigrations(
     ordered,
-    new Set([...RELEASED_BANNED_MIGRATIONS, ...lockedIds, ...adoptedIds]),
+    new Set([...RELEASED_BANNED_MIGRATIONS, ...lockedIds, ...adoptedIds, ...adoptingIds]),
   );
+  if (safetyErrors.length > 0) {
+    // With no lock, the banned statement may be one a 0.33 app already applied: its fix names the adoption first.
+    const ownFiles = new Set(
+      found.filter((migration) => migration.owner === "member").map((migration) => migration.file),
+    );
+    return {
+      files: [],
+      errors: safetyErrors.map((error) =>
+        unlockedService && ownFiles.has(error.file)
+          ? { ...error, fix: `${ADOPT_HINT}${error.fix}` }
+          : error,
+      ),
+      warnings,
+    };
+  }
+  // An adopted migration that holds a banned statement core does not already freeze is locked grandfathered, and
+  // said so, since it never met the ban (STA-2877).
+  for (const row of safety.migrations)
+    if (
+      row.class === "banned" &&
+      adoptingIds.has(row.id) &&
+      !RELEASED_BANNED_MIGRATIONS.has(row.id)
+    ) {
+      grandfathered.add(row.id);
+      // The first banned finding names what the statement does (a data write, an index without CONCURRENTLY, …).
+      const banned = row.findings.find((finding) => finding.class === "banned");
+      warnings.push({
+        ...refusal(
+          "migration_banned_adopted",
+          row.file,
+          row.id,
+          `${row.id} ${banned?.reason ?? "holds a statement ADR 0159 bans"}${banned === undefined ? "" : `: ${banned.sql}`}; --adopt-existing-migrations takes it as already applied, so it is locked grandfathered and stays classed banned`,
+          "commit stackra.manifest.json: from then on the lock freezes this migration by its SHA-256, and every migration added after it meets the ban; make any further change in a new migration",
+        ),
+        severity: "warning",
+      });
+    }
   const files = emitMigrations(ordered);
-  return safetyErrors.length > 0
-    ? { files: [], errors: safetyErrors, warnings }
-    : {
-        files: [...files, ...blueprint],
-        errors: [],
-        warnings,
-        lock: ordered.map((unit) => ({ id: unit.id, sha256: unit.sha256 ?? "" })),
-        safety,
-        ...(adopted.units.length > 0
-          ? {
-              adopted: files
-                .filter((file) =>
-                  adopted.units.some((unit) =>
-                    [`${unit.adopted?.name}.up.sql`, `${unit.adopted?.name}.down.sql`].some(
-                      (name) => file.path.endsWith(`/${name}`),
-                    ),
-                  ),
-                )
-                .map((file) => file.path),
-            }
-          : {}),
-      };
+  return {
+    files: [...files, ...blueprint],
+    errors: [],
+    warnings,
+    // A grandfathered entry keeps its mark in every later lock (STA-2877).
+    lock: ordered.map((unit) => ({
+      id: unit.id,
+      sha256: unit.sha256 ?? "",
+      ...(grandfathered.has(unit.id) ? { grandfathered: true as const } : {}),
+    })),
+    safety,
+    ...(adopted.units.length > 0
+      ? {
+          adopted: files
+            .filter((file) =>
+              adopted.units.some((unit) =>
+                [`${unit.adopted?.name}.up.sql`, `${unit.adopted?.name}.down.sql`].some((name) =>
+                  file.path.endsWith(`/${name}`),
+                ),
+              ),
+            )
+            .map((file) => file.path),
+        }
+      : {}),
+  };
 }
