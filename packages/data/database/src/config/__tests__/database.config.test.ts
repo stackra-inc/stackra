@@ -41,9 +41,12 @@ describe("DatabaseConfig", () => {
     ).toThrow(ConfigInvalidError);
   });
 
-  it("picks the Database driver: postgres by default, memory by config, nothing else", () => {
+  it("picks the Database driver: postgres by default, memory or hyperdrive by config, nothing else", () => {
     expect(buildConfig(DatabaseConfig).driver).toBe("postgres");
     expect(buildConfig(DatabaseConfig, { values: { driver: "memory" } }).driver).toBe("memory");
+    expect(buildConfig(DatabaseConfig, { values: { driver: "hyperdrive" } }).driver).toBe(
+      "hyperdrive",
+    );
     expect(DATABASE_CONFIG_SCHEMA.safeParse({ driver: "mysql" }).success).toBe(false);
   });
 
