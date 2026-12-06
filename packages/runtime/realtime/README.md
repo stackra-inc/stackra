@@ -2,10 +2,10 @@
 
 <!--
 Stackra file contract:
-Purpose: the package's reader guide: the realtime connection, transports, rooms, fan-out, the venue relay and configuration (`maxBackoff` is a `Duration`, was `maxBackoffSeconds`).
+Purpose: the package's reader guide: the realtime connection, transports, rooms, fan-out, the venue relay, configuration (`maxBackoff` is a `Duration`, was `maxBackoffSeconds`) and the Workers target on Durable Objects (ADR 0542).
 Boundary: documentation only; the code and the ADRs win on any difference.
 Runtime: none
-Governing contract: ADR 0225; ADR 0346; ADR 0294; owner D10 2026-10-28 (stackra-223: one RetryPolicy, backoffDelay and Duration).
+Governing contract: ADR 0225; ADR 0346; ADR 0294; ADR 0542; owner D10 2026-10-28 (stackra-223: one RetryPolicy, backoffDelay and Duration).
 -->
 
 Stackra realtime: live, data-free refreshes from a service to the sessions allowed to see them. A service
@@ -13,7 +13,8 @@ broadcasts an integration event that declares `broadcast: { permission, audience
 permission on the matching channel gets the event's wire name and occurrence id, never its payload, and then
 refetches through its own queries.
 
-**Tier:** `tier:lib` (`packages/runtime/realtime`). Entries `.`, `./contracts`, `./react` and `./testing`. Depends
+**Tier:** `tier:lib` (`packages/runtime/realtime`). Entries `.`, `./contracts`, `./node`, `./worker`, `./react` and
+`./testing`. Depends
 on `@stackra/contracts`, `@stackra/container`, `@stackra/validation`, `@stackra/config`, `@stackra/events`,
 `@stackra/transport` and zod. React is an optional peer for `./react`.
 
@@ -30,10 +31,14 @@ on `@stackra/contracts`, `@stackra/container`, `@stackra/validation`, `@stackra/
 | `.`           | `RealtimeConnection`                                                                                  | client: one connection, reconnect with backoff, background suspension         |
 | `.`           | `WebsocketRealtimeTransportDriver`, `MemoryRealtimeTransportDriver`                                   | the two `RealtimeTransport` drivers (`websocket` with SSE fallback, `memory`) |
 | `.`           | `REALTIME_PATH`                                                                                       | `/realtime`, the endpoint the client and the generated raw endpoint share     |
+| `.`           | `ProcessRealtimeTokenSealDriver`                                                                      | the default `RealtimeTokenSeal` driver (`process`): tokens stay in the hub    |
 | `./node`      | `LanRealtimeLocalRelayDriver`, `ValkeyRealtimeFanoutDriver`                                           | the venue relay on the local network; the Valkey fan-out between instances    |
+| `./worker`    | `DurableObjectRealtimeDriver`, `RealtimeRoomObject`, `routeRealtimeUpgrade`                           | Workers: sockets in Durable Objects with hibernation, and the upgrade hook    |
+| `./worker`    | `HmacRealtimeTokenSealDriver`                                                                         | Workers: the `hmac` token seal, so any isolate can redeem a token             |
 | `./contracts` | `RealtimeDriver`, `RealtimeTransport`, `RealtimeMessage`, `RealtimeSession`, `RealtimeBroadcast`, ... | the two ports and the types they speak                                        |
 | `./react`     | `useRealtimeConnection`, `useSubscription`                                                            | the connection's state; a listener for one event class                        |
 | `./testing`   | `fakeRealtime`                                                                                        | a `RealtimeFake` connection a test emits events on                            |
+| `./testing`   | `runRealtimeDriverConformance`, `REALTIME_CONFORMANCE_PERMISSION`                                     | the shared suite every `RealtimeDriver` driver passes                         |
 
 ## Channels and audience
 
@@ -142,6 +147,18 @@ await act(() => realtime.emit(OrderPaid, { orderId }));
 The fake is a real `RealtimeConnection`, live by default. `emit` delivers the same data-free refresh the server
 would and drops the payload. `fakeRealtime({ status })` starts it at another status, and `stop()` signs it out.
 
+A driver of `RealtimeDriver` proves itself with the shared suite. `make` gives a fresh driver, a way to connect a
+subscriber (a session holding `REALTIME_CONFORMANCE_PERMISSION`) and, for `realtime.across-instances`, a second
+driver over the same store:
+
+```ts
+const results = await runRealtimeDriverConformance(async () => ({ driver, connect, sibling }));
+expect(results.flatMap((result) => result.mismatches)).toEqual([]);
+```
+
+The cases are `realtime.delivers`, `realtime.channels-apart`, `realtime.closed` and `realtime.across-instances`. The
+memory driver and the `durable_object` driver (over an in-memory Durable Object) run it in the unit tier.
+
 ## More than one instance
 
 `RealtimeFanout` (`./contracts`) carries broadcasts and room frames between the instances of one service. Config
@@ -206,13 +223,51 @@ venue's one scope. Which device hosts, and the peer list, are settings per venue
   generated Encore adapter cannot upgrade a socket, so members there use the stream.
 - The venue relay finds peers from a configured list; there is no multicast discovery, and the relay does not queue
   messages for a device that is away.
+- On Workers (`durable_object`): server-sent events are not served (a plain GET of the realtime paths falls through to
+  the route table, and a client whose network blocks sockets cannot connect there); `collaboration.room.publish`
+  (`publishFrom`) does not reach a member, because no isolate holds one; a room grant's `recheckEdit` cannot travel in
+  a sealed token, so a member's edit right holds until its token expires (keep `subscribeTokenTtl` short where edit
+  rights change often); the member cap is exact, because one object holds the whole room; a subscribe token carries
+  the session's permissions in its URL, so a session with very many permissions makes a long URL.
 
 ## On Cloudflare Workers (ADR 0542)
 
-`@stackra/realtime/worker` holds sockets in Durable Objects with the WebSocket hibernation API: `DurableObjectRealtimeDriver`
-(`realtime.driver: durable_object`) publishes to the `RealtimeRoomObject` of a channel, bound as
-`realtime.durableObject.binding` (`REALTIME_ROOMS`), and `routeRealtimeUpgrade` forwards upgrades on
-`realtime.durableObject.path` to it. A Worker isolate keeps no socket, so `RealtimeHub`'s in-process maps are not used
-there. `runRealtimeDriverConformance` (`./testing`) is the shared suite every realtime driver passes.
+Select the Workers drivers in the environment's config and set the token key as a Worker secret:
 
-The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `realtime`.
+```yaml
+# runway.yaml, an environment that sends the service to cloudflare-workers
+config:
+  realtime:
+    driver: durable_object # DurableObjectRealtimeDriver
+    tokenSeal: hmac # HmacRealtimeTokenSealDriver; the REALTIME_TOKEN_KEY secret, 32 characters or more
+    durableObject: { binding: REALTIME_ROOMS, path: /realtime } # the defaults
+```
+
+A Worker isolate keeps no socket, so `RealtimeHub`'s and `RealtimeRooms`' in-process maps are not used there:
+
+- **Tokens.** With `tokenSeal: hmac`, `RealtimeHub.issueToken` and `RealtimeRooms.issueToken` seal the session (and, for
+  a room, the document and `mayEdit`) into the token with HMAC-SHA256, so the isolate that redeems it need not be the
+  one that issued it. The default `process` seal keeps today's in-process map, so the engine target is unchanged.
+  The two settings go together: `driver: durable_object` without `tokenSeal: hmac` (no room object could redeem a
+  token), or `hmac` beside an engine driver (which redeems only from the hub's map), fails the boot with a
+  `TypeError` that names both settings, instead of refusing every connect with 4401.
+- **Upgrades.** The generated Workers entry passes `routeRealtimeUpgrade` as its upgrade hook. For `Upgrade:
+  websocket` on `realtime.durableObject.path` (refresh channels) or that path plus `/room` (document rooms) it opens
+  the token, checks its kind and expiry, and forwards the upgrade to the `RealtimeRoomObject` that serves it; a bad
+  token gets a socket closed with 4401, as on the engine. Any other request is left to the route table.
+- **Objects.** `RealtimeRoomObject` (re-exported by the entry and bound by Runway as `REALTIME_ROOMS`) holds sockets
+  with the WebSocket hibernation API. A tenant's subscribers share one object (`tenant.<id>`), so one socket hears
+  every module's channel; a session without a tenant joins `principal.<id>`. A document room is one object
+  (`room:<scope>:<document>`) speaking the same protocol as `RealtimeRooms`: `welcome`, relayed frames, `refused`,
+  `left`, the `realtime.rooms` caps and the close codes (`REALTIME_CLOSE`), proven equal by a parity table. The object
+  redeems each token id once, keeps presence in socket attachments (and sessions in its storage) across hibernation,
+  and closes expired tokens (4001) and idle members (4408) from one alarm.
+- **Publishing.** `DurableObjectRealtimeDriver.publish` posts a broadcast to its channel's audience object, which
+  delivers it to the sessions that may receive it (the hub's rule, with `realtime.channelRealms`) and answers the
+  count. A principal's own channel also reaches that principal's subscribers in their tenant objects, which the
+  upgrade hook registered with the principal's object; a tenant object that no longer holds the principal is
+  forgotten.
+
+The Workers-only limits are listed under "Limits today". `runRealtimeDriverConformance` (`./testing`) passes on the
+`durable_object` driver in the unit tier; the `worker` tier runs `src/worker/__tests__/realtime-room.worker.test.ts` on
+workerd once its harness bundles the fixture Worker.

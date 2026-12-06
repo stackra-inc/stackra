@@ -69,6 +69,10 @@ cloudflare-workers` in an environment of `runway.yaml` sends the service there; 
    | `RealtimeDriver` (realtime) | `durable_object`                         | `realtime.driver`     | `realtime.durableObject.binding` (`REALTIME_ROOMS`)                                |
    | `FileSystem` (filesystem)   | `r2`                                     | `filesystem.disk`     | `filesystem.r2.binding` (`FILES`)                                                  |
 
+   Realtime subscribe and room tokens are sealed on this target: `realtime.tokenSeal: hmac` (the `RealtimeTokenSeal`
+   port, keyed by the `REALTIME_TOKEN_KEY` secret) puts a token's claims in the token, because the isolate that redeems
+   it is not the one that issued it; `process`, the in-process map, stays the default, so the engine is unchanged.
+
    Events go outbox → `EventPublisher` (`broker`) → Cloudflare Queues → `consumeEventBatch` → `InboxService`, which
    dedupes. Jobs go `QueueService` → `cloudflare_queues` → `consumeJobBatch`. The outbox relay runs one pass per minute
    Cron Trigger (`relayOutbox`). Schedules: `scheduler.workers.mode` (`tick` by default: one `* * * * *` trigger runs

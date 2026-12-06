@@ -13,7 +13,8 @@
  *           open in the background (a browser tab), backoff capped at thirty seconds, the in-process fan-out and the
  *           room caps of ADR 0346 (the member cap counted across instances). The Valkey URL carries its password, so
  *           it is the `REALTIME_VALKEY_URL` secret; the venue relay's shared key is the `REALTIME_LOCAL_RELAY_KEY`
- *           secret.
+ *           secret; the `hmac` token seal's key is the `REALTIME_TOKEN_KEY` secret. The Workers target (ADR 0542)
+ *           selects `driver: durable_object` with `tokenSeal: hmac`; the defaults keep the engine target as it was.
  * Runtime: isomorphic
  * Governing contract: ADR 0225 (decision 1); ADR 0294 (decisions 4, 19 and 26); ADR 0295 (decision 10); owner D10
  *                     2026-10-28 (stackra-223: `maxBackoff` is a `Duration`, was `maxBackoffSeconds`).
@@ -26,8 +27,10 @@ import { Field, Int, registerSchemas, Schema } from "@stackra/validation";
 import type { RealtimeDriver } from "#contracts/ports/realtime-driver.port";
 import type { RealtimeFanout } from "#contracts/ports/realtime-fanout.port";
 import type { RealtimeLocalRelay } from "#contracts/ports/realtime-local-relay.port";
+import type { RealtimeTokenSeal } from "#contracts/ports/realtime-token-seal.port";
 import { REALTIME_CONFIG_SCHEMA } from "#core/constants/realtime-config-schema.constant";
 import "#core/types/realtime-local-relay-name.type";
+import "#core/types/realtime-token-seal-name.type";
 
 /**
  * The realtime settings of a member.
@@ -46,6 +49,13 @@ export class RealtimeOptions extends Schema {
   /** The `valkey` fan-out's server (`redis://` or `rediss://`, with its password); empty until the secret is set. */
   @Secret("REALTIME_VALKEY_URL")
   fanoutValkeyUrl = "";
+
+  /**
+   * The key the `hmac` token seal signs subscribe and room tokens with (at least 32 characters); empty until the
+   * secret is set, and unused by the default `process` seal.
+   */
+  @Secret("REALTIME_TOKEN_KEY")
+  tokenKey = "";
 
   /** The key every device of one venue shares to link to its relay; empty until the secret is set. */
   @Secret("REALTIME_LOCAL_RELAY_KEY")
@@ -109,6 +119,13 @@ export class RealtimeOptions extends Schema {
    * target, `durable_object` on the Workers target.
    */
   driver: DriverName<RealtimeDriver> = "memory";
+
+  /**
+   * Where a subscribe or room token keeps its claims: `process` in the issuing process (one instance, the engine
+   * default), `hmac` sealed into the token with `tokenKey`, so any instance or Durable Object can redeem it (the
+   * Workers target, beside `driver: durable_object`).
+   */
+  tokenSeal: DriverName<RealtimeTokenSeal> = "process";
 
   /** Where clients connect (`https://api.acme.example`); empty means the page origin. */
   origin = "";
