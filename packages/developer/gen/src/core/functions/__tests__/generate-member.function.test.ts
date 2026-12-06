@@ -11,7 +11,8 @@
  *          never stops writing and comes back in `warnings`, beside a refusal too (STA-340). The committed manifest's
  *          migration lock is carried into the manifest it writes, in the manifest-only pass too (STA-2160). The five
  *          checks staged in 0.19 (write floor, query above L1, step-up, idempotency, tenancy migration) refuse with no
- *          switch; only `call_isolation_missing` is still staged, a warning unless strict (STA-2807, STA-2808).
+ *          switch; only `call_isolation_missing` is still staged, a warning unless strict (STA-2807, STA-2808). A
+ *          service that declares Vitest gets the Encore wiring suite and its config after its Encore files (STA-2838).
  * Boundary: test only; runs on the IR fixtures.
  * The root `vitest.config.ts` shim is listed with the tool configs (STA-1296).
  * Runtime: node (vitest)
@@ -167,6 +168,21 @@ describe("generateMember", () => {
     // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip on purpose: it is what the wire does (Dates become strings, undefined and functions drop)
     expect(JSON.parse(files[0]?.content ?? "{}")).toEqual(JSON.parse(JSON.stringify(manifest)));
     expect(files[0]?.content.endsWith("}\n")).toBe(true);
+  });
+
+  it("writes the Encore wiring suite and its config after the Encore files of a service that declares Vitest (STA-2838)", () => {
+    const withVitest = {
+      ...BILLING_IR,
+      packages: [...(BILLING_IR.packages ?? []), "vitest", "@stackra/vitest-config"],
+    };
+    const paths = generateMember(withVitest).files.map((file) => file.path);
+    const at = paths.indexOf(".stackra/tests/encore-wiring.test.ts");
+    expect(at).toBe(paths.indexOf("stackra-encore/billing/broker-message.ts") + 1);
+    expect(paths[at + 1]).toBe(".stackra/vitest.wiring.config.ts");
+    // Without Vitest the member cannot run it, so gen writes neither.
+    expect(generateMember(BILLING_IR).files.map((file) => file.path)).not.toContain(
+      ".stackra/vitest.wiring.config.ts",
+    );
   });
 
   it("writes the entity files, registrations, boot, webhook route, CronJobs, queue topics and event topics of a service", () => {
