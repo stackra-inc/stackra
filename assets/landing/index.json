@@ -40,7 +40,7 @@
         },
         "href": "https://docs.stackra.figentra.com"
       },
-      "githubHref": "https://github.com/figentra/stackra",
+      "githubHref": "https://github.com/stackra-inc/stackra",
       "navLabel": {
         "en": "Site",
         "ar": "الموقع"
@@ -848,7 +848,7 @@
                 "en": "Code",
                 "ar": "الشيفرة"
               },
-              "href": "https://github.com/figentra/stackra",
+              "href": "https://github.com/stackra-inc/stackra",
               "isExternal": true
             },
             {
@@ -856,7 +856,7 @@
                 "en": "Contributing",
                 "ar": "المساهمة"
               },
-              "href": "https://github.com/figentra/stackra/blob/main/CONTRIBUTING.md",
+              "href": "https://github.com/stackra-inc/stackra/blob/main/CONTRIBUTING.md",
               "isExternal": true
             },
             {
@@ -864,7 +864,7 @@
                 "en": "Licence",
                 "ar": "الترخيص"
               },
-              "href": "https://github.com/figentra/stackra/blob/main/LICENSE",
+              "href": "https://github.com/stackra-inc/stackra/blob/main/LICENSE",
               "isExternal": true
             },
             {

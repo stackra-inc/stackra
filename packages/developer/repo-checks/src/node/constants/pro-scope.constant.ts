@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `PRO_SCOPE`, the npm scope of the Pro packages: no member of figentra/stackra may depend on a name in it.
+ * Purpose: `PRO_SCOPE`, the npm scope of the Pro packages: no member of stackra-inc/stackra may depend on a name in it.
  * Boundary: data only; `checkMember` reads it.
  * Runtime: node
  * Governing contract: ADR 0461 (decision 3); ADR 0077; ADR 0202; BUILDER-RULES rule 6f.

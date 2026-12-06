@@ -233,7 +233,7 @@ const filesOk = {
     sideEffects: false,
     repository: {
       type: "git",
-      url: "git+https://github.com/figentra/stackra.git",
+      url: "git+https://github.com/stackra-inc/stackra.git",
       directory: "packages/data/search",
     },
     publishConfig: { access: "public", provenance: true },
@@ -280,6 +280,20 @@ test("a member's publishConfig names no registry: the release workflow's input s
   };
   assert.deepEqual(checkMemberFiles({ ...filesOk, pkg: pinned }), [
     'package.json publishConfig must be { "access": "public", "provenance": true } with no registry (ADR 0453)',
+  ]);
+});
+
+test("a library's repository.url is stackra-inc/stackra, the repository npm provenance is signed from", () => {
+  const moved = {
+    ...filesOk.pkg,
+    repository: {
+      type: "git",
+      url: "git+https://github.com/figentra/stackra.git",
+      directory: filesOk.dir,
+    },
+  };
+  assert.deepEqual(checkMemberFiles({ ...filesOk, pkg: moved }), [
+    'package.json repository must be { type: "git", url: "git+https://github.com/stackra-inc/stackra.git", directory } (ADR 0177)',
   ]);
 });
 

@@ -15,7 +15,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/figentra/stackra.git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
     "directory": "packages/{{CATEGORY}}/{{NAME}}"
   },
   "publishConfig": {

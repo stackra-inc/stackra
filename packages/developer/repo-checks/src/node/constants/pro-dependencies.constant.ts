@@ -7,7 +7,7 @@
  */
 
 /**
- * The HeroUI Pro packages: Stackra ships free HeroUI and its own components only, so no member of figentra/stackra,
+ * The HeroUI Pro packages: Stackra ships free HeroUI and its own components only, so no member of stackra-inc/stackra,
  * apps included, depends on them (ADR 0469).
  */
 export const PRO_DEPENDENCIES: readonly string[] = ["@heroui-pro/react", "heroui-native-pro"];
