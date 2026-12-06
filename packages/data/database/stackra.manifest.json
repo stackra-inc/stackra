@@ -242,7 +242,7 @@
     {
       "port": "Database",
       "key": "database.Database",
-      "candidates": ["postgres", "memory"],
+      "candidates": ["postgres", "memory", "hyperdrive"],
       "classes": {
         "postgres": {
           "class": "PostgresDatabaseDriver",
@@ -259,6 +259,18 @@
         "memory": {
           "class": "MemoryDatabaseDriver",
           "from": "@stackra/database/testing"
+        },
+        "hyperdrive": {
+          "class": "HyperdriveDatabaseDriver",
+          "from": "@stackra/database/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "PostgreSqlMikroORM",
+                "from": "@mikro-orm/postgresql"
+              }
+            }
+          ]
         }
       },
       "selectedBy": "config:database.driver",
@@ -403,7 +415,15 @@
     },
     {
       "class": "DatabaseRunner",
-      "from": "@stackra/database/node"
+      "from": "@stackra/database/node",
+      "deps": [
+        {
+          "class": {
+            "name": "DatabaseConfig",
+            "from": "@stackra/database"
+          }
+        }
+      ]
     }
   ],
   "commands": [
