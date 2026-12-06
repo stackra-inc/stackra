@@ -27,6 +27,9 @@ gates:
     stops a process still running at its deadline and resolves 124: uses POSIX shell signals; skipped on Windows
     keeps the exit code of a process that ends before its deadline: uses a POSIX shell; skipped on Windows
     finds a tool in a node_modules/.bin above the directory: writes a POSIX executable script; skipped on Windows
+    starts a .cmd shim in node_modules/.bin by its bare name, arguments intact: runs only on Windows, where a tool is a .cmd shim (the Windows smoke workflow, STA-2899)
+  packages/developer/console/src/node/drivers/__tests__/node-process-runner.driver.test.ts:
+    starts a .cmd shim by its bare name, arguments intact: runs only on Windows, where a tool is a .cmd shim (the Windows smoke workflow, STA-2899)
   packages/developer/gen/src/metro-transformer/functions/__tests__/upstream-transformer.function.test.ts:
     refuses an app without a Babel transformer: needs a machine where no root resolves a Metro Babel transformer (ci-box installs one globally)
   packages/runtime/outbox/src/node/__tests__/cross-app-relay.int.test.ts:
