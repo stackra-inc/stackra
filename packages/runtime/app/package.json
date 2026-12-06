@@ -136,6 +136,7 @@
     "lint": "oxlint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:worker": "vitest run --config vitest.worker.config.ts",
     "test:int": "vitest run --config vitest.int.config.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
@@ -163,8 +164,10 @@
     "@stackra/console": "workspace:*",
     "@stackra/entitlements": "workspace:*",
     "@stackra/events": "workspace:*",
+    "@stackra/filesystem": "workspace:*",
     "@stackra/gen": "workspace:*",
     "@stackra/iam": "workspace:*",
+    "@stackra/locking": "workspace:*",
     "@stackra/model": "workspace:*",
     "@stackra/queue": "workspace:*",
     "@stackra/scheduler": "workspace:*",
@@ -191,7 +194,8 @@
     "react-router": "catalog:frontend",
     "tsdown": "catalog:build",
     "typescript": "catalog:build",
-    "vitest": "catalog:quality"
+    "vitest": "catalog:quality",
+    "wrangler": "catalog:deploy"
   },
   "peerDependencies": {
     "electron": "catalog:desktop",

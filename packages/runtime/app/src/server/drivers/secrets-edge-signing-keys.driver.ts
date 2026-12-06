@@ -10,9 +10,11 @@
  *           answers the same keys as `env` and a rotation still needs a restart. It follows a rotation without one
  *           only when the bound store itself reloads: a `bootApp` caller's `SecretStore` override it reloads, or the
  *           reloading boot store of STA-2804. The values are never logged, kept or returned past the guard.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, amended: a `./server` driver may opt in as a `./node`
+ *           one does): it reads one secret through the `SecretStore` port, so the Workers wiring of a service keeps it.
  * Runtime: node
  * Governing contract: ADR 0437 (decision 4: two signing keys, rotated without a cut-over); ADR 0173 (secrets by name);
- *                     ADR 0525; ADR 0263.
+ *                     ADR 0525; ADR 0263; ADR 0542 (decision 5).
  */
 import type { SecretStore } from "@stackra/config/contracts";
 import { Driver } from "@stackra/container";
@@ -28,7 +30,9 @@ import { edgeSigningKeysOf } from "#server/functions/edge-signing-keys-of.functi
  * // runway: config.app.edge.keys: secrets, with STACKRA_EDGE_SIGNING_KEYS in the bound store (today: the environment)
  * const [newest] = await keys.active();
  */
-export class SecretsEdgeSigningKeysDriver extends Driver(EdgeSigningKeys) {
+export class SecretsEdgeSigningKeysDriver extends Driver(EdgeSigningKeys, {
+  runtimes: ["node", "worker"],
+}) {
   /** Where the keys are read from, by name. */
   private readonly secrets: SecretStore;
 
