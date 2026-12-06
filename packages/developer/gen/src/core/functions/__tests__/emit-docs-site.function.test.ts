@@ -311,6 +311,30 @@ describe("emitDocsSite with the fumadocs renderer", () => {
     expect(config).toContain("throw new Error(");
   });
 
+  /**
+   * STA-3395: 404.html is served at every unknown path, where the client matches the splat. A "/404" route of its own
+   * made the client hydrate a different route than the prerendered one (React error #418, then the error screen), so
+   * the 404 page is the page route with no page: prerendered from /404 through the splat, the route the client matches.
+   */
+  it("renders the 404 page from the page route, with no route of its own", () => {
+    const site = fumadocs();
+    const routes = text(site, "app/routes.ts");
+    const route = text(site, "app/routes/page.tsx");
+    const config = text(site, "react-router.config.ts");
+    expect(routes).not.toContain('route("404"');
+    expect(routes).toContain('route("*", "routes/page.tsx")');
+    expect(route).toContain('import NotFound from "./not-found";');
+    expect(route).toContain('const NOT_FOUND_PATH = "404";');
+    expect(route).toContain('if (slugs.join("/") === NOT_FOUND_PATH) return { path: null };');
+    expect(route).toContain("if (loaderData.path === null) return <NotFound />;");
+    // Any other path with no page still throws a 404, so a listed page that lost its file fails the prerender.
+    expect(route).toContain('throw new Response("Not found", { status: 404 });');
+    expect(config).toContain('"/404"');
+    expect(config).toContain(
+      'renameSync(join(client, "404", "index.html"), join(client, "404.html"));',
+    );
+  });
+
   /** "Figentra Geo · Figentra Geo": the home page's own words are the site's name, so it is titled by them alone. */
   it("titles the home page by its own words and fails a build whose title repeats a part", () => {
     const site = fumadocs();
@@ -610,6 +634,19 @@ describe("emitDocsSite with locales", () => {
     ]);
     expect(text(result, "content/ar/index.mdx")).toContain("<bdi>RAGI2929</bdi>");
     expect(text(result, "app/root.tsx")).toContain("dir={locale.dir}");
+    // The switch's action is read under Fumadocs's own key (STA-3395), and the 404 page keeps the default locale at
+    // every path, so its one 404.html hydrates as itself under /ar too.
+    expect(text(result, "app/root.tsx")).toContain(
+      'const CHOOSE_LANGUAGE_KEY = "Choose a language(language switcher)";',
+    );
+    expect(text(result, "app/root.tsx")).not.toContain("chooseLanguage");
+    expect(text(result, "app/root.tsx")).toContain(
+      'const locale = page?.path === null ? localeOf("/") : localeOf(pathname);',
+    );
+    expect(text(result, "app/routes.ts")).not.toContain('route("404"');
+    expect(text(result, "app/routes/page.tsx")).toContain(
+      "if (loaderData.path === null) return <NotFound />;",
+    );
     expect(text(result, "app/lib/layout.tsx")).toContain("i18n: true");
     expect(text(result, "app/theme.css")).toContain(
       'html[lang="ar"] body {\n  font-family: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;',
@@ -666,7 +703,7 @@ describe("emitDocsSite with locales", () => {
       { type: "page", name: "Decisions", url: "/adr" },
       { type: "page", name: "0001", url: "/adr/0001-layout" },
     ]);
-    expect(json.translations.ar.toc).toBe("في هذه الصفحة");
+    expect(json.translations.ar["On this page(table of contents)"]).toBe("في هذه الصفحة");
     expect(json.translations.en).toEqual({});
   });
 
