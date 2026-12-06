@@ -10,6 +10,9 @@
  *            and refused when no member resolves it;
  *          - a local tarball package is carried to `tarballs/`, every reference to it relocated, and its catalog
  *            reference read through its override when checking for staleness, as pnpm records it;
+ *          - an optional peer nothing else reaches is left out, edge and package, and one a member depends on stays;
+ *          - only a test or build tool is left out (reported), a possible runtime driver stays, and a left-out package
+ *            the runtime imports is refused (R4-M4); two tarballs sharing a file name get a name each;
  *          - an npm alias, direct or reached, is followed to its target's own entry, and a direct one is declared
  *            with its `npm:` specifier;
  *          - each refusal returns no document: no lockfile, a member missing from it, a `package.json` that differs
@@ -36,6 +39,33 @@ const MEMBERS = Object.entries(BUILD_MANIFESTS).map(([root, dependencies]) => ({
 
 /** The catalogue member alone. */
 const CATALOGUE = MEMBERS.filter((member) => member.root === "services/catalogue");
+
+/** A lockfile where `lib` declares vitest as an optional peer, with the importer's `direct` dependencies. */
+function lockfileWith(
+  direct: Record<string, { specifier: string; version: string }>,
+): Record<string, unknown> {
+  return {
+    lockfileVersion: "9.0",
+    importers: { "services/example": { dependencies: direct } },
+    packages: {
+      "lib@1.0.0": {
+        resolution: { integrity: "sha512-test-lib" },
+        peerDependencies: { vitest: "5.0.5" },
+        peerDependenciesMeta: { vitest: { optional: true } },
+      },
+      "ms@2.1.3": { resolution: { integrity: "sha512-test-ms" } },
+      "vitest@5.0.5": { resolution: { integrity: "sha512-test-vitest" } },
+    },
+    snapshots: {
+      "lib@1.0.0(vitest@5.0.5)": { dependencies: { ms: "2.1.3", vitest: "5.0.5" } },
+      "ms@2.1.3": {},
+      "vitest@5.0.5": {},
+    },
+  };
+}
+
+/** A local tarball of the app package in `folder`, as a lockfile names it. */
+const tarball = (folder: string): string => `file:../${folder}/stackra-app-0.33.1.tgz`;
 
 describe("planBuildLockfile", () => {
   it("keeps one importer and exactly the packages the production dependencies reach", () => {
@@ -193,6 +223,103 @@ describe("planBuildLockfile", () => {
     expect(lock.dependencies).toEqual({ tool: "1.0.0", ts6: "npm:typescript@6.0.3" });
     const document = lock.document as Record<string, Record<string, unknown>>;
     expect(Object.keys(document["packages"] ?? {})).toEqual(["tool@1.0.0", "typescript@6.0.3"]);
+  });
+
+  it("leaves out an optional peer nothing else reaches, and keeps one a member depends on", () => {
+    const lib = { specifier: "1.0.0", version: "1.0.0(vitest@5.0.5)" };
+    const alone = planBuildLockfile({
+      lockfile: lockfileWith({ lib }),
+      members: [{ root: "services/example", dependencies: { lib: "1.0.0" } }],
+    });
+    expect(alone.errors).toEqual([]);
+    const document = alone.document as Record<string, Record<string, unknown>>;
+    expect(Object.keys(document["packages"] ?? {})).toEqual(["lib@1.0.0", "ms@2.1.3"]);
+    expect(document["snapshots"]?.["lib@1.0.0(vitest@5.0.5)"]).toEqual({
+      dependencies: { ms: "2.1.3" },
+    });
+    const both = planBuildLockfile({
+      lockfile: lockfileWith({ lib, vitest: { specifier: "5.0.5", version: "5.0.5" } }),
+      members: [{ root: "services/example", dependencies: { lib: "1.0.0", vitest: "5.0.5" } }],
+    });
+    expect(Object.keys((both.document as Record<string, object>)["packages"] ?? {})).toContain(
+      "vitest@5.0.5",
+    );
+  });
+
+  it("keeps an optional peer that may be a runtime driver, reports the test tools it leaves out, and refuses a dropped one the runtime imports (R4-M4)", () => {
+    const lockfile = {
+      lockfileVersion: "9.0",
+      importers: {
+        "services/example": {
+          dependencies: {
+            lib: { specifier: "1.0.0", version: "1.0.0(pg-native@3.0.0)(vitest@5.0.5)" },
+          },
+        },
+      },
+      packages: {
+        "lib@1.0.0": {
+          resolution: { integrity: "sha512-test-lib" },
+          peerDependencies: { "pg-native": "3.0.0", vitest: "5.0.5" },
+          peerDependenciesMeta: { "pg-native": { optional: true }, vitest: { optional: true } },
+        },
+        "pg-native@3.0.0": { resolution: { integrity: "sha512-test-pg-native" } },
+        "vitest@5.0.5": { resolution: { integrity: "sha512-test-vitest" } },
+      },
+      snapshots: {
+        "lib@1.0.0(pg-native@3.0.0)(vitest@5.0.5)": {
+          dependencies: { "pg-native": "3.0.0", vitest: "5.0.5" },
+        },
+        "pg-native@3.0.0": {},
+        "vitest@5.0.5": {},
+      },
+    };
+    const members = [{ root: "services/example", dependencies: { lib: "1.0.0" } }];
+    const lock = planBuildLockfile({ lockfile, members });
+    expect(lock.errors).toEqual([]);
+    // the driver a package may import lazily stays; the test runner goes, and is reported
+    expect(Object.keys((lock.document as Record<string, object>)["packages"] ?? {})).toEqual([
+      "lib@1.0.0",
+      "pg-native@3.0.0",
+    ]);
+    expect(lock.droppedPeers).toEqual(["vitest"]);
+    // a dropped package the runtime code imports refuses the export
+    const required = planBuildLockfile({ lockfile, members, required: ["vitest"] });
+    expect(required.errors.map((error) => error.code)).toEqual(["build_optional_peer_required"]);
+  });
+
+  it("gives two tarballs that share a file name a name each, so neither copy overwrites the other", () => {
+    const lockfile = {
+      lockfileVersion: "9.0",
+      importers: {
+        "services/example": {
+          dependencies: {
+            a: { specifier: tarball("one"), version: tarball("one") },
+            b: { specifier: tarball("two"), version: tarball("two") },
+          },
+        },
+      },
+      packages: {
+        [`a@${tarball("one")}`]: { resolution: { integrity: "sha512-a", tarball: tarball("one") } },
+        [`b@${tarball("two")}`]: { resolution: { integrity: "sha512-b", tarball: tarball("two") } },
+      },
+      snapshots: { [`a@${tarball("one")}`]: {}, [`b@${tarball("two")}`]: {} },
+    };
+    const lock = planBuildLockfile({
+      lockfile,
+      members: [
+        { root: "services/example", dependencies: { a: tarball("one"), b: tarball("two") } },
+      ],
+    });
+    expect(lock.errors).toEqual([]);
+    const targets = Object.keys(lock.tarballs);
+    expect(targets).toHaveLength(2);
+    expect(new Set(targets).size).toBe(2);
+    for (const target of targets)
+      expect(target).toMatch(/^tarballs\/[\da-f]{8}-stackra-app-0\.33\.1\.tgz$/);
+    expect(Object.values(lock.tarballs).toSorted()).toEqual([
+      "../one/stackra-app-0.33.1.tgz",
+      "../two/stackra-app-0.33.1.tgz",
+    ]);
   });
 
   it("refuses a stale lockfile: a package.json that differs from its importer", () => {

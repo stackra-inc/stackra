@@ -18,7 +18,7 @@
  *          refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code `runway_engine_block_removed`,
  *          for the CLI's checks to share), the
  *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), the Compose
- *          target's pure planners (`composeDeployOf`, `databaseRolesSqlOf`, `runtimeConfigOf`, `secretsFileOf`,
+ *          target's pure planners (`composeDeployOf`, `composeMembersOf`, `databaseRolesSqlOf`, `runtimeConfigOf`, `secretsFileOf`,
  *          `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`, `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`,
  *          `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), their enums, errors and types.
  * Boundary: names each re-export and declares nothing. The zod schemas, the facts reader and the dev facts path stay
@@ -90,6 +90,7 @@ export { deployTargets } from "#core/functions/deploy-targets.function";
 export { devComposeOf } from "#core/functions/dev-compose-of.function";
 export { builderDockerfileOf } from "#core/functions/builder-dockerfile-of.function";
 export { composeDeployOf } from "#core/functions/compose-deploy-of.function";
+export { composeMembersOf } from "#core/functions/compose-members-of.function";
 export { composeSecretNamesOf } from "#core/functions/compose-secret-names-of.function";
 export { databaseRolesSqlOf } from "#core/functions/database-roles-sql-of.function";
 export { imageDockerfileOf } from "#core/functions/image-dockerfile-of.function";
@@ -142,6 +143,7 @@ export type { EnvironmentSizes } from "#core/types/environment-sizes.type";
 export type { WorkerDrift } from "#core/types/worker-drift.type";
 export type { ComposeDocument } from "#core/types/compose-document.type";
 export type { ComposeBuildFacts } from "#core/types/compose-build-facts.type";
+export type { ComposeMember } from "#core/types/compose-member.type";
 export type { ComposeDeployDocument } from "#core/types/compose-deploy-document.type";
 export type { ComposeDeployInput } from "#core/types/compose-deploy-input.type";
 export type { ComposeDeployPlan } from "#core/types/compose-deploy-plan.type";

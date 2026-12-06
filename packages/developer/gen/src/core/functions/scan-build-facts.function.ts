@@ -1,14 +1,18 @@
 /**
  * Stackra file contract:
  * Purpose: `scanBuildFacts(files, group, engine)`, the build facts of one planned build folder (loop 1 step 10,
- *          STA-3273): the services (`new Service("…")` in `services/<service>/encore.service.ts`), each database
+ *          STA-3273): the services (`new Service("…")` in `services/<member>/encore.service.ts`, with each member key
+ *          beside the engine name it declares, R4-H1), each database
  *          (`new SQLDatabase("…", { migrations: "./…" })`, its folder resolved from the declaring file), each topic
  *          (`new Topic…("…")`) with the subscriptions to it (`new Subscription(<topic>, "…")`, the topic found by the
  *          name it is bound to: in the subscription's own file first, then through that file's relative import of
  *          the name, then the one file that binds it, so two services' `queueDefault` never cross), each cron (`new CronJob("…")`) and each secret the code reads
  *          (`secret("…")`), and whether every service with a cron starts the in-process scheduler in its own engine
  *          files (`startInProcessScheduler(` outside a comment line; re-review: one service's timer ticks only its own
- *          crons).
+ *          crons), and which service serves the probe routes (`GET /readyz`), so a target that runs one process per
+ *          member health-checks each one on the right route (STA-3273), and whether every member's server entry (under
+ *          `src/<member>/_stackra/entry/`) hands `createApp` its bundle (`bundled`, round 7), which Runway needs to run
+ *          several members.
  *          Runway deploys from these facts without reading the code: a database it creates and
  *          migrates, a topic it routes, a secret it maps.
  * Boundary: pure and textual, as gen's other scans are: a name must be a string literal in the declaring call, and a
@@ -60,6 +64,12 @@ const CRON = /new\s+CronJob\(\s*["']([^"']+)["']/g;
 
 /** `startInProcessScheduler(`: the code starts the self-hosted cron timer (gen's `cron.ts`). */
 const IN_PROCESS = /\bstartInProcessScheduler\(/;
+
+/** A member's server entry in the build folder's copied sources: `src/<member>/_stackra/entry/server.ts`. */
+const SERVER_ENTRY = /^src\/[^/]+\/_stackra\/entry\/server\.[cm]?[jt]s$/;
+
+/** The member list a server entry hands `createApp`. */
+const BUNDLE = /\bbundle:\s*\[/;
 
 /** `secret("NAME")`. */
 const SECRET = /\bsecret\(\s*["']([^"']+)["']\s*\)/g;
@@ -113,6 +123,8 @@ export function scanBuildFacts(
 } {
   const errors: GenError[] = [];
   const services = new Set<string>();
+  // Member key (the service folder) to the engine service name it declares.
+  const members = new Map<string, string>();
   const databases = new Map<string, BuildDatabase>();
   const topics = new Map<string, Set<string>>();
   // Each file's topic bindings (binding name to topic name), and each file's relative imports (local name to the
@@ -122,6 +134,8 @@ export function scanBuildFacts(
   const subscriptions: { binding: string; name: string; file: string }[] = [];
   // Each HTTP route (method and path, every parameter read as one) and the first service that declares it.
   const routes = new Map<string, string>();
+  // The service that declares `GET /readyz`: the probe routes' owner.
+  let probes: string | undefined;
   const crons = new Map<string, BuildCron>();
   const secrets = new Set<string>();
   // The services whose own engine files start the in-process scheduler, outside comment lines.
@@ -148,13 +162,20 @@ export function scanBuildFacts(
     return false;
   };
 
+  // Whether each member's server entry passes its bundle (an older gen's does not).
+  const entries = files.filter((file) => SERVER_ENTRY.test(file.path));
+  const bundled = entries.length > 0 && entries.every((file) => BUNDLE.test(file.content));
   for (const file of files) {
     if (!file.path.startsWith(`${RUNTIME_SERVICES_DIR}/`) || !/\.[cm]?[jt]sx?$/.test(file.path))
       continue;
     const service = file.path.split("/")[1] ?? "";
     const folder = file.path.slice(0, file.path.lastIndexOf("/"));
     const text = file.content;
-    for (const [, name] of text.matchAll(SERVICE)) if (name !== undefined) services.add(name);
+    for (const [, name] of text.matchAll(SERVICE))
+      if (name !== undefined) {
+        services.add(name);
+        members.set(service, name);
+      }
     for (const [, name, migrations] of text.matchAll(DATABASE)) {
       if (name === undefined || !claim("database", name, file.path)) continue;
       databases.set(name, {
@@ -191,6 +212,7 @@ export function scanBuildFacts(
     for (const [, method, path] of text.matchAll(ROUTE)) {
       if (method === undefined || path === undefined) continue;
       const route = `${method} ${path.replaceAll(/:[^/]+/g, ":_")}`;
+      if (method === "GET" && path === "/readyz") probes ??= service;
       const first = routes.get(route);
       if (first === undefined) routes.set(route, service);
       else if (first !== service)
@@ -256,12 +278,17 @@ export function scanBuildFacts(
       group,
       engine,
       services: [...services].toSorted(byText),
+      members: [...members.entries()]
+        .map(([member, name]) => ({ member, service: name }))
+        .toSorted((a, b) => byText(a.member, b.member)),
       databases: sortedNames(databases.values()),
       topics: [...topics.entries()]
         .map(([name, subs]) => ({ name, subscriptions: [...subs].toSorted(byText) }))
         .toSorted((a, b) => byText(a.name, b.name)),
       crons: sortedNames(crons.values()),
       secrets: [...secrets].toSorted(byText),
+      ...(probes === undefined ? {} : { probes }),
+      ...(bundled ? { bundled: true as const } : {}),
       // Every service with a cron must start the scheduler itself; another service's timer ticks only its own crons.
       ...(crons.size > 0 && [...crons.values()].every((cron) => started.has(cron.service))
         ? { scheduler: "in-process" as const }

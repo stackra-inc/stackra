@@ -44,6 +44,7 @@ export { ServiceClientSessionDriver } from "#server/drivers/service-client-sessi
 export { AppDrainingError } from "#server/errors/app-draining.error";
 export { DrainTimeoutError } from "#server/errors/drain-timeout.error";
 export { NotReadyError } from "#server/errors/not-ready.error";
+export { ServiceNotHostedError } from "#server/errors/service-not-hosted.error";
 export { BearerTokenInvalidError } from "#server/errors/bearer-token-invalid.error";
 export { CsrfTokenInvalidError } from "#server/errors/csrf-token-invalid.error";
 export { EdgeSignatureInvalidError } from "#server/errors/edge-signature-invalid.error";
@@ -51,6 +52,9 @@ export { OriginNotAllowedError } from "#server/errors/origin-not-allowed.error";
 export { apiCacheControl } from "#server/functions/api-cache-control.function";
 export { corsHeaders } from "#server/functions/cors-headers.function";
 export { createApp } from "#server/functions/create-app.function";
+export { isHostedService } from "#server/functions/is-hosted-service.function";
+export { checkHostedServices } from "#server/functions/check-hosted-services.function";
+export { hostedServicesOf } from "#server/functions/hosted-services-of.function";
 export { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
 export { devSignInUser } from "#server/functions/dev-sign-in-user.function";
 export { nodeBodyStream } from "#server/functions/node-body-stream.function";

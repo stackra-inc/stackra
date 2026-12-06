@@ -34,9 +34,10 @@ export class RunwayComposeRenderCommand extends Command({
   @Str
   env = COMPOSE_DEPLOY.environment;
 
-  /** An image to pin instead of the last build's. */
+  /** The images to pin instead of the last build's. */
   @Option({
-    description: "Pin this image (<repository>@sha256:<digest>) instead of the last build's",
+    description:
+      "Pin these images instead of the last build's: <repository>@sha256:<digest> for an app of one member, else <member>=<image>,…",
   })
   @Str
   image?: string;

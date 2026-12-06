@@ -49,7 +49,8 @@ export abstract class QueueDriver extends Port {
   abstract push(job: QueuedJob): Promise<boolean>;
 
   /**
-   * The next job of `queue` (of any queue when `undefined`) due at `now`: a waiting job whose `runAt` has come, or a
+   * The next job of `queue` (of any queue of the driver's namespace when `undefined`: a driver that keeps no namespace
+   * takes any queue whose name has none) due at `now`: a waiting job whose `runAt` has come, or a
    * running one whose reservation lapsed. Among them the highest `priority` wins, then the job whose scope (on its
    * queue) has the fewest jobs running, then the oldest `runAt`; a job whose scope already runs `scopeConcurrency`
    * jobs on its queue is skipped. It is marked running with one more attempt and held until `now` plus its `lease`; no

@@ -26,6 +26,7 @@ import { stringify } from "yaml";
 import { BUILD_FOLDER } from "#core/constants/build-folder.constant";
 import { BUILD_MIGRATOR_SOURCE } from "#core/constants/build-migrator-source.constant";
 import { planBuildLockfile } from "#core/functions/plan-build-lockfile.function";
+import { runtimeImportsOf } from "#core/functions/runtime-imports-of.function";
 import { planRuntimeFolder } from "#core/functions/plan-runtime-folder.function";
 import { scanBuildFacts } from "#core/functions/scan-build-facts.function";
 import type { BuildFolderFacts } from "#core/types/build-folder-facts.type";
@@ -141,6 +142,9 @@ export function planBuildFolder(
   const scanned = scanBuildFacts(runtime.files, group, engineVersion);
   errors.push(...scanned.errors);
   const hasDatabase = scanned.facts.databases.length > 0;
+  // The packages the members' runtime code imports (their wiring binds each driver the configuration selects): none may
+  // be one the production install leaves out (R4-M4).
+  const required = runtimeImportsOf(runtime.files);
   const lock = planBuildLockfile({
     lockfile: options.lockfile,
     members: members.map((member) => ({
@@ -149,6 +153,7 @@ export function planBuildFolder(
     })),
     extras: hasDatabase ? [BUILD_FOLDER.migratorClient.name] : [],
     ...(options.patches === undefined ? {} : { patches: options.patches }),
+    required,
   });
   errors.push(...lock.errors);
   for (const [key, path] of Object.entries(lock.patches))
@@ -201,6 +206,7 @@ export function planBuildFolder(
     files: files.toSorted((a, b) => byText(a.path, b.path)),
     facts,
     tarballs: lock.tarballs,
+    droppedPeers: lock.droppedPeers ?? [],
     errors,
   };
 }

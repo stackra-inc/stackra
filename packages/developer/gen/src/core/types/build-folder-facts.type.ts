@@ -26,6 +26,12 @@ export interface BuildFolderFacts {
   readonly packageManager: string;
   /** Every service the image hosts, sorted. */
   readonly services: readonly string[];
+  /**
+   * Each service member: its member key (its folder, what the wiring, the queue namespace and the hosted list name)
+   * beside the engine service name it declares, which differ when the member adopts an engine name (`shop` →
+   * `orders`), by member key.
+   */
+  readonly members: readonly { readonly member: string; readonly service: string }[];
   /** Every database, sorted by name. */
   readonly databases: readonly BuildDatabase[];
   /** Every topic, sorted by name. */
@@ -38,4 +44,11 @@ export interface BuildFolderFacts {
   readonly migrate?: readonly string[];
   /** `in-process` when the engine files start the in-process scheduler (`startInProcessScheduler`); absent otherwise. */
   readonly scheduler?: "in-process";
+  /** The service that serves the probe routes (`GET /readyz`), when one does; a host app has one such member. */
+  readonly probes?: string;
+  /**
+   * `true` when every member's server entry hands `createApp` its `bundle` (the member keys the image bundles), so each
+   * process checks its hosted list against them; absent for entries an older gen wrote (round 7, STA-3273).
+   */
+  readonly bundled?: true;
 }
