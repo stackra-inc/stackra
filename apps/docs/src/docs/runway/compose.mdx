@@ -8,6 +8,7 @@ queue and the app. Compose on one host is Stackra's first self-hosted target, an
 default for a created app.
 
 ```bash
+stackra runway compose export  [--env <env>] [--json]
 stackra runway compose build   [--env <env>] [--json]
 stackra runway compose render  [--env <env>] [--image <images>] [--json]
 stackra runway compose secrets [--env <env>] [--json]
@@ -45,8 +46,11 @@ The folder also holds:
 - `stackra-build.json`, which lists the services, databases, topics, crons, secret names and the package manager;
 - the migrator.
 
-Gen writes the folder. For now the export is experimental (`experimentalExportBuildFolder` from `@stackra/gen/node`)
-and is not yet a CLI step. It refuses a member that depends on one of the project's own packages.
+`stackra runway compose export` writes the folder from every folder under `services/` that holds a `package.json`,
+through gen's exporter. It replaces the whole folder, so nothing from an earlier export or a local install reaches the
+image, and it writes nothing when it refuses (exit 1, each refusal named). It also refuses a member that depends on
+one of the project's own packages. `stackra deploy` runs the export itself, so you run it by hand only to build with
+the `compose` commands below.
 
 An app made from packed tarballs works too: each tarball its members reach is copied into the folder's `tarballs/`, and
 the lockfile points there.
@@ -80,7 +84,44 @@ member list (`compose_bundle_missing`): generate the services again, then export
 An app of several members always runs one image per member. `--image` then names each one,
 `<member>=<image>,<member>=<image>`; one image for such an app is refused.
 
+## Deploy and promote
+
+`compose` is a deploy destination like the others, so `stackra deploy` and `stackra promote` ship to it. Run them on
+the Docker host, from a checkout of the commit you ship:
+
+```bash
+stackra runway compose secrets --env staging   # once per environment, before its first deploy
+stackra deploy --env staging
+stackra promote --to production --sha <sha>   # with production checked out at <sha>
+```
+
+For an environment whose services go to `compose`, the deploy:
+
+1. checks that the checked-out commit is the one it ships (`HEAD`, or `--sha`);
+2. runs `compose export`, then `compose build`;
+3. runs `compose up`, which records the commit in `deploys.jsonl`;
+4. verifies the deploy: the environment must run that commit, and every replica of the member that serves the probe
+   routes must answer `GET /healthz` and `GET /readyz` on its published port the way gen's probe routes do (status
+   200, `{"status":"up"}` and `{"status":"ready"}`, and `cache-control: no-store`). A deploy that does not verify
+   fails.
+
+`stackra deploy --env <env> --dry-run` prints these steps and runs nothing. One deploy of an environment runs at a time
+on a host, as for every destination.
+
+A promotion ships the commit the source environment runs (the commit of its last line in `deploys.jsonl`), or the one
+`--sha` names. The image holds the environment's own address, so a promotion builds that commit again for the target
+environment, with the same frozen lockfile and pinned engine, instead of moving the source environment's image. The
+target environment needs `deploy.on: promote`.
+
+Compose runs one environment on one host. A deploy refuses an environment that lists `regions` or `dedicated`
+deployments: ship those to a cloud destination.
+
+`runway deploy <target>` and `runway promote <sha>` dispatch GitHub caller workflows (`targets.compose.workflows`).
+They run nothing on the host themselves.
+
 ## What each command does
+
+- **`export`** writes the build folder, as described in [Before you start](#before-you-start).
 
 - **`build`** builds the app image in four steps:
   1. It writes the runtime config into the environment's folder. The config says where the database and the queue
@@ -235,6 +276,14 @@ database never take each other's jobs.
   cron fired once per minute through the scheduler into the member's own Postgres queue, where its own worker ran the
   job, which wrote one row per minute.
 
+- The deploy's check of the probe routes is tested over a real HTTP server: both routes answering as gen's do on
+  every replica pass, and a 503, a body that is not JSON, the wrong status, a missing `no-store`, a 404 or a closed
+  port each fail.
+- An integration test deploys a created app through the compose provider on a real Docker host and checks
+  `/healthz` and `/readyz` on the published port. It runs only on a host that names a prepared app in
+  `STACKRA_COMPOSE_PROOF_APP` (a checkout of an app made by `stackra create`, installed and generated). It deploys
+  `preview` unless `STACKRA_COMPOSE_PROOF_ENV` names another environment, and never `production`.
+
 Not proven yet: a tenant user's call. A served call gets no scope from the token, so IAM refuses it.
 
 The roles file makes the packages' system-access role itself (`NOLOGIN`, no password, no RLS bypass), and the migration
@@ -269,12 +318,12 @@ On the Docker host you deploy to, with Docker and Docker Compose installed. It n
 
 The app is published on `127.0.0.1` only. To serve users, put a TLS reverse proxy on the host in front of it.
 
-This is not `runway deploy` or `runway promote`: neither one drives the Compose target yet. The deploy records are
-local to the host, not GitHub deployments.
+The deploy records are local to the host, not GitHub deployments.
 
 ## Examples
 
 ```bash
+stackra runway compose export
 stackra runway compose build
 stackra runway compose render
 # Read each value without echoing it or keeping it in shell history, then write the file.
