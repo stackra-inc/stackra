@@ -201,6 +201,7 @@ export class StackraDocsConfig extends DocsConfig {
             "runway/env-orphans",
             "runway/evidence",
             "runway/migrations-record",
+            "runway/workers-export",
           ],
         },
       ],

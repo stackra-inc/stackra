@@ -1,0 +1,151 @@
+---
+title: "Cloudflare Workers"
+description: "Run a Stackra service on Cloudflare Workers: the opt-in, the runway.yaml member, the drivers by config, what a deploy does, and the worker test tier."
+icon: "cloud"
+---
+
+{/* Stackra file contract. Purpose: the guide to the Cloudflare Workers service destination (ADR 0542): starting an app on Workers (`stackra create --target workers`), the `targets.cloudflare-workers` member with its `service` block, the drivers chosen by config, what Runway's deploy does (export, migrations over the direct URL, rendered bindings, staged rollout, probes, triggers), the secrets, the account resources, and the `worker` test tier. Boundary: documentation; the code is the contract (`@stackra/runway`, `@stackra/cli`, `@stackra/vitest-config/worker`, `@stackra/infra-cloudflare/node`). Runtime: docs. Governing contract: ADR 0542; ADR 0519 (amended); ADR 0173; ADR 0182. */}
+
+A Stackra service can run on Cloudflare Workers as well as on the self-hosted engine
+([ADR 0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)). It is a choice in `runway.yaml`, per
+environment: your actions, models and modules do not change, and `stackra dev` keeps running the service on your
+machine. Self-hosting with Compose stays the default.
+
+## Start an app on Workers
+
+```bash
+stackra create my-app --target workers
+```
+
+`--target workers` writes three things into the root `runway.yaml`:
+
+- `hosting: cloudflare`, which sends every deployed environment's services and web apps to `cloudflare-workers` (an
+  environment that writes its own `destinations` gets `services: cloudflare-workers` there).
+- The Workers drivers as each deployed environment's service config defaults: `queue.driver` and
+  `queue.broker.driver` are `cloudflare_queues`, `database.driver` is `hyperdrive` and `locking.driver` is
+  `durable_object`. Dev keeps its own drivers.
+- One member per service under `targets.cloudflare-workers`, with a `service` block naming the env var that holds its
+  Hyperdrive id.
+
+An app you already have opts in the same way: add the member below and send an environment's services to
+`cloudflare-workers`.
+
+## The member
+
+```yaml
+targets:
+  cloudflare-workers:
+    compatibilityDate: "2026-10-06"
+    members:
+      example:
+        path: services/example
+        customDomains: [api.acme.example.com] # the probes are smoked here
+        placement: { region: aws:eu-central-1 } # next to the database
+        service:
+          hyperdrive: { id: EXAMPLE_HYPERDRIVE_ID }
+          buckets: { FILES: EXAMPLE_FILES_BUCKET }
+          queues:
+            namePrefix: acme-staging-
+            consumer: { maxBatchSize: 10, maxRetries: 3 }
+            perQueue: { events: { maxRetries: 10 } }
+          secretsStore:
+            storeId: ACME_SECRETS_STORE_ID
+            secrets: { NOTES_API_KEY: notes-api-key }
+          migrationsUrl: STACKRA_DIRECT_DATABASE_URL
+```
+
+A member with a `service` block ships under the `services` kind and keeps no hand-written `wrangler.jsonc`: its whole
+wrangler config is rendered at deploy from gen's facts, this block and the operational settings (presets, `defaults`,
+the member's own keys, its `environments`). Every value in the block is a name: an env var the deploy job holds, a
+limit or a suffix. Ids never enter git.
+
+| Key             | Default                       | Meaning                                                                                         |
+| --------------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `name`          | `{member}-{environment}`      | The Worker's name in each environment, so staging and production are two Workers.               |
+| `hyperdrive`    | none                          | The env var of the Hyperdrive id; required when the service has a database.                     |
+| `queues`        | 10, 5 s, 3 retries, 30 s      | Consumer limits for every queue, then `perQueue`; `deadLetterSuffix` (`-dlq`) and `namePrefix`. |
+| `buckets`       | `{}`                          | The env var of each R2 bucket name, by binding.                                                 |
+| `kv`            | `{}`                          | The env var of each KV namespace id, by binding.                                                |
+| `secretsStore`  | none                          | The env var of the store id, and which secrets live there (env name to store secret name).      |
+| `placement`     | none                          | A region near the database; or set `placement` on the member (one home only).                   |
+| `migrationsUrl` | `STACKRA_DIRECT_DATABASE_URL` | The secret holding the direct, non-Hyperdrive database URL the migrations run over.             |
+
+## Drivers by config
+
+Every Cloudflare primitive sits behind a port you already use, chosen by a config value. Nothing in your code imports
+Cloudflare.
+
+| Port                             | Driver                      | Config key                            | Binding (default)        |
+| -------------------------------- | --------------------------- | ------------------------------------- | ------------------------ |
+| `BrokerPublisher`, `QueueDriver` | `cloudflare_queues`         | `queue.broker.driver`, `queue.driver` | `QUEUE_<NAME>`           |
+| `Database`                       | `hyperdrive`                | `database.driver`                     | `HYPERDRIVE`             |
+| `LockDriver`                     | `durable_object`            | `locking.driver`                      | `LOCKS`                  |
+| `Cache`                          | `workers`, `durable_object` | `cache.driver`                        | `CACHE`, `CACHE_OBJECTS` |
+| `RealtimeDriver`                 | `durable_object`            | `realtime.driver`                     | `REALTIME_ROOMS`         |
+| `FileSystem`                     | `r2`                        | `filesystem.disk`                     | `FILES`                  |
+
+Schedules run from one minute Cron Trigger by default (`scheduler.workers.mode: tick`); stored schedules stay in
+Postgres, because Cron Triggers cannot be created at run time.
+
+## What a deploy does
+
+`stackra deploy --env staging --kind services` (or [`runway plan`](/runway/plan) to see it first) runs, per member:
+
+1. Build the service's workspace dependencies.
+2. [`stackra runway workers:export`](/runway/workers-export): gen writes the Workers entry, the route table and the
+   facts.
+3. `stackra db migrate` over the direct database URL (`migrationsUrl`, given to the migrator as `DATABASE_DIRECT_URL`
+   for that one command). Never over Hyperdrive, which keeps no session advisory lock. A failed migration stops the
+   deploy before any upload.
+4. Render `.stackra/worker/wrangler.deploy.json` with the environment's ids, upload a version with the service's
+   secrets in a private temporary file, and remove the rendered file.
+5. Stage the version at 0%, smoke it by version override, then move traffic in the member's `rollout` steps
+   (production only), smoking after each step and rolling back on a failure. With no `smoke` of its own, the smoke is
+   the service's `/healthz` and `/readyz` on each Custom Domain, and every answer must carry `x-stackra-version`.
+6. `wrangler triggers deploy`: the Cron Triggers and queue consumers follow the version once it serves.
+
+Durable Object classes: Runway reads which classes are live (read-only API, `CLOUDFLARE_API_TOKEN_READ`) and orders
+one migration per class (`<ClassName>-v1`). A deploy whose classes are all live keeps the staged rollout; a new class
+goes out at 100% with `wrangler deploy`, then is smoked. Removing a live class is refused: it would delete its data.
+
+## Secrets
+
+The service's `@Secret` names become Worker secrets uploaded with each version, read from the deploy job's environment
+(decrypted from its sops scope). A secret listed under `secretsStore` is bound from the Secrets Store instead; the owner
+creates and fills the store, and agents never write it. `runway secrets:sync` lists a Workers service's secrets with
+the writer `cloudflare-workers`.
+
+## Account resources
+
+Queues, dead letter queues and the Hyperdrive configuration are declared with
+`workerServiceResources` from `@stackra/infra-cloudflare/node`, driven by the same facts, and applied by the owner with
+`pulumi up`. The Hyperdrive id it outputs goes into the env var the member's `service.hyperdrive.id` names.
+
+## The worker test tier
+
+`stackra test --tier worker` runs a member's `.worker.test.ts` files on real workerd through Miniflare, with no
+Cloudflare account. A service sent to Workers gets gen's smoke test (`.stackra/tests/worker-smoke.worker.test.ts`):
+its bundle answers its probes with the version header and runs each Cron Trigger. Write your own with
+`workerHarnessFromBuild` from `@stackra/vitest-config/worker`:
+
+```typescript
+// src/modules/notes/__tests__/notes.worker.test.ts
+import { workerHarnessFromBuild, workerTestDatabase } from "@stackra/vitest-config/worker";
+
+const database = workerTestDatabase();
+
+describe.skipIf(database === undefined)("notes on workerd", () => {
+  it("answers its readiness probe", async () => {
+    const worker = await workerHarnessFromBuild({
+      root: process.cwd(),
+      database: database?.pooled,
+    });
+    expect((await worker.fetch("/readyz")).status).toBe(200);
+    await worker.dispose();
+  });
+});
+```
+
+Point `STACKRA_WORKER_TEST_DATABASE_URL` at a Postgres and `STACKRA_WORKER_TEST_POOLED_URL` at a pgbouncer in
+transaction mode in front of it: the pool stands in for Hyperdrive, so a setting that leaks across transactions fails
+the test. The `worker-e2e` workflow runs the tier this way on every pull request that touches a package.
