@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
- * Purpose: the consumer contract of the `./native` entry: `useQuery` and `useAction` are exported and nothing else is;
- *          `useAction` is the isomorphic hook and `useQuery` the native one.
+ * Purpose: the consumer contract of the `./native` entry: `useQuery`, `useLazyQuery` and `useAction` are exported and
+ *          nothing else is; `useAction` and `useLazyQuery` are the isomorphic hooks and `useQuery` the native one.
  * Boundary: test only; imports the stand-in barrel through its `#native` alias, with `react-native` stubbed (it does not
  *           load in vitest).
  * Runtime: node (vitest)
@@ -20,7 +20,7 @@ vi.mock("react-native", () => ({
 
 describe("@stackra/clients/native", () => {
   it("exports exactly its values", () => {
-    expect(Object.keys(native).sort()).toEqual(["useAction", "useQuery"]);
+    expect(Object.keys(native).sort()).toEqual(["useAction", "useLazyQuery", "useQuery"]);
   });
 
   it("shares useAction with the react entry and has its own useQuery", () => {

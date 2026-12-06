@@ -1,8 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: the consumer contract of the `./react` entry: every hook the template imports from `@stackra/clients/react`
- *          (`useQuery`, `useInfiniteQuery`, `useQueryClient`, `useAction`, `useIntentRouter`) is exported, nothing
- *          else is, and `IntentMatch` resolves.
+ *          (`useQuery`, `useInfiniteQuery`, `useLazyQuery`, `useQueryClient`, `useAction`, `useIntentRouter`) is
+ *          exported, nothing else is, and `IntentMatch` resolves.
  * Boundary: test only; imports the stand-in barrel through its `#react` alias.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decision 15).
@@ -19,6 +19,7 @@ describe("@stackra/clients/react", () => {
       "useAction",
       "useInfiniteQuery",
       "useIntentRouter",
+      "useLazyQuery",
       "useQuery",
       "useQueryClient",
     ]);
