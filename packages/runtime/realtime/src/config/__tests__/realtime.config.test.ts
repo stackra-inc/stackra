@@ -10,6 +10,7 @@
  * Governing contract: ADR 0022; ADR 0269; ADR 0294 (decisions 19, 20 and 26); ADR 0225.
  */
 import { buildConfig, Config, ConfigInvalidError, configKey } from "@stackra/config";
+import { SecretStore } from "@stackra/config/contracts";
 import { Duration, Realm } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
 import { duration } from "@stackra/validation";
@@ -44,11 +45,15 @@ describe("RealtimeConfig", () => {
 
   it("builds with the dev-safe defaults", () => {
     const config = buildConfig(RealtimeConfig);
-    const { fanoutValkeyUrl, localRelayKey, ...defaults } = REALTIME_CONFIG_SCHEMA.parse({});
+    const { fanoutValkeyUrl, localRelayKey, tokenKey, ...defaults } = REALTIME_CONFIG_SCHEMA.parse(
+      {},
+    );
     expect({ ...config }).toEqual(defaults);
     expect(config.fanoutValkeyUrl).toBe(fanoutValkeyUrl);
     expect(config.localRelayKey).toBe(localRelayKey);
+    expect(config.tokenKey).toBe(tokenKey);
     expect(config.driver).toBe("memory");
+    expect(config.tokenSeal).toBe("process");
     expect(config.origin).toBe("");
     expect(config.channelRealms).toEqual(["platform", "tenant", "customer"]);
     expect(config.reconnectOnForeground).toBe(false);
@@ -62,6 +67,20 @@ describe("RealtimeConfig", () => {
     const commerce = buildConfig(CommerceRealtimeConfig);
     expect(commerce.channelRealms).toEqual(["tenant"]);
     expect(commerce.subscribeTokenTtl).toBe("PT5M");
+  });
+
+  it("reads the hmac token seal's key from the REALTIME_TOKEN_KEY secret", () => {
+    const config = buildConfig(RealtimeConfig, {
+      values: { driver: "durable_object", tokenSeal: "hmac" },
+      secrets: new (class extends SecretStore {
+        get(name: string): string | undefined {
+          return name === "REALTIME_TOKEN_KEY" ? "k".repeat(32) : undefined;
+        }
+      })(),
+    });
+    expect(config.driver).toBe("durable_object");
+    expect(config.tokenSeal).toBe("hmac");
+    expect(config.tokenKey).toBe("k".repeat(32));
   });
 
   it("takes a runway values layer and an env-fed origin", () => {
@@ -95,6 +114,7 @@ describe("RealtimeConfig", () => {
     const {
       fanoutValkeyUrl: _mobileSecret,
       localRelayKey: _mobileKey,
+      tokenKey: _mobileTokenKey,
       ...mobile
     } = Mobile$.parse({});
     expect(mobile).toEqual({ ...buildConfig(MobileRealtimeConfig) });
@@ -105,6 +125,7 @@ describe("RealtimeConfig", () => {
     const {
       fanoutValkeyUrl: _commerceSecret,
       localRelayKey: _commerceKey,
+      tokenKey: _commerceTokenKey,
       ...commerce
     } = Commerce$.parse({});
     expect(commerce).toEqual({ ...buildConfig(CommerceRealtimeConfig) });
