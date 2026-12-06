@@ -38,8 +38,12 @@
  *           in a package's own wiring so are those from an undeclared `@stackra/*` package (its tests never build that
  *           candidate). The
  *           sections other packages own (extension points, seeders, ...) are added by those targets.
+ *           The Workers variant (`variant: "worker"`, `.stackra/gen/wiring.worker.ts`, ADR 0542 decision 5) lists
+ *           only the candidates `isWorkerLoadable` keeps: `.`, `/contracts` and `/worker` entries, and a `/node` or
+ *           `/server` entry only when its manifest class (or the member's own driver) lists `worker` in `runtimes`; the
+ *           engine wiring is unchanged by it.
  * Runtime: isomorphic
- * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0227 2026-10-24 note
+ * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0542 (decision 5); ADR 0227 2026-10-24 note
  *                     (build-time wiring from constructor types); registry v3.1 section 5 item 4; ADR 0308; ADR 0224;
  *                     ADR 0260 (decisions 3 and 6: an injected client over the transport the topology picks); ADR 0266
  *                     (memory first: a test's `useDrivers("memory")` finds the packages' memory candidates).
@@ -69,6 +73,7 @@ import { topological } from "#core/functions/topological.function";
 import { rootModuleOf } from "#core/functions/root-module-of.function";
 import { systemDriverDefaults } from "#core/functions/system-driver-defaults.function";
 import { inboxProducersOf } from "#core/functions/inbox-producers-of.function";
+import { isWorkerLoadable } from "#core/functions/is-worker-loadable.function";
 import { webhookIntegrations } from "#core/functions/webhook-integrations.function";
 import type { ClassRef } from "#core/types/class-ref.type";
 import type { ClassValue } from "#core/types/class-value.type";
@@ -194,6 +199,8 @@ interface Candidate {
   readonly deps: readonly TokenRef[];
   /** `Driver(Port, { testDefault: true })`: the member's own tests take it when nothing else decides. */
   readonly testDefault?: boolean;
+  /** `Driver(Port, { runtimes })`: the server runtimes a `./node` driver also runs on (ADR 0542 decision 5). */
+  readonly runtimes?: readonly string[];
 }
 
 /** The drivers of one port in the wiring, with the names the member itself declares. */
@@ -299,7 +306,7 @@ function dependencyDriverTables(ir: MemberIR): Map<string, PackageTable> {
       if (typeof classes !== "object" || classes === null) continue;
       const table = tables.get(driver.key) ?? { candidates: [] };
       for (const [name, value] of Object.entries(classes as Record<string, unknown>)) {
-        const { class: type, from, deps } = (value ?? {}) as Record<string, unknown>;
+        const { class: type, from, deps, runtimes } = (value ?? {}) as Record<string, unknown>;
         if (typeof type !== "string" || typeof from !== "string") continue;
         if (table.candidates.some((known) => known.name === name)) continue;
         const tokens = (Array.isArray(deps) ? deps : [])
@@ -309,7 +316,14 @@ function dependencyDriverTables(ir: MemberIR): Map<string, PackageTable> {
           (dep) =>
             importable(ir, dep.class.from) && (dep.of === undefined || importable(ir, dep.of.from)),
         );
-        table.candidates.push({ name, type: { name: type, from }, deps: reachable ? tokens : [] });
+        table.candidates.push({
+          name,
+          type: { name: type, from },
+          deps: reachable ? tokens : [],
+          ...(Array.isArray(runtimes)
+            ? { runtimes: runtimes.filter((item): item is string => typeof item === "string") }
+            : {}),
+        });
       }
       const selectedBy = driver["selectedBy"];
       if (typeof selectedBy === "string") table.selectedBy ??= selectedBy;
@@ -353,10 +367,18 @@ function dependencyConfigs(ir: MemberIR): Map<string, string> {
  * The wiring file of `ir`.
  *
  * @param ir - the member read by discovery.
+ * @param variant - `engine` (the default, `.stackra/gen/wiring.ts`) or `worker` (`.stackra/gen/wiring.worker.ts`:
+ *        only the candidates a Worker loads, ADR 0542 decision 5).
  * @example
  * emitWiring(ir); // the content of `.stackra/gen/wiring.ts`
+ * emitWiring(ir, "worker"); // the content of `.stackra/gen/wiring.worker.ts`
  */
-export function emitWiring(ir: MemberIR): string {
+export function emitWiring(ir: MemberIR, variant: "engine" | "worker" = "engine"): string {
+  /** Whether the target's runtime loads `candidate` (the Workers rule, else the member's runtimes). */
+  const loads = (candidate: Candidate): boolean =>
+    variant === "worker"
+      ? isWorkerLoadable(candidate.type.from, candidate.runtimes)
+      : isLoadable(ir, candidate.type.from);
   const imports = new Map<string, Map<string, boolean>>();
   const local = new Map<string, string>();
   const use = (from: string, name: string, typeOnly = false): void => {
@@ -571,11 +593,15 @@ export function emitWiring(ir: MemberIR): string {
     const key = portKey(member, port.name);
     const entry = ports.get(key) ?? { port, key, candidates: [], own: [] };
     const name = driverName(declared.file, port.name);
+    const runtimes = declared.options["runtimes"];
     entry.candidates.push({
       name,
       type: own(declared),
       deps: declared.deps,
       ...(declared.options["testDefault"] === true ? { testDefault: true } : {}),
+      ...(Array.isArray(runtimes)
+        ? { runtimes: runtimes.filter((item): item is string => typeof item === "string") }
+        : {}),
     });
     entry.own.push(name);
     ports.set(key, entry);
@@ -654,7 +680,7 @@ export function emitWiring(ir: MemberIR): string {
     // a native or desktop one its targets lack), so each wiring lists only what its runtimes load: a port left with
     // none (`SignInBrowser` on a server or a web app) stays out, and a port left with one (`ClientSession` in a web
     // app) needs no selector, else the boot fails choosing a driver nothing on that runtime asks for (STA-2830).
-    const candidates = table.candidates.filter((candidate) => isLoadable(ir, candidate.type.from));
+    const candidates = table.candidates.filter(loads);
     if (candidates.length === 0) return brought;
     const entry = ports.get(key) ?? { port: dep.class, key, candidates: [], own: [] };
     for (const candidate of candidates)
@@ -777,7 +803,11 @@ export function emitWiring(ir: MemberIR): string {
   const driverLines: string[] = [];
   const registry: string[] = [];
   const portRegistry: string[] = [];
-  for (const { port, key, candidates, own: owned, selectedBy } of ports.values()) {
+  for (const { port, key, candidates: listed, own: owned, selectedBy } of ports.values()) {
+    // The member's own drivers are listed for every runtime of the engine wiring; the Workers wiring keeps only the
+    // ones a Worker loads, and a port left with none stays out of it.
+    const candidates = variant === "worker" ? listed.filter(loads) : listed;
+    if (candidates.length === 0) continue;
     const selected = selectors.get(port.name);
     const select = selected?.selectedBy ?? selectedBy;
     // A package's own wiring is registered only by its own tests: a port gets its memory driver, else its one
@@ -902,7 +932,7 @@ export function emitWiring(ir: MemberIR): string {
     "} satisfies Wiring;",
   );
   // A web-and-native app's native entry takes the drivers of iOS and Android for its follow-the-system ports.
-  if (clientRuntimes(ir).length > 1) {
+  if (variant === "engine" && clientRuntimes(ir).length > 1) {
     const natives = systemDriverDefaults(ir, "native").flatMap(({ port, driver }) => {
       const table = [...ports.values()].find((entry) => entry.port.name === port.name);
       return table?.candidates.some((candidate) => candidate.name === driver) === true
@@ -928,16 +958,20 @@ export function emitWiring(ir: MemberIR): string {
     );
   }
 
+  const wiringName = variant === "worker" ? "Workers container wiring" : "container wiring";
   const header = generatedHeader({
     from: "the kind classes under src/, their constructor parameter types and src/config/*.config.ts",
     purpose:
-      `the container wiring of ${ir.package}: the module graph, the platform classes it injects, every binding with ` +
-      "its kind, module, lifetime and constructor tokens, the config classes, the drivers per port with lazy " +
-      "candidates, the replacements and the partners.",
+      `the ${wiringName} of ${ir.package}: the module graph, the platform ` +
+      "classes it injects, every binding with its kind, module, lifetime and constructor tokens, the config classes, " +
+      "the drivers per port with lazy candidates, the replacements and the partners.",
     boundary:
       "derived at build time from each file's path, base class and constructor parameter types; no reflect-metadata " +
-      "and no string token. A class is its own token; a class without `@Lifetime` is a singleton.",
-    runtime: "isomorphic",
+      "and no string token. A class is its own token; a class without `@Lifetime` is a singleton." +
+      (variant === "worker"
+        ? " Only the candidates a Worker loads are listed (ADR 0542 decision 5): no client, server or Node-only entry."
+        : ""),
+    runtime: variant === "worker" ? "worker" : "isomorphic",
   });
   return [header, ...importLines(imports), "", ...lines].join("\n") + "\n";
 }

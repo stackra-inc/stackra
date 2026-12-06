@@ -112,6 +112,7 @@ import { ROOT_DTS_TSCONFIG } from "#core/constants/root-dts-tsconfig.constant";
 import { emitE2ePageFiles } from "#core/functions/emit-e2e-page-files.function";
 import { emitLoadTierConfig } from "#core/functions/emit-load-tier-config.function";
 import { emitTierConfig } from "#core/functions/emit-tier-config.function";
+import { emitWorkerSmokeTest } from "#core/functions/emit-worker-smoke-test.function";
 import { emitMigrationsCheck } from "#core/functions/emit-migrations-check.function";
 import { checkQueueSettings } from "#core/functions/check-queue-settings.function";
 import { checkSubscriptions } from "#core/functions/check-subscriptions.function";
@@ -598,10 +599,15 @@ export async function generate(
   let files = [...manifestFiles, ...encoreFiles, ...migrationFiles];
   // A member with an `.int.test.ts`, its own or gen's, gets the integration-tier config beside the unit one
   // (`stackra test --tier int`), so the generated tenant-isolation test runs with no authored int test beside it; one
-  // with a `.contract.test.ts` gets the contract-tier config the same way (`stackra test --tier contract`).
+  // with a `.contract.test.ts` gets the contract-tier config the same way (`stackra test --tier contract`), and one
+  // with a `.worker.test.ts` the worker-tier config (`stackra test --tier worker`, on workerd, ADR 0542).
+  // A service an environment sends to Cloudflare Workers gets gen's worker smoke test, so the `worker` tier has a
+  // subject with no authored test beside it (ADR 0542 decision 11); without a Workers target nothing changes.
+  const workerSmoke = emitWorkerSmokeTest(ir);
+  if (workerSmoke !== undefined) files.push(workerSmoke);
   if (files.some((file) => file.path === ".stackra/vitest.config.ts")) {
     const paths = files.map((file) => file.path);
-    for (const tier of ["int", "contract"] as const)
+    for (const tier of ["int", "contract", "worker"] as const)
       if (hasTierTests(root, tier, paths)) files.push(emitTierConfig(ir.package, tier));
   }
   // A member with a `.load.test.ts` gets the load-tier config beside the unit one (`stackra test --tier load`, STA-317).

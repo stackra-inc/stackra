@@ -1092,6 +1092,10 @@ export function buildManifest(ir: MemberIR): {
     const name = driverName(declared.file, port.name);
     const entry = drivers.get(key) ?? { port: port.name, key, candidates: [] };
     entry.candidates.push(name);
+    // The runtimes a `./node` driver also runs on (`Driver(Port, { runtimes })`), which the Workers wiring reads to
+    // keep it as a candidate (ADR 0542 decision 5); absent for every driver that does not declare them, so an
+    // existing manifest stays byte for byte the same.
+    const runtimes = declared.options["runtimes"];
     if (published)
       entry.classes = {
         ...entry.classes,
@@ -1099,6 +1103,9 @@ export function buildManifest(ir: MemberIR): {
           class: declared.name,
           from: exportedFrom(declared.name, packageSpecifier(ir.package, declared.file)),
           ...(declared.deps.length > 0 ? { deps: declared.deps.map(publicToken) } : {}),
+          ...(Array.isArray(runtimes) && runtimes.length > 0
+            ? { runtimes: runtimes.filter((item): item is string => typeof item === "string") }
+            : {}),
         },
       };
     drivers.set(key, entry);
