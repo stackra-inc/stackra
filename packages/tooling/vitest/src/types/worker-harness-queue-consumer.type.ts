@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: `WorkerHarnessQueueConsumer`, the consumer settings of one queue a `worker` tier harness starts, as Miniflare
- *          takes them: batch size and wait, retries, dead letter queue and retry delay.
+ *          5 takes them in a `queue` trigger: batch size and wait, retries, dead letter queue and retry delay.
  * Boundary: a type only.
  * Runtime: node
  * Governing contract: ADR 0542 (decisions 10 and 11).
