@@ -21,6 +21,7 @@ export default mergeConfig(
 | `./coverage`          | `withCoverage`, the shared coverage gate at each member's floor |
 | `./int`               | `intTier`, the integration tier (`test:int`) of a member        |
 | `./contract`          | `contractTier`, the contract tier (`test:contract`) of a member |
+| `./worker`            | `workerTier` and the workerd harness (`test:worker`, ADR 0542)  |
 | `./generated`         | `loadGeneratedConfig`, gen's member config or its stand-in      |
 | `./load`              | `loadTier`, the k6 load tier (`test:load`) of a member          |
 
@@ -86,3 +87,29 @@ the generated config in `contractTier` from `@stackra/vitest-config/contract` th
 then `stackra contract`, the `oasdiff` check of every member's HTTP contract (ADR 0182 decision 4).
 
 `passWithNoTests` is off on purpose: a package with no tests fails `pnpm test` until it has one.
+
+## The worker tier (ADR 0542)
+
+A member with `.worker.test.ts` files gets `.stackra/vitest.worker.config.ts` from gen (`workerTier` from `./worker`),
+run by `stackra test --tier worker` (turbo `test:worker`). The tests drive real workerd through Miniflare from Node,
+one file after another in forks; `@cloudflare/vitest-pool-workers` is not used while its peer range is Vitest 4.
+Miniflare is loaded at run time from the member, or from the member's `wrangler` (a `catalog:deploy` dev dependency of
+every Workers member), so the workerd binary is the one wrangler locks and this package adds no dependency.
+
+```ts
+import { workerHarnessFromBuild, workerTestDatabase } from "@stackra/vitest-config/worker";
+
+const database = workerTestDatabase(); // STACKRA_WORKER_TEST_DATABASE_URL / _POOLED_URL, else TESTBED_POSTGRES_HOST
+const worker = await workerHarnessFromBuild({ root: process.cwd(), database: database?.pooled });
+await worker.fetch("/readyz"); // a standard Response
+await worker.scheduled("* * * * *"); // { outcome: "ok", noRetry: false }
+await worker.queue("default", [{ body: { id: 1 } }]); // what the queue handler acked and retried
+await worker.dispose();
+```
+
+`workerHarnessFromBuild` bundles with the member's wrangler on the id-free build config
+`stackra runway workers:export` writes and reads every binding from it and gen's facts; `startWorkerHarness` takes the
+options directly (script, compatibility date and flags, bindings, Hyperdrive URLs, queue producers and consumers,
+Durable Objects, KV and R2). Point the pooled URL at a pgbouncer in transaction mode: it stands in for Hyperdrive, so a
+setting that leaks across transactions fails the test.
+
