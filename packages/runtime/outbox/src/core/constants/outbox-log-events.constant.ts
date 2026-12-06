@@ -1,6 +1,8 @@
 /**
  * Stackra file contract:
- * Purpose: `OUTBOX_LOG_EVENTS`, the names of the log lines the relays and the inboxes write.
+ * Purpose: `OUTBOX_LOG_EVENTS`, the names of the log lines the relays and the inboxes write, and on the Workers target
+ *          (ADR 0542) the integration event consumer: a Queues message that is not an event, and a receipt that failed
+ *          and is retried.
  * Boundary: internal; snake_case after the package key, as every log event name is. A line carries ids, codes and
  *           counts, never a payload.
  * Runtime: isomorphic
@@ -27,4 +29,8 @@ export const OUTBOX_LOG_EVENTS = Object.freeze({
   inboxForbidden: "outbox.inbox_forbidden",
   /** The inbox refused a verified request whose envelope or data broke its schema. */
   inboxInvalid: "outbox.inbox_invalid",
+  /** A Cloudflare Queues message was not an integration event (a poison message): acknowledged without a receipt. */
+  messagePoisoned: "outbox.message_poisoned",
+  /** A Cloudflare Queues event's receipt failed; Queues delivers it again after a backoff. */
+  receiptFailed: "outbox.receipt_failed",
 });

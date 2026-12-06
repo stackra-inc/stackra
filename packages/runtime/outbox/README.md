@@ -231,9 +231,17 @@ listener.
 
 ## On Cloudflare Workers (ADR 0542)
 
-`@stackra/outbox/worker` delivers integration events on Workers: the broker `EventPublisher` reaches Cloudflare Queues
-through `@stackra/queue`'s `cloudflare_queues` publisher, `consumeEventBatch` hands each delivered envelope to
-`InboxService.receive` (which dedupes), and `relayOutbox` runs one relay pass from the minute Cron Trigger in place of
-the endless `relay.work()` loop. The Postgres outbox, delivery, change feed and inbox drivers are used unchanged.
+`@stackra/outbox/worker` delivers integration events on Workers. The broker `EventPublisher` reaches Cloudflare Queues
+through `@stackra/queue`'s `cloudflare_queues` publisher (the topic is the event's wire name, so its producer binding is
+`QUEUE_` plus the wire name in SCREAMING_SNAKE unless `queue.broker.cloudflareQueues.bindings` names another).
 
-The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `queue`.
+| Export              | What it does                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `consumeEventBatch` | The `queue()` consumer of an event queue: hands each envelope to `InboxService.receive` (which dedupes by the event id, so a redelivery runs its listeners once) and acks it. |
+| `relayOutbox`       | One relay pass (`OutboxRelayService.relay()`) from the minute Cron Trigger, in place of the engine's endless `relay.work()` loop; answers how many rows it handled.          |
+
+A failed receipt is logged (`outbox.receipt_failed`) and retried after the job backoff, then dead-lettered by the
+queue's `max_retries` and dead letter queue (Runway settings); a body that is not an envelope is logged
+(`outbox.message_poisoned`) and acknowledged. The Postgres outbox, delivery, change feed, inbox, device sequence,
+offline cap and replica log drivers run unchanged on Workers: they import nothing Node-only and reach Postgres only
+through the `Database` port, so each declares `runtimes: ["node", "worker"]` and gen keeps it in the Workers wiring.
