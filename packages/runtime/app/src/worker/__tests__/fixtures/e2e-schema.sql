@@ -17,9 +17,10 @@ $$;
 drop schema if exists e2e cascade;
 create schema e2e;
 
--- A tenant's notes: a row is visible and writable only inside its own scope.
+-- A tenant's notes: a row is visible and writable only inside its own scope. The fixture maps it as the `E2eNote`
+-- entity (an `integer` key, so `serial`), written and read through MikroORM.
 create table e2e.notes (
-  id bigserial primary key,
+  id serial primary key,
   scope_id text not null,
   body text not null
 );

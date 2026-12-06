@@ -25,7 +25,10 @@
  *           `Database.current()`, as `postgres` does (STA-2868). Statements are counted for the query guard and handed
  *           to the observers through the same `observedLogger` as `postgres` (a file of `./node` that imports no Node
  *           built-in but `AsyncLocalStorage`). No read replica yet: `onReplica` runs on the primary. `PostgresDatabaseDriver`
- *           is untouched: the engine target keeps its pool, startup timeouts and replicas.
+ *           is untouched: the engine target keeps its pool, startup timeouts and replicas. Workers forbid `new
+ *           Function`, with which MikroORM builds each entity's hydrators, comparators and key getters: the boot hands
+ *           `connect` the `compiledFunctions` that `compileOrmFunctions` generated in Node for the same entities, from
+ *           the same `hyperdriveOrmShape`, and a function still generated at boot fails it with what to do about it.
  * Runtime: worker
  * Governing contract: ADR 0542 (decisions 3 and 5); ADR 0014; ADR 0097; ADR 0327 (decisions 3 and 5); ADR 0473 (the
  *                     2026-11-26 note: the gate); STA-2868 (the container instance delegates); `.agents/rules/tenancy.md`.
@@ -35,7 +38,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { GeneratedCacheAdapter, RequestContext, TransactionContext } from "@mikro-orm/core";
 import type { Dictionary } from "@mikro-orm/core";
 import { MikroORM, PostgreSqlConnection } from "@mikro-orm/postgresql";
-import type { EntityManager } from "@mikro-orm/postgresql";
+import type { EntityManager, Options } from "@mikro-orm/postgresql";
 import type { DetachedStep } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
 import type { ScopeRef } from "@stackra/contracts";
@@ -48,10 +51,10 @@ import { REGISTERED_ENTITIES } from "#core/constants/registered-entities.constan
 import { connectDetachedRuns } from "#core/functions/connect-detached-runs.function";
 import { deleteFilters } from "#core/functions/delete-filters.function";
 import { runInScope } from "#core/functions/run-in-scope.function";
+import { hyperdriveOrmShape } from "#core/functions/hyperdrive-orm-shape.function";
 import { runTransaction } from "#core/functions/run-transaction.function";
 import { timeoutMilliseconds } from "#core/functions/timeout-milliseconds.function";
 import { EntityResultCacheAdapter } from "#core/orm/entity-result-cache.adapter";
-import { StackraNamingStrategy } from "#core/orm/stackra.naming-strategy";
 import { Database } from "#core/ports/database.port";
 import type { TransactionOptions } from "#core/types/transaction-options.type";
 import { ConnectionGate } from "#core/values/connection-gate.value";
@@ -138,7 +141,10 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
       () => requireHyperdriveInvocation().driver,
     );
     // the synchronous constructor: no file-based discovery, no extension autoload, no socket (ADR 0097 decision 5.4)
-    const orm = new MikroORM({
+    const orm = newWorkerOrm({
+      // the entities, naming strategy and discovery: what decides each generated function, shared with
+      // compileOrmFunctions so its keys and bodies are the ones asked for here
+      ...hyperdriveOrmShape(entities),
       // the database name only: each invocation passes the binding's full connection string to its own pool
       clientUrl: withoutCredentials(connectionString),
       // reason: MikroORM types `driverOptions` as a loose dictionary; a ready Kysely dialect is one of its documented forms
@@ -146,17 +152,17 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
       preferReadReplicas: false,
       // the database exists (Runway migrated it over a direct connection); never probe or create it from a Worker
       ensureDatabase: false,
-      entities,
       filters: deleteFilters(entities),
       subscribers,
       resultCache: { adapter: EntityResultCacheAdapter },
-      namingStrategy: StackraNamingStrategy,
       metadataCache:
         options.metadata === undefined
           ? { enabled: false }
           : { enabled: true, adapter: GeneratedCacheAdapter, options: { data: options.metadata } },
-      // a raw-SQL driver (idempotency, rate limits, holds) connects with no entities registered
-      discovery: { inferDefaultValues: false, warnWhenNoEntities: false },
+      // Workers forbid `new Function`: MikroORM runs these pre-compiled entity functions instead of generating them
+      ...(options.compiledFunctions === undefined
+        ? {}
+        : { compiledFunctions: options.compiledFunctions }),
       allowGlobalContext: false,
       debug: options.debug ?? false,
       loggerFactory: (loggerSettings) => observedLogger(loggerSettings, options.observers ?? []),
@@ -306,6 +312,27 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
       return current;
     throw new Error(
       "The hyperdrive database is not connected: the Worker's boot (HyperdriveDatabaseDriver.connect) connects it before a call reaches the container's Database",
+    );
+  }
+}
+
+/**
+ * The isolate's MikroORM instance from `options`. A function MikroORM had to generate at runtime fails in a Worker
+ * with an `EvalError` (Workers forbid `new Function`); that one is answered with what to do about it: hand
+ * `connect` the `compiledFunctions` that `compileOrmFunctions` (`@stackra/database/node`) made for the same entities.
+ *
+ * @throws Error naming the missing pre-compiled functions, with MikroORM's `EvalError` as its cause.
+ */
+function newWorkerOrm(options: Options): MikroORM {
+  try {
+    return new MikroORM(options);
+  } catch (error) {
+    if (!(error instanceof EvalError)) throw error;
+    throw new Error(
+      "MikroORM generated an entity function at runtime, which Workers forbid: pass HyperdriveDatabaseDriver.connect " +
+        "the compiledFunctions that compileOrmFunctions (@stackra/database/node) made for the same entities, " +
+        "regenerated whenever the entities or MikroORM change",
+      { cause: error },
     );
   }
 }

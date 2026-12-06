@@ -7,8 +7,9 @@
  *          `commit`; a caller's own timeout is a `set local` after those; two concurrent invocations never share a
  *          connection; a wrapped `waitUntil` task keeps the invocation's connections open past the answer, an unwrapped
  *          straggler is refused once they closed, and a late wrapper opens fresh ones; a query outside an invocation
- *          is refused; the container's instance delegates; and
- *          `hyperdriveInvocation` refuses any other connected database.
+ *          is refused; the container's instance delegates; `connect` runs the entity functions `compileOrmFunctions`
+ *          made and generates none, and a boot that would generate code (an `EvalError`, as workerd answers
+ *          `new Function`) fails naming the fix; and `hyperdriveInvocation` refuses any other connected database.
  * Boundary: test only. The binding lookup is mocked, and MikroORM's per-invocation dialect is replaced by a recording
  *           Kysely driver (spied on `PostgreSqlConnection.createKyselyDialect` when it is given a connection string),
  *           so every statement the driver sends is seen in order and no Postgres runs. The base dialect (compiler,
@@ -16,6 +17,13 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 3); `.agents/rules/tenancy.md`.
  */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { EntitySchema, Utils } from "@mikro-orm/core";
+import type { CompiledFunctions } from "@mikro-orm/core";
 import { PostgreSqlConnection } from "@mikro-orm/postgresql";
 import { Duration } from "@stackra/contracts";
 import type { ScopeRef } from "@stackra/contracts";
@@ -24,6 +32,7 @@ import { vi } from "vitest";
 
 import { ACTIVE_DATABASE } from "#core/constants/active-database.constant";
 import { Database } from "#core/ports/database.port";
+import { compileOrmFunctions } from "#node/functions/compile-orm-functions.function";
 import { HyperdriveDatabaseDriver } from "#worker/drivers/hyperdrive-database.driver";
 import { hyperdriveInvocation } from "#worker/functions/hyperdrive-invocation.function";
 import type { KyselyDialect } from "#worker/types/kysely-dialect.type";
@@ -39,6 +48,41 @@ vi.mock("#worker/functions/worker-binding.function", () => ({
 const CONNECTION_STRING = "postgres://app:secret@abc123.hyperdrive.local:5432/app";
 
 const acme: ScopeRef = { id: "scp_01ja0000000000000000000001", path: "platform.acme" };
+
+/** A tenant's note: the entity the compiled-functions cases connect with. */
+class Note {
+  declare id: number;
+
+  declare scopeId: string;
+
+  declare body: string;
+}
+
+const NoteSchema = new EntitySchema<Note>({
+  class: Note,
+  schema: "notes",
+  tableName: "notes",
+  properties: {
+    id: { type: "integer", primary: true, autoincrement: true },
+    scopeId: { type: "string" },
+    body: { type: "string" },
+  },
+});
+
+/** The temporary folders the compiled-functions cases wrote, removed after each test. */
+const folders: string[] = [];
+
+/** The default export of the module `source`, written to a file and imported, as a Worker bundle takes it. */
+async function loadCompiled(source: string): Promise<CompiledFunctions> {
+  const folder = mkdtempSync(join(tmpdir(), "stackra-orm-functions-"));
+  folders.push(folder);
+  const file = join(folder, "orm-functions.mjs");
+  writeFileSync(file, source);
+  const loaded = (await import(/* @vite-ignore */ pathToFileURL(file).href)) as {
+    readonly default: CompiledFunctions;
+  };
+  return loaded.default;
+}
 
 /** The shipped `database.timeouts`. */
 const TIMEOUTS = {
@@ -115,6 +159,7 @@ afterEach(async () => {
   if (current instanceof HyperdriveDatabaseDriver) await current.close();
   ACTIVE_DATABASE.current = undefined;
   vi.restoreAllMocks();
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
 /** A connected driver over the `HYPERDRIVE` binding with the shipped timeouts and no entities. */
@@ -141,6 +186,38 @@ describe("HyperdriveDatabaseDriver.connect", () => {
     const driver = await connect();
     expect(Database.current()).toBe(driver);
     expect(wires).toEqual([]);
+  });
+
+  it("runs the entity functions compileOrmFunctions made, and generates none", async () => {
+    const compiledFunctions = await loadCompiled(compileOrmFunctions([NoteSchema]).source);
+    const created = vi.spyOn(Utils, "createFunction");
+    const driver = await HyperdriveDatabaseDriver.connect({
+      binding: "HYPERDRIVE",
+      entities: [NoteSchema],
+      compiledFunctions,
+    });
+    const note = driver.orm.em.fork().create(Note, { id: 1, scopeId: acme.id, body: "hello" });
+    expect(note).toBeInstanceOf(Note);
+    expect(created.mock.calls.length).toBeGreaterThan(0);
+    // each function was looked up in the given set: none fell back to `new Function`, which Workers forbid
+    for (const [, , given, key] of created.mock.calls)
+      expect(key === undefined ? undefined : given?.[key]).toBeTypeOf("function");
+  });
+
+  it("refuses a boot that would generate code as a Worker does, naming the fix, with the EvalError as cause", async () => {
+    // what workerd answers to `new Function` (Workers forbid code generation from strings)
+    vi.spyOn(Utils, "createFunction").mockImplementation(() => {
+      throw new EvalError("Code generation from strings disallowed for this context");
+    });
+    const boot = HyperdriveDatabaseDriver.connect({
+      binding: "HYPERDRIVE",
+      entities: [NoteSchema],
+    });
+    const refused: unknown = await boot.catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(Error);
+    expect((refused as Error).message).toMatch(/compileOrmFunctions/);
+    expect((refused as Error).cause).toBeInstanceOf(EvalError);
+    expect(ACTIVE_DATABASE.current).toBeUndefined();
   });
 });
 
