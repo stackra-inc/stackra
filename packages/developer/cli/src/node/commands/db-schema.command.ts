@@ -6,7 +6,7 @@
  *          under `--json` and as the tool's result.
  * Boundary: reads the catalogue only, through the member's own `@stackra/database/node` (`describeSchema`), in a
  *           read-only transaction; local dev and the testbed only, refused anywhere else. The connection comes from
- *           `inspectionSetup` (the environment, else the local Encore database), never from an argument.
+ *           `inspectionSetup` (the environment, else the local database), never from an argument.
  * Runtime: node
  * Governing contract: ADR 0282 (decision 5: query the local database); `.agents/rules/tenancy.md` (point 2);
  *                     STA-2906.
