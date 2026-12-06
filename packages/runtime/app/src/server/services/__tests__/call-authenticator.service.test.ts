@@ -5,7 +5,8 @@
  *          `userID`; with no `ServicePrincipals` driver bound, a user token still passes and every service token is
  *          refused (never a 500); a service bearer with a valid forwarded user token is that service acting for the
  *          user (`onBehalfOf`), in the user's tenant, and nothing it answers carries the forwarded token; no token, a
- *          non-bearer scheme, an expired token, a wrong audience, an unknown service subject and malformed claims are
+ *          non-bearer scheme, an expired token, a wrong audience, an unknown service subject, malformed claims and (with
+ *          no key source bound, STA-2838) a malformed token are
  *          each one `BearerTokenInvalidError`, and so are an expired forward, a forward for another audience, a
  *          forwarded service token, a forward with no service bearer and a forward beside a user bearer; a forward for
  *          another scope than the principal's passes here, since only `CallIsolationDriver` reads the tree; no refusal carries a token; a key source that cannot reach the issuer
@@ -135,7 +136,7 @@ async function authenticate(
   {
     keys = TestKeys,
     principals = true,
-  }: { keys?: typeof MemoryJsonWebKeysDriver; principals?: boolean } = {},
+  }: { keys?: typeof MemoryJsonWebKeysDriver | null; principals?: boolean } = {},
 ): Promise<CallAuthData> {
   vi.stubEnv("STACKRA_BEARER_ISSUER", ISSUER);
   vi.stubEnv("STACKRA_BEARER_AUDIENCE", AUDIENCE);
@@ -145,7 +146,12 @@ async function authenticate(
     modules: { shop: { exports: [], dependsOn: [], type: ShopModule } },
     config: [{ key: "app.bearer", provide: BearerConfig }],
     drivers: [
-      { port: JsonWebKeys, key: "app.JsonWebKeys", candidates: { memory: async () => keys } },
+      // null: no key source bound at all.
+      ...(keys === null
+        ? []
+        : [
+            { port: JsonWebKeys, key: "app.JsonWebKeys", candidates: { memory: async () => keys } },
+          ]),
       ...(principals
         ? [
             {
@@ -302,6 +308,18 @@ describe(CallAuthenticator, () => {
     const refusal = await authenticate(
       { authorization: await bearer(serviceClaims) },
       { principals: false },
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(isRefusal(refusal, BearerTokenInvalidError)).toBe(true);
+  });
+
+  it("refuses a malformed token as unauthenticated even with no key source bound (STA-2838)", async () => {
+    // The generated Encore wiring suite probes every guarded route with this token and expects 401, never a 500.
+    const refusal = await authenticate(
+      { authorization: "Bearer wiring.not-a.token" },
+      { keys: null },
     ).then(
       () => undefined,
       (error: unknown) => error,
