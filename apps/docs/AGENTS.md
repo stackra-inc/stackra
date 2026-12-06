@@ -7,7 +7,7 @@ Stackra file contract:
 Purpose: the agent notes of @figentra/docs: the docs layout, its checks, the system map and the personal data it holds.
 Boundary: this member only; the project rules are in the root AGENTS.md.
 Runtime: none
-Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0452; root AGENTS.md; stackra-177; STA-1373; STA-1575; STA-2847.
+Governing contract: ADR 0002 (2026-10-27 amendment); ADR 0452; root AGENTS.md; stackra-177; STA-1373; STA-1575; STA-2847; STA-3392.
 -->
 
 Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, React Router prerenders it, and the
@@ -76,6 +76,14 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
   the same change. A code the extractor cannot follow to a literal fails the test: write it as a literal, or, for a
   rule passed through from another tool, add it to `PASSED_THROUGH_RULES` and explain it on the page.
 
+## Accessibility suite (`e2e/`, `scripts/serve-site/`)
+
+- `e2e/__tests__/a11y.e2e.test.ts` runs axe (`@stackra/testing/e2e`) over a sample of English and Arabic pages in light
+  and dark, and checks `lang` and `dir` on `<html>` (STA-3392). Add a page kind to its `PAGES` list when you add one.
+- It reads the built site through `scripts/serve-site/serve-site.ts`, which answers paths as the Worker's assets layer
+  does (`resolve-site-path.ts`, tested in `scripts/serve-site/__tests__/`). `turbo run test:e2e --filter=@figentra/docs`
+  builds first; `a11y-docs.yml` runs it in CI (advisory, [CI runbook](src/docs/runbooks/ci.mdx)).
+
 ## Rules that fail the build
 
 - gen's refusals (`docs_source_misplaced`, `docs_page_unlisted`, `docs_page_missing`, `docs_asset_unreferenced`, …);
@@ -85,7 +93,7 @@ Fumadocs documentation site (ADR 0514): gen writes it into `.stackra/site/`, Rea
 
 ## Tasks
 
-`pnpm dev`, `build`, `lint`, `format`, `test` (the `scripts/` tests), `clean`.
+`pnpm dev`, `build`, `lint`, `format`, `test` (the `scripts/` tests), `test:e2e` (the accessibility suite, after `build`), `clean`.
 
 ## PII
 

@@ -1,0 +1,92 @@
+# Stackra file contract:
+# Purpose: the docs site's accessibility check (launch E3, STA-3392): builds apps/docs (`stackra build`, the prerendered
+#          Fumadocs site the docs Worker serves) and runs its axe suite (`apps/docs/e2e/__tests__/a11y.e2e.test.ts`:
+#          English and Arabic pages, light and dark, WCAG 2.0 to 2.2 A and AA, serious and critical findings fail, Arabic
+#          pages must be `dir="rtl"`) through `turbo run test:e2e`. Runs on pull requests that can change the site,
+#          nightly on main and by hand.
+#          ADVISORY: not a required check and never in the merge queue. A red run blocks nothing; it is a finding to fix.
+#          The CI runbook's "Accessibility check" section is the path to required (green streak, then the owner adds
+#          the check to the main ruleset with the paths filter removed).
+# Boundary: a free standard Linux runner only (`workflow-triggers`: no paid runner on a pull request). Reads the
+#           repository and installs; writes nothing but its artifact. No deploy, no vault identity.
+# Secrets: none. No sops scope is decrypted, so turbo uses its local cache only and a fork pull request runs it too.
+# Owner: release-operations
+name: Accessibility (docs)
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Only what changes the rendered site or this check: the member, the gen renderer that writes the site, the axe
+    # helpers the suite imports, the catalogs (Fumadocs, Playwright and axe versions) and this file.
+    paths:
+      - "apps/docs/**"
+      - "packages/developer/gen/src/core/templates/docs-site/**"
+      - "packages/developer/gen/src/core/functions/emit-docs-site.function.ts"
+      - "packages/developer/testing/src/e2e/**"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/a11y-docs.yml"
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+# ADR 0019 D2: least privilege; nothing here writes to the repository.
+permissions:
+  contents: read
+
+# One run per pull request: a newer push cancels the older run. Schedule and dispatch runs get their own group (the run
+# id), so they never wait behind or cancel each other.
+concurrency:
+  group: >-
+    a11y-docs-${{ github.event.pull_request.number || github.ref }}${{
+    github.event_name != 'pull_request' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docs:
+    name: Accessibility (docs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      # ADR 0019 D1: every action is pinned to a full commit SHA, the version in the trailing comment.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          submodules: false # .notes is a private owner-only submodule; CI never needs it (STA-178)
+
+      # ADR 0027 D2: toolchains come from mise.toml, not setup actions.
+      - name: Toolchain (mise)
+        uses: jdx/mise-action@9b200bcecbfd6303e69a4a261b2e09e3757440a7 # v5.2.0
+        with:
+          # Pinned: the action otherwise fetches its cached mise, whose release asset GitHub answered 504 for.
+          version: 2026.11.4
+          install_args: node pnpm
+
+      # As deploy-docs.yml: the docs member and its workspace dependencies (the CLI and gen its build runs), and the
+      # root, whose workspace devDependency @stackra/commitlint-config turbo counts.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter=@figentra/docs... --filter=stackra...
+
+      # Chromium and the system libraries it needs, at the version @playwright/test (catalog:e2e) expects.
+      - name: Browser (Playwright Chromium)
+        run: pnpm --filter @figentra/docs exec playwright install --with-deps chromium
+
+      # apps/docs/turbo.jsonc: test:e2e depends on the member's build, which builds its workspace dependencies first.
+      - name: Build the site and run the axe suite
+        run: pnpm exec turbo run test:e2e --filter=@figentra/docs
+
+      # The JSON report holds the minor and moderate findings each page attached (the baseline to burn down) and,
+      # on a failure, the traces; kept for every run that got this far.
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: a11y-docs
+          path: |
+            apps/docs/playwright-report/
+            apps/docs/test-results/
+          if-no-files-found: warn
+          retention-days: 14
