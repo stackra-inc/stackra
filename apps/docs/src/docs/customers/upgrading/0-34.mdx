@@ -1,0 +1,841 @@
+---
+title: "Upgrade to 0.34"
+description: "Move an app from any 0.33.x release to 0.34.0: each of the 30 breaking changes with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+icon: "arrow-up-circle"
+---
+
+{/* Stackra file contract: Purpose: the upgrade note of the 0.34 release line (ADR 0013 decision 5) for every app on 0.33.x, the internal products included: each of the 30 breaking changes of 0.34.0 with what changes, how to find it in an app and the exact edit, then the pins, the ordered steps, the checks and the rollback. It replaces the narrower 0.34 draft of STA-2835 (which covered the idempotency store, the Worker version proof and the PWA peer) and keeps its five sections, so the release-note rule of that change holds it. Built from the changesets on main at e9a922822 and the 0.34.0 release-notes draft; changes 27 to 30 come from changesets the draft's list left out (no-private-submodules, cli-test-marker-quarantine, gen-refuses-service-side-effects-false, migration-safety-classes). Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and the engine underneath is named only where a key, a code or a tool name a reader must find is quoted. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0296 (as amended 2026-11-26); ADR 0327 (note of 2026-12-05); ADR 0495 (note of 2026-11-26); ADR 0159; ADR 0468; STA-2835; STA-2877 (launch items A27 and E7). */}
+
+From **any 0.33.x** to **0.34.0**. Every `@stackra/*` package moves together, so you move them all
+at once. If `latest` gave you 0.33.1 and its install failed, do not fix 0.33.1: follow this page
+straight to 0.34.0.
+
+Every package is still `0.x`, so these changes ship as a minor release. Most apps need a handful of
+one-line edits and a `stackra gen` in each service. Do the Worker step (18) **before** your first
+deploy on 0.34.0: until then, every Worker deploy fails.
+
+## What changes
+
+Each change below says what changes, how to find it in your app, and the exact edit. Run the
+`git grep` lines from your repository root; a hit means the change applies to you. A change with no
+hit needs nothing.
+
+| #   | Change                                                 | Who has work                                                 |
+| --- | ------------------------------------------------------ | ------------------------------------------------------------ |
+| 1   | The engine block in `runway.yaml` is removed           | every app created before 0.34.0                              |
+| 2   | The engine pin moves to `stackra.engine`               | every app that pins the engine in `package.json`             |
+| 3   | Gen's refusal and warning codes are renamed            | scripts or CI that match a printed code                      |
+| 4   | `stackra check` fails closed in CI                     | CI images without oxfmt, cspell, gitleaks, oxlint or turbo   |
+| 5   | `stackra dev` starts Docker for dev infra              | apps that list containers under `environments.dev.infra`     |
+| 6   | Root task commands print their command line first      | scripts that parse `stackra build`/`typecheck`/`lint`/`test` |
+| 7   | The spec gate is retired                               | anything that calls `stackra spec` or its exports            |
+| 8   | Pull-request previews need a zone                      | apps that publish a preview per pull request                 |
+| 9   | One environment reader                                 | runway `config` or test `values` that set an environment     |
+| 10  | Memory idempotency and rate-limit stores refused       | every app that deploys a service                             |
+| 11  | A served call takes its scope from the verified caller | clients that send `X-Scope-Path`; scope or serve overrides   |
+| 12  | `TenantScopeOwnershipDriver` needs the database        | code that builds the driver by hand                          |
+| 13  | Locked migrations                                      | every service with migrations                                |
+| 14  | `IdempotencyStore` interface changed                   | apps with their own store or a fake of one                   |
+| 15  | CronJob ids are named after the member                 | dashboards, alerts or scripts that name a CronJob id         |
+| 16  | `stackra db diff` reads trait columns from traits      | tables with `tree_path` or `metadata` but no matching trait  |
+| 17  | Database pool budget                                   | runways with a small `poolBudget`                            |
+| 18  | A Worker deploy proves which version answered          | every app that deploys a Cloudflare Worker                   |
+| 19  | GCP extensions need two APIs and a role                | GCP deploys whose services name Postgres extensions          |
+| 20  | Proxied MCP tools are renamed                          | prompts or configs with a hard-coded tool name               |
+| 21  | A skill is renamed                                     | skill lists, `stackra://skills/` URIs, docs                  |
+| 22  | Web `Form` validates through ARIA by default           | web `Form`s without a schema handle                          |
+| 23  | Web `TabBar` defaults to a floating pill               | web `TabBar`s                                                |
+| 24  | `@stackra/panel` needs `react-router` 7.18.5           | apps that use `@stackra/panel`                               |
+| 25  | `vite-plugin-pwa` is an optional peer                  | members that build the PWA target                            |
+| 26  | New repo check `approval-concurrency`                  | deploy workflows with a `production` approval job            |
+| 27  | Undeclared git submodules are refused                  | repositories with a `.gitmodules`                            |
+| 28  | Tests that do not always run must be listed            | repositories with skipped, todo or `.only` tests             |
+| 29  | A service with `"sideEffects": false` is refused       | services whose `package.json` sets `sideEffects: false`      |
+| 30  | Gen refuses a banned migration statement               | services with a backfill, a blocking index or a table lock   |
+
+### Runway and the CLI
+
+#### 1. The engine block in `runway.yaml` is removed
+
+**What changes.** Stackra runs the engine itself and needs no app key. A root `runway.yaml` that
+still holds `providers.encore`, empty or filled, is refused with `runway_engine_block_removed` by
+`stackra gen`, `stackra validate --repository` and the `stackra dev` pre-flight. The refusal
+`encore_app_missing` is gone with the block.
+
+**Find it.** `stackra doctor` fails the row `root runway current`. Or:
+
+```bash
+git grep -n -A3 "^providers:" -- runway.yaml   # look for an `encore:` key under it
+```
+
+**Edit.** Delete the `encore:` key and everything under it. Keep the other providers.
+
+```diff
+ providers:
+-  encore:
+-    app: <your app id>
+   cloudflare:
+     # unchanged
+```
+
+A release job that deploys to the engine's own hosted cloud no longer reads the app id from the
+runway: set `STACKRA_RUNWAY_ENCORE_APP` in that job's environment instead.
+
+#### 2. The engine pin moves to `stackra.engine`
+
+**What changes.** The root `package.json` key `stackra.encore` still works in 0.34.0 but is
+deprecated and is removed in a later release. Setting both keys to different versions is refused.
+
+**Find it.** `stackra doctor` warns on the row `engine pin in package.json`. Or:
+
+```bash
+git grep -n '"encore"' -- package.json
+```
+
+**Edit.** Rename the key and keep its value.
+
+```diff
+   "stackra": {
+-    "encore": "1.58.10"
++    "engine": "1.58.10"
+   }
+```
+
+#### 3. Gen's refusal and warning codes are renamed
+
+**What changes.** The codes no longer name the engine. No alias is kept, so a script that matches an
+old code never matches again. Config keys you write (`encore.endpoints`, `encore.cluster`) keep their
+spelling.
+
+**Find it.**
+
+```bash
+git grep -nE "encore_[a-z_]+" -- . ':!*.lock' ':!pnpm-lock.yaml'
+```
+
+A hit that starts with `encore_call_` or names another MCP tool is change 20, not this one.
+
+**Edit.** Replace each old code with the new one.
+
+| Before                           | From 0.34.0                              |
+| -------------------------------- | ---------------------------------------- |
+| `encore_actor_unresolved`        | `endpoint_actor_unresolved`              |
+| `encore_app_nested`              | `service_app_nested`                     |
+| `encore_app_stray`               | `service_app_stray`                      |
+| `encore_endpoints_invalid`       | `service_endpoints_invalid`              |
+| `encore_host_dependency_missing` | `host_app_dependency_missing`            |
+| `encore_host_tsconfig`           | `host_app_tsconfig`                      |
+| `encore_name_collision`          | `runtime_name_collision`                 |
+| `encore_name_invalid`            | `runtime_name_invalid`                   |
+| `encore_name_unknown`            | `runtime_name_unknown`                   |
+| `encore_output_ignored`          | `runtime_output_ignored`                 |
+| `encore_typed_query_shape`       | `typed_endpoint_query_shape`             |
+| `encore_typed_reserved_field`    | `typed_endpoint_reserved_field`          |
+| `encore_typed_shape`             | `typed_endpoint_shape`                   |
+| `encore_typed_stream`            | `typed_endpoint_stream`                  |
+| `encore_typed_tsconfig_path`     | `typed_endpoint_tsconfig_path`           |
+| `encore_app_missing`             | removed: delete the match (see change 1) |
+
+#### 4. `stackra check` fails closed in CI
+
+**What changes.** In CI, a phase whose tool is not installed now fails with a `not-run` finding that
+names the tool, instead of a silent skip. CI means `CI`, `STACKRA_CI` or the variable of any common CI
+service; runners that set only `TF_BUILD` or `JENKINS_URL` now count too. On a developer machine a
+missing tool is still a skip.
+
+**Find it.** Every CI job that runs `stackra check`, `stackra verify`, `stackra code:check` or
+`stackra code:fix`. `stackra check --list` prints each phase and its tool: `format` (oxfmt),
+`spelling` (cspell), `secrets` (gitleaks), `lint` (oxlint), `typecheck` and `test` (turbo).
+
+**Edit.** Install the missing tool in the CI image (a root `devDependency`, or the system for
+gitleaks), or allow the skip by name:
+
+```diff
+-      - run: pnpm exec stackra check
++      - run: pnpm exec stackra check --allow-skip spelling
+```
+
+#### 5. `stackra dev` starts Docker for dev infra
+
+**What changes.** If the root runway lists containers under `environments.dev.infra`, `stackra dev`
+writes `.stackra/dev/compose.yaml`, starts them with Docker and waits until they are healthy. It stops
+when Docker is not available. A runway with only `gateway` and `postgres` there runs no Docker.
+
+**Find it.**
+
+```bash
+git grep -n -A12 "infra:" -- runway.yaml
+```
+
+**Edit.** Start Docker (OrbStack or Docker Desktop) before `stackra dev`, or skip the step:
+
+```bash
+stackra dev --no-infra
+```
+
+#### 6. Root task commands print their command line first
+
+**What changes.** At the workspace root, `stackra build`, `typecheck`, `lint` and `test` print one
+extra line (the exact command) before the tool's output, pass the words after `--` to the tool, and
+need turbo in the root's `node_modules/.bin`. In a member they run as before.
+
+**Find it.** Scripts or CI steps that capture or parse that output:
+
+```bash
+git grep -nE "stackra (build|typecheck|lint|test)[^:]*[|]" -- . ':!node_modules'
+```
+
+**Edit.** Skip the first line, and make sure `turbo` is a root `devDependency`.
+
+```diff
+-stackra test | ./parse-results.sh
++stackra test | tail -n +2 | ./parse-results.sh
+```
+
+#### 7. The spec gate is retired
+
+**What changes.** `stackra spec gate` and `stackra spec trace` print a notice and exit 0 in 0.34.0,
+and are removed in the next release. The `spec` phase of `stackra check` and `stackra validate` is
+gone; `--only spec` and `--skip spec` still parse and select nothing. `@stackra/agents` drops the
+spec-gate exports: `runSpecGate`, `runSpecTrace`, `loadAgentsConfig`, `AGENTS_CONFIG_SCHEMA`,
+`AgentsConfigError`, `specDir`, `gitOutput`, `readIf` and `testsText`.
+
+**Find it.**
+
+```bash
+git grep -nE "stackra spec|runSpecGate|runSpecTrace|loadAgentsConfig|AGENTS_CONFIG_SCHEMA|AgentsConfigError|(only|skip)[ =]spec\b" -- . ':!node_modules'
+```
+
+**Edit.** Delete each call, hook entry and import. `.agents/agents.yaml`'s `tracker` and `specs` keys
+are read by nothing and can go; keep `template`. `stackra constitution` now writes
+`.agents/constitution.md`.
+
+#### 8. Pull-request previews need a zone
+
+**What changes.** A pull request's preview host lives in your product's own zone,
+`<product>-pr-<n>.<zone>`. A pull-request publish without a zone is refused before any upload.
+
+**Find it.** You publish a preview for each pull request, and this finds nothing:
+
+```bash
+git grep -n "pullRequestZone" -- runway.yaml
+```
+
+**Edit.** Name the zone in the root runway: a lowercase host name of two labels or more.
+
+```yaml
+environments:
+  preview:
+    domains:
+      pullRequestZone: preview.example.com
+```
+
+### Runtime and configuration
+
+#### 9. One environment reader
+
+**What changes.** `STACKRA_ENVIRONMENT` is runtime-only. Allowed values: `dev`, `test`, `preview`,
+`staging`, `production`. A value outside the list (`prod`, a typo) fails boot. A runway `config` value
+or a test's `values` entry for a field read from it fails boot. A self-hosted image that declares
+`dev` or `test` on a platform that is not a developer machine stops booting.
+
+**Find it.** `stackra runway validate` and `stackra validate --repository` print the path of every
+runway `config` block that sets such a field (for example
+`environments.production.config.outbox.relay_inbox.environment`). For tests and images:
+
+```bash
+git grep -nE "environment: ?['\"]" -- '*.test.ts' '*.test.tsx'
+git grep -nE "STACKRA_ENVIRONMENT[=:] ?['\"]?(prod|dev|test)\b" -- . ':!node_modules'
+```
+
+**Edit.** Remove the value from the runway `config` block:
+
+```diff
+ environments:
+   production:
+     defaults:
+       service:
+         config:
+           outbox.relay_inbox:
+-            environment: production
+             batchSize: 50
+```
+
+In a test, set the variable instead of the value:
+
+```diff
+-buildConfig(StoresConfig, { values: { environment: "production" } });
++buildConfig(StoresConfig, { env: { STACKRA_ENVIRONMENT: "production" } });
+```
+
+On a self-hosted image, set `STACKRA_ENVIRONMENT` to `preview`, `staging` or `production` in its
+runtime environment, never `dev` or `test`, and spell it out (`production`, not `prod`). Then run
+`stackra gen`, so each service gets its environment file.
+
+#### 10. Memory idempotency and rate-limit stores are refused when deployed
+
+**What changes.** In `preview`, `staging` and `production`, a `memory` idempotency or rate-limit
+store fails boot: it forgets every key on a restart and keeps one set of buckets per instance. `dev`
+and `test` keep the memory default.
+
+**Find it.** `stackra runway validate` and `stackra validate --repository` name each deployed
+environment of a service that binds those stores and selects neither `postgres` nor `valkey`.
+
+**Edit.** In the root runway, select a shared store in each deployed environment:
+
+```yaml
+environments:
+  production:
+    defaults:
+      service:
+        config:
+          actions.stores: { idempotency: postgres, rateLimit: postgres }
+```
+
+Repeat for `staging` and `preview`. `valkey` is accepted too.
+
+#### 11. A served call takes its scope from the verified caller
+
+**What changes.** Every served call resolves its scope from the verified caller, inside its grants and
+its own tenant. An `X-Scope-Path` that does not resolve to exactly that node, inside the caller's
+grants, is refused `403 scope_unresolved`. Before, the header was dropped and the call ran somewhere
+else. Each successful answer carries a `Stackra-Scope` header that names where the call ran.
+
+**Find it.**
+
+```bash
+git grep -niE "x-scope-path" -- . ':!node_modules'                     # clients
+git grep -n "ChainScopeResolverDriver" -- src ':!.stackra'             # scope chain overrides
+git grep -nE "serveGuardedCall|serveTypedCall" -- . ':!.stackra' ':!node_modules'
+git grep -n "allowedHeaders" -- . ':!node_modules'                     # CORS overrides
+```
+
+**Edit (clients).** On a `403` whose code is `scope_unresolved` for a request that sent
+`X-Scope-Path`, clear the stored scope selection and ask the user again. Read `Stackra-Scope` to show
+where a call ran.
+
+**Edit (a host that overrides the scope chain).** The override lives at
+`src/overrides/@stackra/scope/core/drivers/chain-scope-resolver.driver.ts`. Take the ports, build
+extra steps from them, and expect four steps from `super.steps()` (header, claim, grant, root):
+
+```ts
+// `BaseChainScopeResolverDriver` is `ChainScopeResolverDriver` of `@stackra/scope`, imported under that name.
+export class ChainScopeResolverDriver extends BaseChainScopeResolverDriver {
+  private readonly tenant: TenantScopeResolverDriver;
+
+  constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig) {
+    super(tree, granted, config);
+    this.tenant = new TenantScopeResolverDriver(tree);
+  }
+
+  protected override steps(): readonly ScopeResolver[] {
+    const steps = super.steps(); // four: header, claim, grant, root
+    return [...steps.slice(0, -1), this.tenant, ...steps.slice(-1)];
+  }
+}
+```
+
+An override that read fixed indexes (`const [header, claim, root] = super.steps()`) now gets the grant
+step as `root`: destructure four, or insert from the end as above.
+
+The claim step now answers the caller's own scope at any level, so the tenancy step is redundant for
+most apps: delete the override unless you also override the claim step. Then run `stackra gen`.
+
+**Edit (hand-written callers of `serveGuardedCall` or `serveTypedCall`).** Pass the request's
+container, and spread the served options into the pipeline call:
+
+```diff
+ serveGuardedCall({
++  container,
+-  execute: (input, actor, request) => pipeline.execute(X, input, { actor, ...requestCallOptions(request) }),
++  execute: (input, actor, request, call) =>
++    pipeline.execute(X, input, { actor, ...requestCallOptions(request), ...call }),
+ });
+```
+
+**Edit (a host that overrides CORS `app.cors.allowedHeaders`).** Add `x-scope-path` to the list
+yourself; the default list already has it.
+
+#### 12. `TenantScopeOwnershipDriver` needs the database
+
+**What changes.** Its constructor takes the member's connected `Database` as a second argument.
+Stale generated wiring fails closed for tenant actors: inbox receipts, approvals and automation
+releases from tenant actors fail until the wiring is regenerated.
+
+**Find it.** `stackra gen --check` reports the wiring stale. For hand-built drivers:
+
+```bash
+git grep -n "new TenantScopeOwnershipDriver" -- . ':!.stackra' ':!node_modules'
+```
+
+**Edit.**
+
+```diff
+-new TenantScopeOwnershipDriver(tree);
++new TenantScopeOwnershipDriver(tree, database);
+```
+
+Otherwise run `stackra gen`.
+
+#### 13. Locked migrations
+
+**What changes.** Each service's `stackra.manifest.json` now locks every compiled migration by its
+SHA-256, in apply order. Gen refuses a locked migration that changed (`migration_locked_changed`), went
+missing (`migration_locked_missing`) or would run after a newer one (`migration_lock_gap`).
+
+**Find it.** Every service with migrations: `stackra gen --check` reports its manifest stale until
+you regenerate.
+
+**Edit.** Run `stackra gen` in each such service and commit its `stackra.manifest.json`. To change a
+locked migration that no environment has applied yet, delete its entry from the manifest's
+`migrations` section by hand and run `stackra gen` again.
+
+#### 14. `IdempotencyStore` interface changed
+
+**What changes.** Only if you wrote your own store, or a fake of one in tests. Every claim carries a
+holder token unique to the call, and the store acts on a key only while that holder still holds it.
+The shipped memory, Valkey and Postgres stores are updated.
+
+**Find it.**
+
+```bash
+git grep -nE "(extends|implements) (Driver\()?IdempotencyStore" -- . ':!node_modules'
+git grep -nE "\.(claim|complete|release)\(" -- '*.test.ts' | grep -i idempot
+```
+
+**Edit.** Change the methods to these signatures, and store the holder with each held key:
+
+| Method                                            | Before (0.33)                  | From 0.34.0                                                       |
+| ------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------- |
+| `claim(key, fingerprint, lease, holder)`          | `claim(key, fingerprint, ttl)` | holds the key for `lease` (15 minutes) under `holder`             |
+| `extend(key, fingerprint, ttl, holder)`           | (none)                         | new: keeps the claim, or a free key, for `ttl`; `false` when lost |
+| `complete(key, fingerprint, output, ttl, holder)` | `complete(key, output)`        | writes the record when `holder` holds the key or it is free       |
+| `release(key, holder)`                            | `release(key)`                 | frees only the holder's claim, never a done record                |
+
+Model a store on the shipped ones (`MemoryIdempotencyStoreDriver` in `@stackra/actions`,
+`ValkeyIdempotencyStoreDriver` in `@stackra/actions/node`, `PostgresIdempotencyStoreDriver` in
+`@stackra/database/node`), and give every test double an `extend`.
+
+#### 15. CronJob ids are named after the member
+
+**What changes.** The stored schedules' tick is `<member>-scheduler-schedules` (it was
+`scheduler-schedules`), and each cron action's id is `<member>-<cron id>`. A deployed service gets the
+renamed CronJobs on its next deploy, and the old ones are dropped.
+
+**Find it.**
+
+```bash
+git grep -n "scheduler-schedules" -- . ':!node_modules'
+```
+
+**Edit.** Nothing, unless a dashboard, alert or script names a CronJob id: prefix it with the
+member's name, for example `billing-scheduler-schedules`.
+
+#### 16. `stackra db diff` reads trait columns from traits
+
+**What changes.** `tree_path` and `metadata` are no longer tolerated on every table. A model's trait
+columns come from its traits (`HasTree`, `HasMetadata` and the others), with their types and indexes.
+
+**Find it.** Run `stackra db diff` against a migrated database and look for new `undeclared_column`
+findings on `tree_path` or `metadata`, or a `HasTree` table whose path is not `ltree` or lacks its
+GiST index.
+
+**Edit.** If the column belongs, add the trait to the model (`HasTree` for `tree_path`, `HasMetadata`
+for `metadata`). If it does not, drop it in a new migration.
+
+#### 17. Database pool budget
+
+**What changes.** `poolMaxOf` refuses a `poolBudget` that gives one instance fewer than two
+connections: a call holds its transaction while some stores open a second connection.
+
+**Find it.** The refusal names the path, for example
+`environments.production.defaults.service.database.poolBudget`. Or:
+
+```bash
+git grep -n "poolBudget" -- '*runway.yaml'
+```
+
+**Edit.** Raise the budget to at least two connections per instance: two times the most instances
+the service's topology group may run.
+
+### Deploys
+
+#### 18. A Worker deploy proves which version answered its smoke
+
+**What changes.** The `cloudflare-workers` provider stages a new version at 0%, smokes it there, then
+moves traffic in steps and smokes after each one. Every smoke answer must name the version under
+test. A Worker member with no smoke check is refused before anything ships, and an answer that names
+no version, or another one, fails the step. **Do this before upgrading, or every Worker deploy
+fails.**
+
+**Find it.** `stackra doctor` warns on the row `Worker smoke checks` and names each member with none.
+Or look at the members of the root runway:
+
+```bash
+git grep -n -A30 "cloudflare-workers:" -- runway.yaml   # each member needs a `smoke:` list
+```
+
+**Edit.** Give every member at least one smoke check (an HTTPS URL that answers 2xx):
+
+```diff
+ targets:
+   cloudflare-workers:
+     members:
+       web:
+         path: apps/web
++        smoke:
++          - url: https://web.example.com/
+```
+
+Then make every Worker name its version. In its `wrangler.jsonc`:
+
+```jsonc
+"version_metadata": { "binding": "CF_VERSION_METADATA" }
+```
+
+A Worker with a script sends the id on every answer:
+
+```ts
+const answer = await handle(request, env);
+const headers = new Headers(answer.headers);
+headers.set("x-stackra-version", env.CF_VERSION_METADATA.id);
+return new Response(answer.body, { status: answer.status, headers });
+```
+
+A Worker that serves only static assets adds a script that answers just `GET /-/version` with
+`{ "version": "<id>" }` and the same header, lists it in `wrangler.jsonc` as
+`"assets": { "run_worker_first": ["/-/version"] }`, and sets `versionProof: route` on its member:
+
+```diff
+       docs:
+         path: apps/docs
++        versionProof: route
+         smoke:
+           - url: https://docs.example.com/
+```
+
+#### 19. GCP extensions need two APIs and a role
+
+**What changes.** On GCP, a one-shot job creates the Postgres extensions your services name before
+any migration runs. It needs the Secret Manager API, the Compute Engine API for a server with a
+private IP, and the deploy identity needs `roles/secretmanager.admin`. When any extension is named,
+`gcpRuntime` also needs `adminPassword`: the deploy job passes the database admin password from your
+vault.
+
+**Find it.** You deploy to GCP and a service runway names extensions:
+
+```bash
+git grep -n -A4 "extensions:" -- '*runway.yaml'
+```
+
+**Edit.** Enable the APIs in the project, give the runtime stack's deploy job the admin password
+(`adminPassword`, read from your vault), then re-apply the foundation stack that holds `ciAccess`
+(it grants the deploy identity its roles, `roles/secretmanager.admin` now among them) before the
+first runtime apply that names an extension:
+
+```bash
+gcloud services enable secretmanager.googleapis.com --project <project>
+gcloud services enable compute.googleapis.com --project <project>   # private-IP server only
+```
+
+### MCP, skills and UI
+
+#### 20. Proxied MCP tools are renamed
+
+**What changes.** `stackra mcp`'s proxied tools are `runtime_<name>`, no longer `encore_<name>`
+(`encore_call_endpoint` is now `runtime_call_endpoint`). No alias is kept. Clients discover the new
+names on their next connection.
+
+**Find it.**
+
+```bash
+git grep -nE "encore_[a-z_]+" -- .agents .claude .mcp.yaml .opencode AGENTS.md CLAUDE.md
+```
+
+**Edit.** Replace the `encore_` prefix of each tool name with `runtime_`, then run
+`stackra agents sync`.
+
+#### 21. A skill is renamed
+
+**What changes.** `backend-gen-and-encore-target` is now `backend-gen-and-runtime-target`. The old
+name is no longer shipped.
+
+**Find it.**
+
+```bash
+git grep -n "backend-gen-and-encore-target" -- . ':!node_modules'
+```
+
+**Edit.** Replace it with `backend-gen-and-runtime-target`, in skill lists, `stackra://skills/` URIs
+and docs.
+
+#### 22. Web `Form` validates through ARIA by default
+
+**What changes.** A web `Form` without a schema handle (`form`) no longer lets the browser block its
+submit on an empty required field or a broken `type`, `minLength` or `pattern`. The submit goes
+through and `onSubmit` gets the values. A `Form` with a schema handle, and the native `Form`, are
+unchanged.
+
+**Find it.** Each web `<Form` that has no `form={…}` prop:
+
+```bash
+git grep -n "<Form" -- '*.tsx' | grep -v "form="
+```
+
+**Edit.** Keep the old behaviour with one prop, or check the values in `onSubmit`:
+
+```diff
+-<Form onSubmit={save}>
++<Form validationBehavior="native" onSubmit={save}>
+```
+
+#### 23. Web `TabBar` defaults to a floating pill
+
+**What changes.** The default web `TabBar` is a floating pill clear of the screen edges. A fixed bar
+also renders a spacer of its own height after it. The native `TabBar` is unchanged.
+
+**Find it.**
+
+```bash
+git grep -n "<TabBar" -- '*.tsx'
+```
+
+**Edit.** For the old full-width bar:
+
+```diff
+-<TabBar items={tabs} />
++<TabBar variant="docked" items={tabs} />
+```
+
+#### 24. `@stackra/panel` needs `react-router` 7.18.5
+
+**What changes.** `@stackra/panel` raises its `react-router` peer to 7.18.5, which fixes two security
+advisories.
+
+**Find it.**
+
+```bash
+git grep -nE '"react-router": ' -- '*package.json' pnpm-workspace.yaml
+```
+
+**Edit.** Pin `react-router` to `7.18.5` in your catalog (and `@react-router/dev` too, if you use
+it), then `pnpm install`.
+
+#### 25. `vite-plugin-pwa` is an optional peer
+
+**What changes.** `@stackra/vite-plugin` no longer installs `vite-plugin-pwa`. Only the PWA target
+loads it; without it, that target stops with one error that names the package to add.
+
+**Find it.** A member that builds the PWA target (`pwa` in its Vite plugin's targets):
+
+```bash
+git grep -nE "pwa" -- '*vite.config.ts' '*stackra.config.ts'
+```
+
+**Edit.** In that member:
+
+```bash
+pnpm add -D vite-plugin-pwa
+```
+
+#### 26. New repo check `approval-concurrency`
+
+**What changes.** `stackra check` refuses a workflow with a `production` approval job under a
+workflow-level concurrency group that does not cancel: a run waiting for approval holds the group
+and every later run queues behind it.
+
+**Find it.** `stackra check` reports the finding with the file. Or:
+
+```bash
+git grep -lE "environment: ?production" -- .github/workflows | xargs grep -n "^concurrency:"
+```
+
+**Edit.** Move the group onto the jobs: the approval job cancels, the jobs after it do not.
+
+```diff
+-concurrency:
+-  group: deploy
+-  cancel-in-progress: false
+ jobs:
+   approve:
+     environment: production
++    concurrency: { group: deploy-approve, cancel-in-progress: true }
+   deploy:
+     needs: approve
++    concurrency: { group: deploy, cancel-in-progress: false }
+```
+
+### Repository checks and gen
+
+#### 27. Undeclared git submodules are refused
+
+**What changes.** `stackra validate --repository` refuses a git submodule that the root `package.json`
+does not declare as public. `git clone --recursive` fetches every submodule, so a private one breaks
+the clone for anyone outside your team. A declared submodule needs an https or relative URL (no ssh,
+local path or user info). A declaration with no submodule behind it is reported as stale.
+
+**Find it.**
+
+```bash
+git config -f .gitmodules --get-regexp '^submodule\..*\.(path|url)$'
+```
+
+**Edit.** Remove the submodule, or declare its path with the reason anyone can clone it:
+
+```json
+{
+  "stackra": {
+    "layout": {
+      "submodules": { "vendor/fonts": "public mirror of the font files, cloned over https" }
+    }
+  }
+}
+```
+
+#### 28. Tests that do not always run must be listed
+
+**What changes.** `stackra validate --repository` reads every `skip`, `todo`, `fixme`, `fails`,
+`skipIf` and `runIf` marker in your test files (and `xit`, `xdescribe`, and node:test's `{ skip }` and
+`{ todo }` options). Each must be listed in `tools/scripts/test-markers.yaml`. A repository without
+that file has no list, so every marker is a finding. A committed `.only` is always a finding. The same
+command also flags test files that bind a literal port, use a fixed `*_PORT` constant, or write to a
+fixed `/tmp` path, a fixed name under `tmpdir()` or the real home folder.
+
+**Find it.**
+
+```bash
+git grep -nE "\.(skip|todo|fixme|fails|skipIf|runIf|only)\b|\bx(it|describe|test)\(" -- '*.test.*'
+```
+
+**Edit.** List each marker under the test file, keyed by the title its call names: an environment
+gate under `gates` with its reason, a flaky or broken test under `quarantine` with the issue that
+tracks it, a reason and an `until` date at most 30 days out. Delete every `.only`.
+
+```yaml
+gates:
+  src/__tests__/billing.int.test.ts:
+    charges a card on the sandbox: runs only where the sandbox key is configured
+quarantine:
+  src/__tests__/export.test.ts:
+    exports a large ledger:
+      issue: APP-123
+      reason: times out on the shared runner; fixme until the export streams
+      until: "2027-01-05"
+```
+
+A test that needs a fixed port or path on purpose carries `// shared-box: <reason>` on that line or
+the line above. Otherwise take a free port and a `mkdtemp` folder.
+
+#### 29. A service with `"sideEffects": false` is refused
+
+**What changes.** Gen refuses `service_side_effects_dropped` for a service whose `package.json` sets
+`"sideEffects": false`. The flag lets the service bundler drop the generated database import, and the
+service then boots without its database.
+
+**Find it.**
+
+```bash
+git grep -n '"sideEffects": *false' -- '*package.json'
+```
+
+**Edit.** Delete the field from each service's `package.json` (a library package can keep it), then
+run `stackra gen`.
+
+#### 30. Gen refuses a banned migration statement
+
+**What changes.** Gen now sorts every compiled migration statement into one of four classes:
+`additive`, `online`, `contract` or `banned`, and writes them to `.stackra/migration-safety.json`. It
+refuses a banned statement as `migration_banned`. Banned means a data write (a backfill), an index
+built on an existing table without `CONCURRENTLY`, a lock, a table rewrite, `SELECT … INTO` or a
+filled `CREATE TABLE … AS`. Only a migration named by the committed migration lock (change 13) is
+exempt, since a database may already have applied it.
+
+**Find it.** `stackra gen` in each service with migrations names every banned statement with its
+migration, step and statement.
+
+**Edit.** For a migration that no environment has applied yet, split it as the refusal says: the
+schema change alone, a backfill as a queue job, an index on an existing table built with
+`concurrently()` in its own step, and a lock or rewrite replaced by expand and contract.
+
+A 0.33 service has no migration lock yet, so a banned statement in a migration your environments
+already applied is refused too, and gen writes no lock while it refuses. Do not edit an applied
+migration to get past it. Stop the upgrade of that service and report it: 0.34.0 has no step that
+locks an applied migration before gen classes it.
+
+## Pins
+
+Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.34.0`**, and
+`@stackra-pro/*` to the same version. Never mix two Stackra versions in one repository. The
+`@stackra` scope must resolve from the Stackra registry ([Install](/customers/install)):
+
+```ini
+@stackra:registry=https://npm.stackra.figentra.com/
+```
+
+## Steps
+
+Run them in order, on a branch of their own.
+
+<Steps>
+  <Step title="Check the registry and move the pins">
+    Check `.npmrc` maps `@stackra` to the Stackra registry. Set the `stackra` catalog to `0.34.0`,
+    then run `stackra install`.
+  </Step>
+  <Step title="Before any deploy: the Worker smoke and version proof">
+    Only if runway deploys a Cloudflare Worker: change 18.
+  </Step>
+  <Step title="Edit the runway">
+    Delete `providers.encore` (1), set the deployed stores (10), remove runtime-only `environment`
+    values (9), add `pullRequestZone` if you publish pull-request previews (8), and raise a small
+    `poolBudget` (17).
+  </Step>
+  <Step title="Edit package.json and scripts">
+    Rename `stackra.encore` to `stackra.engine` (2). Update matched codes (3), task-output parsers
+    (6) and `stackra spec` calls (7).
+  </Step>
+  <Step title="Edit code">
+    Scope clients and overrides (11), hand-built `TenantScopeOwnershipDriver` (12), your own
+    `IdempotencyStore` (14), `Form` and `TabBar` (22, 23), `react-router` (24) and `vite-plugin-pwa`
+    (25).
+  </Step>
+  <Step title="Regenerate">
+    Delete `"sideEffects": false` from each service (29). Run `stackra gen` in every service and
+    commit what it writes, each `stackra.manifest.json` included (13). Split any banned migration
+    statement it reports (30).
+  </Step>
+  <Step title="Edit CI, agents and operations">
+    CI tools or `--allow-skip` (4), the approval concurrency (26), MCP tool and skill names (20,
+    21), CronJob ids (15) and, on GCP, the APIs and the foundation stack (19). Declare or remove
+    submodules (27) and list the tests that do not always run (28).
+  </Step>
+  <Step title="Check, then deploy to staging first">
+    Run the checks below, then deploy to staging before production.
+  </Step>
+</Steps>
+
+## Verify
+
+- `pnpm install --frozen-lockfile` passes, and `pnpm why @stackra/cli` shows only `0.34.0`.
+- `stackra doctor` has no failing row, and no `Worker smoke checks` warning.
+- `stackra runway show --diff` lists no key you still need to set, and `stackra runway validate`
+  passes.
+- `stackra gen --check`, `stackra validate --repository` and `stackra check` pass.
+- `stackra typecheck` passes: a store still on the 0.33 signatures, a stale scope override or a
+  one-argument `TenantScopeOwnershipDriver` fails here.
+- `stackra db diff` reports no new `undeclared_column`.
+- In staging: each service boots (a memory store or a misspelt environment fails boot), a signed-in
+  tenant user's call answers with a `Stackra-Scope` header, each Worker's smoke URL answers with an
+  `x-stackra-version` header (or its `/-/version` route answers its version), and the deploy log
+  shows the 0% smoke and a smoke after each step.
+
+## Roll back
+
+Revert the commit that moved the pins and the lockfile, together with your edits and the regenerated
+files, then run `pnpm install --frozen-lockfile`. Reverting code does not undo migrations a 0.34.0
+deploy applied: before a production deploy, check which migrations `runway evidence` lists as new.
+
+Put back what 0.33 needs: its runway refuses keys it does not know, so delete `versionProof` and
+`pullRequestZone`, and restore `providers.encore` if your 0.33 runway had it. The Worker binding,
+header and `/-/version` route can stay. The next deploy on 0.33 brings back the old CronJob ids.
+
+If 0.34.0 itself is the problem, report it. The fix ships as a new release; nothing is unpublished.
