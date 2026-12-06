@@ -74,6 +74,10 @@ export const MUST_STAY_JSON: readonly (readonly [RegExp, string])[] = [
   [/^\.github\/branch-protection\.json$/, "GitHub REST API payload"],
   [/^\.github\/rulesets\/[\w-]+\.json$/, "GitHub REST ruleset payload (PUT …/rulesets/<id>)"],
   [
+    /^\.github\/actions\/secrets-decrypt\/(scopes|identities)\.json$/,
+    "read by the secrets-decrypt composite action with node's JSON.parse: an action carries no dependencies, so no YAML parser (STA-3376)",
+  ],
+  [
     /^tools\/schemas\/[\w-]+\.schema\.json$/,
     "JSON Schema documents: editors and validators fetch them by URL or path as JSON",
   ],
