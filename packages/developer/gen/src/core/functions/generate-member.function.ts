@@ -366,8 +366,11 @@ export function generateMember(
   ])
     if (encore !== undefined) files.push(encore);
   files.push(...emitEncoreEvents(ir, manifest));
-  // The Workers target beside the engine output, for a service an environment sends to Workers (ADR 0542).
-  files.push(...emitWorkerFiles(ir, manifest));
+  // The Workers target beside the engine output, for a service an environment sends to Workers (ADR 0542). A port
+  // whose production driver a Worker cannot load refuses the run (`worker_driver_not_loadable`), so nothing is written.
+  const workers = emitWorkerFiles(ir, manifest);
+  if (workers.errors.length > 0) return { files: [], errors: workers.errors, warnings, manifest };
+  files.push(...workers.files);
   // The BrokerMessage those topic files import, declared beside them: Encore cannot resolve it through a package's dist.
   const brokerMessage = emitEncoreBrokerMessage(ir, files);
   if (brokerMessage !== undefined) files.push(brokerMessage);
