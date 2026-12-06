@@ -60,6 +60,15 @@ export const CACHE_CONFIG_SCHEMA = z.object({
   workers: z
     .object({ binding: z.string().min(1).default("CACHE") })
     .default(() => ({ binding: "CACHE" })),
+  durableObject: z
+    .object({
+      binding: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .default("CACHE_OBJECTS"),
+      shards: z.number().int().min(1).max(1024).default(16),
+    })
+    .default(() => ({ binding: "CACHE_OBJECTS", shards: 16 })),
   encore: z.object({ member: z.string().default("") }).default(() => ({ member: "" })),
   health: HEALTH_CHECK_SCHEMA,
 });

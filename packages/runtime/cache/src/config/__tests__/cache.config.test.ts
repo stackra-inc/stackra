@@ -44,7 +44,7 @@ describe("CacheConfig", () => {
     const config = buildConfig(CacheConfig);
     expectTypeOf(config.maxEntries).toEqualTypeOf<number>();
     expectTypeOf(config.driver).toEqualTypeOf<
-      "memory" | "storage" | "valkey" | "postgres" | "workers" | "encore"
+      "memory" | "storage" | "valkey" | "postgres" | "workers" | "encore" | "durable_object"
     >();
     expectTypeOf(config.namespace).toEqualTypeOf<"shared" | "scope">();
     expectTypeOf(config.lock).toEqualTypeOf<"local" | "locks">();
