@@ -9,12 +9,12 @@ Records the migrations a successful deploy applied, for the next deploy's eviden
 stackra runway migrations:record <environment> --target <target> --sha <sha> [--member <member>] [--json]
 ```
 
-| Argument or option | Kind     | Meaning                                                               |
-| ------------------ | -------- | --------------------------------------------------------------------- |
-| `environment`      | argument | The runway environment the job deployed.                              |
-| `--target`         | option   | The service target the job deployed (`compose`, `aws-ecs`, `helm`).   |
-| `--sha`            | option   | The full commit the job deployed.                                     |
-| `--member`         | option   | The service the job shipped; default every service under `services/`. |
+| Argument or option | Kind     | Meaning                                                                                   |
+| ------------------ | -------- | ----------------------------------------------------------------------------------------- |
+| `environment`      | argument | The runway environment the job deployed.                                                  |
+| `--target`         | option   | The service target the job deployed (`compose`, `aws-ecs`, `helm`, `cloudflare-workers`). |
+| `--sha`            | option   | The full commit the job deployed.                                                         |
+| `--member`         | option   | The service the job shipped; default every service under `services/`.                     |
 
 ## What it does
 
