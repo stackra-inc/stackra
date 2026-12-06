@@ -264,12 +264,12 @@ line look's square switch is the one exception (decision 5), and the comment cha
   `apps/mobile`), the playground's brand presets built on `stackra`, and tenant theme documents and brand-kit output
   that inherit from it. The registry and static workers copy the stackra theme's values by hand and need a check.
   Brand sub-themes built on the stackra base in figentra/brand follow when the brand changes (outside this repository).
-- **Academorix does not change.** It never loads the stackra theme stylesheet (its `apps/console/src/stackra-bridge.css`
+- **A product that draws its own theme does not change.** The first such product never loads the stackra theme stylesheet (its `apps/console/src/stackra-bridge.css`
   says so and bridges each token itself), it pins `@stackra/tokens` and `@stackra/ui` to exactly 0.33.1
   (`pnpm-workspace.yaml`, lines 394 and 395, read at `98b8bc0efd`), and its bridge test
   (`tools/codemods/stackra-ui/theme-bridge.test.mjs`) stops any upgrade that reads a token the bridge does not define.
-  Strata's rules live in the theme stylesheet, which Academorix does not load, and the component changes of step 2 add
-  attributes, not variable reads. When Academorix upgrades, it keeps drawing its own theme.
+  Strata's rules live in the theme stylesheet, which that product does not load, and the component changes of step 2 add
+  attributes, not variable reads. When it upgrades, it keeps drawing its own theme.
 - **The brand rules change first.** figentra/brand §31 (steel is the focus colour) and §39 (the core is never on
   product UI controls) must be amended before step 4 merges, so the brand and core agree; the planned drift check of
   0520 compares them.

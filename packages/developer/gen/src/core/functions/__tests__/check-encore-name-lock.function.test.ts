@@ -62,7 +62,7 @@ describe("checkEncoreNameLock", () => {
       {
         kind: "cluster",
         subject: "cache",
-        name: "academorix",
+        name: "acme",
         adopted: true,
         evictionPolicy: "noeviction",
       },
@@ -89,7 +89,7 @@ describe("checkEncoreNameLock", () => {
     ]);
     expect(errors[0]?.message).toContain("empty (every cached value gone)");
     expect(errors[0]?.fix).toBe(
-      'keep it with `encore: { cluster: { name: "academorix", evictionPolicy: "noeviction" } }` in defineService',
+      'keep it with `encore: { cluster: { name: "acme", evictionPolicy: "noeviction" } }` in defineService',
     );
     expect(errors[2]?.message).toContain("unset (its value is set under the old name)");
     expect(errors[2]?.fix).toBe(
@@ -101,7 +101,7 @@ describe("checkEncoreNameLock", () => {
     const strict: EncoreResource = {
       kind: "cluster",
       subject: "cache",
-      name: "academorix-strict",
+      name: "acme-strict",
       adopted: true,
       evictionPolicy: "noeviction",
     };
@@ -117,12 +117,12 @@ describe("checkEncoreNameLock", () => {
     expect(errors[0]?.message).toContain("`noeviction`");
     expect(errors[0]?.message).toContain("became `allkeys-lru`");
     expect(errors[0]?.fix).toBe(
-      'keep it with `encore: { cluster: { name: "academorix-strict", evictionPolicy: "noeviction" } }` in defineService',
+      'keep it with `encore: { cluster: { name: "acme-strict", evictionPolicy: "noeviction" } }` in defineService',
     );
     const shared: EncoreResource = {
       kind: "cluster",
       subject: "cache",
-      name: "academorix-strict",
+      name: "acme-strict",
       adopted: true,
       declared: "elsewhere",
     };
@@ -138,7 +138,7 @@ describe("checkEncoreNameLock", () => {
       name: "tenancy/signup/:bucket/:key/:window",
       adopted: true,
       declared: "elsewhere",
-      cluster: "academorix",
+      cluster: "acme",
     };
     const locked = [...LOCKED, app];
     const renamed = checkEncoreNameLock(
@@ -150,11 +150,11 @@ describe("checkEncoreNameLock", () => {
       ["identity_changed", "keyspace signup"],
     ]);
     expect(renamed[0]?.fix).toBe(
-      'keep it with `encore: { keyspaces: { "signup": { name: "tenancy/signup/:bucket/:key/:window", cluster: "academorix", declared: "elsewhere" } } }` in defineService',
+      'keep it with `encore: { keyspaces: { "signup": { name: "tenancy/signup/:bucket/:key/:window", cluster: "acme", declared: "elsewhere" } } }` in defineService',
     );
     const moved = checkEncoreNameLock(
       shop(locked),
-      shop([...LOCKED, { ...app, cluster: "academorix-strict" }]),
+      shop([...LOCKED, { ...app, cluster: "acme-strict" }]),
       new Map(),
     );
     expect(moved).toEqual([]);

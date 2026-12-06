@@ -6,7 +6,7 @@
  *          declared differences from package.json `stackra.layout.allow`, `stackra.layout.banned` and
  *          `stackra.layout.required` (a list of root entries; anything that is not a string is ignored), then runs
  *          `checkRepositoryLayout`.
- * Boundary: reads those files; returns findings and never prints. It never reads flow.config.json: Flow is retired,
+ * Boundary: reads those files; returns findings and never prints. It never reads Flow's config file: Flow is retired,
  *           and its preset no longer picks the template (A61).
  * Runtime: node
  * Governing contract: ADR 0526 (decision 4); ADR 0528 (decision 2); STA-2941; the owner's ruling of 2026-12-04 that

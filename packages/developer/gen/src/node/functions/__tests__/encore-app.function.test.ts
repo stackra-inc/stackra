@@ -136,7 +136,7 @@ describe("encoreApp", () => {
   it("makes a member inside an existing Encore app its service: no encore.app, the app's tsconfig", () => {
     // services/encore.app is the existing app; the root runway is not needed.
     const root = repository({
-      "services/encore.app": '{ "id": "academorix-xt52", "lang": "typescript" }\n',
+      "services/encore.app": '{ "id": "acme-xt52", "lang": "typescript" }\n',
       "services/tsconfig.json": '{\n  "compilerOptions": {}\n}\n',
       "services/sales/stackra.config.ts":
         'import { defineService } from "@stackra/contracts";\n\nexport default defineService({});\n',

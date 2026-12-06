@@ -17,8 +17,12 @@ export const TESTBED_CLI_DEFAULTS = {
    * on-demand quota it shared, was terminated (2026-11-06).
    */
   regions: ["eu-west-1", "eu-west-2", "eu-central-1", "us-east-1"],
-  /** The SSH private key, relative to the home folder. */
-  key: ".ssh/academorix-ci.pem",
+  /**
+   * The SSH private key, relative to the home folder: the file of the `stackra-testbed` EC2 key pair, the same default as
+   * `TESTBED_DEFAULTS.keyFile` of `@stackra/infra-testbed`. Another pair's file is passed with `--key` or
+   * `STACKRA_TESTBED_SSH_KEY`.
+   */
+  key: ".ssh/stackra-testbed.pem",
   /** The SSH user on every box. */
   user: "ubuntu",
   /** The security group whose port 22 rule the CLI swaps to this machine. */

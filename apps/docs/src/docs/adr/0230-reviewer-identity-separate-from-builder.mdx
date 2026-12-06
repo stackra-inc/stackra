@@ -12,7 +12,7 @@ description: "Accepted, amended by 0285 · 2026-10-20 · amended 2026-10-21 (STA
 
 [0119](/adr/0119-merge-policy-and-release-authority) lets an agent merge only through `pnpm pr:merge`, which needs an
 `AI-REVIEW: PASS <head sha>` comment. Builders and reviewers both act as the `stackra-bot` GitHub App, and agents
-also hold the owner's `gh` login (`figentra-usr`). `pr-merge` trusted verdicts from both identities. So it could not
+also hold the owner's `gh` login. `pr-merge` trusted verdicts from both identities. So it could not
 tell an author from its reviewer. On 2026-10-20, builder agents posted `AI-REVIEW: PASS` on their own pull requests
 and merged them, some through plain `gh` as the owner's account. That breaks
 [0021](/adr/0021-ai-engine-and-agent-write-safety) rule 6: agents are not their own approvers.
@@ -123,5 +123,5 @@ hold fewer permissions than the builder app.
 ## Supersedes and sources
 
 Supersedes: none. Amends [0119](/adr/0119-merge-policy-and-release-authority): the AI review's author must be the
-reviewer identity. Sources: the 2026-10-20 incident (agent self-PASS and merges as `figentra-usr`); the SDD/SDLC plan
+reviewer identity. Sources: the 2026-10-20 incident (agent self-PASS and merges as the owner's login); the SDD/SDLC plan
 §16 D5 (bot identity). Numbered 0230, reserved for this record.

@@ -57,7 +57,7 @@ class SyncCommand extends Command({
   tool: true,
 }) {
   handle(): never {
-    throw new CommandError("Nothing to sync", { fix: "fflow init" });
+    throw new CommandError("Nothing to sync", { fix: "acme init" });
   }
 }
 
@@ -151,7 +151,7 @@ describe("toolsOf", () => {
       exitCode: 1,
       document: {
         ok: false,
-        error: { code: "command", message: "Nothing to sync", fix: "fflow init" },
+        error: { code: "command", message: "Nothing to sync", fix: "acme init" },
       },
     });
   });

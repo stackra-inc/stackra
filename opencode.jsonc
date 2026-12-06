@@ -1,6 +1,6 @@
 // cspell:disable
 // prettier-ignore
-// The stackra preset's OpenCode configuration (STA-1945 FR-7), rendered into `opencode.jsonc` by `fflow sync`:
+// The stackra preset's OpenCode configuration (STA-1945 FR-7), rendered into `opencode.jsonc` by Flow's `sync`:
 // the default model, the instructions file, and the permissions every delegated run inherits (Stackra ADR 0293).
 // Secrets: forbidden (no tokens here; Bedrock credentials come from the AWS profile).
 {

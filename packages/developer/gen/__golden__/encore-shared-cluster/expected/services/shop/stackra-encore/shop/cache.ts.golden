@@ -15,7 +15,7 @@ import {
 } from "encore.dev/storage/cache";
 
 /** The service's cache cluster: under memory pressure Redis evicts the least recently used key. */
-export const cacheCluster = new CacheCluster("academorix", { evictionPolicy: "allkeys-lru" });
+export const cacheCluster = new CacheCluster("acme", { evictionPolicy: "allkeys-lru" });
 
 /** The cache's entries: each value as JSON text with its expiry. */
 const entries = new StringKeyspace<string>(cacheCluster, { keyPattern: "shop/entries/:key" });

@@ -44,8 +44,8 @@ type RootRunway = {
  * @param surface - the surface key (`console`).
  * @throws CliUsageError when there is no root runway, no such surface, or the surface has no shell or packages.
  * @example
- * readSurface("/repo/mezzora", "console");
- * // { shell: { owner: "os", name: "console", line: 3 }, packages: ["@figentra/mezzora-console-ui"], gatewayPort: 4000 }
+ * readSurface("/repo/bistro", "console");
+ * // { shell: { owner: "os", name: "console", line: 3 }, packages: ["@acme/bistro-console-ui"], gatewayPort: 4000 }
  */
 export function readSurface(root: string, surface: string): RootSurface {
   const file = join(root, "runway.yaml");

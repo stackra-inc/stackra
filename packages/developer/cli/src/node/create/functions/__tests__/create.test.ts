@@ -230,19 +230,19 @@ test("tarballs become pnpm overrides; an existing .npmrc keeps its lines", () =>
 test("a profile's exclude globs keep matching files out, dot paths included; an overlay still wins", () => {
   const manifest = MANIFEST.replace(
     'include: ["**"]\n',
-    'include: ["**"]\n    exclude: [".github/workflows/fflow-*.yml", "apps/docs/**", "runway.yaml"]\n',
+    'include: ["**"]\n    exclude: [".github/workflows/internal-*.yml", "apps/docs/**", "runway.yaml"]\n',
   ).replace(
     "    overlay:\n",
-    '    exclude: [".github/workflows/fflow-*.yml", "runway.yaml"]\n    overlay:\n',
+    '    exclude: [".github/workflows/internal-*.yml", "runway.yaml"]\n    overlay:\n',
   );
   const files = starter({
     "stackra.starter.yaml": manifest,
-    ".github/workflows/fflow-approve.yml": "on: workflow_dispatch\n",
-    ".github/workflows/fflow-baseline.yml": "on: push\n",
+    ".github/workflows/internal-approve.yml": "on: workflow_dispatch\n",
+    ".github/workflows/internal-baseline.yml": "on: push\n",
   });
   const full = starterFiles(files, { ...options, profile: "full" });
-  assert.equal(full.has(".github/workflows/fflow-approve.yml"), false);
-  assert.equal(full.has(".github/workflows/fflow-baseline.yml"), false);
+  assert.equal(full.has(".github/workflows/internal-approve.yml"), false);
+  assert.equal(full.has(".github/workflows/internal-baseline.yml"), false);
   assert.equal(full.has(".github/workflows/ci.yml"), true);
   assert.equal(full.has("apps/docs/package.json"), false);
   assert.equal(full.has("runway.yaml"), false);
@@ -250,13 +250,13 @@ test("a profile's exclude globs keep matching files out, dot paths included; an 
   // The minimal profile excludes runway.yaml too, yet its overlay writes the profile's own.
   const minimal = starterFiles(files, options);
   assert.match(read(minimal, "runway.yaml"), /key: demoapp/);
-  assert.equal(minimal.has(".github/workflows/fflow-approve.yml"), false);
+  assert.equal(minimal.has(".github/workflows/internal-approve.yml"), false);
   // Without exclude, the same globs take every workflow, as before.
-  const plain = starterFiles(starter({ ".github/workflows/fflow-approve.yml": "on: push\n" }), {
+  const plain = starterFiles(starter({ ".github/workflows/internal-approve.yml": "on: push\n" }), {
     ...options,
     profile: "full",
   });
-  assert.equal(plain.has(".github/workflows/fflow-approve.yml"), true);
+  assert.equal(plain.has(".github/workflows/internal-approve.yml"), true);
 });
 
 test("a malformed manifest, an unknown profile and a missing overlay are refused", () => {
