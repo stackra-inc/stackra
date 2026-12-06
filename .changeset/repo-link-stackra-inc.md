@@ -1,0 +1,133 @@
+---
+"@stackra/access-log": patch
+"@stackra/achievements": patch
+"@stackra/actions": patch
+"@stackra/agents": patch
+"@stackra/ai": patch
+"@stackra/analytics": patch
+"@stackra/app": patch
+"@stackra/assets": patch
+"@stackra/brand-kit": patch
+"@stackra/branding": patch
+"@stackra/builder": patch
+"@stackra/cache": patch
+"@stackra/calendar": patch
+"@stackra/cli": patch
+"@stackra/clients": patch
+"@stackra/coding-standard": patch
+"@stackra/collaboration": patch
+"@stackra/commitlint-config": patch
+"@stackra/config": patch
+"@stackra/consent": patch
+"@stackra/console": patch
+"@stackra/container": patch
+"@stackra/content": patch
+"@stackra/contracts": patch
+"@stackra/coordinator": patch
+"@stackra/csp": patch
+"@stackra/data-maintenance": patch
+"@stackra/data-transfer": patch
+"@stackra/database": patch
+"@stackra/devices": patch
+"@stackra/devtools-kit": patch
+"@stackra/documents": patch
+"@stackra/entitlements": patch
+"@stackra/errors": patch
+"@stackra/events": patch
+"@stackra/experience": patch
+"@stackra/feature-flags": patch
+"@stackra/filesystem": patch
+"@stackra/fiscal": patch
+"@stackra/gen": patch
+"@stackra/i18n": patch
+"@stackra/iam": patch
+"@stackra/icons": patch
+"@stackra/identity": patch
+"@stackra/infra-aws": patch
+"@stackra/infra-aws-runtime": patch
+"@stackra/infra-cloudflare": patch
+"@stackra/infra-gcp": patch
+"@stackra/infra-github": patch
+"@stackra/infra-identity": patch
+"@stackra/infra-mobile": patch
+"@stackra/infra-observability": patch
+"@stackra/infra-testbed": patch
+"@stackra/infra-tools": patch
+"@stackra/integrations": patch
+"@stackra/ledger": patch
+"@stackra/licensing": patch
+"@stackra/locking": patch
+"@stackra/logger": patch
+"@stackra/loyalty-kit": patch
+"@stackra/market-packs": patch
+"@stackra/mcp": patch
+"@stackra/media": patch
+"@stackra/model": patch
+"@stackra/money": patch
+"@stackra/native-card-terminal": patch
+"@stackra/native-cash-drawer": patch
+"@stackra/native-customer-display": patch
+"@stackra/native-receipt-printer": patch
+"@stackra/native-scale": patch
+"@stackra/native-share": patch
+"@stackra/native-spotlight": patch
+"@stackra/navigation": patch
+"@stackra/notifications": patch
+"@stackra/outbox": patch
+"@stackra/oxlint-config": patch
+"@stackra/panel": patch
+"@stackra/payments": patch
+"@stackra/peripherals": patch
+"@stackra/platform": patch
+"@stackra/pricing": patch
+"@stackra/privacy": patch
+"@stackra/query": patch
+"@stackra/queue": patch
+"@stackra/realtime": patch
+"@stackra/registry": patch
+"@stackra/renderers": patch
+"@stackra/repo-checks": patch
+"@stackra/reports": patch
+"@stackra/rules": patch
+"@stackra/runway": patch
+"@stackra/sandbox": patch
+"@stackra/scheduler": patch
+"@stackra/scope": patch
+"@stackra/search": patch
+"@stackra/segments": patch
+"@stackra/seo": patch
+"@stackra/settings": patch
+"@stackra/shipping": patch
+"@stackra/shortcuts": patch
+"@stackra/skill-archify": patch
+"@stackra/skills": patch
+"@stackra/stackra-console": patch
+"@stackra/state": patch
+"@stackra/state-machine": patch
+"@stackra/storage": patch
+"@stackra/support": patch
+"@stackra/tenancy": patch
+"@stackra/testing": patch
+"@stackra/theming": patch
+"@stackra/tokens": patch
+"@stackra/transport": patch
+"@stackra/tsdown-config": patch
+"@stackra/typescript-config": patch
+"@stackra/ui": patch
+"@stackra/validation": patch
+"@stackra/versioning": patch
+"@stackra/vite-plugin": patch
+"@stackra/vitest-config": patch
+"@stackra/webhooks": patch
+"@stackra/workflow": patch
+---
+
+Every package now points at its home, `github.com/stackra-inc/stackra`: `repository.url`, `homepage` and `bugs` in
+each `package.json`, the CocoaPods `source` of the native modules, and the repository and issue links the playground,
+showcase, console scaffold and landing content render. The release workflow signs npm provenance from
+`stackra-inc/stackra`, and npm rejects a provenance statement whose repository differs from `repository.url`, so the
+old `figentra/stackra` value would have failed the 0.34.0 publish.
+
+`@stackra/repo-checks`: `MEMBER_METADATA` names `stackra-inc/stackra`, and the library files check compares
+`repository.url` with `MEMBER_METADATA.repositoryUrl` instead of a second literal. `@stackra/cli`: `stackra new
+package` takes the repository from `npmMetadataFor`, so a scaffold can no longer drift from the check.

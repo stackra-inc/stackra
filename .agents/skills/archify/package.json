@@ -14,12 +14,12 @@
     "explainer",
     "agent-skill"
   ],
-  "homepage": "https://github.com/figentra/stackra/tree/main/.agents/skills/archify#readme",
-  "bugs": "https://github.com/figentra/stackra/issues",
+  "homepage": "https://github.com/stackra-inc/stackra/tree/main/.agents/skills/archify#readme",
+  "bugs": "https://github.com/stackra-inc/stackra/issues",
   "author": "tt-a1i (Archify)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/figentra/stackra.git",
+    "url": "git+https://github.com/stackra-inc/stackra.git",
     "directory": ".agents/skills/archify"
   },
   "stackra": {

@@ -20,7 +20,7 @@ import { SITE_LINKS } from "./site-links.constant";
 const K = SHELL_KEYS.shell;
 
 /** The repository, which the package's own `repository` field names. */
-const REPOSITORY = "https://github.com/figentra/stackra";
+const REPOSITORY = "https://github.com/stackra-inc/stackra";
 
 /** The footer of the shell's pages. */
 export function SiteFooter({ width }: { readonly width: string }) {

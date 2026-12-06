@@ -88,7 +88,7 @@ export default defineConfig({ oxc: { decorator: { legacy: true, emitDecoratorMet
     ".gitignore": "node_modules\ndist\n",
     "README.md": `# ${spec.name}
 
-A console app built on [@stackra/console](https://github.com/figentra/stackra/tree/main/packages/developer/console).
+A console app built on [@stackra/console](https://github.com/stackra-inc/stackra/tree/main/packages/developer/console).
 
 \`\`\`sh
 pnpm build

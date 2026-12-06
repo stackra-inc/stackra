@@ -7,7 +7,7 @@
  */
 import type { ComponentEntry } from "@stackra/showcase";
 
-const REPOSITORY = "https://github.com/figentra/stackra/blob/main/packages/design-system";
+const REPOSITORY = "https://github.com/stackra-inc/stackra/blob/main/packages/design-system";
 
 /** The URL of `<slug>-contract-props.type.ts` of `entry`. */
 export function contractUrl(entry: Pick<ComponentEntry, "slug">): string {
