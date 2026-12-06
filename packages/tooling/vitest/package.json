@@ -2,7 +2,7 @@
   "name": "@stackra/vitest-config",
   "version": "0.34.0",
   "private": false,
-  "description": "Shared vitest presets by member role: libraryPreset, servicePreset, appPreset, mobilePreset and toolingPreset, over the base, decorators and react presets and the coverage gate.",
+  "description": "Shared vitest presets by member role: libraryPreset, servicePreset, appPreset, mobilePreset and toolingPreset, over the base, decorators and react presets and the coverage gate, plus the test tiers (int, contract, and worker on workerd through Miniflare).",
   "keywords": [
     "coverage",
     "jsdom",
@@ -67,6 +67,11 @@
       "@stackra/source": "./src/contract.ts",
       "types": "./dist/contract.d.ts",
       "default": "./dist/contract.js"
+    },
+    "./worker": {
+      "@stackra/source": "./src/worker.ts",
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
     },
     "./generated": {
       "@stackra/source": "./src/generated.ts",
