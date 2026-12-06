@@ -10,6 +10,8 @@
  *          `runSeedEntry`, `seederLedger` and `seederOf`, the seeder runner a service's generated seed entry calls (STA-1709),
  *          and `runDevSeeders`, the same runner as a service's generated boot calls it under `stackra dev` (V7);
  *          `backfill`, a `Backfill`'s run on the direct URL, which the backfill's queue job calls (STA-1406);
+ *          `compileOrmFunctions`, MikroORM's entity functions generated ahead of time for a Workers build, whose
+ *          Hyperdrive driver may not generate code at runtime (ADR 0542), and its `CompiledOrmFunctions`;
  *          `DatabaseHealthIndicatorDriver`, the `/readyz` probe; `describeSchema`, `queryInScope` and `migrationStatus`, the
  *          read-only developer inspections `stackra db:schema`, `db:query` and `db:migrations:status` (and the local
  *          MCP's `db_*` tools) call, with their `InspectionRefusedError` (STA-2906); `PrimaryConnectionResolverDriver`, the free one-pool
@@ -40,6 +42,8 @@ export { PrimaryConnectionResolverDriver } from "#node/drivers/primary-connectio
 export { ServiceHoldRegistryDriver } from "#node/drivers/service-hold-registry.driver";
 export { InspectionRefusedError } from "#node/errors/inspection-refused.error";
 export { applySeed } from "#node/functions/apply-seed.function";
+export { compileOrmFunctions } from "#node/functions/compile-orm-functions.function";
+export type { CompiledOrmFunctions } from "#node/types/compiled-orm-functions.type";
 export { databaseUrl } from "#node/functions/database-url.function";
 export { describeSchema } from "#node/functions/describe-schema.function";
 export { directDatabaseUrl } from "#node/functions/direct-database-url.function";
