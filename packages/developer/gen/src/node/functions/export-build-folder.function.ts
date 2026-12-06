@@ -12,10 +12,10 @@
  *           installs the locked packages with a frozen lockfile. A default gen run never calls it; the CLI does, as the
  *           Compose target's first step (`stackra runway compose export`, and the compose provider `stackra deploy`
  *           ships through, STA-3273). Its name keeps the `experimental` prefix until the build folder's shape is
- *           settled for the other targets (ADR 0179 point 6).
+ *           settled for the other targets (ADR 0091, amendment of 2026-12-06, point 3).
  * Runtime: node
- * Governing contract: ADR 0091 (amendments of 2026-12-05); ADR 0352 (gen is Runway's build step); the 2026-12-04 loop 1
- *                     plan, step 10 and item A2.
+ * Governing contract: ADR 0091 (amendments of 2026-12-05 and 2026-12-06); ADR 0352 (gen is Runway's build step);
+ *                     the 2026-12-04 loop 1 plan, step 10 and item A2.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

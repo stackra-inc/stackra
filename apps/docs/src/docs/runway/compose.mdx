@@ -111,7 +111,8 @@ on a host, as for every destination.
 A promotion ships the commit the source environment runs (the commit of its last line in `deploys.jsonl`), or the one
 `--sha` names. The image holds the environment's own address, so a promotion builds that commit again for the target
 environment, with the same frozen lockfile and pinned engine, instead of moving the source environment's image. The
-target environment needs `deploy.on: promote`.
+target environment needs `deploy.on: promote`. When the two environments run on different hosts, the promotion needs
+`--sha`: see [Staging and production on different hosts](#staging-and-production-on-different-hosts).
 
 Compose runs one environment on one host. A deploy refuses an environment that lists `regions` or `dedicated`
 deployments: ship those to a cloud destination. Compose ships services only, so a deploy also refuses any other kind
@@ -123,6 +124,28 @@ With `secrets.sync: on-deploy`, `stackra deploy` writes the services' secrets in
 
 `runway deploy <target>` and `runway promote <sha>` dispatch GitHub caller workflows (`targets.compose.workflows`).
 They run nothing on the host themselves.
+
+### Staging and production on different hosts
+
+A promotion reads the source environment's record from this checkout on this host
+(`.stackra/deploy/compose/<env>/deploys.jsonl`). When staging runs on one host and production on another, the
+production host has no record of staging, so a promotion without `--sha` refuses with `staging runs no release to
+promote; name the commit`. Name the commit staging runs:
+
+1. On the staging host, read the full commit: the `sha` of the last line of
+   `.stackra/deploy/compose/staging/deploys.jsonl`. The deploy prints only its first 12 characters, and `--sha` takes
+   the full commit.
+2. On the production host, check out that commit and promote it:
+
+   ```bash
+   git checkout <sha>
+   stackra promote --to production --sha <sha>
+   ```
+
+If the production host once ran staging itself, its own staging record names an older commit. A promotion without
+`--sha` reads that record and then refuses, since the checkout is another commit. So pass `--sha` whenever the source
+environment runs on another host. An approval on production (`deploy.approval`) is still proved by the job behind it,
+as for every destination.
 
 ## What each command does
 
@@ -284,6 +307,9 @@ database never take each other's jobs.
 - The deploy's check of the probe routes is tested over a real HTTP server: both routes answering as gen's do on
   every replica pass, and a 503, a body that is not JSON, the wrong status, a missing `no-store`, a 404 or a closed
   port each fail.
+- A promotion through the compose provider is tested on a host that runs production only: with no staging record
+  there it refuses and asks for the commit; with `--sha` it exports, builds, runs `up` and verifies; and an older
+  staging record on the host is refused at the checkout, never shipped.
 - An integration test deploys a created app through the compose provider on a real Docker host and checks
   `/healthz` and `/readyz` on the published port. It runs only on a host that names a prepared app in
   `STACKRA_COMPOSE_PROOF_APP` (a checkout of an app made by `stackra create`, installed and generated). It deploys
