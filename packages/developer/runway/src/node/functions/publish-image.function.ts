@@ -104,7 +104,8 @@ export async function publishImage(request: ImagePublishRequest): Promise<ImageP
   imageTrustArguments(request, "verify");
   imageTrustArguments(request, "sign");
 
-  const tree = await encoreDeployTree({ repository, sha, run });
+  // A self-hosted image is not an engine-cloud app: unless the caller names one, encore.app carries an empty id.
+  const tree = await encoreDeployTree({ repository, sha, app: request.app ?? "", run });
   if (tree === undefined)
     throw new RunwayUnresolvedError(
       "no generated Encore app under services/: run stackra gen before the image step",
