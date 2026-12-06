@@ -7,7 +7,10 @@
  * Boundary: HTML laid out with flex, so it follows the reading direction; the swatch is an SVG filled with the series'
  *           theme colour, so no style attribute is written.
  * Runtime: browser
- * Governing contract: ADR 0302 (decision 3); ADR 0165 (web); WCAG 2.2 SC 1.1.1, 1.4.1, 1.4.11, 2.1.1 and 4.1.2; STA-1371.
+ * Governing contract: ADR 0302 (decision 3); ADR 0165 (web); ADR 0291 (ported code); WCAG 2.2 SC 1.1.1, 1.4.1, 1.4.11,
+ *                     2.1.1 and 4.1.2; STA-1371.
+ *          Portions ported from shadcn/ui (https://github.com/shadcn-ui/ui, apps/v4/registry/new-york-v4/ui/chart.tsx at
+ *          96da9cc7f1aa10580a3741664e2a77c721206c00), MIT License, Copyright (c) 2023 shadcn. See THIRD_PARTY_NOTICES.md.
  */
 import { cn } from "@heroui/react";
 import type { ReactElement } from "react";

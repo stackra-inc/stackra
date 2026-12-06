@@ -219,46 +219,6 @@ findings:
     reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
     issue: STA-2823
   - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: 05c050a3ed5bc9f9dffadced9acee6c0
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: 4f32a92f0cde0f999e9f1801f935ccd1
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: 7bff1232e01ad8beceadc0ef21f8e109
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: 821a0ba0a98d103c4392dbab0eea6df3
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: bce3799f133f4b0333f913c499a01a67
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: bf4bff0b2ce422df672aae5cfd10e8d7
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: f41b6e78f20465369e748d2213fa2ec0
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
-    path: packages/runtime/cache/src/node/drivers/postgres-cache.driver.ts
-    fingerprint: fc598570931224dcb325f4d243bc2a74
-    reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
-    issue: STA-2823
-  - rule: stackra.sql-interpolated-string
     path: packages/runtime/locking/src/node/drivers/postgres-lock.driver.ts
     fingerprint: 7b3568abef10ce48903d39817b8a3a73
     reason: found in existing code when the rule landed (2026-11-26); not yet reviewed
