@@ -4,9 +4,12 @@
  *          service-to-service call acts as the calling service (ADR 0209 decision 3).
  * Boundary: an abstract class that is its own token, keyed `identity.ServicePrincipals`. The identity service
  *           implements it over the principals the OS seeds (one per service, with its ZITADEL service account's user
- *           id); `MemoryServicePrincipalsDriver` serves tests. A read only: provisioning is the OS's.
+ *           id): `PostgresServicePrincipalsDriver` (`./node`) over `identity.service_principals`, picked by
+ *           `IdentityStoresConfig.servicePrincipals`; `MemoryServicePrincipalsDriver` serves dev and tests. A read
+ *           only: provisioning is the OS's.
  * Runtime: isomorphic
- * Governing contract: ADR 0209 (decision 3); ADR 0098 (decisions 6 and 7: the actor model); STA-2558.
+ * Governing contract: ADR 0209 (decision 3); ADR 0098 (decisions 6 and 7: the actor model); STA-2558; ADR 0541
+ *                     (decision 7.4).
  */
 import { Port } from "@stackra/contracts";
 
