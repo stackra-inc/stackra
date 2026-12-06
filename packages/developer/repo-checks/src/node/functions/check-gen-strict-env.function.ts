@@ -7,7 +7,8 @@
  *          cache key, so a strict run never replays a lenient run's cached output.
  * Boundary: pure.
  * Runtime: node
- * Governing contract: the staged gen checks (STAGED_REFUSAL_CODES, strict from 0.22); ADR 0295 (decision 5).
+ * Governing contract: the staged gen checks (STAGED_REFUSAL_CODES; since STA-2808 only `call_isolation_missing`,
+ *                     STA-2807); ADR 0295 (decision 5).
  */
 import { stripJsonc } from "#node/functions/strip-jsonc.function";
 
