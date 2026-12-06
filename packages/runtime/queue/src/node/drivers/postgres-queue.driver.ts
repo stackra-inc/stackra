@@ -18,58 +18,28 @@
  * Runtime: node
  * Governing contract: ADR 0148 (decisions 1, 2 and 3: fair queues, Postgres with SKIP LOCKED); ADR 0239 (2026-11-07
  *                     amendment, gaps A and C); ADR 0160 (raw SQL is parameterised and typed with zod); ADR 0142
- *                     (drivers behind ports); ADR 0294 (decision 16).
+ *                     (drivers behind ports); ADR 0294 (decision 16); ADR 0542 (decision 4: the row names, schema and
+ *                     reading are shared with the Workers target's `cloudflare_queues` driver, in core).
  */
 import { Driver } from "@stackra/container";
-import { Enum } from "@stackra/contracts";
-import type { Actor, Duration, PublicId } from "@stackra/contracts";
+import type { PublicId } from "@stackra/contracts";
 import type { Database } from "@stackra/database";
 import { z } from "zod";
 
-import { JobStatus, QueueDriver } from "#contracts/index";
-import type {
-  ChainedJob,
-  JobBatch,
-  JobClaim,
-  JobError,
-  JobThrottle,
-  QueuedJob,
-} from "#contracts/index";
+import { QueueDriver } from "#contracts/index";
+import type { JobBatch, JobClaim, JobError, QueuedJob } from "#contracts/index";
+import { JOB_ROW_SCHEMA } from "#core/constants/job-row-schema.constant";
+import { JOB_TABLE } from "#core/constants/job-table.constant";
+import { jobOfRow } from "#core/functions/job-of-row.function";
 
 /** The job table, in the package's schema. */
-const TABLE = '"queue"."jobs"';
+const TABLE = JOB_TABLE.jobs;
 
 /** The batch table, in the package's schema. */
-const BATCHES = '"queue"."job_batches"';
+const BATCHES = JOB_TABLE.batches;
 
 /** The columns a job is read from. */
-const COLUMNS =
-  "id, queue, job_key, input, origin, scope_id, scope_path, idempotency_key, unique_key, caused_by, status, attempts, run_at, lease, last_error, " +
-  "priority, scope_concurrency, throttle, batch_id, chain";
-
-/** One row of `queue.jobs`. */
-const ROW = z.object({
-  id: z.string().startsWith("job_"),
-  queue: z.string(),
-  job_key: z.string(),
-  input: z.unknown(),
-  origin: z.record(z.string(), z.unknown()).nullable(),
-  scope_id: z.string().nullable(),
-  scope_path: z.string().nullable(),
-  idempotency_key: z.string().nullable(),
-  unique_key: z.string().nullable(),
-  caused_by: z.string().nullable(),
-  status: z.enum(Enum.values(JobStatus) as [JobStatus, ...JobStatus[]]),
-  attempts: z.number().int(),
-  run_at: z.coerce.date(),
-  lease: z.string(),
-  last_error: z.object({ code: z.string(), message: z.string() }).nullable(),
-  priority: z.number().int(),
-  scope_concurrency: z.number().int().nullable(),
-  throttle: z.object({ perMinute: z.number().int(), key: z.string() }).nullable(),
-  batch_id: z.string().nullable(),
-  chain: z.array(z.object({ key: z.string(), input: z.unknown() })).nullable(),
-});
+const COLUMNS = JOB_TABLE.columns;
 
 /** One row of `queue.job_batches`. */
 const BATCH = z.object({
@@ -83,7 +53,7 @@ const BATCH = z.object({
 const BATCH_ROWS = z.array(BATCH);
 
 /** Rows of `queue.jobs`. */
-const ROWS = z.array(ROW);
+const ROWS = z.array(JOB_ROW_SCHEMA);
 
 /** Rows that carry only the job id. */
 const IDS = z.array(z.object({ id: z.string() }));
@@ -104,31 +74,7 @@ function claimsOf(rows: unknown): readonly JobClaim[] {
 }
 
 /** The job of one row. */
-function jobOf(row: z.infer<typeof ROW>): QueuedJob {
-  return Object.freeze({
-    id: row.id as PublicId<"job">,
-    queue: row.queue,
-    key: row.job_key,
-    input: row.input,
-    ...(row.origin === null ? {} : { origin: row.origin as unknown as Actor }),
-    ...(row.scope_id === null || row.scope_path === null
-      ? {}
-      : { scope: { id: row.scope_id as PublicId<"scp">, path: row.scope_path } }),
-    ...(row.idempotency_key === null ? {} : { idempotencyKey: row.idempotency_key }),
-    ...(row.unique_key === null ? {} : { uniqueKey: row.unique_key }),
-    ...(row.caused_by === null ? {} : { causedBy: row.caused_by }),
-    status: row.status,
-    attempts: row.attempts,
-    runAt: row.run_at,
-    lease: row.lease as Duration,
-    ...(row.last_error === null ? {} : { lastError: row.last_error }),
-    ...(row.priority === 0 ? {} : { priority: row.priority }),
-    ...(row.scope_concurrency === null ? {} : { scopeConcurrency: row.scope_concurrency }),
-    ...(row.throttle === null ? {} : { throttle: row.throttle as JobThrottle }),
-    ...(row.batch_id === null ? {} : { batchId: row.batch_id }),
-    ...(row.chain === null ? {} : { chain: row.chain as readonly ChainedJob[] }),
-  });
-}
+const jobOf = jobOfRow;
 
 /** The first batch of `rows`, if any. */
 function batchOf(rows: unknown): JobBatch | undefined {
