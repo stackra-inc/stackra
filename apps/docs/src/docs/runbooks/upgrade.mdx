@@ -20,6 +20,27 @@ Every upgrade is its own pull request, never mixed with feature work, and is mer
 4. Add a changeset for every member whose behaviour or dependencies changed.
 5. If the upgrade changes a rule, update the page that states it in the same pull request, and write an ADR if it reverses a recorded decision.
 
+## Stackra packages in a product repository
+
+A product repository moves between `@stackra/*` releases with `stackra upgrade`
+([0199](/adr/0199-developer-experience-create-stackra-app-upgrades-stackra-dev-and-docs) decision 2), run by the CLI of
+the release it moves to, on a clean working tree:
+
+1. `pnpm dlx @stackra/cli@<version> upgrade --dry-run` prints the plan, the upgrade note of every release in between
+   that has an upgrade entry and every diff, and writes nothing.
+2. `pnpm dlx @stackra/cli@<version> upgrade` moves every exact `@stackra/*` pin, then runs `pnpm install`, each
+   entry's commands (such as `stackra encore:prepare` in every service) and `stackra gen`. It edits no source file.
+3. Make the manual step each note names (an import to move, a driver to port), then `pnpm verify`, and open the
+   upgrade as its own pull request with the notes in its description.
+
+If a command fails, fix it and run the re-run the error names (`stackra upgrade --from <old> --to <new>
+--allow-dirty`): it installs again and runs every step.
+
+`stackra upgrade --list` prints every entry with its release; the full reference is the `@stackra/cli` README. Core
+keeps the entries complete: `stackra upgrade-notes`, in `pnpm validate`, refuses a breaking `@stackra/*` changeset or
+changelog entry without one, so a pull request that adds a break adds its entry and names it
+(`Upgrade entry: <id>`).
+
 ## Toolchain: Node, pnpm, gitleaks
 
 - `mise.toml` pins the tool; `packageManager` in `package.json` must carry the same pnpm version (corepack reads that one). A mismatch is a bug.
@@ -70,10 +91,12 @@ Installed by `apps/mobile` ([0310](/adr/0310-stackra-ui-pro-private-heroui-pro-w
 
 ## Checks that back this page
 
-| Rule                                   | Check                                                 | State     |
-| -------------------------------------- | ----------------------------------------------------- | --------- |
-| Versions only in catalogs              | `pnpm validate`                                       | Live      |
-| `mise.toml` and `packageManager` agree | Setup step in CI                                      | Not built |
-| Expo packages compatible               | `expo install --check` (`pnpm run doctor` in the app) | Manual    |
+| Rule                                         | Check                                                 | State     |
+| -------------------------------------------- | ----------------------------------------------------- | --------- |
+| Versions only in catalogs                    | `pnpm validate`                                       | Live      |
+| `mise.toml` and `packageManager` agree       | Setup step in CI                                      | Not built |
+| Expo packages compatible                     | `expo install --check` (`pnpm run doctor` in the app) | Manual    |
+| Each `@stackra/*` break has an upgrade entry | `stackra upgrade-notes` in `pnpm validate`            | Live      |
+| Source codemods (ast-grep, ts-morph)         | a fixture test per codemod                            | Not built |
 
 See also [Renovate](/runbooks/renovate), [Dependencies](/standards/dependencies) and [Release](/runbooks/release).

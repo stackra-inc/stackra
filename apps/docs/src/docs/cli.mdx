@@ -25,6 +25,8 @@ workspace root the task commands fan out through Turborepo; in a member they run
 | `stackra validate`                   | the config, structure, docs, catalogue and spec phases of the quality gate                    |
 | `stackra verify`                     | the whole gate, tests included                                                                |
 | `stackra ls [section]`               | the identities a committed manifest locks: actions, events, permissions, …                    |
+| `stackra upgrade`                    | move every `@stackra/*` pin to a release, print its notes, run its steps, then gen            |
+| `stackra upgrade-notes`              | fail when a breaking `@stackra/*` changeset or changelog entry has no upgrade entry           |
 
 A refusal names its code, its position and the fix; nothing is written when gen refuses. Every code gen, the checks
 and Runway print is on [Error codes](/customers/error-codes) with its cause and fix. `stackra validate` is what CI
