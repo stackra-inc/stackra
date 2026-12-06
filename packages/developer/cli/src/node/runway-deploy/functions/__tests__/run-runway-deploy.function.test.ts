@@ -6,6 +6,10 @@
  *          record; named Worker members
  *          skip the product publish. With `secrets.sync: on-deploy` it syncs the secrets first when services ship
  *          (from the job's environment; `--from-env` is accepted and ignored), and stops if the sync fails. The
+ *          `deploy()` the commit, every provider and the kind filter, then reports each record; named Worker members
+ *          skip the product publish. With `secrets.sync: on-deploy` it syncs the secrets first when services ship to
+ *          `encore-cloud` (from the job's environment; `--from-env` is accepted and ignored), stops if the sync fails,
+ *          and skips it when the services ship to `compose` (STA-3273). The
  *          Figentra Data step (STA-3842) runs first whenever services or Workers ship, after the approval: its targets
  *          lead the summary, a step that stops ships nothing (no sync, no target), `--confirm` is taken only as
  *          `<project>-<environment>`, and a dry run plans it first and fails on a refused data plan.
@@ -78,6 +82,18 @@ const ROOT = {
     mintlify: { branch: "docs-site" },
   },
 } as unknown as RootRunway;
+
+/** ROOT with production's services shipping to `services`, and `secrets.sync: on-deploy`. */
+const syncing = (services: string) =>
+  ({
+    ...ROOT,
+    environments: {
+      production: {
+        destinations: { ...ROOT.environments["production"]?.destinations, services },
+      },
+    },
+    secrets: { sync: "on-deploy" },
+  }) as RootRunway;
 
 const run = (values: CliContext["values"]) => {
   const { io, output } = captureIo();
@@ -328,10 +344,7 @@ describe("runRunwayDeploy", () => {
 
   describe("with secrets.sync: on-deploy", () => {
     beforeEach(() => {
-      vi.mocked(readRunway).mockReturnValue({
-        ...ROOT,
-        secrets: { sync: "on-deploy" },
-      } as RootRunway);
+      vi.mocked(readRunway).mockReturnValue(syncing("encore-cloud"));
     });
 
     it("syncs the secrets before deploy() when services ship", async () => {
@@ -366,6 +379,14 @@ describe("runRunwayDeploy", () => {
       vi.mocked(syncSecrets).mockRejectedValue(new Error("STRIPE_SECRET_KEY is missing"));
       await expect(run({ env: "production", sha: SHA }).code).rejects.toThrow("STRIPE_SECRET_KEY");
       expect(deploy).not.toHaveBeenCalled();
+    });
+
+    it("skips the Encore sync when the services ship to compose, whose secrets are the host's file", async () => {
+      vi.mocked(readRunway).mockReturnValue(syncing("compose"));
+      expect(await run({ env: "production", sha: SHA }).code).toBe(0);
+      expect(await run({ env: "production", sha: SHA, "dry-run": true }).code).toBe(0);
+      expect(syncSecrets).not.toHaveBeenCalled();
+      expect(deploy).toHaveBeenCalledTimes(1);
     });
   });
 
