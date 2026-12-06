@@ -108,6 +108,8 @@ words:
   - mortems
   - netrc
   - npmjs
+  # npmmirror, taobao and yarnpkg: public npm registry hosts a Stackra scope never resolves from (ADR 0453).
+  - npmmirror
   - opencode
   - opensearch
   - pendo
@@ -124,6 +126,7 @@ words:
   - startable
   - streamable
   - supermetrics
+  - taobao
   - udid
   - unbuilt
   - unpushed
@@ -133,6 +136,7 @@ words:
   - workerd
   - worktrees
   - xlarge
+  - yarnpkg
   - zizmor
   # Terms the roadmap names: libraries, Postgres extensions and the code-generation vocabulary.
   - citext

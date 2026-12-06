@@ -12,8 +12,11 @@
  *          profile's files under the chosen names and renders the launch files (`.claude/launch.json`, the `dev: …`
  *          tasks of `.vscode/tasks.json`) from the app's own runways, as `stackra gen` would (plan item A24). It
  *          starts the git repository BEFORE the install, so the install's hook step finds `.git` and the app has its
- *          git hooks on day one (when the install left none, it runs the app's own `lefthook install`), installs,
- *          runs `stackra gen` and shows what it wrote as a tree, formats everything with the app's own `format`
+ *          git hooks on day one (when the install left none, it runs the app's own `lefthook install`), refuses to
+ *          install while the app's effective package-manager config leaves a Stackra scope (`@stackra`,
+ *          `@stackra-pro`) unmapped or mapped to a public registry (`scopeRegistryCheck`, printing the exact `.npmrc`
+ *          line to add), installs, runs `stackra gen` and shows what it wrote as a tree, formats everything with the
+ *          app's own `format`
  *          script (a renamed name must not break a table's alignment, so the app passes its own `format:check`),
  *          type-checks and tests, each step a task, and makes the first commit, which the app's git hooks check like
  *          any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra` that is not on
@@ -28,7 +31,8 @@
  *                     A13 (`create` formats what it writes, lesson L21); A22 and loop-1 step 9 (the licence,
  *                     description, author and repository questions, lesson L30); A15 (the scope recorded as
  *                     `stackra.scope` for `stackra new`); A33, create half (true next steps, lesson L61); A24
- *                     (the launch files rendered for the app's own runway, lesson L25).
+ *                     (the launch files rendered for the app's own runway, lesson L25); ADR 0453 (decisions 4
+ *                     and 10: a Stackra scope never resolves from npmjs; STA-2900).
  */
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -37,6 +41,7 @@ import { Argument, Command, Option, type CommandIo } from "@stackra/console";
 import { tarballSpecs } from "@stackra/console/node";
 import { Str } from "@stackra/validation";
 
+import { ITEM_SCOPES } from "#node/constants/item-scopes.constant";
 import { appMetadata } from "#node/create/functions/app-metadata.function";
 import { genTree } from "#node/create/functions/gen-tree.function";
 import { gitHooksInstalled } from "#node/create/functions/git-hooks-installed.function";
@@ -47,7 +52,10 @@ import { starterFiles } from "#node/create/functions/starter-files.function";
 import { starterTarball } from "#node/create/functions/starter-tarball.function";
 import { starterWorkspace } from "#node/create/functions/starter-workspace.function";
 import { doctorChecks } from "#node/doctor/functions/doctor-checks.function";
+import { npmConfigValue } from "#node/doctor/functions/npm-config-value.function";
 import { renderDoctor } from "#node/doctor/functions/render-doctor.function";
+import { scopeRegistryCheck } from "#node/doctor/functions/scope-registry-check.function";
+import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
 import { cliVersion } from "#node/functions/cli-version.function";
 import { httpCatalogueClient } from "#node/functions/http-catalogue-client.function";
 import { writeLaunchFiles } from "#node/launch-config/functions/write-launch-files.function";
@@ -387,6 +395,8 @@ export class CreateCommand extends Command({
     let formatted = !scripts.has("format");
     let generated: string[] = [];
     if (this.install) {
+      // Before anything resolves: an unmapped Stackra scope would install from where anyone can publish (ADR 0453).
+      await this.refuseUnmappedScopes(io, directory, pm);
       await io.output.task(`Installing with ${pm}`, () => step(pm, ["install"]));
       if (gitStarted && lefthook) {
         hooks = gitHooksInstalled(directory);
@@ -497,6 +507,54 @@ export class CreateCommand extends Command({
       committed,
       hooks,
     };
+  }
+
+  /**
+   * Refuses the install while the app's effective config (its `.npmrc`, `~/.npmrc`, the `registries` of its
+   * `pnpm-workspace.yaml`, as the package manager reads them) leaves a Stackra scope unmapped or mapped to a public
+   * registry: `@stackra/*` would then install from where anyone can publish under that name (dependency confusion,
+   * ADR 0453). A scope mapped to another host, or a config the package manager could not answer for, is a warning.
+   *
+   * @param io - the command's console: the process port runs `<pm> config get`, the output shows flagged rows.
+   * @param directory - the new app's folder, where the config is read as the install will read it.
+   * @param pm - the package manager the install runs.
+   * @throws Error when a Stackra scope is unmapped or mapped to a public registry.
+   */
+  private async refuseUnmappedScopes(io: CommandIo, directory: string, pm: string): Promise<void> {
+    const origin = registryOrigin(directory, undefined);
+    // One `config get` per key, as the install will read it; undefined when the package manager could not answer.
+    const get = async (key: string): Promise<{ value: string | undefined } | undefined> => {
+      const { code, output } = await io.process.run(pm, ["config", "get", key, "--json"], {
+        cwd: directory,
+        check: false,
+      });
+      return code === 0 ? { value: npmConfigValue(output) } : undefined;
+    };
+    const rows = await io.output.task(
+      "Checking the Stackra scopes map to the Stackra registry",
+      async () => {
+        const registry = await get("registry");
+        const checked: DoctorResult[] = [];
+        for (const scope of ITEM_SCOPES) {
+          const scoped = await get(`${scope}:registry`);
+          checked.push(
+            scopeRegistryCheck(
+              scope,
+              registry && scoped ? { scoped: scoped.value, registry: registry.value } : undefined,
+              origin,
+            ),
+          );
+        }
+        return checked;
+      },
+    );
+    const flagged = rows.filter((row) => row.status !== "ok");
+    if (flagged.length === 0) return;
+    for (const line of renderDoctor(flagged).split("\n")) io.output.line(line);
+    if (flagged.some((row) => row.status === "fail"))
+      throw new Error(
+        "refusing to install: a Stackra scope is not mapped to the Stackra registry, so it would resolve from where anyone can publish under its name (ADR 0453); fix the .npmrc line shown above, then run pnpm install",
+      );
   }
 
   /** The root `package.json` of the files `starterFiles` returned, or an empty object without one. */

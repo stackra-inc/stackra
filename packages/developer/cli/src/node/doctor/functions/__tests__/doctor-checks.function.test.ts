@@ -5,13 +5,16 @@
  *          repositories, scripts, secret paths or VPN product; a services workspace no longer needs the engine on
  *          `PATH` or in mise: doctor reports the delivered engine instead (V6, loop 1 step 8); the quick checks probe
  *          the lane's own ports (the gateway and the members' dev ports moved by lane × portStep), so lane 1 passes
- *          while lane 0 holds its ports.
+ *          while lane 0 holds its ports; each Stackra scope the workspace installs from a registry gets its
+ *          `<scope> scope mapped` row (a warning when the package manager cannot be asked), and a fresh workspace,
+ *          which has no `.npmrc` yet, gets none (ADR 0453).
  * Boundary: test only; `PATH` points at an empty temporary folder for the test's length, so every status command
  *           fails to start and nothing is installed or changed; the network probe is injected, so no host is
  *           contacted; only the service case checks Docker and the runtime's ports (busy or free, by number only); the
  *           lane case holds two high local ports itself for the test's length and frees them after.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec FR-014 to FR-017; STA-2859; plan item A48;
+ *                     ADR 0453 (decisions 4 and 10; STA-2900).
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
@@ -142,5 +145,43 @@ describe("doctorChecks", () => {
           server.close(() => resolve());
         });
     }
+  });
+
+  it("adds a scope mapping row per Stackra scope installed from a registry, and none for a fresh workspace (ADR 0453)", async () => {
+    const workspace: DoctorWorkspace = {
+      manifests: [
+        {
+          dependencies: { "@stackra/app": "catalog:stackra", "@stackra-pro/ui": "catalog:stackra" },
+        },
+      ],
+      scripts: {},
+      devPorts: [],
+    };
+    const results = await doctorChecks(root, workspace, {}, { probe });
+    const rows = results.filter((result) => result.name.endsWith(" scope mapped"));
+    expect(rows.map((row) => row.name)).toEqual([
+      "@stackra scope mapped",
+      "@stackra-pro scope mapped",
+    ]);
+    // pnpm is not on PATH, so the config cannot be read: a warning that names the line, never a pass.
+    for (const row of rows) {
+      expect(row.status).toBe("warn");
+      expect(row.detail).toBe("could not read the package manager's config");
+      expect(row.fix).toMatch(/:registry=https:\/\/npm\.stackra\.figentra\.com\/$/);
+    }
+    const fresh = await doctorChecks(root, workspace, { fresh: true }, { probe });
+    expect(fresh.some((result) => result.name.endsWith(" scope mapped"))).toBe(false);
+    // A workspace member is not read from a registry, so its scope gets no row.
+    const linked = await doctorChecks(
+      root,
+      {
+        manifests: [{ dependencies: { "@stackra/app": "workspace:*" } }],
+        scripts: {},
+        devPorts: [],
+      },
+      {},
+      { probe },
+    );
+    expect(linked.some((result) => result.name.endsWith(" scope mapped"))).toBe(false);
   });
 });

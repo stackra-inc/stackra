@@ -5,10 +5,12 @@
  *          before the install, so the app has its git hooks after `create` (A27); the app's own formatter runs over
  *          what `create` wrote (A13); the package questions answer from flags, from prompts, or from their defaults in a
  *          run with no terminal (A22); the next steps are the app's own scripts and name no engine (A33); the launch
- *          files are rendered from the app's own runway (A24).
+ *          files are rendered from the app's own runway (A24); an app whose effective config leaves a Stackra scope
+ *          unmapped or on a public registry is refused before the install, with the `.npmrc` line to add (ADR 0453).
  * Boundary: test only; the starter is a stub, the folder a temporary one and every child process scripted.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24.
+ * Governing contract: ADR 0022 (test placement); STA-1952 spec User Story 1; STA-1966; STA-2877 plan items A27, A13, A22, A33 and A24;
+ *                     ADR 0453 (decisions 4 and 10; STA-2900).
  */
 import {
   existsSync,
@@ -86,9 +88,29 @@ afterEach(() => {
 
 const argv = ["create", "app", "--starter", "starter", "--yes", "--no-doctor"];
 
+/** The Stackra registry, as `pnpm config get --json` prints it. */
+const ORIGIN = '"https://npm.stackra.figentra.com/"\n';
+
+/** The public npm registry, as `pnpm config get --json` prints it. */
+const NPMJS = '"https://registry.npmjs.org/"\n';
+
+/** The three config reads `create` makes after `git init` and before it installs (ADR 0453). */
+const CONFIG = [
+  "pnpm config get registry --json",
+  "pnpm config get @stackra:registry --json",
+  "pnpm config get @stackra-pro:registry --json",
+];
+
+/** `runner` with its config reads answering `scoped` for both Stackra scopes and npmjs as the default registry. */
+const mapped = <T extends MemoryProcessRunnerDriver>(runner: T, scoped = ORIGIN): T =>
+  runner
+    .on(CONFIG[0] ?? "", { output: NPMJS })
+    .on(CONFIG[1] ?? "", { output: scoped })
+    .on(CONFIG[2] ?? "", { output: scoped });
+
 /** A runner for an app with a lefthook config, where `hookLine` is the step that writes the hooks. */
 const hooking = (hookLine: string) =>
-  new HookingProcessRunner(hookLine)
+  mapped(new HookingProcessRunner(hookLine))
     .on("git init -q")
     .on("pnpm install")
     .on("pnpm exec lefthook install")
@@ -121,7 +143,7 @@ const filesOnly = [
 
 describe("CreateCommand", () => {
   it("runs install, gen, type-check and tests as process steps and draws gen's files as a tree", async () => {
-    const process = new MemoryProcessRunnerDriver()
+    const process = mapped(new MemoryProcessRunnerDriver())
       .on("git init -q")
       .on("pnpm install")
       .on("pnpm exec stackra gen", {
@@ -136,6 +158,7 @@ describe("CreateCommand", () => {
     expect(result.exitCode).toBe(0);
     expect(process.calls.map((call) => call.line)).toEqual([
       "git init -q",
+      ...CONFIG,
       "pnpm install",
       "pnpm exec stackra gen",
       "pnpm run typecheck",
@@ -150,7 +173,7 @@ describe("CreateCommand", () => {
   });
 
   it("stops at a failed step and shows the tail of its output", async () => {
-    const process = new MemoryProcessRunnerDriver()
+    const process = mapped(new MemoryProcessRunnerDriver())
       .on("git init -q")
       .on("pnpm install")
       .on("pnpm exec stackra gen", { code: 1, output: "gen exploded: no such member\n" });
@@ -159,6 +182,7 @@ describe("CreateCommand", () => {
     expect(`${result.stdout}${result.stderr}`).toContain("gen exploded: no such member");
     expect(process.calls.map((call) => call.line)).toEqual([
       "git init -q",
+      ...CONFIG,
       "pnpm install",
       "pnpm exec stackra gen",
     ]);
@@ -169,7 +193,7 @@ describe("CreateCommand", () => {
       "package.json",
       '{"name":"acme","scripts":{"format":"oxfmt --write .","format:check":"oxfmt --check ."}}',
     );
-    const process = new MemoryProcessRunnerDriver()
+    const process = mapped(new MemoryProcessRunnerDriver())
       .on("git init -q")
       .on("pnpm install")
       .on("pnpm exec stackra gen")
@@ -182,6 +206,7 @@ describe("CreateCommand", () => {
     expect(result.exitCode).toBe(0);
     expect(process.calls.map((call) => call.line)).toEqual([
       "git init -q",
+      ...CONFIG,
       "pnpm install",
       "pnpm exec stackra gen",
       "pnpm run format",
@@ -201,7 +226,7 @@ describe("CreateCommand", () => {
 
   it("only warns when the format step fails, and names it in the next steps (L1)", async () => {
     extra.set("package.json", '{"name":"acme","scripts":{"format":"oxfmt --write ."}}');
-    const process = new MemoryProcessRunnerDriver()
+    const process = mapped(new MemoryProcessRunnerDriver())
       .on("git init -q")
       .on("pnpm install")
       .on("pnpm exec stackra gen")
@@ -341,6 +366,7 @@ describe("CreateCommand", () => {
     expect(result.exitCode).toBe(0);
     expect(process.calls.map((call) => call.line)).toEqual([
       "git init -q",
+      ...CONFIG,
       "pnpm install",
       "pnpm exec stackra gen",
       "pnpm run typecheck",
@@ -358,8 +384,9 @@ describe("CreateCommand", () => {
     const process = hooking("pnpm exec lefthook install");
     const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
     expect(result.exitCode).toBe(0);
-    expect(process.calls.map((call) => call.line).slice(0, 3)).toEqual([
+    expect(process.calls.map((call) => call.line).slice(0, 6)).toEqual([
       "git init -q",
+      ...CONFIG,
       "pnpm install",
       "pnpm exec lefthook install",
     ]);
@@ -409,5 +436,76 @@ describe("CreateCommand", () => {
     );
     expect(result.exitCode).not.toBe(0);
     expect(existsSync(join(root, "app"))).toBe(false);
+  });
+
+  it("reads the Stackra scope mapping in the new app's folder, after git init and before the install (ADR 0453)", async () => {
+    const process = mapped(new MemoryProcessRunnerDriver()).on("git init -q").on("pnpm install");
+    await runCommandForTest([CreateCommand], [...argv, "--no-check"], { process, cwd: root });
+    const lines = process.calls.map((call) => call.line);
+    expect(lines.slice(0, 5)).toEqual(["git init -q", ...CONFIG, "pnpm install"]);
+    for (const call of process.calls.slice(1, 4)) expect(call.cwd).toBe(join(root, "app"));
+  });
+
+  it("refuses to install when a Stackra scope is unmapped and names the .npmrc line to add (ADR 0453)", async () => {
+    const process = mapped(new MemoryProcessRunnerDriver(), "null\n")
+      .on("git init -q")
+      .on("pnpm install");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(1);
+    const out = `${result.stdout}${result.stderr}`;
+    expect(out).toContain("not mapped: @stackra/* would install from https://registry.npmjs.org/");
+    expect(out).toContain("@stackra:registry=https://npm.stackra.figentra.com/");
+    expect(out).toContain("@stackra-pro:registry=https://npm.stackra.figentra.com/");
+    expect(out).toContain("refusing to install");
+    expect(process.calls.map((call) => call.line)).toEqual(["git init -q", ...CONFIG]);
+  });
+
+  it("refuses to install when the config maps a Stackra scope to npmjs (ADR 0453)", async () => {
+    const process = mapped(new MemoryProcessRunnerDriver(), NPMJS)
+      .on("git init -q")
+      .on("pnpm install");
+    const result = await runCommandForTest([CreateCommand], argv, { process, cwd: root });
+    expect(result.exitCode).toBe(1);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "mapped to https://registry.npmjs.org/, a public registry",
+    );
+    expect(process.calls.map((call) => call.line)).not.toContain("pnpm install");
+  });
+
+  it("only warns, and installs, when a scope maps to another host or the config cannot be read", async () => {
+    const local = mapped(new MemoryProcessRunnerDriver(), '"http://localhost:8787/"\n')
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm exec stackra gen");
+    const mirrored = await runCommandForTest([CreateCommand], [...argv, "--no-check"], {
+      process: local,
+      cwd: root,
+    });
+    expect(mirrored.exitCode).toBe(0);
+    expect(mirrored.stdout).toContain("mapped to http://localhost:8787/, not the Stackra registry");
+    expect(local.calls.map((call) => call.line)).toContain("pnpm install");
+    // No config read is scripted: each answers exit 127, so the rows are warnings, never a refusal.
+    const unread = new MemoryProcessRunnerDriver()
+      .on("git init -q")
+      .on("pnpm install")
+      .on("pnpm exec stackra gen");
+    const result = await runCommandForTest([CreateCommand], [...argv, "--no-check"], {
+      process: unread,
+      cwd: join(root, "unread"),
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain("could not read the package manager's config");
+    expect(unread.calls.map((call) => call.line)).toContain("pnpm install");
+  });
+
+  it("reads no config with --no-install: nothing resolves until the developer installs", async () => {
+    const process = new MemoryProcessRunnerDriver();
+    const result = await runCommandForTest([CreateCommand], filesOnly, { process, cwd: root });
+    expect(result.exitCode).toBe(0);
+    expect(process.calls).toEqual([]);
+    // The written .npmrc maps both scopes, so that install resolves from the Stackra registry.
+    expect(readFileSync(join(root, "app", ".npmrc"), "utf8")).toBe(
+      "@stackra:registry=https://npm.stackra.figentra.com/\n@stackra-pro:registry=https://npm.stackra.figentra.com/\n",
+    );
   });
 });
