@@ -7,8 +7,12 @@
  *           one process, and `storage` and `workers` reject `add`, so a claim fails closed. The key is
  *           `EdgeNonceStore:<request id>` in the namespace current when the guard runs (the shared one: no call has
  *           started). A claim lives exactly `ttlSeconds`; the value stored is `true`, never request data.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, amended: a `./server` driver may opt in as a `./node`
+ *           one does): it reaches its store only through the `Cache` port (the `durable_object` cache on Workers, whose
+ *           `add` is atomic per shard), so the Workers wiring of a service keeps it.
  * Runtime: node
- * Governing contract: ADR 0437 (decision 4 and Enforcement: a shared nonce store, `Cache.add`); ADR 0150; ADR 0263.
+ * Governing contract: ADR 0437 (decision 4 and Enforcement: a shared nonce store, `Cache.add`); ADR 0150; ADR 0263;
+ *                     ADR 0542 (decision 5).
  */
 import { CacheKey } from "@stackra/cache";
 import type { Cache } from "@stackra/cache/contracts";
@@ -25,7 +29,9 @@ import { EdgeNonceStore } from "#contracts/ports/edge-nonce-store.port";
  * await nonces.claim("req-1", 120); // true on the first instance
  * await nonces.claim("req-1", 120); // false on every instance
  */
-export class CacheEdgeNonceStoreDriver extends Driver(EdgeNonceStore) {
+export class CacheEdgeNonceStoreDriver extends Driver(EdgeNonceStore, {
+  runtimes: ["node", "worker"],
+}) {
   /** The shared cache the claims go to. */
   private readonly cache: Cache;
 

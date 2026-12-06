@@ -9,9 +9,12 @@
  *           module with no configured audience throws a `TypeError` naming the module before any token is asked for;
  *           a token is never logged or put in an error. `can` is false: a service session holds no user permission,
  *           and the producer's pipeline checks every call anyway.
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5, amended: a `./server` driver may opt in as a `./node`
+ *           one does): it holds the forwarded token in `AsyncLocalStorage`, which `nodejs_compat` provides, and gets
+ *           its own token through the `ServiceTokens` port, so the Workers wiring of a service keeps it.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3 and its 2026-11-07 amendment, points 1 and 2); ADR 0260 (decision 3: the
- *                     session's headers); STA-2558.
+ *                     session's headers); STA-2558; ADR 0542 (decision 5).
  */
 import type { ClientsConfig } from "@stackra/clients";
 import { ClientSession } from "@stackra/clients/contracts";
@@ -28,7 +31,9 @@ import { ON_BEHALF_OF_TOKEN } from "#server/constants/on-behalf-of-token.constan
  * // clients.audiences = { pay: "<pay's project id>" }
  * await session.headers(payRequest); // { Authorization: "Bearer …", "Stackra-On-Behalf-Of": "…" }
  */
-export class ServiceClientSessionDriver extends Driver(ClientSession) {
+export class ServiceClientSessionDriver extends Driver(ClientSession, {
+  runtimes: ["node", "worker"],
+}) {
   /** This service's tokens. */
   private readonly tokens: ServiceTokens;
 
