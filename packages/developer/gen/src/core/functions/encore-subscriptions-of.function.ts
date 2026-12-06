@@ -8,7 +8,8 @@
  *          already hears or the producer does not publish (a `client_event_unknown` refusal of the clients target).
  * Boundary: pure; reads the manifest, `ir.publishers` and `ir.services`. A producer read from a contract package gets
  *           no subscription: its events reach the service through the generated inbox (ADR 0511 decisions 14 and 18).
- *           The one plan `emitEncoreEvents` writes and `encoreResourcesOf` locks.
+ *           The one plan `emitEncoreEvents` writes and `encoreResourcesOf` locks. Each source names the service that
+ *           owns its topics, the verified producer its subscriptions hand the inbox (STA-1792).
  * Runtime: isomorphic
  * Governing contract: ADR 0260 (decision 4: the relay hears every event; typed consumers by the event class); ADR 0511
  *                     (decisions 14 and 18); STA-1302; STA-2933.
@@ -30,21 +31,22 @@ function relayOf(ir: MemberIR, own: readonly string[]): EncoreSubscriptionPlan["
   );
   if (relay === undefined) return undefined;
   const candidates = [
-    ...(own.length > 0 ? [{ from: "./events", wires: own }] : []),
+    ...(own.length > 0 ? [{ from: "./events", wires: own, producer: ir.member }] : []),
     ...(ir.publishers ?? [])
       .filter((publisher) => publisher.member !== ir.member)
       .map((publisher) => ({
         from: `../../../${publisher.folder}/${encoreServiceFolder(publisher.member)}/events`,
         wires: integrationWireNames(publisher.manifest),
+        producer: publisher.member,
       })),
   ];
   const seen = new Set<string>();
   const sources: EncoreTopicSource[] = [];
-  for (const { from, wires } of candidates) {
+  for (const { from, wires, producer } of candidates) {
     const fresh = wires.filter((wire) => !seen.has(wire));
     if (fresh.length === 0) continue;
     for (const wire of fresh) seen.add(wire);
-    sources.push({ from, wires: fresh });
+    sources.push({ from, wires: fresh, producer });
   }
   return sources.length === 0 ? undefined : { class: relay.name, sources };
 }
@@ -55,7 +57,7 @@ function relayOf(ir: MemberIR, own: readonly string[]): EncoreSubscriptionPlan["
  * @param ir - the member read by discovery.
  * @param manifest - the service's manifest, as this run built it.
  * @example
- * encoreSubscriptionsOf(shippingIr, manifest).typed; // [{ from: "../../../commerce/stackra-encore/commerce/events", wires: ["commerce.order.paid.v1"] }]
+ * encoreSubscriptionsOf(shippingIr, manifest).typed; // [{ from: "../../../commerce/stackra-encore/commerce/events", wires: ["commerce.order.paid.v1"], producer: "commerce" }]
  */
 export function encoreSubscriptionsOf(
   ir: MemberIR,
@@ -103,6 +105,7 @@ export function encoreSubscriptionsOf(
           ? "./events"
           : `../../../${folder}/${encoreServiceFolder(service)}/events`,
       wires: fresh,
+      producer: service,
     });
   }
   return { ...(relay !== undefined ? { relay } : {}), typed, listeners };
