@@ -13,7 +13,7 @@
     "gen:workspace": "node packages/developer/cli/dist/stackra.mjs gen",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint && pnpm lint:root",
-    "lint:root": "oxlint tools/scripts .agents/hooks .opencode/plugins",
+    "lint:root": "oxlint tools/scripts benchmarks .agents/hooks .opencode/plugins",
     "format": "oxfmt --write . && git ls-files -z '*.sh' | xargs -0 shfmt -w",
     "format:check": "oxfmt --check . && git ls-files -z '*.sh' | xargs -0 shfmt -d",
     "test": "turbo run test",
@@ -92,6 +92,7 @@
         "THIRD_PARTY_NOTICES.md": "the notices of code the published packages carry",
         "TRADEMARKS.md": "the Stackra trademark policy of the public framework",
         "apps": "the published docs site and the mobile and playground reference apps (ADR 0526 d2, d3)",
+        "benchmarks": "the AI-era benchmark harness: plain Node scripts and data, not a workspace member (STA-2709)",
         "templates": "the Stackra shell lines, published with every core release: templates/console is stackra/console@0 (ADR 0441 and 0481, amended 2026-12-04)",
         "vitest.config.ts": "the root Vitest config whose projects are every member's own config, for editors and `vitest list` (STA-2939)"
       }
