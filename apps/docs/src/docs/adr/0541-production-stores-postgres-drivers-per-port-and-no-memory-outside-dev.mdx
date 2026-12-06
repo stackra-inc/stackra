@@ -1,14 +1,16 @@
 ---
 title: "0541 — Production stores: a Postgres driver per port, tenant isolation that fails closed, and no memory store outside dev"
-description: "Proposed · 2026-12-06"
+description: "Accepted · 2026-12-06"
 ---
 
-{/* Stackra file contract. Purpose: ADR 0541 (Proposed 2026-12-06, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members) and the order of the rest. Boundary: decision text only; the code of the first slice is packages/security/tenancy. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
+{/* Stackra file contract. Purpose: ADR 0541 (Accepted 2026-12-06 by the owner's ruling, before the launch), the design of the production stores of tenancy, IAM and identity: one driver key per port in one config class per package, a Postgres driver per port, the migration layout, tenant isolation that fails closed, and the boot refusal of a memory store in a deployed environment; the first slice (tenancy directory and members), the second (tenancy profile, tokens, placement and shares) and the order of the rest. Boundary: decision text only; the code of both slices is packages/security/tenancy. Runtime: docs. Governing contract: ADR template; ADR 0014, 0159, 0188, 0208, 0210, 0239, 0263, 0266, 0294, 0296, 0327, 0476, 0495. */}
 
 <Note>
-  Proposed on 2026-12-06, before the launch. It needs a design review before it is accepted. It
-  applies the boot refusal that the action stores already have (STA-2798) to every store that keeps
-  tenants, members, grants, keys or sessions.
+  Proposed on 2026-12-06, before the launch; accepted on 2026-12-06 by the owner's ruling ("Approve,
+  build the rest"), which also orders the remaining stores built on the same pattern, each with a
+  tenant-isolation test (skill `security-tenancy-isolation-test`). It applies the boot refusal that
+  the action stores already have (STA-2798) to every store that keeps tenants, members, grants, keys
+  or sessions.
 </Note>
 
 ## Context
@@ -60,13 +62,35 @@ action stores already show the pattern: `StoresConfig` names a driver per store 
    delete tenant A's rows, a row written for another tenant is refused, and a session with no tenant sees nothing.
 7. **Order of work.** Each slice is one reviewable branch:
    1. Tenancy `TenantDirectory` and `TenantMembers` (this ADR's first slice).
-   2. Tenancy `TenantProfile`, `TenantTokens`, `TenantPlacement`, `TenantShares`, `SandboxTenants` and
-      `TenantBillingContacts`; `TenantKeysConfig.store` joins the same refusal.
+   2. Tenancy `TenantProfile`, `TenantTokens`, `TenantPlacement` and `TenantShares` (the second slice, below),
+      then `SandboxTenants` and `TenantBillingContacts`; `TenantKeysConfig.store` joins the same refusal.
    3. IAM: a `RoleGrants` store (`iam.role_grants`, tenant-owned) and `IamStoresConfig`.
    4. Identity: `ApiKeyStore`, `SessionStore`, `Passkeys`, `ServicePrincipals` and `AutomationPrincipals`, with
       `IdentityStoresConfig`.
    5. Runway: `runway validate` refuses a deployed environment whose `config.<member>.<stem>_stores` keeps a field on
       `memory`, as `checkActionStores` does for the action stores.
+
+## Second slice
+
+The second slice applies decisions 2, 3 and 6 to four more ports. Each joins `TenantStoresConfig` with its driver and
+its migration, so a deployed environment refuses each in memory.
+
+- **Profile** (`profile`): `tenancy.profiles`, tenant-owned (`t.belongsToTenant()`), one row per tenant. The driver
+  runs inside a tenant's call only, like the members store.
+- **Tokens** (`tokens`): `tenancy.issued_tokens`, tenant-owned, keyed by the token's SHA-256. Issuing and revoking
+  run inside the token's tenant; a token for another tenant is refused. The anonymous lookup comes before any tenant
+  is known, so it reads through the system function `tenancy.find_tenant_token`
+  ([0239](/adr/0239-rls-shape-equality-on-tenant-id-with-read-models-for-org-views) amendment, gap A:
+  `t.systemAccess`). The function answers one hash's tenant and purpose, never a list.
+- **Placement** (`placement`): `tenancy.placed_tenants`, a platform table under the `scope_path` ancestor policy, like
+  `tenancy.tenants`, because the region guard and the connection resolver read it in the call's scope session. The
+  region is set once, at sign-up; only the cell changes later.
+- **Shares** (`shares`): `tenancy.share_parties`, tenant-owned, one row per party of a share. A share has two tenants,
+  and equality on one `tenant_id` cannot show one row to both, so each party keeps its own copy. The driver acts only
+  for a party of the share, and only the proposer creates one. It locks the proposer's row, then the receiver's, and
+  writes both copies, each in its own tenant's isolation
+  ([0343](/adr/0343-cross-tenant-record-sharing-consented-copies-fed-by-events) decision 1: the share is the
+  consented crossing). The fields fixed at proposal never change.
 
 ## Consequences
 
@@ -76,18 +100,20 @@ action stores already show the pattern: `StoresConfig` names a driver per store 
 - Each package gains a small config class, a few tables and an isolation test per slice. The memory drivers stay for
   dev, tests and the showcase.
 - The OS tenancy service may keep its own registry: it implements `TenantDirectory` itself and selects nothing here.
-- Open points for the design review: whether a client port (`TenantMembers`) should have a server driver, or a
-  separate server store port; whether the directory needs its own table, or the tenant-level scope nodes are enough;
-  and the default-parent rule for a deployment with several products.
+- The open points of the design review were settled at acceptance as written: a client port (`TenantMembers`,
+  `TenantProfile`) has a server driver; the directory keeps its own table; and with no parent named, a new tenant
+  goes under the one visible node that takes tenants.
 
 ## Enforcement
 
 - `packages/security/tenancy/src/config/__tests__/tenant-stores.config.test.ts`: the refusal in `preview`, `staging`
   and `production`, and its absence in `dev` and `test`.
-- `packages/security/tenancy/src/node/drivers/__tests__/tenant-members-isolation.int.test.ts` and
-  `tenant-directory-isolation.int.test.ts`: isolation on real Postgres.
+- `packages/security/tenancy/src/node/drivers/__tests__/tenant-members-isolation.int.test.ts`,
+  `tenant-directory-isolation.int.test.ts`, `tenant-profile-isolation.int.test.ts`,
+  `tenant-tokens-isolation.int.test.ts`, `tenant-placement-isolation.int.test.ts` and
+  `tenant-shares-isolation.int.test.ts`: isolation on real Postgres.
 - Gen's `.stackra/tests/tenant-isolation.int.test.ts` checks every tenant-owned table's policies.
-- Planned: the runway check of decision 7.5, and one isolation test per later slice.
+- Planned: the runway check of decision 7.5, and one isolation test per later store.
 
 ## Supersedes and sources
 
