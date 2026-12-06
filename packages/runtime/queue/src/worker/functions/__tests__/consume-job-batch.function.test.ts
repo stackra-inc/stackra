@@ -31,6 +31,7 @@ import { Database } from "@stackra/database";
 import { ErrorKind, Refusal } from "@stackra/errors";
 import { describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
+import type { Mock } from "vitest";
 
 import { QueueConfig } from "#config/queue.config";
 import { JobStatus, QueueDriver } from "#contracts/index";
@@ -119,8 +120,18 @@ function jobOf(clock: Clock, id: string, fields: Partial<QueuedJob> = {}): Queue
   };
 }
 
+/** One delivered message as the consumer reads it (any body), with spies for its settlement. */
+interface DeliveredMessage {
+  readonly id: string;
+  readonly timestamp: Date;
+  readonly body: unknown;
+  readonly attempts: number;
+  readonly ack: Mock;
+  readonly retry: Mock;
+}
+
 /** A message as Cloudflare Queues delivers a recorded publish, with spies for its settlement. */
-function messageOf(sent: ReturnType<RecordingBroker["sentAt"]>, attempts = 1) {
+function messageOf(sent: ReturnType<RecordingBroker["sentAt"]>, attempts = 1): DeliveredMessage {
   return {
     id: sent.message.id,
     timestamp: new Date(NOON),
@@ -132,7 +143,7 @@ function messageOf(sent: ReturnType<RecordingBroker["sentAt"]>, attempts = 1) {
 }
 
 /** A batch of `messages` from queue `example-queue-notes`. */
-function batchOf(messages: ReturnType<typeof messageOf>[]): QueuesMessageBatch {
+function batchOf(messages: readonly DeliveredMessage[]): QueuesMessageBatch {
   return { queue: "example-queue-notes", messages, ackAll: vi.fn(), retryAll: vi.fn() };
 }
 
