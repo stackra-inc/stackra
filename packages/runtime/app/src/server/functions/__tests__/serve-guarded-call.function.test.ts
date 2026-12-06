@@ -503,6 +503,7 @@ describe(serveGuardedCall, () => {
       maxBodyBytes: 1024,
       anonymous: false,
       correlationId: "encore-trace-1",
+      container: NO_CHAIN,
       guard: (guarded) => guard.check(guarded),
       authenticate: async () => ({ actor: USER }),
       execute: async () => {
@@ -520,6 +521,7 @@ describe(serveGuardedCall, () => {
       maxBodyBytes: 1024,
       anonymous: true,
       correlationId: "req-9",
+      container: NO_CHAIN,
       guard: async () => {
         throw RateLimitedError.create({ retryAfterMs: 1500, limit: 5, remaining: 0 });
       },
