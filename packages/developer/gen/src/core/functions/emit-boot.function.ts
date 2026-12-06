@@ -53,69 +53,15 @@
  */
 import type { StackraManifest } from "@stackra/contracts";
 
+import { LIVE_QUERY_LISTENER } from "#core/constants/live-query-listener.constant";
 import { generatedHeader } from "#core/functions/generated-header.function";
 import { hasEncryptedFields } from "#core/functions/has-encrypted-fields.function";
 import { inboxProducersOf } from "#core/functions/inbox-producers-of.function";
+import { liveQueryRows } from "#core/functions/live-query-rows.function";
 import { seedsAtBoot } from "#core/functions/seeds-at-boot.function";
 import { traitSubscribers } from "#core/functions/trait-subscribers.function";
 import { usesDatabase } from "#core/functions/uses-database.function";
 import type { MemberIR } from "#core/types/member-ir.type";
-
-/** A manifest entry, read loosely. */
-type Entry = Readonly<Record<string, unknown>>;
-
-/** The refresh listener and helpers a boot with live queries carries (ADR 0315 decision 1). */
-const LIVE_QUERY_LISTENER = [
-  "",
-  "/** Sends one live query refresh route of a committed event: data-free, under the query's permission. */",
-  "class LiveQueryRefreshListener extends Listener {",
-  "  private readonly send: (record: RecordedEvent, route: BroadcastRoute) => Promise<unknown>;",
-  "",
-  "  private readonly route: BroadcastRoute;",
-  "",
-  "  constructor(send: (record: RecordedEvent, route: BroadcastRoute) => Promise<unknown>, route: BroadcastRoute) {",
-  "    super();",
-  "    this.send = send;",
-  "    this.route = route;",
-  "  }",
-  "",
-  "  async handle(event: Event, ctx: ListenerContext): Promise<void> {",
-  "    const meta = {",
-  "      id: ctx.eventId,",
-  "      occurredAt: ctx.occurredAt,",
-  "      ...(ctx.scopeId === undefined ? {} : { scopeId: ctx.scopeId }),",
-  "      ...(ctx.actor === undefined ? {} : { actor: ctx.actor }),",
-  "    };",
-  "    await this.send({ event, meta }, this.route);",
-  "  }",
-  "}",
-];
-
-/**
- * The live queries of `manifest` (its own and its hosted packages'): each query with `cache.invalidateOn`, printed as
- * a row of its permission, its refresh audience (the caller's own for `per: principal`, the scope's otherwise) and the
- * invalidating events' wire names.
- */
-function liveQueryRows(manifest: StackraManifest | undefined): string[] {
-  return ((manifest?.actions ?? []) as readonly Entry[]).flatMap((entry) => {
-    const cache = entry["cache"] as
-      | { readonly per?: unknown; readonly invalidateOn?: unknown }
-      | undefined;
-    const names = Array.isArray(cache?.invalidateOn)
-      ? cache.invalidateOn.filter((name): name is string => typeof name === "string")
-      : [];
-    const permission = entry["permission"];
-    if (entry["kind"] !== "query" || names.length === 0 || typeof permission !== "string")
-      return [];
-    const audience =
-      cache?.per === undefined || cache.per === "principal"
-        ? "BroadcastAudience.Principal"
-        : "BroadcastAudience.Scope";
-    return [
-      `  { permission: ${JSON.stringify(permission)}, audience: ${audience}, invalidateOn: ${JSON.stringify(names)} },`,
-    ];
-  });
-}
 
 /**
  * The boot file of a service, or undefined when it has nothing to connect.
