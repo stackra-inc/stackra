@@ -394,7 +394,7 @@ export async function generate(
     readonly backend?: "tsgo" | "ts6";
     readonly pass?: "manifests";
     readonly loader?: ModuleLoader;
-    /** The staged checks refuse instead of warning; default `STACKRA_GEN_STRICT=1` (STAGED_REFUSAL_CODES). */
+    /** The staged checks (`STAGED_REFUSAL_CODES`) refuse instead of warning; default `STACKRA_GEN_STRICT=1`. */
     readonly strict?: boolean;
     /**
      * `stackra gen --adopt-existing-migrations` (STA-2877): a service with no migration lock yet takes its own
