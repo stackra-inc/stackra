@@ -230,7 +230,10 @@ const DRIVERS: Readonly<
     make: ({ namespace, clock }) =>
       new DurableObjectCacheDriver(
         buildConfig(CacheConfig, {
-          values: { driver: "durable_object", durableObject: { shards: 4 } },
+          values: {
+            driver: "durable_object",
+            durableObject: { binding: "CACHE_OBJECTS", shards: 4 },
+          },
         }),
         namespace,
         clock,
