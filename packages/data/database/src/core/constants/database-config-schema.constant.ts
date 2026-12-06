@@ -6,7 +6,8 @@
  *          `timeouts` every runtime session starts with, the `pool` of one instance (ADR 0473), the
  *          `readYourWrites` window a replica query stays on the primary after its caller's write (STA-1504), and the
  *          `region` key of the deployment the database serves (stackra-310), and the `queries` guard: the slow-statement
- *          threshold, the repeat limit and the strict switch (stackra-282).
+ *          threshold, the repeat limit and the strict switch (stackra-282), and the `hyperdrive` driver's binding,
+ *          connections per invocation and pooled hosts (ADR 0542 decision 3).
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults and a host's generated `DatabaseConfig$` can `.extend` it. The defaults equal
  *           `DatabaseConfigOptions`' initializers (tested). No credential: the connection URL is the process's
@@ -43,7 +44,13 @@ export const DATABASE_CONFIG_SCHEMA = z.object({
         .string()
         .regex(/^[A-Z][A-Z0-9_]*$/)
         .default("HYPERDRIVE"),
+      // Workers allow six open connections per invocation, fetch subrequests included
+      connections: z.int().min(1).max(6).default(4),
       pooledHosts: z.array(z.string().min(1)).default(() => [".hyperdrive.local"]),
     })
-    .default(() => ({ binding: "HYPERDRIVE", pooledHosts: [".hyperdrive.local"] })),
+    .default(() => ({
+      binding: "HYPERDRIVE",
+      connections: 4,
+      pooledHosts: [".hyperdrive.local"],
+    })),
 });

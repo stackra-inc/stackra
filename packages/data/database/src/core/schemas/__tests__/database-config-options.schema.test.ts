@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit and type tests of `DatabaseConfigOptions`: its initializers equal the shipped schema's defaults (a two
- *          second, critical probe, the pg pool defaults, a five-second read-your-writes window, no region, the query guard), its fields match the schema's output type exactly, and it registers that schema.
+ *          second, critical probe, the pg pool defaults, a five-second read-your-writes window, no region, the query guard,
+ *          the Hyperdrive binding, connections and pooled hosts), its fields match the schema's output type exactly, and it registers that schema.
  * Boundary: test only.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0294 (decision 26); ADR 0473.
@@ -35,6 +36,7 @@ describe("DatabaseConfigOptions", () => {
       readYourWrites: "PT5S",
       region: "",
       queries: { slow: "PT0.5S", repeats: 10, strict: false },
+      hyperdrive: { binding: "HYPERDRIVE", connections: 4, pooledHosts: [".hyperdrive.local"] },
     });
   });
 
@@ -44,6 +46,22 @@ describe("DatabaseConfigOptions", () => {
 
   it("registers its schema for itself", () => {
     expect(schemaOf(DatabaseConfigOptions)).toBe(DATABASE_CONFIG_SCHEMA);
+  });
+
+  it("takes a Hyperdrive binding name and a connection count Workers can open, and refuses others", () => {
+    expect(
+      DATABASE_CONFIG_SCHEMA.parse({ driver: "hyperdrive", hyperdrive: { binding: "PG" } }),
+    ).toMatchObject({
+      driver: "hyperdrive",
+      hyperdrive: { binding: "PG", connections: 4, pooledHosts: [".hyperdrive.local"] },
+    });
+    expect(DATABASE_CONFIG_SCHEMA.safeParse({ hyperdrive: { binding: "pg" } }).success).toBe(false);
+    expect(DATABASE_CONFIG_SCHEMA.safeParse({ hyperdrive: { connections: 7 } }).success).toBe(
+      false,
+    );
+    expect(DATABASE_CONFIG_SCHEMA.safeParse({ hyperdrive: { connections: 0 } }).success).toBe(
+      false,
+    );
   });
 
   it("reads a health timeout in either duration form into the canonical one, and refuses one that is not a duration", () => {
