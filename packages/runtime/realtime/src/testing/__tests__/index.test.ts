@@ -14,7 +14,11 @@ import type { RealtimeFake } from "#testing/index";
 
 describe("@stackra/realtime/testing", () => {
   it("exports exactly its values", () => {
-    expect(Object.keys(testing).sort()).toEqual(["fakeRealtime", "runRealtimeDriverConformance"]);
+    expect(Object.keys(testing).sort()).toEqual([
+      "REALTIME_CONFORMANCE_PERMISSION",
+      "fakeRealtime",
+      "runRealtimeDriverConformance",
+    ]);
   });
 
   it("resolves its public type", () => {
