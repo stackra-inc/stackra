@@ -6,10 +6,13 @@
  *          verified actor); only an anonymous entry opens to a call with no credential; a controller is a raw `*`
  *          endpoint; an entry with no endpoint gets no adapter, nor a hosted entry unless the host imports its package's root
  *          module, when its actions and controllers get the same adapters; a package, an app and a service with no such entry get no file.
+ *          The service that owns the app's probe routes (`probes: true`, STA-3274) also gets one raw public `GET`
+ *          endpoint per probe path, `/healthz` then `/readyz`, answered by `app.probe` outside the call pipeline, even
+ *          with no endpoint of its own; a service that does not own them gets none.
  * Boundary: test only; runs on the commerce IR fixture and the manifest `buildManifest` derives from it.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0294 (decision 21); ADR 0098; STA-2025; STA-2063 (FR-002 to
- *                     FR-006).
+ *                     FR-006); ADR 0091 (amendment of 2026-12-05: the probe routes); STA-3274.
  */
 import type { StackraManifest } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";
@@ -241,6 +244,75 @@ describe(emitEncoreApi, () => {
     expect(emitEncoreApi({ ...ir, layout: "package" }, manifest)).toBeUndefined();
     expect(emitEncoreApi({ ...ir, layout: "app" }, manifest)).toBeUndefined();
     expect(emitEncoreApi(ir, { ...manifest, actions: [] })).toBeUndefined();
+  });
+});
+
+/** The raw endpoint gen writes for one probe path, answered by the server app's own probe (STA-3274). */
+function probeEndpoint(name: string, path: string): string {
+  return [
+    `/** GET ${path}: the app's health probe, answered by the server app (\`app.probe\`); this service owns the app's probe routes. */`,
+    `export const ${name} = api.raw(`,
+    `  { method: "GET", path: "${path}", expose: true, auth: false },`,
+    `  (_req, resp) => answerProbe(resp, "${path}"),`,
+    ");",
+  ].join("\n");
+}
+
+describe("emitEncoreApi for the service that owns the app's probe routes (STA-3274)", () => {
+  const built = buildManifest(COMMERCE_IR).manifest;
+  const owner: MemberIR = { ...COMMERCE_IR, probes: true };
+  const content = emitEncoreApi(owner, built)?.content ?? "";
+
+  it("writes one raw public GET endpoint per probe path, /healthz then /readyz", () => {
+    expect(content).toContain(probeEndpoint("probeHealthz", "/healthz"));
+    expect(content).toContain(probeEndpoint("probeReadyz", "/readyz"));
+    expect(content.indexOf("export const probeHealthz")).toBeLessThan(
+      content.indexOf("export const probeReadyz"),
+    );
+    // Beside the service's own endpoints, which keep their adapters.
+    expect(content).toContain("export const ordersOrderCancelV1 = api.raw(");
+  });
+
+  it("answers a probe with app.probe's status and JSON body, never cached, outside the request guards", () => {
+    expect(content).toContain('import type { ServerResponse } from "node:http";');
+    expect(content).toContain(
+      [
+        "/** Writes the server app's answer to a probe route: its status and its JSON body, never cached. */",
+        "async function answerProbe(resp: ServerResponse, path: string): Promise<void> {",
+        '  const answer = await app.probe("GET", path);',
+        "  // `probe` answers both probe paths; undefined would mean a route it does not know.",
+        "  if (answer === undefined) throw new Error(`no probe answers GET ${path}`);",
+        '  resp.writeHead(answer.status, { "content-type": "application/json", "cache-control": "no-store" });',
+        "  resp.end(JSON.stringify(answer.body));",
+        "}",
+      ].join("\n"),
+    );
+    // A probe never runs inside the call pipeline: a drain must still answer /healthz with 503.
+    const probes = content.slice(content.indexOf("async function answerProbe"));
+    expect(probes.slice(0, probes.indexOf("\n}\n"))).not.toContain("handlers.run");
+  });
+
+  it("writes no probe endpoint for a service that does not own them", () => {
+    const other = emitEncoreApi(COMMERCE_IR, built)?.content ?? "";
+    expect(other).not.toContain("/healthz");
+    expect(other).not.toContain("/readyz");
+    expect(other).not.toContain("answerProbe");
+    expect(other).not.toContain("node:http");
+  });
+
+  it("writes the endpoints file for an owner with no endpoint of its own, importing no helper of ./http", () => {
+    const bare = emitEncoreApi(owner, { ...built, actions: [] });
+    expect(bare?.path).toBe("stackra-encore/commerce/api.ts");
+    expect(bare?.content).toContain(probeEndpoint("probeReadyz", "/readyz"));
+    expect(bare?.content).not.toContain('from "./http"');
+    expect(bare?.content).not.toContain("@stackra/actions");
+    expect(bare?.content).toContain(`import { app } from "${GENERATED_ENTRY}";`);
+  });
+
+  it("keeps the probe endpoints raw in typed mode", () => {
+    const typed = emitEncoreApi({ ...owner, encoreEndpoints: { mode: "typed" } }, built)?.content;
+    expect(typed).toContain(probeEndpoint("probeHealthz", "/healthz"));
+    expect(typed).toContain("api<CancelOrderInput, CancelOrderOutputAnswer>(");
   });
 });
 

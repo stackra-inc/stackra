@@ -836,10 +836,59 @@ On an app's browser with the panel, gen writes `registerResources({ "<module>.<m
 `resourceLabelKeys`, the `<module>::resources.<model>.<part>.<path>` keys the resource pages derive (title, columns,
 filters, entries, sections, fields, steps; not relations or actions), for the catalogues.
 
+### The probe routes (STA-3274)
+
+Every app answers `GET /healthz` and `GET /readyz`: the owning service gets two more raw endpoints in its
+`stackra-encore/<member>/api.ts`, `probeHealthz` and `probeReadyz` (`expose: true`, `auth: false`, in raw and typed
+mode alike), which write the answer of the server app's own probe (`app.probe`, `answerProbe` of `@stackra/app`) as JSON
+with `Cache-Control: no-store`:
+
+| Route          | 200                   | 503                                                   |
+| -------------- | --------------------- | ----------------------------------------------------- |
+| `GET /healthz` | `{"status":"up"}`     | `{"status":"draining"}`, once a drain starts          |
+| `GET /readyz`  | `{"status":"ready"}`  | `{"status":"not_ready"}`, a check is down or draining |
+
+The readiness body names no dependency: the runtime runs the health checks single-flight, reuses a round for a
+couple of seconds and reports the down checks' names to the error reporter only, once each time the set of down
+checks changes. A probe runs outside `answerCall`,
+`handlers.run` and the request guards, so a draining app still answers its liveness probe and no guard refuses the
+platform's checker. `/readyz` is the exact path runway's verify polls after a deploy (`<origin>/readyz`, status code
+only).
+
+Paths are unique within one runtime app, so the owner is chosen per app (`probeOwnerOf`, read by `probeOwnership`):
+
+1. a standalone service (its own app, `encore.app` at its root) always serves its own probes, however many services
+   the repository has;
+2. the members of one host app (an `encore.app` above them, see "A member of an existing Encore app") share one path
+   space, so only the first member by path serves them;
+3. the root runway's `probes.service` hands a host app's routes to another of its members, by member key (snake case,
+   as gen derives it from the folder):
+
+```yaml
+# runway.yaml (root)
+probes:
+  service: billing
+```
+
+The key applies to the host app that holds that member (a host app inside a package folder included); any other host
+app keeps its first member. A key that is no host-app member (a standalone service's included) is refused as
+`probe_service_unknown` (in a repository with no host app the fix is to delete the key), and a key members of two host
+apps share as `probe_service_ambiguous`, on every service's run, with nothing written. A package, an app, a worker or
+a v2 service (authored `src/main.ts`) never serves them.
+
+A route that already sits on `/healthz` or `/readyz` (a trailing slash included) in the owner's app is refused as
+`probe_path_taken`, naming the file: the owner's own actions, queries and controllers (adopted routes included,
+`checkProbePaths`), and in a host app the other members' endpoints (their manifests and committed endpoints files,
+controllers included) and the hand-written services' own source (each folder with an `encore.service.ts`; `.ts`,
+`.tsx`, `.mts`, tests left out; `probePathsInHost`). Move it to another path. Files outside those (a client, a test, a
+script) are never read. The hand-written match is textual: a path held in a constant (`path: HEALTH`) is not seen by
+gen and meets the runtime's own duplicate-path refusal at build time instead.
+
 ## Call options from a request (design, ADR 0472)
 
 A service gets `.stackra/encore/<member>/encore.service.ts` (`export default new Service("<member>")`, so the folder
-is one Encore service) and, when it has an own action or query with an endpoint, `.stackra/encore/<member>/api.ts`:
+is one Encore service) and, when it has an own action or query with an endpoint or owns its app's probe routes (see
+"The probe routes" above), `.stackra/encore/<member>/api.ts`:
 one `api.raw()` per such manifest entry (and one per own `Controller`, method `*`, its `path`), named by its
 camel-cased key and version (`shop.order.cancel@1` is `shopOrderCancelV1`), with the entry's derived `method` and
 `path`, `expose: true` and `auth: false` to Encore (STA-2577). Every adapter is raw and calls the one helper,

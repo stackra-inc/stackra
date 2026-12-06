@@ -1,0 +1,8 @@
+[
+  {
+    "member": "services/shop",
+    "code": "probe_service_unknown",
+    "file": "../../runway.yaml",
+    "subject": "probes.service"
+  }
+]
