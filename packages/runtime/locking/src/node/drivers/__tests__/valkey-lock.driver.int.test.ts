@@ -4,11 +4,14 @@
  *          lease takes every key or none, stores `<owner>:<token>` with its TTL and draws tokens that only grow; a key
  *          frees itself when its TTL lapses; `renew` and `release` act only while every key still holds the lease's
  *          value, so a lapsed holder never extends or frees its successor's lock; and `Locks` over two drivers (two
- *          instances of a service) serialises a read-modify-write and lets one `tryWith` run.
+ *          instances of a service) serialises a read-modify-write and lets one `tryWith` run. Two drivers on one
+ *          server also pass the whole shared lock conformance suite (ADR 0542 conformance plan), including the cases
+ *          that wait for a lease's `PX` lifetime to run out on the server's own clock (`lock.ttl`, `lock.renew`).
  * Boundary: integration tier (`.int`): needs Docker for the Testcontainers Valkey (`useValkey`). Each test uses its own
  *           keys on the shared server.
  * Runtime: node (vitest)
- * Governing contract: ADR 0103 (decision 2); ADR 0149 (decisions 1 to 3); ADR 0182 (integration tier); STA-2802.
+ * Governing contract: ADR 0103 (decision 2); ADR 0149 (decisions 1 to 3); ADR 0182 (integration tier); ADR 0542
+ *                     (conformance plan); STA-2802.
  */
 import { buildConfig } from "@stackra/config";
 import { SecretStore } from "@stackra/config/contracts";
@@ -20,6 +23,7 @@ import { LockingConfig } from "#config/locking.config";
 import { Locks } from "#core/services/locks.service";
 import { useValkey } from "#node/__tests__/fixtures/valkey.fixture";
 import { ValkeyLockDriver } from "#node/drivers/valkey-lock.driver";
+import { runLockConformance } from "#testing/functions/run-lock-conformance.function";
 
 const valkey = useValkey();
 
@@ -153,5 +157,23 @@ describe("Locks over the valkey driver", () => {
     );
     expect(ran.filter(Boolean)).toHaveLength(1);
     expect(runs).toBe(1);
+  });
+});
+
+describe("ValkeyLockDriver against the lock conformance suite", () => {
+  it("passes every case of it", async () => {
+    // A key prefix of its own, so the suite's keys never meet the other tests' on the shared server.
+    const results = await runLockConformance(() =>
+      valkey.track(
+        new ValkeyLockDriver(
+          buildConfig(LockingConfig, {
+            values: { driver: "valkey", valkey: { keyPrefix: "it:conformance:" } },
+            secrets: new LockSecrets(),
+          }),
+        ),
+      ),
+    );
+    expect(results.flatMap((result) => result.mismatches)).toEqual([]);
+    expect(results).toHaveLength(6);
   });
 });
