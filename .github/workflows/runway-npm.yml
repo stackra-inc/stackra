@@ -532,7 +532,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: release
-    if: needs.release.outputs.published == 'true'
+    # A status function of its own: the implicit success() reads every ancestor job, so a skipped `test` (a caller
+    # with no `test-args`) would skip the SBOM of a release that published. It runs when the release job succeeded.
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.published == 'true' }}
     permissions:
       contents: write # attach the SBOM, its signature and the checksums to the new releases
       id-token: write # cosign keyless signing (Sigstore Fulcio certificate for this workflow)

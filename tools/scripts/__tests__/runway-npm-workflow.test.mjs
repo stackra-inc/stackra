@@ -591,6 +591,12 @@ test("runway-npm: with test-args, the unit tests pass before the release job sta
   );
   assert.match(testJob, /^ {4}permissions:\n {6}contents: read$/m);
   assert.doesNotMatch(testJob, /environment:|id-token|secrets\.|secrets-decrypt/);
+  // The implicit success() reads every ancestor, so a skipped test job would skip the SBOM of a publish: the sbom job
+  // carries a status function of its own and reads the release job's result.
+  assert.match(
+    WORKFLOW,
+    /^ {2}sbom:\n(?: {4}.*\n)*? {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' && needs\.release\.outputs\.published == 'true' \}\}$/m,
+  );
 });
 
 test("release.yml: the publishing run and a dry run test every published package; the prerelease tests its own", () => {
@@ -610,5 +616,9 @@ test("release.yml: the publishing run and a dry run test every published package
   assert.match(
     prerelease,
     /::error title=Registry refused::the registry refused to publish \$\{name\}/,
+  );
+  assert.match(
+    prerelease,
+    /::error title=Registry refused::no GitHub ID token to publish \$\{name\}/,
   );
 });
