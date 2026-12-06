@@ -28,6 +28,18 @@ member that has `.int.test.ts` files: the member's `vitest.int.config.ts` wraps 
 `.stackra/tests/**/*.int.test.ts` (the tenant-isolation test). Those tests start a Testcontainers Postgres through
 `usePostgres()`, so they need Docker; the Quality Gate runs `pnpm test:int` on every pull request (STA-1570).
 
+`stackra test --tier wiring` (at the root `turbo run test:wiring`, never cached; in a service its one suite) is the thin
+wiring suite of ADR 0182 decision 3. Gen writes it for every service that runs as a generated app and declares `vitest`
+and `@stackra/vitest-config` (`.stackra/tests/encore-wiring.test.ts` and `.stackra/vitest.wiring.config.ts`,
+STA-2838), and the engine's test run runs it with the real runtime and a migrated test database. It checks the wiring
+only, never logic: the service, the boot from the root module, every generated endpoint, CronJob, topic and
+subscription, each model table in the service database, and every raw route (its CORS preflight answers 204; a guarded
+action or query refuses a call without a credential and one with a bearer token that does not verify before it runs:
+401 `request_refused`, the same refusal as 403 from a request guard, or 429 from a rate-limiting guard). A typed
+endpoint (STA-2934) is checked as an export only: the gateway and the app's auth handler answer it. No call carries a
+valid credential, so it changes no data. It needs Docker, and no login to the engine vendor's cloud: the run is
+local-only (the id `""` in `encore.app` while it runs).
+
 ## File kind to test
 
 | Kind folder    | File suffix  | Required test | Test file for `<subject>`                                                                          |

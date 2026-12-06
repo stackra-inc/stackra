@@ -7,7 +7,9 @@
  *          delivered engine from the user cache with telemetry off, and refuses an empty cache (V6, loop 1 step 8). It
  *          never opens the runtime's dashboard (`--browser=never`), serves on the dev facts' gateway port so a lane
  *          above 0 gets its shifted port, carries the label and banner filter of the service runtime, and its refusal
- *          names neither the runtime nor its generated folder (plan item A48).
+ *          names neither the runtime nor its generated folder (plan item A48). A service's wiring tier runs the
+ *          delivered engine's test run outside, with the tier in `STACKRA_TEST_TIER` beside telemetry off, and Vitest
+ *          with gen's wiring config inside; it refuses without that config and outside a service (STA-2838).
  * Boundary: test only; writes throwaway members in the OS temp directory.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0295 (decisions 2 and 5); ADR 0182; ADR 0284; ADR 0296
@@ -313,6 +315,30 @@ describe("resolveTool", () => {
     expect(() => resolveTool("test", member("app", ["web"]), { tier: "int" })).toThrow(
       "integration tests run in a package or a service",
     );
+  });
+
+  it("runs a service's wiring suite: the engine's test run outside, Vitest with gen's config inside (STA-2838)", () => {
+    expect(() => resolveTool("test", member("service"), { tier: "wiring" })).toThrow(
+      "gen wrote no .stackra/vitest.wiring.config.ts",
+    );
+    generated("vitest.wiring.config.ts");
+    // The delivered engine (V6); an absolute override stands in for the cache, so only the arguments count.
+    vi.stubEnv("STACKRA_ENGINE_BINARY", "/opt/engine/bin/engine");
+    expect(resolveTool("test", member("service"), { tier: "wiring" })).toEqual({
+      command: "/opt/engine/bin/engine",
+      args: ["test"],
+      cwd: root,
+      env: { DISABLE_ENCORE_TELEMETRY: "1", STACKRA_TEST_TIER: "wiring" },
+    });
+    expect(resolveTool("test", member("service"), { tier: "wiring", engineTest: true })).toEqual({
+      command: "vitest",
+      args: ["run", "--config", ".stackra/vitest.wiring.config.ts"],
+      cwd: root,
+    });
+    for (const layout of ["package", "app", "worker"] as const)
+      expect(() => resolveTool("test", member(layout), { tier: "wiring" })).toThrow(
+        "the wiring suite runs in a service",
+      );
   });
 
   it("refuses an unknown target or tier as a usage error", () => {

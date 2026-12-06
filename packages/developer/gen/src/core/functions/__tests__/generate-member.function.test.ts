@@ -9,7 +9,10 @@
  *          package input and output schemas), endpoint, tool and wiring binding like an authored query, and no
  *          empty `X$` in the schemas file (STA-1459). Every full run ends with the member graph (ADR 0452). A warning
  *          never stops writing and comes back in `warnings`, beside a refusal too (STA-340). The committed manifest's
- *          migration lock is carried into the manifest it writes, in the manifest-only pass too (STA-2160).
+ *          migration lock is carried into the manifest it writes, in the manifest-only pass too (STA-2160). The five
+ *          checks staged in 0.19 (write floor, query above L1, step-up, idempotency, tenancy migration) refuse with no
+ *          switch; only `call_isolation_missing` is still staged, a warning unless strict (STA-2807, STA-2808). A
+ *          service that declares Vitest gets the Encore wiring suite and its config after its Encore files (STA-2838).
  * Boundary: test only; runs on the IR fixtures.
  * The root `vitest.config.ts` shim is listed with the tool configs (STA-1296).
  * Runtime: node (vitest)
@@ -23,6 +26,8 @@ import { BILLING_IR } from "#core/__tests__/fixtures/billing-ir.fixture";
 import { COMMERCE_IR } from "#core/__tests__/fixtures/commerce-ir.fixture";
 import { LOYALTY_KIT_IR } from "#core/__tests__/fixtures/loyalty-kit-ir.fixture";
 import { WEB_APP_IR } from "#core/__tests__/fixtures/web-app-ir.fixture";
+import { STAGED_REFUSAL_CODES } from "#core/constants/staged-refusal-codes.constant";
+import type { MemberIR } from "#core/types/member-ir.type";
 
 /** LOYALTY_KIT_IR (a package) with one model per listed module. */
 const packageWithModels = (...modules: string[]) => ({
@@ -42,23 +47,95 @@ const packageWithModels = (...modules: string[]) => ({
   ],
 });
 
+/** COMMERCE_IR with one class's fields replaced. */
+function withClass(
+  name: string,
+  change: (declared: MemberIR["classes"][number]) => Partial<MemberIR["classes"][number]>,
+): MemberIR {
+  return {
+    ...COMMERCE_IR,
+    classes: COMMERCE_IR.classes.map((declared) =>
+      declared.name === name ? { ...declared, ...change(declared) } : declared,
+    ),
+  };
+}
+
+/** A record without one key. */
+function withoutKey<T extends Record<string, unknown>>(record: T, key: string): T {
+  return Object.fromEntries(Object.entries(record).filter(([name]) => name !== key)) as T;
+}
+
+/** COMMERCE_IR running tenancy, its Order owned, and one migration that creates `orders` with no owner column. */
+function ownedWithoutOwnerMigration(): MemberIR {
+  const owned = withClass("Order", (declared) => ({
+    traits: [...declared.traits, { name: "BelongsToTenant", args: [] }],
+  }));
+  return {
+    ...owned,
+    packages: [...(owned.packages ?? []), "@stackra/tenancy"],
+    migrationTables: [
+      {
+        module: "orders",
+        table: "orders",
+        file: "src/modules/orders/database/migrations/0001-create-orders.migration.ts",
+        ownerColumn: false,
+      },
+    ],
+  };
+}
+
 describe("generateMember", () => {
-  it("warns on a staged check in 0.19, and refuses it when run strict (STA-2096, STA-340)", () => {
-    const permissions = COMMERCE_IR.classes.find((item) => item.name === "OrderPermissions");
-    if (permissions === undefined) throw new Error("the fixture has no OrderPermissions");
-    const ir = {
-      ...COMMERCE_IR,
-      classes: [
-        ...COMMERCE_IR.classes.filter((item) => item.name !== permissions.name),
-        { ...permissions, statics: { ...permissions.statics, cancel: "Permission.L1" } },
-      ],
-    };
+  it.each([
+    // The write floor (ADR 0099, STA-2096): an action at L1.
+    [
+      "action_risk_below_write",
+      withClass("OrderPermissions", (declared) => ({
+        statics: { ...declared.statics, cancel: "Permission.L1" },
+      })),
+    ],
+    // A query above L1 with no written reason (http-conventions table, STA-340).
+    [
+      "query_above_l1",
+      withClass("OrderPermissions", (declared) => ({
+        statics: { ...declared.statics, read: "Permission.L2" },
+      })),
+    ],
+    // An L3 user action with no step-up (ADR 0406).
+    [
+      "step_up_missing",
+      withClass("OrderPermissions", (declared) => ({
+        statics: { ...declared.statics, cancel: "Permission.L3" },
+      })),
+    ],
+    // A client write that declares no idempotency (ADR 0136 decision 3).
+    [
+      "idempotency_missing",
+      withClass("CancelOrderAction", (declared) => ({
+        options: withoutKey(declared.options, "idempotency"),
+      })),
+    ],
+    // An owned model whose table no migration gives the tenant column (ADR 0239 decision 1).
+    ["model_tenancy_migration_missing", ownedWithoutOwnerMigration()],
+  ])("refuses %s and writes nothing, with no switch that downgrades it (STA-2808)", (code, ir) => {
+    const { files, errors, warnings } = generateMember(ir);
+    expect(errors.map((error) => error.code)).toContain(code);
+    expect(warnings?.map((warning) => warning.code) ?? []).not.toContain(code);
+    expect(files).toEqual([]);
+  });
+
+  it("keeps only call_isolation_missing staged: a warning that writes, a refusal when run strict (STA-2807)", () => {
+    expect([...STAGED_REFUSAL_CODES]).toEqual(["call_isolation_missing"]);
+    // Order owns tenant rows, and no declared package ships a CallIsolation driver. Without @stackra/tenancy the
+    // model checks do not run, so the isolation check is the one finding.
+    const ir = withClass("Order", (declared) => ({
+      traits: [...declared.traits, { name: "BelongsToTenant", args: [] }],
+    }));
     const staged = generateMember(ir);
-    expect(staged.errors.map((error) => error.code)).not.toContain("action_risk_below_write");
-    expect(staged.warnings?.map((warning) => warning.code)).toContain("action_risk_below_write");
+    expect(staged.errors.map((error) => error.code)).not.toContain("call_isolation_missing");
+    expect(staged.warnings?.map((warning) => warning.code)).toContain("call_isolation_missing");
     expect(staged.files.length).toBeGreaterThan(0);
     const strict = generateMember(ir, undefined, { strict: true });
-    expect(strict.errors.map((error) => error.code)).toContain("action_risk_below_write");
+    expect(strict.errors.map((error) => error.code)).toContain("call_isolation_missing");
   });
 
   it("writes every file of a service", () => {
@@ -91,6 +168,21 @@ describe("generateMember", () => {
     // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip on purpose: it is what the wire does (Dates become strings, undefined and functions drop)
     expect(JSON.parse(files[0]?.content ?? "{}")).toEqual(JSON.parse(JSON.stringify(manifest)));
     expect(files[0]?.content.endsWith("}\n")).toBe(true);
+  });
+
+  it("writes the Encore wiring suite and its config after the Encore files of a service that declares Vitest (STA-2838)", () => {
+    const withVitest = {
+      ...BILLING_IR,
+      packages: [...(BILLING_IR.packages ?? []), "vitest", "@stackra/vitest-config"],
+    };
+    const paths = generateMember(withVitest).files.map((file) => file.path);
+    const at = paths.indexOf(".stackra/tests/encore-wiring.test.ts");
+    expect(at).toBe(paths.indexOf("stackra-encore/billing/broker-message.ts") + 1);
+    expect(paths[at + 1]).toBe(".stackra/vitest.wiring.config.ts");
+    // Without Vitest the member cannot run it, so gen writes neither.
+    expect(generateMember(BILLING_IR).files.map((file) => file.path)).not.toContain(
+      ".stackra/vitest.wiring.config.ts",
+    );
   });
 
   it("writes the entity files, registrations, boot, webhook route, CronJobs, queue topics and event topics of a service", () => {
