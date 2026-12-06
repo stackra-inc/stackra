@@ -1,10 +1,10 @@
 ---
 title: "Upgrade to 0.34"
-description: "Move an app from any 0.33.x release to 0.34.0: each of the 26 breaking changes with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
+description: "Move an app from any 0.33.x release to 0.34.0: each of the 30 breaking changes with what changes, how to find it in your app and the exact edit, then the pins, the steps, the checks and the rollback."
 icon: "arrow-up-circle"
 ---
 
-{/* Stackra file contract: Purpose: the upgrade note of the 0.34 release line (ADR 0013 decision 5) for every app on 0.33.x, the internal products included: each of the 26 breaking changes of 0.34.0 with what changes, how to find it in an app and the exact edit, then the pins, the ordered steps, the checks and the rollback. It replaces the narrower 0.34 draft of STA-2835 (which covered the idempotency store, the Worker version proof and the PWA peer) and keeps its five sections, so the release-note rule of that change holds it. Built from the changesets on main at e9a922822 and the 0.34.0 release-notes draft. Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and the engine underneath is named only where a key, a code or a tool name a reader must find is quoted. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0296 (as amended 2026-11-26); ADR 0327 (note of 2026-12-05); ADR 0495 (note of 2026-11-26); ADR 0159; ADR 0468; STA-2835; STA-2877 (launch items A27 and E7). */}
+{/* Stackra file contract: Purpose: the upgrade note of the 0.34 release line (ADR 0013 decision 5) for every app on 0.33.x, the internal products included: each of the 30 breaking changes of 0.34.0 with what changes, how to find it in an app and the exact edit, then the pins, the ordered steps, the checks and the rollback. It replaces the narrower 0.34 draft of STA-2835 (which covered the idempotency store, the Worker version proof and the PWA peer) and keeps its five sections, so the release-note rule of that change holds it. Built from the changesets on main at e9a922822 and the 0.34.0 release-notes draft; changes 27 to 30 come from changesets the draft's list left out (no-private-submodules, cli-test-marker-quarantine, gen-refuses-service-side-effects-false, migration-safety-classes). Boundary: customer-facing documentation only; the per-package CHANGELOG.md files stay the full record, and the engine underneath is named only where a key, a code or a tool name a reader must find is quoted. Runtime: docs. Governing contract: ADR 0013 (decisions 4 and 5); ADR 0025 (decision 5); ADR 0296 (as amended 2026-11-26); ADR 0327 (note of 2026-12-05); ADR 0495 (note of 2026-11-26); ADR 0159; ADR 0468; STA-2835; STA-2877 (launch items A27 and E7). */}
 
 From **any 0.33.x** to **0.34.0**. Every `@stackra/*` package moves together, so you move them all
 at once. If `latest` gave you 0.33.1 and its install failed, do not fix 0.33.1: follow this page
@@ -48,6 +48,10 @@ hit needs nothing.
 | 24  | `@stackra/panel` needs `react-router` 7.18.5           | apps that use `@stackra/panel`                               |
 | 25  | `vite-plugin-pwa` is an optional peer                  | members that build the PWA target                            |
 | 26  | New repo check `approval-concurrency`                  | deploy workflows with a `production` approval job            |
+| 27  | Undeclared git submodules are refused                  | repositories with a `.gitmodules`                            |
+| 28  | Tests that do not always run must be listed            | repositories with skipped, todo or `.only` tests             |
+| 29  | A service with `"sideEffects": false` is refused       | services whose `package.json` sets `sideEffects: false`      |
+| 30  | Gen refuses a banned migration statement               | services with a backfill, a blocking index or a table lock   |
 
 ### Runway and the CLI
 
@@ -315,7 +319,8 @@ where a call ran.
 extra steps from them, and expect four steps from `super.steps()` (header, claim, grant, root):
 
 ```ts
-export class ChainScopeResolver extends ChainScopeResolverDriver {
+// `BaseChainScopeResolverDriver` is `ChainScopeResolverDriver` of `@stackra/scope`, imported under that name.
+export class ChainScopeResolverDriver extends BaseChainScopeResolverDriver {
   private readonly tenant: TenantScopeResolverDriver;
 
   constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig) {
@@ -323,7 +328,7 @@ export class ChainScopeResolver extends ChainScopeResolverDriver {
     this.tenant = new TenantScopeResolverDriver(tree);
   }
 
-  override steps() {
+  protected override steps(): readonly ScopeResolver[] {
     const steps = super.steps(); // four: header, claim, grant, root
     return [...steps.slice(0, -1), this.tenant, ...steps.slice(-1)];
   }
@@ -513,7 +518,9 @@ A Worker that serves only static assets adds a script that answers just `GET /-/
 
 **What changes.** On GCP, a one-shot job creates the Postgres extensions your services name before
 any migration runs. It needs the Secret Manager API, the Compute Engine API for a server with a
-private IP, and the deploy identity needs `roles/secretmanager.admin`.
+private IP, and the deploy identity needs `roles/secretmanager.admin`. When any extension is named,
+`gcpRuntime` also needs `adminPassword`: the deploy job passes the database admin password from your
+vault.
 
 **Find it.** You deploy to GCP and a service runway names extensions:
 
@@ -521,8 +528,10 @@ private IP, and the deploy identity needs `roles/secretmanager.admin`.
 git grep -n -A4 "extensions:" -- '*runway.yaml'
 ```
 
-**Edit.** Enable the APIs in the project, then re-apply your foundation stack (the one that grants the
-deploy identity its roles) before the first runtime apply:
+**Edit.** Enable the APIs in the project, give the runtime stack's deploy job the admin password
+(`adminPassword`, read from your vault), then re-apply the foundation stack that holds `ciAccess`
+(it grants the deploy identity its roles, `roles/secretmanager.admin` now among them) before the
+first runtime apply that names an extension:
 
 ```bash
 gcloud services enable secretmanager.googleapis.com --project <project>
@@ -656,6 +665,103 @@ git grep -lE "environment: ?production" -- .github/workflows | xargs grep -n "^c
 +    concurrency: { group: deploy, cancel-in-progress: false }
 ```
 
+### Repository checks and gen
+
+#### 27. Undeclared git submodules are refused
+
+**What changes.** `stackra validate --repository` refuses a git submodule that the root `package.json`
+does not declare as public. `git clone --recursive` fetches every submodule, so a private one breaks
+the clone for anyone outside your team. A declared submodule needs an https or relative URL (no ssh,
+local path or user info). A declaration with no submodule behind it is reported as stale.
+
+**Find it.**
+
+```bash
+git config -f .gitmodules --get-regexp '^submodule\..*\.(path|url)$'
+```
+
+**Edit.** Remove the submodule, or declare its path with the reason anyone can clone it:
+
+```json
+{
+  "stackra": {
+    "layout": {
+      "submodules": { "vendor/fonts": "public mirror of the font files, cloned over https" }
+    }
+  }
+}
+```
+
+#### 28. Tests that do not always run must be listed
+
+**What changes.** `stackra validate --repository` reads every `skip`, `todo`, `fixme`, `fails`,
+`skipIf` and `runIf` marker in your test files (and `xit`, `xdescribe`, and node:test's `{ skip }` and
+`{ todo }` options). Each must be listed in `tools/scripts/test-markers.yaml`. A repository without
+that file has no list, so every marker is a finding. A committed `.only` is always a finding. The same
+command also flags test files that bind a literal port, use a fixed `*_PORT` constant, or write to a
+fixed `/tmp` path, a fixed name under `tmpdir()` or the real home folder.
+
+**Find it.**
+
+```bash
+git grep -nE "\.(skip|todo|fixme|fails|skipIf|runIf|only)\b|\bx(it|describe|test)\(" -- '*.test.*'
+```
+
+**Edit.** List each marker under the test file, keyed by the title its call names: an environment
+gate under `gates` with its reason, a flaky or broken test under `quarantine` with the issue that
+tracks it, a reason and an `until` date at most 30 days out. Delete every `.only`.
+
+```yaml
+gates:
+  src/__tests__/billing.int.test.ts:
+    charges a card on the sandbox: runs only where the sandbox key is configured
+quarantine:
+  src/__tests__/export.test.ts:
+    exports a large ledger:
+      issue: APP-123
+      reason: times out on the shared runner; fixme until the export streams
+      until: "2027-01-05"
+```
+
+A test that needs a fixed port or path on purpose carries `// shared-box: <reason>` on that line or
+the line above. Otherwise take a free port and a `mkdtemp` folder.
+
+#### 29. A service with `"sideEffects": false` is refused
+
+**What changes.** Gen refuses `service_side_effects_dropped` for a service whose `package.json` sets
+`"sideEffects": false`. The flag lets the service bundler drop the generated database import, and the
+service then boots without its database.
+
+**Find it.**
+
+```bash
+git grep -n '"sideEffects": *false' -- '*package.json'
+```
+
+**Edit.** Delete the field from each service's `package.json` (a library package can keep it), then
+run `stackra gen`.
+
+#### 30. Gen refuses a banned migration statement
+
+**What changes.** Gen now sorts every compiled migration statement into one of four classes:
+`additive`, `online`, `contract` or `banned`, and writes them to `.stackra/migration-safety.json`. It
+refuses a banned statement as `migration_banned`. Banned means a data write (a backfill), an index
+built on an existing table without `CONCURRENTLY`, a lock, a table rewrite, `SELECT … INTO` or a
+filled `CREATE TABLE … AS`. Only a migration named by the committed migration lock (change 13) is
+exempt, since a database may already have applied it.
+
+**Find it.** `stackra gen` in each service with migrations names every banned statement with its
+migration, step and statement.
+
+**Edit.** For a migration that no environment has applied yet, split it as the refusal says: the
+schema change alone, a backfill as a queue job, an index on an existing table built with
+`concurrently()` in its own step, and a lock or rewrite replaced by expand and contract.
+
+A 0.33 service has no migration lock yet, so a banned statement in a migration your environments
+already applied is refused too, and gen writes no lock while it refuses. Do not edit an applied
+migration to get past it. Stop the upgrade of that service and report it: 0.34.0 has no step that
+locks an applied migration before gen classes it.
+
 ## Pins
 
 Set every entry of the `stackra` catalog in `pnpm-workspace.yaml` to **`0.34.0`**, and
@@ -693,12 +799,14 @@ Run them in order, on a branch of their own.
     (25).
   </Step>
   <Step title="Regenerate">
-    Run `stackra gen` in every service and commit what it writes, each `stackra.manifest.json`
-    included (13).
+    Delete `"sideEffects": false` from each service (29). Run `stackra gen` in every service and
+    commit what it writes, each `stackra.manifest.json` included (13). Split any banned migration
+    statement it reports (30).
   </Step>
   <Step title="Edit CI, agents and operations">
     CI tools or `--allow-skip` (4), the approval concurrency (26), MCP tool and skill names (20,
-    21), CronJob ids (15) and, on GCP, the APIs and the foundation stack (19).
+    21), CronJob ids (15) and, on GCP, the APIs and the foundation stack (19). Declare or remove
+    submodules (27) and list the tests that do not always run (28).
   </Step>
   <Step title="Check, then deploy to staging first">
     Run the checks below, then deploy to staging before production.

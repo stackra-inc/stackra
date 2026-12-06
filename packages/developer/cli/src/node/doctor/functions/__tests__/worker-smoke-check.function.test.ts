@@ -9,8 +9,8 @@
  *           for the test's length (so no status command starts and nothing is installed) and inject the network probe
  *           (so no host is contacted).
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0536 (the Worker version proof); STA-2877 (launch items A27
- *                     and E7).
+ * Governing contract: ADR 0022 (test placement); ADR 0352 (decision 3: the provider verify); STA-2786 (the Worker
+ *                     version proof); STA-2877 (launch items A27 and E7).
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

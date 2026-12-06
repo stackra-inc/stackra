@@ -10,8 +10,9 @@
  *           member keys and the presence of `smoke` are read: no URL, bearer variable or other value is printed.
  *           The row warns and never fails: a deploy concern must not stop `stackra doctor` or `stackra dev` locally.
  * Runtime: node
- * Governing contract: ADR 0536 (the Worker version proof); ADR 0013 (decision 5: the upgrade note of each breaking
- *                     release); STA-2877 (launch items A27 and E7: the 0.33 to 0.34 upgrade path).
+ * Governing contract: ADR 0352 (decision 3: the provider verify); STA-2786 (the Worker version proof); ADR 0013
+ *                     (decision 5: the upgrade note of each breaking release); STA-2877 (launch items A27 and E7:
+ *                     the 0.33 to 0.34 upgrade path).
  */
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
 
