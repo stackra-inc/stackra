@@ -90,6 +90,16 @@ export class CacheOptions extends Schema {
     binding: string;
   } = { binding: "CACHE" };
 
+  /** The `durable_object` driver's namespace on the Workers target (ADR 0542). */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(CACHE_CONFIG_SCHEMA.shape.durableObject)
+  durableObject: {
+    /** The Durable Object binding of `CacheObject` in the Worker's wrangler config. */
+    binding: string;
+    /** How many objects the keys are spread over. */
+    shards: number;
+  } = { binding: "CACHE_OBJECTS", shards: 16 };
+
   /** The `encore` driver's keyspaces. */
   // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
   @Field(CACHE_CONFIG_SCHEMA.shape.encore)
