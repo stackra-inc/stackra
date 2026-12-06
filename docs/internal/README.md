@@ -18,11 +18,11 @@ is never published there.
 The folder is still part of this repository, so anyone who can read the repository can read it. Keep secret values
 out of it, as everywhere else.
 
-| Path                       | Holds                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| [`runbooks/`](runbooks)    | the maintainers' runbooks: setup, secrets, CI, release, deploys, monitoring, test boxes, ... |
-| [`roadmap.mdx`](roadmap.mdx) | the delivery plan                                                                          |
-| [`agents/`](agents)        | how AI agents work in this repository: the roster, hooks, skills and sessions                |
+| Path                         | Holds                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------- |
+| [`runbooks/`](runbooks)      | the maintainers' runbooks: setup, secrets, CI, release, deploys, monitoring, test boxes, ... |
+| [`roadmap.mdx`](roadmap.mdx) | the delivery plan                                                                            |
+| [`agents/`](agents)          | how AI agents work in this repository: the roster, hooks, skills and sessions                |
 
 ## Rules
 
@@ -33,5 +33,5 @@ out of it, as everywhere else.
 - A link between two pages here is a relative file link (`ci.mdx`). A link to a published page is a full docs URL
   (`https://docs.stackra.figentra.com/adr/...`).
 - The pages keep their MDX components (`<Note>`, `<Steps>`): GitHub shows them as plain text.
-- The docs test `apps/docs/scripts/audience` fails when a page from this folder comes back to the site, or when a
-  published page links to one of these paths without the redirect.
+- The docs test `apps/docs/scripts/audience` fails when a page from this folder comes back to the site, loses its
+  redirect, or is linked from a published page by its old site path.

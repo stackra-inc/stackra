@@ -86,7 +86,7 @@ npx -y --@stackra:registry=https://npm.stackra.figentra.com/ @stackra/cli@0.34.0
   </Step>
   <Step title="Watch the steps">
     Each step is one line with its time. The first step that fails stops the run, keeps the folder and prints the
-    tail of what went wrong.
+    tail of what went wrong. Formatting and the first commit only warn, because the app works without them.
 
     1. **Fetching the starter**: `@stackra/starter` from the registry, at the CLI's own version, checked against the
        registry's SHA-512 integrity.
@@ -231,7 +231,7 @@ install step needs the same variable (see [In CI](/customers/install#in-ci)).
 | `the Pro edition needs STACKRA_LICENCE_TOKEN`                           | `--edition pro` without a token                                               | set the token, or create the free edition                                          |
 | `404` for `@stackra/cli` or `@stackra/starter`                          | npm asked npmjs, not the Stackra registry                                     | run the `npm config set` line in [Map the registry](#map-the-registry)             |
 | `ETARGET` or `ERR_PNPM_NO_MATCHING_VERSION` for an `@stackra/*` package | that version is not on the registry                                           | check the version you asked for with `npm view`; ask [Support](/customers/support) |
-| `the tarball does not match its integrity`                              | what the registry served is not what it signed                                | do not continue; report it as a [security issue](/customers/disclosure)            |
+| `the tarball does not match its integrity`                              | the starter the registry sent does not match the checksum it lists            | do not continue; report it as a [security issue](/customers/disclosure)            |
 | a step marked FAIL                                                      | that step's command failed; its output's tail is shown and the folder is kept | fix what it names, then run the remaining steps by hand in the folder              |
 | `the folder is ready but not committed`                                 | git is missing or has no user name and email                                  | configure git, then `git add -A && git commit`                                     |
 
