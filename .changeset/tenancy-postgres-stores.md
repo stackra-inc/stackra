@@ -8,7 +8,8 @@ node. `TenantMembers` keeps members and invitations in `tenancy.memberships` and
 `TenantProfile` keeps each tenant's profile in `tenancy.profiles`. `TenantTokens` keeps token hashes in
 `tenancy.issued_tokens`; an anonymous call resolves one through the system function `tenancy.find_tenant_token`.
 `TenantPlacement` keeps each tenant's region and cell in `tenancy.placed_tenants` (`PlacedTenantService.place` at
-sign-up). `TenantShares` keeps one copy of each share per party in `tenancy.share_parties`.
+sign-up). `TenantShares` keeps one copy of each share per party in `tenancy.share_parties`, and a party makes only its own moves
+in the other's copy: only the receiver accepts or declines, and a party revokes in its own name only.
 
 The new `TenantStoresConfig` (`tenancy.tenant_stores`) picks each driver, and boot fails when a deployed environment
 (`preview`, `staging`, `production`) keeps any of the six stores in memory. `TenantMembersConfig`
