@@ -4,7 +4,7 @@ description: "How Stackra isolates tenants, authorises calls, keeps audit eviden
 icon: "shield-check"
 ---
 
-{/* Stackra file contract: Purpose: the buyer-facing security overview: each control, the decision behind it and whether it is built, designed or planned. Boundary: customer-facing documentation only; the laws are constitution/security and constitution/tenancy, the decisions are the linked ADRs; no control is described as built unless the code is in this repository. Runtime: docs. Governing contract: ADR 0212; ADR 0188; ADR 0415; ADR 0173; ADR 0174; ADR 0206; ADR 0437; ADR 0453 (decisions 7 to 9); ADR 0462; ADR 0239; ADR 0347; SECURITY.md; STA-1575, STA-1566, STA-1579, STA-2848. */}
+{/* Stackra file contract: Purpose: the buyer-facing security overview: each control, the decision behind it and whether it is built, designed or planned. Boundary: customer-facing documentation only; the laws are constitution/security and constitution/tenancy, the decisions are the linked ADRs; no control is described as built unless the code is in this repository. Runtime: docs. Governing contract: ADR 0212; ADR 0188; ADR 0415; ADR 0173; ADR 0174; ADR 0206; ADR 0437; ADR 0371; ADR 0453 (decisions 7 to 9); ADR 0462; ADR 0239; ADR 0347; ADR 0525 (amendment 2026-12-05: CI reads the self-hosted vault); SECURITY.md; STA-1575, STA-1566, STA-1579, STA-2848; launch checklist items A30 and A31. */}
 
 Stackra is a framework: your deployment runs its packages. This page says what the packages do for you, and for each
 control whether it is **built** (the code ships in the packages), **designed** (decided in an ADR, not complete in code)
@@ -128,9 +128,14 @@ The checks of [0437](/adr/0437-the-edge-worker-its-kv-copy-and-the-server-checks
 
 ## Secrets
 
-Code names a secret; it never holds a value. Production values live encrypted (SOPS, keyed by Cloud KMS) and reach runtimes
-by sync on deploy; there are no `.env` files, and CI decrypts secrets through short-lived OIDC logins
-([0525](/adr/0525-secrets-sops-and-cloud-kms-replace-infisical)). Every commit is scanned for secrets.
+Code names a secret; it never holds a value. A config field marked `@Secret("NAME")` is a reference, and the app reads
+the value at run time from the secret store its deploy binds (`@stackra/config`: an AWS Secrets Manager driver, the
+managed runtime's own store, and a memory driver for tests). There are no `.env` files in a Stackra app, and every
+commit is scanned for secrets (gitleaks, in the app's git hooks and its Quality Gate). A connection's credentials,
+such as a tenant's provider keys, are encrypted in the connection store and bound to that tenant.
+
+Stackra's own release pipeline holds no long-lived publish token. CI signs in with short-lived GitHub OIDC tokens,
+both to read the few values it needs from a self-hosted secret vault and to publish.
 
 ## Supply chain
 
@@ -144,7 +149,7 @@ What every package version has, from the release workflow and the registry
 | Provenance               | each tarball carries a Sigstore provenance bundle naming the repository and workflow run; the registry refuses a version without one            |
 | Registry checks          | immutable versions; name, version and integrity must match; Pro tarballs must contain no source and no source maps                              |
 | Registry signature       | ECDSA P-256 over `<name>@<version>:<integrity>`, in npm's format: `npm audit signatures` verifies it                                            |
-| SBOM                     | a CycloneDX SBOM per release, signed keylessly with cosign and attached to the GitHub release                                                   |
+| SBOM                     | a CycloneDX SBOM per release, signed keylessly with cosign and attached to the GitHub release with a `sha256sums.txt` of the tarballs           |
 | No upstream proxy        | the registry never fetches from npmjs, so nobody can inject a package by name                                                                   |
 
 Verify the SBOM signature of a release (the repository moved from `figentra/stackra` to `stackra-inc/stackra` on
@@ -170,6 +175,7 @@ erasure and retention defaults follow [0189](/adr/0189-privacy-operations-and-da
 ## Reporting a vulnerability
 
 Do not open a public issue. Use "Report a vulnerability" on the repository's Security tab, or email
-`security@figentra.com`, with the affected package and version, steps to reproduce and the impact. We acknowledge
-within three business days and credit you in the advisory if you want (`SECURITY.md`). Never put a secret value in a
-report.
+`security@figentra.com`. We acknowledge within three business days. [Report a vulnerability](/customers/disclosure)
+is the full policy: scope, supported versions, what happens next, safe harbour and CVE ids. The same contacts are in
+[`/.well-known/security.txt`](https://docs.stackra.figentra.com/.well-known/security.txt). Never put a secret value
+in a report.

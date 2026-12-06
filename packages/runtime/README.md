@@ -5,7 +5,7 @@ Running work outside the request: messaging, scheduling and workflows. One folde
 **Today:** No package yet.
 
 **Planned here** ([ADR 0127](../../apps/docs/src/docs/adr/0127-package-categories-including-infrastructure.mdx)): outbox, queue, scheduler, workflow, realtime, locking, cache.
-The order is the [roadmap](../../apps/docs/src/docs/roadmap.mdx).
+The order is the [roadmap](../../docs/internal/roadmap.mdx).
 
 ## Rules
 

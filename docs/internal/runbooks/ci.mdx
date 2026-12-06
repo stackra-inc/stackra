@@ -9,13 +9,13 @@ icon: "workflow"
   actions pinned by SHA, `contents: read`), `release.yml` runs the release job and `linear-sync.yml`
   reconciles Linear. Not built: a workflow linter, a pin test, changeset status in the gate, and any
   deploy (the `Deploy Staging` job is a no-op until the deploy questions DP1–DP7 are decided). The
-  code host is GitHub ([ADR-0012](/adr/0012-code-host-and-ci)).
+  code host is GitHub ([ADR-0012](https://docs.stackra.figentra.com/adr/0012-code-host-and-ci)).
 </Note>
 
 ## The model
 
-- **One required check**, named `Quality Gate`, runs `pnpm verify` ([0119](/adr/0119-merge-policy-and-release-authority)). The `main` ruleset (`.github/rulesets/main.json`) requires it and nothing else.
-- **Merge queue** ([0166](/adr/0166-ci-policy-runners-budgets-concurrency-and-check-matrix) CI3). `pnpm pr:merge` enqueues a reviewed, green pull request; the queue builds the pull request on top of `main` (groups of up to five, all green), runs the `Quality Gate` on the `merge_group` commit with a 60-minute timeout, and squash-merges. A pull request need not be up to date with `main`, and its `AI-REVIEW` verdict survives a clean rebase while the patch id is unchanged ([0285](/adr/0285-review-verdict-binds-to-the-patch-id)). A red group drops the failing pull request from the queue; fix it and run `pnpm pr:merge` again. The owner applies the `merge_queue` rule only after STA-302 (connect timeout and retries) lands, and `pr:merge` refuses to enqueue before then.
+- **One required check**, named `Quality Gate`, runs `pnpm verify` ([0119](https://docs.stackra.figentra.com/adr/0119-merge-policy-and-release-authority)). The `main` ruleset (`.github/rulesets/main.json`) requires it and nothing else.
+- **Merge queue** ([0166](https://docs.stackra.figentra.com/adr/0166-ci-policy-runners-budgets-concurrency-and-check-matrix) CI3). `pnpm pr:merge` enqueues a reviewed, green pull request; the queue builds the pull request on top of `main` (groups of up to five, all green), runs the `Quality Gate` on the `merge_group` commit with a 60-minute timeout, and squash-merges. A pull request need not be up to date with `main`, and its `AI-REVIEW` verdict survives a clean rebase while the patch id is unchanged ([0285](https://docs.stackra.figentra.com/adr/0285-review-verdict-binds-to-the-patch-id)). A red group drops the failing pull request from the queue; fix it and run `pnpm pr:merge` again. The owner applies the `merge_queue` rule only after STA-302 (connect timeout and retries) lands, and `pr:merge` refuses to enqueue before then.
 - **Logic lives in pnpm scripts, not in workflow YAML.** The workflow installs the toolchain and calls a script. A step that exists only in YAML cannot be reproduced locally, and moving to another CI host stays cheap.
 - **Local and remote run the same command.** If `pnpm verify` is green on a clean clone, the check is green. The exceptions are listed under [What green does not prove](#what-green-does-not-prove).
 - **Verify needs zero secrets.** A pull request from a fork has no vault access, and a verify stage that needs one cannot check a fork's work at all.
@@ -54,7 +54,7 @@ pnpm verify
 
 To reproduce one failing step, run exactly that script: `pnpm turbo run test --filter=<package-name>`, `pnpm validate`, `pnpm knip`. The workflow's job log prints the command it ran; copy that line.
 
-Nothing in `pnpm verify` reads a vault, a `.env` or a token. If a step seems to need a credential, that is a bug in the step (see [Secrets](/runbooks/secrets)).
+Nothing in `pnpm verify` reads a vault, a `.env` or a token. If a step seems to need a credential, that is a bug in the step (see [Secrets](secrets.mdx)).
 
 ## Rules for the workflow file
 
@@ -65,9 +65,9 @@ Nothing in `pnpm verify` reads a vault, a `.env` or a token. If a step seems to 
     tools and decides nothing.
   </Step>
   <Step title="Pin every action by SHA">
-    Each `uses:` carries a full commit SHA and a semver comment. [Renovate](/runbooks/renovate)
-    keeps them current. Add a workflow lint (zizmor or equivalent) to catch unpinned actions and
-    injection patterns.
+    Each `uses:` carries a full commit SHA and a semver comment. [Renovate](renovate.mdx) keeps them
+    current. Add a workflow lint (zizmor or equivalent) to catch unpinned actions and injection
+    patterns.
   </Step>
   <Step title="Least privilege">
     Top-level `permissions` are empty or `contents: read`. A job asks for more only when it must,
@@ -75,7 +75,7 @@ Nothing in `pnpm verify` reads a vault, a `.env` or a token. If a step seems to 
   </Step>
   <Step title="No secrets in verify">
     The `verify` job has no vault identity and no stored secret. Only deploy and release jobs may
-    log in, through OIDC ([Secrets](/runbooks/secrets#reading-in-ci)).
+    log in, through OIDC ([Secrets](secrets.mdx#reading-in-ci)).
   </Step>
   <Step title="Scope with affected, never skip">
     A pull request may use `--affected` for turbo steps. `main` and release tags run everything.
@@ -105,7 +105,7 @@ Use this only when the host cannot run workflows at all (billing lock, outage, s
     From a clean worktree of the commit, never a checkout with local edits: `git fetch origin && git worktree add ../gate-<sha7> <sha>`, then `cd` into it and run `pnpm install --frozen-lockfile && pnpm verify && pnpm secrets:scan`. Record the full SHA and the result. Do not ship a commit whose gate you did not see pass.
   </Step>
   <Step title="Ship it by hand, as the owner">
-    Follow [Deploys](/runbooks/deploys): the owner runs the deploy command for that commit, and a production deploy needs the owner's explicit approval. Never use `--no-verify` or skip a step to save time.
+    Follow [Deploys](deploys.mdx): the owner runs the deploy command for that commit, and a production deploy needs the owner's explicit approval. Never use `--no-verify` or skip a step to save time.
   </Step>
   <Step title="Smoke test and record">
     Run the deploy's smoke test. Append a row to the table below in the same pull request or a docs follow-up: date, environment, full SHA, who deployed, gate result, smoke result, reason.
@@ -130,4 +130,4 @@ Use this only when the host cannot run workflows at all (billing lock, outage, s
 | Secrets scan                           | gitleaks in `pre-commit`, `pnpm secrets:scan`                              | Live                                                 |
 | Actions pinned by SHA, least privilege | Done by hand in every workflow; workflow lint (zizmor) and a pin test      | Pins live, lint not built                            |
 
-See also [Definition of done](/guides/definition-of-done), [Release](/runbooks/release) and [Testing](/standards/testing).
+See also [Definition of done](https://docs.stackra.figentra.com/guides/definition-of-done), [Release](release.mdx) and [Testing](https://docs.stackra.figentra.com/standards/testing).

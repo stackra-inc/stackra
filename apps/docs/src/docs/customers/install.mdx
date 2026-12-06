@@ -4,7 +4,7 @@ description: "Point your package manager at the Stackra registry, install the fr
 icon: "download"
 ---
 
-{/* Stackra file contract: Purpose: the customer guide from zero to an installed package: the registry, the .npmrc, the free and licensed scopes, licence tokens in CI, the answers the registry gives and what is still pending. Boundary: customer-facing documentation only; the decision is ADR 0453 and the registry's behaviour is workers/registry/README.md. Runtime: docs. Governing contract: ADR 0453 (decisions 4, 10, 13 and 18); ADR 0461; ADR 0316; ADR 0025 (decision 3); STA-1575. */}
+{/* Stackra file contract: Purpose: the customer guide from zero to an installed package: the registry, the .npmrc, the free and licensed scopes, licence tokens in CI, the answers the registry gives and what is still pending. Boundary: customer-facing documentation only; the decision is ADR 0453 and the registry's behaviour is workers/registry/README.md. Runtime: docs. Governing contract: ADR 0453 (decisions 4, 10, 13 and 18); ADR 0461; ADR 0316; ADR 0025 (decision 3); STA-1575; launch checklist item A28. */}
 
 Every Stackra package is served by one npm-compatible registry, `https://npm.stackra.figentra.com/`
 ([ADR 0453](/adr/0453-the-stackra-registry-one-npm-compatible-store-on-cloudflare-and-our-own-licence-engine)). It
@@ -33,7 +33,8 @@ usual registry.
 ## Requirements
 
 - Node.js 24 or later (`engines` in every package).
-- npm, pnpm or Yarn. Packages are ESM only (`dist/*.mjs` with `.d.mts` types); there is no CommonJS build
+- npm, pnpm or Yarn to add packages to an existing project. An app made by `stackra create` uses pnpm 12. Packages
+  are ESM only (`dist/*.mjs` with `.d.mts` types); there is no CommonJS build
   ([0025](/adr/0025-packages-publish-to-private-registry) decision 3).
 
 ## Install the free packages
@@ -46,13 +47,18 @@ usual registry.
     @stackra:registry=https://npm.stackra.figentra.com/
     ```
 
+    To map it for every project on your machine instead, run
+    `npm config set @stackra:registry https://npm.stackra.figentra.com/`.
+
   </Step>
   <Step title="Install">
     ```bash
-    pnpm add @stackra/container
+    pnpm add @stackra/container@0.34.0
     ```
 
-    A token sent for `@stackra` is ignored, so a wrong or revoked token never breaks a free install.
+    Every `@stackra` package releases at the same version, so pin them all to one version (an app made by
+    `stackra create` pins them in its `stackra` catalog). A token sent for `@stackra` is ignored, so a wrong or
+    revoked token never breaks a free install.
 
   </Step>
 </Steps>
@@ -124,12 +130,12 @@ A job that installs only `@stackra/*` needs no secret.
 
 ## What the registry answers
 
-| You see                           | Means                                                                                                  | Do                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| `401` on a `@stackra-pro` package | no token, or a token the registry does not know (mistyped, or revoked)                                 | check `STACKRA_LICENCE_TOKEN` is set where you install |
-| `403` on a `@stackra-pro` package | the licence does not cover that name, is suspended or revoked, or expired more than the grace days ago | check the entitlements call above; contact Figentra    |
-| `403` on `npm login`              | there is no login: access is the licence token                                                         | use the `.npmrc` above                                 |
-| `404`                             | the name is not on the registry (the registry never fetches from npmjs)                                | check the scope mapping and the spelling               |
+| You see                           | Means                                                                                                  | Do                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| `401` on a `@stackra-pro` package | no token, or a token the registry does not know (mistyped, or revoked)                                 | check `STACKRA_LICENCE_TOKEN` is set where you install                         |
+| `403` on a `@stackra-pro` package | the licence does not cover that name, is suspended or revoked, or expired more than the grace days ago | check the entitlements call above; ask [Support](https://support.figentra.com) |
+| `403` on `npm login`              | there is no login: access is the licence token                                                         | use the `.npmrc` above                                                         |
+| `404`                             | the name is not on the registry (the registry never fetches from npmjs), or npm asked npmjs            | check the scope mapping and the spelling                                       |
 
 ## Licence lifecycle
 

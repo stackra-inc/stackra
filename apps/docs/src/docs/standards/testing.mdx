@@ -49,7 +49,8 @@ It does **not** prove three things:
   <Accordion title="It does not exercise the CI runner or reach the vault">
     The local gate runs on your machine, not in the runner image, and never touches the secret
     vault. A job that needs a vault credential is reported as unexercised, not as passing; a stubbed
-    credential would prove nothing and risks a real value in a log. See [CI](/runbooks/ci).
+    credential would prove nothing and risks a real value in a log. See
+    [CI](https://github.com/stackra-inc/stackra/blob/main/docs/internal/runbooks/ci.mdx).
   </Accordion>
   <Accordion title="It does not prove layout, direction or theme correctness">
     Unit tests do not see pixels. Right-to-left layout, dark theme, dense text and screen-reader

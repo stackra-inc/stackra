@@ -8,7 +8,7 @@ description: Set up or change the EAS configuration of apps/mobile in the Stackr
 
 House rules on top of the vendored `eas-app-stores`, `eas-update`, `eas-workflows` and `expo-dev-client` skills. Read
 those for EAS mechanics; this skill encodes Stackra's decisions (ADR 0180) and the lessons from earlier apps. The human
-steps (store accounts, keys, the first Play upload) are in `apps/docs/src/docs/runbooks/mobile-release.mdx`.
+steps (store accounts, keys, the first Play upload) are in `docs/internal/runbooks/mobile-release.mdx`.
 
 A product's app (no app member, ADR 0441) is onboarded with `stackra mobile onboard --app <key>` (ADR 0482,
 `runbooks/mobile-onboarding.mdx`): it sets the ids, the EAS project, the Apple bundle id, Firebase, Sentry and push,

@@ -5,14 +5,14 @@ icon: "database-backup"
 ---
 
 A backup that has never been restored is a hope. The restore drill is the only evidence that the objectives of
-[ADR 0186](/adr/0186-backups-and-disaster-recovery) hold (recovery point 15 minutes, recovery time 4 hours), so it runs
+[ADR 0186](https://docs.stackra.figentra.com/adr/0186-backups-and-disaster-recovery) hold (recovery point 15 minutes, recovery time 4 hours), so it runs
 every quarter and is recorded. It replaces the drill of
-[ADR 0048](/adr/0048-point-in-time-recovery-and-quarterly-restore-drill).
+[ADR 0048](https://docs.stackra.figentra.com/adr/0048-point-in-time-recovery-and-quarterly-restore-drill).
 
 ## The settings
 
 Backups are declared per environment in the root `runway.yaml`, under `environments.<env>.shared.database.backups`.
-One database server per environment ([ADR 0238](/adr/0238-database-and-connection-model)), so the settings
+One database server per environment ([ADR 0238](https://docs.stackra.figentra.com/adr/0238-database-and-connection-model)), so the settings
 apply to the whole server; a service's own `runway.yaml` never carries them.
 
 | Key              | Meaning                                                                           | Default   |
@@ -23,7 +23,7 @@ apply to the whole server; a service's own `runway.yaml` never carries them.
 | `cryptoShredded` | States that erasure destroys the scope's data key, so older copies are unreadable | not set   |
 
 Keep `retentionDays` at 35 or less. A longer value is refused unless `cryptoShredded: true` is stated, so a backup
-never outlives an erasure ([ADR 0188](/adr/0188-operator-access-and-the-encryption-key-hierarchy) decision 3).
+never outlives an erasure ([ADR 0188](https://docs.stackra.figentra.com/adr/0188-operator-access-and-the-encryption-key-hierarchy) decision 3).
 
 ```yaml
 environments:
