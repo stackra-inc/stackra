@@ -90,6 +90,7 @@ describe("@stackra/runway/node", () => {
       "dryRunCommand",
       "easJsonOf",
       "exportSourceOf",
+      "exportWorkerBuilds",
       "fileDeployLock",
       "launchCheckJob",
       "onboardMobile",

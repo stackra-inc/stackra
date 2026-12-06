@@ -94,6 +94,8 @@ export function scaffoldConsumerApp(
         CONSUMER_GATE_SCAFFOLD.scope,
         "--profile",
         spec.profile ?? CONSUMER_GATE_SCAFFOLD.profile,
+        // A Workers scaffold (ADR 0542): the root runway sends the deployed services to Cloudflare Workers.
+        ...(spec.target === undefined ? [] : ["--target", spec.target]),
       ],
       cwd: dirname(root),
     },

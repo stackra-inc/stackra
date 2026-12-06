@@ -25,6 +25,7 @@ describe("@stackra/infra-cloudflare/node", () => {
       "storefrontEdge",
       "turboCache",
       "workerAccess",
+      "workerServiceResources",
       "zoneEdge",
     ]);
   });

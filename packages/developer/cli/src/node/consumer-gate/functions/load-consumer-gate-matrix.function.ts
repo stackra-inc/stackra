@@ -4,7 +4,8 @@
  *          `ref` (one commit) and `pins` (a commit per service, covering every service), a non-empty `services`
  *          list, optional `overlays`, optional known `steps` and an optional `pinned` date (`YYYY-MM-DD`). A
  *          `kind: scaffold` entry has `repo` and `ref` (the starter template), a `fixture` folder, the `service` the
- *          fixture goes into (listed in `services`), optional `dependencies` (name to spec strings), no `pins`, no
+ *          fixture goes into (listed in `services`), optional `dependencies` (name to spec strings), an optional
+ *          `target` (`compose` or `workers`, `stackra create --target`, ADR 0542), no `pins`, no
  *          `overlays` and no `mode` but `pack`.
  * Boundary: pure; throws an `Error` naming the product on a bad shape.
  * Runtime: node
@@ -51,6 +52,15 @@ function checkScaffold(name: string, product: ConsumerGateProduct): void {
   }
   if (product.mode !== undefined && product.mode !== "pack") {
     throw new Error(`matrix: ${name} (scaffold) installs packed tarballs; its mode is pack`);
+  }
+  if (
+    product.target !== undefined &&
+    product.target !== "compose" &&
+    product.target !== "workers"
+  ) {
+    throw new Error(
+      `matrix: ${name} (scaffold) target is compose or workers (stackra create --target)`,
+    );
   }
 }
 
