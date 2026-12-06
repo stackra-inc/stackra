@@ -3,7 +3,8 @@
  * Purpose: integration tests of `ValkeyCacheDriver` on a real Valkey server: two drivers (two instances of a member)
  *          share what one stores, `forget` and `forgetTag` reach across them, the server expires an entry on its own
  *          `PX`, and `add` is atomic on the server: of concurrent adds of one key from both instances exactly one
- *          wins, and the key is free again once its lifetime passes.
+ *          wins, and the key is free again once its lifetime passes. It also passes every case of the shared cache
+ *          conformance suite (ADR 0542 conformance plan) on the real server.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers; the image is pinned. The URL is the container's
  *           mapped port with no password, built here, never a secret value.
  * Runtime: node (vitest)
@@ -24,6 +25,7 @@ import { LocalCacheLockDriver } from "#core/drivers/local-cache-lock.driver";
 import { NoneCacheMetricsDriver } from "#core/drivers/none-cache-metrics.driver";
 import { SharedCacheNamespaceDriver } from "#core/drivers/shared-cache-namespace.driver";
 import { ValkeyCacheDriver } from "#node/drivers/valkey-cache.driver";
+import { runCacheConformance } from "#testing/functions/run-cache-conformance.function";
 
 /** The Valkey image the drivers are proven against. */
 const IMAGE = "valkey/valkey:8.1";
@@ -87,6 +89,30 @@ class Category {}
 const TEN_MINUTES = Duration.minutes(10);
 
 describe("ValkeyCacheDriver on a real server", () => {
+  it("passes every case of the cache conformance suite", async () => {
+    const { container } = state;
+    if (container === undefined) throw new Error("the Valkey container did not start");
+    const config = buildConfig(CacheConfig, {
+      values: { driver: "valkey", valkey: { keyPrefix: "conformance:" } },
+      secrets: new ContainerSecrets(
+        `redis://${container.getHost()}:${container.getMappedPort(6379)}`,
+      ),
+    });
+    const results = await runCacheConformance(({ namespace, clock }) => {
+      const driver = new ValkeyCacheDriver(
+        config,
+        namespace,
+        clock,
+        new LocalCacheLockDriver(),
+        new NoneCacheMetricsDriver(),
+      );
+      state.drivers.push(driver);
+      return driver;
+    });
+    expect(results.flatMap((result) => result.mismatches)).toEqual([]);
+    expect(results).toHaveLength(6);
+  });
+
   it("shares entries between instances; forget and forgetTag reach across them", async () => {
     const one = instance();
     const two = instance();

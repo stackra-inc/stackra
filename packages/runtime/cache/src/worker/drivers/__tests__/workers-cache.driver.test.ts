@@ -3,7 +3,9 @@
  * Purpose: unit tests of `WorkersCacheDriver`: it is the `Cache` port, it finds its KV namespace by the configured
  *          binding name and refuses to start without one, it writes with an `expirationTtl` of at least KV's 60
  *          seconds while a shorter lifetime still ends on the clock, `forget` follows every `list` page, dropping
- *          only the covered keys, and `forgetTag` drops the tagged entries with their marker keys; `add` rejects.
+ *          only the covered keys, and `forgetTag` drops the tagged entries with their marker keys; `add` rejects; a
+ *          binding that is not a whole KV namespace is refused at boot; a key past KV's 512 bytes is refused with a
+ *          `RangeError` before KV is called.
  * Boundary: test only; the binding lookup (`cloudflare:workers`) is mocked with an in-memory KV namespace.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0297 (decision 3);
@@ -144,5 +146,22 @@ describe("WorkersCacheDriver", () => {
     expect(worker.values.size).toBe(3);
     await cache.forgetTag(CacheKey.of(Category, "c"));
     expect([...worker.values.keys()]).toEqual(["/Product:prd_2"]);
+  });
+
+  it("refuses a binding that lacks put or delete", () => {
+    worker.bindings["HALF_KV"] = {
+      get: async () => null,
+      list: async () => ({ keys: [], list_complete: true }),
+    };
+    expect(() => setup("HALF_KV")).toThrow(/HALF_KV/);
+  });
+
+  it("refuses a key past KV's 512 bytes with a RangeError, before calling KV", async () => {
+    const { cache } = setup();
+    const long = CacheKey.of(Product, "x".repeat(600));
+    await expect(cache.put(long, 1, Duration.minutes(1))).rejects.toThrow(RangeError);
+    await expect(cache.get(long)).rejects.toThrow(/at most 512 bytes/);
+    expect(worker.kv.put).not.toHaveBeenCalled();
+    expect(worker.kv.get).not.toHaveBeenCalled();
   });
 });
