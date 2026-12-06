@@ -259,7 +259,8 @@
                 "from": "@stackra/scope/node"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
