@@ -25,16 +25,19 @@ Every `@stackra/*` package releases at the same version, and a fix always ships 
 
 ## What to expect
 
-| Step                                              | Target                                                     |
-| ------------------------------------------------- | ---------------------------------------------------------- |
-| Acknowledgement                                   | within 3 business days                                     |
-| Confirmed or declined, with a severity (CVSS 4.0) | within 10 business days                                    |
-| Fixed release, critical or high                   | within 30 days of confirming                               |
-| Fixed release, medium or low                      | within 90 days of confirming                               |
-| Public disclosure                                 | when the fix ships, or 90 days after the report, if sooner |
+| Step                                              | Target                       |
+| ------------------------------------------------- | ---------------------------- |
+| Acknowledgement                                   | within 3 business days       |
+| Confirmed or declined, with a severity (CVSS 4.0) | within 10 business days      |
+| Fixed release, critical or high                   | within 30 days of confirming |
+| Fixed release, medium or low                      | within 90 days of confirming |
+| Advisory published                                | when the fixed release ships |
 
-The acknowledgement target is in force. The other targets and the safe harbour are the proposed policy, in force once
-the owner signs it.
+Please keep a report private until the fix ships, or until 90 days after we confirm it, whichever comes first, unless
+we agree another date with you.
+
+The acknowledgement target is a commitment today. The other targets and the safe harbour are the proposed policy,
+which applies once it is approved.
 
 ## Safe harbour
 

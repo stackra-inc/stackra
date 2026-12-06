@@ -132,10 +132,12 @@ Code names a secret; it never holds a value. A config field marked `@Secret("NAM
 the value at run time from the secret store its deploy binds (`@stackra/config`: an AWS Secrets Manager driver, the
 managed runtime's own store, and a memory driver for tests). There are no `.env` files in a Stackra app, and every
 commit is scanned for secrets (gitleaks, in the app's git hooks and its Quality Gate). A connection's credentials,
-such as a tenant's provider keys, are encrypted in the connection store and bound to that tenant.
+such as a tenant's provider keys, are secret fields too: they stay in memory on a local run, the hosted store encrypts
+them, and they are never listed, logged or echoed back.
 
-Stackra's own release pipeline holds no long-lived publish token. CI signs in with short-lived GitHub OIDC tokens,
-both to read the few values it needs from a self-hosted secret vault and to publish.
+Stackra's own release pipeline holds no long-lived publish token: it publishes with a short-lived GitHub OIDC login.
+CI reads its other values from a self-hosted secret vault the same way. A few GitHub App credentials are still kept as
+repository secrets until they move to the vault.
 
 ## Supply chain
 
