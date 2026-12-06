@@ -45,7 +45,7 @@ targets:
           hyperdrive: { id: EXAMPLE_HYPERDRIVE_ID }
           buckets: { FILES: EXAMPLE_FILES_BUCKET }
           queues:
-            namePrefix: acme-staging-
+            namePrefix: acme-{environment}- # the default is {environment}-
             consumer: { maxBatchSize: 10, maxRetries: 3 }
             perQueue: { events: { maxRetries: 10 } }
           secretsStore:
@@ -59,16 +59,17 @@ wrangler config is rendered at deploy from gen's facts, this block and the opera
 the member's own keys, its `environments`). Every value in the block is a name: an env var the deploy job holds, a
 limit or a suffix. Ids never enter git.
 
-| Key             | Default                       | Meaning                                                                                         |
-| --------------- | ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `name`          | `{member}-{environment}`      | The Worker's name in each environment, so staging and production are two Workers.               |
-| `hyperdrive`    | none                          | The env var of the Hyperdrive id; required when the service has a database.                     |
-| `queues`        | 10, 5 s, 3 retries, 30 s      | Consumer limits for every queue, then `perQueue`; `deadLetterSuffix` (`-dlq`) and `namePrefix`. |
-| `buckets`       | `{}`                          | The env var of each R2 bucket name, by binding.                                                 |
-| `kv`            | `{}`                          | The env var of each KV namespace id, by binding.                                                |
-| `secretsStore`  | none                          | The env var of the store id, and which secrets live there (env name to store secret name).      |
-| `placement`     | none                          | A region near the database; or set `placement` on the member (one home only).                   |
-| `migrationsUrl` | `STACKRA_DIRECT_DATABASE_URL` | The secret holding the direct, non-Hyperdrive database URL the migrations run over.             |
+| Key                 | Default                       | Meaning                                                                                                         |
+| ------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `name`              | `{member}-{environment}`      | The Worker's name in each environment, so staging and production are two Workers.                               |
+| `hyperdrive`        | none                          | The env var of the Hyperdrive id; required when the service has a database.                                     |
+| `queues`            | 10, 5 s, 3 retries, 30 s      | Consumer limits for every queue, then `perQueue`; `deadLetterSuffix` (`-dlq`) and `namePrefix`.                 |
+| `queues.namePrefix` | `{environment}-`              | The prefix of every queue name. A queue is account-wide and has one consumer, so each environment gets its own. |
+| `buckets`           | `{}`                          | The env var of each R2 bucket name, by binding.                                                                 |
+| `kv`                | `{}`                          | The env var of each KV namespace id, by binding.                                                                |
+| `secretsStore`      | none                          | The env var of the store id, and which secrets live there (env name to store secret name).                      |
+| `placement`         | none                          | A region near the database; or set `placement` on the member (one home only).                                   |
+| `migrationsUrl`     | `STACKRA_DIRECT_DATABASE_URL` | The secret holding the direct, non-Hyperdrive database URL the migrations run over.                             |
 
 ## Drivers by config
 

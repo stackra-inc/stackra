@@ -9,7 +9,8 @@
 Cloudflare Workers is a Runway destination for generated Stackra services (ADR 0542, STA-3397). A
 `targets.cloudflare-workers` member with a `service` block ships under `services` and keeps no hand-written
 `wrangler.jsonc`: `renderWorkerBindings` and `renderWorkerServiceConfig` render its Hyperdrive, queue producers and
-consumers (limits for all queues, then per queue, with dead letter queues), R2, KV, Durable Objects with one migration
+consumers (limits for all queues, then per queue, with dead letter queues, each name prefixed with the environment by
+`queueNamePrefixOf` so staging and production never share a queue), R2, KV, Durable Objects with one migration
 per class, Cron Triggers, Secrets Store, version metadata and placement from gen's facts and its settings, ids read from
 the deploy job's environment by env var name. `workerServiceSteps` plans the export and the Postgres migrations over the
 direct database URL before the upload. The Workers provider exports the build through gen (injected by the CLI),

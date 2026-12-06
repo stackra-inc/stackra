@@ -3,7 +3,8 @@
  * Purpose: `workerServiceResources(args)`, the account resources one generated Stackra service on Cloudflare Workers
  *          needs in one environment (ADR 0542), declared from gen's facts and the member's `service` settings so
  *          nothing is listed twice: a Cloudflare Queue per queue the service produces to (with the settings'
- *          `namePrefix`) and a dead letter queue per queue it consumes (`deadLetterSuffix`), the Hyperdrive
+ *          `namePrefix` rendered for the environment by Runway's `queueNamePrefixOf`, the names the deploy binds) and a
+ *          dead letter queue per queue it consumes (`deadLetterSuffix`), the Hyperdrive
  *          configuration of its database (origin host, port, database and user from runway values, the password read
  *          by `ref:` from the stack config as a Pulumi secret, never a literal), and the names of the Secrets Store
  *          secrets the settings move there, for the owner to fill. Its outputs are what the deploy job's variables
@@ -19,6 +20,7 @@
  */
 import * as cloudflare from "@pulumi/cloudflare";
 import * as pulumi from "@pulumi/pulumi";
+import { queueNamePrefixOf } from "@stackra/runway";
 import type { WorkerBuildFacts, WorkerServiceSettings } from "@stackra/runway";
 
 import { resolveRef } from "#node/functions/resolve-ref.function";
@@ -28,8 +30,9 @@ import type { WorkerServiceResources } from "#node/types/worker-service-resource
 /**
  * The resources of one generated service in one environment.
  *
- * @param args - the account id (a runway value), the environment, gen's facts, the member's parsed `service` block and,
- *               for a service with a database, its origin.
+ * @param args - the account id (a runway value), the environment, gen's facts, the member's parsed `service` block,
+ *               the runway member key when it differs from the facts' member and, for a service with a database, its
+ *               origin.
  * @throws Error when the service has a database and no origin, or the origin's password is not a `ref:`.
  * @example
  * workerServiceResources({ accountId: "ref:cloudflare.accountId", environment: "staging", facts, service,
@@ -40,12 +43,18 @@ export function workerServiceResources(args: {
   readonly environment: string;
   readonly facts: WorkerBuildFacts;
   readonly service: WorkerServiceSettings;
+  readonly member?: string | undefined;
   readonly origin?: WorkerServiceOrigin | undefined;
 }): WorkerServiceResources {
   const { environment, facts, service, origin } = args;
   const accountId = resolveRef(args.accountId, "providers.cloudflare.accountId");
-  const { namePrefix, deadLetterSuffix } = service.queues;
+  const { deadLetterSuffix } = service.queues;
   const label = `${facts.member}-${environment}`;
+  // The same names the deploy binds in this environment (`{environment}-` by default), so the two never disagree.
+  const namePrefix =
+    facts.queues.length === 0
+      ? ""
+      : queueNamePrefixOf(service.queues.namePrefix, environment, args.member ?? facts.member);
 
   const queues: Record<string, cloudflare.Queue> = {};
   const deadLetterQueues: Record<string, cloudflare.Queue> = {};

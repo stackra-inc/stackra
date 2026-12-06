@@ -1522,6 +1522,28 @@ describe("CloudflareWorkersProviderDriver (a generated service member, ADR 0542)
     expect(calls.filter((call) => !call.includes("git rev-parse"))).toEqual([]);
   });
 
+  it("refuses a gen secret no runway declares and the job lacks, before anything ships", async () => {
+    const root = serviceRepository();
+    const { run, calls } = serviceRunner(root);
+    const { STACKRA_EDGE_SIGNING_KEYS: _keys, ...env } = SERVICE_ENV;
+    const { driver } = service(root, run, ALL_LIVE, env);
+    // The member runway declares only one of the two secrets gen found in the service.
+    driver.runways = {
+      root: {
+        project: "acme",
+        environments: { staging: { destinations: { services: "cloudflare-workers" } } },
+        providers: { github: { org: "acme", repo: "platform" } },
+      },
+      members: [{ member: "example", folder: "services", runway: { secrets: ["NOTES_API_KEY"] } }],
+    };
+    driver.ci = true;
+    const refused = await driver.apply(TARGET, SHA).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(RunwayInvalidError);
+    expect((refused as Error).message).toContain("STACKRA_EDGE_SIGNING_KEYS");
+    expect((refused as Error).message).not.toContain("canary-notes-key");
+    expect(calls.filter((call) => !call.includes("git rev-parse"))).toEqual([]);
+  });
+
   it("refuses Durable Objects it cannot read the live classes of, and a build with no facts", async () => {
     const root = serviceRepository();
     const { CLOUDFLARE_API_TOKEN_READ: _token, ...env } = SERVICE_ENV;
@@ -1589,5 +1611,16 @@ describe("CloudflareWorkersProviderDriver (Durable Object migration tags, ADR 05
     await Object.assign(live("v1"), { run: pending.run }).apply(plain, SHA);
     expect(pending.calls.some((call) => call.includes("versions"))).toBe(false);
     expect(pending.calls.some((call) => call.includes("wrangler deploy"))).toBe(true);
+
+    // A live tag that cannot be read (a token without the scope) keeps the old safe path: 100% with wrangler deploy.
+    const unread = fakeRunner(root);
+    await Object.assign(live("v2"), {
+      run: unread.run,
+      read: async () => {
+        throw new Error("Cloudflare answered 403 to GET /accounts/x/workers/scripts");
+      },
+    }).apply(plain, SHA);
+    expect(unread.calls.some((call) => call.includes("versions"))).toBe(false);
+    expect(unread.calls.some((call) => call.includes("wrangler deploy"))).toBe(true);
   });
 });

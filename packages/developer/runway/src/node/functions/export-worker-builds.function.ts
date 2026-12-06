@@ -105,6 +105,9 @@ export async function exportWorkerBuilds(input: {
       main: relative(dirname(file), join(root, member.path, facts.main)),
       compatibilityFlags: operational.compatibilityFlags,
       service,
+      // The queue names the deploy of this environment binds, so a local run reads the same ones.
+      environment,
+      member: key,
     });
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(

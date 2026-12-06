@@ -17,6 +17,9 @@ export interface RenderWorkerServiceConfigOptions {
   /** The runway member key, for the refusals' paths. */
   readonly member: string;
 
+  /** The deploy's environment (`staging`): the queue names are rendered for it (`queueNamePrefixOf`). */
+  readonly environment: string;
+
   /** `facts.main` as the written config must name it (relative to the config's folder); `facts.main` when unset. */
   readonly main?: string | undefined;
 

@@ -27,6 +27,7 @@ import type { WorkerSettings } from "#core/types/worker-settings.type";
  * renderWorkerServiceConfig(facts, service, workerSettingsOf(target, "example", "staging"), process.env, {
  *   name: "example-staging",
  *   member: "example",
+ *   environment: "staging",
  *   main: "../entry/worker.ts",
  * });
  */
@@ -47,6 +48,7 @@ export function renderWorkerServiceConfig(
   const bindings = renderWorkerBindings(facts, service, env, {
     live: options.live,
     member: options.member,
+    environment: options.environment,
   });
   const { compatibilityFlags, ...operational } = settings;
   // The bundle's flags (nodejs_compat) and runway.yaml's together, each once, in that order.

@@ -29,14 +29,17 @@
  *          the service probes (`/healthz`, `/readyz`) on its Custom Domains, and its Cron Triggers and queue consumers
  *          follow the version to 100% (`wrangler triggers deploy`). For every member with Durable Object migrations,
  *          the live migration tag (and, for a service, the live classes) is read first with a read-only API call, so a
- *          deploy whose classes are all live keeps the staged rollout and only a new class deploys at 100%.
+ *          deploy whose classes are all live keeps the staged rollout and only a new class deploys at 100% (a
+ *          hand-written member whose live tag cannot be read keeps its old 100% path). The service's queue names carry
+ *          the environment (`queueNamePrefixOf`), so staging and production never share a queue or its consumer.
  * Boundary: runs `pnpm` (turbo and each member's own wrangler) through the given `CommandRunner`; wrangler logs in
  *           with the job's `CLOUDFLARE_API_TOKEN` (decrypted from sops in CI) or the owner's session. Ids, vars and
  *           secrets are read by name from `env`; a secret value goes to wrangler only in a 0600 file in a fresh temporary
  *           folder, removed right after the upload (wrangler can't open /dev/stdin when it is a socket, as on Linux
  *           runners), never as an argument or a log line. When `runways` is set, the member's declared secrets are read
  *           from `env`, where the secrets-decrypt action put its sops scope (`readMemberSecrets`, in a proved CI job),
- *           before anything ships (ADR 0525). Agents and tests
+ *           before anything ships (ADR 0525); a generated service's `@Secret` that neither its runway declares nor
+ *           the job's environment holds is refused there too, never dropped from the secrets file. Agents and tests
  *           never apply against a real account (ADR 0352 decision 6).
  * Runtime: node
  * Governing contract: ADR 0352 (decisions 1, 3 and 6); ADR 0284 (Workers members); ADR 0173 (no secret is an
@@ -401,6 +404,22 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
       });
       secrets.set(key, read);
     }
+    // A generated service reads every `@Secret` gen found: one its member runway does not declare would be dropped from
+    // the secrets file (JSON leaves an unset value out) and the Worker would boot without it. Refused before anything
+    // ships, naming the secrets, never a value.
+    const unset: { path: string; message: string }[] = [];
+    for (const [key, member] of members) {
+      if (member.service === undefined || this.runways === undefined) continue;
+      const missing = Object.entries(this.secretsOf(key, member))
+        .filter(([name, from]) => (secrets.get(key)?.get(name) ?? this.env[from] ?? "") === "")
+        .map(([name]) => name);
+      if (missing.length > 0)
+        unset.push({
+          path: `${SETTINGS_PATH}.members.${key}.service`,
+          message: `the service reads ${missing.join(", ")}, which neither its runway's secrets nor the deploy job's environment hold: declare them in ${member.path}/runway.yaml`,
+        });
+    }
+    if (unset.length > 0) throw new RunwayInvalidError("deploy environment", unset);
     // Every value that could reach a line printed below is masked there.
     this.secretValues.clear();
     for (const [key, member] of members) {
@@ -462,6 +481,7 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
             {
               name: worker,
               member: key,
+              environment: target.environment,
               // wrangler resolves `main` from the config's folder.
               main: relative(dirname(configPath), join(cwd, facts.main)),
               live,
@@ -498,7 +518,15 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
                 deployed,
                 deployed.migrations === undefined
                   ? undefined
-                  : await this.liveDurableObjects(deployed.name ?? ""),
+                  : // A hand-written member deployed at 100% before the live tag was read: a failed read (a
+                    // token without the scope, the API down) keeps that safe path instead of failing the deploy.
+                    await this.liveDurableObjects(deployed.name ?? "").catch((error: unknown) => {
+                      this.say(
+                        key,
+                        `could not read the live migration tag (${errorText(error)}): deploy at 100%`,
+                      );
+                      return null;
+                    }),
               )
             : pending.length > 0;
         const named = this.secretsOf(key, member);
@@ -1251,7 +1279,11 @@ export class CloudflareWorkersProviderDriver extends Driver(RunwayProvider) {
     if (service !== undefined && facts !== undefined) {
       try {
         // The ids alone: the live Durable Object state orders the migrations later, at the deploy.
-        renderWorkerBindings(facts, service, this.env, { member: key, live: undefined });
+        renderWorkerBindings(facts, service, this.env, {
+          member: key,
+          environment: target.environment,
+          live: undefined,
+        });
       } catch (error) {
         if (!(error instanceof RunwayInvalidError)) throw error;
         issues.push(...error.issues.map((issue) => ({ ...issue })));

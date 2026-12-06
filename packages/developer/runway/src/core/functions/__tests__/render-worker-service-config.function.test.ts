@@ -28,7 +28,12 @@ describe("renderWorkerServiceConfig", () => {
         placement: { mode: "smart" },
       },
       SERVICE_ENV,
-      { name: "example-staging", member: "example", main: "../entry/worker.ts" },
+      {
+        name: "example-staging",
+        member: "example",
+        environment: "staging",
+        main: "../entry/worker.ts",
+      },
     );
     expect(config).toMatchObject({
       name: "example-staging",
@@ -52,6 +57,7 @@ describe("renderWorkerServiceConfig", () => {
       renderWorkerServiceConfig(FACTS, service, { placement: { mode: "smart" } }, SERVICE_ENV, {
         name: "example-staging",
         member: "example",
+        environment: "staging",
       }),
     ).toThrow(RunwayInvalidError);
   });

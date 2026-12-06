@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `workerServiceResources`: a queue per produced queue and a dead letter queue per consumed one,
- *          with the settings' prefix and suffix; the Hyperdrive configuration from the origin with its password read
+ *          with the settings' prefix (each environment's own by default) and suffix; the Hyperdrive configuration from the origin with its password read
  *          by `ref:` as a secret; the Secrets Store names passed through; and a database with no origin or a literal
  *          password refused.
  * Boundary: test only; Pulumi under mocks, so no provider or cloud call.
@@ -101,6 +101,24 @@ describe("workerServiceResources", () => {
       },
     });
     expect(resources.storeSecrets).toEqual({ NOTES_API_KEY: "notes-api-key" });
+  });
+
+  it("names each environment's queues by default, as the deploy binds them", async () => {
+    const resources = workerServiceResources({
+      accountId: "acc-1",
+      environment: "production",
+      facts: FACTS,
+      service: WORKER_SERVICE_SETTINGS_SCHEMA.parse({
+        hyperdrive: { id: "EXAMPLE_HYPERDRIVE_ID" },
+      }),
+      origin: ORIGIN,
+    });
+    await settled(resources);
+    expect(Object.keys(resources.queues)).toEqual([
+      "production-default",
+      "production-billing-events",
+    ]);
+    expect(Object.keys(resources.deadLetterQueues)).toEqual(["production-default-dlq"]);
   });
 
   it("refuses a database with no origin and a literal password", () => {

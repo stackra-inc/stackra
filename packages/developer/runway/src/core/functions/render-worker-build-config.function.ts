@@ -6,13 +6,15 @@
  *          with their migrations, the queue producers, the Cron Triggers and the version metadata binding. It is what
  *          `stackra build` bundles with `wrangler deploy --dry-run` and what the `worker` test tier starts Miniflare
  *          from, with no Cloudflare account and no deploy-job environment.
- * Boundary: pure; names only. It holds no Hyperdrive, KV, R2 or Secrets Store block (those need ids from a deploy job):
+ * Boundary: pure; names only. Throws `queueNamePrefixOf`'s `RunwayInvalidError` for a queue name prefix that does not
+ *           render. It holds no Hyperdrive, KV, R2 or Secrets Store block (those need ids from a deploy job):
  *           a local run binds them itself (Miniflare's `hyperdrives`, an in-memory bucket). Never uploaded: the deploy
  *           config is `renderWorkerServiceConfig`'s.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decisions 1, 2 and 11).
  */
 import { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
+import { queueNamePrefixOf } from "#core/functions/queue-name-prefix-of.function";
 import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
 import type { RenderWorkerBuildConfigOptions } from "#core/types/render-worker-build-config-options.type";
 
@@ -20,7 +22,8 @@ import type { RenderWorkerBuildConfigOptions } from "#core/types/render-worker-b
  * The id-free build config of `facts`.
  *
  * @example
- * renderWorkerBuildConfig(facts, { name: "example", compatibilityDate: "2026-10-06", main: "../entry/worker.ts", service });
+ * renderWorkerBuildConfig(facts, { name: "example-staging", compatibilityDate: "2026-10-06", main: "../entry/worker.ts",
+ *   service, environment: "staging" });
  * // { name: "example", main: "../entry/worker.ts", compatibility_date: "2026-10-06", compatibility_flags: ["nodejs_compat"], … }
  */
 export function renderWorkerBuildConfig(
@@ -28,7 +31,15 @@ export function renderWorkerBuildConfig(
   options: RenderWorkerBuildConfigOptions,
 ): Record<string, unknown> {
   const classes = facts.durableObjects.map((row) => row.className);
-  const prefix = options.service.queues.namePrefix;
+  // The same names the deploy renders for this environment (`queueNamePrefixOf`), so a local run matches it.
+  const prefix =
+    facts.queues.length === 0
+      ? ""
+      : queueNamePrefixOf(
+          options.service.queues.namePrefix,
+          options.environment,
+          options.member ?? facts.member,
+        );
   return {
     name: options.name,
     main: options.main,

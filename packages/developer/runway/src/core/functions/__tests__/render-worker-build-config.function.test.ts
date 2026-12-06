@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `renderWorkerBuildConfig`: the id-free build config carries the name, entry, compatibility
- *          date and flags, the Durable Objects with their migrations, the prefixed queue producers, the unique crons and
+ *          date and flags, the Durable Objects with their migrations, the queue producers prefixed for the environment
+ *          (as the deploy names them), the unique crons and
  *          the version metadata binding, and no Hyperdrive, KV, R2 or Secrets Store block.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
@@ -16,13 +17,14 @@ import { FACTS, SERVICE } from "./fixtures/worker-service.fixture";
 describe("renderWorkerBuildConfig", () => {
   it("renders an id-free config a local bundle and Miniflare can start from", () => {
     const config = renderWorkerBuildConfig(FACTS, {
-      name: "example",
+      name: "example-staging",
       compatibilityDate: "2026-10-06",
       main: "../entry/worker.ts",
       service: SERVICE,
+      environment: "staging",
     });
     expect(config).toEqual({
-      name: "example",
+      name: "example-staging",
       main: "../entry/worker.ts",
       compatibility_date: "2026-10-06",
       compatibility_flags: ["nodejs_compat"],
@@ -38,9 +40,10 @@ describe("renderWorkerBuildConfig", () => {
       ],
       queues: {
         producers: [
-          { binding: "QUEUE_DEFAULT", queue: "default" },
-          { binding: "QUEUE_EVENTS", queue: "events" },
-          { binding: "QUEUE_BILLING_EVENTS", queue: "billing-events" },
+          // The names the staging deploy binds (`{environment}-` by default), so a local run matches it.
+          { binding: "QUEUE_DEFAULT", queue: "staging-default" },
+          { binding: "QUEUE_EVENTS", queue: "staging-events" },
+          { binding: "QUEUE_BILLING_EVENTS", queue: "staging-billing-events" },
         ],
       },
       triggers: { crons: ["* * * * *"] },

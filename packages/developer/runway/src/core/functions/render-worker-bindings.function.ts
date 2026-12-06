@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: `renderWorkerBindings`, the wrangler binding blocks of a generated Workers service for one environment: from
  *          gen's `WorkerBuildFacts` and the member's `WorkerServiceSettings`, with each id read from the job environment
- *          by the env var the settings name. Queues get their `namePrefix`, consumer limits (all, then per queue) and
- *          dead letter queue; Durable Objects get one `new_sqlite_classes` migration tag per class, named by the class
+ *          by the env var the settings name. Queues get their `namePrefix` rendered for the environment
+ *          (`queueNamePrefixOf`: `{environment}-` by default, so staging and production never share a queue or its
+ *          one consumer), consumer limits (all, then per queue) and dead letter queue; Durable Objects get one `new_sqlite_classes` migration tag per class, named by the class
  *          so the tags are stable and a deploy can compare them with the live ones (ordered from `live` by
  *          `durableObjectMigrationsOf`); crons and the version metadata binding come from the facts; the Secrets Store
  *          block only for the secrets the settings move there; `placement` from the settings.
@@ -17,6 +18,7 @@
  */
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { durableObjectMigrationsOf } from "#core/functions/durable-object-migrations-of.function";
+import { queueNamePrefixOf } from "#core/functions/queue-name-prefix-of.function";
 import type { RenderWorkerBindingsOptions } from "#core/types/render-worker-bindings-options.type";
 import type { RunwayIssue } from "#core/types/runway-issue.type";
 import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
@@ -38,12 +40,12 @@ const QUEUE_NAME_MAX = 63;
  * @param facts - gen's facts of the service, already checked with `WORKER_BUILD_FACTS_SCHEMA`.
  * @param settings - the member's parsed `service` block.
  * @param env - the deploy job's environment, where each id is read by the env var `settings` names.
- * @param options - the live Durable Object state and the member key.
+ * @param options - the live Durable Object state, the member key and the environment the queue names are for.
  * @throws RunwayInvalidError naming every unset or malformed id's env var, a missing setting, a queue name over 63
- *         characters, a `perQueue` or Secrets Store entry naming nothing the service has, or a live Durable Object
- *         class the build dropped.
+ *         characters, a queue name prefix that needs an environment none was given for, a `perQueue` or Secrets
+ *         Store entry naming nothing the service has, or a live Durable Object class the build dropped.
  * @example
- * const blocks = renderWorkerBindings(facts, settings, process.env);
+ * const blocks = renderWorkerBindings(facts, settings, process.env, { environment: "staging" });
  * blocks.hyperdrive; // [{ binding: "HYPERDRIVE", id: "<id from env>" }]
  */
 export function renderWorkerBindings(
@@ -84,7 +86,16 @@ export function renderWorkerBindings(
   }
 
   // Queues: every queue gets a producer; a consumed one gets its consumer with limits and a dead letter queue.
-  const { namePrefix, deadLetterSuffix, consumer, perQueue } = settings.queues;
+  const { deadLetterSuffix, consumer, perQueue } = settings.queues;
+  // The prefix only matters when the service has queues; one that cannot render is reported with the rest.
+  let namePrefix = "";
+  if (facts.queues.length > 0)
+    try {
+      namePrefix = queueNamePrefixOf(settings.queues.namePrefix, options.environment, member);
+    } catch (error) {
+      if (!(error instanceof RunwayInvalidError)) throw error;
+      issues.push(...error.issues);
+    }
   const known = new Set(facts.queues.map((queue) => queue.name));
   for (const name of Object.keys(perQueue))
     if (!known.has(name))

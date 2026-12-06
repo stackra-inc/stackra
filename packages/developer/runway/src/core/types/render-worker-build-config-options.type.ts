@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: `RenderWorkerBuildConfigOptions`, the options of `renderWorkerBuildConfig`: the Worker's name, its
- *          compatibility date and extra flags, `main` relative to the config's folder and the member's `service` block.
+ *          compatibility date and extra flags, `main` relative to the config's folder, the member's `service` block and
+ *          the environment its queue names are rendered for.
  * Boundary: a type only.
  * Runtime: isomorphic
  * Governing contract: ADR 0542 (decisions 1 and 11).
@@ -24,4 +25,10 @@ export interface RenderWorkerBuildConfigOptions {
 
   /** The member's `service` block, for the queue name prefix. */
   readonly service: WorkerServiceSettings;
+
+  /** The environment the build is exported for (`staging`): the queue names are rendered for it. */
+  readonly environment: string;
+
+  /** The runway member key, for the refusals' paths (default: the facts' member). */
+  readonly member?: string | undefined;
 }

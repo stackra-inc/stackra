@@ -113,6 +113,7 @@ describe("@stackra/runway", () => {
       "previewSeedStep",
       "productOf",
       "promote",
+      "queueNamePrefixOf",
       "regionsOf",
       "renderResolvedRunway",
       "renderWorkerBindings",
