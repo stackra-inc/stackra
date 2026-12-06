@@ -11,6 +11,10 @@ Governing contract: ADR 0291; ADR 0174.
 
 Each file listed here keeps a header naming its upstream source. The licence texts follow each entry.
 
+A published package that carries ported code ships its own entries in a `THIRD_PARTY_NOTICES.md` beside its
+`package.json`, listed in its `files` field, because npm packs nothing from outside the package folder. Today that is
+`@stackra/ui` (`packages/design-system/ui/THIRD_PARTY_NOTICES.md`).
+
 ## shadcn/ui
 
 - Source: https://github.com/shadcn-ui/ui, commit `96da9cc7f1aa10580a3741664e2a77c721206c00`
