@@ -13,7 +13,7 @@
 #           or on the testbed. Summaries and step logs go to the step summary and an artifact.
 # Owner: release-operations
 # Governing contract: ADR 0500 (decision 3: `stackra consumer-gate`); ADR 0166 (CI policy); ADR 0019 (supply chain);
-#                     ADR 0027 (mise); ADR 0525 (sops scopes); spec `.agents/specs/sta-1813-product-gate`; STA-2705.
+#                     ADR 0027 (mise); ADR 0525 (sops scopes); STA-1813 (spec folder retired 2026-12-04); STA-2705.
 name: Consumer gate
 
 on:
