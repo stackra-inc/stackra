@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver and the prune job;
+ * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver, the Postgres tenant directory and members drivers with their models and services (ADR 0538) and the prune job;
  *          no setting name and no tenant storage.
  * Boundary: test only.
  * Runtime: node (vitest)
@@ -27,19 +27,27 @@ describe("@stackra/tenancy/node", () => {
       "CustomHostnamePermissions",
       "DnsTxtRecordLine",
       "EphemeralKeyProviderDriver",
+      "Invitation",
+      "InvitationService",
       "KmsKeyProviderDriver",
+      "Membership",
+      "MembershipService",
       "PollCustomHostnameInput",
       "PollCustomHostnameOutput",
       "PollCustomHostnameQuery",
       "PostgresApprovalBindingStoreDriver",
       "PostgresTenantDataKeyStoreDriver",
+      "PostgresTenantDirectoryDriver",
+      "PostgresTenantMembersDriver",
       "PruneApprovalBindingsAction",
       "TENANCY_ENTITIES",
+      "Tenant",
       "TenantCreateCommand",
       "TenantDataKey",
       "TenantDataKeyService",
       "TenantIsolationService",
       "TenantListCommand",
+      "TenantRegistryService",
     ]);
     expect(node.BelongsToTenant).toBe(BelongsToTenant);
     expect(node.BelongsToTenantMacro).toBe(BelongsToTenantMacro);
