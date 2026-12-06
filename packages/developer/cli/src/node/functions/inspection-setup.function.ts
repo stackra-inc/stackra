@@ -65,9 +65,10 @@ export async function inspectionSetup(
   // The delivered, pinned engine (or the STACKRA_ENGINE_BINARY override), never one on PATH; an empty engine cache
   // is refused by engineRun with `stackra engine fetch`, the command that fills it.
   const engine = engineRun(["db", "conn-uri", database], cwd, { env });
+  // ToolRun.env is optional and ConsoleRunOptions is exact (exactOptionalPropertyTypes): pass env only when set.
   const { code, output } = await io.process.run(engine.command, engine.args, {
     cwd,
-    env: engine.env,
+    ...(engine.env === undefined ? {} : { env: engine.env }),
     check: false,
   });
   const url = output
