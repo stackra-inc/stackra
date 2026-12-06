@@ -369,6 +369,12 @@
         // The optional peer @stackra/testing's `./e2e` entry imports for `axe()`; the accessibility suite never names
         // it, but without it `axe()` cannot load (STA-3392).
         "@axe-core/playwright",
+        // The task guides' tests run on PGlite through `@stackra/database/testing` (`connectGuideDatabase`), which loads
+        // these three by name with `requireTestPeer("…")`, a string knip does not trace. An app declares them itself
+        // (the helper falls back to the app's own node_modules), so the guides' member does too (STA-2843).
+        "@electric-sql/pglite",
+        "@electric-sql/pglite-pgvector",
+        "@mikro-orm/pglite",
       ],
     },
   },
