@@ -226,6 +226,7 @@ describe("@stackra/database", () => {
       "ValidateOnFlushSubscriber",
       "ancestorOf",
       "areaCovers",
+      "assertDirectConnection",
       "compileMigration",
       "connectHoldRegistry",
       "connectNativeWriteWatcher",

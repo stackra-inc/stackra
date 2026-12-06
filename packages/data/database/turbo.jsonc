@@ -4,5 +4,5 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
-  "tags": ["tier:lib", "category:data", "runtime:node"],
+  "tags": ["tier:lib", "category:data", "runtime:node", "runtime:worker"],
 }
