@@ -1,7 +1,8 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `renderWranglerConfig`: settings are added to the code facts in wrangler's keys, only a set
- *          setting is written, and an operational key already in the member's config is refused.
+ *          setting is written, placement, Logpush and Tail Workers render in wrangler's keys (ADR 0542), and an
+ *          operational key already in the member's config is refused.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0519 (decisions 1 and 3); STA-1989.
@@ -63,5 +64,26 @@ describe("renderWranglerConfig", () => {
     expect(() => renderWranglerConfig({ workers_dev: true }, { workersDev: false })).toThrow(
       RunwayInvalidError,
     );
+  });
+
+  it("renders placement, Logpush and Tail Workers, and refuses a placement the code facts hold", () => {
+    expect(
+      renderWranglerConfig(
+        { name: "api" },
+        {
+          placement: { region: "aws:eu-central-1" },
+          logpush: true,
+          tailConsumers: [{ service: "acme-tail" }],
+        },
+      ),
+    ).toEqual({
+      name: "api",
+      placement: { region: "aws:eu-central-1" },
+      logpush: true,
+      tail_consumers: [{ service: "acme-tail" }],
+    });
+    expect(() =>
+      renderWranglerConfig({ placement: { mode: "smart" } }, { placement: { mode: "smart" } }),
+    ).toThrow(RunwayInvalidError);
   });
 });
