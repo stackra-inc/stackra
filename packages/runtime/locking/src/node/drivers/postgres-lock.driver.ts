@@ -12,9 +12,15 @@
  *           lease's row write is appended to the WAL after every earlier holder of its keys read its own position, so
  *           the position read after it is larger, and the WAL never moves back, so a rolled-back lease's token is never
  *           given again. As with a sequence, a crash can lose the unflushed tail of an uncommitted lease's WAL.
+ *           Worker-safe (`runtimes: ["node", "worker"]`, ADR 0542): it reaches Postgres only through the `Database`
+ *           port and holds no session state. The lock is `pg_try_advisory_xact_lock` (transaction-scoped, never the
+ *           session `pg_advisory_lock`), the token row and the WAL read run in the same transaction, and nothing is
+ *           `SET` on the session, so a transaction-pooled connection (Hyperdrive) behaves as a direct one: the
+ *           connection is pinned for the transaction, and every lock ends with it.
  * Runtime: node
  * Governing contract: ADR 0149 (decisions 1 to 3); ADR 0103 (decisions 1 and 2); ADR 0160 (raw SQL is parameterised);
- *                     ADR 0136 (decision 2: one transaction per action); ADR 0294 (decision 16).
+ *                     ADR 0136 (decision 2: one transaction per action); ADR 0294 (decision 16); ADR 0542 (worker-safe
+ *                     node drivers).
  */
 import { Driver } from "@stackra/container";
 import type { Duration } from "@stackra/contracts";
@@ -29,7 +35,7 @@ import type { LockLease } from "#contracts/index";
  * @example
  * await database.transaction(() => locks.with(keys, Duration.seconds(5), () => stock.reserve(lines)));
  */
-export class PostgresLockDriver extends Driver(LockDriver) {
+export class PostgresLockDriver extends Driver(LockDriver, { runtimes: ["node", "worker"] }) {
   /** The connected database. */
   private readonly database: Database;
 
