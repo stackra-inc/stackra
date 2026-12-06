@@ -8,10 +8,12 @@ Postgres through Hyperdrive and the R2 disk for the Cloudflare Workers target (A
 - `@stackra/database/worker`: `HyperdriveDatabaseDriver` (`database.driver: hyperdrive`) connects once per isolate with
   no socket and opens each invocation's own connections from the Hyperdrive binding (`hyperdriveInvocation`), at most
   `database.hyperdrive.connections` (new, default 4). Scope settings and the configured timeouts are set inside each
-  transaction with `set_config(..., true)`, so nothing reaches the next transaction on a pooled connection.
+  transaction with `set_config(..., true)`, so nothing reaches the next transaction on a pooled connection. A
+  `waitUntil` task wrapped in `hyperdriveInvocation` keeps the invocation's connections open until it ends.
 - `assertDirectConnection` now guards `openMigrationSession`, `openSeedSession` and `migrate`: a Hyperdrive host
   (`database.hyperdrive.pooledHosts`) or a pooler option in the connection string is refused before anything connects.
-  A direct URL works as before.
+  `DatabaseRunner` takes the configured pooled hosts and passes them to `migrate`, `rollback`, `status` and the seed
+  sessions. A direct URL works as before.
 - The idempotency and rate-limit stores, health indicator, query budget, replica reads, unit of work, query observer,
   primary connection resolver and hold registry drivers are marked as also running on the Workers target.
 - `runDatabaseConformance` and `databaseConformanceSql` (`./testing`) run the shared `Database` suite.

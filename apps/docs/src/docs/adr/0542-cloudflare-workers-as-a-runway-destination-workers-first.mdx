@@ -63,7 +63,9 @@ cloudflare-workers` in an environment of `runway.yaml` sends the service there; 
    by the same connection gate as the engine. The configured timeouts are set with `set_config(..., true)` when each
    top-level transaction starts (including the ORM's flush transaction); a statement outside any transaction runs with
    the database role's own defaults. The `r2` disk reads its presigning token from the secret store under the names in
-   `filesystem.r2.credentials`, never from config values.
+   `filesystem.r2.credentials`, never from config values. Hyperdrive's query cache is keyed by query text and
+   parameters, while row-level security reads `app.scope_id`, so a Hyperdrive configuration a Stackra service binds is
+   always created with caching disabled; otherwise one tenant's cached rows could answer another tenant's query.
 4. **Every Cloudflare primitive sits behind an existing port, selected by config:**
 
    | Port (package)              | Driver name                              | Config key            | Binding config (default)                                                           |

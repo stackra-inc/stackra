@@ -944,8 +944,10 @@ How it runs:
 - **One set of connections per invocation.** The entry runs every fetch, queue and scheduled invocation, and every
   `waitUntil` task that queries, inside `hyperdriveInvocation`. It opens at most `database.hyperdrive.connections`
   connections (default 4; Workers allow six per invocation, fetches included) from the binding's connection string, and
-  closes them when the work ends. Concurrent invocations in one isolate never share a connection. A query outside an
-  invocation fails with an error that says so.
+  closes them when the work ends. A `waitUntil` task wrapped as `ctx.waitUntil(hyperdriveInvocation(task))` while the
+  work runs keeps those connections open until the task ends, after the answer is sent. Concurrent invocations in one
+  isolate never share a connection. A query outside an invocation, or one left running after its invocation closed its
+  connections, fails with an error that says so.
 - **Isolation is transaction-local.** `withScope` sets `app.scope_id`, `app.scope_path` and `app.scope_paths` with
   `set_config(..., true)`, exactly as `postgres` does. `database.timeouts` (statement, lock, idle in transaction) are
   set with `set_config(..., true)` when each top-level transaction starts. A caller's own `timeout` or `lockTimeout` is
@@ -953,6 +955,11 @@ How it runs:
   into another tenant's transaction, and an unscoped read sees no row. A statement outside any transaction (autocommit)
   runs with the database role's own defaults, so give the runtime role its timeouts with
   `alter role ... set statement_timeout = ...`.
+- **Query caching must be off.** Hyperdrive caches read-only query results by the query's text and parameters, and
+  row-level security decides the rows from `app.scope_id`, which is not part of that text. With caching on, one
+  tenant's cached rows could answer another tenant's identical query. Every Hyperdrive configuration a Stackra
+  service binds is created with caching disabled (`wrangler hyperdrive create ... --caching-disabled`, which Runway
+  does when it provisions it).
 - **No session state.** There is no session advisory lock, no `LISTEN` and no SQL `PREPARE` on this path. The `requiresNew`
   stores (idempotency, rate limits, the access log) open their own connection inside the invocation, admitted by the same
   connection gate as `postgres`.
