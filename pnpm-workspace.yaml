@@ -32,8 +32,9 @@ catalog:
   "@types/node": 26.6.4
   # Starts a child process the same way on every system (@stackra/cli runProcess, @stackra/console's process
   # runner): on Windows it resolves a `.cmd` shim (pnpm.cmd, node_modules/.bin/*.cmd) and escapes each argument for
-  # cmd.exe; elsewhere it is child_process.spawn. MIT. Bump the pair together (STA-2899).
-  cross-spawn: 7.0.6
+  # cmd.exe; elsewhere it is child_process.spawn. MIT. Bump the pair together (STA-2899). 7.1.1 or later: 7.0.x has
+  # GHSA-w3gc-668g-rf8f (Windows command injection), the case this pin exists for; see the override below.
+  cross-spawn: 7.1.1
   "@types/cross-spawn": 6.0.6
   # YAML reader for repo-owned config (.agents/models.yaml, .mcp.yaml) read by tools/scripts.
   yaml: 2.9.1
