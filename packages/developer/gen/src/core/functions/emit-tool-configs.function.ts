@@ -115,7 +115,7 @@ export function emitToolConfigs(
         `the unit tests of ${ir.package}: the decorators preset and the shared coverage gate, the unit tier only, ` +
         "with the generated setup.",
       boundary:
-        "`<subject>.test.ts(x)` in `__tests__/`; the infixed tiers (`.int`, `.contract`, `.e2e`, `.load`) run under " +
+        "`<subject>.test.ts(x)` in `__tests__/`; the infixed tiers (`.int`, `.contract`, `.worker`, `.e2e`, `.load`) run under " +
         "their own tasks. Run from anywhere: the root is the member.",
       runtime: "node",
     }),
@@ -138,7 +138,8 @@ export function emitToolConfigs(
       : '      include: ["src/**/__tests__/**/*.test.{ts,tsx}"],',
     // A member fresh from `stackra new` has no source and so no tests; one with source and no tests still fails.
     ...(ir.files.length === 0 ? ["      passWithNoTests: true,"] : []),
-    '      exclude: ["**/*.{int,contract,e2e,load}.test.{ts,tsx}"],',
+    // The worker tier runs on workerd through Miniflare (ADR 0542), never in the unit tier.
+    '      exclude: ["**/*.{int,contract,worker,e2e,load}.test.{ts,tsx}"],',
     '      setupFiles: [".stackra/vitest.setup.ts"],',
     "    },",
     "  }),",
