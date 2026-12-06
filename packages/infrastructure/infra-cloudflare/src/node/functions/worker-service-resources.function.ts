@@ -5,7 +5,8 @@
  *          nothing is listed twice: a Cloudflare Queue per queue the service produces to (with the settings'
  *          `namePrefix` rendered for the environment by Runway's `queueNamePrefixOf`, the names the deploy binds) and a
  *          dead letter queue per queue it consumes (`deadLetterSuffix`), the Hyperdrive
- *          configuration of its database (origin host, port, database and user from runway values, the password read
+ *          configuration of its database (caching always disabled, so a cached read never crosses tenants; origin host,
+ *          port, database and user from runway values, the password read
  *          by `ref:` from the stack config as a Pulumi secret, never a literal), and the names of the Secrets Store
  *          secrets the settings move there, for the owner to fill. Its outputs are what the deploy job's variables
  *          hold: the Hyperdrive id goes into the env var `service.hyperdrive.id` names.
@@ -94,6 +95,9 @@ export function workerServiceResources(args: {
         user: resolveRef(origin.user, `${label}.origin.user`),
         password: pulumi.secret(resolveRef(origin.password, `${label}.origin.password`)),
       },
+      // Always off: Hyperdrive caches read results by query text and parameters, and row-level security filters on
+      // the session's app.scope_id, which is neither; a cached answer could cross tenants (ADR 0542, data lane review).
+      caching: { disabled: true },
     });
   }
 

@@ -99,6 +99,8 @@ describe("workerServiceResources", () => {
         database: "acme",
         user: "stackra_app",
       },
+      // caching off: a cached read keyed by query text could answer another tenant's rows
+      caching: { disabled: true },
     });
     expect(resources.storeSecrets).toEqual({ NOTES_API_KEY: "notes-api-key" });
   });

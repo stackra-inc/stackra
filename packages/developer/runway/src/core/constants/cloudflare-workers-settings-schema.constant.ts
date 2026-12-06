@@ -12,6 +12,7 @@
  *          its kind defaults to `services`, it keeps no hand-written `wrangler.jsonc` (its bindings are rendered from
  *          gen's facts) and, with no `smoke` of its own, its smoke checks are the service probes on its Custom Domains.
  * Boundary: internal; names only. Values (ids, vars, secrets) come from the deploy job's environment, never runway.yaml.
+ *           A var or secret named in `WORKER_RESERVED_VARIABLES` (`STACKRA_WORKER_PLATFORM`) is refused.
  * Runtime: isomorphic
  * Governing contract: ADR 0352 (decision 1), ADR 0284 (Workers members), ADR 0173 (names in git, values never), ADR 0519; STA-1988;
  *                     STA-2786; ADR 0542 (decision 2: a generated service member).
@@ -24,6 +25,7 @@ import { KEY_SCHEMA } from "#core/constants/key-schema.constant";
 import { WORKER_SERVICE_SETTINGS_SCHEMA } from "#core/constants/worker-service-settings-schema.constant";
 import { WORKER_SETTINGS_SCHEMA } from "#core/constants/worker-settings-schema.constant";
 import { SECRET_NAMES_SCHEMA } from "#core/constants/secret-names-schema.constant";
+import { WORKER_RESERVED_VARIABLES } from "#core/constants/worker-reserved-variables.constant";
 import { DeployKind } from "#core/enums/deploy-kind.enum";
 import { WorkerPreset } from "#core/enums/worker-preset.enum";
 import { WorkerVersionProof } from "#core/enums/worker-version-proof.enum";
@@ -41,6 +43,13 @@ const VARIABLE_SCHEMA = z
   .string()
   .regex(/^[A-Z][A-Z0-9_]*$/, "Expected a SCREAMING_SNAKE variable");
 
+/** Whether `names` holds none of the names a deployed Worker may not be given (`WORKER_RESERVED_VARIABLES`). */
+const noReserved = (names: readonly string[]): boolean =>
+  !names.some((name) => WORKER_RESERVED_VARIABLES.includes(name));
+
+/** The refusal of a reserved name, naming the names and why. */
+const RESERVED_MESSAGE = `${WORKER_RESERVED_VARIABLES.join(", ")} is set only by a local tool: a deployed Worker given it would read as a developer machine`;
+
 /** One smoke check: an HTTPS URL that must answer 2xx, with an optional bearer read from a variable. */
 const SMOKE_SCHEMA = z.strictObject({
   url: z.url({ protocol: /^https$/ }),
@@ -55,7 +64,8 @@ const MEMBER_FIELDS_SCHEMA = WORKER_SETTINGS_SCHEMA.extend({
   kind: z.enum(Enum.values(DeployKind) as [DeployKind, ...DeployKind[]]).default(DeployKind.Web),
   ids: z.record(VARIABLE_SCHEMA, z.string().min(8)).default({}),
   d1: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*$/, "Expected a D1 database name")).default([]),
-  vars: SECRET_NAMES_SCHEMA.default([]),
+  // A reserved name (`STACKRA_WORKER_PLATFORM`) is refused: the environment rule must stay fail-closed.
+  vars: SECRET_NAMES_SCHEMA.refine(noReserved, RESERVED_MESSAGE).default([]),
   // A list reads each secret from its own variable; a map names it (`TURBO_CACHE_TOKEN: TURBO_TOKEN`).
   secrets: z
     .union([
@@ -64,6 +74,7 @@ const MEMBER_FIELDS_SCHEMA = WORKER_SETTINGS_SCHEMA.extend({
       ),
       z.record(VARIABLE_SCHEMA, VARIABLE_SCHEMA),
     ])
+    .refine((secrets) => noReserved(Object.keys(secrets)), RESERVED_MESSAGE)
     .default({}),
   smoke: z.array(SMOKE_SCHEMA).default([]),
   // How the smoke proves which version answered; every deploy step asserts it is the version under test.
