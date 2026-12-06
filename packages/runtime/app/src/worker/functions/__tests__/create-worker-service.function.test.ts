@@ -6,12 +6,12 @@
  *          boot per isolate, a failed boot answered 500 `internal` and retried; the Secrets Store refs read before
  *          boot; the environment read fail-closed (a deployed Worker refuses `dev`, a local tool may declare a
  *          developer machine) and settled for `runningEnvironment`; Runway's values of the running environment; the
- *          invocation scopes outermost first, readiness inside them; the buffering telemetry flushed through
- *          `waitUntil` after every invocation; the trace carrier filled by the guards; the upgrade hook after the
- *          guards (a refused guard is the generic 401) and falling through to the routes; `queue` handing a batch to
- *          its handler, retrying it on a throw or an unknown queue; `scheduled` running its handler, dropping an
- *          unknown expression with `noRetry` and rethrowing a handler's throw after reporting it; the correlation id
- *          from `cf-ray`.
+ *          invocation scopes outermost first, readiness inside them; the buffering telemetry (the error reporter and
+ *          the `Logger`) flushed through `waitUntil` after every invocation; the trace carrier filled by the guards;
+ *          the upgrade hook after the guards (a refused guard is the generic 401) and falling through to the routes;
+ *          `queue` handing a batch to its handler, retrying it on a throw or an unknown queue; `scheduled` running its
+ *          handler, dropping an unknown expression with `noRetry` and rethrowing a handler's throw after reporting it;
+ *          the correlation id from `cf-ray`.
  * Boundary: test only; in-memory bindings and a hand-written wiring stand in for gen's Workers wiring.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decisions 1, 2 and 4); ADR 0140; ADR 0296; STA-2844.
@@ -19,7 +19,7 @@
 import { Config } from "@stackra/config";
 import { Driver, Module } from "@stackra/container";
 import type { Container, Wiring } from "@stackra/container";
-import { HealthIndicator, HealthStatus, Tracer } from "@stackra/contracts";
+import { HealthIndicator, HealthStatus, Logger, Tracer } from "@stackra/contracts";
 import type { HealthReport, TraceCarrier } from "@stackra/contracts";
 import { UnauthenticatedError } from "@stackra/errors";
 import { ErrorReporter } from "@stackra/errors/contracts";
@@ -404,6 +404,53 @@ describe("createWorkerService", () => {
     await Promise.all(waited);
     expect(waited).toHaveLength(2);
     expect(flushed).toEqual(["reporter", "reporter"]);
+  });
+
+  it("flushes a buffering Logger after every invocation, so log lines leave with the call", async () => {
+    const flushed: string[] = [];
+    // A logger over a buffering reporter, as the channel logger over the OTLP log reporter is.
+    class BufferingLoggerDriver extends Driver(Logger) {
+      debug(): void {
+        // this test reads the flushes only
+      }
+
+      info(): void {
+        // this test reads the flushes only
+      }
+
+      warn(): void {
+        // this test reads the flushes only
+      }
+
+      error(): void {
+        // this test reads the flushes only
+      }
+
+      flush(): Promise<void> {
+        flushed.push("logger");
+        return Promise.resolve();
+      }
+    }
+    const waited: Promise<unknown>[] = [];
+    const tracked: WorkerExecutionContext = {
+      ...ctx,
+      waitUntil: (promise) => waited.push(promise),
+    };
+    const service = createWorkerService(
+      wiringOf({
+        drivers: [
+          {
+            port: ErrorReporter,
+            candidates: { memory: () => Promise.resolve(RecordingReporterDriver) },
+          },
+          { port: Logger, candidates: { memory: () => Promise.resolve(BufferingLoggerDriver) } },
+        ],
+      }),
+      { routes: ROUTES },
+    );
+    await service.fetch(new Request("https://api.test/notes/n_1"), ENV, tracked);
+    await Promise.all(waited);
+    expect(flushed).toEqual(["logger"]);
   });
 
   it("continues the caller's trace with the carrier the guards fill", async () => {

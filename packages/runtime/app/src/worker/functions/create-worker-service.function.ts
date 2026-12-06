@@ -16,8 +16,9 @@
  *            inside `Tracer.continueTrace` with a carrier the request guards fill (`WORKER_TRACE_CARRIERS`).
  *          - The correlation id of a request: the edge's request id, else the `traceparent`'s trace id, else `cf-ray`,
  *            else a minted `req_` id (`correlationIdOf`); a batch or a firing gets a minted id.
- *          - After every invocation, the buffering telemetry drivers the isolate bound (the `Tracer`, the `Metrics`
- *            and the `ErrorReporter`, each only when it has `flush()`, as the OTLP and Sentry drivers do) are flushed
+ *          - After every invocation, the buffering telemetry drivers the isolate bound (the `Tracer`, the `Metrics`,
+ *            the `Logger` and the `ErrorReporter`, each only when it has `flush()`, as the OTLP and Sentry drivers
+ *            and the channel logger over the OTLP log reporter do) are flushed
  *            through `ctx.waitUntil`, because a Worker's timers and sends stop once its invocation ends: without it the
  *            spans, metrics and reports of a call would wait for a timer that never fires.
  * Boundary: nothing a request or message carries can crash the isolate: `fetch` answers the ADR 0140 envelope
@@ -42,7 +43,7 @@
 import { ENVIRONMENT_VARIABLE, readEnvironment } from "@stackra/config";
 import type { PlatformEnvironment, StackraEnvironment } from "@stackra/config";
 import type { Container, Wiring } from "@stackra/container";
-import { Enum, HealthIndicator, Metrics, mintPublicId, Tracer } from "@stackra/contracts";
+import { Enum, HealthIndicator, Logger, Metrics, mintPublicId, Tracer } from "@stackra/contracts";
 import type { TraceCarrier } from "@stackra/contracts";
 import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
 import type { ErrorReporter } from "@stackra/errors/contracts";
@@ -288,8 +289,10 @@ export function createWorkerService(
       });
       const tracer = container.has(Tracer) ? container.get(Tracer) : undefined;
       const metrics = container.has(Metrics) ? container.get(Metrics) : undefined;
+      // The logger hands its flush on to a buffering `LogReporter` (OTLP logs), so log lines leave with the spans.
+      const logger = container.has(Logger) ? container.get(Logger) : undefined;
       // A Set, so a driver bound under two ports is flushed once.
-      const flushers = [...new Set<unknown>([tracer, metrics, booted.reporter])].filter(
+      const flushers = [...new Set<unknown>([tracer, metrics, logger, booted.reporter])].filter(
         isFlushable,
       );
       ready = { booted, readiness, tracer, flushers };
