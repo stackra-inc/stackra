@@ -4,8 +4,10 @@
  * Purpose: create the Express baseline's starting app in a directory: the setup of the Express docs ("npm init", then
  *   "npm install express") with express pinned exactly, plus the starting app of benchmarks/tasks/starting-app.md.
  * Boundary: the first call installs express once inside a one-off node container (removed when it ends, lowest
- *   priority, 1 CPU, reaches the npm registry) into a cache folder under the home directory; every call then copies the
- *   cache into the target. The install is refused when the installed express is not the version in framework.json.
+ *   priority, 1 CPU, reaches the npm registry) into a cache folder under `$XDG_CACHE_HOME`, else under `~/.cache`;
+ *   every call then copies the cache into the target. npm resolves express and every dependency as of `resolveBefore`
+ *   in framework.json (`npm_config_before`), so the same tree comes back whatever npm has published since. The install
+ *   is refused when framework.json names no `resolveBefore`, or when the installed express is not its `version`.
  * Runtime: node, with docker for the first call
  * Governing contract: benchmarks/tasks/starting-app.md; STA-2709 rule "fair baselines: each framework's own
  *   idiomatic starter, set up by its own docs".
@@ -28,8 +30,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const { version } = JSON.parse(readFileSync(join(here, "framework.json"), "utf8"));
-const cache = join(homedir(), ".cache", "stk-bench", `express-${version}`);
+const { version, resolveBefore } = JSON.parse(readFileSync(join(here, "framework.json"), "utf8"));
+// The cache sits where the box keeps caches (XDG_CACHE_HOME, passed through by run-task), else in ~/.cache.
+const cacheHome = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache");
+const cache = join(cacheHome, "stk-bench", `express-${version}`);
 
 function fail(message) {
   process.stderr.write(`${message}\n`);
@@ -37,6 +41,7 @@ function fail(message) {
 }
 
 function buildTemplate() {
+  if (typeof resolveBefore !== "string") fail("framework.json names no resolveBefore date");
   mkdirSync(dirname(cache), { recursive: true });
   const scratch = mkdtempSync(`${cache}.tmp-`);
   const ran = spawnSync(
@@ -53,6 +58,9 @@ function buildTemplate() {
       `${process.getuid()}:${process.getgid()}`,
       "-e",
       "HOME=/tmp",
+      // npm resolves express and its whole tree as of this date, so the baseline is reproducible.
+      "-e",
+      `npm_config_before=${resolveBefore}`,
       "-v",
       `${scratch}:/work`,
       "-w",
