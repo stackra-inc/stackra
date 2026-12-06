@@ -194,8 +194,8 @@ const toGraphql = (args) => endpointPath(parseApi(args).endpoint).split("/").at(
  * `check-runs` or `check-suites` segment and that writes (a non-GET method, any field or `--input`), and any GraphQL
  * call whose document comes from a file or stdin or names a check or status mutation. Reads stay open, and a field
  * that merely mentions those words is not a write to them. Every agent acts as stackra-bot, so such a write could
- * forge `stackra/verify`; this is a speed bump, not the fence (a raw bot token reaches the API without this command;
- * the fence is the stackra-verify App and the ruleset bound to its integration id).
+ * post a passing `Quality Gate`, the one check the `main` ruleset requires (ADR 0119), without CI running it. This
+ * is a speed bump, not the fence: a raw bot token reaches the API without this command.
  */
 export function writesCheck(args) {
   const [group] = words("gh", args);
@@ -340,7 +340,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   if (tool !== "git" && writesCheck(args)) {
     process.stderr.write(
-      "bot-gh: agents never write commit statuses or check runs; only the stackra-verify App posts results (STA-2761)\n",
+      "bot-gh: agents never write commit statuses or check runs; only CI posts check results (STA-2761)\n",
     );
     process.exit(2);
   }

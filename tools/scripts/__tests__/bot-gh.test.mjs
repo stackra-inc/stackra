@@ -262,11 +262,11 @@ test("STA-2761: no agent writes a commit status, check run or check suite; reads
       "-f",
       "state=success",
       "-f",
-      "context=stackra/verify",
+      "context=Quality Gate",
     ],
     ["api", `repos/figentra/stackra/statuses/${SHA}`, "-f", "state=success"],
     ["api", "--method=POST", "repos/figentra/stackra/check-runs", "--input", "body.json"],
-    ["api", "repos/figentra/stackra/check-runs", "-F", "name=stackra/verify"],
+    ["api", "repos/figentra/stackra/check-runs", "-F", "name=Quality Gate"],
     ["api", "-XPATCH", "repos/figentra/stackra/check-runs/12"],
     ["api", "repos/{owner}/{repo}/check-suites/9/rerequest", "-X", "POST"],
     ["api", `repos/figentra/stackra/statuse%73/${SHA}`, "-fstate=success"],
@@ -281,7 +281,7 @@ test("STA-2761: no agent writes a commit status, check run or check suite; reads
   ];
   for (const args of forged) assert.equal(writesCheck(args), true, args.join(" "));
   const reads = [
-    ["api", `repos/figentra/stackra/commits/${SHA}/check-runs?check_name=stackra%2Fverify`],
+    ["api", `repos/figentra/stackra/commits/${SHA}/check-runs?check_name=Quality%20Gate`],
     ["api", `repos/figentra/stackra/commits/${SHA}/statuses`],
     ["api", "-X", "GET", "repos/figentra/stackra/check-runs/12"],
     ["pr", "checks", "12"],
@@ -290,7 +290,7 @@ test("STA-2761: no agent writes a commit status, check run or check suite; reads
   for (const args of reads) assert.equal(writesCheck(args), false, args.join(" "));
 });
 
-test("STA-2761: the CLI refuses a forged stackra/verify before it mints a token", () => {
+test("STA-2761: the CLI refuses a forged Quality Gate before it mints a token", () => {
   const sha = "0123456789abcdef0123456789abcdef01234567";
   const r = spawnSync(
     process.execPath,
@@ -304,12 +304,12 @@ test("STA-2761: the CLI refuses a forged stackra/verify before it mints a token"
       "-f",
       "state=success",
       "-f",
-      "context=stackra/verify",
+      "context=Quality Gate",
     ],
     { encoding: "utf8", env: { PATH: process.env.PATH } },
   );
   assert.equal(r.status, 2);
-  assert.match(r.stderr, /only the stackra-verify App posts results/);
+  assert.match(r.stderr, /only CI posts check results/);
   assert.doesNotMatch(r.stderr, /missing env/);
 });
 
@@ -320,7 +320,7 @@ test("STA-2761 (L4 review of figentra#73): gh's own flag parsing — bundles, fu
     ["api", ST, "-iF", "state=success"],
     ["api", ST, "-ifstate=success"],
     ["api", "-iXPOST", ST, "-if", "state=success"],
-    ["api", "repos/figentra/stackra/check-runs", "-if", "name=stackra/verify"],
+    ["api", "repos/figentra/stackra/check-runs", "-if", "name=Quality Gate"],
     ["api", "https://api.github.com/graphql", "--input", "q.json"],
     ["api", "https://api.github.com/graphql", "-F", "query=@q.graphql"],
     ["api", `https://api.github.com/repos/figentra/stackra/statuses/${SHA}`, "-f", "state=success"],
@@ -330,7 +330,7 @@ test("STA-2761 (L4 review of figentra#73): gh's own flag parsing — bundles, fu
     ["api", `repos/figentra/stackra/STATUSES/${SHA}`, "-f", "state=success"],
     ["api", `repos/figentra/stackra/stat%2575ses/${SHA}`, "-f", "state=success"],
     ["api", "graphql", "-F", "query=@-"],
-    ["api", "repos/figentra/stackra/check-runs?x=1", "-f", "name=stackra/verify"],
+    ["api", "repos/figentra/stackra/check-runs?x=1", "-f", "name=Quality Gate"],
     ["api", "repos/figentra/stackra/statuses?x=1", "-f", "state=success"],
     ["api", "graphql?x=1", "--input", "q.json"],
     ["api", "graphql?x=1", "-F", "query=@q.graphql"],
