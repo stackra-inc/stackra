@@ -163,6 +163,14 @@
     }
   ],
   "schemas": {
+    "clients.NetworkMode": {
+      "type": "string",
+      "enum": ["online", "always", "offline_first"]
+    },
+    "clients.RefreshMoment": {
+      "type": "string",
+      "enum": ["success", "settled"]
+    },
     "clients.TransportFailure": {
       "type": "string",
       "enum": ["network", "timeout", "response"]
