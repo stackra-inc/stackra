@@ -8,7 +8,8 @@
  *          delivered and this instance's own are skipped; a socket is accepted or closed with the right code; members
  *          close at token expiry and idle; a member joins over an event stream (or gets 401, 426 or 429) and publishes
  *          by its key through `publishFrom`, here or on another instance; the member cap counts other instances'
- *          fresh counts unless `countAcrossInstances` is off.
+ *          fresh counts unless `countAcrossInstances` is off; with a sealing `RealtimeTokenSeal` the token carries the
+ *          grant (without its re-check) and the service keeps nothing for it.
  * Boundary: test only; the local fanout and recording peers stand in for the network; timers are faked.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0346 (decisions 1 and 3 to 6).
@@ -20,6 +21,8 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { RealtimeConfig } from "#config/realtime.config";
+import { RealtimeTokenSeal } from "#contracts/ports/realtime-token-seal.port";
+import type { RealtimeTokenClaims } from "#contracts/types/realtime-token-claims.type";
 import type { FanoutMessage } from "#contracts/types/fanout-message.type";
 import type { RoomFrame } from "#contracts/types/room-frame.type";
 import type { RoomGrant } from "#contracts/types/room-grant.type";
@@ -348,5 +351,45 @@ describe(RealtimeRooms, () => {
     const { rooms: alone } = roomsOf({ countAcrossInstances: false });
     alone.receive({ kind: "room-members", room: "ten_1:pag_1", origin: "another", members: 2 });
     expect(alone.join(alone.issueToken(grant("usr_a")).token, peer())).toBeDefined();
+  });
+});
+
+/** A seal that records the claims it sealed and answers a numbered token. */
+class RecordingSeal extends RealtimeTokenSeal {
+  readonly sealed: RealtimeTokenClaims[] = [];
+
+  seal(claims: RealtimeTokenClaims): string {
+    this.sealed.push(claims);
+    return `sealed-${this.sealed.length}`;
+  }
+
+  open(): undefined {
+    return undefined;
+  }
+}
+
+describe("RealtimeRooms with a sealing token seal", () => {
+  it("seals the grant's session, document and edit right, and keeps nothing in the service", () => {
+    vi.setSystemTime(Date.parse("2026-12-06T10:00:00.000Z"));
+    const seal = new RecordingSeal();
+    const rooms = new RealtimeRooms(
+      buildConfig(RealtimeConfig),
+      new LocalRealtimeFanoutDriver(),
+      seal,
+    );
+    const issued = rooms.issueToken({ ...grant("usr_a", false), recheckEdit: failing });
+    expect(issued.token).toBe("sealed-1");
+    expect(issued.expiresAt).toEqual(new Date("2026-12-06T10:15:00.000Z"));
+    expect(seal.sealed).toEqual([
+      {
+        kind: "room",
+        id: expect.any(String),
+        expiresAt: Date.parse("2026-12-06T10:15:00.000Z"),
+        session: grant("usr_a").session,
+        document: "pag_1",
+        mayEdit: false,
+      },
+    ]);
+    expect(rooms.join(issued.token, peer())).toBeUndefined();
   });
 });
