@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./node` entry of @stackra/tenancy (the `BelongsToTenant` trait and its nullable `BelongsToTenantOrPlatform`, its
- *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the prune job and the `tenant:list` and `tenant:create` commands, STA-1731) until `stackra gen` writes the entry barrels
+ *          `t.belongsToTenant()` macro, `TenantIsolationService` and `CallIsolationDriver`, the `ApprovalBinding` model with its Postgres store driver, the Postgres tenant directory, members, profile, tokens, placement and shares drivers with their models and services (ADR 0541), the prune job and the `tenant:list` and `tenant:create` commands, STA-1731) until `stackra gen` writes the entry barrels
  *          (STA-339).
  * Boundary: names each re-export and declares nothing. Server only: it reaches Postgres through @stackra/database and
  *           the call's tenant through `node:async_hooks`. The setting name and the tenant storage stay internal.
@@ -19,10 +19,30 @@ export { EphemeralKeyProviderDriver } from "#node/drivers/ephemeral-key-provider
 export { KmsKeyProviderDriver } from "#node/drivers/kms-key-provider.driver";
 export { PostgresApprovalBindingStoreDriver } from "#node/drivers/postgres-approval-binding-store.driver";
 export { PostgresTenantDataKeyStoreDriver } from "#node/drivers/postgres-tenant-data-key-store.driver";
+export { PostgresTenantDirectoryDriver } from "#node/drivers/postgres-tenant-directory.driver";
+export { PostgresTenantMembersDriver } from "#node/drivers/postgres-tenant-members.driver";
+export { PostgresTenantPlacementDriver } from "#node/drivers/postgres-tenant-placement.driver";
+export { PostgresTenantProfileDriver } from "#node/drivers/postgres-tenant-profile.driver";
+export { PostgresTenantSharesDriver } from "#node/drivers/postgres-tenant-shares.driver";
+export { PostgresTenantTokensDriver } from "#node/drivers/postgres-tenant-tokens.driver";
 export { TENANCY_ENTITIES } from "#node/entities.gen";
 export { ApprovalBinding } from "#node/models/approval-binding.model";
+export { Invitation } from "#node/models/invitation.model";
+export { IssuedToken } from "#node/models/issued-token.model";
+export { Membership } from "#node/models/membership.model";
+export { PlacedTenant } from "#node/models/placed-tenant.model";
+export { Profile } from "#node/models/profile.model";
+export { ShareParty } from "#node/models/share-party.model";
 export { TenantDataKey } from "#node/models/tenant-data-key.model";
+export { Tenant } from "#node/models/tenant.model";
+export { InvitationService } from "#node/services/invitation.service";
+export { IssuedTokenService } from "#node/services/issued-token.service";
+export { MembershipService } from "#node/services/membership.service";
+export { PlacedTenantService } from "#node/services/placed-tenant.service";
+export { ProfileService } from "#node/services/profile.service";
+export { SharePartyService } from "#node/services/share-party.service";
 export { TenantDataKeyService } from "#node/services/tenant-data-key.service";
 export { TenantIsolationService } from "#node/services/tenant-isolation.service";
+export { TenantRegistryService } from "#node/services/tenant-registry.service";
 export { BelongsToTenantOrPlatform } from "#node/traits/belongs-to-tenant-or-platform.trait";
 export { BelongsToTenant } from "#node/traits/belongs-to-tenant.trait";
