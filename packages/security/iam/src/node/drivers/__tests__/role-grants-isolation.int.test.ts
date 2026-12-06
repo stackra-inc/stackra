@@ -2,12 +2,13 @@
  * Stackra file contract:
  * Purpose: the tenant isolation test of the role grant store (ADR 0541 decisions 6 and 7.3, rule `tenancy` points 7 and
  *          8, skill `security-tenancy-isolation-test`), on real Postgres as the service role, which has no `BYPASSRLS`:
- *          tenant B never lists or reads tenant A's grants; B's grant or revocation at A's node is `not_found` and
- *          leaves A's grant as it was; B's raw update or delete of A's rows touches none; a row written for another
- *          tenant is refused by the policy; a session with no tenant reads no tenant's grant (fail-closed), and an
- *          operator grant written in a platform call is never seen by a tenant; a session granted at one branch lists,
- *          reads, writes and revokes only the grants at or below that branch, by the driver and by the policy; a tenant
- *          call with no granted scope cannot grant; a write is idempotent and renews an expired grant.
+ *          tenant B never lists or reads tenant A's grants; B's grant or revocation at A's node, or at A's node id
+ *          given under B's own path (a client-supplied reference), is `not_found` and leaves A's grant as it was;
+ *          B's raw update or delete of A's rows touches none; a row written for another tenant is refused by the
+ *          policy; a session with no tenant reads no tenant's grant (fail-closed), and an operator grant written in a
+ *          platform call is never seen by a tenant; a session granted at one branch lists, reads, writes and revokes
+ *          only the grants at or below that branch, by the driver and by the policy; a tenant call with no granted
+ *          scope cannot grant; a write is idempotent and renews an expired grant.
  * Boundary: integration tier (`.int`): needs Docker for Testcontainers; the compiled 0001 and 0002 migrations create
  *           the schema and the table. The container's user is a superuser, which row security never restricts, so each
  *           call starts with `set local role` to the role of `tenantIsolationOptions()`, created here with the rights
@@ -158,6 +159,14 @@ describe("role grants isolation on Postgres", { timeout: 60_000 }, () => {
     expect(isRefusal(granted, NotFoundError)).toBe(true);
     const revoked = await refusalOf(within(b, [b], () => store().revoke(ada, "owner", a)));
     expect(isRefusal(revoked, NotFoundError)).toBe(true);
+    // a client-supplied reference that names A's node under B's own path is refused, never stored in either tenant
+    const spoofed = await refusalOf(
+      within(b, [b], () =>
+        store().grant(principal(), { role: "owner", scope: { id: a.id, path: b.path } }),
+      ),
+    );
+    expect(isRefusal(spoofed, NotFoundError)).toBe(true);
+    expect((await within(b, [b], () => store().list({}))).items).toEqual([]);
     expect(await within(a, [a], () => store().held(ada))).toEqual([{ role: "owner", scope: a }]);
   });
 
