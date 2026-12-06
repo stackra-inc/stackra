@@ -19,12 +19,16 @@
  *          migrations (STA-2877): with no lock an own banned migration's refusal names `--adopt-existing-migrations`;
  *          with `adoptExisting` every own migration is locked, the banned one and one a newer rule refuses marked
  *          `grandfathered` and warned, the mark kept by the next run and an edit to it refused by its SHA-256; once a
- *          lock exists, or for a declared package's migration, nothing is adopted.
- * Boundary: test only; writes under the OS temp folder and removes it. No workspace dependency is used.
+ *          lock exists, or for a declared package's migration, nothing is adopted; in a git checkout an own migration
+ *          git holds as uncommitted (new, or edited since HEAD) refuses the adoption (`migration_adopt_uncommitted`)
+ *          and its refusals name no adoption, while the committed history is adopted.
+ * Boundary: test only; writes under the OS temp folder and removes it. No workspace dependency is used. The git cases
+ *           run `git init` in their own host with an inline identity, no signing and no hooks.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0159 as amended by ADR 0305; ADR 0159 decision 3 (STA-2866);
  *                     STA-2160; ADR 0159 amendment of 2026-11-30 (STA-2936); STA-2877.
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -808,5 +812,74 @@ describe("compileMigrations adopting a 0.33 app's applied migrations (STA-2877)"
     const { errors } = await compileMigrations(root, serviceIr(["shop"]));
     expect(errors.map((error) => error.code)).toEqual(["migration_compile_failed"]);
     expect(errors[0]?.fix).not.toContain("--adopt-existing-migrations");
+  });
+});
+
+/**
+ * Makes `root` a git checkout with one commit of everything but `node_modules`: the history a 0.33 app shipped. The
+ * identity is inline, with no signing and no hooks, so a developer's git settings do not change the result.
+ */
+const commitAll = (root: string): void => {
+  writeFileSync(join(root, ".gitignore"), "node_modules/\n");
+  const git = (...args: string[]): void => {
+    execFileSync(
+      "git",
+      [
+        "-C",
+        root,
+        "-c",
+        "user.name=Stackra test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ],
+      { stdio: "ignore" },
+    );
+  };
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-q", "-m", "shipped under 0.33");
+};
+
+describe("compileMigrations adopting only committed migrations (STA-2877)", () => {
+  /** A migration written after the upgrade is not what a 0.33 database applied, so it is never locked grandfathered. */
+  it("refuses to adopt a migration git holds as new, and points no refusal of it at the adoption", async () => {
+    const root = host(ownShop("shops"));
+    commitAll(root);
+    writeFileSync(
+      join(root, "src/modules/shop/database/migrations/0002-backfill-shops.migration.ts"),
+      migration("BackfillShops", 'schema.sql("update shop.shops set note = 1");'),
+    );
+    const adopting = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect([adopting.files, adopting.lock]).toEqual([[], undefined]);
+    expect(adopting.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_adopt_uncommitted", "shop.0002_backfill_shops"],
+    ]);
+
+    const plain = await compileMigrations(root, serviceIr(["shop"]));
+    expect(plain.errors.map((error) => error.code)).toEqual(["migration_banned"]);
+    expect(plain.errors[0]?.fix).not.toContain("--adopt-existing-migrations");
+  });
+
+  it("adopts the committed history in a git checkout, but not once a migration is edited since HEAD", async () => {
+    const root = host(backfillShop(1));
+    commitAll(root);
+    const adopted = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect(adopted.errors).toEqual([]);
+    expect(adopted.lock?.at(-1)).toMatchObject({
+      id: "shop.0001_create_shops",
+      grandfathered: true,
+    });
+
+    for (const [path, content] of Object.entries(backfillShop(2)))
+      writeFileSync(join(root, path), content);
+    const edited = await compileMigrations(root, serviceIr(["shop"]), { adoptExisting: true });
+    expect(edited.errors.map((error) => [error.code, error.subject])).toEqual([
+      ["migration_adopt_uncommitted", "shop.0001_create_shops"],
+    ]);
   });
 });

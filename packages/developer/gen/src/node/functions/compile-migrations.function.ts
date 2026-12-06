@@ -32,9 +32,14 @@
  *          reported as a `migration_banned_adopted` or `migration_rule_frozen` warning. Once a lock exists the option
  *          releases nothing, so a migration added after the lock meets every check, and a grandfathered one that is
  *          edited is refused by its SHA-256 (`migration_locked_changed`) like any locked one. A declared package's
- *          migrations are never adopted: core freezes its own in `RELEASED_BANNED_MIGRATIONS`. Without the option and
- *          with no lock, a `migration_banned` of an own migration, and a `migration_compile_failed` that a frozen
- *          compile would pass, name the option in their fix.
+ *          migrations are never adopted: core freezes its own in `RELEASED_BANNED_MIGRATIONS`. A migration a 0.33
+ *          database applied shipped in a commit, so an own migration git holds as uncommitted (untracked, or changed
+ *          since `HEAD`: `uncommittedFiles`) is never adopted: the run is refused (`migration_adopt_uncommitted`)
+ *          rather than lock a migration written for 0.34 past its checks. Gen cannot see a database, so a committed
+ *          migration no environment applied is still adopted; the `migration_banned_adopted` warning says to commit
+ *          the lock only when a database did. Without the option and with no lock, a `migration_banned` of a
+ *          committed own migration, and a `migration_compile_failed` that a frozen compile would pass, name the
+ *          option in their fix.
  * Boundary: imports the migration and macro files (Node 24 strips their types; `loadSourceModule` strips those of a
  *           package installed from the registry into `.stackra/cache`) and the member's `@stackra/database`, resolved
  *           from the member root so the migration classes and the compiler share one kind registry. Writes nothing
@@ -44,7 +49,9 @@
  *           revokes `UPDATE` on (`append_only_not_revoked`, `checkAppendOnly`), and an own module with migrations whose
  *           key a declared package's migrations need through its package.json dependencies, since that need would
  *           resolve to the own module (`module_key_collision`, STA-2161; a shared key alone stays allowed, the hosting
- *           rule of owner decisions 2026-10-26 round 3). No migration anywhere: no files and no import.
+ *           rule of owner decisions 2026-10-26 round 3). No migration anywhere: no files and no import. Asks git
+ *           which own migrations are uncommitted only for a service with no lock, when it adopts or words a refusal;
+ *           when git cannot say, nothing is held back.
  * Runtime: node
  * Governing contract: ADR 0159 (decisions 1 to 3, as amended 2026-10-23 and 2026-10-24); ADR 0294 (decision 20: a
  *                     Postgres schema per module); ADR 0220 and data-layer gap db5 (the append-only revoke, stackra-256);
@@ -82,6 +89,7 @@ import { dependencyPath } from "#node/functions/dependency-path.function";
 import { loadSourceModule } from "#node/functions/load-source-module.function";
 import { migrationSha256 } from "#node/functions/migration-sha256.function";
 import { readAdoptedMigrations } from "#node/functions/read-adopted-migrations.function";
+import { uncommittedFiles } from "#node/functions/uncommitted-files.function";
 
 /** The part of `@stackra/database` the target calls. */
 interface DatabaseEntry {
@@ -116,8 +124,8 @@ interface CompiledMigrations {
 
 /**
  * What a 0.33 app runs once to lock the migrations it already applied (STA-2877): put at the head of the fix of a
- * refusal of an own migration that the adoption would clear, while the member has no lock. Internal text, not a
- * contract.
+ * refusal of a committed own migration that the adoption would clear, while the member has no lock. Internal text,
+ * not a contract.
  */
 const ADOPT_HINT =
   "if this migration already shipped under Stackra 0.33 and a database applied it, run `stackra gen --adopt-existing-migrations` once (it works only while stackra.manifest.json has no `migrations` section) and commit stackra.manifest.json; if no environment has applied it, ";
@@ -202,8 +210,8 @@ const load = async (path: string): Promise<Record<string, unknown>> =>
  * @param ir - its discovered IR (`packages`: the declared dependencies).
  * @param options - `locked`: the committed migration lock (`migrationLockOf`), in apply order; none on a first run.
  *                  `adoptExisting`: `stackra gen --adopt-existing-migrations`; with no lock, a service's own
- *                  migrations on disk are taken as applied and locked as they compile now (STA-2877); with a lock it
- *                  changes nothing.
+ *                  migrations on disk are taken as applied and locked as they compile now (STA-2877), refused when
+ *                  git holds one as uncommitted; with a lock it changes nothing.
  * @example
  * const { files, errors, lock } = await compileMigrations("services/billing", ir, { locked });
  * files[0]?.path; // ".stackra/migrations/0001_search_0001_create_text_functions.up.sql"
@@ -351,6 +359,34 @@ export async function compileMigrations(
   const grandfathered = new Set(
     locked.filter((entry) => entry.grandfathered === true).map((entry) => entry.id),
   );
+  // The own migrations git holds as uncommitted (new, or edited since HEAD), asked once and only while no lock
+  // exists: none of them can be what a 0.33 database applied, so none is adopted or pointed at the adoption. Empty
+  // when git cannot say (no git, no checkout, no commit yet): then nothing is held back (STA-2877).
+  const ownFiles = found
+    .filter((migration) => migration.owner === "member")
+    .map((migration) => migration.file);
+  let uncommittedOwn: ReadonlySet<string> | undefined;
+  const uncommitted = (): ReadonlySet<string> => {
+    uncommittedOwn ??= new Set(unlockedService ? (uncommittedFiles(root, ownFiles) ?? []) : []);
+    return uncommittedOwn;
+  };
+  // A migration written for 0.34 never reaches the lock grandfathered: the whole adoption is refused, so the
+  // committed history is adopted first and the new migration then meets every check.
+  if (adoptingIds.size > 0 && uncommitted().size > 0)
+    return {
+      files: [],
+      errors: found
+        .filter((migration) => adoptingIds.has(migration.id) && uncommitted().has(migration.file))
+        .map((migration) =>
+          refusal(
+            "migration_adopt_uncommitted",
+            migration.file,
+            migration.id,
+            `${migration.id} is not committed (git holds it as new, or changed since HEAD), so no database can have applied it as Stackra 0.33 shipped it; --adopt-existing-migrations adopts only the migrations a 0.33 release committed`,
+            "restore it to its committed version, or move it aside when it is new, run `stackra gen --adopt-existing-migrations` again and commit stackra.manifest.json; then bring the new migration back: it meets every 0.34 check (ADR 0159), and an applied migration is changed only in a new one",
+          ),
+        ),
+    };
   const blueprint = ir.layout === "service" ? emitBlueprintMacros(ownMacros) : [];
   // No migration left: a lock that still names one is refused, since a database may have applied it. Otherwise an
   // empty classification, so runway can tell "nothing to ship" from "gen has not run" (STA-2866).
@@ -534,7 +570,12 @@ export async function compileMigrations(
       // With no lock, an own migration that compiles frozen breaks only an authoring rule a newer
       // `@stackra/database` added: a 0.33 app adopts it instead of editing an applied migration (STA-2877).
       let adoptable = false;
-      if (!frozen && unlockedService && migration.owner === "member") {
+      if (
+        !frozen &&
+        unlockedService &&
+        migration.owner === "member" &&
+        !uncommitted().has(migration.file)
+      ) {
         try {
           database.compileMigration(classes[0], {
             schema: migration.module,
@@ -587,14 +628,12 @@ export async function compileMigrations(
     new Set([...RELEASED_BANNED_MIGRATIONS, ...lockedIds, ...adoptedIds, ...adoptingIds]),
   );
   if (safetyErrors.length > 0) {
-    // With no lock, the banned statement may be one a 0.33 app already applied: its fix names the adoption first.
-    const ownFiles = new Set(
-      found.filter((migration) => migration.owner === "member").map((migration) => migration.file),
-    );
+    // With no lock, the banned statement may be one a 0.33 app already applied: its fix names the adoption first,
+    // unless git holds the migration as uncommitted, which no 0.33 database can have applied.
     return {
       files: [],
       errors: safetyErrors.map((error) =>
-        unlockedService && ownFiles.has(error.file)
+        unlockedService && ownFiles.includes(error.file) && !uncommitted().has(error.file)
           ? { ...error, fix: `${ADOPT_HINT}${error.fix}` }
           : error,
       ),
@@ -618,7 +657,7 @@ export async function compileMigrations(
           row.file,
           row.id,
           `${row.id} ${banned?.reason ?? "holds a statement ADR 0159 bans"}${banned === undefined ? "" : `: ${banned.sql}`}; --adopt-existing-migrations takes it as already applied, so it is locked grandfathered and stays classed banned`,
-          "commit stackra.manifest.json: from then on the lock freezes this migration by its SHA-256, and every migration added after it meets the ban; make any further change in a new migration",
+          "commit stackra.manifest.json only when a database already applied this migration under Stackra 0.33: from then on the lock freezes it by its SHA-256, and every migration added after it meets the ban. When no environment has applied it, do not commit the lock: restore stackra.manifest.json (`git checkout stackra.manifest.json`), rewrite the migration as ADR 0159 decision 3 asks (a backfill is a queue job, an index on an existing table is built with concurrently() in its own step, a lock or rewrite is replaced by expand and contract) and run `stackra gen`",
         ),
         severity: "warning",
       });
