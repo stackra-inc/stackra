@@ -1,10 +1,12 @@
 /**
  * Stackra file contract:
- * Purpose: `NOT_FOUND_ROUTE_TEMPLATE`, the `app/routes/not-found.tsx` of a generated Fumadocs site: the 404 page,
- *          prerendered at `/404` and moved to `404.html` for the Worker, and rendered by the root error boundary.
- * Boundary: a constant.
+ * Purpose: `NOT_FOUND_ROUTE_TEMPLATE`, the `app/routes/not-found.tsx` of a generated Fumadocs site: the 404 page.
+ *          The page route renders it for `/404` (prerendered, then moved to `404.html` for the Worker) and so at every
+ *          unknown path the client hydrates; the root error boundary renders it for a 404 met while navigating.
+ * Boundary: a constant. A component module, not a route of its own (STA-3395): a `/404` route made the client at an
+ *           unknown path hydrate a different route than the prerendered one.
  * Runtime: isomorphic
- * Governing contract: ADR 0514 (decision 1); STA-2026 (an unknown path answers the site's 404 page).
+ * Governing contract: ADR 0514 (decision 1); STA-2026 (an unknown path answers the site's 404 page); STA-3395.
  */
 
 /** The emitted `app/routes/not-found.tsx`. */

@@ -7,9 +7,13 @@
  *           DocsConfig sets `locales`; a single-language site keeps `ROOT_TEMPLATE`. The language switch's accessible
  *           name starts with the language it shows (`English — choose a language`), so the visible text is part of it
  *           (WCAG 2.5.3, axe `label-content-name-mismatch`); it is set through the Fumadocs translation key of the
- *           switch's `aria-label` (`SWITCH_LABEL_KEY` in the emitted file, @fuma-translate's `text(note)(note)` form).
+ *           switch's `aria-label` (`SWITCH_LABEL_KEY` in the emitted file, @fuma-translate's `text(note)(note)` form),
+ *           and its action is the locale's own `Choose a language(language switcher)` string (`DOCS_LOCALE_UI`).
+ *           The 404 page is in the default locale at every path: one `404.html` serves every unknown path, so the
+ *           shell reads the page route's null path (`useRouteLoaderData`) rather than the URL, and the prerendered and
+ *           hydrated documents agree on `lang`, `dir` and the interface strings (STA-3395).
  * Runtime: isomorphic
- * Governing contract: ADR 0514 (Fumadocs docs sites); brand family/i18n/ar-voice.md §7 (RTL).
+ * Governing contract: ADR 0514 (Fumadocs docs sites); brand family/i18n/ar-voice.md §7 (RTL); STA-3395.
  */
 
 /** The emitted `app/root.tsx` of a multi-language site. */
@@ -26,6 +30,7 @@ import {
   ScrollRestoration,
   useLocation,
   useNavigate,
+  useRouteLoaderData,
 } from "react-router";
 
 import SearchDialog from "./components/search";
@@ -42,13 +47,16 @@ const translations = site.translations as Readonly<Record<string, Readonly<Recor
 // accessibility check reports it again.
 const SWITCH_LABEL_KEY = "Choose a language(language switcher)(aria-label)";
 
+// The key of the switch's popover heading ("Choose a language"); the locale's own string for it is the switch's action.
+const CHOOSE_LANGUAGE_KEY = "Choose a language(language switcher)";
+
 /** The locale's interface strings, with the language switch named by the language it shows, then its action. */
 function interfaceStrings(code: string, label: string): Readonly<Record<string, string>> {
   const strings = translations[code] ?? {};
   // The locale's own "choose a language" (Arabic: "اختر اللغة"), else Fumadocs's English. An em dash joins the two in
   // every language: axe drops it when it compares the visible text with the name, while a script's own comma (Arabic
   // "،") would stay glued to the language and break the match.
-  const action = strings["chooseLanguage"] ?? "choose a language";
+  const action = strings[CHOOSE_LANGUAGE_KEY] ?? "choose a language";
   return { ...strings, [SWITCH_LABEL_KEY]: label + " — " + action };
 }
 
@@ -59,7 +67,11 @@ export function links() {
 export function Layout({ children }: { readonly children: ReactNode }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const locale = localeOf(pathname);
+  // The page route answers a null path for the 404 page (routes/page.tsx). Its one 404.html is prerendered at /404, in
+  // the default locale, and served at every unknown path, /ar/... included: reading the URL there would hydrate an
+  // Arabic shell over English HTML. So the 404 page takes the default locale, wherever it is shown.
+  const page = useRouteLoaderData("routes/page") as { readonly path: string | null } | undefined;
+  const locale = page?.path === null ? localeOf("/") : localeOf(pathname);
   return (
     <html lang={locale.code} dir={locale.dir} suppressHydrationWarning>
       <head>

@@ -9,12 +9,14 @@
  *          moderate findings are attached to the report, not failed, until the baseline is clean (the CI runbook,
  *          "Accessibility check"). A serious or critical finding whose fix is too big for now is listed in BASELINE
  *          (rule, page, reason, issue): it is attached to the report instead of failing, and an entry that no longer
- *          occurs fails its page until it is removed, so the list only shrinks.
+ *          occurs fails its page until it is removed, so the list only shrinks. Arabic pages also show Fumadocs's
+ *          interface in Arabic: the search button's name and the language switch's (STA-3395, where the strings were
+ *          keyed under names Fumadocs no longer reads and the Arabic pages kept English labels).
  * Boundary: the prerendered site under `scripts/serve-site/serve-site.ts`; Chromium only; reads pages, types and signs
  *           in to nothing. A page added to the sample is one line in PAGES.
  * Runtime: node
  * Governing contract: ADR 0183 (decision 2); ADR 0514 (the docs site); ADR 0182 (test tiers); ADR 0022 (test placement,
- *                     the app e2e exception).
+ *                     the app e2e exception); STA-3395 (the 404 page hydrates as itself; Arabic interface strings).
  */
 import type { Page, TestInfo } from "@playwright/test";
 import { axe, expect, test } from "@stackra/testing/e2e";
@@ -61,18 +63,7 @@ interface KnownFinding {
  * request that found it, with the reason and the issue; never for a finding a component or the site's CSS can fix.
  * Each entry must still occur on its page in every scheme: a fixed finding fails until its entry is removed.
  */
-const BASELINE: readonly KnownFinding[] = [
-  {
-    rule: "document-title",
-    path: "/no-such-page",
-    reason:
-      "The 404 page loses its <title> once it hydrates: 404.html is prerendered from the /404 route, the client at an " +
-      "unknown path renders the root ErrorBoundary instead, React reports hydration error #418, and the generic " +
-      "'Something went wrong' fallback (no <title>) replaces the page. The fix belongs in the gen docs-site templates " +
-      "(react-router.config and the root ErrorBoundary), not in this suite.",
-    issue: "STA-3392",
-  },
-];
+const BASELINE: readonly KnownFinding[] = [];
 
 /** Opens `sample` in `scheme`, checks its status, language, direction and heading, then runs axe. */
 async function check(
@@ -142,4 +133,22 @@ test.describe("the 404 page", () => {
       }, testInfo) => {
         await check(page, sample, scheme, testInfo);
       });
+});
+
+test.describe("the Arabic interface", () => {
+  // Fumadocs looks its labels up under keys such as "Open Search(search trigger)(aria-label)"; a string keyed any other
+  // way is never shown, and the Arabic page silently keeps the English label. gen's DOCS_LOCALE_UI holds the strings.
+  for (const sample of PAGES.filter((entry) => entry.lang === "ar"))
+    test(`the search and language switch on ${sample.path} are labelled in Arabic`, async ({
+      page,
+    }) => {
+      await page.goto(sample.path, { waitUntil: "load" });
+      // The search button (Fumadocs's SearchTrigger, `data-search`) is named by its aria-label.
+      await expect(page.locator("[data-search]").first()).toHaveAttribute(
+        "aria-label",
+        "افتح البحث",
+      );
+      // The language switch is named "<language> — <choose a language>" by the site's root.tsx, in the page's language.
+      await expect(page.locator('[aria-label="العربية — اختر اللغة"]').first()).toBeAttached();
+    });
 });
