@@ -813,7 +813,8 @@ That reads the running environment through the one reader (`readEnvironment` of 
   the boot beside the outbox relay's (both skipped by `relay: false`).
 - **Warning.** `client_event_unsubscribed`: the pinned contract of a listener's producer lists this service as a
   subscriber of that event in no environment (or has no `relay` section), so nothing reaches the listener. Gen still
-  writes; the CLI prints it as `warning:`. An event the contract does not publish stays `client_event_unknown`.
+  writes; the CLI prints it as `warning:`. Under `STACKRA_GEN_STRICT=1` it is a refusal instead, and the run writes
+  nothing. An event the contract does not publish stays `client_event_unknown`.
 
 ## HTTP adapter, guards and health (STA-1385)
 
