@@ -41,7 +41,22 @@ export class BrokerOptions extends Schema {
     maxLength: number;
   } = { keyPrefix: "broker:", maxLength: 100_000 };
 
-  /** `memory` delivers in process; `topic` publishes to the generated broker topics; `valkey` to Valkey streams. */
+  /** The `cloudflare_queues` driver's producer bindings (ADR 0542 decision 4). */
+  // reason: a nested driver option a host override replaces whole; the shipped config schema holds its rules
+  @Field(BROKER_CONFIG_SCHEMA.shape.cloudflareQueues)
+  cloudflareQueues: {
+    /** Put in front of a topic's SCREAMING_SNAKE name to name its producer binding (`QUEUE_` + `ORDERS_PAID`). */
+    bindingPrefix: string;
+    /** A topic's producer binding when it is not the prefixed name, by topic. */
+    bindings: Record<string, string>;
+    /** The largest message body sent, in bytes; Cloudflare Queues accepts at most 128 KB. */
+    maxMessageBytes: number;
+  } = { bindingPrefix: "QUEUE_", bindings: {}, maxMessageBytes: 131_072 };
+
+  /**
+   * `memory` delivers in process; `topic` publishes to the generated broker topics; `valkey` to Valkey streams;
+   * `cloudflare_queues` to Cloudflare Queues on the Workers target.
+   */
   driver: DriverName<BrokerPublisher> = "memory";
 }
 
