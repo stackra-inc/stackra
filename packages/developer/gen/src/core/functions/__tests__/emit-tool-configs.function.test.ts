@@ -127,7 +127,9 @@ describe("emitToolConfigs", () => {
     expect(vitest).toContain("  withCoverage({");
     expect(vitest).not.toContain("defineConfig");
     expect(vitest).not.toContain("defineConfig");
-    expect(vitest).toContain('      exclude: ["**/*.{int,contract,e2e,load}.test.{ts,tsx}"],');
+    expect(vitest).toContain(
+      '      exclude: ["**/*.{int,contract,worker,e2e,load}.test.{ts,tsx}"],',
+    );
     expect(vitest).toContain('      setupFiles: [".stackra/vitest.setup.ts"],');
     expect(vitest).toContain("      passWithNoTests: true,");
   });
