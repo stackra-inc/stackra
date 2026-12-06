@@ -8,6 +8,9 @@
  *          databases: the checks of the runtime role in RUNWAY's runtime-role design (tenancy gap J).
  * Boundary: `Driver(HealthIndicator)`, so `/readyz` finds it among the bound `HealthIndicator`s. It probes through
  *           the `Database` port only; the query reads no table. A failure reports the error's name, never its message, and never throws.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
+ *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
+ *           the Workers target binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0294 (decisions 16 and 17), ADR 0184, registry gap R-27; gap analysis devx-ops "Health
  *                     checks" (P0, owner D10); ADR 0347 and the tenancy constitution (FORCE ROW LEVEL SECURITY).
@@ -33,7 +36,9 @@ const ROLE_PROBE = `select
   (select r.rolcreaterole or r.rolcreatedb from pg_roles r where r.rolname = current_user) as "creates"`;
 
 /** Whether the database answers a cheap probe in time. */
-export class DatabaseHealthIndicatorDriver extends Driver(HealthIndicator) {
+export class DatabaseHealthIndicatorDriver extends Driver(HealthIndicator, {
+  runtimes: ["node", "worker"],
+}) {
   /** The dependency this indicator reports on. */
   override readonly name = "database";
 
