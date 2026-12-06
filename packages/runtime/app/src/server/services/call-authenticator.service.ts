@@ -25,6 +25,8 @@
  *           its own error (an outage, not a bad token). The key source is resolved only once a token is well formed,
  *           so a malformed token is refused (401) even where no `JsonWebKeys` driver is bound (STA-2838). No token is
  *           ever logged or put in an error.
+ *           The Workers target builds it per call too (`answerWorkerCall`, ADR 0542): it reads the environment through
+ *           `runningEnvironment`, which answers the value the isolate settled at boot, and Web Crypto only.
  * Runtime: node
  * Governing contract: ADR 0209 (decision 3 and its 2026-11-07 amendment, point 5: one auth handler); ADR 0206
  *                     (decision 8: tokens verified by JWKS; amendment of 2026-11-26: the dev issuer); ADR 0098 (the actor from the credential); ADR 0278 (as
