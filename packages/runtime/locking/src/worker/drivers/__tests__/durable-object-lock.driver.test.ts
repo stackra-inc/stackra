@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `DurableObjectLockDriver`: it is a `LockDriver`, finds its namespace by the configured binding
  *          and refuses to start without one; it passes the shared conformance suite with one shard and with many;
- *          a key set across shards is taken all or none and rolled back when a shard refuses or a request fails;
+ *          a key set across shards is taken all or none and rolled back when a shard refuses or a request fails,
+ *          including a request whose answer was lost after the object granted it;
  *          tokens of a lease across shards are larger than every earlier token of each key; two driver instances
  *          over one namespace (two isolates) never hold a key at once and their tokens only grow; and it runs under
  *          the `Locks` service.
@@ -124,6 +125,41 @@ describe(DurableObjectLockDriver, () => {
     );
     await expect(driver(4).tryAcquire([low], "owner-b", TTL)).resolves.toBeDefined();
   });
+
+  it.each([
+    ["inside one shard", 1, 1],
+    ["across shards, on the second shard", 4, 2],
+  ])(
+    "rolls back a hold whose answer was lost %s, and rejects",
+    async (_where, shards, lostCall) => {
+      const namespace = bind();
+      // A namespace whose stub delivers request `lostCall` to the object and then loses the answer.
+      let calls = 0;
+      worker.bindings = {
+        LOCKS: {
+          idFromName: namespace.idFromName,
+          get: (id: unknown) => {
+            const stub = namespace.get(id);
+            return {
+              fetch: async (request: Request) => {
+                calls += 1;
+                const response = await stub.fetch(request);
+                if (calls === lostCall)
+                  throw new TypeError("Network connection lost after the answer");
+                return response;
+              },
+            };
+          },
+        },
+      };
+      const keys = shards === 1 ? ["lost:a"] : keysInTwoShards(shards);
+      await expect(driver(shards).tryAcquire(keys, "owner-a", TTL)).rejects.toThrow(
+        /Network connection lost after the answer/,
+      );
+      // every key the lost attempt took was given back, so another owner takes the whole set at once
+      await expect(driver(shards).tryAcquire(keys, "owner-b", TTL)).resolves.toBeDefined();
+    },
+  );
 
   it("gives a lease across shards a token larger than every earlier token of each key", async () => {
     bind();

@@ -109,7 +109,8 @@ config:
   A missing binding fails the boot with a `TypeError` naming it.
 - A lease inside one shard is one request. A lease across shards is taken shard by shard in ascending order, each
   provisional, then committed with the largest token: all keys or none, and a refused shard, a lapsed key or a fault
-  rolls back every shard already taken.
+  rolls back every shard already taken. A fault also rolls back the shard it hit, since a lost answer can hide a
+  granted hold; the rollback matches the attempt's own id, so it never frees another attempt's keys.
 - Each shard keeps one fencing counter that only grows, so a key's tokens only grow and a released key leaves nothing
   in storage. Renewal and release match the owner and the token, so a lapsed holder never extends or frees the next
   holder's lock. A lease lapses after its ttl on the object's clock, and the object's alarm sweeps lapsed holds.

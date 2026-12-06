@@ -8,7 +8,9 @@
  *           shard in ascending shard order (so two contenders meet at the same first shard instead of each taking half),
  *           each `acquire` provisional; its token is the largest provisional token, which every shard then `commit`s,
  *           so the token is larger than every earlier lease's on each of its keys. A shard that refuses, a commit that
- *           finds a key lapsed, or a thrown request rolls back (`abort`) every shard already taken: all keys or none.
+ *           finds a key lapsed, or a thrown request rolls back (`abort`) every shard already taken: all keys or none. A
+ *           thrown request also rolls back the shard it was sent to (single-shard leases too), since a lost answer may
+ *           hide a granted hold; `abort` matches the attempt's nonce, so it never touches another attempt's keys.
  *           Renewal and release are by owner and token, so a lapsed holder never extends or frees the next holder's
  *           lock. A lease lapses after its ttl on the object's clock, so a crashed isolate never holds a key forever;
  *           `within` runs its work as it is, since there is no transaction to scope a lease to. A missing binding fails
@@ -79,24 +81,28 @@ export class DurableObjectLockDriver extends Driver(LockDriver) {
     if (groups.length === 0) return undefined;
     const ttlMs = millisecondsOf(ttl);
     const nonce = crypto.randomUUID();
-    const [only] = groups;
-    if (groups.length === 1 && only !== undefined) {
-      const reply = await callLockObject(this.namespace, only.shard, {
-        op: "acquire",
-        keys: [...only.keys],
-        owner,
-        nonce,
-        ttlMs,
-        commit: true,
-      });
-      return reply.ok && reply.token !== undefined
-        ? { keys: [...keys], owner, token: reply.token }
-        : undefined;
-    }
-    const taken: ShardKeys[] = [];
+    // Every shard an acquire was sent to, the one in flight included: a request whose answer is lost may still have
+    // taken its keys, and `abort` matches by nonce, so rolling back a shard that took nothing is harmless.
+    const sent: ShardKeys[] = [];
     try {
+      const [only] = groups;
+      if (groups.length === 1 && only !== undefined) {
+        sent.push(only);
+        const reply = await callLockObject(this.namespace, only.shard, {
+          op: "acquire",
+          keys: [...only.keys],
+          owner,
+          nonce,
+          ttlMs,
+          commit: true,
+        });
+        return reply.ok && reply.token !== undefined
+          ? { keys: [...keys], owner, token: reply.token }
+          : undefined;
+      }
       let token = 0;
       for (const group of groups) {
+        sent.push(group);
         // oxlint-disable-next-line no-await-in-loop -- shards are taken in ascending order, one after the other, so two contenders meet at the first shard
         const reply = await callLockObject(this.namespace, group.shard, {
           op: "acquire",
@@ -107,14 +113,15 @@ export class DurableObjectLockDriver extends Driver(LockDriver) {
           commit: false,
         });
         if (!reply.ok || reply.token === undefined) {
-          await this.abort(taken, owner, nonce);
+          // A refusing shard took nothing, so only the shards before it are given back (all of them on a grant that
+          // came back with no token, which a protocol mismatch could cause).
+          await this.abort(reply.ok ? sent : sent.slice(0, -1), owner, nonce);
           return undefined;
         }
-        taken.push(group);
         token = Math.max(token, reply.token);
       }
       const commits = await Promise.all(
-        taken.map((group) =>
+        groups.map((group) =>
           callLockObject(this.namespace, group.shard, {
             op: "commit",
             keys: [...group.keys],
@@ -126,13 +133,13 @@ export class DurableObjectLockDriver extends Driver(LockDriver) {
       );
       if (commits.some((reply) => !reply.ok)) {
         // A key lapsed between its acquire and the commit (a ttl shorter than the round trips): give back every key.
-        await this.abort(taken, owner, nonce);
+        await this.abort(groups, owner, nonce);
         return undefined;
       }
       return { keys: [...keys], owner, token };
     } catch (error) {
       // The rollback is best effort: a shard it cannot reach lets its keys lapse after the ttl.
-      await this.abort(taken, owner, nonce).catch(() => undefined);
+      await this.abort(sent, owner, nonce).catch(() => undefined);
       throw error;
     }
   }
