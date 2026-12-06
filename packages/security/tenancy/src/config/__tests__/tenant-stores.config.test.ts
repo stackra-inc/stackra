@@ -2,12 +2,12 @@
  * Stackra file contract:
  * Purpose: unit tests of `TenantStoresConfig`, `TenantStoresOptions` and `TENANT_STORES_CONFIG_SCHEMA`: keyed
  *          `tenancy.tenant_stores`, defaults equal to the initializers (`memory` for both stores, `dev`), the driver names
- *          typed and closed, and the boot refusal of a `memory` store outside `dev` and `test` (ADR 0538 decision 5),
+ *          typed and closed, and the boot refusal of a `memory` store outside `dev` and `test` (ADR 0541 decision 5),
  *          judged on the one environment reader's closed list, from the runtime only: a value cannot set the
  *          environment, and a misspelt one fails (STA-2844).
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0538 (decisions 1 and 5); ADR 0294 (decisions 4, 19, 20 and 26); ADR
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decisions 1 and 5); ADR 0294 (decisions 4, 19, 20 and 26); ADR
  *                     0266 (decision 2); ADR 0296 (amendment 2026-11-26); STA-2844.
  */
 import { buildConfig, ConfigInvalidError, configKey, StackraEnvironment } from "@stackra/config";

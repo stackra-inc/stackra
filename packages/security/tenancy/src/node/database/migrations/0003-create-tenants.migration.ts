@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: `tenancy.tenants`, the tenant directory of the `postgres` driver of `TenantDirectory` (ADR 0538 decision 2):
+ * Purpose: `tenancy.tenants`, the tenant directory of the `postgres` driver of `TenantDirectory` (ADR 0541 decision 2):
  *          one row per tenant scope node, under row-level security on `scope_path`, with at most one operations tenant.
  * Boundary: a frozen snapshot of `tenancy.tenant`, never edited once on main: it imports only @stackra/database and
  *           every name is a literal. Every column states its nullability and a comment equal to the model field's
@@ -9,7 +9,7 @@
  *           partial unique index is raw because the blueprint has no partial unique form. No `down()`: gen derives the
  *           dev inverse; production is forward only.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 2); ADR 0159 (as amended: snapshots, comments and nullability); ADR 0327
+ * Governing contract: ADR 0541 (decision 2); ADR 0159 (as amended: snapshots, comments and nullability); ADR 0327
  *                     (decisions 3 and 9); ADR 0231 (index and constraint names); ADR 0160 (approved extensions).
  */
 import { type Blueprint, Extension, Migration, type SchemaBuilder } from "@stackra/database";

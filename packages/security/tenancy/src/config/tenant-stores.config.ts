@@ -9,7 +9,7 @@
  *           environment (gen's `#stackra/runway-config`, applied by `bootApp`). No secret: the stores use the app's own
  *           database connection.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decisions 1 and 5); ADR 0294 (decisions 19 and 20); ADR 0146 as amended; ADR 0266
+ * Governing contract: ADR 0541 (decisions 1 and 5); ADR 0294 (decisions 19 and 20); ADR 0146 as amended; ADR 0266
  *                     (decision 2); ADR 0296 (amendment 2026-11-26); STA-2844.
  */
 import { Config } from "@stackra/config";

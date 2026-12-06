@@ -6,7 +6,7 @@
  * Boundary: test only; the registry is a recording fake, so no database runs. Row security is proven in
  *           `tenant-directory-isolation.int.test.ts`.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0538 (decision 2).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decision 2).
  */
 import type { PublicId } from "@stackra/contracts";
 import { describe, expect, it } from "@stackra/testing";

@@ -9,7 +9,7 @@
  *           deployment must list `TENANT_SCOPE_LEVEL` in `ScopeConfig.levels`. With no parent named, the tenant goes
  *           under the one node the session sees at a level that takes tenants; none or several is refused.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 2); ADR 0327 (decisions 2, 3, 8 and 9); ADR 0105 as amended by ADR 0294.
+ * Governing contract: ADR 0541 (decision 2); ADR 0327 (decisions 2, 3, 8 and 9); ADR 0105 as amended by ADR 0294.
  */
 import type { PublicId, ScopeRef } from "@stackra/contracts";
 import { CrudService } from "@stackra/database";

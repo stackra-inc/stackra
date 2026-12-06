@@ -7,7 +7,7 @@
  *           authorisation is the session's grants and the `tenant:*` commands' audit; the operator is stored on each
  *           tenant it creates. A name is trimmed and must be 1 to 200 characters.
  * Runtime: node
- * Governing contract: ADR 0538 (decision 2); STA-1731 spec FR-001 and FR-018; ADR 0327 (decision 9); ADR 0263.
+ * Governing contract: ADR 0541 (decision 2); STA-1731 spec FR-001 and FR-018; ADR 0327 (decision 9); ADR 0263.
  */
 import { Driver } from "@stackra/container";
 import type { PublicId } from "@stackra/contracts";

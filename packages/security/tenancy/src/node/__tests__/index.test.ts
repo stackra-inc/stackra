@@ -1,6 +1,6 @@
 /**
  * Stackra file contract:
- * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver, the Postgres tenant directory and members drivers with their models and services (ADR 0538) and the prune job;
+ * Purpose: pins the exports of the `./node` entry of @stackra/tenancy: the trait and its nullable form, their macro, the isolation service and driver, the approval binding model with its Postgres store driver, the Postgres tenant directory and members drivers with their models and services (ADR 0541) and the prune job;
  *          no setting name and no tenant storage.
  * Boundary: test only.
  * Runtime: node (vitest)
