@@ -151,7 +151,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -174,7 +175,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -197,7 +199,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -220,7 +223,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:outbox.driver",
@@ -263,7 +267,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -282,7 +287,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     },
@@ -301,7 +307,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       }
     }

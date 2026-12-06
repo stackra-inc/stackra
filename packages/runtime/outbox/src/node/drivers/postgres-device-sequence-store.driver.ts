@@ -6,6 +6,8 @@
  *           the pipeline's unit of work each statement joins its transaction, so a sequence settles with the call's
  *           writes or not at all. The upsert's `where` keeps a lower or equal sequence from moving the row back, so two
  *           racing settles of one device end at the higher one.
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542): it imports nothing Node-only
+ *           and reaches Postgres only through the `Database` port, which Workers binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0338 (decisions 1 and 4: per-device order, the last acknowledged sequence); ADR 0160 (raw
  *                     SQL is parameterised and typed with zod); ADR 0142 (drivers behind ports).
@@ -37,7 +39,10 @@ const ROWS = z.array(
  * @example
  * // generated wiring: { port: DeviceSequenceStore, candidates: { postgres: … } }
  */
-export class PostgresDeviceSequenceStoreDriver extends Driver(DeviceSequenceStore) {
+export class PostgresDeviceSequenceStoreDriver extends Driver(DeviceSequenceStore, {
+  // Worker-safe (ADR 0542 decision 5): no Node-only import; Postgres through the `Database` port only.
+  runtimes: ["node", "worker"],
+}) {
   private readonly database: Database;
 
   /**
