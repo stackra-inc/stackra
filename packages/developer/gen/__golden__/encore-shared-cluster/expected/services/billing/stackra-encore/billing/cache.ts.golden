@@ -16,7 +16,7 @@ import {
 } from "encore.dev/storage/cache";
 
 /** The app's cache cluster, declared once elsewhere in the app and shared by its services: referenced, never re-declared. */
-export const cacheCluster = CacheCluster.named("academorix");
+export const cacheCluster = CacheCluster.named("acme");
 
 /** The cache's entries: each value as JSON text with its expiry. */
 const entries = new StringKeyspace<string>(cacheCluster, { keyPattern: "billing/cache-entries/:key" });

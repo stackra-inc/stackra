@@ -44,7 +44,7 @@ export type EncoreNames = {
   readonly cluster?: EncoreCluster;
   /**
    * Cache keyspace key patterns by subject: `cache.entries` (a `StringKeyspace`) and `cache.sets` (a
-   * `StringSetKeyspace`), each with exactly one `:key` segment (`"academorix/entries/:key"`); and, under any other
+   * `StringSetKeyspace`), each with exactly one `:key` segment (`"acme/entries/:key"`); and, under any other
    * subject, a keyspace the app declares itself (`{ name, cluster, declared: "elsewhere" }`), kept beside the
    * generated cache on the cluster it names and locked, never declared by gen (STA-2949).
    */

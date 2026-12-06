@@ -19,13 +19,13 @@ import { CliUsageError } from "#node/errors/cli-usage.error";
 import { runSmoke } from "#node/product/functions/run-smoke.function";
 
 const RUNWAY = `version: 3
-project: mezzora
+project: bistro
 product:
-  key: mezzora
+  key: bistro
 surfaces:
   console:
     shell: os/console@3
-    host: console.mezzora
+    host: console.bistro
 mobile:
   staff:
     template: os/mobile@3
@@ -84,7 +84,7 @@ describe("stackra smoke", () => {
     const { results, failure } = await smoke({ env: "preview", only: "web" }, [web]);
     expect(failure).toBeUndefined();
     expect(web.checked).toEqual([
-      { target: "web", name: "console", url: "https://console.mezzora.preview.figentra.com/" },
+      { target: "web", name: "console", url: "https://console.bistro.preview.figentra.com/" },
     ]);
     expect(results).toEqual([
       {

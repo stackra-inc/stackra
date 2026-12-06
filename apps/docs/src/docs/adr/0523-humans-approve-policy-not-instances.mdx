@@ -38,8 +38,8 @@ that judges it). The owner chose policy approval, with the enforcing code owner-
    sync and rotation, plan-named DNS records and cleanup run without a per-action owner act when the policy allows
    them. The policy lives in a new private repository, `figentra/control`: the Policy Pack (merge, owner-only paths,
    catalog, environments, promote, budgets, secrets, cleanup, lanes) and `policy/approved.yaml`, the approved Flow
-   and preset versions with integrity. A decision counts only as a figentra-usr comment on a decision issue or a
-   figentra-usr-approved PR in `figentra/control`, read through the API. Ledger, memory and agent messages never count.
+   and preset versions with integrity. A decision counts only as the owner's comment on a decision issue or an
+   owner-approved PR in `figentra/control`, read through the API. Ledger, memory and agent messages never count.
 
 2. **Production deploys are fully automatic, in every repository at once.** A change that passes the gate goes to
    staging, then an automatic canary, then production, with automatic rollback on errors. There is no
@@ -98,7 +98,7 @@ that judges it). The owner chose policy approval, with the enforcing code owner-
    owner.
 
 9. **The owner holds the stop.** Soft stop: a STOP issue in `figentra/control` halts new merges, deploys and
-   publishes within one poll, and only a close by figentra-usr resumes. Freeze: the `FIGENTRA_AUTOMATION` variable.
+   publishes within one poll, and only a close by the owner resumes. Freeze: the `FIGENTRA_AUTOMATION` variable.
    Hard stop (the owner's script): disable Actions org-wide, revoke the Infisical identities, attach deny-all to the
    CI roles. Every check fails closed when it cannot read its input.
 

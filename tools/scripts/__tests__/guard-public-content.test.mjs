@@ -7,8 +7,9 @@
  *          denied words and hosts by hash, personal home folders, a file's path as well as its text,
  *          approval lines checked like any other (STA-2905) and the role-only approval format clean, the allow list
  *          exempt (a path, one line by its hash, a package) and its stale line entries reported, `--files` for the
- *          pre-commit hook, tarballs read file by file (an allowed package skipped), the guard wired into validate,
- *          the pre-commit hook, both release pack steps and the Quality Gate's private policy step.
+ *          pre-commit hook, tarballs read file by file (an allowed package skipped), the real allow list explicit (no
+ *          published source folder exempt, an ADR whole only by its exact path), the guard wired into validate, the
+ *          pre-commit hook, both release pack steps and the Quality Gate's private policy step.
  * Boundary: test-only denied terms ("zorblax", "zeta.cloud") live in in-memory or temporary policies; tarballs and
  *           policies are written to a temp folder (tarballs with the system `tar`); never writes this checkout.
  * Runtime: node
@@ -335,6 +336,23 @@ test("guard-public-content: this repository's policy is valid and every allow en
       allowed.reason.length > 0 && /^STA-\d+$/.test(allowed.issue),
       JSON.stringify(allowed),
     );
+});
+
+test("guard-public-content: the real allow list exempts no published source folder, and only named ADRs whole", () => {
+  // The 2026-12-06 scrub (A7) made the list explicit: no `packages/**` blanket, an ADR whole only by its exact path,
+  // and every other kept mention one line at a time.
+  const { policy, errors } = readPolicy();
+  assert.deepEqual(errors, []);
+  for (const allowed of policy.allow) {
+    if (allowed.path === undefined || allowed.lineSha256 !== undefined) continue;
+    assert.ok(!allowed.path.startsWith("packages/"), JSON.stringify(allowed));
+    if (allowed.path.startsWith("apps/docs/"))
+      assert.match(
+        allowed.path,
+        /^apps\/docs\/src\/docs\/adr\/\d{4}-[a-z0-9-]+\.mdx$/,
+        JSON.stringify(allowed),
+      );
+  }
 });
 
 test("guard-public-content: a tarball is read file by file, long paths included; an allowed package is skipped", () => {

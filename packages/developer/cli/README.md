@@ -105,9 +105,9 @@ rest and is never allow-listed), and the repo-own steps run in the app itself. `
 runs the scaffold on the version packages pull request, on a `consumer-gate` label, on pushes to main and by dispatch.
 
 `stackra testbed` (ADR 0484) replaces the Mac script `ci-box`; it starts `aws`, `ssh`, `rsync` and `gh` without a shell
-and never prints or passes a secret value. Defaults: AWS profile `academorix`, regions eu-west-1, eu-west-2 and
-eu-central-1 in that order (`STACKRA_TESTBED_REGIONS` or `--regions` to change), key
-`~/.ssh/academorix-ci.pem`, user `ubuntu`; override with `STACKRA_TESTBED_AWS_PROFILE`, `STACKRA_TESTBED_REGION`,
+and never prints or passes a secret value. Defaults: AWS profile `figentra`, regions eu-west-1, eu-west-2,
+eu-central-1 and us-east-1 in that order (`STACKRA_TESTBED_REGIONS` or `--regions` to change), key
+`~/.ssh/stackra-testbed.pem`, user `ubuntu`; override with `STACKRA_TESTBED_AWS_PROFILE`, `STACKRA_TESTBED_REGION`,
 `STACKRA_TESTBED_SSH_KEY` or `--profile`, `--region`, `--key`.
 
 - `run "<session> <what>" <dir> "<cmd>"` claims a free slot (heavy for `encore test`, `playwright`, `e2e`, `act `,

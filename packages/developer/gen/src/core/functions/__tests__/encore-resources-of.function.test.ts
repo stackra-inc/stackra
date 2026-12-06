@@ -62,7 +62,7 @@ function keyspaceCollisions(cluster: string): string[][] {
     ...PRODUCER_IR,
     runwayConfig: { production: { cache: { driver: "encore" } } },
     encore: {
-      cluster: { name: "academorix", declared: "elsewhere" },
+      cluster: { name: "acme", declared: "elsewhere" },
       keyspaces: {
         "cache.entries": "pay/entries/:key",
         mirror: { name: "pay/entries/:key", cluster, declared: "elsewhere" },
@@ -221,7 +221,7 @@ describe("encoreResourcesOf", () => {
         production: { cache: { driver: "encore" }, "config.secrets": { store: "encore" } },
       },
       encore: {
-        cluster: { name: "academorix-strict", evictionPolicy: "noeviction" },
+        cluster: { name: "acme-strict", evictionPolicy: "noeviction" },
         keyspaces: { "cache.sets": "pay/sets/:key" },
         secrets: { PAY_EVENTS_SIGNING_KEY: "PayEventsSigningKey" },
       },
@@ -232,7 +232,7 @@ describe("encoreResourcesOf", () => {
         .filter((row) => ["cluster", "keyspace", "secret"].includes(row.kind))
         .map((row) => [row.kind, row.subject, row.name, row.adopted ?? false]),
     ).toEqual([
-      ["cluster", "cache", "academorix-strict", true],
+      ["cluster", "cache", "acme-strict", true],
       ["keyspace", "cache.entries", "pay/cache-entries/:key", false],
       ["keyspace", "cache.sets", "pay/sets/:key", true],
       ["secret", "PAY_EVENTS_SIGNING_KEY", "PayEventsSigningKey", true],
@@ -256,13 +256,13 @@ describe("encoreResourcesOf", () => {
     const shared = resourcesOf({
       ...PRODUCER_IR,
       runwayConfig: encoreCache,
-      encore: { cluster: { name: "academorix", declared: "elsewhere" } },
+      encore: { cluster: { name: "acme", declared: "elsewhere" } },
     });
     expect(shared.errors).toEqual([]);
     expect(shared.section?.resources.find((row) => row.kind === "cluster")).toEqual({
       kind: "cluster",
       subject: "cache",
-      name: "academorix",
+      name: "acme",
       adopted: true,
       declared: "elsewhere",
     });
@@ -276,27 +276,27 @@ describe("encoreResourcesOf", () => {
         runwayConfig: encoreCache,
         encore: { cluster } as unknown as EncoreNames,
       }).errors.map((error) => [error.code, error.subject]);
-    expect(refused({ name: "academorix" })).toEqual([
+    expect(refused({ name: "acme" })).toEqual([
       ["runtime_name_invalid", "encore.cluster.evictionPolicy"],
     ]);
-    expect(refused({ name: "academorix", evictionPolicy: "evict-all" })).toEqual([
+    expect(refused({ name: "acme", evictionPolicy: "evict-all" })).toEqual([
       ["runtime_name_invalid", "encore.cluster.evictionPolicy"],
     ]);
     expect(
       refused({
-        name: "academorix",
+        name: "acme",
         declared: "elsewhere",
         evictionPolicy: "noeviction",
       }),
     ).toEqual([["runtime_name_invalid", "encore.cluster.evictionPolicy"]]);
-    expect(refused({ name: "academorix", declared: "here" })).toEqual([
+    expect(refused({ name: "acme", declared: "here" })).toEqual([
       ["runtime_name_invalid", "encore.cluster.declared"],
     ]);
-    expect(refused("academorix")).toEqual([["runtime_name_invalid", "encore.cluster"]]);
+    expect(refused("acme")).toEqual([["runtime_name_invalid", "encore.cluster"]]);
     const [missing] = resourcesOf({
       ...PRODUCER_IR,
       runwayConfig: encoreCache,
-      encore: { cluster: { name: "academorix" } } as unknown as EncoreNames,
+      encore: { cluster: { name: "acme" } } as unknown as EncoreNames,
     }).errors;
     expect(missing?.message).toContain("would re-declare it as `allkeys-lru`");
     expect(missing?.fix).toContain('declared: "elsewhere"');
@@ -306,7 +306,7 @@ describe("encoreResourcesOf", () => {
     const { section, errors } = resourcesOf({
       ...PRODUCER_IR,
       encore: {
-        cluster: { name: "academorix", evictionPolicy: "allkeys-lru" },
+        cluster: { name: "acme", evictionPolicy: "allkeys-lru" },
         secrets: { PAY_EVENTS_SIGNING_KEY: "PayEventsSigningKey" },
       },
     });
@@ -343,17 +343,17 @@ describe("encoreResourcesOf", () => {
       ...PRODUCER_IR,
       runwayConfig: { production: { cache: { driver: "encore" } } },
       encore: {
-        cluster: { name: "academorix", declared: "elsewhere" },
+        cluster: { name: "acme", declared: "elsewhere" },
         keyspaces: {
           "cache.entries": "pay/entries/:key",
           signup: {
             name: "tenancy/signup/:bucket/:key/:window",
-            cluster: "academorix-strict",
+            cluster: "acme-strict",
             declared: "elsewhere",
           },
           idempotency: {
             name: "pay/idem/:tenant/:op/:key",
-            cluster: "academorix",
+            cluster: "acme",
             declared: "elsewhere",
           },
         },
@@ -369,7 +369,7 @@ describe("encoreResourcesOf", () => {
         name: "pay/idem/:tenant/:op/:key",
         adopted: true,
         declared: "elsewhere",
-        cluster: "academorix",
+        cluster: "acme",
       },
       {
         kind: "keyspace",
@@ -377,14 +377,14 @@ describe("encoreResourcesOf", () => {
         name: "tenancy/signup/:bucket/:key/:window",
         adopted: true,
         declared: "elsewhere",
-        cluster: "academorix-strict",
+        cluster: "acme-strict",
       },
     ]);
     // The cluster stays the one the app declares: referenced, never re-declared or renamed.
     expect(section?.resources.find((row) => row.kind === "cluster")).toEqual({
       kind: "cluster",
       subject: "cache",
-      name: "academorix",
+      name: "acme",
       adopted: true,
       declared: "elsewhere",
     });
@@ -397,7 +397,7 @@ describe("encoreResourcesOf", () => {
         keyspaces: {
           codes: {
             name: "files/upload/:token",
-            cluster: "academorix-strict",
+            cluster: "acme-strict",
             declared: "elsewhere",
           },
         },
@@ -411,13 +411,13 @@ describe("encoreResourcesOf", () => {
         name: "files/upload/:token",
         adopted: true,
         declared: "elsewhere",
-        cluster: "academorix-strict",
+        cluster: "acme-strict",
       },
     ]);
   });
 
   it("refuses an app keyspace on a generated subject, not declared elsewhere, or with a bad pattern or cluster (STA-2949)", () => {
-    const good = { name: "pay/idem/:op/:key", cluster: "academorix", declared: "elsewhere" };
+    const good = { name: "pay/idem/:op/:key", cluster: "acme", declared: "elsewhere" };
     expect(appKeyspaceRefusals({ "cache.sets": good })).toEqual([
       ["runtime_name_invalid", "encore.keyspaces.cache.sets"],
     ]);
@@ -427,7 +427,7 @@ describe("encoreResourcesOf", () => {
     expect(appKeyspaceRefusals({ idem: { ...good, name: "pay/idem" } })).toEqual([
       ["runtime_name_invalid", "encore.keyspaces.idem.name"],
     ]);
-    expect(appKeyspaceRefusals({ idem: { ...good, cluster: "Academorix" } })).toEqual([
+    expect(appKeyspaceRefusals({ idem: { ...good, cluster: "Acme" } })).toEqual([
       ["runtime_name_invalid", "encore.keyspaces.idem.cluster"],
     ]);
     // A string keeps naming only the generated keyspaces: any other subject is still unknown.
@@ -437,10 +437,8 @@ describe("encoreResourcesOf", () => {
   });
 
   it("refuses two keyspaces with one pattern on one cluster, and passes it on two clusters (STA-2949)", () => {
-    expect(keyspaceCollisions("academorix")).toEqual([
-      ["runtime_name_collision", "keyspace mirror"],
-    ]);
-    expect(keyspaceCollisions("academorix-strict")).toEqual([]);
+    expect(keyspaceCollisions("acme")).toEqual([["runtime_name_collision", "keyspace mirror"]]);
+    expect(keyspaceCollisions("acme-strict")).toEqual([]);
   });
 
   it("writes no section for a package or an app", () => {
