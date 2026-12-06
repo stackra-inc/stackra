@@ -9,8 +9,14 @@
  *           that changes the row only for a higher version, so a late or repeated event never rolls a policy back. A
  *           read decodes the stored JSON with `decodePolicySnapshot`, so a corrupt row throws and the call fails
  *           closed. Raw SQL with every value bound (ADR 0160).
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5): it imports no Node module and reaches the table only
+ *           through the `Database` port (Hyperdrive on Workers, whose `requiresNew` transaction takes a second
+ *           connection of the invocation, `database.pool.nesting`), and its tenant setting is transaction-local
+ *           (`set_config(..., true)`), so it holds on a transaction pool. Without it the Workers wiring would keep only
+ *           the `memory` store, and every permissioned call of a service on Workers would be refused (no snapshot).
  * Runtime: node
- * Governing contract: ADR 0208 (decisions 1 to 4); ADR 0239; ADR 0160; ADR 0263; ADR 0407; STA-815.
+ * Governing contract: ADR 0208 (decisions 1 to 4); ADR 0239; ADR 0160; ADR 0263; ADR 0407; STA-815; ADR 0542
+ *                     (decision 5: worker-safe node drivers).
  */
 import { Driver } from "@stackra/container";
 import type { PublicId } from "@stackra/contracts";
@@ -38,7 +44,9 @@ interface Sql {
  * // runway.yaml: the IAM consumer binds { port: PolicySnapshotStore, driver: postgres }
  * await store.write(event.principal, decodePolicySnapshot(event.snapshot), meta.scopeId);
  */
-export class PostgresPolicySnapshotStoreDriver extends Driver(PolicySnapshotStore) {
+export class PostgresPolicySnapshotStoreDriver extends Driver(PolicySnapshotStore, {
+  runtimes: ["node", "worker"],
+}) {
   /** The connected database each call opens its own transaction on. */
   private readonly database: Database;
 

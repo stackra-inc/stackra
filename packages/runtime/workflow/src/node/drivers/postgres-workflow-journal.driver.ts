@@ -11,11 +11,17 @@
  *           same scope by its `scope_id`, and `take` locks the row it removes (`for update skip locked`) so two runners
  *           never take one signal. JSON columns are `jsonb`; scope paths are
  *           `ltree`, read back as text. A run's pinned version is `version` (migration 0002; 1 for older rows); the
- *           automation a run runs is `automation_id` (migration 0007, null for other runs).
+ *           automation a run runs is `automation_id` (migration 0007, null for other runs). It also runs on the Workers
+ *           target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no Node-only module (the
+ *           container, the contracts, zod, this package's core and the `Database` port's type), reaches Postgres only
+ *           through `Database` (the `hyperdrive` driver there), and reads only the transaction-local settings
+ *           `withScope` writes (`current_setting` inside its own transactions), never session state, so a pooled
+ *           Hyperdrive connection serves it; its `./node` barrel reaches `node:async_hooks` only, through
+ *           @stackra/tenancy/node, which workerd provides under `nodejs_compat`.
  * Runtime: node
  * Governing contract: ADR 0102 (decision 1); ADR 0292 (decision 2); ADR 0160 (raw SQL is parameterised and typed with
  *                     zod); ADR 0142 (drivers behind ports); ADR 0327 (decisions 3 and 9: the scope session); ADR 0239
- *                     (2026-11-07 amendment, gaps A and C).
+ *                     (2026-11-07 amendment, gaps A and C); ADR 0542 (decision 5: worker-safe `./node` drivers).
  */
 import { Driver } from "@stackra/container";
 import { Enum } from "@stackra/contracts";
@@ -189,7 +195,9 @@ function signalOf(row: z.infer<typeof SIGNAL>): HeldSignal {
  * @example
  * // generated wiring: { port: WorkflowJournal, selectedBy: "config:workflow.journal", candidates: { postgres: … } }
  */
-export class PostgresWorkflowJournalDriver extends Driver(WorkflowJournal) {
+export class PostgresWorkflowJournalDriver extends Driver(WorkflowJournal, {
+  runtimes: ["node", "worker"],
+}) {
   /** The connected database. */
   private readonly database: Database;
 
