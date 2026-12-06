@@ -37,9 +37,12 @@
  *           than replace the tenant: the relay and the inbox give each unit a transaction of its own. It is the one
  *           place, with `TenantIsolationService` and the database drivers' `withScope`, that writes an `app.*` setting
  *           (ADR 0495 decision 3; `pnpm validate` refuses the rest).
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5): it imports no Node module and reaches Postgres only
+ *           through the `Database` port, so the Workers wiring keeps it and a Worker's calls run in the same isolation.
  * Runtime: node
  * Governing contract: ADR 0495 (decisions 1 to 3 and the note of 2026-11-01); ADR 0239 (decision 1); ADR 0210
- *                     (decisions 3 and 7); ADR 0327 (decisions 8 and 9); `.agents/rules/tenancy.md` (point 1).
+ *                     (decisions 3 and 7); ADR 0327 (decisions 8 and 9); `.agents/rules/tenancy.md` (point 1);
+ *                     ADR 0542 (decision 5: worker-safe node drivers).
  */
 import { CallIsolation } from "@stackra/actions/contracts";
 import { Driver } from "@stackra/container";
@@ -62,7 +65,9 @@ import type { TenantIsolationService } from "#node/services/tenant-isolation.ser
  * const driver = new CallIsolationDriver(database, isolation, tree);
  * await driver.run(actor, scope, () => orders.list(), { readOnly: true });
  */
-export class CallIsolationDriver extends Driver(CallIsolation) {
+export class CallIsolationDriver extends Driver(CallIsolation, {
+  runtimes: ["node", "worker"],
+}) {
   /** The service's database. */
   private readonly database: Database;
 
