@@ -2,11 +2,13 @@
  * Stackra file contract:
  * Purpose: `readComposeContext(root, environment)`, the context every Compose command starts from (loop 1 step 10,
  *          STA-3273). It reads the runways (`readRunways`: the root resolved with Runway's defaults and the hosting
- *          preset), checks that the environment ships its services to `compose`, takes the environment's overrides
+ *          preset), checks that the environment ships its services to `compose` (`composeEnvironmentOf`), takes the
+ *          environment's overrides
  *          (`infra.gateway.port`, `infra.app.replicas`, `infra.postgres.image`, `infra.nsq.image`) over Runway's
  *          defaults, gives the environment its own folder (`.stackra/deploy/compose/<env>/`), collects the
  *          secret names the `services/` members declare, and reads the build folder's facts
- *          (`.stackra/build/app/stackra-build.json`, written by gen's exporter) against `BUILD_FACTS_SCHEMA`.
+ *          (`.stackra/build/app/stackra-build.json`, written by gen's exporter through `stackra runway compose
+ *          export`) against `BUILD_FACTS_SCHEMA`.
  * Boundary: read-only; reads the runway files and the facts file, never a secret value, and reaches no network. It
  *           throws `RunwayUnresolvedError` when the environment is not in the runway or does not ship to `compose`,
  *           or when the build folder has not been exported, and `RunwayInvalidError` when the facts file does not
@@ -23,16 +25,9 @@ import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
 import { COMPOSE_IMAGES } from "#core/constants/compose-images.constant";
 import { RunwayInvalidError } from "#core/errors/runway-invalid.error";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import { composeEnvironmentOf } from "#node/functions/compose-environment-of.function";
 import { readRunways } from "#node/functions/read-runways.function";
 import type { ComposeContext } from "#node/types/compose-context.type";
-
-/** The parts of an environment's `infra` block the Compose target reads. */
-type ComposeInfra = {
-  readonly gateway?: { readonly port?: unknown };
-  readonly postgres?: { readonly image?: unknown };
-  readonly nsq?: { readonly image?: unknown };
-  readonly app?: { readonly replicas?: unknown };
-};
 
 /** `value` when it is a non-empty string, else `fallback`. */
 function stringOr(value: unknown, fallback: string): string {
@@ -51,18 +46,7 @@ function stringOr(value: unknown, fallback: string): string {
  */
 export function readComposeContext(root: string, environment: string): ComposeContext {
   const runways = readRunways(root);
-  const block = runways.root.environments?.[environment] as
-    | { readonly destinations?: Readonly<Record<string, string>>; readonly infra?: ComposeInfra }
-    | undefined;
-  if (block === undefined)
-    throw new RunwayUnresolvedError(
-      `runway.yaml has no environment ${environment}; name one the root runway has (\`stackra runway show --resolved\`)`,
-    );
-  const destination = block.destinations?.["services"];
-  if (destination !== "compose")
-    throw new RunwayUnresolvedError(
-      `${environment} ships its services to ${destination ?? "nowhere"}, not compose; set \`hosting: compose\` or environments.${environment}.destinations.services: compose`,
-    );
+  const block = composeEnvironmentOf(runways, environment);
 
   const infra = block.infra ?? {};
   const port = infra.gateway?.port;
@@ -83,7 +67,7 @@ export function readComposeContext(root: string, environment: string): ComposeCo
   const factsPath = join(buildDir, COMPOSE_DEPLOY.buildFactsFile);
   if (!existsSync(factsPath))
     throw new RunwayUnresolvedError(
-      `${COMPOSE_DEPLOY.buildFolder}/${COMPOSE_DEPLOY.group} has no ${COMPOSE_DEPLOY.buildFactsFile}: export the build folder first (experimental: \`experimentalExportBuildFolder\` of @stackra/gen/node; not a CLI step yet)`,
+      `${COMPOSE_DEPLOY.buildFolder}/${COMPOSE_DEPLOY.group} has no ${COMPOSE_DEPLOY.buildFactsFile}: export the build folder first: \`stackra runway compose export --env ${environment}\``,
     );
   const parsed = BUILD_FACTS_SCHEMA.safeParse(JSON.parse(readFileSync(factsPath, "utf8")));
   if (!parsed.success)

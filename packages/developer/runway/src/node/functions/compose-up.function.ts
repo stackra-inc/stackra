@@ -24,8 +24,9 @@
  * Boundary: runs `docker` through the given runner, in the environment's folder. It reads no secret value: Compose
  *           reads the secrets file itself. Throws `RunwayUnresolvedError` for a missing input or a Postgres major
  *           change, `RunwayComposeFailedError` when the smoke or Compose fails (with the services' last log lines).
- *           This is not ADR 0352's provider port: `runway deploy` and `runway promote` stay untouched and do not
- *           drive Compose yet, and the record is local to the host, not a GitHub deployment.
+ *           ADR 0352's provider port reaches it through `ComposeProviderDriver` (apply and rollback), which passes
+ *           the commit it ships as `sha`; the record then names that commit, so the provider's `current` can read
+ *           it back. The record is local to the host, not a GitHub deployment.
  * Runtime: node
  * Governing contract: the 2026-12-04 loop 1 plan, step 10 and item A3; ADR 0352 (decisions 3 and 7, in part);
  *                     questionnaire X8 (migrations before traffic).
@@ -99,7 +100,8 @@ async function checkPostgresMajor(context: ComposeContext, run: CommandRunner): 
  * Smokes the image, then starts the environment with Compose, and records it.
  *
  * @param context - the Compose context (`readComposeContext`).
- * @param options - the runner, a line logger, how long `--wait` may take, an image to run, and the clock.
+ * @param options - the runner, a line logger, how long `--wait` may take, an image to run, a recorded up to roll back
+ *                  to, the commit the up ships (recorded as `sha`), and the clock.
  * @returns the services Compose reports, one line each (`docker compose ps`).
  * @throws RunwayUnresolvedError when the secrets file or the image is missing, or Postgres would change major.
  * @throws RunwayComposeFailedError when the smoke fails or a service never becomes healthy.
@@ -114,6 +116,8 @@ export async function composeUp(
     readonly waitSeconds?: number;
     readonly image?: string;
     readonly rollback?: string;
+    /** The commit this up ships, when a provider runs it (`ComposeProviderDriver`); recorded in `deploys.jsonl`. */
+    readonly sha?: string;
     readonly now?: () => Date;
   },
 ): Promise<string> {
@@ -213,6 +217,8 @@ export async function composeUp(
     `${JSON.stringify({
       at,
       environment: context.environment,
+      // The commit a provider shipped, so `stackra promote` can read what this environment runs (STA-3273).
+      ...(options.sha === undefined ? {} : { sha: options.sha }),
       image: images?.image,
       // Every member's image, by member key, so a rollback brings back all of them together (R4-H2).
       ...(images?.members === undefined ? {} : { images: images.members }),
