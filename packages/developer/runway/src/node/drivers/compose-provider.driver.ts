@@ -17,7 +17,9 @@
  * Boundary: runs `git` and `docker` through the given runner, on this host only; pushes nothing and reaches no cloud.
  *           Never reads or writes a secret value: the operator writes the environment's secrets file first
  *           (`stackra runway compose secrets`), and `up` refuses without it. A target with a region or a dedicated
- *           deployment is refused: Compose runs one environment on one host. The image's runtime config holds the
+ *           deployment is refused: Compose runs one environment on one host. So is a target of any kind but
+ *           `services` (a `web: compose` destination): apply only builds and runs the `services/` members, so such a
+ *           target would ship the services a second time and none of its own. The image's runtime config holds the
  *           environment's published address, so a promotion builds the commit again for the target environment
  *           (frozen lockfile, pinned engine) instead of moving the other environment's image. Runway never imports
  *           gen (ADR 0352: gen is Runway's build step), so the exporter is passed in; apply refuses without one.
@@ -33,6 +35,7 @@ import { HealthStatus } from "@stackra/contracts";
 import type { HealthReport } from "@stackra/contracts";
 
 import { COMPOSE_DEPLOY } from "#core/constants/compose-deploy.constant";
+import { DeployKind } from "#core/enums/deploy-kind.enum";
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
 import { RunwayProvider } from "#core/ports/runway-provider.port";
 import type { DeployRecord } from "#core/types/deploy-record.type";
@@ -156,7 +159,11 @@ export class ComposeProviderDriver extends Driver(RunwayProvider) {
     return { target: target.id, sha: to.sha, reference: at.toISOString() };
   }
 
-  /** The commit the environment's last good up on this host shipped, or `null` when none names one. */
+  /**
+   * The commit the environment's last good up on this host shipped, or `null` when none names one.
+   *
+   * @throws RunwayUnresolvedError when the last line of `deploys.jsonl` is not JSON (a hand edit or a cut write).
+   */
   override current(target: DeployTarget): Promise<string | null> {
     const path = join(
       this.rootOf(),
@@ -168,8 +175,19 @@ export class ComposeProviderDriver extends Driver(RunwayProvider) {
     const last = readFileSync(path, "utf8")
       .split("\n")
       .findLast((line) => line.trim() !== "");
-    const sha =
-      last === undefined ? undefined : (JSON.parse(last) as { sha?: unknown } | null)?.sha;
+    if (last === undefined) return Promise.resolve(null);
+    let entry: unknown;
+    try {
+      entry = JSON.parse(last);
+    } catch {
+      // A bare SyntaxError would reach `stackra promote` with no file named; say which record to fix.
+      return Promise.reject(
+        new RunwayUnresolvedError(
+          `${path}: the last line is not JSON; fix or remove it, or name the commit to promote`,
+        ),
+      );
+    }
+    const sha = (entry as { sha?: unknown } | null)?.sha;
     return Promise.resolve(typeof sha === "string" && sha !== "" ? sha : null);
   }
 
@@ -197,12 +215,17 @@ export class ComposeProviderDriver extends Driver(RunwayProvider) {
   }
 
   /**
-   * Refuses a target Compose cannot run: one environment runs on one host, so it has no regions or dedicated
-   * deployments.
+   * Refuses a target Compose cannot run: it ships the `services` kind only, and one environment runs on one host, so
+   * it has no regions or dedicated deployments.
    *
    * @throws RunwayUnresolvedError naming the target and the fix.
    */
   private refuseShape(target: DeployTarget): void {
+    // Only the services image is built and run here; any other kind would re-ship the services and none of its own.
+    if (target.kind !== DeployKind.Services)
+      throw new RunwayUnresolvedError(
+        `${target.id}: compose ships only services; set environments.${target.environment}.destinations.${target.kind} to a destination that ships ${target.kind}`,
+      );
     if (target.dedicated !== undefined)
       throw new RunwayUnresolvedError(
         `${target.id}: compose runs one environment on one Docker host and has no dedicated deployments; ship environments.${target.environment}.dedicated.${target.dedicated.key} to another destination`,

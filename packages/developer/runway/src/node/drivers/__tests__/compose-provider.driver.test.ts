@@ -2,11 +2,12 @@
  * Stackra file contract:
  * Purpose: unit tests of `ComposeProviderDriver` (STA-3273, plan A16 and A17): the plan lists the `stackra runway
  *          compose` steps (export, build, up) for the environment; plan, apply and rollback refuse a target with a
- *          region or a dedicated deployment; apply refuses another checkout and a provider with no exporter before
- *          anything is built, stops at an export refusal, and otherwise exports the `services/` members, builds, then
- *          ups with the commit and the record's time, answering a record whose reference is that time; `current` reads
- *          the commit of the last good up (null with no record, or a bare up's record); rollback ups the record's
- *          time again with its commit; verify is down when the environment runs another commit, and otherwise asks
+ *          region or a dedicated deployment, and a target of any kind but `services`; apply refuses another checkout
+ *          and a provider with no exporter before anything is built, stops at an export refusal, and otherwise exports
+ *          the `services/` members, builds, then ups with the commit and the record's time, answering a record whose
+ *          reference is that time; `current` reads the commit of the last good up (null with no record, or a bare up's
+ *          record) and names the record file when its last line is not JSON; rollback ups the record's time again
+ *          with its commit; verify is down when the environment runs another commit, and otherwise asks
  *          the probe owner's published port, over a real HTTP server, for `/healthz` and `/readyz`: up when both
  *          answer as gen's probe routes do, down on a 503 readyz.
  * Boundary: test only; temporary repositories in the Compose proof's shape; `git` is a fake runner, the build and
@@ -132,6 +133,19 @@ describe("ComposeProviderDriver plan and shape", () => {
     ).rejects.toThrow(RunwayUnresolvedError);
     expect(steps).toEqual([]);
   });
+
+  it("refuses a target of any kind but services, so a web: compose never re-ships the services", async () => {
+    const { compose, steps } = driver(repository());
+    const web = { ...PRODUCTION, id: "production/web", kind: "web" } as DeployTarget;
+    expect(() => compose.plan(web, SHA)).toThrow(
+      "production/web: compose ships only services; set environments.production.destinations.web",
+    );
+    await expect(compose.apply(web, SHA)).rejects.toThrow(RunwayUnresolvedError);
+    await expect(
+      compose.rollback(web, { target: web.id, sha: SHA, reference: "x" }),
+    ).rejects.toThrow(RunwayUnresolvedError);
+    expect(steps).toEqual([]);
+  });
 });
 
 describe("ComposeProviderDriver apply", () => {
@@ -191,6 +205,17 @@ describe("ComposeProviderDriver current and rollback", () => {
     expect(await compose.current({ ...PRODUCTION, environment: "staging" })).toBeNull();
     record(root, { at: "2026-12-06T05:30:00.000Z" });
     expect(await compose.current(PRODUCTION)).toBeNull();
+  });
+
+  it("names the record file when its last line is not JSON, instead of a bare SyntaxError", async () => {
+    const root = repository();
+    const { compose } = driver(root);
+    record(root, { at: "2026-12-06T05:00:00.000Z", sha: SHA });
+    appendFileSync(join(root, ".stackra/deploy/compose/production/deploys.jsonl"), "{cut\n");
+    await expect(compose.current(PRODUCTION)).rejects.toThrow(RunwayUnresolvedError);
+    await expect(compose.current(PRODUCTION)).rejects.toThrow(
+      /deploys\.jsonl: the last line is not JSON/,
+    );
   });
 
   it("rolls back by upping the record's time again, with its commit", async () => {
