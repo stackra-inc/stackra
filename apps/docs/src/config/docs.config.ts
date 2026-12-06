@@ -78,6 +78,7 @@ export class StackraDocsConfig extends DocsConfig {
             "guides/catalogs",
             "guides/testing",
             "guides/architecture-map",
+            "guides/workers-runtime",
           ],
         },
         { group: "Build", pages: [{ folder: "build" }] },

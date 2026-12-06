@@ -2,13 +2,16 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./worker` runtime-target entry of @stackra/app: the Cloudflare Worker web `createApp`
  *          and its request types, and the Workers service runtime of ADR 0542 (`createWorkerService`, its route
- *          matcher, call answer, env resolution, defaults and types), until `stackra gen` writes the entry barrels
- *          (STA-339).
+ *          matcher, call answer, env resolution, platform report, defaults, errors and types), until `stackra gen`
+ *          writes the entry barrels (STA-339).
  * Boundary: names each re-export and declares nothing. Imports `.` through `#core/*`; `.` never imports it.
  * Runtime: worker
  * Governing contract: ADR 0295 (decision 8); ADR 0127 2026-10-24 note (runtime-target entries); ADR 0542.
  */
+export { WORKER_PLATFORM } from "#worker/constants/worker-platform.constant";
 export { WORKER_SERVICE_DEFAULTS } from "#worker/constants/worker-service-defaults.constant";
+export { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing.error";
+export { WorkerSecretMissingError } from "#worker/errors/worker-secret-missing.error";
 export { answerWorkerCall } from "#worker/functions/answer-worker-call.function";
 export { createApp } from "#worker/functions/create-app.function";
 export { createWorkerService } from "#worker/functions/create-worker-service.function";

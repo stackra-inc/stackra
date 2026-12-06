@@ -5,8 +5,11 @@
  * Boundary: reads only, in the caller's transaction and scope session, so row-level security shows the nodes of the
  *           session's granted subtrees and nothing else; outside every scope session it sees no node. It adds no
  *           filter of its own (ADR 0327 d9).
+ *           It lists `worker` in `runtimes` (ADR 0542 decision 5): it imports no Node module and reads the tree only
+ *           through the `Database` port (Hyperdrive on Workers), so the Workers wiring keeps it.
  * Runtime: node
- * Governing contract: ADR 0327 (decisions 1, 3 and 9); ADR 0142 (drivers behind a port); ADR 0294 (decision 16).
+ * Governing contract: ADR 0327 (decisions 1, 3 and 9); ADR 0142 (drivers behind a port); ADR 0294 (decision 16);
+ *                     ADR 0542 (decision 5: worker-safe node drivers).
  */
 import { Driver } from "@stackra/container";
 import type { PublicId, ScopeRef } from "@stackra/contracts";
@@ -30,7 +33,9 @@ const entryOf = (node: ScopeNode): ScopeEntry => ({
  * @example
  * await database.withScope(granted, () => tree.descendants(scope));
  */
-export class PostgresScopeTreeDriver extends Driver(ScopeTree) {
+export class PostgresScopeTreeDriver extends Driver(ScopeTree, {
+  runtimes: ["node", "worker"],
+}) {
   /** The node table's service. */
   private readonly nodes: ScopeNodeService;
 

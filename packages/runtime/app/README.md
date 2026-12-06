@@ -367,10 +367,32 @@ only for a class the wiring binds with kind `bridge`.
 ## On Cloudflare Workers (ADR 0542)
 
 `@stackra/app/worker` also holds the Workers service runtime: `createWorkerService(wiring, options)` is the default export
-of the generated `.stackra/entry/worker.ts`. Its `fetch` answers probes, the version route and WebSocket upgrades, then
-serves the generated route table through `answerWorkerCall`, which calls the same `serveGuardedCall` and
-`ActionPipeline` as the engine target, so authentication, scope, tenancy, validation, idempotency and the error
-envelope are the same. Its `queue` and `scheduled` handlers hand each batch and Cron Trigger to the handler gen
-chose. Every invocation runs inside the scopes the selected drivers need (`hyperdriveInvocation`).
+of the generated `.stackra/entry/worker.ts`. Its `fetch` answers the version route (`/-/version`) and the probes
+(`/healthz`, `/readyz`), runs the request guards before a WebSocket upgrade hook, then serves the generated route table
+through `answerWorkerCall`, which calls the same `serveGuardedCall` and `ActionPipeline` as the engine target, so
+authentication, scope, tenancy, validation, idempotency, rate limits and the error envelope are the same (a parity test
+holds the two targets equal). A path no route serves is `404 not_found`, one served under another method only is `405`.
+Every answer carries `x-stackra-version`.
 
-The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `router`.
+Its `queue` and `scheduled` handlers hand each batch and Cron Trigger to the handler gen chose; a batch that fails is
+retried, a firing that fails is reported and rethrown. The container boots once per isolate from the first invocation's
+bindings (`resolveWorkerEnv` reads the Secrets Store refs), and every invocation runs in its own request container
+inside the scopes the selected drivers need (`hyperdriveInvocation`). A failed boot is answered `500 internal` and
+retried by the next invocation.
+
+A deployed Worker never runs as `dev` or `test`: the runtime reports a deployed platform to the environment reader
+(`WORKER_PLATFORM`). Only a local tool sets `STACKRA_WORKER_PLATFORM` to `local` or `test`.
+
+```ts
+// .stackra/entry/worker.ts (written by gen)
+export default createWorkerService(wiring, {
+  routes,
+  queues: { "notes-jobs": consumeJobBatch },
+  crons: { "* * * * *": (controller, container) => dispatchScheduled(controller, container, CRON_PLAN) },
+  scopes: [hyperdriveInvocation],
+  boot,
+  runway: runwayConfig,
+});
+```
+
+See the Workers runtime guide (`apps/docs/src/docs/guides/workers-runtime.mdx`) for the whole path.

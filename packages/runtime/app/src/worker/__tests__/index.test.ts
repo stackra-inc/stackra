@@ -15,7 +15,10 @@ import type { WorkerApp, WorkerRequest } from "#worker/index";
 describe("@stackra/app/worker", () => {
   it("exports exactly its values", () => {
     expect(Object.keys(worker).sort()).toEqual([
+      "WORKER_PLATFORM",
       "WORKER_SERVICE_DEFAULTS",
+      "WorkerHandlerMissingError",
+      "WorkerSecretMissingError",
       "answerWorkerCall",
       "createApp",
       "createWorkerService",

@@ -1,37 +1,405 @@
 /**
  * Stackra file contract:
  * Purpose: `createWorkerService`, the Workers target of a Stackra service (ADR 0542): returns the `WorkerService` whose
- *          `fetch` answers probes, the version route and WebSocket upgrades and serves the route table through
- *          `answerWorkerCall`; whose `queue` hands each batch to the handler of its queue; and whose `scheduled` hands
- *          each Cron Trigger firing to the handler of its cron expression.
- * Boundary: every handler boots the container from the generated wiring once per isolate (from the first invocation's
- *           bindings, after reading the Secrets Store refs), retries a failed boot on the next invocation, opens a
- *           request container per invocation, runs the invocation scopes around the work, and stamps the version
- *           header on every answer. Nothing a request or message carries can crash the isolate: `fetch` answers the
- *           ADR 0140 envelope (`answerFailure`), `queue` retries what it did not settle, `scheduled` reports and
- *           rethrows. No I/O object outlives the invocation that opened it. No Node API beyond `nodejs_compat`
- *           (AsyncLocalStorage) is used, and no Cloudflare type package is imported: the types are structural.
+ *          `fetch` answers the version route, the probes (`/healthz`, `/readyz` through `answerProbe` and every bound
+ *          `HealthIndicator`) and WebSocket upgrades and serves the route table through `answerWorkerCall`; whose
+ *          `queue` hands each batch to the handler of its queue; and whose `scheduled` hands each Cron Trigger firing
+ *          to the handler of its cron expression.
+ *          - Boot, once per isolate, from the first invocation's bindings: `resolveWorkerEnv` (vars, Worker secrets and
+ *            the Secrets Store refs), the running environment through the one reader (`readEnvironment` with the
+ *            Worker's platform report, `WORKER_PLATFORM`), settled for `runningEnvironment`, then `bootApp` with
+ *            Runway's values of that environment, the dev-keys refusal outside `dev` (`devIssuerKeys`), and the
+ *            generated boot hook. A failed boot closes what it built and is retried by the next invocation.
+ *          - Per invocation: a request container (`container.forRequest()`), the invocation scopes around the work
+ *            (outermost first: the Hyperdrive connection of the invocation), and, when a `Tracer` is bound, the work
+ *            inside `Tracer.continueTrace` with a carrier the request guards fill (`WORKER_TRACE_CARRIERS`).
+ *          - The correlation id of a request: the edge's request id, else the `traceparent`'s trace id, else `cf-ray`,
+ *            else a minted `req_` id (`correlationIdOf`); a batch or a firing gets a minted id.
+ *          - After every invocation, the buffering telemetry drivers the isolate bound (the `Tracer`, the `Metrics`
+ *            and the `ErrorReporter`, each only when it has `flush()`, as the OTLP and Sentry drivers do) are flushed
+ *            through `ctx.waitUntil`, because a Worker's timers and sends stop once its invocation ends: without it the
+ *            spans, metrics and reports of a call would wait for a timer that never fires.
+ * Boundary: nothing a request or message carries can crash the isolate: `fetch` answers the ADR 0140 envelope
+ *           (`answerFailure`: a refusal its status, anything else reported once and 500 `internal`), `queue` reports a
+ *           throw and retries every message the handler did not settle, `scheduled` reports a throw and rethrows so the
+ *           runtime records the failed firing. A path no route serves is 404 `not_found`; a path served under another
+ *           method only is 405 `method_not_allowed` with `Allow`; an `OPTIONS` preflight on a served path is answered
+ *           by `answerWorkerCall`. The request guards run once per request: inside `serveGuardedCall` for a routed
+ *           call (over the exact body bytes, ADR 0437) and before the upgrade hook for a request with
+ *           `Upgrade: websocket`; the version route and the probes are unguarded, as on the engine target. Readiness
+ *           runs its indicators inside the invocation scopes (an indicator may read the database, whose connection is
+ *           open only inside `hyperdriveInvocation`); liveness and the version route open nothing. Every answer
+ *           carries the version header (`x-stackra-version`) read from the version metadata binding, except a 101
+ *           upgrade whose headers the runtime fixed. No I/O object outlives the invocation that opened it; the
+ *           boot hook opens none. No Node API beyond `nodejs_compat` (AsyncLocalStorage) is used, `process` is never
+ *           read, and no Cloudflare type package is imported: the types are structural.
  * Runtime: worker
- * Governing contract: ADR 0542 (decisions 1, 2, 4 and 5); ADR 0297; ADR 0140; ADR 0437 (server-check order).
+ * Governing contract: ADR 0542 (decisions 1, 2, 4 and 5); ADR 0297; ADR 0140; ADR 0437 (server-check order); ADR 0296
+ *                     (Runway's values, the environment from the runtime only); ADR 0206 (amendment of 2026-11-26: the
+ *                     dev issuer never boots in a deployed environment); ADR 0184 (decision 1); ADR 0536 (gate 2).
  */
-import type { Wiring } from "@stackra/container";
+import { ENVIRONMENT_VARIABLE, readEnvironment } from "@stackra/config";
+import type { PlatformEnvironment, StackraEnvironment } from "@stackra/config";
+import type { Container, Wiring } from "@stackra/container";
+import { Enum, HealthIndicator, Metrics, mintPublicId, Tracer } from "@stackra/contracts";
+import type { TraceCarrier } from "@stackra/contracts";
+import { ErrorKind, isRefusal, RateLimitedError } from "@stackra/errors";
+import type { ErrorReporter } from "@stackra/errors/contracts";
 
+import { BearerConfig } from "#config/bearer.config";
+import { ConsoleErrorReporterDriver } from "#core/drivers/console-error-reporter.driver";
+import { bootApp } from "#core/functions/boot-app.function";
 import type { AppSections } from "#core/types/app-sections.type";
+import type { BootedApp } from "#core/types/booted-app.type";
+import { PLATFORM_ENVIRONMENT_HOST } from "#server/constants/platform-environment-host.constant";
+import { answerFailure } from "#server/functions/answer-failure.function";
+import { answerProbe } from "#server/functions/answer-probe.function";
+import { answerRefusal } from "#server/functions/answer-refusal.function";
+import { correlationIdOf } from "#server/functions/correlation-id-of.function";
+import { devIssuerKeys } from "#server/functions/dev-issuer-keys.function";
+import { WORKER_PLATFORM } from "#worker/constants/worker-platform.constant";
+import { WORKER_SERVICE_DEFAULTS } from "#worker/constants/worker-service-defaults.constant";
+import { WORKER_TRACE_CARRIERS } from "#worker/constants/worker-trace-carriers.constant";
+import { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing.error";
+import { answerWorkerCall } from "#worker/functions/answer-worker-call.function";
+import { matchWorkerRoute } from "#worker/functions/match-worker-route.function";
+import { resolveWorkerEnv } from "#worker/functions/resolve-worker-env.function";
+import { runRequestGuards } from "#worker/functions/run-request-guards.function";
+import type { WorkerExecutionContext } from "#worker/types/worker-execution-context.type";
+import type { WorkerInvocation } from "#worker/types/worker-invocation.type";
+import type { WorkerRoute } from "#worker/types/worker-route.type";
 import type { WorkerService } from "#worker/types/worker-service.type";
 import type { WorkerServiceOptions } from "#worker/types/worker-service-options.type";
+
+/** What one isolate keeps after its boot. */
+interface Isolate {
+  /** The booted container, its reporter and wiring. */
+  readonly booted: BootedApp;
+  /** Every bound `HealthIndicator`, resolved once, which `/readyz` runs. */
+  readonly indicators: readonly HealthIndicator[];
+  /** The bound `Tracer`, when there is one. */
+  readonly tracer: Tracer | undefined;
+  /** The bound telemetry drivers that buffer (`flush()`), flushed after every invocation. */
+  readonly flushers: readonly Flushable[];
+}
+
+/** A telemetry driver that buffers what it sends and sends it all on `flush()` (OTLP, Sentry). */
+interface Flushable {
+  flush: () => Promise<unknown>;
+}
+
+/** Whether `value` is a driver with a `flush()` to call before the invocation ends. */
+function isFlushable(value: unknown): value is Flushable {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { flush?: unknown }).flush === "function"
+  );
+}
+
+/** The raw bindings of an invocation as a record; a runtime that hands none gives an empty one. */
+function bindingsOf(raw: unknown): Readonly<Record<string, unknown>> {
+  return typeof raw === "object" && raw !== null ? (raw as Readonly<Record<string, unknown>>) : {};
+}
+
+/** The platform report of an isolate: a developer machine only when a local tool declares one (fail closed). */
+function platformOf(env: Readonly<Record<string, string>>): PlatformEnvironment {
+  const declared = env[WORKER_PLATFORM.variable];
+  if (declared === "local") return WORKER_PLATFORM.machines.local;
+  if (declared === "test") return WORKER_PLATFORM.machines.test;
+  return WORKER_PLATFORM.deployed;
+}
+
+/** The isolate's running environment through the one reader, settled for `runningEnvironment` (STA-2844). */
+function settleEnvironment(env: Readonly<Record<string, string>>): StackraEnvironment {
+  const platform = platformOf(env);
+  const environment = readEnvironment(env, platform);
+  PLATFORM_ENVIRONMENT_HOST.current = platform;
+  PLATFORM_ENVIRONMENT_HOST.settled = environment;
+  return environment;
+}
+
+/** The running version's id from the version metadata binding, or `undefined` when it is not bound. */
+function versionOf(env: Readonly<Record<string, unknown>>, binding: string): string | undefined {
+  const metadata = env[binding];
+  const id =
+    typeof metadata === "object" && metadata !== null
+      ? (metadata as { readonly id?: unknown }).id
+      : undefined;
+  return typeof id === "string" && id !== "" ? id : undefined;
+}
+
+/** `response` carrying the version header; a 101 upgrade is returned as it is (its headers may be fixed). */
+function stamped(response: Response, header: string, version: string | undefined): Response {
+  if (version === undefined) return response;
+  if (response.status === 101) {
+    try {
+      response.headers.set(header, version);
+    } catch {
+      // the runtime fixed the upgrade's headers: the socket matters more than the header
+    }
+    return response;
+  }
+  // A fetched answer's headers are immutable: copy it once.
+  const answer = new Response(response.body, response);
+  answer.headers.set(header, version);
+  return answer;
+}
+
+/** The ADR 0140 envelope of a path no route serves (404) or serves under another method only (405). */
+function unrouted(status: 404 | 405, correlationId: string, allow: readonly string[]): Response {
+  if (status === 404) {
+    const meta = Enum.meta(ErrorKind, ErrorKind.NotFound);
+    return Response.json(
+      {
+        code: ErrorKind.NotFound,
+        category: meta.category,
+        retryable: meta.retryable,
+        correlationId,
+      },
+      { status },
+    );
+  }
+  return Response.json(
+    { code: "method_not_allowed", category: "validation", retryable: false, correlationId },
+    { status, headers: { allow: allow.join(", ") } },
+  );
+}
+
+/** The answer of a guard's refusal on an upgrade request: as `serveGuardedCall` answers one, with no detail. */
+function refusedUpgrade(error: unknown, correlationId: string): Response {
+  if (!isRefusal(error)) throw error;
+  if (isRefusal(error, RateLimitedError)) return answerRefusal(error, correlationId);
+  const status = error.kind === ErrorKind.Unauthenticated ? 401 : 403;
+  return Response.json(
+    {
+      code: "request_refused",
+      category: status === 401 ? "unauthenticated" : "forbidden",
+      retryable: false,
+    },
+    { status },
+  );
+}
+
+/** Whether `request` asks for a WebSocket upgrade. */
+function isUpgrade(request: Request): boolean {
+  return request.headers.get("upgrade")?.toLowerCase() === "websocket";
+}
 
 /**
  * The Workers service of `wiring`.
  *
- * @throws Error always, until lane `router` (STA-3397) fills it.
+ * @param wiring - the Workers wiring gen writes (`#stackra/wiring.worker`): worker-loadable candidates only.
+ * @param options - the route table, handlers, scopes, boot hook and names gen writes into the entry.
  * @example
  * // .stackra/entry/worker.ts, written by gen
  * export default createWorkerService(wiring, { routes, queues, crons, scopes: [hyperdriveInvocation] });
  * export { LockObject } from "@stackra/locking/worker";
  */
 export function createWorkerService(
-  _wiring: Wiring & AppSections,
-  _options: WorkerServiceOptions,
+  wiring: Wiring & AppSections,
+  options: WorkerServiceOptions,
 ): WorkerService {
-  throw new Error("not implemented in contract: createWorkerService (STA-3397, lane router)");
+  const version = options.version ?? WORKER_SERVICE_DEFAULTS.version;
+  const probes = options.probes ?? WORKER_SERVICE_DEFAULTS.probes;
+  const scopes = options.scopes ?? [];
+  // The same rows under every method, to tell a 405 from a 404 and to find an OPTIONS preflight's route.
+  const anyMethod: readonly WorkerRoute[] = options.routes.map((route) => ({
+    ...route,
+    method: "*",
+  }));
+  const fallback: ErrorReporter = new ConsoleErrorReporterDriver();
+  let booting: Promise<Isolate> | undefined;
+  // The booted isolate once its boot resolved, read synchronously when an invocation ends.
+  let ready: Isolate | undefined;
+
+  /** Keeps the invocation alive until the isolate's buffering telemetry sent what it holds; never throws. */
+  const flushAfter = (ctx: WorkerExecutionContext): void => {
+    const flushers = ready?.flushers ?? [];
+    if (flushers.length === 0) return;
+    const sent = Promise.allSettled(
+      flushers.map((flusher) => Promise.resolve().then(() => flusher.flush())),
+    );
+    try {
+      ctx.waitUntil(sent);
+    } catch {
+      // a runtime without waitUntil (a hand-built test context): the sends still run, unawaited
+    }
+  };
+
+  /** The isolate's boot; a rejected one is forgotten so the next invocation retries it. */
+  const boot = (invocation: WorkerInvocation): Promise<Isolate> =>
+    (booting ??= (async (): Promise<Isolate> => {
+      const resolved = await resolveWorkerEnv(
+        invocation.env,
+        options.secrets ?? [],
+        options.environment,
+      );
+      const environment = settleEnvironment(resolved);
+      const booted = await bootApp(wiring, {
+        env: { ...resolved, [ENVIRONMENT_VARIABLE]: environment },
+        ...(options.runway === undefined ? {} : { runway: options.runway }),
+      });
+      const { container } = booted;
+      try {
+        // Dev sign-in keys outside dev fail the boot, judged by the reader's answer (STA-2795), as on the engine.
+        if (container.has(BearerConfig)) devIssuerKeys(container.get(BearerConfig), environment);
+        await options.boot?.(container, invocation);
+      } catch (error) {
+        await container.close();
+        throw error;
+      }
+      // A Set, so an indicator bound twice runs once.
+      const indicators = [...new Set(container.getAll(HealthIndicator))];
+      const tracer = container.has(Tracer) ? container.get(Tracer) : undefined;
+      const metrics = container.has(Metrics) ? container.get(Metrics) : undefined;
+      // A Set, so a driver bound under two ports is flushed once.
+      const flushers = [...new Set<unknown>([tracer, metrics, booted.reporter])].filter(
+        isFlushable,
+      );
+      ready = { booted, indicators, tracer, flushers };
+      return ready;
+    })().catch((error: unknown) => {
+      booting = undefined;
+      throw error;
+    }));
+
+  /** Runs `work` in a request container of `isolate`, inside the invocation scopes and the trace. */
+  const invoke = <T>(isolate: Isolate, work: (container: Container) => Promise<T>): Promise<T> => {
+    const scoped = isolate.booted.container.forRequest();
+    // The scopes wrap the work outermost first: scopes[0] opens first and closes last.
+    const scopedWork = scopes.reduceRight<() => Promise<T>>(
+      (inner, scope) => () => scope(inner),
+      () => work(scoped),
+    );
+    if (isolate.tracer === undefined) return scopedWork();
+    const carrier: TraceCarrier = {};
+    WORKER_TRACE_CARRIERS.set(scoped, carrier);
+    return isolate.tracer.continueTrace(carrier, scopedWork);
+  };
+
+  /** The answer of one request inside its invocation, before the version header. */
+  const serve = async (request: Request, invocation: WorkerInvocation): Promise<Response> => {
+    const url = new URL(request.url);
+    const method = request.method.toUpperCase();
+    if (method === "GET" && url.pathname === version.route)
+      return Response.json(
+        { version: versionOf(invocation.env, version.binding) ?? null },
+        { headers: { "cache-control": "no-store" } },
+      );
+    const isolate = await boot(invocation);
+    if (method === "GET" && (url.pathname === probes.health || url.pathname === probes.ready)) {
+      // `answerProbe` knows the engine's paths; a Worker has no drain, so it is alive once booted.
+      const state = { alive: () => true, indicators: isolate.indicators };
+      // Readiness runs the indicators inside the invocation scopes, where the invocation's connection is open.
+      const answer =
+        url.pathname === probes.health
+          ? await answerProbe("GET", "/healthz", state)
+          : await invoke(isolate, () => answerProbe("GET", "/readyz", state));
+      if (answer !== undefined)
+        return Response.json(answer.body, {
+          status: answer.status,
+          headers: { "cache-control": "no-store" },
+        });
+    }
+    return invoke(isolate, async (container) => {
+      if (options.upgrade !== undefined && isUpgrade(request)) {
+        try {
+          await runRequestGuards(request, container);
+        } catch (error) {
+          return refusedUpgrade(error, invocation.correlationId);
+        }
+        const upgraded = await options.upgrade(request, container, invocation);
+        if (upgraded !== undefined) return upgraded;
+      }
+      const match =
+        matchWorkerRoute(options.routes, method, url.pathname) ??
+        (method === "OPTIONS" ? matchWorkerRoute(anyMethod, method, url.pathname) : undefined);
+      if (match !== undefined) return answerWorkerCall(request, match, container, invocation);
+      const allow = [
+        ...new Set(
+          options.routes
+            .filter((route) => matchWorkerRoute([route], route.method, url.pathname) !== undefined)
+            .map((route) => route.method.toUpperCase()),
+        ),
+      ];
+      return unrouted(allow.length === 0 ? 404 : 405, invocation.correlationId, allow);
+    });
+  };
+
+  return {
+    async fetch(request: Request, raw: unknown, ctx: WorkerExecutionContext): Promise<Response> {
+      const env = bindingsOf(raw);
+      const correlationId = correlationIdOf(request, request.headers.get("cf-ray") ?? undefined);
+      const invocation: WorkerInvocation = { kind: "fetch", env, ctx, correlationId };
+      let response: Response;
+      try {
+        response = await serve(request, invocation);
+      } catch (error) {
+        // A failed boot or a throw around the call: the booted reporter when there is one, else the console.
+        const reporter = (await booting?.catch(() => undefined))?.booted.reporter ?? fallback;
+        response = answerFailure(error, { correlationId, reporter });
+      }
+      flushAfter(ctx);
+      return stamped(response, version.header, versionOf(env, version.binding));
+    },
+
+    async queue(batch, raw, ctx): Promise<void> {
+      const invocation: WorkerInvocation = {
+        kind: "queue",
+        env: bindingsOf(raw),
+        ctx,
+        correlationId: mintPublicId("req"),
+      };
+      let reporter = fallback;
+      try {
+        const isolate = await boot(invocation);
+        reporter = isolate.booted.reporter;
+        const handler = options.queues?.[batch.queue];
+        if (handler === undefined) {
+          reporter.report(new WorkerHandlerMissingError("queue", batch.queue), {
+            correlationId: invocation.correlationId,
+          });
+          batch.retryAll();
+          return;
+        }
+        await invoke(isolate, (container) => handler(batch, container, invocation));
+      } catch (error) {
+        // Every message the handler did not ack or retry itself is retried; none is lost.
+        reporter.report(error, { correlationId: invocation.correlationId });
+        batch.retryAll();
+      } finally {
+        flushAfter(ctx);
+      }
+    },
+
+    async scheduled(controller, raw, ctx): Promise<void> {
+      const invocation: WorkerInvocation = {
+        kind: "scheduled",
+        env: bindingsOf(raw),
+        ctx,
+        correlationId: mintPublicId("req"),
+      };
+      let reporter = fallback;
+      try {
+        const isolate = await boot(invocation);
+        reporter = isolate.booted.reporter;
+        const handler = options.crons?.[controller.cron];
+        if (handler === undefined) {
+          // The firing would fail the same way again: no runtime retry, one report.
+          controller.noRetry();
+          reporter.report(new WorkerHandlerMissingError("cron", controller.cron), {
+            correlationId: invocation.correlationId,
+          });
+          return;
+        }
+        await invoke(isolate, (container) => handler(controller, container, invocation));
+      } catch (error) {
+        reporter.report(error, { correlationId: invocation.correlationId });
+        throw error;
+      } finally {
+        flushAfter(ctx);
+      }
+    },
+  };
 }
