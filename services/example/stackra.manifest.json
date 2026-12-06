@@ -3930,6 +3930,16 @@
       "from": "@stackra/tenancy"
     }
   ],
+  "encore": {
+    "resources": [
+      {
+        "kind": "service",
+        "subject": "service",
+        "name": "example",
+        "class": "ExampleModule"
+      }
+    ]
+  },
   "schemas": {
     "activity.ActivityKind": {
       "type": "string",
