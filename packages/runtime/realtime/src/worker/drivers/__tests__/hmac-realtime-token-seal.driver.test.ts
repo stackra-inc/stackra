@@ -4,7 +4,8 @@
  *          its claims under the same key, in another instance too; an altered payload or MAC, another key, a token
  *          without a MAC, a MAC of the wrong length (multi-byte characters included), a payload that is not JSON and
  *          well-signed claims of the wrong shape do not open; a key under 32 characters fails the boot without
- *          showing the key; and the RealtimeHub and RealtimeRooms tokens it seals open as channel and room claims.
+ *          showing the key; a `realtime.driver` other than `durable_object` fails the boot; and the RealtimeHub and
+ *          RealtimeRooms tokens it seals open as channel and room claims.
  * Boundary: test only; `node:crypto` runs in Node as in workerd under `nodejs_compat`.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0542 (decisions 4 and 8).
@@ -27,10 +28,13 @@ import { HmacRealtimeTokenSealDriver } from "#worker/drivers/hmac-realtime-token
 /** A test key of 40 characters, built so no secret scanner reads it as one. */
 const KEY = "k".repeat(40);
 
-/** A config whose REALTIME_TOKEN_KEY secret is `key`. */
-function configOf(key: string): RealtimeConfig {
+/** A Workers config (`durable_object` with `hmac`) whose REALTIME_TOKEN_KEY secret is `key`. */
+function configOf(
+  key: string,
+  driver: RealtimeConfig["driver"] = "durable_object",
+): RealtimeConfig {
   return buildConfig(RealtimeConfig, {
-    values: { tokenSeal: "hmac" },
+    values: { driver, tokenSeal: "hmac" },
     secrets: new (class extends SecretStore {
       get(name: string): string | undefined {
         return name === "REALTIME_TOKEN_KEY" ? key : undefined;
@@ -100,6 +104,13 @@ describe("HmacRealtimeTokenSealDriver", () => {
       /REALTIME_TOKEN_KEY/,
     );
     expect(() => new HmacRealtimeTokenSealDriver(configOf("short-key"))).not.toThrow(/short-key/);
+  });
+
+  it("fails the boot beside a driver that cannot redeem a sealed token", () => {
+    for (const driver of ["memory", "sse", "websocket"] as const)
+      expect(() => new HmacRealtimeTokenSealDriver(configOf(KEY, driver))).toThrow(
+        /realtime\.driver is "[a-z_]+": only the durable_object driver redeems sealed tokens/,
+      );
   });
 
   it("seals the hubs' channel and room tokens", () => {

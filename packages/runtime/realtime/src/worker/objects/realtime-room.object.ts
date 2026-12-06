@@ -15,9 +15,13 @@
  *           principal tag. Everything a socket needs after hibernation is in its attachment, and a subscriber's
  *           session in storage, so presence, rate windows and expiries survive an eviction. No timer keeps the object
  *           awake: token expiry and idle close run from one alarm, which also sweeps redeemed token ids and orphaned
- *           sessions. It holds no container: the caps come with each admission. A member's edit right is fixed for
- *           the token's lifetime (a sealed token cannot carry `recheckEdit`); the server-sent-events fallback and
- *           `publishFrom` are engine-only. Payloads are relayed, never stored or read.
+ *           sessions. A connect only moves the alarm earlier for its own deadlines (constant work, whatever the number
+ *           of sockets); the alarm handler recomputes the next deadline over everything. Storage deletes go in batches
+ *           of at most 128 keys, workerd's limit. A principal's registrations carry a generation from a counter in
+ *           storage, so an unregister for a broadcast already in flight keeps a room that registered again meanwhile.
+ *           It holds no container: the caps come with each admission. A member's edit right is fixed for the token's
+ *           lifetime (a sealed token cannot carry `recheckEdit`); the server-sent-events fallback and `publishFrom` are
+ *           engine-only. Payloads are relayed, never stored or read.
  * Runtime: worker
  * Governing contract: ADR 0542 (decisions 4 and 5); ADR 0346 (decisions 1 and 3 to 6); ADR 0225 (decision 1).
  */
@@ -132,15 +136,23 @@ export class RealtimeRoomObject {
     if (pathname === P.register) {
       const room = (body as { room?: unknown } | null)?.room;
       if (typeof room !== "string" || room === "") return new Response(null, { status: 400 });
-      await this.state.storage.put(`${P.roomPrefix}${room}`, true);
+      // A fresh generation, so an unregister decided before this registration cannot remove it (see `unregister`).
+      // Storage calls hold the input gate, so two registrations never take one generation.
+      const { storage } = this.state;
+      const generation = (await this.generation()) + 1;
+      await storage.put(P.generationKey, generation);
+      await storage.put(`${P.roomPrefix}${room}`, generation);
       return json({ registered: room });
     }
     if (pathname === P.unregister) {
-      const rooms = (body as { rooms?: unknown } | null)?.rooms;
-      if (!Array.isArray(rooms) || !rooms.every((room) => typeof room === "string"))
+      const { rooms, generation } = (body ?? {}) as { rooms?: unknown; generation?: unknown };
+      if (
+        !Array.isArray(rooms) ||
+        !rooms.every((room) => typeof room === "string") ||
+        typeof generation !== "number"
+      )
         return new Response(null, { status: 400 });
-      await this.state.storage.delete(rooms.map((room: string) => `${P.roomPrefix}${room}`));
-      return json({ unregistered: rooms.length });
+      return json({ unregistered: await this.unregister(rooms as string[], generation) });
     }
     return new Response(null, { status: 404 });
   }
@@ -204,30 +216,43 @@ export class RealtimeRoomObject {
     await this.leave(socket);
   }
 
-  /** Closes expired and idle sockets, sweeps redeemed token ids and orphaned sessions, and sets the next alarm. */
+  /**
+   * Closes expired and idle sockets, sweeps redeemed token ids and orphaned sessions, and sets the next alarm to the
+   * earliest deadline left. Idempotent, as an alarm the runtime retries must be.
+   */
   async alarm(): Promise<void> {
     const now = Date.now();
     const live = new Set<string>();
+    let next = Number.POSITIVE_INFINITY;
     for (const socket of this.open()) {
       const attachment = attachmentOf(socket);
       if (attachment === undefined) continue;
-      if (attachment.expiresAt <= now) this.drop(socket, attachment, REALTIME_CLOSE.tokenExpired);
-      else if (attachment.kind === "room" && attachment.lastSeen + attachment.idleMs <= now)
+      if (attachment.expiresAt <= now) {
+        this.drop(socket, attachment, REALTIME_CLOSE.tokenExpired);
+        continue;
+      }
+      if (attachment.kind === "room" && attachment.lastSeen + attachment.idleMs <= now) {
         this.drop(socket, attachment, REALTIME_CLOSE.idle);
-      else if (attachment.kind === "channel") live.add(attachment.peerId);
+        continue;
+      }
+      next = Math.min(next, deadlineOf(attachment));
+      if (attachment.kind === "channel") live.add(attachment.peerId);
     }
     const { storage } = this.state;
     const tokens = await storage.list({ prefix: P.tokenPrefix });
-    const spent = [...tokens].filter(([, expiresAt]) => (expiresAt as number) <= now);
+    const spent: string[] = [];
+    for (const [key, expiresAt] of tokens) {
+      if ((expiresAt as number) <= now) spent.push(key);
+      else next = Math.min(next, expiresAt as number);
+    }
     const sessions = await storage.list({ prefix: P.sessionPrefix });
     const orphans = [...sessions.keys()].filter(
       (key) => !live.has(key.slice(P.sessionPrefix.length)),
     );
-    const stale = [...spent.map(([key]) => key), ...orphans];
-    if (stale.length > 0) await storage.delete(stale);
+    await this.deleteKeys([...spent, ...orphans]);
     for (const key of orphans) this.sessions?.delete(key.slice(P.sessionPrefix.length));
     // The alarm that woke this handler is spent, so the next one is set whatever the runtime still reports.
-    await this.schedule(true);
+    if (next !== Number.POSITIVE_INFINITY) await storage.setAlarm(next);
   }
 
   /** Redeems an admission's token and accepts its socket, or accepts and closes it with the refusal's code. */
@@ -251,7 +276,8 @@ export class RealtimeRoomObject {
     // Redeemed before the cap check, as the engine consumes a token a full room then refuses.
     await storage.put(redeemed, claims.expiresAt);
     if (claims.kind === "room" && this.members().length >= caps.maxMembers) {
-      await this.schedule();
+      // The redeemed id is swept at its expiry.
+      await this.schedule(claims.expiresAt);
       return refused(REALTIME_CLOSE.limit);
     }
     const { client, server } = openSocketPair();
@@ -294,7 +320,12 @@ export class RealtimeRoomObject {
         } satisfies RoomFrame),
       );
     }
-    await this.schedule();
+    // The token id and the socket end together; a member may go idle first.
+    await this.schedule(
+      claims.kind === "room"
+        ? Math.min(claims.expiresAt, now + caps.idleCloseSeconds * 1000)
+        : claims.expiresAt,
+    );
     return upgradeResponse(client, { [P.joinedHeader]: "1" });
   }
 
@@ -322,9 +353,43 @@ export class RealtimeRoomObject {
         await this.leave(socket);
       }
     }
+    // Read with the list (no event runs between two storage calls), so a later registration has a newer generation.
+    const generation = await this.generation();
     const registered = await this.state.storage.list({ prefix: P.roomPrefix });
     const rooms = [...registered.keys()].map((key) => key.slice(P.roomPrefix.length));
-    return { reached, present, rooms };
+    return { reached, present, rooms, generation };
+  }
+
+  /** The generation of this object's latest registration; 0 before any. */
+  private async generation(): Promise<number> {
+    const value = await this.state.storage.get(P.generationKey);
+    return typeof value === "number" ? value : 0;
+  }
+
+  /**
+   * Forgets the registered `rooms` whose last registration is not newer than `generation`, the one the broadcast that
+   * found them empty listed; a room that registered again since holds a new subscriber and stays.
+   *
+   * @returns how many registrations were forgotten.
+   */
+  private async unregister(rooms: readonly string[], generation: number): Promise<number> {
+    const { storage } = this.state;
+    const stale: string[] = [];
+    for (const room of rooms) {
+      const key = `${P.roomPrefix}${room}`;
+      const registered = await storage.get(key);
+      if (registered === undefined || (typeof registered === "number" && registered > generation))
+        continue;
+      stale.push(key);
+    }
+    await this.deleteKeys(stale);
+    return stale.length;
+  }
+
+  /** Deletes `keys` in batches of at most `P.storageBatch`, workerd's limit for one `delete`. */
+  private async deleteKeys(keys: readonly string[]): Promise<void> {
+    for (let start = 0; start < keys.length; start += P.storageBatch)
+      await this.state.storage.delete(keys.slice(start, start + P.storageBatch));
   }
 
   /** Removes `socket` once: a member's leaving is relayed as `left`; a subscriber's session is forgotten. */
@@ -408,25 +473,22 @@ export class RealtimeRoomObject {
   }
 
   /**
-   * Sets the alarm to the earliest expiry, idle deadline or redeemed token's end, when that is sooner than the one set
-   * (or always, from the alarm handler).
+   * Moves the alarm to `deadline` when that is sooner than the one set. Every other deadline is already covered: the
+   * alarm set is never later than any deadline it was given, and an idle deadline only moves later, so the handler
+   * that fires early recomputes and sets the next one.
    */
-  private async schedule(replace = false): Promise<void> {
-    let next = Number.POSITIVE_INFINITY;
-    for (const socket of this.open()) {
-      const attachment = attachmentOf(socket);
-      if (attachment === undefined) continue;
-      next = Math.min(next, attachment.expiresAt);
-      if (attachment.kind === "room")
-        next = Math.min(next, attachment.lastSeen + attachment.idleMs);
-    }
+  private async schedule(deadline: number): Promise<void> {
     const { storage } = this.state;
-    for (const expiresAt of (await storage.list({ prefix: P.tokenPrefix })).values())
-      next = Math.min(next, expiresAt as number);
-    if (next === Number.POSITIVE_INFINITY) return;
-    const current = replace ? null : await storage.getAlarm();
-    if (current === null || next < current) await storage.setAlarm(next);
+    const current = await storage.getAlarm();
+    if (current === null || deadline < current) await storage.setAlarm(deadline);
   }
+}
+
+/** The first moment `attachment`'s socket must be looked at again: its token's end, or a member's idle deadline. */
+function deadlineOf(attachment: RoomAttachment): number {
+  return attachment.kind === "room"
+    ? Math.min(attachment.expiresAt, attachment.lastSeen + attachment.idleMs)
+    : attachment.expiresAt;
 }
 
 /** The attachment of `socket`, or `undefined` for a socket this object did not set up. */

@@ -81,6 +81,7 @@ function configOf(): RealtimeConfig {
   return buildConfig(RealtimeConfig, {
     values: {
       rooms: ROOMS,
+      driver: "durable_object",
       tokenSeal: "hmac",
       durableObject: { binding: "ROOMS", path: "/realtime" },
     },

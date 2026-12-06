@@ -248,6 +248,9 @@ A Worker isolate keeps no socket, so `RealtimeHub`'s and `RealtimeRooms`' in-pro
 - **Tokens.** With `tokenSeal: hmac`, `RealtimeHub.issueToken` and `RealtimeRooms.issueToken` seal the session (and, for
   a room, the document and `mayEdit`) into the token with HMAC-SHA256, so the isolate that redeems it need not be the
   one that issued it. The default `process` seal keeps today's in-process map, so the engine target is unchanged.
+  The two settings go together: `driver: durable_object` without `tokenSeal: hmac` (no room object could redeem a
+  token), or `hmac` beside an engine driver (which redeems only from the hub's map), fails the boot with a
+  `TypeError` that names both settings, instead of refusing every connect with 4401.
 - **Upgrades.** The generated Workers entry passes `routeRealtimeUpgrade` as its upgrade hook. For `Upgrade:
   websocket` on `realtime.durableObject.path` (refresh channels) or that path plus `/room` (document rooms) it opens
   the token, checks its kind and expiry, and forwards the upgrade to the `RealtimeRoomObject` that serves it; a bad

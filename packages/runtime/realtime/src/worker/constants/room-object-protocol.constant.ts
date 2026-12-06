@@ -2,8 +2,8 @@
  * Stackra file contract:
  * Purpose: `ROOM_OBJECT_PROTOCOL`, the internal requests between the Worker and its `RealtimeRoomObject`s: the
  *          origin of every internal URL, the header carrying a connect's `RoomAdmission`, the header marking an
- *          accepted connect, the paths of connect, broadcast, register and unregister, the socket tags and the storage
- *          key prefixes.
+ *          accepted connect, the paths of connect, broadcast, register and unregister, the socket tags, the storage
+ *          key prefixes and the largest key batch one storage call takes.
  * Boundary: data only. These requests reach an object only through the Worker's own Durable Object binding, never
  *           from the internet; the router removes any client copy of the admission header before forwarding.
  * Runtime: worker
@@ -36,6 +36,13 @@ export const ROOM_OBJECT_PROTOCOL = {
   sessionPrefix: "session:",
   /** Storage: a redeemed token id, with its expiry. */
   tokenPrefix: "token:",
-  /** Storage: a tenant object registered with a principal's object. */
+  /** Storage: a tenant object registered with a principal's object, with the generation of its last registration. */
   roomPrefix: "rooms:",
+  /** Storage: a principal's object's registration counter; each register takes the next generation. */
+  generationKey: "registrations",
+  /**
+   * The most keys one batched storage call takes: workerd refuses a `delete(keys)` of more than 128, so the room
+   * object deletes in chunks of this size.
+   */
+  storageBatch: 128,
 } as const;

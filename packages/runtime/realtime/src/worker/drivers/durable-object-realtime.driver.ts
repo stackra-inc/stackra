@@ -11,11 +11,13 @@
  * Boundary: a Worker isolate holds no socket: the room objects do, so the in-process maps of `RealtimeHub` and
  *           `RealtimeRooms` are not used on this target. The permission, channel and realm rule (`mayReceive`, with
  *           `realtime.channelRealms`) is applied in the object, as the hub applies it. A missing binding fails the boot
- *           with a `TypeError` naming it. A channel that is not `<tenant|principal>.<id>.<module>` reaches no one (0),
- *           as the hub would. A failed post to the audience object rejects `publish`; a failed post to one of a
- *           principal's tenant objects is logged and skipped, so the others still deliver. Pub/sub stays at most once,
- *           as on the engine. Logs carry the channel's audience object and counts, never a session or a token. The
- *           engine target keeps `sse`, `websocket` and the Valkey fan-out.
+ *           with a `TypeError` naming it, and so does `realtime.tokenSeal` other than `hmac`: the room objects redeem
+ *           only sealed tokens, so with the `process` seal every connect would be refused with 4401. A channel that is
+ *           not `<tenant|principal>.<id>.<module>` reaches no one (0), as the hub would. A failed post to the audience
+ *           object rejects `publish`; a failed post to one of a principal's tenant objects is logged and skipped, so
+ *           the others still deliver. Pub/sub stays at most once, as on the engine. Logs carry the channel's audience
+ *           object and counts, never a session or a token. The engine target keeps `sse`, `websocket` and the Valkey
+ *           fan-out.
  * Runtime: worker
  * Governing contract: ADR 0542 (decisions 4 and 5); ADR 0225 (decision 1); ADR 0346 (collaboration rooms).
  */
@@ -53,10 +55,14 @@ export class DurableObjectRealtimeDriver extends Driver(RealtimeDriver) {
   /**
    * @param config - `realtime.durableObject` names the binding; `realtime.channelRealms` gates tenant channels.
    * @param logger - reports a principal's tenant object that could not be reached.
-   * @throws TypeError when the binding is missing.
+   * @throws TypeError when `realtime.tokenSeal` is not `hmac`, or the binding is missing.
    */
   constructor(config: RealtimeConfig, logger: Logger) {
     super();
+    if (config.tokenSeal !== "hmac")
+      throw new TypeError(
+        `realtime.driver is "durable_object" but realtime.tokenSeal is "${config.tokenSeal}": the room objects redeem only sealed tokens, so set realtime.tokenSeal to "hmac" (with the REALTIME_TOKEN_KEY secret)`,
+      );
     this.config = config;
     this.logger = logger;
     this.rooms = roomNamespace(config.durableObject.binding);
@@ -93,7 +99,7 @@ export class DurableObjectRealtimeDriver extends Driver(RealtimeDriver) {
     });
     if (gone.length > 0)
       await this.stub(target.room)
-        .fetch(roomPost(P.unregister, { rooms: gone }))
+        .fetch(roomPost(P.unregister, { rooms: gone, generation: first.generation }))
         .catch((error: unknown) =>
           this.logger.warn("realtime.durable_object.unregister_failed", {
             room: target.room,

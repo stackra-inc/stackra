@@ -7,7 +7,8 @@
  * Boundary: test only; the test file mocks `#worker/functions/open-socket-pair.function` and
  *           `#worker/functions/upgrade-response.function` with the fakes of `fake-socket-pair.fixture` before importing
  *           this. Storage operations resolve at once, so the object's input gate is not modelled; the
- *           one-time token check still runs in order because each test awaits each connect.
+ *           one-time token check still runs in order because each test awaits each connect. A `delete` of more than
+ *           128 keys throws, as workerd's does, so a test catches an unbatched sweep.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0542 (decision 4).
  */
@@ -35,7 +36,10 @@ export class FakeStorage implements DurableObjectStorageLike {
     this.values.set(key, structuredClone(value));
   }
 
+  /** Removes `keys`; more than 128 throws, workerd's limit for one call. */
   async delete(keys: string[]): Promise<number> {
+    if (keys.length > 128)
+      throw new RangeError(`delete takes at most 128 keys, got ${keys.length}`);
     return keys.filter((key) => this.values.delete(key)).length;
   }
 

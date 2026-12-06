@@ -1,11 +1,12 @@
 /**
  * Stackra file contract:
  * Purpose: unit tests of `DurableObjectRealtimeDriver`: it is the `RealtimeDriver` port and finds its namespace by the
- *          configured binding, refusing to start without one; a tenant channel goes to the tenant's object only and
- *          counts the sessions reached; a principal channel reaches the principal's own object and every tenant object
- *          registered with it, forgets a tenant object that no longer holds the principal, and logs and skips one that
- *          cannot be reached; a malformed channel reaches no one; an object's error answer rejects the publish; the
- *          realms of `realtime.channelRealms` travel with each broadcast.
+ *          configured binding, refusing to start without one or beside a token seal other than `hmac`; a tenant channel
+ *          goes to the tenant's object only and counts the sessions reached; a principal channel reaches the
+ *          principal's own object and every tenant object registered with it, forgets a tenant object that no longer
+ *          holds the principal, and logs and skips one that cannot be reached; a malformed channel reaches no one; an
+ *          object's error answer rejects the publish; the realms of `realtime.channelRealms` travel with each
+ *          broadcast.
  * Boundary: test only; the binding lookup (`cloudflare:workers`) is mocked with an in-memory namespace of real
  *           `RealtimeRoomObject`s over fake state, and the WebSocket pair is the in-memory fake.
  * Runtime: node (vitest)
@@ -103,6 +104,7 @@ function setup(realms: Realm[] = [Realm.Staff]) {
   const config = buildConfig(RealtimeConfig, {
     values: {
       driver: "durable_object",
+      tokenSeal: "hmac",
       channelRealms: realms,
       durableObject: { binding: "ROOMS", path: "/realtime" },
     },
@@ -124,10 +126,24 @@ describe("DurableObjectRealtimeDriver", () => {
     expect(driver).toBeInstanceOf(RealtimeDriver);
     worker.bindings = { ROOMS: { not: "a namespace" } };
     const config = buildConfig(RealtimeConfig, {
-      values: { durableObject: { binding: "ROOMS", path: "/realtime" } },
+      values: {
+        driver: "durable_object",
+        tokenSeal: "hmac",
+        durableObject: { binding: "ROOMS", path: "/realtime" },
+      },
     });
     expect(() => new DurableObjectRealtimeDriver(config, new RecordingLogger())).toThrow(
       /realtime\.durableObject\.binding names "ROOMS"/,
+    );
+  });
+
+  it("refuses to start with the process token seal, whose tokens no room object can redeem", () => {
+    worker.bindings = { ROOMS: new FakeRoomNamespace() };
+    const config = buildConfig(RealtimeConfig, {
+      values: { driver: "durable_object", durableObject: { binding: "ROOMS", path: "/realtime" } },
+    });
+    expect(() => new DurableObjectRealtimeDriver(config, new RecordingLogger())).toThrow(
+      /realtime\.tokenSeal is "process"/,
     );
   });
 

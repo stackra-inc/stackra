@@ -9,7 +9,10 @@
  *           workerd provides under `nodejs_compat` (ADR 0542 decision 5 allows the `nodejs_compat` set). The MAC
  *           covers a fixed domain prefix and the payload; the comparison is constant time. `open` checks integrity
  *           and shape, not expiry. A key shorter than 32 characters fails the boot with a `TypeError` naming the
- *           secret, never its value. Neither the key nor a token is ever logged.
+ *           secret, never its value. Only the `durable_object` driver's room objects redeem a sealed token (the engine
+ *           drivers redeem from `RealtimeHub`'s map, which a sealed token never enters), so any other
+ *           `realtime.driver` fails the boot too, instead of refusing every connect with 4401. Neither the key nor a
+ *           token is ever logged.
  * Runtime: worker
  * Governing contract: ADR 0542 (decisions 4, 5 and 8); ADR 0225 (decision 1: one-time, short-lived tokens).
  */
@@ -45,10 +48,14 @@ export class HmacRealtimeTokenSealDriver extends Driver(RealtimeTokenSeal) {
 
   /**
    * @param config - `realtime.tokenKey` holds the key.
-   * @throws TypeError when the key is shorter than 32 characters.
+   * @throws TypeError when `realtime.driver` is not `durable_object`, or the key is shorter than 32 characters.
    */
   constructor(config: RealtimeConfig) {
     super();
+    if (config.driver !== "durable_object")
+      throw new TypeError(
+        `realtime.tokenSeal is "hmac" but realtime.driver is "${config.driver}": only the durable_object driver redeems sealed tokens, so set realtime.tokenSeal to "process" or realtime.driver to "durable_object"`,
+      );
     if (config.tokenKey.length < MIN_KEY_LENGTH)
       throw new TypeError(
         `realtime.tokenSeal is "hmac" but the REALTIME_TOKEN_KEY secret (realtime.tokenKey) is shorter than ${MIN_KEY_LENGTH} characters`,

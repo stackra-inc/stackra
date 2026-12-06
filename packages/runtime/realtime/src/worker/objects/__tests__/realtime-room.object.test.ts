@@ -7,8 +7,9 @@
  *          are ignored; a token is redeemed once, an expired one and a full room are refused with the engine's codes;
  *          presence, sessions and rate windows survive hibernation (a new instance over the same state); the alarm
  *          closes idle members (4408) and expired tokens (4001), sweeps spent token ids and orphaned sessions, and is
- *          set to the earliest deadline; a closed socket leaves once; a principal's object keeps its registrations;
- *          malformed internal requests answer 400, 404 or 426.
+ *          set to the earliest deadline, sweeping more than one storage batch of keys; a closed socket leaves once; a
+ *          principal's object keeps its registrations, and an unregister keeps a room that registered again after the
+ *          broadcast listed it; malformed internal requests answer 400, 404 or 426.
  * Boundary: test only; the WebSocket pair is the in-memory fake, the state is `FakeState`, and `Date` is faked.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0542 (decision 4); ADR 0346 (decisions 1 and 3 to 6).
@@ -142,7 +143,7 @@ describe("RealtimeRoomObject channel subscribers", () => {
       realms: [Realm.Staff],
       principalId: "usr_b",
     });
-    expect(answer).toEqual({ reached: 1, present: true, rooms: [] });
+    expect(answer).toEqual({ reached: 1, present: true, rooms: [], generation: 0 });
     expect(staff.frames()).toEqual([paid().message]);
     expect(other.frames()).toEqual([]);
     expect(customer.frames()).toEqual([]);
@@ -157,7 +158,7 @@ describe("RealtimeRoomObject channel subscribers", () => {
       realms: [],
       principalId: "usr_a",
     });
-    expect(answer).toEqual({ reached: 1, present: true, rooms: [] });
+    expect(answer).toEqual({ reached: 1, present: true, rooms: [], generation: 0 });
     expect(mine.frames()).toHaveLength(1);
     expect(theirs.frames()).toEqual([]);
   });
@@ -181,6 +182,7 @@ describe("RealtimeRoomObject channel subscribers", () => {
       reached: 0,
       present: false,
       rooms: [],
+      generation: 0,
     });
   });
 
@@ -387,6 +389,28 @@ describe("RealtimeRoomObject alarm", () => {
     expect((await state.storage.list({ prefix: P.sessionPrefix })).size).toBe(1);
     expect(state.storage.alarm).toBe(T0 + 900_000);
   });
+
+  it("sweeps more spent token ids and orphaned sessions than one storage batch takes", async () => {
+    const state = new FakeState();
+    const object = new RealtimeRoomObject(state, {});
+    for (let index = 0; index < 150; index += 1) {
+      await state.storage.put(`${P.tokenPrefix}spent_${index}`, T0 + 1000);
+      await state.storage.put(`${P.sessionPrefix}orphan_${index}`, STAFF);
+    }
+    vi.advanceTimersByTime(1000);
+    await object.alarm();
+    expect((await state.storage.list({ prefix: P.tokenPrefix })).size).toBe(0);
+    expect((await state.storage.list({ prefix: P.sessionPrefix })).size).toBe(0);
+  });
+
+  it("moves the alarm only earlier on a connect", async () => {
+    const state = new FakeState();
+    const object = new RealtimeRoomObject(state, {});
+    await join(object, roomClaims("usr_a"));
+    expect(state.storage.alarm).toBe(T0 + 60_000);
+    await join(object, channelClaims(STAFF, 300_000));
+    expect(state.storage.alarm).toBe(T0 + 60_000);
+  });
 });
 
 describe("RealtimeRoomObject internal requests", () => {
@@ -400,13 +424,36 @@ describe("RealtimeRoomObject internal requests", () => {
       reached: 0,
       present: false,
       rooms: ["tenant.ten_1", "tenant.ten_2"],
+      generation: 2,
     });
-    await object.fetch(post(P.unregister, { rooms: ["tenant.ten_1"] }));
+    await object.fetch(post(P.unregister, { rooms: ["tenant.ten_1"], generation: 2 }));
     expect(
       await broadcast(object, { broadcast: paid("principal.usr_a.inbox"), realms: [] }),
     ).toMatchObject({
       rooms: ["tenant.ten_2"],
     });
+  });
+
+  it("keeps a room that registered again after the broadcast that found it empty listed it", async () => {
+    const state = new FakeState();
+    const object = new RealtimeRoomObject(state, {});
+    await object.fetch(post(P.register, { room: "tenant.ten_1" }));
+    await object.fetch(post(P.register, { room: "tenant.ten_2" }));
+    const listed = (await broadcast(object, {
+      broadcast: paid("principal.usr_a.inbox"),
+      realms: [],
+    })) as { generation: number };
+    // A subscriber joins ten_1 and registers while the driver is still asking the tenant objects.
+    await object.fetch(post(P.register, { room: "tenant.ten_1" }));
+    const answer = await object.fetch(
+      post(P.unregister, {
+        rooms: ["tenant.ten_1", "tenant.ten_2"],
+        generation: listed.generation,
+      }),
+    );
+    expect(await answer.json()).toEqual({ unregistered: 1 });
+    const stored = await state.storage.list({ prefix: P.roomPrefix });
+    expect([...stored.keys()]).toEqual([`${P.roomPrefix}tenant.ten_1`]);
   });
 
   it("answers malformed requests with 400, unknown paths with 404 and a plain connect with 426", async () => {
@@ -415,7 +462,10 @@ describe("RealtimeRoomObject internal requests", () => {
     expect((await object.fetch(malformed)).status).toBe(400);
     expect((await object.fetch(post(P.broadcast, { broadcast: {} }))).status).toBe(400);
     expect((await object.fetch(post(P.register, {}))).status).toBe(400);
-    expect((await object.fetch(post(P.unregister, { rooms: [1] }))).status).toBe(400);
+    expect((await object.fetch(post(P.unregister, { rooms: [1], generation: 0 }))).status).toBe(
+      400,
+    );
+    expect((await object.fetch(post(P.unregister, { rooms: ["tenant.ten_1"] }))).status).toBe(400);
     expect((await object.fetch(post("/elsewhere", {}))).status).toBe(404);
     expect((await object.fetch(new Request(`${P.origin}/elsewhere`))).status).toBe(404);
     expect((await object.fetch(new Request(`${P.origin}${P.connect}`))).status).toBe(426);
