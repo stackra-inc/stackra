@@ -18,3 +18,5 @@ deployment and the advice it prints works.
 
 After upgrading, run `stackra gen` so each service gets `runway-config.ts`. The environment a deployed Encore service
 runs as comes from STA-2844's generated `environment.ts`.
+
+Upgrade entry: `app-runway-config-at-boot`

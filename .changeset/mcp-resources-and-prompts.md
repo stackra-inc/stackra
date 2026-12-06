@@ -23,3 +23,5 @@ Breaking for anyone who calls a proxied tool by name: the engine's local tools a
 other proxied tool `encore_x` is now `runtime_x`), so no tool name names the engine. The proxy forwards `runtime_x` to
 the engine as `x`. No alias is kept: `encore_x` is an unknown tool. MCP clients discover tools by name when they
 connect, so a client picks the new names up on its next connection.
+
+Upgrade entry: `mcp-runtime-tool-names`
