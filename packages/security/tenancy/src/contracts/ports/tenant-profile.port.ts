@@ -4,9 +4,10 @@
  * Boundary: an abstract class that is its own token. An app binds it to its generated client (`tenants.get-tenant` and
  *           the profile update the OS adds); it acts on the active tenant, so it takes no tenant id. The legal entities
  *           and domains are not here: the page takes them through props until their panel resources land.
- *           `MemoryTenantProfileDriver` in `./testing`.
+ *           Keyed `tenancy.TenantProfile`. `MemoryTenantProfileDriver` in `./testing`; on the server,
+ *           `PostgresTenantProfileDriver` in `./node` (`tenancy.profiles`), picked by `TenantStoresConfig.profile`.
  * Runtime: isomorphic
- * Governing contract: ADR 0260 (client ports); ADR 0263 (ports and drivers).
+ * Governing contract: ADR 0260 (client ports); ADR 0263 (ports and drivers); ADR 0541 (second slice).
  */
 import { Port } from "@stackra/contracts";
 
@@ -20,6 +21,9 @@ import type { TenantProfileView } from "#contracts/types/tenant-profile-view.typ
  * await profile.update({ name: "Acme Academy" });
  */
 export abstract class TenantProfile extends Port {
+  /** Type-only port key, so `DriverName<TenantProfile>` narrows to this port's drivers. */
+  declare readonly "~key": "tenancy.TenantProfile";
+
   /** Answers the active tenant's profile. */
   abstract get(): Promise<TenantProfileView>;
 
