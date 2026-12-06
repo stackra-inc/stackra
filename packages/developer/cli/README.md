@@ -340,7 +340,8 @@ A service is complete on creation: `stackra new service demo --area app --summar
 `stackra gen` and `stackra test` in the member, with no hand edit and no tool config written. It authors no root module
 (gen writes `#stackra/module`; an empty `src/<name>.module.ts` is refused as `empty_module`) and gets one
 `createTestingModule` test of the generated one. It pins `encore.dev` to the workspace's reference version (root
-`package.json` `stackra.encore`, else the default catalog, else the CLI's own) and never declares `"sideEffects": false`,
+`package.json` `stackra.engine`, else the deprecated `stackra.encore`, else the default catalog, else the CLI's own) and
+never declares `"sideEffects": false`,
 which lets Encore's bundler drop the generated Encore files' `import "./database"` (gen refuses it). `--data` adds the database test peers, `@stackra/testing`, an
 example module (`src/modules/notes/`: model, migration, a PGlite unit test, one `.int.test.ts`) and
 `"test:int": "stackra test --tier int"`; gen writes `.stackra/vitest.int.config.ts` for a member with an int test.

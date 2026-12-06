@@ -609,7 +609,7 @@ export async function generate(
           "service_side_effects_dropped",
           "package.json",
           `package.json declares "sideEffects": false, which lets the service runtime's bundler drop the side-effect imports of the generated ${encoreFolder} files (import "./database"), so the service boots with "no database url was provided"`,
-          'delete "sideEffects" from package.json: a service is bundled as an app, and the generated Encore files rely on side effects',
+          'delete "sideEffects" from package.json: a service is bundled as an app, and the generated service files rely on side effects',
         ),
       );
   }
