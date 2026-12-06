@@ -3,11 +3,14 @@
  * Purpose: unit tests of `WorkersCacheDriver`: it is the `Cache` port, it finds its KV namespace by the configured
  *          binding name and refuses to start without one, it writes with an `expirationTtl` of at least KV's 60
  *          seconds while a shorter lifetime still ends on the clock, `forget` follows every `list` page, dropping
- *          only the covered keys, and `forgetTag` drops the tagged entries with their marker keys; `add` rejects.
+ *          only the covered keys, and `forgetTag` drops the tagged entries with their marker keys; `add` rejects; a
+ *          binding that is not a whole KV namespace is refused at boot; a key past KV's 512 bytes is refused with a
+ *          `RangeError` before KV is called; and it passes the shared `runCacheConformance` suite with `cache.add`
+ *          skipped (the reason is in the driver's file contract), as ADR 0542's conformance plan asks.
  * Boundary: test only; the binding lookup (`cloudflare:workers`) is mocked with an in-memory KV namespace.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0269 (tests import @stackra/testing); ADR 0297 (decision 3);
- *                     ADR 0150 (decisions 1, 2 and 4).
+ *                     ADR 0150 (decisions 1, 2 and 4); ADR 0542 (conformance plan).
  */
 import { buildConfig } from "@stackra/config";
 import { Clock, Duration } from "@stackra/contracts";
@@ -20,6 +23,7 @@ import { CacheKey } from "#core/constants/cache-key.constant";
 import { LocalCacheLockDriver } from "#core/drivers/local-cache-lock.driver";
 import { NoneCacheMetricsDriver } from "#core/drivers/none-cache-metrics.driver";
 import { SharedCacheNamespaceDriver } from "#core/drivers/shared-cache-namespace.driver";
+import { runCacheConformance } from "#testing/functions/run-cache-conformance.function";
 import { WorkersCacheDriver } from "#worker/drivers/workers-cache.driver";
 
 /** The Worker's bindings: one in-memory KV namespace that lists one key per page. */
@@ -86,6 +90,26 @@ describe("WorkersCacheDriver", () => {
     expect(setup().cache).toBeInstanceOf(Cache);
   });
 
+  it("passes the cache conformance suite, add skipped", async () => {
+    setup();
+    // Each case gets a namespace unique to the run, so the one in-memory KV map serves them all.
+    const results = await runCacheConformance(
+      ({ namespace, clock }) =>
+        new WorkersCacheDriver(
+          buildConfig(CacheConfig, {
+            values: { driver: "workers", workers: { binding: "PAGE_CACHE" } },
+          }),
+          namespace,
+          clock,
+          new LocalCacheLockDriver(),
+          new NoneCacheMetricsDriver(),
+        ),
+      { skip: ["cache.add"] },
+    );
+    expect(results.flatMap((result) => result.mismatches)).toEqual([]);
+    expect(results).toHaveLength(5);
+  });
+
   it("rejects add: Workers KV has no atomic set-if-absent", async () => {
     const { cache } = setup();
     await expect(
@@ -144,5 +168,22 @@ describe("WorkersCacheDriver", () => {
     expect(worker.values.size).toBe(3);
     await cache.forgetTag(CacheKey.of(Category, "c"));
     expect([...worker.values.keys()]).toEqual(["/Product:prd_2"]);
+  });
+
+  it("refuses a binding that lacks put or delete", () => {
+    worker.bindings["HALF_KV"] = {
+      get: async () => null,
+      list: async () => ({ keys: [], list_complete: true }),
+    };
+    expect(() => setup("HALF_KV")).toThrow(/HALF_KV/);
+  });
+
+  it("refuses a key past KV's 512 bytes with a RangeError, before calling KV", async () => {
+    const { cache } = setup();
+    const long = CacheKey.of(Product, "x".repeat(600));
+    await expect(cache.put(long, 1, Duration.minutes(1))).rejects.toThrow(RangeError);
+    await expect(cache.get(long)).rejects.toThrow(/at most 512 bytes/);
+    expect(worker.kv.put).not.toHaveBeenCalled();
+    expect(worker.kv.get).not.toHaveBeenCalled();
   });
 });
