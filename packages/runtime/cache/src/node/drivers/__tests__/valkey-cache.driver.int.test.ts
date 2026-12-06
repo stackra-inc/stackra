@@ -7,7 +7,8 @@
  *          `forgetTag` reach the entries another instance wrote and only them; `remember` serves a stale entry inside
  *          its window while one reload replaces it; two namespaces stay apart on one server; and `add` is atomic on
  *          the server: of concurrent adds of one key from two instances exactly one wins, and the key is free again
- *          once its lifetime passes.
+ *          once its lifetime passes. It also passes every case of the shared cache conformance suite (ADR 0542
+ *          conformance plan) on the real server.
  * Boundary: integration tier (`.int`): needs Docker for the Testcontainers Valkey (`useValkey`). Each test has a key
  *           prefix of its own; the clock is the system clock, since the server's `PX` runs on real time.
  * Runtime: node (vitest)
@@ -28,6 +29,7 @@ import { NoneCacheMetricsDriver } from "#core/drivers/none-cache-metrics.driver"
 import { SharedCacheNamespaceDriver } from "#core/drivers/shared-cache-namespace.driver";
 import { useValkey } from "#node/__tests__/fixtures/valkey.fixture";
 import { ValkeyCacheDriver } from "#node/drivers/valkey-cache.driver";
+import { runCacheConformance } from "#testing/functions/run-cache-conformance.function";
 
 const valkey = useValkey();
 
@@ -83,6 +85,27 @@ class Category {}
 const TEN_MINUTES = Duration.minutes(10);
 
 describe(ValkeyCacheDriver, () => {
+  it("passes every case of the cache conformance suite", async () => {
+    // One config for every driver the suite builds: the suite hands each its own namespace and clock.
+    const config = buildConfig(CacheConfig, {
+      values: { driver: "valkey", valkey: { keyPrefix: "conformance:" } },
+      secrets: new CacheSecrets(),
+    });
+    const results = await runCacheConformance(({ namespace, clock }) =>
+      valkey.track(
+        new ValkeyCacheDriver(
+          config,
+          namespace,
+          clock,
+          new LocalCacheLockDriver(),
+          new NoneCacheMetricsDriver(),
+        ),
+      ),
+    );
+    expect(results.flatMap((result) => result.mismatches)).toEqual([]);
+    expect(results).toHaveLength(6);
+  });
+
   it("serves a value one instance put to another", async () => {
     const key = CacheKey.of(Product, "prd_1");
     await cacheOn("a:").put(key, { id: "prd_1", price: 1250 }, TEN_MINUTES);
