@@ -138,6 +138,7 @@ describe("runRunwayDeploy", () => {
       "eas",
       "mintlify",
       "cloudflare-workers",
+      "compose",
     ]);
     expect(output()).toBe(`production/web ${SHA.slice(0, 12)} up (static=v1)\n`);
   });
@@ -150,6 +151,7 @@ describe("runRunwayDeploy", () => {
       "eas",
       "mintlify",
       "cloudflare-workers",
+      "compose",
     ]);
   });
 

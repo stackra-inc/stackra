@@ -9,9 +9,10 @@
  *          export, so no file of an earlier export or a local install survives into the image.
  * Boundary: writes only inside `<repository>/.stackra/build/<group>/`, which it deletes first; writes nothing and
  *           leaves the old folder when the plan has a refusal. It never installs: the image build's own stage
- *           installs the locked packages with a frozen lockfile. Nothing in a default gen run or in the CLI calls it
- *           yet: it is exported from `@stackra/gen/node` under an `experimental` name, like the runtime-folder writer
- *           of step 7, until `stackra gen` wires the build folder behind a runway switch.
+ *           installs the locked packages with a frozen lockfile. A default gen run never calls it; the CLI does, as the
+ *           Compose target's first step (`stackra runway compose export`, and the compose provider `stackra deploy`
+ *           ships through, STA-3273). Its name keeps the `experimental` prefix until the build folder's shape is
+ *           settled for the other targets (ADR 0179 point 6).
  * Runtime: node
  * Governing contract: ADR 0091 (amendments of 2026-12-05); ADR 0352 (gen is Runway's build step); the 2026-12-04 loop 1
  *                     plan, step 10 and item A2.
