@@ -47,7 +47,7 @@
     {
       "port": "LockDriver",
       "key": "locking.LockDriver",
-      "candidates": ["memory", "postgres", "valkey"],
+      "candidates": ["memory", "postgres", "valkey", "durable_object"],
       "classes": {
         "memory": {
           "class": "MemoryLockDriver",
@@ -77,6 +77,18 @@
         "valkey": {
           "class": "ValkeyLockDriver",
           "from": "@stackra/locking/node",
+          "deps": [
+            {
+              "class": {
+                "name": "LockingConfig",
+                "from": "@stackra/locking"
+              }
+            }
+          ]
+        },
+        "durable_object": {
+          "class": "DurableObjectLockDriver",
+          "from": "@stackra/locking/worker",
           "deps": [
             {
               "class": {

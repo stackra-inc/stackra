@@ -67,7 +67,7 @@
     {
       "port": "FileSystem",
       "key": "filesystem.FileSystem",
-      "candidates": ["memory", "electron", "expo", "encore_bucket", "gcs", "local", "s3"],
+      "candidates": ["memory", "electron", "expo", "encore_bucket", "gcs", "local", "s3", "r2"],
       "classes": {
         "memory": {
           "class": "MemoryFileSystemDriver",
@@ -155,6 +155,24 @@
               "class": {
                 "name": "FilesystemConfig",
                 "from": "@stackra/filesystem"
+              }
+            }
+          ]
+        },
+        "r2": {
+          "class": "R2FileSystemDriver",
+          "from": "@stackra/filesystem/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "FilesystemConfig",
+                "from": "@stackra/filesystem"
+              }
+            },
+            {
+              "class": {
+                "name": "SecretStore",
+                "from": "@stackra/config/contracts"
               }
             }
           ]

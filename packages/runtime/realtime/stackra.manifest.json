@@ -75,7 +75,7 @@
     {
       "port": "RealtimeDriver",
       "key": "realtime.RealtimeDriver",
-      "candidates": ["memory", "sse", "web_socket"],
+      "candidates": ["memory", "sse", "web_socket", "durable_object"],
       "classes": {
         "memory": {
           "class": "MemoryRealtimeDriver",
@@ -112,9 +112,55 @@
               }
             }
           ]
+        },
+        "durable_object": {
+          "class": "DurableObjectRealtimeDriver",
+          "from": "@stackra/realtime/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "RealtimeConfig",
+                "from": "@stackra/realtime"
+              }
+            },
+            {
+              "class": {
+                "name": "Logger",
+                "from": "@stackra/contracts"
+              }
+            }
+          ]
         }
       },
       "selectedBy": "config:realtime.driver",
+      "config": {
+        "class": "RealtimeConfig",
+        "from": "@stackra/realtime"
+      }
+    },
+    {
+      "port": "RealtimeTokenSeal",
+      "key": "realtime.RealtimeTokenSeal",
+      "candidates": ["process", "hmac"],
+      "classes": {
+        "process": {
+          "class": "ProcessRealtimeTokenSealDriver",
+          "from": "@stackra/realtime"
+        },
+        "hmac": {
+          "class": "HmacRealtimeTokenSealDriver",
+          "from": "@stackra/realtime/worker",
+          "deps": [
+            {
+              "class": {
+                "name": "RealtimeConfig",
+                "from": "@stackra/realtime"
+              }
+            }
+          ]
+        }
+      },
+      "selectedBy": "config:realtime.tokenSeal",
       "config": {
         "class": "RealtimeConfig",
         "from": "@stackra/realtime"
@@ -195,6 +241,15 @@
       "field": "localRelayKey"
     },
     {
+      "name": "REALTIME_TOKEN_KEY",
+      "kind": "secret",
+      "type": "string",
+      "required": false,
+      "config": "realtime",
+      "class": "RealtimeConfig",
+      "field": "tokenKey"
+    },
+    {
       "name": "REALTIME_VALKEY_URL",
       "kind": "secret",
       "type": "string",
@@ -244,6 +299,12 @@
             "name": "RealtimeConfig",
             "from": "@stackra/realtime"
           }
+        },
+        {
+          "class": {
+            "name": "RealtimeTokenSeal",
+            "from": "@stackra/realtime/contracts"
+          }
         }
       ]
     },
@@ -284,6 +345,12 @@
         {
           "class": {
             "name": "RealtimeFanout",
+            "from": "@stackra/realtime/contracts"
+          }
+        },
+        {
+          "class": {
+            "name": "RealtimeTokenSeal",
             "from": "@stackra/realtime/contracts"
           }
         }
