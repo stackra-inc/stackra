@@ -1,6 +1,6 @@
 ---
 title: "0091 — The Encore app is generated into .stackra/encore; services hold no Encore files"
-description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30 and 2026-12-05 (the probe routes; the runtime-folder spike; the build folder) · 2026-10-19"
+description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amendments of 2026-11-09, 2026-11-10, 2026-11-30, 2026-12-05 (the probe routes; the runtime-folder spike; the build folder) and 2026-12-06 (the build-folder export is a CLI step) · 2026-10-19"
 ---
 
 <Note>
@@ -52,6 +52,12 @@ description: "Accepted, amended by 0158, 0268, 0294, 0295, 0542 and its own amen
   passed checks 1 to 3 of its list on Encore 1.58.10. One engine app in `.stackra/runtime/` is the
   chosen layout for created apps, experimental until the remaining checks pass; nothing changes for
   an existing app until then.
+</Note>
+
+<Note>
+  Amended 2026-12-06 (below), by the owner's ruling "Yes, deploy drives Compose": the build-folder
+  export is a normal CLI step. `stackra runway compose export` calls gen's exporter, and so does the
+  compose provider that `stackra deploy` and `stackra promote` ship through (ADR 0179).
 </Note>
 
 ## Context
@@ -345,7 +351,7 @@ rules change, and one fix lands:
 
    Copies keep their source maps, computed from the build folder's depth. The exporter is
    `experimentalExportBuildFolder` from `@stackra/gen/node`. Like the runtime folder's writer, no CLI command calls it
-   yet.
+   yet (replaced by the amendment of 2026-12-06, below: the CLI calls it now).
 
 2. **The engine's own path is the runtime tsconfig's one `paths` entry.** The runtime folder's `tsconfig.json` maps
    `~encore/*` to `./encore.gen/*`. Rule 1 of the spike amendment ("a `tsconfig.json` with no `paths`") is narrowed:
@@ -418,6 +424,26 @@ rules change, and one fix lands:
    run wrote one row (the proof report has the minutes). A tenant user's call is still refused (a served call gets no
    scope from the token).
 
+## Amendment 2026-12-06: the build-folder export is a CLI step
+
+The owner ruled on 6 Dec: "Yes, deploy drives Compose". Runway's deploy and promote now drive the Compose target
+(ADR 0179, amendment of 2026-12-06), and the build-folder export becomes a normal CLI step (STA-3273). This replaces
+the last sentence of point 1 of the build-folder amendment ("no CLI command calls it yet").
+
+1. **The CLI calls the exporter.** `stackra runway compose export` writes `.stackra/build/app/` from every folder
+   under `services/` that holds a `package.json`, through `experimentalExportBuildFolder`. It replaces the whole
+   folder, or writes nothing and names each refusal (exit 1). The compose provider that `stackra deploy --env <env>`
+   and `stackra promote` ship through runs the same export before it builds, so an operator runs the command by hand
+   only to build with the `stackra runway compose` commands.
+2. **The CLI is where gen and Runway meet.** Runway never imports gen (ADR 0352: gen is Runway's build step). The
+   export command lives in the CLI, beside Runway's own compose commands, and the CLI hands gen's exporter to the
+   compose provider. The `runway` alias binary, which is Runway's alone, has no `compose export`.
+3. **What stays.** A default gen run still never writes a build folder. The exporter keeps its `experimental` prefix
+   until the build folder's shape is settled for the targets after Compose (the Helm and Zarf artefacts of ADR 0179).
+   The CLI step itself is not experimental: its command, its refusals and its exit codes are the contract. The
+   runtime folder's writer and watcher (point 5 of the runtime-folder amendment) are unchanged: no default gen run and
+   no CLI command calls them.
+
 ## Supersedes and sources
 
 Supersedes: [0041](/adr/0041-decorated-controllers-and-build-time-generator) (decisions 1, 3 to 7 restated; output moves from
@@ -425,4 +451,5 @@ Supersedes: [0041](/adr/0041-decorated-controllers-and-build-time-generator) (de
 and 4, and [0042](/adr/0042-di-first-with-one-container-per-service) decision 5. Sources: owner decision in chat, 2026-10-19
 (Round 9 G3). Amended by [0098](/adr/0098-actions-are-the-unit) (decision 7). Evidence: spike `stackra-spike-gen/FINDINGS.md` (local
 throwaway repository, Encore CLI 1.58.6), all six cases passed; hot-reload spike in the same repository (`tools/dev.mjs`), about
-0.6 s from edit to response.
+0.6 s from edit to response. The amendment of 2026-12-06: the owner's ruling in chat on 2026-12-06 ("Yes, deploy drives
+Compose"), built by STA-3273.

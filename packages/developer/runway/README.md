@@ -635,7 +635,9 @@ passes in), builds the image and runs `compose up` with the commit, which `deplo
 that up's time. `verify` needs the environment to run the commit and every replica of the probe owner to answer
 `/healthz` and `/readyz` on its published port as gen's probe routes do. `rollback` runs the record's images again, and
 `current` reads the commit of the last up. It refuses a target with a region or a dedicated deployment. A promotion
-builds the commit again for the target environment, since the image holds the environment's address.
+builds the commit again for the target environment, since the image holds the environment's address. `current` reads
+this host's record only, so a promotion between environments on different hosts needs `--sha` (ADR 0179, amendment of
+2026-12-06).
 A docs app ships through `mintlify` until its site moves to Fumadocs (ADR 0514). The self-hosted site is then
 `docs: cloudflare-workers`, with the docs app as a `targets.cloudflare-workers.members` entry of `kind: docs`.
 

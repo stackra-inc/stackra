@@ -9,11 +9,15 @@
  *          record) and names the record file when its last line is not JSON; rollback ups the record's time again
  *          with its commit; verify is down when the environment runs another commit, and otherwise asks
  *          the probe owner's published port, over a real HTTP server, for `/healthz` and `/readyz`: up when both
- *          answer as gen's probe routes do, down on a 503 readyz.
+ *          answer as gen's probe routes do, down on a 503 readyz. Under `promote` on a host that runs production
+ *          only (staging on another host): with no staging record the promotion refuses and asks for the commit,
+ *          with `--sha` it exports, builds, ups and verifies, and an older staging record of this host is refused
+ *          at the checkout, never shipped.
  * Boundary: test only; temporary repositories in the Compose proof's shape; `git` is a fake runner, the build and
  *           the up are fakes, and the probe routes are a real server on 127.0.0.1. No Docker is reached.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022 (test placement); ADR 0352 (decision 3); STA-3273.
+ * Governing contract: ADR 0022 (test placement); ADR 0352 (decision 3); ADR 0179 (amendment of 2026-12-06);
+ *                     STA-3273.
  */
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +26,9 @@ import { HealthStatus } from "@stackra/contracts";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 
 import { RunwayUnresolvedError } from "#core/errors/runway-unresolved.error";
+import { promote } from "#core/functions/promote.function";
 import type { DeployTarget } from "#core/types/deploy-target.type";
+import type { RootRunway } from "#core/types/root-runway.type";
 import { ComposeProviderDriver } from "#node/drivers/compose-provider.driver";
 import {
   composeRepository,
@@ -283,5 +289,47 @@ describe("ComposeProviderDriver verify (plan A17: the probe routes served end to
       status: HealthStatus.Down,
       detail: `production runs ${SHA} on this host, not ${OTHER}`,
     });
+  });
+});
+
+/** Staging and production both send their services to compose; production deploys on promotion. */
+const PROMOTING = {
+  environments: {
+    staging: { destinations: { services: "compose" } },
+    production: { destinations: { services: "compose" }, deploy: { on: "promote" } },
+  },
+} as unknown as RootRunway;
+
+describe("ComposeProviderDriver under promote (staging and production on different hosts)", () => {
+  it("refuses with no staging record on this host, and ships the commit --sha names", async () => {
+    // This host runs production only. The fake up records nothing, so the production line
+    // `serving` wrote stands in for the up's own.
+    const { root } = await serving();
+    const { compose, steps } = driver(root);
+    await expect(promote(PROMOTING, "staging", "production", [compose])).rejects.toThrow(
+      "staging runs no release to promote; name the commit",
+    );
+    expect(steps).toEqual([]);
+
+    const [result] = await promote(PROMOTING, "staging", "production", [compose], SHA);
+    expect(result).toEqual({
+      record: { target: "production/services", sha: SHA, reference: "2026-12-06T06:00:00.000Z" },
+      report: { status: HealthStatus.Up },
+    });
+    expect(steps).toEqual([
+      "export <root> services/catalogue,services/channels",
+      "build production",
+      "up production",
+    ]);
+  });
+
+  it("reads this host's own staging record, so an older one is refused at the checkout, never shipped", async () => {
+    const root = repository();
+    record(root, { at: "2026-12-01T00:00:00.000Z", sha: OTHER }, "staging");
+    const { compose, steps } = driver(root, SHA);
+    await expect(promote(PROMOTING, "staging", "production", [compose])).rejects.toThrow(
+      `check out ${OTHER} (now ${SHA})`,
+    );
+    expect(steps).toEqual([]);
   });
 });

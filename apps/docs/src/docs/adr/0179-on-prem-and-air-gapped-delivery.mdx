@@ -1,6 +1,6 @@
 ---
 title: "0179 — On-prem and air-gapped delivery"
-description: "Accepted, amended by 0289 and its own amendment of 2026-12-05 (Runway writes the on-prem Compose, Helm and Zarf artefacts; STA-2051 decided) · 2026-10-20"
+description: "Accepted, amended by 0289 and its own amendments of 2026-12-05 (Runway writes the on-prem Compose, Helm and Zarf artefacts; STA-2051 decided) and 2026-12-06 (deploy and promote drive Compose) · 2026-10-20"
 ---
 
 <Note>
@@ -15,6 +15,12 @@ description: "Accepted, amended by 0289 and its own amendment of 2026-12-05 (Run
   Amended 2026-12-05 (below): gen builds and Runway places. Runway writes the on-prem Compose, Helm
   and Zarf artefacts (STA-2051: decided on 5 Dec under the owner's standing order to apply all
   recommendations; to be confirmed by the owner; reversible).
+</Note>
+
+<Note>
+  Amended 2026-12-06 (below), by the owner's ruling "Yes, deploy drives Compose": Runway's deploy
+  and promote drive the self-hosted Compose target through the provider port of ADR 0352, and the
+  build-folder export is a normal CLI step. This replaces point 6 of the amendment of 2026-12-05.
 </Note>
 
 <Note>
@@ -90,11 +96,45 @@ decided (point 4): gen builds, Runway places.
    Runway names everything per member by the member key; the engine service name only selects the build. Each
    process refuses to start on a hosted-services list it cannot honour, and a given, pinned or rolled-back deploy
    runs one image per member too.
-6. **Not yet ADR 0352's provider.** The Compose commands are not behind the provider port of ADR 0352 (decision 3):
-   `runway deploy` and `runway promote` do not drive Compose. Each `up` writes a local record (when, which image,
-   which Postgres image) that `up --image` can roll back to, not the deployment record of decision 7. Secrets come
-   from the operator's shell, not from Infisical (ADR 0173). The provider port, the deployment record and the
-   Infisical source are the next step for this target.
+6. **Not yet ADR 0352's provider** (replaced by the amendment of 2026-12-06, below). The Compose commands are not
+   behind the provider port of ADR 0352 (decision 3): `runway deploy` and `runway promote` do not drive Compose. Each
+   `up` writes a local record (when, which image, which Postgres image) that `up --image` can roll back to, not the
+   deployment record of decision 7. Secrets come from the operator's shell, not from Infisical (ADR 0173). The
+   provider port, the deployment record and the Infisical source are the next step for this target.
+
+## Amendment 2026-12-06: deploy and promote drive Compose
+
+The owner ruled on 6 Dec: "Yes, deploy drives Compose". This replaces point 6 of the amendment of 2026-12-05
+(STA-3273). Points 1 to 5 stand.
+
+1. **Compose is ADR 0352's provider.** The Compose target sits behind the provider port of ADR 0352 (decision 3), as
+   `ComposeProviderDriver`, and Runway's deploy and promote drive it. `stackra deploy --env <env>` and
+   `stackra promote --to <env>` run on the Docker host, from a checkout of the commit. The provider:
+   - checks that the checkout is the commit it ships;
+   - exports the build folder, builds the images and runs `up`, which records the commit;
+   - verifies: the environment must run that commit, and every replica of the member that serves the probe routes
+     must answer `GET /healthz` and `GET /readyz` as gen's probe routes do. A deploy that does not verify fails.
+
+   `compose` is a driven destination, no longer a planned one. `stackra runway deploy <target>` and
+   `stackra runway promote <sha>` stay what they are: they dispatch the caller workflows (`targets.compose.workflows`)
+   and run nothing on the host themselves.
+
+2. **The build-folder export is a normal CLI step.** `stackra runway compose export` writes the build folder through
+   gen's exporter, and the deploy runs the same export before it builds. The step lives in the CLI, since Runway never
+   imports gen (ADR 0352: gen is Runway's build step): the CLI hands gen's exporter to the provider. ADR 0091
+   (amendment of 2026-12-06) records the gen side.
+3. **A promotion builds the commit again.** The image holds the environment's published address, so a promotion builds
+   the commit again for the target environment, with the same frozen lockfile and pinned engine, instead of moving the
+   source environment's image. The commit is the one `--sha` names, or else the one the source environment's last `up`
+   recorded on this host. That record is local to the host. So when the source and the target environments run on
+   different hosts, the promotion needs `--sha`; the [runway compose](/runway/compose) page says where to read the
+   commit.
+4. **What point 6 keeps.** Each `up` still writes the local record (`deploys.jsonl`). It now also holds the commit,
+   and it is the provider's `current`. Rollback runs a recorded up's images again. It is still not the deployment
+   record of ADR 0352 (decision 7). Secrets still come from the operator's shell (`stackra runway compose secrets`),
+   and the deploy never reads or writes a secret value. A managed secret source and the deployment record stay the
+   next step for this target. Compose runs one environment on one host, so the provider refuses a target with
+   regions, a dedicated deployment, or any kind but `services`.
 
 ## Alternatives
 
@@ -103,4 +143,5 @@ decided (point 4): gen builds, Runway places.
 ## Supersedes and sources
 
 Supersedes: none. Amends: [0076](/adr/0076-every-package-runs-saas-on-prem-and-air-gapped). Sources: owner answers PK9–PK14 (`stackra-decisions-2026-10-19.md` L377, L467–469, 2026-10-20);
-gap analysis D-14 and E-04.
+gap analysis D-14 and E-04. The amendment of 2026-12-06: the owner's ruling in chat on 2026-12-06 ("Yes, deploy
+drives Compose"), built by STA-3273.
