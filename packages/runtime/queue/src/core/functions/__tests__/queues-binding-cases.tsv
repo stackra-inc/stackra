@@ -1,0 +1,13 @@
+# The shared fixture of the Cloudflare Queues producer binding rule (ADR 0542 decision 4). @stackra/queue's
+# queuesBindingOf and gen's mirror in workerQueuesOf both read it, so the binding gen writes into the build facts is
+# the binding the Workers publisher reads. Tab separated: topic, bindingPrefix, overrides (topic=BINDING, comma
+# separated, - for none), expected binding. Lines starting with # are comments.
+topic	prefix	overrides	binding
+queue.notes	QUEUE_	-	QUEUE_QUEUE_NOTES
+queue.default	QUEUE_	-	QUEUE_QUEUE_DEFAULT
+orders.order.paid.v1	QUEUE_	-	QUEUE_ORDERS_ORDER_PAID_V1
+front-desk.guest-checked-in.v2	Q_	-	Q_FRONT_DESK_GUEST_CHECKED_IN_V2
+queue.bulkImport	QUEUE_	-	QUEUE_QUEUE_BULK_IMPORT
+queue.notes	QUEUE_	queue.notes=NOTES_JOBS	NOTES_JOBS
+orders.order.paid.v1	QUEUE_	queue.notes=NOTES_JOBS	QUEUE_ORDERS_ORDER_PAID_V1
+constructor	QUEUE_	-	QUEUE_CONSTRUCTOR
