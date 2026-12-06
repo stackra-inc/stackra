@@ -18,7 +18,7 @@ export default mergeConfig(
 | `.` / `./preset`      | every Node library                                              |
 | `./preset-decorators` | the DI tier (legacy decorators, no metadata emission; ADR-0005) |
 | `./preset-react`      | React libraries and the console app (jsdom)                     |
-| `./coverage`          | `withCoverage`, the shared coverage gate                        |
+| `./coverage`          | `withCoverage`, the shared coverage gate at each member's floor |
 | `./int`               | `intTier`, the integration tier (`test:int`) of a member        |
 | `./generated`         | `loadGeneratedConfig`, gen's member config or its stand-in      |
 
@@ -35,6 +35,14 @@ const generated = await loadGeneratedConfig(new URL("./.stackra/vitest.config.ts
 
 The repository root's `vitest.config.ts` lists every member config as a Vitest project, so the VS Code Vitest extension
 loads one config (`vitest.rootConfig` in `.vscode/settings.json`).
+
+`withCoverage` reads the member's name from the `package.json` in the config's `root` (else the working directory a
+`test:coverage` script runs in) and applies its floor (ADR 0182 decision 2): lines and functions 80, branches 70
+(`COVERAGE_THRESHOLDS`), or 90/90/80 (`STRICT_COVERAGE_THRESHOLDS`) for the packages in `STRICT_COVERAGE_PACKAGES`:
+every `packages/security` package, plus actions, outbox, workflow, versioning and validation. `coverageThresholdsFor(name)`
+answers the floor of one package. A member that cannot meet its floor lowers one threshold in its own
+`vitest.config.ts` with the reason (`withCoverage(config, { thresholds: { branches: 75 } })`). `pnpm test:coverage`
+runs the gate over packages and services; `pnpm verify:box` and `stackra check --with-tests` run it.
 
 The base preset sets `pool: "forks"`, `maxWorkers` at half the CPUs (`STACKRA_TEST_MAX_WORKERS` overrides it),
 `testTimeout` 30 s and `hookTimeout` 60 s, because service tests boot a PGlite (3 to 4 s of CPU each). `intTier` keeps
