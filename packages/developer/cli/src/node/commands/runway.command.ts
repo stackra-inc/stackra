@@ -3,16 +3,20 @@
  * Purpose: `RunwayCommand`, `stackra runway <command>`: every Runway command (plan, deploy, promote, rollback, status,
  *          validate, drift, secrets, env) through the framework's one public command, as ADR 0529 decision 4 amended
  *          decides. It runs @stackra/runway's `RUNWAY_COMMANDS` on their own console with the run's raw tokens, so
- *          their options, exit codes and `--json` envelopes are the `runway` binary's, byte for byte.
+ *          their options, exit codes and `--json` envelopes are the `runway` binary's, byte for byte, plus
+ *          `compose export` (`RunwayComposeExportCommand`), the Compose target's build-folder step, which needs gen
+ *          and so lives in the CLI (STA-3273).
  * Boundary: a passthrough; it parses nothing itself and writes only through the run's streams. The `runway` binary
- *           stays as an alias for one minor release (STA-2214), then goes.
+ *           stays as an alias for one minor release (STA-2214), then goes; it has no `compose export`.
  * Runtime: node
- * Governing contract: ADR 0529 (decision 4, amended 2026-11-06); ADR 0506 (decision 8); ADR 0500 (decision 1).
+ * Governing contract: ADR 0529 (decision 4, amended 2026-11-06); ADR 0506 (decision 8); ADR 0500 (decision 1);
+ *                     ADR 0352 (gen is Runway's build step); STA-3273.
  */
 import { Command, createConsole, type CommandIo } from "@stackra/console";
 import { nodePorts } from "@stackra/console/node";
 import { RUNWAY_COMMANDS } from "@stackra/runway/node";
 
+import { RunwayComposeExportCommand } from "#node/commands/runway-compose-export.command";
 import { cliVersion } from "#node/functions/cli-version.function";
 
 /** `stackra runway <command>`: Runway's commands under the framework command. */
@@ -20,7 +24,7 @@ export class RunwayCommand extends Command({
   name: "runway",
   bin: true,
   description:
-    "Runway's commands: plan, deploy, promote, rollback, status, validate, drift, secrets, env (`stackra runway help [command]`)",
+    "Runway's commands: plan, deploy, promote, rollback, status, validate, drift, secrets, env, compose (`stackra runway help [command]`)",
   examples: [
     "stackra runway help",
     "stackra runway help deploy",
@@ -36,7 +40,8 @@ export class RunwayCommand extends Command({
     return createConsole({
       name: "stackra runway",
       version: cliVersion(),
-      commands: RUNWAY_COMMANDS,
+      // Runway's commands, and the build-folder export the Compose target starts from (gen's, so the CLI's).
+      commands: [...RUNWAY_COMMANDS, RunwayComposeExportCommand],
       requireCommand: true,
     }).run(io.rest, {
       ...nodePorts(),

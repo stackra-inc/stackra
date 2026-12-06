@@ -17,7 +17,8 @@
  *          (`RUNWAY_DEFAULTS`, `RunwayKeyLevel`, `compareWithDefaults`, the owner's direction of 2026-12-04), the
  *          refusal of the engine block removed in 0.34.0 (`ENGINE_BLOCK_REMOVED`, code `runway_engine_block_removed`,
  *          for the CLI's checks to share), the
- *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`), the Compose
+ *          destinations named before their driver ships (`PLANNED_DESTINATIONS`, `plannedDestinations`; empty since
+ *          `compose` was driven), the Compose
  *          target's pure planners (`composeDeployOf`, `composeMembersOf`, `databaseRolesSqlOf`, `runtimeConfigOf`, `secretsFileOf`,
  *          `composeSecretNamesOf`, `builderDockerfileOf`, `imageDockerfileOf`, `COMPOSE_DEPLOY`, `COMPOSE_IMAGES`,
  *          `ENGINE_RELEASES`, `BUILD_FACTS_SCHEMA`, loop 1 step 10, STA-3273), their enums, errors and types.
