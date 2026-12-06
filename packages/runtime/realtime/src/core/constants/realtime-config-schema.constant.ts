@@ -3,7 +3,8 @@
  * Purpose: `REALTIME_CONFIG_SCHEMA`, the zod schema this package ships for `RealtimeConfig` (exported as
  *          `RealtimeConfig$`): the server driver, the realtime origin, the realms allowed on tenant channels, the
  *          subscribe token's lifetime, the client's background and reconnect behaviour, the fan-out between instances,
- *          the room caps and the venue's local-network relay.
+ *          the room caps, the venue's local-network relay, where subscribe tokens keep their claims (`tokenSeal`, with
+ *          the `tokenKey` secret for `hmac`) and the Workers target's Durable Object rooms (`durableObject`).
  *          The `health` field tunes `RealtimeHealthIndicatorDriver` for `/readyz`.
  * Boundary: the stand-in for what gen writes for this package. Every field has a default, so `.parse({})` gives the
  *           full defaults and a host's generated `RealtimeConfig$` extends it (`shape.x.unwrap().default(...)`). The
@@ -38,7 +39,9 @@ const isTokenTtl = (value: unknown): value is Duration =>
 // shortcut: authored until gen compiles this package's RealtimeOptions into #stackra/schemas; replace with STA-339.
 /** The shipped `RealtimeConfig$`. */
 export const REALTIME_CONFIG_SCHEMA = z.object({
-  driver: z.enum(["sse", "websocket", "memory"]).default("memory"),
+  driver: z.enum(["sse", "websocket", "memory", "durable_object"]).default("memory"),
+  tokenSeal: z.enum(["process", "hmac"]).default("process"),
+  tokenKey: z.string().default(""),
   origin: z.string().regex(ORIGIN).default(""),
   channelRealms: z.array(z.enum(Enum.values(Realm))).default(() => Enum.values(Realm)),
   subscribeTokenTtl: z
@@ -73,5 +76,17 @@ export const REALTIME_CONFIG_SCHEMA = z.object({
   localRelayAddress: z.string().default(""),
   localRelayPeers: z.array(z.string().regex(/^https?:\/\/[^/\s]+$/)).default(() => []),
   localRelayProbeMs: z.number().int().min(100).default(1500),
+  durableObject: z
+    .object({
+      binding: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .default("REALTIME_ROOMS"),
+      path: z
+        .string()
+        .regex(/^\/[a-z0-9/_-]*$/)
+        .default("/realtime"),
+    })
+    .default(() => ({ binding: "REALTIME_ROOMS", path: "/realtime" })),
   health: HEALTH_CHECK_SCHEMA,
 });

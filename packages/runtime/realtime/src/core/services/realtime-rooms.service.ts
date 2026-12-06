@@ -17,8 +17,13 @@
  *           A publish key works only for the member's own principal. A grant with `recheckEdit` has the edit right asked
  *           again before each `update` is relayed: a `false` answer (or a failed check) refuses that update and every
  *           later one, so a right revoked mid-session drops the member's next edit (the member stays as a viewer).
+ *           The room key, the message check, the caps and the close codes are pure functions this service shares with
+ *           the Workers `RealtimeRoomObject`, so both targets apply one protocol. Where a token's claims live is the
+ *           `RealtimeTokenSeal` driver's choice: `process` (the default) keeps them here; `hmac` seals them into the
+ *           token for the Workers room objects (ADR 0542), and then this service keeps nothing for it.
  * Runtime: isomorphic
- * Governing contract: ADR 0346 (decisions 1 and 3 to 6); ADR 0225 (decision 1); ADR 0294 (decisions 16 and 17).
+ * Governing contract: ADR 0346 (decisions 1 and 3 to 6); ADR 0225 (decision 1); ADR 0294 (decisions 16 and 17);
+ *                     ADR 0542 (decision 4).
  */
 import { Service } from "@stackra/container";
 import { Duration } from "@stackra/contracts";
@@ -26,28 +31,22 @@ import { ForbiddenError, isRefusal } from "@stackra/errors";
 
 import type { RealtimeConfig } from "#config/realtime.config";
 import type { RealtimeFanout } from "#contracts/ports/realtime-fanout.port";
+import type { RealtimeTokenSeal } from "#contracts/ports/realtime-token-seal.port";
 import type { FanoutMessage } from "#contracts/types/fanout-message.type";
 import type { RoomFrame } from "#contracts/types/room-frame.type";
 import type { RoomGrant } from "#contracts/types/room-grant.type";
 import type { RoomPeerRef } from "#contracts/types/room-peer-ref.type";
 import type { RoomPublish } from "#contracts/types/room-publish.type";
+import { REALTIME_CLOSE } from "#core/constants/realtime-close.constant";
+import { ProcessRealtimeTokenSealDriver } from "#core/drivers/process-realtime-token-seal.driver";
 import { RoomLimitReachedError } from "#core/errors/room-limit-reached.error";
+import { isRoomPublish } from "#core/functions/is-room-publish.function";
+import { meterRoomMessage } from "#core/functions/meter-room-message.function";
+import { roomKeyOf } from "#core/functions/room-key-of.function";
 import type { RealtimeToken } from "#core/types/realtime-token.type";
 import type { RoomMember } from "#core/types/room-member.type";
 import type { RoomPeer } from "#core/types/room-peer.type";
 import type { RoomSocket } from "#core/types/room-socket.type";
-
-/** Close code: the room token was unknown, used or expired. */
-const UNAUTHORISED = 4401;
-
-/** Close code: the token's lifetime ended; rejoin with a new one. */
-const TOKEN_EXPIRED = 4001;
-
-/** Close code: the member sent nothing for the idle time. */
-const IDLE = 4408;
-
-/** Close code: a cap was reached. */
-const LIMIT = 4429;
 
 /** How often a comment line keeps an idle room stream alive, under the usual 30 to 60 second proxy timeouts. */
 const HEARTBEAT_MS = 25_000;
@@ -58,9 +57,6 @@ const STREAM_HEADERS = {
   "cache-control": "no-store",
   "x-accel-buffering": "no",
 };
-
-/** The kinds a member may publish. */
-const KINDS: ReadonlySet<string> = new Set(["presence", "awareness", "update"]);
 
 /** A token waiting to be redeemed. */
 interface Pending {
@@ -81,16 +77,6 @@ interface Entry {
   sent: number;
   idle: ReturnType<typeof setTimeout> | undefined;
   leave: () => void;
-}
-
-/** Whether `value` is a well-formed member message. */
-function isPublish(value: unknown): value is RoomPublish {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    KINDS.has((value as { t?: unknown }).t as string) &&
-    "data" in value
-  );
 }
 
 /**
@@ -118,14 +104,23 @@ export class RealtimeRooms extends Service {
   /** The other instances' member counts: room to instance to its count and when it arrived. */
   private readonly remote = new Map<string, Map<string, { members: number; at: number }>>();
 
+  /** Where a token's claims live: this service's map (`process`) or the token itself (`hmac`). */
+  private readonly seal: RealtimeTokenSeal;
+
   /**
    * @param config - the token lifetime and the room caps.
    * @param fanout - carries frames to this service's other instances.
+   * @param seal - the `realtime.tokenSeal` driver; the in-process map when absent.
    */
-  constructor(config: RealtimeConfig, fanout: RealtimeFanout) {
+  constructor(
+    config: RealtimeConfig,
+    fanout: RealtimeFanout,
+    seal: RealtimeTokenSeal = new ProcessRealtimeTokenSealDriver(),
+  ) {
     super();
     this.config = config;
     this.fanout = fanout;
+    this.seal = seal;
   }
 
   /** How many members room `<tenant>:<document>` holds on this instance. */
@@ -140,10 +135,21 @@ export class RealtimeRooms extends Service {
    */
   issueToken(grant: RoomGrant): RealtimeToken {
     const now = Date.now();
+    const lifetime = Duration.toMilliseconds(this.config.subscribeTokenTtl);
+    // `recheckEdit` is a function and cannot travel in a token: a sealed membership keeps `mayEdit` for its lifetime.
+    const sealed = this.seal.seal({
+      kind: "room",
+      id: crypto.randomUUID(),
+      expiresAt: now + lifetime,
+      session: grant.session,
+      document: grant.document,
+      mayEdit: grant.mayEdit,
+    });
+    if (sealed !== undefined) return { token: sealed, expiresAt: new Date(now + lifetime) };
     for (const [token, entry] of this.pending)
       if (entry.expiresAt <= now) this.pending.delete(token);
     const token = crypto.randomUUID();
-    const expiresAt = now + Duration.toMilliseconds(this.config.subscribeTokenTtl);
+    const expiresAt = now + lifetime;
     this.pending.set(token, { grant, expiresAt });
     return { token, expiresAt: new Date(expiresAt) };
   }
@@ -160,7 +166,7 @@ export class RealtimeRooms extends Service {
     const remaining = found === undefined ? 0 : found.expiresAt - Date.now();
     if (found === undefined || remaining <= 0) return undefined;
     const { grant } = found;
-    const room = `${grant.session.scopeId ?? "platform"}:${grant.document}`;
+    const room = roomKeyOf(grant.session, grant.document);
     const members = this.rooms.get(room) ?? new Set<Entry>();
     if (members.size + this.remoteMembers(room) >= this.config.rooms.maxMembers)
       throw RoomLimitReachedError.create();
@@ -169,7 +175,10 @@ export class RealtimeRooms extends Service {
       peerId: crypto.randomUUID(),
       principalId: grant.session.principalId,
     });
-    const expiry = setTimeout(() => this.drop(entry, TOKEN_EXPIRED, "token_expired"), remaining);
+    const expiry = setTimeout(
+      () => this.drop(entry, REALTIME_CLOSE.tokenExpired.code, REALTIME_CLOSE.tokenExpired.reason),
+      remaining,
+    );
     let left = false;
     const key = crypto.randomUUID();
     const entry: Entry = {
@@ -224,11 +233,11 @@ export class RealtimeRooms extends Service {
       });
     } catch (error) {
       if (!isRefusal(error, RoomLimitReachedError)) throw error;
-      socket.close(LIMIT, "room_limit_reached");
+      socket.close(REALTIME_CLOSE.limit.code, REALTIME_CLOSE.limit.reason);
       return false;
     }
     if (member === undefined) {
-      socket.close(UNAUTHORISED, "unauthorised");
+      socket.close(REALTIME_CLOSE.unauthorised.code, REALTIME_CLOSE.unauthorised.reason);
       return false;
     }
     const joined = member;
@@ -245,7 +254,7 @@ export class RealtimeRooms extends Service {
       } catch {
         return;
       }
-      if (!isPublish(message)) return;
+      if (!isRoomPublish(message)) return;
       try {
         void joined.publish(message)?.catch(refuse);
       } catch (error) {
@@ -383,16 +392,11 @@ export class RealtimeRooms extends Service {
    *          ForbiddenError when the right is gone.
    */
   private publish(room: string, entry: Entry, message: RoomPublish): Promise<void> | undefined {
-    const { maxMessageBytes, maxMessagesPerSecond } = this.config.rooms;
-    const size = new TextEncoder().encode(JSON.stringify(message.data ?? null)).length;
-    const now = Date.now();
-    if (now - entry.windowStart >= 1000) {
-      entry.windowStart = now;
-      entry.sent = 0;
-    }
-    entry.sent += 1;
-    if (size > maxMessageBytes || entry.sent > maxMessagesPerSecond) {
-      this.drop(entry, LIMIT, "room_limit_reached");
+    const metered = meterRoomMessage(this.config.rooms, entry, message.data, Date.now());
+    entry.windowStart = metered.meter.windowStart;
+    entry.sent = metered.meter.sent;
+    if (!metered.withinCaps) {
+      this.drop(entry, REALTIME_CLOSE.limit.code, REALTIME_CLOSE.limit.reason);
       throw RoomLimitReachedError.create();
     }
     if (message.t === "update" && !entry.mayEdit) throw ForbiddenError.create();
@@ -440,7 +444,7 @@ export class RealtimeRooms extends Service {
   private touch(entry: Entry): void {
     clearTimeout(entry.idle);
     entry.idle = setTimeout(
-      () => this.drop(entry, IDLE, "idle"),
+      () => this.drop(entry, REALTIME_CLOSE.idle.code, REALTIME_CLOSE.idle.reason),
       this.config.rooms.idleCloseSeconds * 1000,
     );
   }

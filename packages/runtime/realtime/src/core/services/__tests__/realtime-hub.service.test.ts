@@ -2,7 +2,8 @@
  * Stackra file contract:
  * Purpose: unit tests of `RealtimeHub`: tokens are one-time and expire after `subscribeTokenTtl`, a joined peer gets
  *          only the broadcasts its session may receive and is closed at expiry, leaving is idempotent, a throwing peer
- *          is dropped without stopping the fan-out, and the realm list narrows tenant channels.
+ *          is dropped without stopping the fan-out, and the realm list narrows tenant channels; with a sealing
+ *          `RealtimeTokenSeal` the token carries the session and its expiry and the hub keeps nothing for it.
  * Boundary: test only; timers and `Date` are faked.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022; ADR 0269; ADR 0225 (decision 1).
@@ -15,6 +16,8 @@ import { afterEach, beforeEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
 import { RealtimeConfig } from "#config/realtime.config";
+import { RealtimeTokenSeal } from "#contracts/ports/realtime-token-seal.port";
+import type { RealtimeTokenClaims } from "#contracts/types/realtime-token-claims.type";
 import type { RealtimeMessage } from "#contracts/types/realtime-message.type";
 import type { RealtimeSession } from "#contracts/types/realtime-session.type";
 import { RealtimeHub } from "#core/services/realtime-hub.service";
@@ -136,5 +139,43 @@ describe("RealtimeHub", () => {
     expect(hub.publish(PAID)).toBe(1);
     expect(healthy.received).toHaveLength(1);
     expect(hub.size).toBe(1);
+  });
+});
+
+/** A seal that records the claims it sealed and answers a numbered token. */
+class RecordingSeal extends RealtimeTokenSeal {
+  readonly sealed: RealtimeTokenClaims[] = [];
+
+  seal(claims: RealtimeTokenClaims): string {
+    this.sealed.push(claims);
+    return `sealed-${this.sealed.length}`;
+  }
+
+  open(): undefined {
+    return undefined;
+  }
+}
+
+describe("RealtimeHub with a sealing token seal", () => {
+  it("seals the session with an id and the token's expiry, and keeps nothing in the hub", () => {
+    vi.setSystemTime(Date.parse("2026-12-06T10:00:00.000Z"));
+    const seal = new RecordingSeal();
+    const hub = new RealtimeHub(
+      buildConfig(RealtimeConfig, { values: { subscribeTokenTtl: Duration.minutes(5) } }),
+      seal,
+    );
+    const issued = hub.issueToken(STAFF);
+    expect(issued.token).toBe("sealed-1");
+    expect(issued.expiresAt).toEqual(new Date("2026-12-06T10:05:00.000Z"));
+    expect(seal.sealed).toEqual([
+      {
+        kind: "channel",
+        id: expect.any(String),
+        expiresAt: Date.parse("2026-12-06T10:05:00.000Z"),
+        session: STAFF,
+      },
+    ]);
+    // The token is the room objects' to redeem: this hub's own join does not know it.
+    expect(hub.join(issued.token, recorder().peer)).toBeUndefined();
   });
 });
