@@ -11,7 +11,9 @@
   that serves the probe routes must answer `/healthz` and `/readyz` on its published port the way gen's probe routes
   do. `stackra promote --to <env>` builds the promoted commit again for that environment, since the image holds the
   environment's address. Rollback runs a recorded up's images again. A target with a region or a dedicated deployment
-  is refused.
+  is refused, and so is a target of any kind but `services` (such as `web: compose`).
+- With `secrets.sync: on-deploy`, `stackra deploy` syncs the services' secrets into Encore only when they ship to
+  `encore-cloud`. A `compose` environment reads its secrets file on the host (`stackra runway compose secrets`).
 - `stackra runway compose export [--env <env>]` is the build-folder export as a CLI step. It writes
   `.stackra/build/app/` from every `services/` folder with a `package.json`, through gen's exporter, or writes nothing
   and names each refusal.

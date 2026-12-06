@@ -114,7 +114,12 @@ environment, with the same frozen lockfile and pinned engine, instead of moving 
 target environment needs `deploy.on: promote`.
 
 Compose runs one environment on one host. A deploy refuses an environment that lists `regions` or `dedicated`
-deployments: ship those to a cloud destination.
+deployments: ship those to a cloud destination. Compose ships services only, so a deploy also refuses any other kind
+set to `compose`, such as `destinations.web: compose`.
+
+With `secrets.sync: on-deploy`, `stackra deploy` writes the services' secrets into Encore only when they ship to
+`encore-cloud`. A `compose` environment skips that sync and reads the secrets file you write on the host with
+`stackra runway compose secrets`.
 
 `runway deploy <target>` and `runway promote <sha>` dispatch GitHub caller workflows (`targets.compose.workflows`).
 They run nothing on the host themselves.
