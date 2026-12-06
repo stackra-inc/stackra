@@ -20,6 +20,9 @@
  *           checks the fingerprint, not a holder.
  *           The output must be JSON-serialisable, as every action output is. Each claim also sweeps up to 100 expired
  *           keys, so the table stays bounded without a job. Raw SQL with every value bound (ADR 0160).
+ *           It also runs on the Workers target (`runtimes: ["node", "worker"]`, ADR 0542 decision 5): it imports no
+ *           Node-only module (no `node:fs`, no TCP client) and reaches Postgres only through the `Database` port, which
+ *           the Workers target binds to the `hyperdrive` driver.
  * Runtime: node
  * Governing contract: ADR 0136 (decision 3: key, payload hash and result, 24 hours); ADR 0138 (as amended: the
  *                     idempotency step); ADR 0396 (decision 2); ADR 0160; ADR 0495 (notes of 2026-11-01 and 2026-11-26).
@@ -46,7 +49,9 @@ const SWEEP = 100;
  * // runway.yaml (production): config.actions.stores: { idempotency: postgres }
  * const earlier = await store.claim(key, fingerprint, Duration.minutes(15));
  */
-export class PostgresIdempotencyStoreDriver extends Driver(IdempotencyStore) {
+export class PostgresIdempotencyStoreDriver extends Driver(IdempotencyStore, {
+  runtimes: ["node", "worker"],
+}) {
   /** It joins the running transaction. */
   override readonly joinsTransaction = true;
 
