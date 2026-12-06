@@ -113,10 +113,42 @@ await drainQueue(); // runs the job the cron pushed
 
 ## On Cloudflare Workers (ADR 0542)
 
-`@stackra/scheduler/worker` drives the scheduler from Cron Triggers. `dispatchScheduled` runs `tick` and/or `fire` for
-the expression that fired, by the plan gen writes from the cron actions and `scheduler.workers.mode`: `tick` (default,
-one `tickCron` trigger, every action in its own time zone) or `triggers` (one trigger per UTC cron action). Stored
-schedules stay in the `postgres` store; a tenant's schedule is never a trigger. `runScheduleConformance` (`./testing`)
-is the shared suite every schedule store passes.
+`@stackra/scheduler/worker` drives the scheduler from Cron Triggers when Runway sends the service to the
+`cloudflare-workers` destination. Gen writes the triggers into the facts Runway renders (`triggers.crons`) and the
+matching plan into the Worker entry; `dispatchScheduled` runs what the plan says for the expression that fired, at the
+firing's **scheduled** time, so a late firing still runs the slot it was for.
 
-The `./worker` entry is declared by the STA-3397 contract; its bodies are filled by the lane named below, and until then they throw `not implemented in contract`. Nothing selects them by default, so the engine target is unchanged. Lane: `scheduler`.
+| `config.scheduler.workers` | Default | What it sets |
+| --- | --- | --- |
+| `mode` | `tick` | `tick`: one `tickCron` trigger ticks every cron action and stored schedule, each in its time zone. `triggers`: each UTC cron action expression gets its own trigger that calls `fire`; `tickCron` keeps the stored schedules. |
+| `tickCron` | `* * * * *` | The minute trigger's expression (five fields, UTC). |
+| `maxTriggers` | `5` | The most triggers `triggers` mode may take. Past it gen falls back to `tick` and warns (`worker_cron_triggers_capped`). Cloudflare counts triggers per account: 5 on Free, 250 on Paid. |
+
+The minute trigger also runs the named tasks of the service: `relay` (the outbox relay pass) when it runs
+`@stackra/outbox`, and `workflows` (the native workflow runner's `tick`) when it runs `@stackra/workflow`. The entry
+hands `dispatchScheduled` one handler per task; the scheduler itself imports neither package.
+
+```ts
+// .stackra/entry/worker.ts (generated)
+const tasks = { relay: (container) => relayOutbox(container), workflows: tickWorkflows };
+const run = (controller, container) => dispatchScheduled(controller, container, CRON_PLAN, tasks);
+export default createWorkerService(wiring, { crons: { "* * * * *": run }, ... });
+```
+
+Overlapping firings are safe. Cloudflare does not promise one invocation of a trigger at a time, so `tick` holds the
+tick lock (`locking.driver`: `postgres` or `durable_object`) and every run, from `tick` or `fire`, is recorded once in
+`scheduler.fires` in the transaction of its push. Two firings of one minute push each run once even when the lock store
+lets both through.
+
+Stored schedules stay in the `postgres` store (Cron Triggers cannot be created at run time, so a tenant's schedule is
+never a trigger). `PostgresScheduleDriver` is flagged `runtimes: ["node", "worker"]`: it reaches Postgres only through
+the `Database` port, which the Workers target binds to the `hyperdrive` driver.
+
+An expression the plan does not list (a stray trigger) is reported as `CronTriggerUnplannedError` and ignored; a task
+the entry binds no handler for is reported as `CronTriggerTaskMissingError`. A step that throws does not stop the
+others; its error is thrown once all ran. Each firing logs `scheduler.cron_dispatched` and records
+`scheduler.cron.firings`, `scheduler.cron.pushed` and `scheduler.cron.duration_ms` when a `Logger` and `Metrics` are
+bound.
+
+`runScheduleConformance` (`./testing`) is the shared suite every schedule store passes: the memory driver in the unit
+tier (it skips `schedule.transaction`, having no transaction) and the Postgres driver in the integration tier.
