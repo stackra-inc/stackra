@@ -80,8 +80,8 @@ describe("checkMemberMetadata", () => {
     expect(findings).toEqual([
       'keywords must list "stackra" and "data", then the member\'s domain terms',
       `repository must be ${JSON.stringify(npmMetadataFor(storage.dir).repository)}`,
-      'homepage must be "https://github.com/figentra/stackra/tree/main/packages/data/storage#readme"',
-      'bugs must be {"url":"https://github.com/figentra/stackra/issues"}',
+      'homepage must be "https://github.com/stackra-inc/stackra/tree/main/packages/data/storage#readme"',
+      'bugs must be {"url":"https://github.com/stackra-inc/stackra/issues"}',
       'author must be "Figentra (https://figentra.com)"',
       'engines.node must be ">=24.0.0", as the root package.json',
     ]);

@@ -8,6 +8,7 @@
  * Governing contract: ADR 0195 (decision 7); ADR 0177 (amendment 2026-10-21); ADR 0025; ADR 0453 (the registry);
  *                     ADR 0461 (no Pro member here).
  */
+import { MEMBER_METADATA } from "#node/constants/member-metadata.constant";
 import { checkExports } from "#node/functions/check-exports.function";
 import { tierFor } from "#node/functions/tier-for.function";
 import type { PackageManifest } from "#node/types/package-manifest.type";
@@ -57,12 +58,9 @@ export function checkMemberFiles(member: {
     out.push(...checkExports(pkg.exports));
     // ADR 0453: @stackra/* publishes to the Stackra registry, public, with provenance.
     // npm provenance rejects a package whose repository.url differs from the signing repository.
-    if (
-      pkg.repository?.url !== "git+https://github.com/figentra/stackra.git" ||
-      !pkg.repository?.directory
-    )
+    if (pkg.repository?.url !== MEMBER_METADATA.repositoryUrl || !pkg.repository?.directory)
       out.push(
-        'package.json repository must be { type: "git", url: "git+https://github.com/figentra/stackra.git", directory } (ADR 0177)',
+        `package.json repository must be { type: "git", url: "${MEMBER_METADATA.repositoryUrl}", directory } (ADR 0177)`,
       );
     const pc = pkg.publishConfig ?? {};
     if (pc.access !== "public" || pc.provenance !== true || "registry" in pc)

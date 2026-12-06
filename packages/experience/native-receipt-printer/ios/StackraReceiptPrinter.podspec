@@ -24,7 +24,7 @@ Pod::Spec.new do |s|
   s.homepage       = package['homepage']
   s.platforms      = { :ios => '16.4' }
   s.swift_version  = '6.0'
-  s.source         = { git: 'https://github.com/figentra/stackra.git' }
+  s.source         = { git: 'https://github.com/stackra-inc/stackra.git' }
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'

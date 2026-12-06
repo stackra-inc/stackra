@@ -8,7 +8,7 @@
  */
 
 /** The repository issues accept these. */
-const NEW_ISSUE = "https://github.com/figentra/stackra/issues/new";
+const NEW_ISSUE = "https://github.com/stackra-inc/stackra/issues/new";
 
 /** The new-issue link for the page called `page` ("Button", "Actions"). */
 export function suggestUrl(page: string): string {
