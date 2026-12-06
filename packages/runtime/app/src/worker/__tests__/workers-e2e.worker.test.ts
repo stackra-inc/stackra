@@ -13,7 +13,8 @@
  *          refused to a second owner and fenced; a cache entry put, read and forgotten; a file written, listed, read and
  *          deleted.
  * Boundary: the `worker` tier: runs only under `test:worker` (`vitest.worker.config.ts`), never in the unit tier. Needs
- *           the packages built (the bundle resolves their `dist`), `wrangler` (which brings Miniflare and workerd) and a
+ *           the packages built, this one included (the bundle resolves their `dist`; this package's `turbo.jsonc` makes
+ *           `test:worker` depend on its own `build`), `wrangler` (which brings Miniflare and workerd) and a
  *           Postgres (`STACKRA_WORKER_TEST_DATABASE_URL`, or `TESTBED_POSTGRES_HOST`); it skips with that reason when no
  *           Postgres is configured. Applies `fixtures/e2e-schema.sql` with `psql` over the direct URL. Writes the bundle
  *           and its build config under `dist/worker-e2e/` only.
@@ -104,6 +105,8 @@ describe.skipIf(database === undefined)("the Workers target end to end on worker
           main: relative(dirname(config), FIXTURE),
           compatibility_date: COMPATIBILITY_DATE,
           compatibility_flags: ["nodejs_compat"],
+          // the fixture imports this package by its name, as a service does; the bundle takes this package's own build
+          alias: { "@stackra/app/worker": join(ROOT, "dist", "worker.mjs") },
         },
         undefined,
         2,

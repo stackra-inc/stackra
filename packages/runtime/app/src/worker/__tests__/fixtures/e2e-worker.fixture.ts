@@ -2,10 +2,9 @@
  * Stackra file contract:
  * Purpose: the end-to-end fixture service of the Workers target (ADR 0542 decision 11): one Worker module that the
  *          `workers-e2e.worker.test.ts` bundles with wrangler and runs on real workerd through Miniflare. It is a small
- *          Stackra service built only from the entries a generated Workers entry imports (this package's `./worker`
- *          entry, read from its source through `#worker/index` so the bundle needs no build of this package, and each
- *          other package's `./worker` and `.` entries from their builds), so it proves the runtime pieces together, not
- *          one by one:
+ *          Stackra service built only from the published entries a generated Workers entry imports
+ *          (`@stackra/app/worker`, which the test's build config aliases to this package's own build, and each other
+ *          package's `./worker` and `.` entries), so it proves the runtime pieces together, not one by one:
  *          - HTTP through `createWorkerService`: every request passes the service's `RequestGuard`
  *            (`E2eScopeGuard`, which refuses a request without a valid `x-e2e-scope` header), then a route of the
  *            route table runs its handler in the request container.
@@ -34,8 +33,8 @@ import {
   HttpConfig,
   RequestGuard,
   VisitorConfig,
-} from "#worker/index";
-import type { WorkerRoute } from "#worker/index";
+} from "@stackra/app/worker";
+import type { WorkerRoute } from "@stackra/app/worker";
 import {
   CacheConfig,
   LocalCacheLockDriver,
