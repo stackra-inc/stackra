@@ -263,7 +263,7 @@ export function generateMember(
   // An app's client tools, from its routes, resources, placements, theming, tours and anchors (ADR 0490).
   const clientTools = emitClientTools(ir);
   all.push(...clientTools.errors);
-  // The staged checks warn until gen runs strict (0.19 warns, 0.20 refuses; STAGED_REFUSAL_CODES).
+  // A staged check warns until gen runs strict, for one release cycle (STAGED_REFUSAL_CODES; STA-2807, STA-2808).
   if (options.strict !== true)
     for (const [index, error] of all.entries())
       if (STAGED_REFUSAL_CODES.has(error.code)) all[index] = { ...error, severity: "warning" };
