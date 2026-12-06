@@ -30,7 +30,7 @@ const CHECKED = new Set<string>();
  * @param place - the pinned engine's places (`enginePlace`).
  * @throws EngineUnavailableError when a cache folder is owned by another user, shared-writable or a link.
  * @example
- * readDeliveredEngine(enginePlace()); // "/Users/ana/.cache/stackra/engine/1.58.10/engine/bin/encore"
+ * readDeliveredEngine(enginePlace()); // "/Users/me/.cache/stackra/engine/1.58.10/engine/bin/encore"
  */
 export function readDeliveredEngine(place: EnginePlace): string | undefined {
   if (!secureEngineCache(place, false)) return undefined;

@@ -27,7 +27,7 @@ export function sha256File(file: FileHandle): Promise<string>;
  *
  * @param file - a path (the cached engine binary, checked before its first use in a process).
  * @example
- * sha256File("/home/ana/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "9f86…"
+ * sha256File("/home/me/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "9f86…"
  */
 export function sha256File(file: string): string;
 /**
@@ -36,7 +36,7 @@ export function sha256File(file: string): string;
  * @param file - an open handle (read from its start, asynchronously) or a path (read synchronously, links refused).
  * @example
  * await sha256File(handle); // "1c57b1fd…"
- * sha256File("/home/ana/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "9f86…"
+ * sha256File("/home/me/.cache/stackra/engine/1.58.10/engine/bin/encore"); // "9f86…"
  */
 export function sha256File(file: FileHandle | string): Promise<string> | string {
   const hash = createHash("sha256");

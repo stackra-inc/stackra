@@ -22,7 +22,7 @@ import { engineCacheBase } from "#node/engine/functions/engine-cache-base.functi
  * @param version - the engine version.
  * @throws EngineUnavailableError when `STACKRA_ENGINE_CACHE` is a relative path.
  * @example
- * engineCacheDir({}, "/home/ana", "1.58.10"); // "/home/ana/.cache/stackra/engine/1.58.10"
+ * engineCacheDir({}, "/home/me", "1.58.10"); // "/home/me/.cache/stackra/engine/1.58.10"
  */
 export function engineCacheDir(
   env: Readonly<Record<string, string | undefined>>,
