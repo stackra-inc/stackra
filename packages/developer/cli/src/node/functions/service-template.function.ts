@@ -4,7 +4,8 @@
  *          <name>`, `@figentra/<product>-service-<name>` or `@<scope>/service-<name>`) in the shape of stackra/template's
  *          services: package.json (the `#src`, `#modules`, `#config`, `#contracts`, `#assets` and `#stackra` imports,
  *          the `./assets/*` export, `@stackra/app` and `@stackra/container` for the generated server entry and
- *          Encore app, the other `@stackra/*` at `options.stackraVersion`, scripts that call `stackra <task>`),
+ *          Encore app, the other `@stackra/*` at `options.stackraVersion`, scripts that call `stackra <task>`, and
+ *          `test:wiring` for the generated wiring suite, STA-2838),
  *          tsconfig.json (the `service` preset and the Encore `paths` of its imports, `encoreTsconfig`),
  *          turbo.jsonc, `stackra.config.ts` with one `defineService({ area })`,
  *          `runway.yaml` (the editor schema line, `version: 3`, `environments: {}` and a commented example; nothing
@@ -177,6 +178,8 @@ export function serviceTemplate(options: TemplateOptions): readonly TemplateFile
     scripts: {
       ...Object.fromEntries(tasks.map((task) => [task, `stackra ${task}`])),
       ...(data && { "test:int": "stackra test --tier int" }),
+      // The generated wiring suite, inside the engine's test run (ADR 0182 decision 3, STA-2838).
+      "test:wiring": "stackra test --tier wiring",
       format: "oxfmt --write .",
       "format:check": "oxfmt --check .",
       clean: cleanScript(["dist", "coverage", ".turbo", ".stackra"]),

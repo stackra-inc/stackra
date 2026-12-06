@@ -35,6 +35,10 @@ Gate runs `stackra contract --base HEAD~1` on every pull request; a breaking cha
 `tools/contract/accepted-breaks.yaml` names it. Planned: `pnpm validate` checks that each test file name has a known
 tier infix, and the turbo tasks run the remaining tiers.
 
+Decision 3's thin Encore suite is built (STA-2838): gen writes `.stackra/tests/encore-wiring.test.ts` for every service
+that runs as a generated Encore app, and `stackra test --tier wiring` (turbo task `test:wiring`) runs it inside the
+engine's test run.
+
 ## Open questions
 
 1. The device matrix (TS18) needs real devices; the owner must choose which ones.
