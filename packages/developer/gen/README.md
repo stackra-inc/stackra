@@ -1138,6 +1138,12 @@ Which Workers driver a service selects is read from its Runway values in its Wor
 Workers driver is a row there. A `./node` driver stays a Workers candidate only when it declares
 `Driver(Port, { runtimes: ["node", "worker"] })`, which the manifest records on its class (`runtimes`).
 
+A production driver a Worker cannot load refuses the run instead of being dropped quietly: the refusal
+`worker_driver_not_loadable` names the port and the driver when the engine's default (a follow-the-system or forced
+driver) or only driver for a port is not worker-loadable, when Runway's config of a Workers environment selects such a
+driver, when the filter narrows a choice the engine leaves open to one driver (a `memory` store in production), or when
+the engine binds a port the Worker cannot. Gen then writes nothing.
+
 ## Not here
 
 Per-target outputs land with the target that owns them: an app's browser clients, navigation trees and the `keys` `toRoot` takes,
