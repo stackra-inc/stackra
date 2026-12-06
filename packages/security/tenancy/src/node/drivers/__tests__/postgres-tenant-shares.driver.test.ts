@@ -3,9 +3,11 @@
  * Purpose: unit tests of `PostgresTenantSharesDriver`: it is the `TenantShares` driver; every method refuses outside a
  *          tenant's call (`tenant_required`); a save by a tenant that is not a party, a new share saved by its
  *          receiver and a list of another tenant are refused (`tenant_scope_mismatch`), and a share naming one tenant
- *          twice is refused (`share_transition_invalid`), each before anything is locked or written; a save locks the
- *          proposer's copy, then the receiver's, then writes both, each in its own party's isolation entered as the
- *          store's system principal; get and list read the running tenant's copies.
+ *          twice is refused (`share_transition_invalid`), each before anything is locked or written; a move the
+ *          tenant may not make from the locked copy (the proposer accepting, a revoke in the other party's name, a
+ *          move the stored state no longer allows) is refused (`share_transition_invalid`) before writing; a save
+ *          locks the proposer's copy, then the receiver's, then writes both, each in its own party's isolation
+ *          entered as the store's system principal; get and list read the running tenant's copies.
  * Boundary: test only; the service and the isolation are recording fakes (the isolation enters `ACTIVE_TENANT` as
  *           `withTenant` does), so no database runs. Row security and the two copies are proven in
  *           `tenant-shares-isolation.int.test.ts`.
@@ -126,6 +128,35 @@ describe(PostgresTenantSharesDriver, () => {
     const refused = await refusalOf(as(OUTSIDER, () => driver.save(SHARE)));
     expect(isRefusal(refused, TenantScopeMismatchError)).toBe(true);
     expect(isolation.withTenant).not.toHaveBeenCalled();
+    expect(parties.put).not.toHaveBeenCalled();
+  });
+
+  it("refuses the other party's moves and stale ones, after locking and before writing", async () => {
+    const target = { kind: "matters.matter", id: "mtr_01j9z3k4m5n6p7q8r9s0t1v2m2" as PublicId };
+    const accepted: TenantShare = { ...SHARE, status: ShareStatus.Active, target };
+    const revoked: TenantShare = { ...SHARE, status: ShareStatus.Revoked, revokedBy: FIRM };
+    const moves: readonly (readonly [PublicId<"scp">, TenantShare, TenantShare])[] = [
+      [FIRM, SHARE, accepted],
+      [FIRM, SHARE, { ...SHARE, status: ShareStatus.Declined }],
+      [FIRM, SHARE, { ...SHARE, status: ShareStatus.Revoked, revokedBy: CLIENT }],
+      [CLIENT, revoked, accepted],
+      [FIRM, accepted, { ...accepted, target: { ...target, id: "mtr_other" as PublicId } }],
+    ];
+    for (const [tenant, stored, next] of moves) {
+      const { parties, steps, driver } = setUp(stored);
+      const refused = await refusalOf(as(tenant, () => driver.save(next)));
+      expect(isRefusal(refused, ShareTransitionInvalidError)).toBe(true);
+      expect(steps).toEqual([`lock ${FIRM}`, `lock ${CLIENT}`]);
+      expect(parties.put).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses a new share that is not a bare proposal", async () => {
+    const { parties, driver } = setUp();
+    const refused = await refusalOf(
+      as(FIRM, () => driver.save({ ...SHARE, status: ShareStatus.Active })),
+    );
+    expect(isRefusal(refused, ShareTransitionInvalidError)).toBe(true);
     expect(parties.put).not.toHaveBeenCalled();
   });
 

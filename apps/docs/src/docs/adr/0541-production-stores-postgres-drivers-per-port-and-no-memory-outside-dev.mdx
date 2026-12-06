@@ -90,7 +90,10 @@ its migration, so a deployed environment refuses each in memory.
   for a party of the share, and only the proposer creates one. It locks the proposer's row, then the receiver's, and
   writes both copies, each in its own tenant's isolation
   ([0343](/adr/0343-cross-tenant-record-sharing-consented-copies-fed-by-events) decision 1: the share is the
-  consented crossing). The fields fixed at proposal never change.
+  consented crossing). Before writing, it judges the move against the locked copy: only the receiver accepts or
+  declines, a party revokes in its own name only, and a move the stored state no longer allows is refused. So a party
+  never makes the other's move in the other's copy, and of two concurrent moves the second is judged against the
+  first's result. The fields fixed at proposal never change.
 
 ## Consequences
 
