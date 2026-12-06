@@ -24,6 +24,9 @@
  *           unresolved scope is the `scope_unresolved` envelope (403), and every caller, generated or hand-written,
  *           passes its `container`: there is no path through this function that skips the step. A successful answer
  *           of a call that resolved a scope names it in `Stackra-Scope` (`SCOPE_RESPONSE_HEADER`).
+ *           The Workers target answers through it too (`answerWorkerCall`, ADR 0542): this package's modules it reaches
+ *           read no `process` and import only `node:async_hooks` (the forwarded-token holder); the scope step reaches
+ *           `@stackra/database` and `@stackra/scope/node`, which a Worker bundles under `nodejs_compat`.
  * Runtime: node
  * Governing contract: ADR 0237 (STA-2577 note: every generated adapter is raw); ADR 0437 (server-check order and the
  *                     signed body hash); ADR 0457 (request guards); ADR 0140 (error envelope); ADR 0098; ADR 0327

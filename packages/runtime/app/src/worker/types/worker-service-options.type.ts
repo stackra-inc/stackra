@@ -2,14 +2,16 @@
  * Stackra file contract:
  * Purpose: `WorkerServiceOptions`, what the generated Workers entry passes `createWorkerService`: the route table, the
  *          queue handlers by queue name, the cron handlers by cron expression, the per-invocation scopes, the
- *          isolate boot hook, the WebSocket upgrade hook, the Secrets Store refs, the version proof, the probe paths
- *          and the environment name.
+ *          isolate boot hook, the WebSocket upgrade hook, the Secrets Store refs, the version proof, the probe paths,
+ *          the environment name and Runway's `config` values per environment.
  * Boundary: a type only. Every value comes from gen, which reads it from the manifest and Runway's settings: nothing
  *           here is a literal a member writes. Absent optional values take `WORKER_SERVICE_DEFAULTS`.
  * Runtime: worker
  * Governing contract: ADR 0542 (decisions 1, 2 and 4).
  */
 import type { Container } from "@stackra/container";
+
+import type { BootOptions } from "#core/types/boot-options.type";
 
 import type { WorkerCronHandler } from "#worker/types/worker-cron-handler.type";
 import type { WorkerInvocation } from "#worker/types/worker-invocation.type";
@@ -54,4 +56,10 @@ export interface WorkerServiceOptions {
 
   /** The environment name (`STACKRA_ENVIRONMENT`) the config layer reads; absent reads it from the bindings. */
   readonly environment?: string;
+
+  /**
+   * Runway's `config` values (`#stackra/runway-config`), environment to config key to fields: only the running
+   * environment's are applied (ADR 0296), so a Workers environment's `database.driver: hyperdrive` selects the driver.
+   */
+  readonly runway?: BootOptions["runway"];
 }
