@@ -1,0 +1,8 @@
+/**
+ * Runtime-folder spike fixture (STA-3269), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the engine service `catalogue`.
+ * Boundary: declares the service only.
+ */
+import { Service } from "encore.dev/service";
+
+export default new Service("catalogue");

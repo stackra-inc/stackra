@@ -1,0 +1,11 @@
+{
+  "name": "compose-self-host",
+  "private": true,
+  "type": "module",
+  "description": "Two services, one event, one cron, one database and a signed-in route, for the Compose self-host proof (STA-3273).",
+  "packageManager": "pnpm@12.16.1",
+  "stackra": {
+    "engine": "1.58.10"
+  },
+  "scripts": {}
+}

@@ -21,6 +21,8 @@
  *          App Store Connect, Play, Expo, Google Cloud, Firebase and Sentry ports, ADR 0482; the vault port's
  *          memory driver only, ADR 0525).
  *          The local edge for a built surface (`previewServe`, `LocalEdgeKvDriver`, `renderShellPage`, STA-1676).
+ *          The Compose target's steps (`readComposeContext`, `composeBuild`, `composeRender`, `writeComposeSecrets`,
+ *          `checkComposeSecrets`, `composeImageOf`, `composeSmoke`, `composeUp`, `composeDown`, loop 1 step 10, STA-3273).
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -95,6 +97,15 @@ export { proveGithubJob } from "#node/functions/prove-github-job.function";
 export { readMemberSecrets } from "#node/functions/read-member-secrets.function";
 export { readRunway } from "#node/functions/read-runway.function";
 export { readRunways } from "#node/functions/read-runways.function";
+export { checkComposeSecrets } from "#node/functions/check-compose-secrets.function";
+export { composeBuild } from "#node/functions/compose-build.function";
+export { composeDown } from "#node/functions/compose-down.function";
+export { composeImageOf } from "#node/functions/compose-image-of.function";
+export { composeRender } from "#node/functions/compose-render.function";
+export { composeSmoke } from "#node/functions/compose-smoke.function";
+export { composeUp } from "#node/functions/compose-up.function";
+export { readComposeContext } from "#node/functions/read-compose-context.function";
+export { writeComposeSecrets } from "#node/functions/write-compose-secrets.function";
 export { runtimeOnlyFieldsOf } from "#node/functions/runtime-only-fields-of.function";
 export { secretSyncPlan } from "#node/functions/secret-sync-plan.function";
 export { syncSecrets } from "#node/functions/sync-secrets.function";
@@ -113,6 +124,9 @@ export { smokePreview } from "#node/functions/smoke-preview.function";
 export { toolVersionOf } from "#node/functions/tool-version-of.function";
 export { workspacePackages } from "#node/functions/workspace-packages.function";
 export { uploadBundle } from "#node/functions/upload-bundle.function";
+export type { ComposeContext } from "#node/types/compose-context.type";
+export type { ComposeImage } from "#node/types/compose-image.type";
+export type { ComposeSmokeResult } from "#node/types/compose-smoke-result.type";
 export type { AppLinkKeys } from "#node/types/app-link-keys.type";
 export type { BundleManifest } from "#node/types/bundle-manifest.type";
 export type { CanaryPromotion } from "#node/types/canary-promotion.type";

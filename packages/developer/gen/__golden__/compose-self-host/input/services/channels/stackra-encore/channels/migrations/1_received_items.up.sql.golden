@@ -1,0 +1,10 @@
+-- Compose proof fixture (STA-3273): the channels database's first migration.
+-- Purpose: the table the event subscriber writes each received item into, once per item id.
+-- Boundary: run by the build's migrator as the migration role, which therefore owns the table; the app role gets
+--           SELECT, INSERT, UPDATE and DELETE on it through the default privileges Runway's roles file grants.
+CREATE TABLE received_items (
+  id TEXT PRIMARY KEY,
+  via TEXT NOT NULL,
+  received_by TEXT NOT NULL,
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

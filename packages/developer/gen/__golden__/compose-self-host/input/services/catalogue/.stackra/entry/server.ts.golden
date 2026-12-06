@@ -1,0 +1,37 @@
+/**
+ * Compose self-host proof fixture (STA-3273), in the shape `stackra gen` writes: hand-written stand-in, not gen output.
+ * Purpose: the catalogue's server entry: the registrations, the request wrapper of the spike, and a stand-in for
+ *          `@stackra/scheduler`'s `startInProcessScheduler`, with the same contract: when the environment sets
+ *          `STACKRA_SCHEDULER=in-process` it waits for each minute boundary and runs the tick it was given; without
+ *          the variable it does nothing, so a local engine run (which fires crons itself) never fires a job twice.
+ * Boundary: a stand-in because this fixture installs no Stackra package. The real timer ships in `@stackra/scheduler`
+ *           and gen's `cron.ts` wires it with `SchedulerService.tick`; here the tick (in `cron.ts`) gets its
+ *           once-per-minute guarantee from a fire record in Postgres, as `SchedulerService` does with its tick lock
+ *           and `recordFire`. Every replica runs this loop; only the one whose record is new fires.
+ */
+import { registered } from "#stackra/registrations";
+
+/** One minute: the tick interval and the resolution of a cron. */
+const MINUTE = 60_000;
+
+/** Starts the minute timer when the environment asks for it; the same contract as `@stackra/scheduler`'s. */
+export function startInProcessScheduler(options: { tick: () => Promise<unknown> }): { started: boolean } {
+  if (process.env["STACKRA_SCHEDULER"] !== "in-process") return { started: false };
+  console.log("[scheduler] in-process scheduler started (every replica ticks; a fire record lets one through)");
+  const wait = (): void => {
+    const timer = setTimeout(() => {
+      options.tick().catch((error: unknown) => {
+        console.log(`[scheduler] tick failed: ${String(error)}`);
+      });
+      wait();
+    }, MINUTE - (Date.now() % MINUTE) + 50);
+    timer.unref();
+  };
+  wait();
+  return { started: true };
+}
+
+export const app = {
+  registered,
+  handlers: { run: <T>(work: () => Promise<T>): Promise<T> => work() },
+};

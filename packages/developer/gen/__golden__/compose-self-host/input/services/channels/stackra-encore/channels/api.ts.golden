@@ -1,0 +1,28 @@
+/**
+ * Compose proof fixture (STA-3273, from the STA-3269 spike), in the shape `stackra gen` writes: not gen output.
+ * Purpose: the channels service's one route: the items it received, read back from its database, newest first.
+ * Boundary: needs a signed-in caller, like every route that returns data in the proof.
+ */
+import { api } from "encore.dev/api";
+
+import { memberName } from "#modules/shared/name";
+import { db } from "./database";
+
+/** One stored delivery. */
+interface ReceivedRow {
+  id: string;
+  via: string;
+  received_by: string;
+}
+
+export const received = api(
+  { expose: true, auth: true, method: "GET", path: "/channels/received" },
+  async (): Promise<{ member: string; items: ReceivedRow[] }> => {
+    const items: ReceivedRow[] = [];
+    for await (const row of db.query<ReceivedRow>`
+      SELECT id, via, received_by FROM received_items ORDER BY received_at DESC
+    `)
+      items.push(row);
+    return { member: memberName, items };
+  },
+);

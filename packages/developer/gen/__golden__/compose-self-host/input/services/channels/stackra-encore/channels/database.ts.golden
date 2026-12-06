@@ -1,0 +1,10 @@
+/**
+ * Compose proof fixture (STA-3273), in the shape `stackra gen` writes: not gen output.
+ * Purpose: the channels service's database, `channels`, holding the items the service received.
+ * Boundary: the engine never migrates a self-hosted database: the `migrations` folder is applied by the build's
+ *           migrator, which Runway's Compose file runs as a one-off container as the migration role before the app
+ *           starts. The app connects as the app role, which can read and write rows but change no table.
+ */
+import { SQLDatabase } from "encore.dev/storage/sqldb";
+
+export const db = new SQLDatabase("channels", { migrations: "./migrations" });
