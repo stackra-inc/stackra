@@ -16,11 +16,10 @@
  *          install while the app's effective package-manager config leaves a Stackra scope (`@stackra`,
  *          `@stackra-pro`) unmapped or mapped to a public registry (`scopeRegistryCheck`, printing the exact `.npmrc`
  *          line to add), installs, runs `stackra gen` and shows what it wrote as a tree, formats everything with the
- *          app's own `format`
- *          script (a renamed name must not break a table's alignment, so the app passes its own `format:check`),
- *          type-checks and tests, each step a task, and makes the first commit, which the app's git hooks check like
- *          any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra` that is not on
- *          PATH), say that commits run the hooks, and name no engine.
+ *          app's own `format` script (a renamed name must not break a table's alignment, so the app passes its own
+ *          `format:check`), type-checks and tests, each step a task, and makes the first commit, which the app's git
+ *          hooks check like any other. The next steps name only scripts the app has (`pnpm run doctor`, not a `stackra`
+ *          that is not on PATH), say that commits run the hooks, and name no engine.
  * Boundary: writes only inside `<directory>` and runs pnpm, gen and git there. The starter tarball is checked
  *           against the registry's SHA-512 integrity; `STACKRA_LICENCE_TOKEN` is checked for presence only and sent
  *           only to the registry origin. A failed step stops the run, keeps the folder and names the step; the
