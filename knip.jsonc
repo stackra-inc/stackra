@@ -117,9 +117,15 @@
         ".stackra/**/*.{ts,tsx}",
         "src/**/__tests__/*.e2e.page.tsx",
         "src/**/__tests__/*.e2e.test.ts",
+        // the worker tier (ADR 0542): its config, its tests, and the fixture Worker wrangler bundles by path
+        "vitest.worker.config.ts",
+        "src/**/__tests__/*.worker.test.ts",
+        "src/**/__tests__/fixtures/*.fixture.ts",
       ],
       "project": ["src/**/*.{ts,tsx}"],
       "ignoreDependencies": [
+        // the worker tier runs `pnpm exec wrangler` to bundle its fixture Worker, and loads Miniflare through it
+        "wrangler",
         "@stackra/console",
         "@stackra/entitlements",
         "@stackra/model",
