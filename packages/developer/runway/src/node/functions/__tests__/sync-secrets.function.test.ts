@@ -5,7 +5,8 @@
  *          names and fails on a missing one; `syncSecrets` writes each service secret into Encore with the value on
  *          stdin, reads everything before it writes, and its dry run reads nothing. Only an environment whose services
  *          ship to `encore-cloud` uses that writer; a self-hosted one is `self-hosted`, and its sync refuses in
- *          neutral words (it arrives with the Compose target), naming neither the variable nor the engine. The app it writes into is
+ *          neutral words (it arrives with the Compose target), naming neither the variable nor the engine; services on
+ *          Cloudflare Workers go to the Workers provider with no gateway entry (ADR 0542). The app it writes into is
  *          `RunwayConfig.encoreApp` from the job's environment (`ENGINE_APP_VARIABLE`), never the runway file, whose
  *          engine block is removed in 0.34.0; unset, the sync refuses naming the variable. Canary values prove no value
  *          reaches an argument, a printed line or an error.
@@ -477,5 +478,34 @@ describe("syncSecrets (a self-hosted destination)", () => {
       new RegExp(`${ENGINE_APP_VARIABLE}|encore`, "i"),
     );
     expect(calls).toEqual([]);
+  });
+});
+
+describe("secretSyncPlan (services on Cloudflare Workers, ADR 0542)", () => {
+  const onWorkers: DeployRunways = {
+    ...RUNWAYS,
+    root: {
+      ...RUNWAYS.root,
+      environments: {
+        ...RUNWAYS.root.environments,
+        staging: { destinations: { services: "cloudflare-workers" } },
+      },
+      secrets: { gateway: ["GATEWAY_VISITOR_SIGNING_KEY"] },
+    },
+  };
+
+  it("hands a service's secrets to the Workers provider and lists no gateway entry", () => {
+    const plan = secretSyncPlan("staging", onWorkers);
+    expect(
+      plan.filter(({ folder }) => folder.startsWith("services/")).map(({ writer }) => writer),
+    ).toEqual(["cloudflare-workers", "cloudflare-workers"]);
+    // Workers serve their own routes: there is no generated gateway to take its names.
+    expect(plan.some(({ member }) => member === "gateway")).toBe(false);
+    // Another environment keeps its own destination's writer.
+    expect(
+      secretSyncPlan("production", onWorkers)
+        .filter(({ folder }) => folder.startsWith("services/"))
+        .map(({ writer }) => writer),
+    ).toEqual(["encore", "encore"]);
   });
 });

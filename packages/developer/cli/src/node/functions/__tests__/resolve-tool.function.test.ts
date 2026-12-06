@@ -7,7 +7,8 @@
  *          delivered engine from the user cache with telemetry off, and refuses an empty cache (V6, loop 1 step 8). It
  *          never opens the runtime's dashboard (`--browser=never`), serves on the dev facts' gateway port so a lane
  *          above 0 gets its shifted port, carries the label and banner filter of the service runtime, and its refusal
- *          names neither the runtime nor its generated folder (plan item A48). The int and contract tiers run through
+ *          names neither the runtime nor its generated folder (plan item A48). The worker tier and a Workers service's
+ *          build (ADR 0542) run from gen's and the export's configs. The int and contract tiers run through
  *          the configs gen writes (STA-2837).
  * Boundary: test only; writes throwaway members in the OS temp directory.
  * Runtime: node (vitest)
@@ -340,6 +341,43 @@ describe("resolveTool", () => {
     );
   });
 
+  it("runs the generated worker tier config for a service or package (ADR 0542)", () => {
+    expect(() => resolveTool("test", member("service"), { tier: "worker" })).toThrow(
+      "no .stackra/vitest.worker.config.ts, so the member has no `.worker.test.ts`",
+    );
+    generated("vitest.worker.config.ts");
+    expect(resolveTool("test", member("service"), { tier: "worker" })).toEqual({
+      command: "vitest",
+      args: ["run", "--config", ".stackra/vitest.worker.config.ts"],
+      cwd: root,
+    });
+    expect(() => resolveTool("test", member("app", ["web"]), { tier: "worker" })).toThrow(
+      "workerd tests run in a package or a service",
+    );
+  });
+
+  it("builds a service sent to Workers from the exported build config, and names the export when it is missing", () => {
+    mkdirSync(join(root, ".stackra", "entry"), { recursive: true });
+    writeFileSync(join(root, ".stackra", "entry", "worker.ts"), "");
+    expect(() => resolveTool("build", member("service"), {})).toThrow(
+      "run `stackra runway workers:export --env <environment>` first",
+    );
+    mkdirSync(join(root, ".stackra", "worker"), { recursive: true });
+    writeFileSync(join(root, ".stackra", "worker", "wrangler.jsonc"), "{}");
+    expect(resolveTool("build", member("service"), {})).toEqual({
+      command: "wrangler",
+      args: [
+        "deploy",
+        "--dry-run",
+        "--outdir",
+        "dist/worker",
+        "--config",
+        ".stackra/worker/wrangler.jsonc",
+      ],
+      cwd: root,
+    });
+  });
+
   it("refuses an unknown target or tier as a usage error", () => {
     expect(() => resolveTool("dev", member("app", ["web"]), { target: "ios" })).toThrow(
       CliUsageError,
@@ -347,7 +385,7 @@ describe("resolveTool", () => {
     expect(() => resolveTool("dev", member("package"), { target: "web" })).toThrow(CliUsageError);
     expect(() => resolveTool("test", member("package"), { tier: "load" })).toThrow(CliUsageError);
     expect(() => resolveTool("test", member("package"), { tier: "load" })).toThrow(
-      "unknown tier: load (expected unit, int, contract or e2e)",
+      "unknown tier: load (expected unit, int, contract, worker or e2e)",
     );
   });
 

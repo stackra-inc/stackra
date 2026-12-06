@@ -6,10 +6,13 @@
  *          `cloudflare-workers`
  *          (limited to `members` when any are named). With `secrets.sync: on-deploy` the Workers provider gets the
  *          repository's runways (`readRunways`), so a Worker's declared secrets are read, in a proved CI job, from the
- *          sops scope the secrets-decrypt action put in this process's environment (ADR 0525).
+ *          sops scope the secrets-decrypt action put in this process's environment (ADR 0525). The Workers provider
+ *          also gets gen's exporter (`genWorkerExporter`), so a generated service member's Workers build is exported
+ *          from the checked-out commit before it ships (ADR 0542); gen's lines go to standard error with the deploy
+ *          log.
  * Boundary: builds the providers and reads the runway files; changes nothing.
  * Runtime: node
- * Governing contract: ADR 0352 (decisions 1 and 3); ADR 0525; STA-606; STA-607.
+ * Governing contract: ADR 0352 (decisions 1 and 3); ADR 0525; STA-606; STA-607; ADR 0542 (decision 2).
  */
 import { buildConfig } from "@stackra/config";
 import { RunwayConfig } from "@stackra/runway";
@@ -21,6 +24,8 @@ import {
   MintlifyProviderDriver,
   readRunways,
 } from "@stackra/runway/node";
+
+import { genWorkerExporter } from "#node/runway-deploy/functions/gen-worker-exporter.function";
 
 /**
  * Returns the providers for a repository root, in the order a target's destination is matched.
@@ -44,6 +49,12 @@ export function runwayProviders(
     Object.assign(new CloudflareWorkersProviderDriver(), {
       root: cwd,
       only: [...members],
+      // Runway never imports gen: the CLI hands it gen's Workers export, with gen's lines on standard error.
+      exportWorker: genWorkerExporter({
+        out: (text) => void process.stderr.write(text),
+        err: (text) => void process.stderr.write(text),
+        inherit: false,
+      }),
       // ADR 0525: with the sync on, a Worker's declared secrets are read in a proved CI job from the decrypted scope.
       ...(root.secrets?.sync === "on-deploy" ? { runways: readRunways(cwd) } : {}),
     }),

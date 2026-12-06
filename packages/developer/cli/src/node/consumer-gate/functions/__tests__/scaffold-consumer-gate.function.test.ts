@@ -257,6 +257,8 @@ describe("runConsumerGate on a scaffold", () => {
       "test",
       "test:int/example",
       "test:int/gate-example",
+      "test:worker/example",
+      "test:worker/gate-example",
       "format",
       "spell",
       "validate",
