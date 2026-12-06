@@ -1,5 +1,195 @@
 # @stackra/app
 
+## 0.34.0
+
+### Minor Changes
+
+- b83a925: `@stackra/app/server` exports `runningEnvironment()`, the one environment reader `createApp` already uses, so a
+  service's generated boot can ask it before it seeds in `dev` (V7, loop 1 of 4 Dec). A new public export, so a minor.
+  
+  `createApp` now closes the container when the `boot` hook rejects (a dev seeder, a refused connection) and aborts its
+  shutdown signal, so the pool and disposables are released before the rejection fails the process.
+- 88a9d1a: Dev sign-in (STA-2795): a service run by `stackra dev` now accepts dev tokens, so a new app's protected routes can be
+  called locally with no identity provider. `stackra dev token` prints one for the workspace's seeded dev user (or
+  `--user`, `--realm`, `--scope` with `--scope-id`, `--role`, `--permission`, `--ttl`); the first `stackra dev` of a
+  service makes the ES256 key pair and the user in `.stackra/dev-issuer.json` (git-ignored, mode 600) and hands the
+  service only the public key in `STACKRA_DEV_ISSUER_KEYS` with `STACKRA_ENVIRONMENT=dev`.
+  
+  `@stackra/app`: `BearerConfig` reads `devKeys` (`STACKRA_DEV_ISSUER_KEYS`) and no environment: whether dev tokens
+  pass is the answer of the one environment reader (`readEnvironment`, STA-2844), never a configuration value, so a
+  values layer or a host override cannot turn dev sign-in on. `CallAuthenticator` and `BearerTokenGuard` verify through
+  the new `verifyCallToken(token, config, keys, environment)`, which accepts a token from `DEV_ISSUER` under the dev keys
+  with every check a real token gets, and pass it the reader's answer on every call. `devIssuerKeys(config,
+  environment)` refuses dev keys in any running environment but `dev` with `ConfigInvalidError`, and `createApp` calls it
+  with the environment it boots as, before the generated boot, so a deployed service that carries the key never
+  starts. New exports: `DEV_ISSUER`, `createDevIssuerKey`, `mintDevToken`
+  (`@stackra/app`) and `devIssuerKeys`, `verifyCallToken` (`@stackra/app/server`). ADR 0206, amendment of 2026-11-26.
+  
+  `@stackra/config`: `SAFETY_CRITICAL_VARIABLES` gains `STACKRA_DEV_ISSUER_KEYS`, so the dev key set is runtime-only
+  like the running environment: `buildConfig` refuses `app.bearer.devKeys` from a values layer and `runway validate`
+  refuses it in a runway `config` block. `@stackra/runway`: that refusal's message fits every safety-critical variable.
+  
+  `@stackra/infra-testbed`: the box sync leaves out `.stackra/dev-issuer.json`, as it does the dev secrets.
+- a0f3ad6: The seeded dev user of `stackra dev` now holds a role, so its dev token reaches a service's actions once
+  `AccessControl` is bound to IAM instead of answering 403 (STA-2810). `stackra dev` names the user in the dev key set
+  (`stackra_dev_user`); `devSignInUser` (`@stackra/app/server`) answers it only where the one
+  environment reader answers `dev` and refuse the dev keys anywhere else; `seedDevOwner` (`@stackra/iam`) writes that
+  user an owner-at-root policy snapshot (version 1, never replacing a held one); gen's boot of a service that runs
+  `@stackra/iam` and `@stackra/app` seeds it once the database is connected.
+  
+  Compatibility: additive. Deployed services boot as before (no dev keys, so no dev user and no seed); a dev key set
+  without `stackra_dev_user` seeds nothing.
+- ebc2e42: Typed Encore endpoints accept an edge-signed write (STA-2946). `@stackra/app` adds `signEdgeHeaders`, the header-only
+  edge signature for typed routes (the identity headers with the tenant hint, the public host, the request id as the
+  nonce, the timestamp, the method and the path; no body hash), and `@stackra/app/contracts` adds
+  `EdgeHeaderSignatureInput` and the `EdgeHeader.Host` and `EdgeHeader.HeaderSignature` names. `EdgeHeaderGuard` checks a
+  typed call (`serveTypedCall`) by that signature when the Worker sent one, with the same key rotation, age window and
+  replay refusal; every other request, raw mode included, is still checked by the body signature only. The edge Worker
+  sends it only with `EDGE_SIGN_TYPED_HEADERS=true` (off by default).
+- 5c17430: A signed edge request can no longer be replayed against another API instance of the same region. `Cache.add(key,
+  value, ttl)` is an atomic set-if-absent that answers whether it stored: one `SET … PX … NX` on Valkey, an upsert that
+  replaces only a dead row on Postgres, one check-and-set in memory; the `storage` and `workers` drivers have none and
+  reject it, as does the port's default for any other driver. `EdgeNonceStore` gains the `cache` driver, which claims
+  each request id with `Cache.add`, so every instance sharing a `valkey` or `postgres` cache refuses a replay; a region
+  with more than one API instance sets `app.edge.nonces: cache`. `EdgeSigningKeys` gains the `secrets` driver, which
+  reads the signing keys from the bound `SecretStore` on every check (the secret `app.edge.signingKeysSecret` names,
+  `STACKRA_EDGE_SIGNING_KEYS` by default). `bootApp` still binds the environment the app started with as that store and
+  does not reload it, so a key rotation still needs a restart with either `env` or `secrets`; a reloading store is
+  STA-2804. `memory` stays the default for both ports (ADR 0437, STA-2803).
+- 83f6a35: `@stackra/app/server` adds `serveTypedCall`, the one path of every generated typed Encore endpoint: it runs the request
+  guards over the request Encore received, takes the actor the app's own auth handler verified, keeps the anonymous and
+  edge-signed tenant rules of `serveGuardedCall`, runs the call and answers its output as JSON with its `Cache-Control`
+  value (`private, no-store` for every authenticated answer, ADR 0325 rule 22; `no-store` otherwise) or a refusal as an
+  Encore error code (`ENCORE_ERROR_CODES`) with its envelope. No user token is held for forwarding. It fails closed
+  on an API key: an `api_client` actor, or auth data holding a field of `TYPED_KEY_FIELDS` (`call`, `credential`,
+  `scopes`, `sandbox`) or of the host's `keyFields`, is refused with the generic 403 (STA-2934).
+- 5d0e7b5: One reader decides the environment a process runs as, and only the runtime sets it (STA-2844, ADR 0296 as amended on
+  2026-11-26). `@stackra/config` adds `readEnvironment(raw, platform?)`, the closed list `StackraEnvironment` (`dev`,
+  `test`, `preview`, `staging`, `production`), `isDeployedEnvironment`, `PlatformEnvironment`, `ENVIRONMENT_VARIABLE` and
+  `SAFETY_CRITICAL_VARIABLES`. A configuration field mapped to `STACKRA_ENVIRONMENT` is now runtime-only: a runway
+  `config` value or a test's `values` for it fails boot with `ConfigInvalidError`, and a `STACKRA_ENVIRONMENT` outside the
+  list (`prod`, a typo) fails boot instead of reading as some environment. `@stackra/app/server` adds
+  `providePlatformEnvironment`, and the server `createApp` builds the configuration with the reader's answer: a deployed
+  Encore service with no variable runs as its deployed environment instead of `dev`, `dev` or `test` declared on a
+  deployment fails boot, and so does a self-hosted image that reports no environment. `@stackra/gen` writes
+  `stackra-encore/<member>/environment.ts` for every service that runs `@stackra/app`, imported first by each generated
+  Encore file. `runway validate` and `stackra validate --repository` refuse a runway `config` block that sets such a field
+  (`checkRuntimeOnlyConfig`, `runtimeOnlyFields`, `runtimeOnlyFieldsOf`).
+  
+  Upgrading: remove any `environment` value from a runway `config` block or a test's `values` for a configuration mapped to
+  `STACKRA_ENVIRONMENT` (`outbox.relay_inbox`, `market_packs`), and set the variable on the runtime instead, or leave it
+  unset on Encore Cloud. Regenerate with `stackra gen` so each service gets its `environment.ts`.
+  
+  Preview needs to be named. A deployed app with `STACKRA_ENVIRONMENT` unset, on a platform that reports its environment, boots as the environment the platform reports. So a preview deployment boots as `preview` only when the platform reports preview or `STACKRA_ENVIRONMENT=preview` is set; otherwise it boots as whatever the platform says.
+- 8ca387c: Runway's `config` values now reach boot, so the STA-2798 refusal of the memory action stores holds on a real
+  deployment and the advice it prints works.
+  
+  - `@stackra/gen` writes `.stackra/gen/runway-config.ts` (`runwayConfig`) for a service whose runway, or the root's
+    `defaults.service.config`, sets a `config` value: each environment's values by config key, the member's over the
+    root's field by field. The server, seed and console entries pass it to `bootApp` as `runway`.
+  - `@stackra/app`: `bootApp` takes `runway` (environment to config key to values) and applies the running environment's
+    as the values layer (ADR 0296). The running environment comes from the one reader, `readEnvironment` of
+    `@stackra/config` (STA-2844): `dev` when `STACKRA_ENVIRONMENT` is unset, and a name outside the closed list fails boot
+    with `ConfigInvalidError` instead of applying no environment's values. The server `createApp` takes the same `runway`
+    option. A runway value for a runtime-only field (one mapped to `STACKRA_ENVIRONMENT`) fails boot.
+  
+  After upgrading, run `stackra gen` so each service gets `runway-config.ts`. The environment a deployed Encore service
+  runs as comes from STA-2844's generated `environment.ts`.
+- 6add9b1: **A served call now takes its scope from the verified caller (STA-3274).** Before, no generated endpoint asked the scope resolver chain, so a signed-in tenant user's call ran with no granted path, IAM could not see the caller's own node, and every tenant-scoped call was refused 403. A platform caller with no tenant was not affected.
+  
+  - **Every served call resolves the scope.** `serveGuardedCall` and `serveTypedCall` (`@stackra/app/server`) run the scope step for a signed-in user, agent or service of an action or a query, for every caller, generated or hand-written, and pass the answer to the call as `scope`, so `CallIsolation` opens the call's session on that scope and IAM checks the permission there. A raw controller takes none.
+  - **One shared resolution for every transport.** `resolveCallerScope(container, actor, requested?)` (`@stackra/app/server`) is the one function every server transport asks: the serve functions through `servedCallOptions`, and a transport that is not a plain request (a socket's caller, a realtime subscribe token, an MCP gateway's or an AI run's tool call) directly, with the scope path its client asked for. It refuses the same way everywhere.
+  - **Inside the caller's grants, and inside its own scope, checked in code.** `resolveRequestScope` (`@stackra/scope/node`) runs the chain inside `Database.withScope` over the caller's granted scopes, so row security shows every step only nodes the caller is granted; then it checks the answer itself: it must sit inside a grant (so the root, a claim or a header outside every grant is refused even with no database or on a connection that bypasses row security), and inside the scope the caller's credential names (so a tenant's member never acts in another tenant, even with a platform-level grant). `X-Scope-Path` still counts only inside a grant. The grant step answers a grant only where the tree still holds its node at that path.
+  - **The chain:** the header; the verified credential's scope (the token's scope path claim, else the actor's verified scope id); a new grant step, `GrantScopeResolverDriver` (the caller's one granted scope, when it holds grants in exactly one); the root, when granted.
+  - **Fail closed.** No answer is `scope_unresolved` (403) with its error envelope, never a call with no scope. A caller with grants in several scopes and no scope claim sends `X-Scope-Path`.
+  - **A requested scope is served or refused, never moved (behaviour change).** A request whose `X-Scope-Path` (or a socket's requested path) does not resolve to exactly that node, because it sits outside the caller's grants, names no node, or names a node the grants' current paths no longer reach, is now refused `scope_unresolved` (403). Before, the header was dropped and the call ran in the caller's token scope, its one granted scope or the root, so a stale console selection or a revoked grant could write into the wrong branch. Every such refusal is the same, so it reveals nothing about which scopes exist. To upgrade a client: treat a 403 `scope_unresolved` on a request with `X-Scope-Path` as "this scope is no longer yours" (clear the stored selection and ask again), and read the new `Stackra-Scope` answer header (`SCOPE_RESPONSE_HEADER`), which names the scope a successful call ran in. The ruling (ADR 0327, note of 2026-12-05) was applied under the owner's standing order and can be reversed.
+  - **CORS lets a console on another origin use it.** `CorsConfig.allowedHeaders` now includes `x-scope-path` (safe: the header is grant-checked and refused otherwise), and the new `CorsConfig.exposedHeaders` (default `["stackra-scope"]`) is sent as `Access-Control-Expose-Headers` on every answer to an allowed origin, so the page can read `Stackra-Scope`. Allowed origins and credentials are unchanged. A host that overrides `allowedHeaders` adds `x-scope-path` itself.
+  - **Current tree paths, real nodes.** The caller's grants are settled against the current tree before the chain runs, so a moved node's old path never opens a session or resolves to the node that took it over; and the answer must be the tree's node, its id at its path.
+  - **Unchanged:** anonymous visitors and API keys, and services that do not declare both `@stackra/iam` and `@stackra/scope`.
+  - **gen** binds `ScopeResolver` to `chain` and `GrantedScopes` to IAM's driver in a service that declares `@stackra/iam` and `@stackra/scope`.
+  
+  ### Breaking
+  
+  - **`ChainScopeResolverDriver`'s constructor changed** from the four step drivers to the ports its steps read, `(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig)`; it builds the header, claim, grant and root steps itself (the container resolves a driver only as its port's binding, so a chain of injected step drivers could not be wired). To upgrade a host override (`src/overrides/@stackra/scope/core/drivers/chain-scope-resolver.driver.ts`):
+    1. Change its constructor to `constructor(tree: ScopeTree, granted: GrantedScopes, config: ScopeConfig)` and call `super(tree, granted, config)`.
+    2. Build each extra step from those ports instead of taking it as a parameter, for tenancy `this.tenant = new TenantScopeResolverDriver(tree)`.
+    3. Check `steps()`: `super.steps()` now has **four** entries, header, claim, grant, root (it had three). An override that inserts by position from the end (`[...steps.slice(0, -1), this.tenant, ...steps.slice(-1)]`) still places its step before the root; one that reads fixed indexes (`const [header, claim, root] = super.steps()`) now gets the grant step as `root`, so destructure four (`const [header, claim, grant, root]`) or insert from the end.
+    4. Decide whether you still need tenancy's step. The claim step now answers the verified actor's own scope id (`actingScopeId`) at any level, so `TenantScopeResolverDriver` gives the same answer later in the chain and is redundant for a user, agent or service with a tenant. Remove the override unless your claim step differs (a host override of `ClaimScopeResolverDriver`), and keep it only for that case.
+    5. Run `stackra gen`, so the member's wiring and manifest take the new constructor.
+  - **`GuardedCallOptions` and `TypedCallOptions` require `container`** (the call's request container, `Pick<Container, "get" | "has">`), and `execute` now receives `ServedCallOptions` (`KeyCallOptions` with every field optional, plus `scope`) as its last argument (`TypedCallOptions.execute(actor, call)`). Generated code is rewritten by `stackra gen`; a hand-written caller passes its container and spreads the served options into the pipeline call: `execute: (input, actor, request, call) => pipeline.execute(X, input, { actor, ...requestCallOptions(request), ...call })`.
+  - `@stackra/app` now depends on `@stackra/scope` and `@stackra/database` at run time (both already came with `@stackra/identity`).
+- d24706c: The server `createApp` bounds its shutdown drain. `drain()` waits for calls in flight for at most
+  `HttpConfig.drainTimeoutSeconds` (`app.http`, 1 to 600, 20 by default); at that deadline it reports one
+  `DrainTimeoutError` (the count still running and the deadline) through the `ErrorReporter` and resolves, so `close()`
+  and SIGTERM still run the shutdown hooks (the outbox flush among them) before the platform's SIGKILL. Before, one hung
+  call kept the process alive until it was killed. `DrainTimeoutError` is exported from `@stackra/app/server`.
+  
+  A long-lived response such as a server-sent events stream counts as a call in flight, so it is cut when the drain
+  deadline passes.
+
+### Patch Changes
+
+- 422f765: Documentation only: the file headers of `providePlatformEnvironment` and `runningEnvironment` list the new refusal of `readEnvironment` (a declared `dev` or `test` on a platform that is no developer machine).
+- bea5ceb: A new integration test proves on real Postgres that a service booted through `createApp` from gen's wiring alone
+  (nothing bound by hand) persists a tenant-owned create, shows it to its own tenant, hides it from another and refuses a
+  call with no tenant. Test-only: `@stackra/gen`, `@stackra/model` and the packages the generated files import join the
+  dev dependencies; the published package is unchanged.
+- 512397e: A Stackra service under `encore run` no longer crashes on a request with a body. The generated HTTP adapter turned
+  Encore's raw request into a web stream with `Readable.toWeb`, whose end-of-stream cleanup calls
+  `req.req.removeListener`; Encore keeps its native request, which is no emitter, in `req`, so every POST, PUT or
+  PATCH threw "stream.req.removeListener is not a function". `@stackra/app/server` now exports `nodeBodyStream`, which
+  reads the body through plain listeners with backpressure (the cap stays `HttpConfig.maxBodyBytes`), and the adapter
+  uses it (STA-2794).
+- ee066a8: Public packages carry nothing internal (STA-2876). Examples, fixtures, comments, READMEs and changelogs use neutral
+  names (acme, bistro, `dev.example`, `/Users/me`) instead of internal product, person, host, account and vault names.
+  
+  `@stackra/runway`: a pull request's preview host lives in the product's own zone. Set
+  `environments.preview.domains.pullRequestZone` in the root runway (for example `preview.example`); a pull-request
+  `publishProduct` without it is refused before any upload or write. `pullRequestPreviewHost(product, n, zone)` takes the
+  zone and refuses one that is not a lowercase host name of two labels or more, and `PULL_REQUEST_PREVIEW_SETTINGS` no
+  longer has `zone`.
+  
+  `@stackra/infra-testbed`: the boxes' EC2 key pair is a stack setting, `AwsTestbedOptions.keyPair` (Pulumi config
+  `keyPair`). `TESTBED_DEFAULTS` now defaults `keyPair` to `stackra-testbed`, `keyFile` to `~/.ssh/stackra-testbed.pem`
+  and `awsProfile` to `figentra`; a stack that uses another pair names it.
+- 13ce6ae: `serveTypedCall` answers the generic 401 when a call presented a credential that verified nobody, as the raw mode
+  does, instead of running it as a new anonymous visitor on an `auth: false` endpoint: an `Authorization` or
+  `Stackra-On-Behalf-Of` header that Encore dropped because the app's auth handler rejected it as `Unauthenticated` (or
+  returned no auth data), or auth data the host maps to no actor or to an anonymous one (STA-2947).
+- Updated dependencies [422f765]
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [5c17430]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [2677a78]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [8ca387c]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+  - @stackra/config@0.34.0
+  - @stackra/database@0.34.0
+  - @stackra/cache@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/csp@0.34.0
+  - @stackra/scope@0.34.0
+  - @stackra/clients@0.34.0
+  - @stackra/navigation@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/i18n@0.34.0
+  - @stackra/identity@0.34.0
+  - @stackra/settings@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

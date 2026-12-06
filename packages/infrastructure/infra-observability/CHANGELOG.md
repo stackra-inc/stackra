@@ -1,5 +1,44 @@
 # @stackra/infra-observability
 
+## 0.34.0
+
+### Minor Changes
+
+- bb80513: Monitoring for paths a plain status check cannot see, and heartbeats for CI itself (STA-2955).
+  
+  - An `observability.uptime` entry can check a `keyword` the body must hold, or name a `package`: the monitor then runs a Playwright scenario that installs the package's `latest` from the registry at its URL (dist-tag, manifest, tarball) and fails naming the first step that does not answer. One check per entry; two are refused.
+  - `observability.heartbeats.workflows` lists scheduled CI workflows that beat a Better Stack heartbeat after they pass. `secret` names the CI secret (listed in `secrets.ci`) that holds the ping URL, never the URL. The stack declares one heartbeat per entry and exports its ping URL as the secret output `workflowHeartbeats.<secret>`; `workflowHeartbeats` is exported from `./node`.
+  - `@stackra/runway` accepts the new keys in the root runway.
+
+### Patch Changes
+
+- Updated dependencies [8ca387c]
+- Updated dependencies [422f765]
+- Updated dependencies [c344c82]
+- Updated dependencies [1283d52]
+- Updated dependencies [b30777a]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [bb80513]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [b052b6b]
+- Updated dependencies [69526c3]
+- Updated dependencies [eabcd6e]
+- Updated dependencies [b51486a]
+- Updated dependencies [1893cce]
+- Updated dependencies [c4a19e8]
+  - @stackra/runway@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

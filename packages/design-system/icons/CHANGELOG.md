@@ -1,5 +1,17 @@
 # @stackra/icons
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [422f765]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [669ea0d]
+- Updated dependencies [5d0e7b5]
+  - @stackra/config@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

@@ -1,5 +1,47 @@
 # @stackra/contracts
 
+## 0.34.0
+
+### Minor Changes
+
+- 741de3c: Lock each Encore resource name of a service in its manifest and let a converted service adopt an existing Encore app's
+  names (STA-2933). The manifest gains `encore.resources` (service, database, topics, subscriptions, CronJobs, buckets,
+  each with its subject, class and name) and `stackra gen --check` fails with `identity_changed` when a locked name
+  changes, unless the class carries `@Renamed(<the locked name>)`. `defineService({ encore })` (new `EncoreNames` type)
+  adopts the names an existing Encore app already uses and `paths.prefix`, the root of the derived routes in place of
+  `/<area>`; `encore` must be written inline (a reference such as `encore: NAMES` is refused, never dropped), and a
+  `defineService` argument that is not static data (a shorthand `{ encore }`, a spread, a reference) or an adopted name
+  written as a reference is refused rather than read as no names; unknown
+  keys, names Encore refuses and collisions are refused (`runtime_name_unknown`,
+  `runtime_name_invalid`, `runtime_name_collision`). Every Encore emitter names a resource through the new `encoreNameOf`,
+  so derived names are unchanged; regenerate a service's manifest once to record its section.
+- cf7a1e7: A converted Encore service keeps the app's own cache keyspaces beside the generated cache (STA-2949): a keyspace the
+  app declares itself (an `IntKeyspace` counter, idempotency keys, one-time codes) is listed in
+  `defineService({ encore: { keyspaces: { "<subject>": { name, cluster, declared: "elsewhere" } } } })` (new
+  `EncoreAppKeyspace` type), each on the cluster it names, evicting or `noeviction`. Gen never declares, renames or
+  refuses it as unknown; it is a manifest row with `declared: "elsewhere"` and its `cluster`, its key pattern locked like
+  any name and its cluster free to move. One on a generated subject, not declared elsewhere, or with a name Encore refuses
+  is `runtime_name_invalid`; two keyspaces with one key pattern on one cluster are `runtime_name_collision`.
+  `provideEncoreCache(member, operations)` now takes the member key and keeps one slot per member, so two members in one
+  process never share keyspace calls; the `encore` driver runs on the member the new `cache.encore.member` option names,
+  or on the only member that provided calls. Regenerate `stackra-encore/<member>/cache.ts` with `stackra gen`.
+- 669ea0d: A service's generated Encore app now declares the cache, secrets and buckets its runtime drivers use (STA-2935):
+  `stackra-encore/<member>/cache.ts` (a `CacheCluster` and its entries and sets keyspaces) when runway selects
+  `config.cache.driver: encore`, `secrets.ts` (one `secret()` per `@Secret` name) when runway selects
+  `config.secrets.store: encore`, and `buckets.ts` (one `Bucket` per `.bucket.ts` class). Their names are recorded and
+  locked in the manifest's `encore` section, and an existing app's names can be adopted with
+  `defineService({ encore: { cluster, keyspaces, buckets, secrets } })`. New runtime drivers run on them without importing
+  `encore.dev`: `encore` for `Cache` (`@stackra/cache/node`), `encore` for `SecretStore` (`@stackra/config`) and
+  `provided` for `EncoreBucket` (`@stackra/filesystem/node`, picked by `filesystem.encore.bucket`). A cache tag or cover set is never cut short of its longest live entry by a concurrent add, so `forgetTag` and
+  `forget` always find it. An adopted cache cluster states its eviction policy
+  (`cluster: { name, evictionPolicy }`, new `EncoreCluster` and `EncoreEvictionPolicy` types), which gen declares and locks
+  beside the name, or is shared by several services of one app with `cluster: { name, declared: "elsewhere" }`, referenced
+  through `CacheCluster.named`; a bare cluster name is refused.
+- 83f6a35: `defineService` takes an optional `encore.endpoints` section (`EncoreEndpointsDefinition`): `mode` is
+  `EncoreEndpointMode.Raw` (the default) or `EncoreEndpointMode.Typed`, and a typed service may name the function that maps
+  its Encore app's auth data to the call's actor (`actor: { from, name, keyFields? }`; `keyFields` names the auth-data
+  fields that mark an API key, which a typed call refuses). Without the section nothing changes (STA-2934).
+
 ## 0.33.1
 
 ### Patch Changes

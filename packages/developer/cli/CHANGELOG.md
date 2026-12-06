@@ -1,5 +1,362 @@
 # @stackra/cli
 
+## 0.34.0
+
+### Minor Changes
+
+- afb5e90: `stackra check` fails closed in CI: a phase whose tool is not installed now fails the run with a `not-run` finding that
+  names the tool and how to install it, instead of a silent skip. CI is `CI` or the variable of any common CI service
+  (`GITHUB_ACTIONS`, `GITLAB_CI`, `TF_BUILD`, `JENKINS_URL`, `BUILDKITE`, `CIRCLECI` and others), or `STACKRA_CI`.
+  `--allow-skip <phase,…>` (also on `verify`, `code:check`, `code:fix`) allows the skip; the phase's row then reads
+  `skipped by --allow-skip`, a line after the table lists those phases, and the phase carries one `allowed-skip` warning
+  so `--format json` and the GitHub annotations report it too. `check --list` keeps `--allow-skip <phase>` on the row it
+  names. "Not installed" is a typed mark on the phase outcome, not its wording. On a developer machine a missing tool is
+  still a skip shown in the table.
+  
+  Compatibility: a CI job whose image lacks a tool the gate uses (oxfmt, cspell, gitleaks, oxlint, turbo) now fails;
+  install the tool or add `--allow-skip <phase>`. Runners that set only `TF_BUILD` or `JENKINS_URL` (no `CI`) now count as
+  CI too.
+- 9663c65: `stackra create` makes an app that is right on day one:
+  
+  - It starts the git repository before the install, so the install's hook step finds `.git` and the app has its git
+    hooks before its first commit. When the install left none, it runs the app's own `lefthook install`; if that fails
+    too, the next steps name the command.
+    The first commit therefore runs the app's pre-commit and commit-msg hooks (format, lint, secret scan, spelling, the
+    message check), as every later commit does; `--no-check` does not skip them. If they refuse it, `create` says so
+    and names the commit to run again.
+  - It formats what it and `stackra gen` wrote with the app's own `format` script before the first commit, so a name the
+    rename put into a table keeps the app's own `format:check` passing. A failed format only warns.
+  - The rename runs in one pass: a name or scope that holds the starter's placeholder (`acme2-shop`) comes out as itself.
+  - The app's spelling list learns its name, product key and scope, so a scope that is no dictionary word passes the
+    app's own spelling check.
+  - It asks for a one-line description, a licence (`UNLICENSED`, `MIT` or `ISC`), an author and a repository (a GitHub
+    handle, `owner/repo` or a git URL), each also a flag (`--description`, `--license`, `--author`, `--repository`), and
+    writes them into the root `package.json` (with `homepage` and `bugs` for a GitHub repository, a browser link
+    included) and the licence file. An author given for an open licence becomes its copyright holder, and a new licence
+    also updates the root `NOTICE`. Every default keeps what the starter ships, so a run with no terminal asks nothing
+    it requires.
+  - It records the app's npm scope as `stackra.scope` in the root `package.json`, and `stackra new` names a new member
+    under that scope when `--scope` is not given. Repositories without `stackra.scope` are named as before.
+  - The next steps are the app's own scripts (`pnpm run doctor`, not `stackra doctor`) and name no engine.
+  - It renders `.claude/launch.json` and the `dev: …` tasks of `.vscode/tasks.json` from the app's own runways right
+    after writing the files, as `stackra gen` does.
+  
+  `stackra gen` (and the launch file check of `stackra validate`) now writes one more server when the repository has a
+  service and its root runway's `dev` environment names `infra.gateway.port`: `<project>-api`, the app's `pnpm run dev`
+  on that port. A services-only app used to get an empty launch file, so Claude Code found no server to start.
+  Repositories without a dev gateway port keep their files as they are.
+- b052b6b: `stackra dev` starts the dev compose before the member: it writes `.stackra/dev/compose.yaml` (and
+  `compose.shared.yaml` for `perLane: false` blocks, ClamAV by default) from the root runway's
+  `environments.dev.infra` and runs `docker compose up --detach --wait`, so Valkey, SeaweedFS, Mailpit, ClamAV and
+  otel-lgtm are healthy before `encore run`. The member's run gets their variables unless the shell or
+  `.stackra/dev-secrets.json` sets them; SeaweedFS's placeholder AWS key pair only when the run has no AWS credential of
+  its own (key variables, `AWS_PROFILE`, a web identity, `~/.aws/credentials` or `~/.aws/config`). `--infra <name>[,<name>]` adds `when: opt-in` blocks and `--no-infra` skips the
+  step; `stackra dev secrets init` lists the names the dev compose provides apart from those that need a value
+  (STA-2664).
+  
+  Compatibility: a root runway that already lists containers under `environments.dev.infra` now has `stackra dev` start
+  them with Docker (member and root runs) and stop when Docker cannot; pass `--no-infra` to skip the step. A runway with
+  only `gateway` and `postgres` runs no Docker, as before.
+- 3b8cf0b: `stackra` is the one front door of a created app (A45). New task commands answer every root script that ran a tool:
+  `stackra install` (`i`), `format`, `format:check`, `spell`, `lint:root`, `test:int`, `test:coverage`, `test:e2e`,
+  `secrets-scan` and `clean`; `build`, `typecheck`, `lint` and `test` at the workspace root now run the same table. Each
+  prints the exact command line before running it, passes the words after `--` to the tool and exits with the tool's
+  code. A task's tool comes from the workspace root's own `node_modules/.bin` only (pnpm and gitleaks from the system
+  `PATH`); a missing tool is one line and exit 127. An app replaces a wrapper task's tool under `package.json`
+  `stackra.tasks.<name>` (a list of words); the program must be a tool in the root's `node_modules/.bin`, and a path,
+  `stackra` itself (by name in any case or by real path), a shell, `env` and script runners are refused. `stackra x
+  <tool> -- args` runs a tool from the app's own `node_modules/.bin`, exactly as typed, and refuses a tool the app has
+  not installed, a path or flag-like name, and the CLI itself judged by the file. `stackra check --list` (and `verify
+  --list`, `--format json` or `--json`) prints the gate's steps from the one `CHECK_PHASES` definition, each row with the
+  flags that scope it (`--fix`, `--affected`, `--base`), so CI can read it instead of copying it. The `stackra` binary is
+  also the launcher: installed once globally, inside an app it hands the command line to the app's pinned
+  `@stackra/cli` and says so when the versions differ (`STACKRA_DELEGATED=1` keeps the launcher's own copy). It looks
+  only up to the app's root, refuses a copy whose bin leaves its package, and in an app that pins the CLI without
+  installing it runs only `install`, help and `--version`. `stackra`, `stackra --help` and `stackra help` group the
+  commands as Tasks, Tools and Project and never name the engine; `encore:prepare` is now hidden and its help names no
+  engine.
+  
+  Compatibility: no command or script is renamed. At the workspace root `stackra build|typecheck|lint|test` now print
+  their command line first (one extra line on standard output, which a caller that parses it will see), accept tool
+  arguments after `--`, and need turbo in the root's `node_modules/.bin`; they never read `stackra.tasks`, and root
+  `stackra start` keeps its plain fan-out. In a member they run as before. `encore:prepare` still runs by its name but no
+  longer appears in lists, completion or suggestions. `stackra --help --json` is unchanged (the console's full list); the
+  text page is the new grouped one. Windows runs through WSL2 (tools start without a shell, so native `.cmd` shims do
+  not start).
+- c0b0920: `stackra new service` writes the minimal member `runway.yaml` the template ships (A55): an editor schema line
+  pointing at the installed `@stackra/runway/schema/service.json` (two folders up, so it works offline and matches the
+  installed version), the house header, `version: 3`, `environments: {}` (the one key the schema requires) and a
+  commented example of a dedicated cache, a secret name and production sizes. The empty `requires: {}` and
+  `secrets: []` keys are gone: every reader already treats an absent key as empty, so nothing changes at run time. A
+  test holds the output byte for byte to a fixture, so the scaffold and the template's copy cannot drift silently.
+  
+  Compatibility: `--over` still never rewrites an existing `runway.yaml`; only new services get the new file.
+- a652bc6: `stackra doctor`, `stackra dev --tunnel` and `stackra new service` no longer send people outside Figentra to
+  Figentra's own tools and repositories. Doctor finds a tool on `PATH` itself instead of running `which`, so it works on
+  Windows (the `Path` key and `PATHEXT` extensions), where every tool used to read as installed (there was no `which` to ask). The network row's fix
+  names the connection, a proxy, a VPN or a firewall instead of one VPN product; the `@figentra` registry row says to add
+  a read token for the registry to the user-level `~/.npmrc`; the secrets rows are `sops CLI`, `Google login for sops`
+  and `secrets checkout` (renamed from `figentra/secrets clone`, still under `STACKRA_SECRETS_DIR` or
+  `~/.stackra/secrets`). `stackra dev --tunnel` asks for `CLOUDFLARE_TUNNEL_TOKEN` in the environment, set for that one
+  run, and a new service's `runway.yaml` header says secret values come from your secret store through runway.
+  
+  A starter profile in `stackra.starter.yaml` can now list `exclude` globs: files its `include` globs match that
+  `stackra create` leaves out (the starter repository's own release or approval workflows). An overlay is still written
+  over an excluded path.
+- aeb5cee: `stackra agents sync` now writes every AI tool's files from `.agents/` (it wrote only `.mcp.json`) and
+  `stackra agents check` fails on drift in any of them. `stackra constitution` writes `.agents/constitution.md` (was
+  `.flow/constitution.md`).
+- c344c82: `stackra dev --surface console` serves a Stackra line's console end to end (A50, ADR 0515 decisions 4 and 5): after
+  gen it builds that surface from the installed `@stackra/stackra-console` and gen's bundle (`buildProduct` with the new
+  `surfaces` and `stackraVersion`), serves it on `127.0.0.1:3710` (`previewServe` with the new `intercept`) with
+  `POST /__stackra/dev/sign-in` in front, and prints the console line. The one-time code is issued only in `dev` and
+  never under `--tunnel` (nor exchanged there), judged by the socket's address (never a forwarded-for header) and a
+  loopback `Host`, printed only to a terminal and never logged; the token is the seeded dev user's. `stackra build
+  --product` builds an app on Stackra's lines alone under `@stackra`, pins a Stackra line the app has not installed to
+  this release, and `STACKRA_LINE_OWNER` moves to `@stackra/runway`. gen removes the surface bundle files of a service,
+  resource or surface that is gone, and a refused bundle's.
+- f6feca4: `stackra dev` plans a Stackra line's console with no flag (A50, ADR 0515 decision 4): `planDevSurface` takes the
+  `@stackra/stackra-console` the app installs (refusing one outside the surface's major, or none), to be served on
+  `127.0.0.1:3710` by the CLI itself. `devSignInCodes` issues the one-time codes the console opens with (decision 5):
+  single use, five minutes, exchanged for a dev token only from a loopback address, never issued under `--tunnel`;
+  `consoleSignInUrl` puts the code in the URL fragment the console line reads and strips.
+- ad7feef: The console of a created app is written by gen (A50, ADR 0515 decision 3). `emitSurfaceBundle` (`@stackra/gen`) builds
+  the bundle of a surface on a Stackra line from the services' committed manifests: `resources.ts` and the clients its
+  pages read (as an app's `emitResources` and `emitClients` write them, the clients beside it instead of
+  `#stackra/clients/*`) and `bundle-entry.ts`, whose default `register(shell)` registers the panel pages, the recorded
+  resource trees, the resources' routes and a navigation link for each resource with a `navigation` entry, then each
+  surface package's `./console` entry. `stackra gen` at a workspace root with a root runway writes it into
+  `.stackra/surfaces/<surface>/` (`writeSurfaceBundles`); `--check` skips it, as the folder is never committed.
+- b47504a: `stackra dev --surface` reads a surface on a Stackra shell line (A50, ADR 0515): `surfaces.<s>.shell:
+  stackra/console@0` may name no `packages` (gen writes its bundle from the services' recorded resources), and the
+  surface's `delivery` (`edge` or `static`) is read and any other value refused. `lineScope` answers `@stackra` when every
+  line the root runway names is Stackra's and nothing else names a scope, and the new `scopeOfLine(owner, scope)` keeps
+  `@stackra` for a `stackra/*` line (one scope per owner, ADR 0481 amendment of 2026-12-04).
+- a401fbe: `stackra dev` no longer opens the service runtime's dashboard in a browser and no longer names the runtime's vendor
+  in its own text (plan item A48). A service's dev run starts the runtime with `--browser=never` and, when the dev facts
+  (`.stackra/dev/ports.json`) give a gateway port, with `--port=<port>`, so a lane above 0 serves on its shifted port.
+  The runtime's start banner, its dashboard and MCP address lines and its "new release" notice are taken out of the
+  output and `stackra dev: the API is running at <url>` is printed instead; every other line passes as written.
+  `stackra dev --verbose` (or `STACKRA_VERBOSE=1`; a root run hands it to its members through turbo) shows the raw
+  output. The refusal before gen ran, the "cannot start" message, the doctor rows (`service runtime CLI`, formerly
+  `encore CLI`; the `mise tools` row lists the runtime's mise key as `service runtime`) and gen's `wrote` lines (the
+  runtime's generated files are one count line) use neutral names.
+  
+  Gen's refusal `encore_app_stray` is renamed `service_app_stray`, and its text and the `cron_job_collision` message no
+  longer name the runtime's vendor. Compatibility: a script that matches the printed code must match the new name;
+  nothing in core matched the old one. The `encore.app` file and the generated folder keep their names. (The other
+  refusal, `encore_app_missing`, is removed with the runway's engine block: see `runway-engine-block-removed`.)
+- 88a9d1a: Dev sign-in (STA-2795): a service run by `stackra dev` now accepts dev tokens, so a new app's protected routes can be
+  called locally with no identity provider. `stackra dev token` prints one for the workspace's seeded dev user (or
+  `--user`, `--realm`, `--scope` with `--scope-id`, `--role`, `--permission`, `--ttl`); the first `stackra dev` of a
+  service makes the ES256 key pair and the user in `.stackra/dev-issuer.json` (git-ignored, mode 600) and hands the
+  service only the public key in `STACKRA_DEV_ISSUER_KEYS` with `STACKRA_ENVIRONMENT=dev`.
+  
+  `@stackra/app`: `BearerConfig` reads `devKeys` (`STACKRA_DEV_ISSUER_KEYS`) and no environment: whether dev tokens
+  pass is the answer of the one environment reader (`readEnvironment`, STA-2844), never a configuration value, so a
+  values layer or a host override cannot turn dev sign-in on. `CallAuthenticator` and `BearerTokenGuard` verify through
+  the new `verifyCallToken(token, config, keys, environment)`, which accepts a token from `DEV_ISSUER` under the dev keys
+  with every check a real token gets, and pass it the reader's answer on every call. `devIssuerKeys(config,
+  environment)` refuses dev keys in any running environment but `dev` with `ConfigInvalidError`, and `createApp` calls it
+  with the environment it boots as, before the generated boot, so a deployed service that carries the key never
+  starts. New exports: `DEV_ISSUER`, `createDevIssuerKey`, `mintDevToken`
+  (`@stackra/app`) and `devIssuerKeys`, `verifyCallToken` (`@stackra/app/server`). ADR 0206, amendment of 2026-11-26.
+  
+  `@stackra/config`: `SAFETY_CRITICAL_VARIABLES` gains `STACKRA_DEV_ISSUER_KEYS`, so the dev key set is runtime-only
+  like the running environment: `buildConfig` refuses `app.bearer.devKeys` from a values layer and `runway validate`
+  refuses it in a runway `config` block. `@stackra/runway`: that refusal's message fits every safety-critical variable.
+  
+  `@stackra/infra-testbed`: the box sync leaves out `.stackra/dev-issuer.json`, as it does the dev secrets.
+- a0f3ad6: The seeded dev user of `stackra dev` now holds a role, so its dev token reaches a service's actions once
+  `AccessControl` is bound to IAM instead of answering 403 (STA-2810). `stackra dev` names the user in the dev key set
+  (`stackra_dev_user`); `devSignInUser` (`@stackra/app/server`) answers it only where the one
+  environment reader answers `dev` and refuse the dev keys anywhere else; `seedDevOwner` (`@stackra/iam`) writes that
+  user an owner-at-root policy snapshot (version 1, never replacing a held one); gen's boot of a service that runs
+  `@stackra/iam` and `@stackra/app` seeds it once the database is connected.
+  
+  Compatibility: additive. Deployed services boot as before (no dev keys, so no dev user and no seed); a dev key set
+  without `stackra_dev_user` seeds nothing.
+- 4c3ca31: Stackra brings its own engine. `stackra dev` in a service and the new `stackra engine fetch` download the vendor's
+  official engine release for the one pinned version (`ENGINE_VERSION`, exactly 1.58.10) into a per-user cache
+  (`~/.cache/stackra/engine/<version>/`, `$XDG_CACHE_HOME/stackra/engine/<version>/` or
+  `$STACKRA_ENGINE_CACHE/<version>/`), check its SHA-256 against a table pinned in the CLI source, unpack it from the
+  same file handle, check its version, and run only that copy, never an engine on `PATH`, with telemetry off. The
+  delivery is atomic (download, verify, unpack, rename, record last), resumes a download that stopped or stalled, stops
+  one that grows past any engine's size, downloads once when two runs start together, refuses a bad checksum naming both
+  hashes, and says what to do when the cache is empty and there is no network. The cache folders must belong to the user
+  and not be writable by others, and the unpacked binary is checked against its recorded hash before its first use in a
+  run. `STACKRA_ENGINE_HOST` names an https mirror; `STACKRA_ENGINE_BINARY` runs a developer's own binary, with a warning
+  on every run and only at the pinned version. A created app may name the version in its root package.json as
+  `stackra.engine`; `stackra.encore` is still read for this release and is deprecated, and both keys set to different
+  versions are refused. A different version there, in the default catalog or in a service's own `encore.dev` is refused,
+  naming both. `stackra doctor` no longer asks for the engine on `PATH` or in `mise.toml`: it reports the delivered
+  engine, the app's pin, other engines on the machine (information only) and the program holding the engine daemon's
+  port.
+- aff09a3: Figentra Flow and the spec gate are retired (owner's ruling of 2026-12-04). The rule "no code without an answered
+  questionnaire and a plan" stays as a written rule, with no hook, gate or check.
+  
+  - `@stackra/agents` keeps only the agent-file projection (`syncAgents` and the pure projection functions). The spec
+    gate and trace (`runSpecGate`, `runSpecTrace`, every spec, tier, lane, scope and trace rule), `loadAgentsConfig`,
+    `AGENTS_CONFIG_SCHEMA`, `AgentsConfigError`, `specDir`, `gitOutput`, `readIf` and `testsText` are removed.
+    `.agents/agents.yaml`'s `tracker` and `specs` keys are read by nothing; `template` is still read by the layout check.
+  - `@stackra/cli`: `stackra spec gate` and `stackra spec trace` accept every call they took, print a retirement notice on
+    stderr and exit 0, hidden from the command list; they are removed after 0.34.0, so drop any call to them. The `spec`
+    phase of `stackra check` and `stackra validate` is gone; `--only` and `--skip` still accept the name `spec` in this
+    release and it selects nothing.
+  - `@stackra/repo-checks`: `specFindings` and every `spec*` check, constant and type are removed (`SPEC_PATTERN`, the
+    test-placement rule for `.spec.` file names, stays). The `mise-action-version` rule no longer skips a workflow Flow
+    generated: a workflow Flow left behind is the repository's own and must pin mise like any other.
+- b21afe3: BREAKING: the engine block in the runway file is removed; delete `providers.encore` when upgrading.
+  
+  Gen and the CLI no longer read anything from that block. A service's `encore.app` is always written with an empty id,
+  so the service runtime runs locally with no hosted link and keeps its own local identity in its gitignored `.encore/`
+  folder, which gen never touches. A root runway that still carries the block, empty or filled, is refused with one
+  error and one text, `runway_engine_block_removed` (`ENGINE_BLOCK_REMOVED` of `@stackra/runway`, which gen's
+  `RUNWAY_ENGINE_BLOCK_REMOVED` repeats word for word): by gen once for the workspace, by `stackra validate
+  --repository` through the runway parser, and by the `stackra dev` pre-flight (the doctor row `root runway current`).
+  The refusal `service_app_missing` (`encore_app_missing` before 0.34.0) is gone with the block (plan item V13).
+  
+  The release providers no longer read an app id from the root runway either: the engine-cloud provider is built only
+  when the job's environment configures the app id (`STACKRA_RUNWAY_ENCORE_APP`); a target naming that destination
+  without it is refused, as any destination no provider serves.
+
+### Patch Changes
+
+- 687191a: `stackra create --scope @figentra` no longer writes `stackra.scope`, so `stackra new` in a new Figentra product keeps
+  naming members `@figentra/<key>-service-<name>` from the runway's product key (ADR 0349). Every other scope is written
+  as before.
+- 27026b1: `stackra check`'s format phase no longer passes when oxfmt exits 2. The phase always passes
+  `--no-error-on-unmatched-pattern`, so oxfmt answers 0 when nothing is left to check; exit 2 means a file it could not
+  parse, which now fails the phase with an `exit` finding next to any file oxfmt listed as not formatted.
+- dfcbaa6: `stackra gen` writes `.claude/launch.json` and the `dev: …` tasks of `.vscode/tasks.json` in the formatter's exact
+  layout (gen's `formatJson`, as for the manifests): a short array such as `runtimeArgs` stays on one line. A freshly
+  created app's `stackra check` no longer fails its format phase on gen's launch file. A file whose content is current is
+  still never rewritten.
+- 6b6258e: `stackra new service` writes no `Owner: release-operations` line into the member's `tsconfig.json` and `turbo.jsonc`
+  headers (A37): the house header has no owner field.
+- dc9f93f: The session-setting check of `stackra validate --repository` no longer enters `.cache` folders: they hold generated
+  output, and reading gen's golden cache while gen's tests rewrote it failed the check at random under parallel runs.
+- 781b4c5: `stackra db diff` derives a model's trait columns from its traits, the static form of `traitsOf`. Each column-writing trait (`HasPublicId`, `Timestamps`, `UserStamps`, `SoftDeletes`, `Archivable`, `Versioned`, `HasTree`, `HasMetadata`, `BelongsToTenant`, `BelongsToTenantOrPlatform`, `HasOwner`) gives the columns and indexes its migration macro writes, with the macro's type and nullability, over the field the checker read: a `HasTree` model now agrees with `t.tree()` (`ltree` path, nullable on an existing table, GiST index, `varchar(33)` parent with its index) instead of reporting `column_type tree_path` and `undeclared_index idx_<table>_parent_id`, and a `Partitioned({ by })` model agrees with `t.partitionBy`'s BRIN index. The blanket tolerance of `tree_path` and `metadata` on every table is gone, so those columns on a table whose model lacks the trait are now `undeclared_column`, and a `HasTree` table whose path is not `ltree` or lacks its GiST index is reported. A `version` field is typed `integer` only under `Versioned`. New exports: `TRAIT_COLUMNS`, `traitColumnsOf` and the `TraitColumns` type; `SchemaSnapshot` columns may say `nullable: "either"` and indexes `optional`. Discovery keeps the constant properties of a trait's object argument when another is not constant (`Partitioned({ by, retain: Duration.days(400) })` keeps `by`).
+- 8d49cb1: The `stackra dev` pre-flight probes the lane's own ports: the service runtime's gateway port and each member's dev
+  port, moved by `STACKRA_LANE` × `environments.dev.lanes.portStep`, the same ports the run then uses (`--port`). Lane 1
+  now starts while lane 0 runs. The runtime's dashboard port is no longer probed: one shared daemon serves it and the
+  dev run opens no dashboard.
+- c53d938: `stackra dev` no longer drops the service runtime's "release with security updates" notice: it prints it as its own
+  line (`stackra dev: the service runtime has a security release (…): upgrade Stackra to take it`). The plain release
+  notice and its update line are still dropped, since that update would break the version `mise.toml` pins.
+- 83f6a35: `stackra encore:prepare` keeps Encore's own `"~encore/*": ["./encore.gen/*"]` tsconfig path when a service has it, so a
+  service in typed Encore mode keeps the path its generated `~encore/auth` import needs (STA-2934).
+- 4a9a528: BREAKING: gen's refusal and warning codes no longer name the service runtime's vendor, and neither do their messages
+  (plan item A48). A script that matches a printed code must match the new name:
+  
+  | Before                           | From 0.34.0                     |
+  | -------------------------------- | ------------------------------- |
+  | `encore_actor_unresolved`        | `endpoint_actor_unresolved`     |
+  | `encore_app_nested`              | `service_app_nested`            |
+  | `encore_endpoints_invalid`       | `service_endpoints_invalid`     |
+  | `encore_host_dependency_missing` | `host_app_dependency_missing`   |
+  | `encore_host_tsconfig`           | `host_app_tsconfig`             |
+  | `encore_name_collision`          | `runtime_name_collision`        |
+  | `encore_name_invalid`            | `runtime_name_invalid`          |
+  | `encore_name_unknown`            | `runtime_name_unknown`          |
+  | `encore_output_ignored`          | `runtime_output_ignored`        |
+  | `encore_typed_query_shape`       | `typed_endpoint_query_shape`    |
+  | `encore_typed_reserved_field`    | `typed_endpoint_reserved_field` |
+  | `encore_typed_shape`             | `typed_endpoint_shape`          |
+  | `encore_typed_stream`            | `typed_endpoint_stream`         |
+  | `encore_typed_tsconfig_path`     | `typed_endpoint_tsconfig_path`  |
+  
+  Nothing in core matches the old codes, so no alias is kept. The `generated_folder_authored_file` warning's fix no
+  longer prints the generated folder's name, and `stackra build` in a service says the service runtime builds it at
+  deploy. Config keys a person writes (`encore.endpoints`, `encore.cluster`, …) and file names keep their spelling.
+- 92a5053: `stackra gen` at a workspace root whose root runway still carries the removed engine block refuses it once, with
+  `runway_engine_block_removed`, before any member runs, instead of once per service.
+- Updated dependencies [8ca387c]
+- Updated dependencies [5421db6]
+- Updated dependencies [7083074]
+- Updated dependencies [7567fba]
+- Updated dependencies [aeb5cee]
+- Updated dependencies [422f765]
+- Updated dependencies [fc459f7]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [b83a925]
+- Updated dependencies [422f765]
+- Updated dependencies [c344c82]
+- Updated dependencies [ba14c68]
+- Updated dependencies [1283d52]
+- Updated dependencies [ba14c68]
+- Updated dependencies [ad7feef]
+- Updated dependencies [b30777a]
+- Updated dependencies [781b4c5]
+- Updated dependencies [a401fbe]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [a0f3ad6]
+- Updated dependencies [ebc2e42]
+- Updated dependencies [5c17430]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [512397e]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [83f6a35]
+- Updated dependencies [da0ecbc]
+- Updated dependencies [72b14d3]
+- Updated dependencies [d34db17]
+- Updated dependencies [95dffae]
+- Updated dependencies [06887f6]
+- Updated dependencies [5b0b24d]
+- Updated dependencies [75b7f43]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [4a9a528]
+- Updated dependencies [3c832da]
+- Updated dependencies [a1e3a6f]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [5141b1e]
+- Updated dependencies [a652bc6]
+- Updated dependencies [44fe750]
+- Updated dependencies [576792e]
+- Updated dependencies [f79b3f6]
+- Updated dependencies [bb80513]
+- Updated dependencies [5d0e7b5]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6680f11]
+- Updated dependencies [aeb5cee]
+- Updated dependencies [e04a628]
+- Updated dependencies [a47e963]
+- Updated dependencies [3513048]
+- Updated dependencies [2f1e2c2]
+- Updated dependencies [cc85783]
+- Updated dependencies [aff09a3]
+- Updated dependencies [b052b6b]
+- Updated dependencies [b21afe3]
+- Updated dependencies [69526c3]
+- Updated dependencies [eabcd6e]
+- Updated dependencies [b51486a]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [1893cce]
+- Updated dependencies [d24706c]
+- Updated dependencies [2f1e2c2]
+- Updated dependencies [13ce6ae]
+- Updated dependencies [9636a29]
+- Updated dependencies [c4a19e8]
+  - @stackra/runway@0.34.0
+  - @stackra/gen@0.34.0
+  - @stackra/repo-checks@0.34.0
+  - @stackra/agents@0.34.0
+  - @stackra/app@0.34.0
+  - @stackra/config@0.34.0
+  - @stackra/skills@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/mcp@0.34.0
+  - @stackra/support@0.34.0
+  - @stackra/console@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

@@ -1,5 +1,52 @@
 # @stackra/iam
 
+## 0.34.0
+
+### Minor Changes
+
+- a0f3ad6: The seeded dev user of `stackra dev` now holds a role, so its dev token reaches a service's actions once
+  `AccessControl` is bound to IAM instead of answering 403 (STA-2810). `stackra dev` names the user in the dev key set
+  (`stackra_dev_user`); `devSignInUser` (`@stackra/app/server`) answers it only where the one
+  environment reader answers `dev` and refuse the dev keys anywhere else; `seedDevOwner` (`@stackra/iam`) writes that
+  user an owner-at-root policy snapshot (version 1, never replacing a held one); gen's boot of a service that runs
+  `@stackra/iam` and `@stackra/app` seeds it once the database is connected.
+  
+  Compatibility: additive. Deployed services boot as before (no dev keys, so no dev user and no seed); a dev key set
+  without `stackra_dev_user` seeds nothing.
+
+### Patch Changes
+
+- Updated dependencies [b30777a]
+- Updated dependencies [bea5ceb]
+- Updated dependencies [14b5c87]
+- Updated dependencies [1b022c7]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [72b14d3]
+- Updated dependencies [fa7235b]
+- Updated dependencies [ee066a8]
+- Updated dependencies [8ca387c]
+- Updated dependencies [8ca387c]
+- Updated dependencies [6add9b1]
+- Updated dependencies [850b9f1]
+- Updated dependencies [2e0edff]
+- Updated dependencies [ba35adf]
+- Updated dependencies [3f09896]
+- Updated dependencies [0c8927b]
+  - @stackra/database@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/actions@0.34.0
+  - @stackra/ui@0.34.0
+  - @stackra/scope@0.34.0
+  - @stackra/errors@0.34.0
+  - @stackra/rules@0.34.0
+  - @stackra/model@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+  - @stackra/testing@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes

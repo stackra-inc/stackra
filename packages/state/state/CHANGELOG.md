@@ -1,5 +1,21 @@
 # @stackra/state
 
+## 0.34.0
+
+### Patch Changes
+
+- Updated dependencies [422f765]
+- Updated dependencies [88a9d1a]
+- Updated dependencies [741de3c]
+- Updated dependencies [cf7a1e7]
+- Updated dependencies [669ea0d]
+- Updated dependencies [83f6a35]
+- Updated dependencies [5d0e7b5]
+  - @stackra/config@0.34.0
+  - @stackra/contracts@0.34.0
+  - @stackra/container@0.34.0
+  - @stackra/validation@0.34.0
+
 ## 0.33.1
 
 ### Patch Changes
