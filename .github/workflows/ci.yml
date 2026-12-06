@@ -313,17 +313,21 @@ jobs:
         run: pnpm secrets:scan
 
       # STA-2705 (owner decision 2026-11-20, amending STA-2083 for code changes): the unit tier (`turbo run test`), so
-      # a red test fails the required check. On a pull request: the members the change affects (`...[HEAD~1]`, HEAD~1
-      # being main in the checked-out merge) plus @stackra/gen, tenancy, identity, actions and database on every code
-      # change; a markdown-only change tests only the members whose files it changed (no dependents). A manual run
-      # tests every member. Two tasks at a time, as Typecheck. Last, so a red test never hides the result of a cheaper
+      # a red test fails the required check. On a pull request or a merge-queue group: the members the change affects
+      # (`...[base]`, the `Change range` base: the PR merge's first parent, or the group's base_sha, STA-3376) plus
+      # @stackra/gen, tenancy, identity, actions and database on every code change; a markdown-only change tests only
+      # the members whose files it changed (no dependents). A schedule or manual run (no base) tests every member. Two tasks at a time, as Typecheck. Last, so a red test never hides the result of a cheaper
       # check above. The plan and its filters live in the script (tools/scripts/__tests__/ci-test-plan.test.mjs holds
       # them, and this step, in place). Sized on 4 CPUs (box 2, 2026-11-26): the core five with a cold gen 9 min; a
       # change to @stackra/tenancy (60 members' tests) 19 min. The timeout leaves room for a change to a foundation
       # package, which tests nearly every member.
       - name: Test
         timeout-minutes: 60
-        run: node tools/scripts/ci-test-plan.mjs
+        env:
+          BASE: ${{ steps.range.outputs.base }}
+        run: |
+          if [ -n "$BASE" ]; then set -- --event pull_request --base "$BASE"; fi
+          node tools/scripts/ci-test-plan.mjs "$@"
 
   # STA-310: refuse a pull request that adds a dependency with a known high or critical advisory. The OSV step in the
   # gate scans the whole lockfile; this job reads only the pull request's dependency diff.
