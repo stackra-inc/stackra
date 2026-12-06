@@ -3,9 +3,9 @@
  * Purpose: unit tests of `serviceTemplate`: the file list of a plain service (no authored root module, the
  *          `createTestingModule` test of the one gen writes, no tool config, no `test:int`, `encore.dev` pinned, no
  *          `"sideEffects": false`) and of a `--data` one (the example module with model, migration, unit
- *          and `.int` tests, the database test peers, `@stackra/testing` and `test:int`), and `--summary` landing in
- *          `stackra.summary` only when given, a tsconfig whose `paths` mirror the imports for Encore (STA-2794),
- *          and a runway.yaml header any product can keep. The member runway is
+ *          and `.int` tests, the database test peers, `@stackra/testing` and `test:int`), `test:wiring` for both
+ *          (STA-2838), and `--summary` landing in `stackra.summary` only when given, a tsconfig whose `paths` mirror
+ *          the imports for Encore (STA-2794), and a runway.yaml header any product can keep. The member runway is
  *          held byte for byte to `fixtures/service-runway.fixture.yaml`, the minimal file the template ships at
  *          `services/example/runway.yaml` (A55): the editor schema line, `version`, `environments: {}` and a
  *          commented example, with no empty `requires` or `secrets`. A change to what `stackra new service` writes
@@ -140,6 +140,8 @@ describe("serviceTemplate", () => {
   it("writes no tool config and no test:int without --data", () => {
     expect(paths(false).filter((path) => /(vitest|tsdown)[^/]*config/.test(path))).toEqual([]);
     expect(manifest(false).scripts["test:int"]).toBeUndefined();
+    // Every service runs its generated wiring suite inside the engine's test run (STA-2838).
+    expect(manifest(false).scripts["test:wiring"]).toBe("stackra test --tier wiring");
     expect(manifest(false).devDependencies["testcontainers"]).toBeUndefined();
   });
 
@@ -155,6 +157,7 @@ describe("serviceTemplate", () => {
     expect(paths(true).filter((path) => /(vitest|tsdown)[^/]*config/.test(path))).toEqual([]);
     const pkg = manifest(true);
     expect(pkg.scripts["test:int"]).toBe("stackra test --tier int");
+    expect(pkg.scripts["test:wiring"]).toBe("stackra test --tier wiring");
     expect(Object.keys(pkg.devDependencies)).toEqual(
       expect.arrayContaining([
         "@electric-sql/pglite",
