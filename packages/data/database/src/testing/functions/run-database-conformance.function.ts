@@ -12,24 +12,48 @@
  *           result's `mismatches` empty with its own runner: a memory driver in the unit tier, a Postgres driver over a
  *           disposable database in the integration tier, a Workers driver through Miniflare in the `worker` tier. An
  *           error a case throws is a miss of that case, never a crash of the run. `options.skip` names cases a driver
- *           documents it cannot meet (with the reason in its own file contract).
+ *           documents it cannot meet (with the reason in its own file contract). The database must hold the suite's
+ *           table (`databaseConformanceSql(role)`, run once by the owner); `options.role` is the NOBYPASSRLS role the
+ *           cases' transactions take, and `options.around` the scope each case runs in (`hyperdriveInvocation` for the
+ *           Workers driver). Each case writes rows tagged with a fresh random id, so runs never see each other's rows.
  * Runtime: isomorphic
  * Governing contract: ADR 0142 (every driver passes its port's suite); ADR 0542 (conformance plan); ADR 0269.
  */
 import type { Database } from "#core/ports/database.port";
+import { DATABASE_CONFORMANCE_CASES } from "#testing/constants/database-conformance-cases.constant";
+import type { DatabaseConformanceOptions } from "#testing/types/database-conformance-options.type";
 import type { DatabaseConformanceResult } from "#testing/types/database-conformance-result.type";
 
 /**
  * Runs the suite on a connected driver over a migrated disposable database with the conformance table, as a NOBYPASSRLS role.
  *
- * @throws Error always, until lane `data` (STA-3397) fills it.
  * @example
- * const results = await runDatabaseConformance(make);
+ * await owner.em().execute(databaseConformanceSql("stackra_conformance_app"));
+ * const results = await runDatabaseConformance(async () => database, { role: "stackra_conformance_app" });
  * expect(results.flatMap((result) => result.mismatches)).toEqual([]);
  */
-export function runDatabaseConformance(
-  _make: () => Promise<Database>,
-  _options: { readonly skip?: readonly string[] } = {},
+export async function runDatabaseConformance(
+  make: () => Promise<Database>,
+  options: DatabaseConformanceOptions = {},
 ): Promise<DatabaseConformanceResult[]> {
-  throw new Error("not implemented in contract: runDatabaseConformance (STA-3397, lane data)");
+  const around = options.around ?? (<T>(work: () => Promise<T>) => work());
+  const results: DatabaseConformanceResult[] = [];
+  for (const conformance of DATABASE_CONFORMANCE_CASES) {
+    if (options.skip?.includes(conformance.id) === true) continue;
+    let mismatches: string[];
+    try {
+      mismatches = await around(async () =>
+        conformance.run({
+          database: await make(),
+          role: options.role,
+          // a fresh tag per case run keeps its rows apart from every other run's in the shared table
+          tag: `${crypto.randomUUID()}:`,
+        }),
+      );
+    } catch (error) {
+      mismatches = [`threw: ${error instanceof Error ? error.message : String(error)}`];
+    }
+    results.push({ caseId: conformance.id, mismatches });
+  }
+  return results;
 }
