@@ -11,8 +11,8 @@
  *          it compiles) and returns the `.stackra/migrations` files (`emitMigrations`), plus, for a service with own
  *          macros, `.stackra/gen/blueprint.ts` (`emitBlueprintMacros`), for a package the committed SQL of its own
  *          migrations (`emitPackageMigrations`, `src/node/database/compiled-migrations`, STA-2788), and the
- *          migration lock: each ordered migration's id and SHA-256 (`migrationSha256`), which `generate` writes to the `migrations` section of
- *          `stackra.manifest.json`. A migration the committed lock names is frozen (STA-2160): it compiles with
+ *          migration lock: each ordered migration's id and SHA-256 (`migrationSha256`), which `generate` writes to the
+ *          `migrations` section of `stackra.manifest.json`. A migration the committed lock names is frozen (STA-2160): it compiles with
  *          `frozen`, so an authoring rule a later `@stackra/database` added comes back as a `migration_rule_frozen`
  *          warning instead of a refusal; it must still hash as locked (`checkMigrationLock`), and the locked ones keep
  *          their place at the head of the order (`orderMigrations`). Every other migration meets every rule.

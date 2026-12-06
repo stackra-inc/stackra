@@ -236,10 +236,10 @@ const sqlFilesOf = (root: string, folder: string): string[] =>
 /**
  * The `.sql` files in `.stackra/migrations`, in the Encore copy (`stackra-encore/<member>/migrations`) and in a
  * package's committed `src/node/database/compiled-migrations` this run did not produce (a renumbered or removed
- * migration), deleted unless `check`, so no runner applies a stale file and none is left committed; with `compiled` (a service's full run, where the migrations ran), also a leftover
- * `.stackra/gen/blueprint.ts`, which would import a deleted macro. `--check` reports them as changed. A manifests pass
- * compiles no migrations, so it leaves them alone (`full`). The
- * `.stackra/migration-safety.json` of a service is rewritten on every run, never left stale.
+ * migration), deleted unless `check`, so no runner applies a stale file and none is left committed; with `compiled`
+ * (a service's full run, where the migrations ran), also a leftover `.stackra/gen/blueprint.ts`, which would import a
+ * deleted macro. `--check` reports them as changed. A manifests pass compiles no migrations, so it leaves them alone
+ * (`full`). The `.stackra/migration-safety.json` of a service is rewritten on every run, never left stale.
  */
 function staleMigrations(
   root: string,

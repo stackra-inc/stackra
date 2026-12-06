@@ -1,7 +1,7 @@
 # Stackra file contract:
 # Purpose: the Quality Gate, the one required check on every pull request to main and every merge-queue group
-#          (merge_group, STA-3376), also run on demand (workflow_dispatch) and nightly; there is no push trigger, see
-#          `on:`: workflow lint, OSV dependency scan,
+#          commit (merge_group, ADR 0166 CI3, STA-3376), also run on demand (workflow_dispatch) and nightly; there is
+#          no push trigger, see `on:`: workflow lint, OSV dependency scan,
 #          install, Linear key check, format, lint, typecheck, build, service gen (`stackra gen`, so each service's
 #          .stackra/migrations exists), committed manifests match gen (STA-2036), migration lint (Squawk), validate, env names (`runway env check`), boundaries, knip, secrets scan, agent sync,
 #          plus `Dependency Review` on pull requests. No tests: unit, integration (`test:int`) and e2e run on the box
@@ -259,8 +259,8 @@ jobs:
       # applied); a changed or missing pinned file, an entry or rule that matches nothing, one main's list lacks (the
       # list only shrinks) and any other finding fail the step. Main's list is the one at the merge base of HEAD and
       # the pull request's base SHA (a merge-queue group's `base_sha`; else origin/main, else main), never HEAD~1; no
-      # merge base fails the step (the job checks out with fetch-depth 0). Bootstrap: a merge base without the list (the change that adds it) skips only
-      # the shrink comparison, with a notice; every other check runs. A list the merge base has and HEAD lacks
+      # merge base fails the step (the job checks out with fetch-depth 0). Bootstrap: a merge base without the list
+      # (the change that adds it) skips only the shrink comparison, with a notice; every other check runs. A list the merge base has and HEAD lacks
       # (deleted, renamed or moved) fails the step; the script always runs, so no branch above (no compiled
       # migrations included) passes without it.
       - name: Migration lint (Squawk)
