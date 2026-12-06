@@ -2,19 +2,21 @@
  * Stackra file contract:
  * Purpose: `HyperdriveDatabaseOptions`, what `HyperdriveDatabaseDriver.connect` takes once per isolate: the Hyperdrive
  *          binding name, the per-transaction timeouts, the connections one invocation may open and how deep a chain
- *          of them nests, the entities and subscribers, an optional prebuilt metadata cache, the query observers and
- *          debug.
+ *          of them nests, the entities and subscribers, an optional prebuilt metadata cache, MikroORM's pre-compiled
+ *          entity functions, the query observers and debug.
  * Boundary: a type only. No pool across invocations: Hyperdrive pools, and a Worker may not reuse a socket another
  *           invocation opened, so each invocation opens its own connections (at most `connections`) and closes them.
  *           No replicas yet. Timeouts are applied with `set_config(..., true)` when each top-level transaction starts,
  *           never as session startup options, because Hyperdrive keeps no session state (ADR 0542 decision 3).
  *           `metadata` is MikroORM's generated metadata cache (`GeneratedCacheAdapter` data); without it the driver
  *           discovers the registered `EntitySchema`s in memory, which needs no file access either (ADR 0097 decision
- *           5.4: gen emits `EntitySchema`, no runtime scan).
+ *           5.4: gen emits `EntitySchema`, no runtime scan). `compiledFunctions` is MikroORM's own option of that name:
+ *           the entity functions `compileOrmFunctions` (`@stackra/database/node`) generated ahead of time, because a
+ *           Worker may not generate code (`new Function`) at runtime.
  * Runtime: worker
  * Governing contract: ADR 0542 (decision 3); ADR 0327; ADR 0473 (decision 2: the connection gate).
  */
-import type { EntitySchema, EventSubscriber } from "@mikro-orm/core";
+import type { CompiledFunctions, EntitySchema, EventSubscriber } from "@mikro-orm/core";
 import type { Duration } from "@stackra/contracts";
 
 import type { QueryObserver } from "#contracts/ports/query-observer.port";
@@ -51,6 +53,13 @@ export interface HyperdriveDatabaseOptions {
 
   /** MikroORM's generated metadata cache (`GeneratedCacheAdapter` data), keyed by entity; absent discovers in memory. */
   readonly metadata?: Readonly<Record<string, unknown>>;
+
+  /**
+   * MikroORM's pre-compiled entity functions for these same entities: the default export of the module
+   * `compileOrmFunctions` writes. Required on Workers whenever there is an entity, since a Worker may not generate code
+   * at runtime; absent, MikroORM generates them with `new Function`, which only a runtime that allows it can run.
+   */
+  readonly compiledFunctions?: CompiledFunctions;
 
   /** The query observers (slow query, N+1). */
   readonly observers?: readonly QueryObserver[];
