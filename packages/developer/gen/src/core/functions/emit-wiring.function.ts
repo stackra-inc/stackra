@@ -41,7 +41,12 @@
  *           The Workers variant (`variant: "worker"`, `.stackra/gen/wiring.worker.ts`, ADR 0542 decision 5) lists
  *           only the candidates `isWorkerLoadable` keeps: `.`, `/contracts` and `/worker` entries, and a `/node` or
  *           `/server` entry only when its manifest class (or the member's own driver) lists `worker` in `runtimes`; the
- *           engine wiring is unchanged by it.
+ *           engine wiring is unchanged by it. Given a `refusals` list, it also fails loudly where that filter would
+ *           change a production choice: a port whose engine default (a follow-the-system or forced driver) or only
+ *           driver a Worker cannot load, a driver Runway's config of a Workers environment selects that a Worker cannot
+ *           load (`workerConfigValues`), a choice the engine leaves open that the filter narrows to one driver (a
+ *           `memory` store taken without a word), or a port the engine binds and the Worker cannot, each a
+ *           `worker_driver_not_loadable` refusal naming the port and the driver (`workerDriverRefusal`).
  * Runtime: isomorphic
  * Governing contract: ADR 0294 (decisions 17 and 26); ADR 0263 (gen writes the wiring); ADR 0542 (decision 5); ADR 0227 2026-10-24 note
  *                     (build-time wiring from constructor types); registry v3.1 section 5 item 4; ADR 0308; ADR 0224;
@@ -75,9 +80,12 @@ import { systemDriverDefaults } from "#core/functions/system-driver-defaults.fun
 import { inboxProducersOf } from "#core/functions/inbox-producers-of.function";
 import { isWorkerLoadable } from "#core/functions/is-worker-loadable.function";
 import { webhookIntegrations } from "#core/functions/webhook-integrations.function";
+import { workerConfigValues } from "#core/functions/worker-config-values.function";
+import { workerDriverRefusal } from "#core/functions/worker-driver-refusal.function";
 import type { ClassRef } from "#core/types/class-ref.type";
 import type { ClassValue } from "#core/types/class-value.type";
 import type { DeclaredClass } from "#core/types/declared-class.type";
+import type { GenError } from "#core/types/gen-error.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { TokenRef } from "#core/types/token-ref.type";
 
@@ -201,6 +209,11 @@ interface Candidate {
   readonly testDefault?: boolean;
   /** `Driver(Port, { runtimes })`: the server runtimes a `./node` driver also runs on (ADR 0542 decision 5). */
   readonly runtimes?: readonly string[];
+}
+
+/** Whether `candidate` is a production driver: a `./testing` fake is never one, on the engine or on Workers. */
+function isProduction(candidate: Candidate): boolean {
+  return !candidate.type.from.startsWith("#testing/") && !candidate.type.from.endsWith("/testing");
 }
 
 /** The drivers of one port in the wiring, with the names the member itself declares. */
@@ -369,16 +382,30 @@ function dependencyConfigs(ir: MemberIR): Map<string, string> {
  * @param ir - the member read by discovery.
  * @param variant - `engine` (the default, `.stackra/gen/wiring.ts`) or `worker` (`.stackra/gen/wiring.worker.ts`:
  *        only the candidates a Worker loads, ADR 0542 decision 5).
+ * @param refusals - with the `worker` variant, receives a `worker_driver_not_loadable` refusal for every port whose
+ *        production driver the Workers filter drops; the caller writes nothing when one is there. The printed wiring
+ *        is the same with or without it.
  * @example
  * emitWiring(ir); // the content of `.stackra/gen/wiring.ts`
- * emitWiring(ir, "worker"); // the content of `.stackra/gen/wiring.worker.ts`
+ * const refusals: GenError[] = [];
+ * emitWiring(ir, "worker", refusals); // the content of `.stackra/gen/wiring.worker.ts`; refusals filled
  */
-export function emitWiring(ir: MemberIR, variant: "engine" | "worker" = "engine"): string {
+export function emitWiring(
+  ir: MemberIR,
+  variant: "engine" | "worker" = "engine",
+  refusals?: GenError[],
+): string {
   /** Whether the target's runtime loads `candidate` (the Workers rule, else the member's runtimes). */
   const loads = (candidate: Candidate): boolean =>
     variant === "worker"
       ? isWorkerLoadable(candidate.type.from, candidate.runtimes)
       : isLoadable(ir, candidate.type.from);
+  /** Whether the engine wiring of the same member lists `candidate`, so a driver the Workers filter drops is known. */
+  const engineLoads = (candidate: Candidate): boolean => isLoadable(ir, candidate.type.from);
+  /** Workers variant: per port key, the production candidates the engine lists and the Worker filter dropped. */
+  const dropped = new Map<string, Candidate[]>();
+  /** Workers variant: the package ports a binding reaches whose every production candidate the filter dropped. */
+  const unbound = new Map<string, { readonly port: ClassRef; readonly lost: Candidate[] }>();
   const imports = new Map<string, Map<string, boolean>>();
   const local = new Map<string, string>();
   const use = (from: string, name: string, typeOnly = false): void => {
@@ -681,6 +708,15 @@ export function emitWiring(ir: MemberIR, variant: "engine" | "worker" = "engine"
     // none (`SignInBrowser` on a server or a web app) stays out, and a port left with one (`ClientSession` in a web
     // app) needs no selector, else the boot fails choosing a driver nothing on that runtime asks for (STA-2830).
     const candidates = table.candidates.filter(loads);
+    // On Workers, what the filter took away from what the engine lists, so a lost production driver refuses below
+    // instead of leaving a quieter driver in its place or the port unbound.
+    if (variant === "worker") {
+      const lost = table.candidates.filter(
+        (candidate) => isProduction(candidate) && engineLoads(candidate) && !loads(candidate),
+      );
+      if (lost.length > 0) dropped.set(key, [...(dropped.get(key) ?? []), ...lost]);
+      if (candidates.length === 0 && lost.length > 0) unbound.set(key, { port: dep.class, lost });
+    }
     if (candidates.length === 0) return brought;
     const entry = ports.get(key) ?? { port: dep.class, key, candidates: [], own: [] };
     for (const candidate of candidates)
@@ -807,37 +843,104 @@ export function emitWiring(ir: MemberIR, variant: "engine" | "worker" = "engine"
     // The member's own drivers are listed for every runtime of the engine wiring; the Workers wiring keeps only the
     // ones a Worker loads, and a port left with none stays out of it.
     const candidates = variant === "worker" ? listed.filter(loads) : listed;
-    if (candidates.length === 0) continue;
+    // What the engine wiring lists for the same port: the member's own drivers as they are, plus the package
+    // candidates the Workers filter dropped (`link`); the same list as `candidates` on the engine.
+    const engine = variant === "worker" ? [...listed, ...(dropped.get(key) ?? [])] : candidates;
+    const lost = engine.filter(
+      (candidate) =>
+        isProduction(candidate) && !candidates.some((known) => known.name === candidate.name),
+    );
+    const named = (rows: readonly Candidate[]) =>
+      rows.map((candidate) => ({ name: candidate.name, from: candidate.type.from }));
+    if (candidates.length === 0) {
+      // A port the engine binds through drivers a Worker cannot load would be left out of the Workers wiring.
+      if (variant === "worker" && lost.length > 0)
+        refusals?.push(
+          workerDriverRefusal({ port: port.name, key, reason: "unbound", drivers: named(lost) }),
+        );
+      unbound.delete(key);
+      continue;
+    }
+    unbound.delete(key);
     const selected = selectors.get(port.name);
     const select = selected?.selectedBy ?? selectedBy;
     // A package's own wiring is registered only by its own tests: a port gets its memory driver, else its one
     // testing-entry driver (ADR 0266: the module's tests pass on the memory driver and the fake), else the one driver it
     // marks `testDefault`. A selected port gets it too: the container takes it ahead of config, so the production value
     // there (`QueueOptions.driver` is `postgres`) does not put the queue's own tests on Postgres (STA-1299).
-    const testing = candidates.filter(
-      (candidate) =>
-        candidate.type.from.startsWith("#testing/") || candidate.type.from.endsWith("/testing"),
-    );
     const system = systemDefaults.get(port.name);
     // A producer's deliveries and a consumer's inbox claims are Postgres rows beside the outbox (STA-1910).
     const forced =
       (producer && key === "outbox.DeliveryDriver") || (inbox && key === "outbox.InboxDriver")
         ? "postgres"
         : undefined;
-    const fallback =
-      forced !== undefined && candidates.some((candidate) => candidate.name === forced)
+    /** The default the wiring prints for `rows`, the same rule for the engine's list and the Worker's. */
+    const fallbackOf = (rows: readonly Candidate[]): string | undefined => {
+      const testing = rows.filter((candidate) => !isProduction(candidate));
+      return forced !== undefined && rows.some((candidate) => candidate.name === forced)
         ? forced
-        : system !== undefined && candidates.some((candidate) => candidate.name === system)
+        : system !== undefined && rows.some((candidate) => candidate.name === system)
           ? system
-          : ir.layout !== "package" || candidates.length < 2
+          : ir.layout !== "package" || rows.length < 2
             ? undefined
-            : candidates.some((candidate) => candidate.name === "memory")
+            : rows.some((candidate) => candidate.name === "memory")
               ? "memory"
               : testing.length === 1
                 ? testing[0]?.name
-                : candidates.filter((candidate) => candidate.testDefault === true).length === 1
-                  ? candidates.find((candidate) => candidate.testDefault === true)?.name
+                : rows.filter((candidate) => candidate.testDefault === true).length === 1
+                  ? rows.find((candidate) => candidate.testDefault === true)?.name
                   : undefined;
+    };
+    const fallback = fallbackOf(candidates);
+    if (variant === "worker" && lost.length > 0) {
+      // The driver the container takes without config: the default, else the only candidate when nothing selects.
+      const pickOf = (
+        rows: readonly Candidate[],
+        printed: string | undefined,
+      ): string | undefined =>
+        printed ?? (select === undefined && rows.length === 1 ? rows[0]?.name : undefined);
+      const enginePick = pickOf(engine, fallbackOf(engine));
+      const workerPick = pickOf(candidates, fallback);
+      const pickedLost = lost.find((candidate) => candidate.name === enginePick);
+      // The driver Runway's config of a Workers environment selects (`locking.driver: valkey`), when a Worker drops it:
+      // the container would refuse it only at the first resolve, on Cloudflare.
+      const configured =
+        select?.startsWith("config:") === true
+          ? workerConfigValues(ir, select.slice("config:".length)).filter(
+              (value): value is string => typeof value === "string",
+            )
+          : [];
+      const configuredLost = lost.filter((candidate) => configured.includes(candidate.name));
+      if (configuredLost.length > 0)
+        refusals?.push(
+          workerDriverRefusal({
+            port: port.name,
+            key,
+            reason: "configured",
+            drivers: named(configuredLost),
+          }),
+        );
+      else if (pickedLost !== undefined)
+        refusals?.push(
+          workerDriverRefusal({
+            port: port.name,
+            key,
+            reason: fallbackOf(engine) === undefined ? "only" : "default",
+            drivers: named([pickedLost]),
+            instead: workerPick,
+          }),
+        );
+      else if (enginePick === undefined && select === undefined && workerPick !== undefined)
+        refusals?.push(
+          workerDriverRefusal({
+            port: port.name,
+            key,
+            reason: "narrowed",
+            drivers: named(lost),
+            instead: workerPick,
+          }),
+        );
+    }
     const deps = candidates
       .filter((candidate) => candidate.deps.length > 0)
       .map((candidate) => `${JSON.stringify(candidate.name)}: ${list(candidate.deps.map(token))}`);
@@ -867,6 +970,19 @@ export function emitWiring(ir: MemberIR, variant: "engine" | "worker" = "engine"
       portRegistry.push(`    ${JSON.stringify(key)}: typeof ${ref(port)};`);
     }
   }
+
+  // The package ports a binding reaches that no driver row above lists: the Worker loads none of their production
+  // drivers, so the Workers wiring would leave them unbound.
+  if (variant === "worker")
+    for (const [key, { port, lost }] of unbound)
+      refusals?.push(
+        workerDriverRefusal({
+          port: port.name,
+          key,
+          reason: "unbound",
+          drivers: lost.map((candidate) => ({ name: candidate.name, from: candidate.type.from })),
+        }),
+      );
 
   // Replacements and partners.
   const replaceLines: string[] = [];
