@@ -4,14 +4,17 @@
  *          Workers target (ADR 0542 decision 3): MikroORM with `pg` over the connection string of the Hyperdrive binding
  *          named by `database.hyperdrive.binding`. `connect` builds the isolate's ORM configuration and metadata once
  *          (no socket); `invocation(work)` opens this invocation's connections, runs `work` with them as the running
- *          context, and closes them, because Workers forbid reusing an I/O object across invocations.
+ *          context, and closes them once the work and every nested `hyperdriveInvocation` (a wrapped `waitUntil` task)
+ *          have ended, because Workers forbid reusing an I/O object across invocations.
  * Boundary: the same row-level isolation as `postgres`: `withScope` sets `app.scope_id`, `app.scope_path` and
  *           `app.scope_paths` with `set_config(..., true)` inside the transaction (`runInScope`, shared with
  *           `postgres`), so a pooled connection never carries one tenant's settings into another's transaction, and an
  *           unscoped read sees no row (fail closed). Statement, lock and idle timeouts are set transaction-locally when
  *           each top-level transaction starts (`TransactionTimeoutsSubscriber`), never as session startup options.
  *           No session-level advisory lock, no `LISTEN`, no SQL `PREPARE`: `pg` runs every statement through the
- *           unnamed extended-protocol statement, which transaction pools accept. Migrations never run here: Runway runs
+ *           unnamed extended-protocol statement, which transaction pools accept. The bound Hyperdrive configuration
+ *           must have query caching disabled (Runway provisions it so): its cache is keyed by query text, which row-level
+ *           security's `app.scope_id` is not part of. Migrations never run here: Runway runs
  *           them over a direct connection from CI (`assertDirectConnection`). `Database.current()` answers this driver
  *           for the isolate. The isolate's ORM holds one Kysely client whose driver routes every connection to the
  *           running invocation's own pg pool (`RoutedKyselyDriver` over `HYPERDRIVE_INVOCATION`, an
@@ -59,6 +62,7 @@ import { requireHyperdriveInvocation } from "#worker/functions/require-hyperdriv
 import { routedDialect } from "#worker/functions/routed-dialect.function";
 import { TransactionTimeoutsSubscriber } from "#worker/orm/transaction-timeouts.subscriber";
 import type { HyperdriveDatabaseOptions } from "#worker/types/hyperdrive-database-options.type";
+import type { HyperdriveInvocationState } from "#worker/types/hyperdrive-invocation-state.type";
 import type { HyperdriveSettings } from "#worker/types/hyperdrive-settings.type";
 import { InvocationConnectionGate } from "#worker/values/invocation-connection-gate.value";
 
@@ -176,15 +180,28 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
   }
 
   /**
-   * Runs `work` with this invocation's Hyperdrive connections open, and closes them after. Inside a running invocation
-   * it runs `work` in that one's connections.
+   * Runs `work` with this invocation's Hyperdrive connections open, and closes them once nothing uses them. Inside a
+   * running invocation it runs `work` in that one's connections and holds them open until `work` ends too, even past
+   * the end of the outer work: that is how a `waitUntil` task the entry wraps in `hyperdriveInvocation` keeps its
+   * connections after the answer is sent (the wrapper is entered synchronously, while the outer work still runs, so
+   * the count never reaches zero in between). A nested call that finds the running invocation's connections already
+   * closed opens fresh ones of its own.
    *
    * @throws TypeError when the Worker has no Hyperdrive binding by the configured name.
    * @throws Error when this instance delegates and no Hyperdrive database is connected, and whatever `work` throws.
    */
   async invocation<T>(work: () => Promise<T>): Promise<T> {
     const self = this.connected();
-    if (HYPERDRIVE_INVOCATION.getStore() !== undefined) return work();
+    const running = HYPERDRIVE_INVOCATION.getStore();
+    if (running !== undefined && !running.closed) {
+      // counted before the first await, so the outer work's end cannot close the connections under this one
+      running.holders += 1;
+      try {
+        return await work();
+      } finally {
+        await self.release(running);
+      }
+    }
     const settings = self.settings as HyperdriveSettings;
     // read every invocation: the binding is the only holder of the credential, and it is never kept or logged
     const { connectionString } = readHyperdriveBinding(settings.binding);
@@ -193,18 +210,11 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
       .createDriver();
     await driver.init();
     const gate = new ConnectionGate(settings.connections, settings.nesting, settings.waitMs);
+    const state: HyperdriveInvocationState = { driver, gate, holders: 1, closed: false };
     try {
-      return await HYPERDRIVE_INVOCATION.run({ driver, gate }, work);
+      return await HYPERDRIVE_INVOCATION.run(state, work);
     } finally {
-      // the invocation's sockets close with it; a close failure never replaces the work's own outcome
-      await driver.destroy().catch((error: unknown) => {
-        self.orm.config
-          .getLogger()
-          .warn(
-            "info",
-            `Closing the invocation's Hyperdrive connections failed: ${error instanceof Error ? error.message : String(error)}`,
-          );
-      });
+      await self.release(state);
     }
   }
 
@@ -260,6 +270,25 @@ export class HyperdriveDatabaseDriver extends Driver(Database) {
     if (ACTIVE_DATABASE.current === this) ACTIVE_DATABASE.current = undefined;
     CONNECTION_GATES.delete(this.orm.em.getDriver());
     await this.orm.close(true);
+  }
+
+  /**
+   * Ends one holder of an invocation's connections, and closes them when it was the last. A close failure is logged
+   * and never replaces the work's own outcome.
+   */
+  private async release(state: HyperdriveInvocationState): Promise<void> {
+    state.holders -= 1;
+    if (state.holders > 0) return;
+    // marked first: a straggler query of this invocation is refused with a clear error, never sent to an ended pool
+    state.closed = true;
+    await state.driver.destroy().catch((error: unknown) => {
+      this.orm.config
+        .getLogger()
+        .warn(
+          "info",
+          `Closing the invocation's Hyperdrive connections failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+    });
   }
 
   /**

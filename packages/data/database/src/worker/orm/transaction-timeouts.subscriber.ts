@@ -10,7 +10,8 @@
  *           `lockTimeout` (`runTransaction`) is set after this and wins. A statement run outside any transaction
  *           (autocommit) gets the origin role's defaults, which the database roles set (Runway's roles SQL); it opens
  *           no transaction here to set them, so a plain read stays one round trip. The values are whole milliseconds
- *           (`timeoutMilliseconds`) bound as parameters.
+ *           (`timeoutMilliseconds`), computed once from config and passed as `?` values, which MikroORM quotes into
+ *           the statement as literals; no caller text ever reaches it.
  * Runtime: worker
  * Governing contract: ADR 0542 (decision 3); ADR 0159 (decision 3: statement and lock timeouts); ADR 0327.
  */

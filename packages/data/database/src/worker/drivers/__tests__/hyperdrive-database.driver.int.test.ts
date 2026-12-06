@@ -13,9 +13,11 @@
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0142; ADR 0542 (decision 3 and the conformance plan).
  */
+import { buildConfig } from "@stackra/config";
 import { afterAll, beforeAll, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
 
+import { DatabaseConfig } from "#config/database.config";
 import { ACTIVE_DATABASE } from "#core/constants/active-database.constant";
 import { PostgresDatabaseDriver } from "#node/drivers/postgres-database.driver";
 import { databaseConformanceSql } from "#testing/functions/database-conformance-sql.function";
@@ -54,9 +56,11 @@ describe.skipIf(DIRECT_URL === undefined || POOLED_URL === undefined)(
       } finally {
         await owner.close();
       }
+      // the shipped timeouts, so the transaction-local timeouts subscriber runs behind the pool as in production
       state.database = await HyperdriveDatabaseDriver.connect({
         binding: "HYPERDRIVE",
         connections: 4,
+        timeouts: buildConfig(DatabaseConfig).timeouts,
         entities: [],
       });
     });
