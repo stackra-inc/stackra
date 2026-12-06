@@ -13,7 +13,7 @@ statement timeout, so a table under row-level security answers that tenant's row
 that can bypass row-level security (pass the service's runtime role with `--role` on a superuser connection), a query
 that calls `set_config`, and a second statement (the query runs on the extended protocol). Every inspection reads local
 dev and the testbed only: `STACKRA_ENVIRONMENT` must be `dev` or `test`, and in dev the connection must reach this
-machine; with no `DATABASE_URL` set, the CLI asks `encore db conn-uri` for the member's local database.
+machine; with no `DATABASE_URL` set, the CLI asks the delivered, pinned engine for the member's local database.
 `db:migrations:status` takes no lock and creates no table, and flags a migration edited after it ran. A `.mcp.yaml` now
 fails on a separate local Encore server (`separate_encore_server`, ADR 0334 rule 8): `stackra mcp` is the one Encore
 path. Remove an `encore` entry that runs `encore mcp`; the remote `encore-cloud` entry stays. The proxied
