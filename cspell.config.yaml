@@ -34,6 +34,9 @@ words:
   - hyperdrive
   - nobypassrls
   - logpush
+  # Postgres column types in the Workers end-to-end fixture schema.
+  - bigserial
+  - timestamptz
   - heroui
   - zitadel
   - encore

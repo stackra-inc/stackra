@@ -2,12 +2,19 @@
  * Stackra file contract:
  * Purpose: Stand-in barrel: the `./worker` runtime-target entry of @stackra/app: the Cloudflare Worker web `createApp`
  *          and its request types, and the Workers service runtime of ADR 0542 (`createWorkerService`, its route
- *          matcher, call answer, env resolution, platform report, defaults, errors and types), until `stackra gen`
- *          writes the entry barrels (STA-339).
- * Boundary: names each re-export and declares nothing. Imports `.` through `#core/*`; `.` never imports it.
+ *          matcher, call answer, env resolution, platform report, defaults, errors and types), with the request
+ *          guard base and the router's own configs (`CorsConfig`, `HttpConfig`, `VisitorConfig`) a Workers service binds,
+ *          so a Worker never imports the Node-only `./server` entry for them, until `stackra gen` writes the entry
+ *          barrels (STA-339).
+ * Boundary: names each re-export and declares nothing. Imports `.` through `#core/*` and `#config/*`, and the guard
+ *           base through `#server/bases` (it imports only the container); `.` never imports it.
  * Runtime: worker
  * Governing contract: ADR 0295 (decision 8); ADR 0127 2026-10-24 note (runtime-target entries); ADR 0542.
  */
+export { CorsConfig } from "#config/cors.config";
+export { HttpConfig } from "#config/http.config";
+export { VisitorConfig } from "#config/visitor.config";
+export { RequestGuard } from "#server/bases/request-guard.base";
 export { WORKER_PLATFORM } from "#worker/constants/worker-platform.constant";
 export { WORKER_SERVICE_DEFAULTS } from "#worker/constants/worker-service-defaults.constant";
 export { WorkerHandlerMissingError } from "#worker/errors/worker-handler-missing.error";

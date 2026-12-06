@@ -5,7 +5,10 @@
 #          a pgbouncer in transaction mode in front of it stands in for Hyperdrive, so code that leans on session state
 #          (a session `SET`, a session advisory lock) fails here as it would there. Migrations and fixtures use the
 #          direct URL; the Worker's Hyperdrive binding gets the pooled URL as the NOBYPASSRLS service role, so row-level
-#          security fails closed for real.
+#          security fails closed for real. Its end-to-end subject is @stackra/app's `workers-e2e.worker.test.ts`: a fixture
+#          service bundled by wrangler and run on workerd, called over HTTP through the router and a request guard, with
+#          tenant rows read through Hyperdrive and row-level security, a queue message produced and consumed, a Cron
+#          Trigger dispatched by the scheduler, and Durable Object locks and cache and R2 files.
 # Boundary: advisory, never a required check, and not part of the Quality Gate, which runs no tests (STA-2083). Reads
 #           the repository only: no secret, no sops scope, no Cloudflare token, no deploy. Turbo uses its local cache.
 #           Runs on pull requests that touch packages or the tier's own files, nightly, by hand and from another workflow.
