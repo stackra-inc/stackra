@@ -2,8 +2,9 @@
  * Stackra file contract:
  * Purpose: unit tests of the member destination checks (ADR 0542 decision 2): `checkServiceDestinations` passes a
  *          service's own `cloudflare-workers` line when the root's Workers members list it (by key or by path) and an
- *          own `encore-cloud` or planned `compose` line; it refuses a misspelt or non-service destination and a Workers
- *          line the root does not ship, each at its path; `plannedServiceDestinations` warns about `compose` only, and
+ *          own `encore-cloud` or driven `compose` line; it refuses a misspelt or non-service destination and a Workers
+ *          line the root does not ship, each at its path; `plannedServiceDestinations` warns about nothing now that
+ *          `compose` is driven (STA-3273), and
  *          `ownServiceDestinations` lists only the environments that write a line.
  * Boundary: test only; plain parsed-runway objects.
  * Runtime: node (vitest)
@@ -84,14 +85,12 @@ describe("checkServiceDestinations", () => {
 });
 
 describe("plannedServiceDestinations", () => {
-  it("warns about an own compose line only", () => {
+  it("warns about no own line once compose is driven (STA-3273)", () => {
+    // `PLANNED_DESTINATIONS` is empty: an own compose line is a driven destination, not a planned one.
     const warnings = plannedServiceDestinations(
       sending({ staging: "compose", production: "cloudflare-workers" }),
     );
-    expect(warnings.map(({ path }) => path)).toEqual([
-      "environments.staging.destinations.services",
-    ]);
-    expect(warnings[0]?.message).toContain("compose is self-hosting");
+    expect(warnings).toEqual([]);
   });
 });
 

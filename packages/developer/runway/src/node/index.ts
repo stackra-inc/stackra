@@ -40,8 +40,11 @@
  *          calls), `readCloudflareResourcePlan`, and the recorded ids (`writeCloudflareResourceIds`,
  *          `cloudflareResourceEnvOf`, `CLOUDFLARE_RESOURCES_FILE`).
  *          The Compose target's steps (`readComposeContext`, `composeBuild`, `composeRender`, `writeComposeSecrets`,
+ *          The Compose target's steps (`readComposeContext`, `composeExport` with its `ComposeExporter` type,
+ *          `composeBuild`, `composeRender`, `writeComposeSecrets`,
  *          `checkComposeSecrets`, `composeImageOf`, `composeImagesOf` and its `--image` parser and
- *          formatter, `composeRollbackImagesOf`, `composeSmoke`, `composeUp`, `composeDown`, loop 1 step 10, STA-3273).
+ *          formatter, `composeRollbackImagesOf`, `composeSmoke`, `composeUp`, `composeDown`, loop 1 step 10, STA-3273)
+ *          and its deploy provider (`ComposeProviderDriver`, which `stackra deploy` and `stackra promote` ship through).
  * Boundary: names each re-export and declares nothing. Node only: it reads files. Imports `.` internals one way
  *           (ADR 0294 decision 15); exports none of `.`'s symbols.
  * Runtime: node
@@ -52,6 +55,7 @@ export { AscAppleDeveloperDriver } from "#node/drivers/asc-apple-developer.drive
 export { CloudflareWfpProviderDriver } from "#node/drivers/cloudflare-wfp-provider.driver";
 export { CloudflareWorkersForPlatformsDriver } from "#node/drivers/cloudflare-workers-for-platforms.driver";
 export { CloudflareWorkersProviderDriver } from "#node/drivers/cloudflare-workers-provider.driver";
+export { ComposeProviderDriver } from "#node/drivers/compose-provider.driver";
 export { EasProviderDriver } from "#node/drivers/eas-provider.driver";
 export { ExpoGraphqlProjectsDriver } from "#node/drivers/expo-graphql-projects.driver";
 export { FirebaseManagementDriver } from "#node/drivers/firebase-management.driver";
@@ -131,6 +135,7 @@ export { readRunways } from "#node/functions/read-runways.function";
 export { checkComposeSecrets } from "#node/functions/check-compose-secrets.function";
 export { composeBuild } from "#node/functions/compose-build.function";
 export { composeDown } from "#node/functions/compose-down.function";
+export { composeExport } from "#node/functions/compose-export.function";
 export { composeImageOf } from "#node/functions/compose-image-of.function";
 export { composeImagesOf } from "#node/functions/compose-images-of.function";
 export { composeRollbackImagesOf } from "#node/functions/compose-rollback-images-of.function";
@@ -165,6 +170,7 @@ export { toolVersionOf } from "#node/functions/tool-version-of.function";
 export { workspacePackages } from "#node/functions/workspace-packages.function";
 export { uploadBundle } from "#node/functions/upload-bundle.function";
 export type { ComposeContext } from "#node/types/compose-context.type";
+export type { ComposeExporter } from "#node/types/compose-exporter.type";
 export type { ComposeImage } from "#node/types/compose-image.type";
 export type { ComposeImages } from "#node/types/compose-images.type";
 export type { ComposeSmokeResult } from "#node/types/compose-smoke-result.type";

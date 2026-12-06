@@ -616,6 +616,7 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 | `runway image:verify <image>@sha256:<d> [--key <kms>] [--repository o/r] [--ref <ref>] [--identity <re>] [--trusted-root <f>]` | The check a deploy runs before it uses an image: the cosign signature and the CycloneDX attestation against the KMS key (log check skipped unless `--trusted-root`) or the keyless signer called from `--ref` (default `refs/heads/main`); a tag is refused | 0; 1 when refused |
 | `runway env orphans <env> [--dir <d>]` | CI only: warns on each name in `<env>`'s sops scope (its ciphertext file names under `<d>`, default `.secrets`) that no code declares; decrypts nothing | 0 |
 | `runway principals <env> [--apply] [--rotate] [--key-days N] [--write]` | The `service_principal` resources of `<env>` ([Service principals](#service-principals)): the plan anywhere; with `--apply`, CI only, the ZITADEL accounts, each new key written as the caller's Worker secret, and each receiver's `identity.service_principals` rows (`--write` puts them in its runway.yaml) | 0 |
+| `stackra runway compose export [--env <e>]` | The build folder `.stackra/build/app/` of every `services/` folder with a `package.json`, through gen's exporter (STA-3273). It replaces the whole folder, or writes nothing and names each refusal. The CLI adds it to `stackra runway`, since Runway never imports gen; the `runway` alias binary does not have it | 0; 1 on a refusal |
 | `runway compose build [--env <e>]` | The app image for the Compose target (STA-3273). It is built from the build folder `.stackra/build/app/`, in three steps: a frozen `pnpm install` of its lockfile subset, run as the invoking user; the engine's build, from a read-only copy, pushed to a throwaway loopback registry that the host pulls from, with the engine checked by SHA-256 and its telemetry off (no container holds the Docker socket); then a multi-stage, non-root image with a `/healthz` check. The image is recorded in `.stackra/deploy/compose/<env>/image.json` | 0; 1 on a refusal |
 | `runway compose render [--env <e>] [--image <ref>]` | Writes `compose.yaml` (every image pinned, each secret a `${NAME}`) and `roles.sql` (the least-privilege app and migration roles) in `.stackra/deploy/compose/<env>/`, then prints the secret names needed. An `--image` stays pinned until the next build. It refuses crons that never start the in-process scheduler | 0; 1 on a refusal |
 | `runway compose secrets [--env <e>]` | Writes the environment's `secrets.env` (mode 0600, written whole) from the command's environment, for Runway's three database passwords and every name the service runways declare. It refuses reserved names and prints names only | 0; 1 on a missing or weak value |
@@ -625,8 +626,16 @@ GitHub, where each run sits behind its environment's protection (and, in a priva
 
 Approvals and "CI only" are proved by the job's GitHub OIDC token (`proveGithubJob`, audience `stackra-runway`), never
 by a flag or `GITHUB_ACTIONS`; a deploy job needs `permissions: id-token: write`. A destination is one with a driver
-(`cloudflare-workers`, `eas` or `mintlify`) or the planned self-hosted `compose`, which `validate` warns about until
-its driver ships; `validate` refuses any other (owner decision O8, 2026-11-04).
+(`encore-cloud`, `cloudflare-workers`, `eas`, `mintlify` or the self-hosted `compose`); `validate` refuses any other
+(owner decision O8, 2026-11-04) and warns about a planned one (`PLANNED_DESTINATIONS`, empty today).
+
+`ComposeProviderDriver` is the `compose` provider (STA-3273). `stackra deploy --env <env>` and `stackra promote` run it
+on the Docker host, from a checkout of the commit. Its apply exports the build folder (gen's exporter, which the CLI
+passes in), builds the image and runs `compose up` with the commit, which `deploys.jsonl` records; its reference is
+that up's time. `verify` needs the environment to run the commit and every replica of the probe owner to answer
+`/healthz` and `/readyz` on its published port as gen's probe routes do. `rollback` runs the record's images again, and
+`current` reads the commit of the last up. It refuses a target with a region or a dedicated deployment. A promotion
+builds the commit again for the target environment, since the image holds the environment's address.
 A docs app ships through `mintlify` until its site moves to Fumadocs (ADR 0514). The self-hosted site is then
 `docs: cloudflare-workers`, with the docs app as a `targets.cloudflare-workers.members` entry of `kind: docs`.
 
