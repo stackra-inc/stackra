@@ -80,7 +80,8 @@ export function fakeOpenSocketPair(): { client: FakeSocket; server: FakeSocket }
 
 /** The fake `upgradeResponse`: a 204 with the answer's headers, remembered with its client socket. */
 export function fakeUpgradeResponse(client: unknown, headers?: HeadersInit): Response {
-  const response = new Response(null, { status: 204, headers });
+  const init = headers === undefined ? { status: 204 } : { status: 204, headers };
+  const response = new Response(null, init);
   upgrades.set(response, client as FakeSocket);
   return response;
 }
