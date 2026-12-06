@@ -5,7 +5,7 @@
  *          a product's rules taken, and a malformed role code or lifetime refused.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0538 (decision 3); ADR 0294 (decisions 19, 20 and 26).
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decision 3); ADR 0294 (decisions 19, 20 and 26).
  */
 import { buildConfig, ConfigInvalidError, configKey } from "@stackra/config";
 import { describe, expect, it } from "@stackra/testing";

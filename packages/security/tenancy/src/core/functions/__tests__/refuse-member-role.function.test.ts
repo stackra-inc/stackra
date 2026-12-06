@@ -4,7 +4,7 @@
  *          member holds only one of them and staff hold none, else `external_role_not_allowed`.
  * Boundary: test only.
  * Runtime: node (vitest)
- * Governing contract: ADR 0022; ADR 0269; ADR 0538 (decision 3); ADR 0140.
+ * Governing contract: ADR 0022; ADR 0269; ADR 0541 (decision 3); ADR 0140.
  */
 import { isRefusal } from "@stackra/errors";
 import { describe, expect, it } from "@stackra/testing";

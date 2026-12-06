@@ -5,7 +5,7 @@
  * Boundary: a module augmentation only; the stand-in for the one gen writes into `#stackra/wiring` (STA-339).
  *           `TenantStoresOptions` imports this file so the augmentation travels with the config shape.
  * Runtime: isomorphic
- * Governing contract: ADR 0538 (decision 1); ADR 0294 (decision 16); ADR 0263 (gen writes the wiring).
+ * Governing contract: ADR 0541 (decision 1); ADR 0294 (decision 16); ADR 0263 (gen writes the wiring).
  */
 import type { TENANT_STORE_DRIVERS } from "#core/constants/tenant-store-drivers.constant";
 
