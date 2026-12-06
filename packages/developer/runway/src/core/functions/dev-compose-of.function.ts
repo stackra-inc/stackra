@@ -286,7 +286,7 @@ export function devComposeOf(input: DevComposeInput): DevComposePlan {
       issues.push({
         code: "infra_opt_in_unknown",
         service: name,
-        message: `--infra ${name}: no dev infra block named ${name} has \`when: opt-in\` (opt-in: ${[...optIns].join(", ") || "none"})`,
+        message: `--opt-in ${name}: no dev infra block named ${name} has \`when: opt-in\` (opt-in: ${[...optIns].join(", ") || "none"})`,
       });
 
   // oxlint-disable-next-line unicorn/no-array-sort -- sorts an array built here, which nothing else holds; toSorted is ES2023 and the base lib is ES2022

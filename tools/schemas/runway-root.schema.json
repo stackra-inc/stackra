@@ -1809,7 +1809,7 @@
         },
         "infra": {
           "type": "object",
-          "description": "Recommended (dev; the gateway port 4000 and dashboard 9400 are built in): Dev only: what `stackra dev` runs beside the code. `gateway` and `postgres` are the engine's own (`stackra dev` starts them); every other block is a container of the dev compose (`.stackra/dev/compose.yaml`), by its `kind` (the block name when absent): valkey, seaweedfs, mailpit, clamav, otel-lgtm, or any image that spells `containerPorts`. Each port is the host port, written here, moved by lane unless `perLane: false`; `when: opt-in` starts only with `stackra dev --infra <name>`.",
+          "description": "Recommended (dev; the gateway port 4000 and dashboard 9400 are built in): Dev only: what `stackra dev` runs beside the code. `gateway` and `postgres` are the engine's own (`stackra dev` starts them); every other block is a container of the dev compose (`.stackra/dev/compose.yaml`), by its `kind` (the block name when absent): valkey, seaweedfs, mailpit, clamav, otel-lgtm, or any image that spells `containerPorts`. Each port is the host port, written here, moved by lane unless `perLane: false`; `when: opt-in` starts only with `stackra dev --opt-in <name>`.",
           "additionalProperties": {
             "type": "object",
             "description": "One container: `image` (pinned by digest), its host ports, `perLane`, `when` (always or opt-in) and, by kind, `buckets` (seaweedfs) or `containerPorts`, `scheme`, `command` and `environment` (any other image)."
