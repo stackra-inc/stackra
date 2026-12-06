@@ -290,6 +290,13 @@ await runner.work({ signal: shutdown.signal }); // one worker loop per service: 
 One runner advances a run at a time (`Locks`, key `workflow.run:<id>`); a run whose runner died is taken over by the
 next tick once its lock frees.
 
+On Cloudflare Workers (ADR 0542) a Worker cannot keep the `work` loop, so the service's minute Cron Trigger runs one
+pass instead: `tickWorkflows(container, at)` is the `workflows` task of `@stackra/scheduler/worker`
+`dispatchScheduled`, which gen plans whenever the service runs this package. It calls the native runner's `tick` with
+the firing's scheduled time (no timer, no poll), so waits and timeouts resolve on the minute. `PostgresWorkflowJournalDriver`
+is flagged `runtimes: ["node", "worker"]`: it reaches Postgres only through the `Database` port (the `hyperdrive` driver
+there) and reads only transaction-local settings.
+
 ## Tables
 
 `workflow.runs`, `workflow.steps` and `workflow.signals` (migration `workflow.0001_create_runs`, with the `ltree`
