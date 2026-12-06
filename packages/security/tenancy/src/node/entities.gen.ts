@@ -9,7 +9,11 @@
  */
 import { ApprovalBinding } from "#node/models/approval-binding.model";
 import { Invitation } from "#node/models/invitation.model";
+import { IssuedToken } from "#node/models/issued-token.model";
 import { Membership } from "#node/models/membership.model";
+import { PlacedTenant } from "#node/models/placed-tenant.model";
+import { Profile } from "#node/models/profile.model";
+import { ShareParty } from "#node/models/share-party.model";
 import { TenantDataKey } from "#node/models/tenant-data-key.model";
 import { Tenant } from "#node/models/tenant.model";
 import { EntitySchema, type OptionalProps, registerEntities } from "@stackra/database";
@@ -20,9 +24,33 @@ declare module "#node/models/invitation.model" {
   }
 }
 
+declare module "#node/models/issued-token.model" {
+  interface IssuedToken {
+    [OptionalProps]?: "id" | "tenantId" | "createdAt" | "updatedAt";
+  }
+}
+
 declare module "#node/models/membership.model" {
   interface Membership {
     [OptionalProps]?: "id" | "tenantId" | "createdAt" | "updatedAt";
+  }
+}
+
+declare module "#node/models/placed-tenant.model" {
+  interface PlacedTenant {
+    [OptionalProps]?: "id" | "createdAt" | "updatedAt";
+  }
+}
+
+declare module "#node/models/profile.model" {
+  interface Profile {
+    [OptionalProps]?: "id" | "tenantId" | "legalName" | "logoLight" | "logoDark" | "createdAt" | "updatedAt";
+  }
+}
+
+declare module "#node/models/share-party.model" {
+  interface ShareParty {
+    [OptionalProps]?: "id" | "tenantId" | "target" | "revokedBy" | "createdAt" | "updatedAt";
   }
 }
 
@@ -83,6 +111,21 @@ export const InvitationSchema = new EntitySchema<Invitation>({
   },
 });
 
+/** `tenancy.issued_token` (src/node/models/issued-token.model.ts). */
+export const IssuedTokenSchema = new EntitySchema<IssuedToken>({
+  class: IssuedToken,
+  schema: "tenancy",
+  tableName: "issued_tokens",
+  properties: {
+    tokenHash: { type: "string" },
+    purpose: { type: "string" },
+    id: { type: "string", primary: true },
+    tenantId: { type: "string" },
+    createdAt: { type: "datetime" },
+    updatedAt: { type: "datetime", onUpdate: () => new Date() },
+  },
+});
+
 /** `tenancy.membership` (src/node/models/membership.model.ts). */
 export const MembershipSchema = new EntitySchema<Membership>({
   class: Membership,
@@ -92,6 +135,67 @@ export const MembershipSchema = new EntitySchema<Membership>({
     userId: { type: "string" },
     role: { type: "string" },
     kind: { enum: true, items: ["internal","external"] },
+    id: { type: "string", primary: true },
+    tenantId: { type: "string" },
+    createdAt: { type: "datetime" },
+    updatedAt: { type: "datetime", onUpdate: () => new Date() },
+  },
+});
+
+/** `tenancy.placed_tenant` (src/node/models/placed-tenant.model.ts). */
+export const PlacedTenantSchema = new EntitySchema<PlacedTenant>({
+  class: PlacedTenant,
+  schema: "tenancy",
+  tableName: "placed_tenants",
+  properties: {
+    scopeId: { type: "string" },
+    scopePath: { type: "string" },
+    region: { type: "string" },
+    cell: { type: "string" },
+    id: { type: "string", primary: true },
+    createdAt: { type: "datetime" },
+    updatedAt: { type: "datetime", onUpdate: () => new Date() },
+  },
+});
+
+/** `tenancy.profile` (src/node/models/profile.model.ts). */
+export const ProfileSchema = new EntitySchema<Profile>({
+  class: Profile,
+  schema: "tenancy",
+  tableName: "profiles",
+  properties: {
+    handle: { type: "string" },
+    name: { type: "string" },
+    legalName: { type: "string", nullable: true },
+    logoLight: { type: "string", nullable: true },
+    logoDark: { type: "string", nullable: true },
+    market: { type: "string" },
+    defaultLocale: { type: "string" },
+    timeZone: { type: "string" },
+    id: { type: "string", primary: true },
+    tenantId: { type: "string" },
+    createdAt: { type: "datetime" },
+    updatedAt: { type: "datetime", onUpdate: () => new Date() },
+  },
+});
+
+/** `tenancy.share_party` (src/node/models/share-party.model.ts). */
+export const SharePartySchema = new EntitySchema<ShareParty>({
+  class: ShareParty,
+  schema: "tenancy",
+  tableName: "share_parties",
+  properties: {
+    shareId: { type: "string" },
+    proposer: { type: "string" },
+    receiver: { type: "string" },
+    source: { type: "json" },
+    target: { type: "json", nullable: true },
+    items: { type: "json" },
+    crossRegion: { type: "boolean" },
+    status: { enum: true, items: ["proposed","active","declined","revoked"] },
+    proposedAt: { type: "datetime" },
+    changedAt: { type: "datetime" },
+    revokedBy: { type: "string", nullable: true },
     id: { type: "string", primary: true },
     tenantId: { type: "string" },
     createdAt: { type: "datetime" },
@@ -131,6 +235,6 @@ export const TenantSchema = new EntitySchema<Tenant>({
 });
 
 /** Every entity of module `tenancy`. */
-export const TENANCY_ENTITIES: readonly EntitySchema[] = [ApprovalBindingSchema, InvitationSchema, MembershipSchema, TenantDataKeySchema, TenantSchema];
+export const TENANCY_ENTITIES: readonly EntitySchema[] = [ApprovalBindingSchema, InvitationSchema, IssuedTokenSchema, MembershipSchema, PlacedTenantSchema, ProfileSchema, SharePartySchema, TenantDataKeySchema, TenantSchema];
 
 registerEntities(TENANCY_ENTITIES);
