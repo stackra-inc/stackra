@@ -4,15 +4,19 @@
  *          handle)`, which every generated raw endpoint answers through, and `answerCall(req, resp, call)`, the bridge
  *          of every action, query and controller endpoint: Node's request becomes a Fetch `Request` with a streamed
  *          body (`nodeBodyStream`, never `Readable.toWeb`, which crashes on Encore's raw request, STA-2794),
- *          `serveGuardedCall` (`@stackra/app/server`) reads it under `HttpConfig.maxBodyBytes`, runs the guards
- *          over the exact bytes, authenticates through `CallAuthenticator`, resolves an action's or a query's signed-in
- *          caller's scope over the call's `container` (STA-3274) and runs the call, and the answer is written
+ *          `serveGuardedCall` (`@stackra/app/server`) reads it under `HttpConfig.maxBodyBytes` and within
+ *          `HttpConfig.bodyReadTimeoutMs` (408 past it, so a slow upload never holds a load-shedding place, STA-1467),
+ *          runs the guards over the exact bytes, authenticates through `CallAuthenticator`, resolves an action's or a
+ *          query's signed-in caller's scope over the call's `container` (STA-3274) and runs the call, and the answer is
+ *          written
  *          to the `ServerResponse` (STA-2577), its body piped as it is produced, so a server-sent-events answer streams. It answers an `OPTIONS` preflight with 204
  *          and `corsHeaders(request, CorsConfig)`, and adds the same CORS headers to every other answer, with
  *          `Cache-Control: private, no-store` where `apiCacheControl` forces it (ADR 0325 rule 22), inside
  *          `app.handlers.run` so a drain waits for it. When the service declares `@stackra/errors`, a
  *          `RateLimitedError` thrown by `handle` answers 429 with its envelope and `rateLimitHeaders` (`Retry-After`,
- *          `RateLimit-*`). In typed mode (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
+ *          `RateLimit-*`). A call `app.handlers.run` turns away before it starts (the instance sheds load, or it
+ *          drains) is answered by `app.handlers.shed`: 503 with its envelope, `Retry-After` and the CORS headers
+ *          (STA-1467). In typed mode (`encore.endpoints.mode: Typed`, STA-2934) it also writes `answerTyped(call)`,
  *          the bridge of every typed action and query endpoint: the request Encore received (`currentRequest()`: method,
  *          path and query, headers; a `Cookie` split by Encore is joined back with `; `) becomes a body-less Fetch
  *          `Request`, the actor is the app's auth data (`getAuthData()` of `~encore/auth`) through the configured
@@ -31,7 +35,8 @@
  *                     generated); STA-1374 (stackra-216); STA-1385; ADR 0217 (decision 2: the `RateLimit-*` headers
  *                     are sent), STA-1477; STA-2794; ADR 0237 (STA-2934 note: typed endpoints behind the app's auth
  *                     handler); ADR 0098 (the actor from the credential); ADR 0327 (decision 7 and its amendment
- *                     of 2026-12-05: the served call's scope, STA-3274).
+ *                     of 2026-12-05: the served call's scope, STA-3274); ADR 0140 and STA-1467 (load shedding answers
+ *                     503).
  */
 import { ENCORE_APP_IMPORT } from "#core/constants/encore-app-import.constant";
 import { encoreTypedBridge } from "#core/functions/encore-typed-bridge.function";
@@ -100,7 +105,9 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "/**",
       " * Answers one request: an `OPTIONS` preflight with 204 and the CORS headers, any other with `handle`'s answer and",
       ` * the CORS headers${errors ? " (a rate-limited refusal as 429 with its back-off headers)" : ""}; \`private, no-store\` when the`,
-      " * request is signed in or the answer sets a cookie (ADR 0325 r22).",
+      " * request is signed in or the answer sets a cookie (ADR 0325 r22). A call the app turns away before it starts",
+      " * (overloaded or draining) is answered 503 by `app.handlers.shed`; one whose request aborts while it waits for a",
+      " * place leaves the queue at once.",
       " */",
       "export function answerHttp(",
       "  request: Request,",
@@ -128,7 +135,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "    const cacheControl = apiCacheControl(request, response);",
       '    if (cacheControl !== undefined) response.headers.set("cache-control", cacheControl);',
       "    return response;",
-      "  });",
+      "  }, { signal: request.signal }).catch((error: unknown) => app.handlers.shed(request, error));",
       "}",
       "",
       "/** What an endpoint states: its route, whether anonymous callers may reach it, its action, and the call it runs. */",
@@ -156,9 +163,16 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "  for (const [name, value] of Object.entries(req.headers))",
       '    if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(", ") : value);',
       '  const method = req.method ?? "GET";',
+      "  // A client that goes away before the answer aborts the request, so a call still waiting for a load-shedding",
+      "  // place leaves the queue instead of holding it (STA-1467).",
+      "  const gone = new AbortController();",
+      '  resp.once("close", () => {',
+      '    if (!resp.writableFinished) gone.abort(new Error("the client closed the connection"));',
+      "  });",
       '  const request = new Request(new URL(req.url ?? "/", "http://encore"), {',
       "    method,",
       "    headers,",
+      "    signal: gone.signal,",
       "    // Never `Readable.toWeb(req)`: its end-of-stream cleanup calls `req.req.removeListener`, and Encore's raw request",
       "    // keeps its native request, no emitter, in `req` (STA-2794).",
       '    ...(method === "GET" || method === "HEAD" ? {} : { body: nodeBodyStream(req), duplex: "half" }),',
@@ -172,6 +186,7 @@ export function emitEncoreHttp(ir: MemberIR): GeneratedFile | undefined {
       "      input: call.input,",
       "      raw: call.raw === true,",
       "      maxBodyBytes: container.get(HttpConfig).maxBodyBytes,",
+      "      bodyReadTimeoutMs: container.get(HttpConfig).bodyReadTimeoutMs,",
       "      guard: (guarded) => app.handlers.guard(guarded, container),",
       "      authenticate: (credentials) => new CallAuthenticator(container).authenticate(credentials),",
       "      visitor: (guarded) => new VisitorIdentityService(container.get(VisitorConfig)).resolve(guarded),",
