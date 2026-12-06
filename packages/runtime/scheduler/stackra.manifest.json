@@ -76,7 +76,8 @@
                 "from": "@stackra/database"
               }
             }
-          ]
+          ],
+          "runtimes": ["node", "worker"]
         }
       },
       "selectedBy": "config:scheduler.driver",
