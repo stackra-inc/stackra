@@ -21,6 +21,7 @@ export default mergeConfig(
 | `./coverage`          | `withCoverage`, the shared coverage gate                        |
 | `./int`               | `intTier`, the integration tier (`test:int`) of a member        |
 | `./generated`         | `loadGeneratedConfig`, gen's member config or its stand-in      |
+| `./load`              | `loadTier`, the k6 load tier (`test:load`) of a member          |
 
 An authored member config merges gen's `.stackra/vitest.config.ts` through `loadGeneratedConfig`, never a static import,
 so it still loads on a fresh clone, before `stackra gen` has run (STA-2939). Without the generated file it returns the
@@ -38,7 +39,8 @@ loads one config (`vitest.rootConfig` in `.vscode/settings.json`).
 
 The base preset sets `pool: "forks"`, `maxWorkers` at half the CPUs (`STACKRA_TEST_MAX_WORKERS` overrides it),
 `testTimeout` 30 s and `hookTimeout` 60 s, because service tests boot a PGlite (3 to 4 s of CPU each). `intTier` keeps
-`fileParallelism: false`.
+`fileParallelism: false`. `loadTier` runs one file and one test at a time with no retry and a two-hour timeout, since
+each `.load.test.ts` soaks its subject under k6 for as long as `STACKRA_LOAD_DURATION` says.
 
 The `.` entry adds the role presets, one per member role (they are what `stackra gen` writes into each member's
 `.stackra/vitest.config.ts`):
