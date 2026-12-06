@@ -3,13 +3,14 @@
  * Purpose: proves core's clean-consumer smoke (tools/scripts/consumer-smoke.mjs, STA-2874): it runs the documented
  *          `npx -y --@stackra:registry=<registry> @stackra/cli@<version> create demo --yes` at the release's own
  *          version with nothing but the tool folders, HOME, LANG and a git identity; it stops before `create` when the
- *          registry does not serve the CLI or the starter at that version; it gets Encore at the starter's own pin;
- *          and it fails on a failed create, an app pinned to another version, a missing tool, a stopped Docker and a
- *          HOME that is not clean.
- * Boundary: unit tier; a stand-in registry on 127.0.0.1 and stand-in `npx`, `pnpm`, `docker`, `encore` and `mise` first
- *           on PATH (real `node`, `git` and the shell tools after them). Nothing is installed and no network is used.
+ *          registry does not serve the CLI or the starter at that version; it puts no engine on create's PATH, not
+ *          even one on the caller's PATH (from 0.34.0 the CLI delivers its own); and it fails on a failed create, an
+ *          app pinned to another version, a missing tool, a stopped Docker and a HOME that is not clean.
+ * Boundary: unit tier; a stand-in registry on 127.0.0.1 and stand-in `npx`, `pnpm` and `docker` first on PATH (real
+ *           `node`, `git` and the shell tools after them). Nothing is installed and no network is used.
  * Runtime: node, bash, git
- * Governing contract: ADR 0022 (tests live in tests folders); ADR 0515; STA-2874.
+ * Governing contract: ADR 0022 (tests live in tests folders); ADR 0515; STA-2874; amendment 2026-12-04 loop 1
+ *                     ruling 6 (the delivered engine).
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -26,34 +27,12 @@ import {
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gzipSync } from "node:zlib";
 
-import { catalogPins, encorePin, releaseVersion } from "../consumer-smoke.mjs";
+import { catalogPins, releaseVersion } from "../consumer-smoke.mjs";
 
 const SCRIPT = join(import.meta.dirname, "..", "consumer-smoke.mjs");
 const VERSION = "0.34.0";
 const GIT = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
-
-/** A gzipped ustar archive of `entries` under `package/`, as npm packs one. */
-function tgzOf(entries) {
-  const blocks = [];
-  for (const [path, body] of Object.entries(entries)) {
-    const bytes = typeof body === "string" ? Buffer.from(body) : body;
-    const header = Buffer.alloc(512);
-    header.write(`package/${path}`, 0, 100);
-    header.write("0000644\0", 100);
-    header.write(`${bytes.length.toString(8).padStart(11, "0")}\0`, 124);
-    header.write("0", 156);
-    header.write("ustar\0", 257);
-    header.fill(" ", 148, 156);
-    let sum = 0;
-    for (const byte of header) sum += byte;
-    header.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148);
-    blocks.push(header, bytes, Buffer.alloc((512 - (bytes.length % 512)) % 512));
-  }
-  blocks.push(Buffer.alloc(1024));
-  return gzipSync(Buffer.concat(blocks));
-}
 
 /** Writes an executable bash script. */
 function tool(file, body) {
@@ -64,41 +43,27 @@ function tool(file, body) {
 
 /**
  * A world for one smoke run: the stand-in registry and tools, a new HOME and the release file.
- * @param {{ served?: Record<string, boolean>, pin?: string, createExit?: number, encore?: boolean, mise?: boolean,
- *           docker?: number, release?: string, miseToml?: string }} [options]
+ * @param {{ served?: Record<string, boolean>, pin?: string, createExit?: number, docker?: number,
+ *           release?: string }} [options]
  */
 async function world(options = {}) {
   const {
     served = { "@stackra/cli": true, "@stackra/starter": true },
     pin = VERSION,
     createExit = 0,
-    encore = true,
-    mise = false,
     docker = 0,
     release = `@stackra/cli\t${VERSION}\n@stackra/starter\t${VERSION}\n@stackra/app\t${VERSION}\n`,
-    miseToml = '[tools]\nnode = "24.22.0"\n"aqua:encoredev/encore" = "1.58.8"\n',
   } = options;
   const root = mkdtempSync(join(tmpdir(), "consumer-smoke-"));
   const bin = join(root, "bin");
   const home = join(root, "home");
   mkdirSync(home, { recursive: true });
-  const starterTgz = tgzOf({
-    "package.json": `{"name":"@stackra/starter","version":"${VERSION}"}`,
-    "dist/template.tgz": tgzOf({ "mise.toml": miseToml, "stackra.starter.yaml": "version: 1\n" }),
-  });
   const server = createServer((request, response) => {
     const url = request.url ?? "";
     const match = /^\/(@stackra%2f[a-z-]+)\/(.+)$/.exec(url);
-    if (url === "/starter.tgz") return response.end(starterTgz);
     if (match && match[2] === VERSION && served[match[1].replace("%2f", "/")]) {
       response.setHeader("content-type", "application/json");
-      return response.end(
-        JSON.stringify({
-          name: match[1].replace("%2f", "/"),
-          version: VERSION,
-          dist: { tarball: `http://127.0.0.1:${server.address().port}/starter.tgz` },
-        }),
-      );
+      return response.end(JSON.stringify({ name: match[1].replace("%2f", "/"), version: VERSION }));
     }
     response.statusCode = 404;
     response.end("{}");
@@ -123,18 +88,8 @@ async function world(options = {}) {
   );
   tool(join(bin, "pnpm"), "exit 0");
   tool(join(bin, "docker"), `exit ${docker}`);
-  if (encore) tool(join(bin, "encore"), "exit 0");
-  if (mise) {
-    tool(join(root, "mise-tools", "encore", "bin", "encore"), "exit 0");
-    tool(
-      join(bin, "mise"),
-      [
-        `echo "$*" >> "${root}/mise-calls"`,
-        `[ "$1" = where ] && echo "${root}/mise-tools/encore"`,
-        "exit 0",
-      ].join("\n"),
-    );
-  }
+  // An engine binary on the caller's PATH, in a folder of its own: create must not see it (0.34.0, ruling 6).
+  tool(join(root, "stray-engine", "encore"), "exit 0");
   const releaseFile = join(root, "release.tsv");
   writeFileSync(releaseFile, release);
   return {
@@ -142,7 +97,14 @@ async function world(options = {}) {
     home,
     registry,
     env: {
-      PATH: [bin, dirname(process.execPath), dirname(GIT), "/usr/bin", "/bin"].join(":"),
+      PATH: [
+        bin,
+        dirname(process.execPath),
+        dirname(GIT),
+        join(root, "stray-engine"),
+        "/usr/bin",
+        "/bin",
+      ].join(":"),
       HOME: home,
       RUNWAY_REGISTRY: registry,
       RUNWAY_RELEASE: releaseFile,
@@ -190,9 +152,7 @@ test("releaseVersion takes the CLI and starter version of the release, which the
   );
 });
 
-test("encorePin reads the starter's mise pin, and catalogPins reads only catalogs.stackra", () => {
-  assert.equal(encorePin('[tools]\n"aqua:encoredev/encore" = "1.58.8"\n'), "1.58.8");
-  assert.equal(encorePin('[tools]\nnode = "24"\n'), undefined);
+test("catalogPins reads only catalogs.stackra", () => {
   assert.deepEqual(
     catalogPins(
       [
@@ -248,7 +208,8 @@ test("it runs the documented create at the release's version, as a clean consume
       ],
     );
     assert.equal(env.HOME, w.home);
-    // Only the tool folders (node, npx, pnpm, git, docker, encore), then the system's: none of the caller's PATH.
+    // Only the tool folders (node, npx, pnpm, git, docker), then the system's: none of the caller's PATH, so not the
+    // stray engine folder either; the CLI delivers its own engine into the new HOME's cache.
     const bin = join(w.root, "bin");
     assert.equal(
       env.PATH,
@@ -256,6 +217,7 @@ test("it runs the documented create at the release's version, as a clean consume
         ":",
       ),
     );
+    assert.doesNotMatch(env.PATH, /stray-engine/);
     assert.match(
       output,
       /passed; .*demo is pinned to 0\.34\.0, installed, generated, checked and committed/,
@@ -298,30 +260,7 @@ test("an app pinned to another version fails the smoke", async () => {
   });
 });
 
-test("without Encore on PATH it installs the starter's own pin with mise and hands create that folder", async () => {
-  await inWorld({ encore: false, mise: true }, async (w) => {
-    const { status, output } = await smoke(w);
-    assert.equal(status, 0, output);
-    assert.deepEqual(w.read("mise-calls").trim().split("\n"), [
-      "install aqua:encoredev/encore@1.58.8",
-      "where aqua:encoredev/encore@1.58.8",
-    ]);
-    assert.match(
-      w.read("npx-env"),
-      new RegExp(`PATH=.*${join(w.root, "mise-tools", "encore", "bin")}`),
-    );
-  });
-});
-
-test("it names what the machine lacks: Encore with no mise, a stopped Docker; and refuses a HOME that is not clean", async () => {
-  await inWorld({ encore: false }, async (w) => {
-    const { status, output } = await smoke(w);
-    assert.equal(status, 1);
-    assert.match(
-      output,
-      /mise is not there to install the starter's aqua:encoredev\/encore@1\.58\.8/,
-    );
-  });
+test("it names what the machine lacks: a stopped Docker; and refuses a HOME that is not clean", async () => {
   await inWorld({ docker: 1 }, async (w) => {
     const { status, output } = await smoke(w);
     assert.equal(status, 1);
