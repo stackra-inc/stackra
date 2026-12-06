@@ -13,6 +13,7 @@ import type { DeclaredClass } from "#core/types/declared-class.type";
 import type { MemberIR } from "#core/types/member-ir.type";
 import type { ShapeIR } from "#core/types/shape-ir.type";
 import type { WorkerBuildFacts } from "#core/types/worker-build-facts.type";
+import type { WorkerTargetIR } from "#core/types/worker-target-ir.type";
 
 /** The service's config class, whose schema declares one secret. */
 const NOTES_CONFIG: DeclaredClass = {
@@ -59,8 +60,8 @@ const WORKER_VALUES = {
   cache: { driver: "workers" },
 };
 
-/** The notes service on Workers. */
-export const WORKER_NOTES_IR: MemberIR = {
+/** The notes service on Workers; its Workers target is always set, so a test can lend it to another IR. */
+export const WORKER_NOTES_IR: MemberIR & { readonly workers: WorkerTargetIR } = {
   member: "notes",
   package: "@acme/service-notes",
   version: "1.0.0",

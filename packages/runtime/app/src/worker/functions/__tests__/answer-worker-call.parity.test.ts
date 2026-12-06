@@ -19,7 +19,7 @@
 import { Module } from "@stackra/container";
 import type { Wiring } from "@stackra/container";
 import { Realm } from "@stackra/contracts";
-import type { Actor } from "@stackra/contracts";
+import type { Actor, ScopeRef } from "@stackra/contracts";
 import { NotFoundError, RateLimitedError } from "@stackra/errors";
 import { afterEach, describe, expect, it } from "@stackra/testing";
 import { vi } from "vitest";
@@ -53,8 +53,8 @@ import { matchWorkerRoute } from "#worker/functions/match-worker-route.function"
 import type { WorkerRoute } from "#worker/types/worker-route.type";
 
 /** Tenant A's and tenant B's scopes. */
-const ACME = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2wa", path: "platform.acme" };
-const GLOBEX = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2wb", path: "platform.globex" };
+const ACME: ScopeRef = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2wa", path: "platform.acme" };
+const GLOBEX: ScopeRef = { id: "scp_01j9z3k4m5n6p7q8r9s0t1v2wb", path: "platform.globex" };
 
 /** The edge-signed host scope a request names (`x-test-signed-scope`), as `EdgeHeaderGuard` records a verified one. */
 class SignedScopeGuard extends RequestGuard {

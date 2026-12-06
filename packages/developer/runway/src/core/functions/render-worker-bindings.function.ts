@@ -123,17 +123,19 @@ export function renderWorkerBindings(
           consumers: facts.queues
             .filter((queue) => queue.consume)
             .map((queue) => {
-              const limits = { ...consumer, ...perQueue[queue.name] };
+              // A queue's own limit wins where it sets one; an unset (undefined) limit keeps the consumer default,
+              // and an explicit `maxConcurrency: null` lifts the default's cap for that queue.
+              const own: (typeof perQueue)[string] = perQueue[queue.name] ?? {};
+              const maxConcurrency =
+                own.maxConcurrency === undefined ? consumer.maxConcurrency : own.maxConcurrency;
               const dead = named(`${queue.name}${deadLetterSuffix}`);
               return {
                 queue: named(queue.name),
-                max_batch_size: limits.maxBatchSize,
-                max_batch_timeout: limits.maxBatchTimeout,
-                max_retries: limits.maxRetries,
-                ...(limits.maxConcurrency === null || limits.maxConcurrency === undefined
-                  ? {}
-                  : { max_concurrency: limits.maxConcurrency }),
-                retry_delay: limits.retryDelay,
+                max_batch_size: own.maxBatchSize ?? consumer.maxBatchSize,
+                max_batch_timeout: own.maxBatchTimeout ?? consumer.maxBatchTimeout,
+                max_retries: own.maxRetries ?? consumer.maxRetries,
+                ...(maxConcurrency === null ? {} : { max_concurrency: maxConcurrency }),
+                retry_delay: own.retryDelay ?? consumer.retryDelay,
                 dead_letter_queue: dead,
               };
             }),
