@@ -32,30 +32,34 @@ export function applySeed(options: {
     readonly hash: string;
     readonly rows: readonly unknown[];
   }[];
+  /** The pooled host suffixes the session refuses (`database.hyperdrive.pooledHosts`); the shipped default if absent. */
+  readonly pooledHosts?: readonly string[];
 }): Promise<{ readonly written: readonly string[] }> {
-  return openSeedSession(({ query, transaction }) =>
-    transaction(async () => {
-      const written: string[] = [];
-      for (const record of options.records) {
-        // raw-sql: the product default is written or replaced, never over a row someone changed
-        const rows = await query(
-          'insert into "database"."seed_records" (pack, kind, key, profile, version, hash, owner, rows) ' +
-            "values (?, ?, ?, ?, ?, ?, 'seed', ?::jsonb) on conflict (pack, kind, key) do update set " +
-            "profile = excluded.profile, version = excluded.version, hash = excluded.hash, rows = excluded.rows, " +
-            'updated_at = now() where "database"."seed_records".owner = \'seed\' returning kind, key',
-          [
-            options.pack,
-            record.kind,
-            record.key,
-            options.profile,
-            options.version,
-            record.hash,
-            JSON.stringify(record.rows),
-          ],
-        );
-        if (rows.length > 0) written.push(`${record.kind}:${record.key}`);
-      }
-      return { written };
-    }),
+  return openSeedSession(
+    ({ query, transaction }) =>
+      transaction(async () => {
+        const written: string[] = [];
+        for (const record of options.records) {
+          // raw-sql: the product default is written or replaced, never over a row someone changed
+          const rows = await query(
+            'insert into "database"."seed_records" (pack, kind, key, profile, version, hash, owner, rows) ' +
+              "values (?, ?, ?, ?, ?, ?, 'seed', ?::jsonb) on conflict (pack, kind, key) do update set " +
+              "profile = excluded.profile, version = excluded.version, hash = excluded.hash, rows = excluded.rows, " +
+              'updated_at = now() where "database"."seed_records".owner = \'seed\' returning kind, key',
+            [
+              options.pack,
+              record.kind,
+              record.key,
+              options.profile,
+              options.version,
+              record.hash,
+              JSON.stringify(record.rows),
+            ],
+          );
+          if (rows.length > 0) written.push(`${record.kind}:${record.key}`);
+        }
+        return { written };
+      }),
+    options.pooledHosts,
   );
 }
