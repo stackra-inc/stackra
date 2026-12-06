@@ -54,7 +54,15 @@ describe("loadConsumerGateMatrix", () => {
     const matrix = loadConsumerGateMatrix(
       readFileSync(join(REPOSITORY_ROOT, "tools/consumer-gate/matrix.yaml"), "utf8"),
     );
-    expect(Object.keys(matrix)).toEqual(["billing", "pay", "invoicing", "tamo", "scaffold"]);
+    expect(Object.keys(matrix)).toEqual([
+      "billing",
+      "pay",
+      "invoicing",
+      "tamo",
+      "scaffold",
+      "scaffold-workers",
+    ]);
+    expect(matrix["scaffold-workers"]).toMatchObject({ kind: "scaffold", target: "workers" });
     expect(matrix["billing"]?.pins).toEqual({
       billing: "1139925",
       entitlements: "c605e78",
@@ -167,7 +175,7 @@ const fake =
   };
 
 describe("planConsumerGateSteps", () => {
-  it("is ordered and skips test:int and validate when the product lacks the script", () => {
+  it("is ordered and skips test:int, test:worker and validate when the product lacks the script", () => {
     const { dir } = fixture();
     const ids = (steps: string[]) =>
       planConsumerGateSteps({
@@ -176,7 +184,16 @@ describe("planConsumerGateSteps", () => {
         steps,
       }).map(({ id, skip }) => (skip === undefined ? id : `${id}!`));
     expect(
-      ids(["install", "build-deps", "gen", "typecheck", "test", "test:int", "validate"]),
+      ids([
+        "install",
+        "build-deps",
+        "gen",
+        "typecheck",
+        "test",
+        "test:int",
+        "test:worker",
+        "validate",
+      ]),
     ).toEqual([
       "install",
       "build-deps",
@@ -186,6 +203,8 @@ describe("planConsumerGateSteps", () => {
       "test",
       "test:int/billing",
       "test:int/entitlements!",
+      "test:worker/billing!",
+      "test:worker/entitlements!",
       "validate",
     ]);
     expect(ids(["typecheck"])).toEqual(["typecheck"]);

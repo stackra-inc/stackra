@@ -16,11 +16,16 @@
  *          The STA-2860 block shows the deploy log: one line per phase (build, migrations, upload, version id, each
  *          smoke attempt, each rollout step with its percentage and hold, rollback, verify), each command's output
  *          streamed with every secret and the Cloudflare token masked, a failed command's error masked, and standard
- *          error as the default log.
+ *          error as the default log. The ADR 0542 blocks run a generated service member: the plan exports, migrates by
+ *          reference and moves the triggers; apply migrates over the direct URL before the upload (the URL never an
+ *          argument or a line), renders the whole config from gen's facts, removes it afterwards, smokes the service
+ *          probes on its Custom Domain, keeps the staged rollout when every Durable Object class is live and deploys at
+ *          100% when one is new; values are refused before anything ships; current and rollback name the Worker; and
+ *          a hand-written member whose last migration tag is live keeps its staged rollout.
  * Boundary: test only; the command runner, environment and fetch are fakes, and the member is a temporary folder.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0352 (decisions 1 and 3); ADR 0173; STA-1921; ADR 0536; STA-2786;
- *                     STA-2860.
+ *                     STA-2860; ADR 0542.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1266,5 +1271,356 @@ describe("CloudflareWorkersProviderDriver deploy log (STA-2860)", () => {
     } finally {
       write.mockRestore();
     }
+  });
+});
+
+/** A runner recording each call (with the env it got), the rendered config at each upload, and answering wrangler. */
+function serviceRunner(root: string): {
+  run: CommandRunner;
+  calls: string[];
+  configs: Record<string, unknown>[];
+  envs: Readonly<Record<string, string>>[];
+} {
+  const calls: string[] = [];
+  const configs: Record<string, unknown>[] = [];
+  const envs: Readonly<Record<string, string>>[] = [];
+  const run: CommandRunner = async (command, args, options) => {
+    const where = (options.cwd ?? ".").replace(root, "<root>");
+    const at = args.indexOf("--secrets-file");
+    const file = at === -1 ? undefined : args[at + 1];
+    const shown = args.map((arg, index) =>
+      index === at + 1 && at !== -1 ? "<secrets-file>" : arg,
+    );
+    calls.push(
+      `${where}$ ${[command, ...shown].join(" ")}${file === undefined ? "" : ` <<< ${readFileSync(file, "utf8")}`}`,
+    );
+    if (options.env !== undefined) envs.push(options.env);
+    if (command === "git") return `${SHA}\n`;
+    const config = args.indexOf("--config");
+    if (config !== -1 && (args.includes("upload") || args[2] === "deploy"))
+      configs.push(
+        JSON.parse(readFileSync(join(options.cwd ?? "", args[config + 1] ?? ""), "utf8")) as Record<
+          string,
+          unknown
+        >,
+      );
+    if (args.includes("upload")) return `Worker Version ID: ${VERSION}\n`;
+    if (args[2] === "deploy") return `Current Version ID: ${VERSION}\n`;
+    if (args.includes("status"))
+      return JSON.stringify({ versions: [{ version_id: BEFORE, percentage: 100 }] });
+    if (args.includes("list")) return deployments(SHA);
+    return "";
+  };
+  return { run, calls, configs, envs };
+}
+
+describe("CloudflareWorkersProviderDriver (a generated service member, ADR 0542)", () => {
+  const FACTS_TEXT = readFileSync(
+    new URL(
+      "../../../core/constants/__tests__/fixtures/worker-build-facts.fixture.json",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const ACCOUNT = "0123456789abcdef0123456789abcdef";
+  const DIRECT_URL = "postgres://migrator:canary-direct-pw@db.internal:5432/app";
+
+  const TARGET: DeployTarget = {
+    id: "staging/services",
+    environment: "staging",
+    kind: "services",
+    destination: "cloudflare-workers",
+    settings: {
+      compatibilityDate: "2026-10-06",
+      members: {
+        example: {
+          path: "services/example",
+          customDomains: ["api.acme.example.com"],
+          service: {
+            hyperdrive: { id: "EXAMPLE_HYPERDRIVE_ID" },
+            buckets: { FILES: "EXAMPLE_FILES_BUCKET" },
+            kv: { CACHE: "EXAMPLE_CACHE_KV_ID" },
+          },
+        },
+      },
+    },
+    scope: {},
+  };
+
+  const SERVICE_ENV: Record<string, string> = {
+    EXAMPLE_HYPERDRIVE_ID: "aaaabbbbccccddddeeeeffff00001111",
+    EXAMPLE_FILES_BUCKET: "acme-example-files",
+    EXAMPLE_CACHE_KV_ID: "fedcba9876543210fedcba9876543210",
+    STACKRA_DIRECT_DATABASE_URL: DIRECT_URL,
+    NOTES_API_KEY: "canary-notes-key",
+    STACKRA_EDGE_SIGNING_KEYS: "canary-edge-keys",
+    CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
+    CLOUDFLARE_API_TOKEN_READ: "canary-read-token",
+  };
+
+  /** A repository holding the example service with gen's facts already exported. */
+  function serviceRepository(): string {
+    const root = mkdtempSync(join(tmpdir(), "runway-worker-service-"));
+    mkdirSync(join(root, "services/example/.stackra/worker"), { recursive: true });
+    writeFileSync(join(root, "services/example/.stackra/worker/stackra-worker.json"), FACTS_TEXT);
+    return root;
+  }
+
+  /** The provider over the service repository; `live` is what Cloudflare reports of the Worker's Durable Objects. */
+  function service(
+    root: string,
+    run: CommandRunner,
+    live: { scripts: unknown[]; namespaces: unknown[] },
+    env: Record<string, string> = SERVICE_ENV,
+  ): {
+    driver: CloudflareWorkersProviderDriver;
+    reads: string[];
+    smoked: string[];
+    lines: string[];
+  } {
+    const reads: string[] = [];
+    const smoked: string[] = [];
+    const lines: string[] = [];
+    const driver = Object.assign(new CloudflareWorkersProviderDriver(), {
+      root,
+      run,
+      env,
+      fetch: async (url: string) => {
+        smoked.push(url);
+        return answer(200, VERSION, url);
+      },
+      read: async (path: string) => {
+        reads.push(path);
+        return (path.includes("/durable_objects/")
+          ? live.namespaces
+          : live.scripts) as unknown as Record<string, unknown>;
+      },
+      smokeAttempts: 2,
+      smokeIntervalMs: 0,
+      log: (line: string) => lines.push(line),
+    });
+    return { driver, reads, smoked, lines };
+  }
+
+  /** Every Durable Object class of the facts already live, the realtime one tagged last. */
+  const ALL_LIVE = {
+    scripts: [{ id: "example-staging", migration_tag: "RealtimeRoomObject-v1" }],
+    namespaces: [
+      { script: "example-staging", class: "LockObject" },
+      { script: "example-staging", class: "RealtimeRoomObject" },
+      { script: "someone-else", class: "CacheObject" },
+    ],
+  };
+
+  it("plans: dependencies, export, migrate by reference, upload with the rendered config, stage, promote, triggers", () => {
+    const steps = service(".", serviceRunner(".").run, ALL_LIVE)
+      .driver.plan(TARGET, SHA)
+      .map((step) => `${step.cwd ?? "."}$ ${[step.command, ...step.args].join(" ")}`);
+    expect(steps).toEqual([
+      ".$ pnpm turbo run build --filter=./services/example^...",
+      ".$ pnpm exec stackra runway workers:export --env staging --member example",
+      "services/example$ pnpm exec stackra db migrate --env staging",
+      `services/example$ pnpm exec wrangler versions upload --config .stackra/worker/wrangler.deploy.json --message ${SHA} --secrets-file <secrets-file>`,
+      `services/example$ pnpm exec wrangler versions deploy $SERVING@100 $VERSION@0 --message ${SHA} (0% smoke) --yes --name example-staging`,
+      `services/example$ pnpm exec wrangler versions deploy $VERSION@100 --message ${SHA} --yes --name example-staging`,
+      "services/example$ pnpm exec wrangler triggers deploy --config .stackra/worker/wrangler.deploy.json",
+    ]);
+  });
+
+  it("migrates over the direct URL before the upload, renders the whole config and keeps the staged rollout when every class is live", async () => {
+    const root = serviceRepository();
+    const { run, calls, configs, envs } = serviceRunner(root);
+    const { driver, smoked, lines } = service(root, run, ALL_LIVE);
+    const record = await driver.apply(TARGET, SHA);
+
+    expect(record).toEqual({
+      target: "staging/services",
+      sha: SHA,
+      reference: `example=${VERSION}`,
+    });
+    const migrate = calls.findIndex((call) => call.includes("stackra db migrate"));
+    const upload = calls.findIndex((call) => call.includes("versions upload"));
+    expect(migrate).toBeGreaterThan(-1);
+    expect(migrate).toBeLessThan(upload);
+    // The direct URL reaches the migrator in its environment only: never an argument or a printed line.
+    expect(envs).toContainEqual({ DATABASE_DIRECT_URL: DIRECT_URL });
+    expect([...calls, ...lines].some((line) => line.includes("canary-direct-pw"))).toBe(false);
+    // gen's secrets ride the version; the migrations URL does not.
+    expect(calls[upload]).toContain(
+      '<<< {"NOTES_API_KEY":"canary-notes-key","STACKRA_EDGE_SIGNING_KEYS":"canary-edge-keys"}',
+    );
+    expect(configs[0]).toMatchObject({
+      name: "example-staging",
+      main: "../entry/worker.ts",
+      compatibility_date: "2026-10-06",
+      compatibility_flags: ["nodejs_compat"],
+      routes: [{ pattern: "api.acme.example.com", custom_domain: true }],
+      hyperdrive: [{ binding: "HYPERDRIVE", id: "aaaabbbbccccddddeeeeffff00001111" }],
+      version_metadata: { binding: "CF_VERSION_METADATA" },
+      triggers: { crons: ["* * * * *"] },
+      migrations: [
+        { tag: "LockObject-v1", new_sqlite_classes: ["LockObject"] },
+        { tag: "RealtimeRoomObject-v1", new_sqlite_classes: ["RealtimeRoomObject"] },
+      ],
+    });
+    // Every class is live: the version is staged and promoted (with the Worker named), then the triggers follow.
+    expect(calls.filter((call) => call.includes("versions deploy"))).toEqual([
+      `<root>/services/example$ pnpm exec wrangler versions deploy ${BEFORE}@100 ${VERSION}@0 --message ${SHA} (0% smoke) --yes --name example-staging`,
+      `<root>/services/example$ pnpm exec wrangler versions deploy ${VERSION}@100 --message ${SHA} --yes --name example-staging`,
+    ]);
+    expect(calls.at(-1)).toBe(
+      "<root>/services/example$ pnpm exec wrangler triggers deploy --config .stackra/worker/wrangler.deploy.json",
+    );
+    // The smoke is the service probes on the Custom Domain.
+    expect(new Set(smoked)).toEqual(
+      new Set(["https://api.acme.example.com/healthz", "https://api.acme.example.com/readyz"]),
+    );
+    // The rendered config, with its ids, is gone after the upload.
+    expect(existsSync(join(root, "services/example/.stackra/worker/wrangler.deploy.json"))).toBe(
+      false,
+    );
+  });
+
+  it("deploys at 100% with wrangler deploy when a Durable Object class is new, and smokes the result", async () => {
+    const root = serviceRepository();
+    const { run, calls, configs } = serviceRunner(root);
+    const { driver, smoked } = service(root, run, {
+      scripts: [{ id: "example-staging", migration_tag: "LockObject-v1" }],
+      namespaces: [{ script: "example-staging", class: "LockObject" }],
+    });
+    await driver.apply(TARGET, SHA);
+    expect(calls.some((call) => call.includes("versions"))).toBe(false);
+    expect(calls.some((call) => call.includes("wrangler deploy --config"))).toBe(true);
+    const migrations = (configs[0]?.["migrations"] ?? []) as { tag: string }[];
+    expect(migrations.map((migration) => migration.tag)).toEqual([
+      "LockObject-v1",
+      "RealtimeRoomObject-v1",
+    ]);
+    expect(smoked.length).toBeGreaterThan(0);
+  });
+
+  it("refuses unset ids, the migrations URL and a missing Custom Domain before anything ships", async () => {
+    const root = serviceRepository();
+    const { run, calls } = serviceRunner(root);
+    const { EXAMPLE_CACHE_KV_ID: _kv, STACKRA_DIRECT_DATABASE_URL: _direct, ...env } = SERVICE_ENV;
+    const settings = TARGET.settings as { members: { example: Record<string, unknown> } };
+    const bare = {
+      ...TARGET,
+      settings: {
+        ...TARGET.settings,
+        members: { example: { ...settings.members.example, customDomains: undefined } },
+      },
+    };
+    const refused = await service(root, run, ALL_LIVE, env)
+      .driver.apply(bare, SHA)
+      .catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(RunwayInvalidError);
+    const message = (refused as Error).message;
+    expect(message).toContain("EXAMPLE_CACHE_KV_ID");
+    expect(message).toContain("STACKRA_DIRECT_DATABASE_URL");
+    expect(message).toContain("customDomains");
+    expect(calls.filter((call) => !call.includes("git rev-parse"))).toEqual([]);
+  });
+
+  it("refuses a gen secret no runway declares and the job lacks, before anything ships", async () => {
+    const root = serviceRepository();
+    const { run, calls } = serviceRunner(root);
+    const { STACKRA_EDGE_SIGNING_KEYS: _keys, ...env } = SERVICE_ENV;
+    const { driver } = service(root, run, ALL_LIVE, env);
+    // The member runway declares only one of the two secrets gen found in the service.
+    driver.runways = {
+      root: {
+        project: "acme",
+        environments: { staging: { destinations: { services: "cloudflare-workers" } } },
+        providers: { github: { org: "acme", repo: "platform" } },
+      },
+      members: [{ member: "example", folder: "services", runway: { secrets: ["NOTES_API_KEY"] } }],
+    };
+    driver.ci = true;
+    const refused = await driver.apply(TARGET, SHA).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(RunwayInvalidError);
+    expect((refused as Error).message).toContain("STACKRA_EDGE_SIGNING_KEYS");
+    expect((refused as Error).message).not.toContain("canary-notes-key");
+    expect(calls.filter((call) => !call.includes("git rev-parse"))).toEqual([]);
+  });
+
+  it("refuses Durable Objects it cannot read the live classes of, and a build with no facts", async () => {
+    const root = serviceRepository();
+    const { CLOUDFLARE_API_TOKEN_READ: _token, ...env } = SERVICE_ENV;
+    await expect(
+      service(root, serviceRunner(root).run, ALL_LIVE, env).driver.apply(TARGET, SHA),
+    ).rejects.toThrow(/CLOUDFLARE_API_TOKEN_READ/);
+    const empty = mkdtempSync(join(tmpdir(), "runway-worker-service-"));
+    await expect(
+      service(empty, serviceRunner(empty).run, ALL_LIVE).driver.apply(TARGET, SHA),
+    ).rejects.toThrow(/stackra runway workers:export --env staging --member example/);
+  });
+
+  it("asks the injected exporter for the facts and refuses facts in another shape", async () => {
+    const root = serviceRepository();
+    const asked: string[] = [];
+    const { driver } = service(root, serviceRunner(root).run, ALL_LIVE);
+    driver.exportWorker = async (at, member) => {
+      asked.push(`${at === root ? "<root>" : at}:${member}`);
+      return JSON.parse(FACTS_TEXT) as never;
+    };
+    await driver.apply(TARGET, SHA);
+    expect(asked).toEqual(["<root>:services/example"]);
+
+    driver.exportWorker = async () => ({ ...JSON.parse(FACTS_TEXT), version: 2 }) as never;
+    await expect(driver.apply(TARGET, SHA)).rejects.toBeInstanceOf(RunwayInvalidError);
+  });
+
+  it("names the Worker in current and rollback, since a service keeps no wrangler.jsonc", async () => {
+    const root = serviceRepository();
+    const { run, calls } = serviceRunner(root);
+    const { driver } = service(root, run, ALL_LIVE);
+    expect(await driver.current(TARGET)).toBe(SHA);
+    await driver.rollback(TARGET, { target: TARGET.id, sha: OLD, reference: `example=${BEFORE}` });
+    expect(calls).toEqual([
+      "<root>/services/example$ pnpm exec wrangler deployments list --json --name example-staging",
+      `<root>/services/example$ pnpm exec wrangler rollback ${BEFORE} --message ${OLD} --name example-staging`,
+    ]);
+  });
+});
+
+describe("CloudflareWorkersProviderDriver (Durable Object migration tags, ADR 0542)", () => {
+  it("keeps the staged rollout of a hand-written member whose last migration tag is already live", async () => {
+    const root = repository();
+    writeFileSync(
+      join(root, "workers/registry/wrangler.jsonc"),
+      `{ "name": "stackra-registry", "migrations": [{ "tag": "v1" }, { "tag": "v2" }] }`,
+    );
+    const plain = { ...WEB, settings: { members: { registry: REGISTRY_SMOKED } } };
+    const env = {
+      CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+      CLOUDFLARE_API_TOKEN_READ: "read-token",
+    };
+    const live = (tag: string) =>
+      Object.assign(workers(root, fakeRunner(root).run, { env }), {
+        read: async () =>
+          [{ id: "stackra-registry", migration_tag: tag }] as unknown as Record<string, unknown>,
+        sleep: async () => {},
+      });
+
+    const applied = fakeRunner(root);
+    await Object.assign(live("v2"), { run: applied.run }).apply(plain, SHA);
+    expect(applied.calls.some((call) => call.includes("versions upload"))).toBe(true);
+
+    const pending = fakeRunner(root);
+    await Object.assign(live("v1"), { run: pending.run }).apply(plain, SHA);
+    expect(pending.calls.some((call) => call.includes("versions"))).toBe(false);
+    expect(pending.calls.some((call) => call.includes("wrangler deploy"))).toBe(true);
+
+    // A live tag that cannot be read (a token without the scope) keeps the old safe path: 100% with wrangler deploy.
+    const unread = fakeRunner(root);
+    await Object.assign(live("v2"), {
+      run: unread.run,
+      read: async () => {
+        throw new Error("Cloudflare answered 403 to GET /accounts/x/workers/scripts");
+      },
+    }).apply(plain, SHA);
+    expect(unread.calls.some((call) => call.includes("versions"))).toBe(false);
+    expect(unread.calls.some((call) => call.includes("wrangler deploy"))).toBe(true);
   });
 });

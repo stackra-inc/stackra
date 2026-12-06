@@ -6,6 +6,8 @@
  *          member or an unread wrangler config is null. `destructive` is judged per target: a service target from the
  *          migration streams (`destructiveOf`), a client target false, a Workers member false only with a read config
  *          that neither migrates nor binds D1, an undeclared target null; the commit, target and member pass through.
+ *          A generated service member of `cloudflare-workers` (ADR 0542) is judged from its migration streams like
+ *          any service target, and is unknown while it also creates Durable Object classes.
  * Boundary: test only; pure.
  * Runtime: node (vitest)
  * Governing contract: ADR 0022 (test placement); ADR 0533 (decision 3); ADR 0519 (decision 2); ADR 0159 (decision 3);
@@ -31,6 +33,8 @@ const ROOT = parseRunway("root", {
       members: {
         edge: { path: "workers/edge", preset: "edge" },
         docs: { path: "apps/docs", preset: "public-site" },
+        // A generated Stackra service on Workers (ADR 0542): its Postgres migrations count.
+        notes: { path: "services/notes", service: { hyperdrive: { id: "NOTES_HYPERDRIVE_ID" } } },
       },
     },
     "encore-cloud": { cloud: "aws" },
@@ -171,5 +175,27 @@ describe("deployEvidence", () => {
       evidence("cloudflare-workers", { member: "edge", migrates: false, d1: true }).destructive,
     ).toBeNull();
     expect(evidence("cloudflare-workers", { member: "edge" }).destructive).toBeNull();
+  });
+
+  /** A generated service on Workers ships Postgres migrations: judged from its streams, unknown with a new class. */
+  it("judges a generated Workers service member from its migration streams", () => {
+    expect(
+      evidence("cloudflare-workers", {
+        member: "notes",
+        migrates: false,
+        migrations: { streams: [BILLING], previous: ["billing:billing.0001_create"] },
+      }),
+    ).toMatchObject({ destructive: true, destructiveMigrations: ["billing.0002_drop_note"] });
+    expect(
+      evidence("cloudflare-workers", {
+        member: "notes",
+        migrates: true,
+        migrations: { streams: [BILLING], previous: [] },
+      }).destructive,
+    ).toBeNull();
+    // A hand-written Worker keeps its own rule.
+    expect(
+      evidence("cloudflare-workers", { member: "edge", migrates: false, d1: false }).destructive,
+    ).toBe(false);
   });
 });
