@@ -20,6 +20,7 @@ export { LocalRealtimeFanoutDriver } from "#core/drivers/local-realtime-fanout.d
 export { MemoryRealtimeDriver } from "#core/drivers/memory-realtime.driver";
 export { MemoryRealtimeFanoutDriver } from "#core/drivers/memory-realtime-fanout.driver";
 export { MemoryRealtimeTransportDriver } from "#core/drivers/memory-realtime-transport.driver";
+export { ProcessRealtimeTokenSealDriver } from "#core/drivers/process-realtime-token-seal.driver";
 export { RealtimeHealthIndicatorDriver } from "#core/drivers/realtime-health-indicator.driver";
 export { SseRealtimeDriver } from "#core/drivers/sse-realtime.driver";
 export { WebSocketRealtimeDriver } from "#core/drivers/web-socket-realtime.driver";
@@ -43,6 +44,7 @@ export type { RealtimeLocalRelayName } from "#core/types/realtime-local-relay-na
 export type { RealtimePeer } from "#core/types/realtime-peer.type";
 export type { RealtimeSocket } from "#core/types/realtime-socket.type";
 export type { RealtimeToken } from "#core/types/realtime-token.type";
+export type { RealtimeTokenSealName } from "#core/types/realtime-token-seal-name.type";
 export type { RealtimeTransportName } from "#core/types/realtime-transport-name.type";
 export type { RoomMember } from "#core/types/room-member.type";
 export type { RoomPeer } from "#core/types/room-peer.type";

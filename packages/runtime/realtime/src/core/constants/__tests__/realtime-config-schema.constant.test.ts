@@ -17,6 +17,8 @@ describe("REALTIME_CONFIG_SCHEMA", () => {
   it("parses an empty object to the full defaults", () => {
     expect(REALTIME_CONFIG_SCHEMA.parse({})).toEqual({
       driver: "memory",
+      tokenSeal: "process",
+      tokenKey: "",
       origin: "",
       channelRealms: ["platform", "tenant", "customer"],
       subscribeTokenTtl: Duration.minutes(15),
@@ -39,8 +41,20 @@ describe("REALTIME_CONFIG_SCHEMA", () => {
       localRelayAddress: "",
       localRelayPeers: [],
       localRelayProbeMs: 1500,
+      durableObject: { binding: "REALTIME_ROOMS", path: "/realtime" },
       health: { timeout: Duration.seconds(2), critical: true },
     });
+  });
+
+  it("takes the Workers target's driver, token seal and Durable Object binding", () => {
+    const parsed = REALTIME_CONFIG_SCHEMA.parse({
+      driver: "durable_object",
+      tokenSeal: "hmac",
+      durableObject: { binding: "ROOMS", path: "/live" },
+    });
+    expect(parsed.driver).toBe("durable_object");
+    expect(parsed.tokenSeal).toBe("hmac");
+    expect(parsed.durableObject).toEqual({ binding: "ROOMS", path: "/live" });
   });
 
   it("gives each call a fresh realms array", () => {
@@ -68,6 +82,9 @@ describe("REALTIME_CONFIG_SCHEMA", () => {
       { maxBackoff: 30 },
       { fanout: "redis" },
       { rooms: { maxMembers: 0 } },
+      { tokenSeal: "jwt" },
+      { durableObject: { binding: "rooms" } },
+      { durableObject: { path: "realtime" } },
     ])
       expect(REALTIME_CONFIG_SCHEMA.safeParse(values).success).toBe(false);
   });
