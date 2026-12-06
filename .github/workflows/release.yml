@@ -290,7 +290,10 @@ jobs:
               continue
             fi
             id_token="$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -er '.value // empty')"
+              "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=npm:${host%/}" | jq -er '.value // empty')" || {
+              echo "::error title=Registry refused::no GitHub ID token to publish ${name}; this job must grant id-token: write"
+              exit 1
+            }
             echo "::add-mask::${id_token}"
             # A refusal fails the job with the registry's reason, as runway-npm.yml's exchange (A9); the answer holds
             # the token, so its file is removed at once.
