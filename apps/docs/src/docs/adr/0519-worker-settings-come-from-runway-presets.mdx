@@ -1,9 +1,17 @@
 ---
 title: "0519 — Worker settings come from runway presets; one owner per Cloudflare zone"
-description: "Accepted · 2026-11-02"
+description: "Accepted, decision 1 amended by 0542 · 2026-11-02"
 ---
 
 {/* Stackra file contract. Purpose: ADR 0519, where every Cloudflare Worker setting is decided: code facts in the member's wrangler.jsonc, every operational setting in runway.yaml through a named preset and per-member overrides, rendered and applied by Runway's cloudflare-workers provider as versioned releases, checked nightly for drift, and the zone-wide edge policy owned by exactly one root runway per zone. Boundary: decision text only; the schema, presets and pull requests are in stackra-notes plans/runway-cloudflare-2026-11-02 and STA-1986 to STA-1997. Runtime: documentation. Governing contract: ADR template; ADR 0168, 0171, 0173, 0175, 0284, 0289, 0290, 0352, 0437, 0468. */}
+
+<Note>
+  Decision 1 amended by [0542](/adr/0542-cloudflare-workers-as-a-runway-destination-workers-first)
+  on 2026-12-06: for a generated Stackra service member on Workers, the bindings, Cron Triggers and
+  Durable Object migrations are rendered by Runway from gen's facts and the member's `service`
+  settings, so its wrangler.jsonc holds none by hand. Hand-written Workers keep their code facts in
+  wrangler.jsonc.
+</Note>
 
 <Note>
   Accepted by the owner on 2026-11-02 (STA-1986), with the ten answers of the Runway × Cloudflare
