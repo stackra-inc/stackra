@@ -13,7 +13,8 @@
  *          names the service runtime's vendor (plan item A48). A root runway that still carries the `providers.encore`
  *          block 0.34.0 removed adds the failing row `root runway current` with gen's own refusal
  *          (Runway's `ENGINE_BLOCK_REMOVED`, the text gen repeats), quick included, so `stackra dev` stops before it starts (V13); no row is
- *          added without the block, and no value of the block is read.
+ *          added without the block, and no value of the block is read. A root runway with Worker members adds the
+ *          row `Worker smoke checks` (`workerSmokeCheck`, the 0.34.0 upgrade hint), outside quick, warning only.
  * Boundary: runs read-only status commands (`mise ls`, `docker info`, `gh auth status`, `pnpm view`, `pnpm config get`
  *           of the registry keys only, `xcode-select -p`, `xcrun simctl list`, `aws sts get-caller-identity`), probes
  *           hosts (`deps.probe`, `probeHosts` by default) and tries to bind ports; installs and changes nothing.
@@ -48,6 +49,7 @@ import { scopeRegistryCheck } from "#node/doctor/functions/scope-registry-check.
 import { stackraScopesUsed } from "#node/doctor/functions/stackra-scopes-used.function";
 import { engineDoctorResults } from "#node/engine/functions/engine-doctor-results.function";
 import { simulatorAvailable } from "#node/doctor/functions/simulator-available.function";
+import { workerSmokeCheck } from "#node/doctor/functions/worker-smoke-check.function";
 import type { DoctorNeed } from "#node/doctor/types/doctor-need.type";
 import type { DoctorResult } from "#node/doctor/types/doctor-result.type";
 import type { DoctorWorkspace } from "#node/doctor/types/doctor-workspace.type";
@@ -192,6 +194,11 @@ export async function doctorChecks(
     });
 
   if (quick) return out;
+
+  // An upgrade hint for 0.34.0: a Worker member with no smoke check is refused at deploy, so say so here first. It
+  // warns only, after the quick checks, so `stackra dev` never stops on a deploy concern.
+  const workerSmoke = workerSmokeCheck(workspace.runway);
+  if (workerSmoke !== undefined) add(workerSmoke);
 
   if (options.fresh !== true)
     add({
