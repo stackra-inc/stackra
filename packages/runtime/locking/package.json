@@ -2,7 +2,7 @@
   "name": "@stackra/locking",
   "version": "0.33.1",
   "private": false,
-  "description": "Stackra locking: the Locks service that runs work under named server-side locks (sorted keys, a TTL renewed while the work runs, a fencing token per lease, try-without-waiting for single-runner jobs), the LockDriver port, the memory driver, the Postgres advisory-lock driver with its WAL-position token, the Valkey driver, the locks driver of the cache fill lock, and LockingConfig with its shipped schema",
+  "description": "Stackra locking: the Locks service that runs work under named server-side locks (sorted keys, a TTL renewed while the work runs, a fencing token per lease, try-without-waiting for single-runner jobs), the LockDriver port, the memory driver, the Postgres advisory-lock driver with its WAL-position token, the Valkey driver, the Durable Object driver for Cloudflare Workers, the shared driver conformance suite, the locks driver of the cache fill lock, and LockingConfig with its shipped schema",
   "keywords": [
     "advisory-locks",
     "distributed-lock",
@@ -55,6 +55,16 @@
       "./src/node/*.ts",
       "./src/node/*/index.ts"
     ],
+    "#worker/*": [
+      "./src/worker/*",
+      "./src/worker/*.ts",
+      "./src/worker/*/index.ts"
+    ],
+    "#testing/*": [
+      "./src/testing/*",
+      "./src/testing/*.ts",
+      "./src/testing/*/index.ts"
+    ],
     "#stackra/*": [
       "./.stackra/gen/*",
       "./.stackra/gen/*.ts",
@@ -77,6 +87,16 @@
       "@stackra/source": "./src/node/index.ts",
       "types": "./dist/node.d.mts",
       "default": "./dist/node.mjs"
+    },
+    "./worker": {
+      "@stackra/source": "./src/worker/index.ts",
+      "types": "./dist/worker.d.mts",
+      "default": "./dist/worker.mjs"
+    },
+    "./testing": {
+      "@stackra/source": "./src/testing/index.ts",
+      "types": "./dist/testing.d.mts",
+      "default": "./dist/testing.mjs"
     }
   },
   "publishConfig": {
@@ -89,6 +109,7 @@
     "lint": "oxlint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:int": "vitest run --config vitest.int.config.ts",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "clean": "rm -rf dist coverage .turbo"
@@ -113,6 +134,7 @@
     "@vitest/coverage-v8": "catalog:quality",
     "oxfmt": "catalog:quality",
     "oxlint": "catalog:quality",
+    "testcontainers": "catalog:",
     "tsdown": "catalog:build",
     "typescript": "catalog:build",
     "vitest": "catalog:quality"
@@ -126,7 +148,8 @@
     "category": "runtime",
     "runtimes": [
       "isomorphic",
-      "node"
+      "node",
+      "worker"
     ],
     "summary": "Reach for it when work must run on one runner at a time across processes (single-runner jobs, serialised updates); run it under Locks with a named key instead of rolling a lock by hand."
   }

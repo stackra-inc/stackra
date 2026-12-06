@@ -20,4 +20,13 @@ export const LOCKING_CONFIG_SCHEMA = z.object({
   valkey: z
     .object({ keyPrefix: z.string().default("lock:") })
     .default(() => ({ keyPrefix: "lock:" })),
+  durableObject: z
+    .object({
+      binding: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]*$/)
+        .default("LOCKS"),
+      shards: z.number().int().min(1).max(1024).default(16),
+    })
+    .default(() => ({ binding: "LOCKS", shards: 16 })),
 });
