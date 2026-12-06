@@ -143,6 +143,7 @@ describe("serveGuardedCall query input", () => {
     const execute = vi.fn(async (_input: unknown) => ({}));
     const filters = encodeURIComponent(JSON.stringify({ from: "2026-09-01" }));
     await serveGuardedCall({
+      container: NO_CHAIN,
       request: new Request(
         `https://api.example.test/app/athletes/ath_1/attendance?filters=${filters}&athleteId=ath_9`,
       ),
