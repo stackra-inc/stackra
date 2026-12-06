@@ -1,7 +1,7 @@
 /**
  * Stackra file contract:
  * Purpose: proves `startWorkerHarness` against a fake Miniflare (the real one starts workerd, which the `worker` tier
- *          itself exercises): the options reach Miniflare in its names with unset ones left out, `fetch` answers a
+ *          itself exercises): the options reach Miniflare in its names, inside its `workers` list, with unset ones left out, `fetch` answers a
  *          standard Response (no body for a 204), `scheduled` and `queue` reach the Worker's handlers with the
  *          message defaults filled, `dispose` stops it, and a failed start disposes what it started; and
  *          `workerHarnessFromBuild` reads every binding from the export's build config and gen's facts, the version
@@ -82,14 +82,20 @@ describe("startWorkerHarness", () => {
       queueProducers: { QUEUE_DEFAULT: "default" },
       durableObjects: { LOCKS: "LockObject" },
     });
+    // Miniflare 5 takes the Worker's options only inside its `workers` list
     expect(created.at(-1)).toEqual({
-      modules: true,
-      scriptPath: "/svc/dist/worker/worker.js",
-      compatibilityDate: "2026-10-06",
-      compatibilityFlags: ["nodejs_compat"],
-      hyperdrives: { HYPERDRIVE: "postgres://postgres@localhost:6432/app" },
-      queueProducers: { QUEUE_DEFAULT: "default" },
-      durableObjects: { LOCKS: "LockObject" },
+      workers: [
+        {
+          name: "worker",
+          modules: true,
+          scriptPath: "/svc/dist/worker/worker.js",
+          compatibilityDate: "2026-10-06",
+          compatibilityFlags: ["nodejs_compat"],
+          hyperdrives: { HYPERDRIVE: "postgres://postgres@localhost:6432/app" },
+          queueProducers: { QUEUE_DEFAULT: "default" },
+          durableObjects: { LOCKS: "LockObject" },
+        },
+      ],
     });
     const answer = await worker.fetch("/healthz");
     expect(answer).toBeInstanceOf(Response);
@@ -157,7 +163,8 @@ describe("workerHarnessFromBuild", () => {
       bindings: { NOTES_API_KEY: "test-key" },
       bundle: false,
     });
-    const options = created.at(-1) ?? {};
+    const options =
+      (created.at(-1)?.["workers"] as Record<string, unknown>[] | undefined)?.[0] ?? {};
     expect(options).toMatchObject({
       scriptPath: join(root, "dist/worker/worker.js"),
       compatibilityDate: "2026-10-06",

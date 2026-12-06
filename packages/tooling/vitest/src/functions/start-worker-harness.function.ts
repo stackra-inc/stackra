@@ -23,9 +23,21 @@ const NO_BODY = new Set([101, 204, 205, 304]);
 const set = (key: string, value: unknown): Record<string, unknown> =>
   value === undefined ? {} : { [key]: value };
 
-/** `options` in Miniflare's option names, leaving out what is unset. */
+/** The one Worker's name: Miniflare 5 takes every Worker in its `workers` list, a single one included. */
+const WORKER_NAME = "worker";
+
+/**
+ * `options` in Miniflare's option names, leaving out what is unset: the Worker's own options (its module, dates, flags
+ * and bindings) inside the `workers` list Miniflare 5 requires, never at the top level, which it refuses.
+ */
 function miniflareOptions(options: WorkerHarnessOptions): Record<string, unknown> {
+  return { workers: [workerOptions(options)] };
+}
+
+/** The options of the one Worker. */
+function workerOptions(options: WorkerHarnessOptions): Record<string, unknown> {
   return {
+    name: WORKER_NAME,
     modules: true,
     scriptPath: resolve(options.script),
     compatibilityDate: options.compatibilityDate,
