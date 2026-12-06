@@ -26,11 +26,10 @@ const DOCS_CONFIG = join(MEMBER, "src", "config", "docs.config.ts");
 
 /**
  * Published runbooks that still carry environment details, with the issue that moves them to the private runbook.
- * Remove an entry once its page is clean; the test fails while a clean page is still listed.
+ * Remove an entry once its page is clean; the test fails while a clean page is still listed. Empty since STA-2876
+ * scrubbed `test-infrastructure.mdx` (its testbed account id and role ARNs, the STA-2849 entry) on main.
  */
-const KNOWN_ENVIRONMENT_SPECIFIC: Readonly<Record<string, string>> = {
-  "test-infrastructure.mdx": "the testbed's AWS account id and role ARNs (STA-2849)",
-};
+const KNOWN_ENVIRONMENT_SPECIFIC: Readonly<Record<string, string>> = {};
 
 /** The operations runbooks of STA-27 and the facts each must state, with the decision each fact comes from. */
 const OPERATIONS_RUNBOOKS: Readonly<Record<string, readonly string[]>> = {
